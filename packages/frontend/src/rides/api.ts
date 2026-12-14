@@ -134,8 +134,12 @@ export function createRideApi(transport: HoomaTransport) {
         method: "POST",
         body: JSON.stringify({ latitude, longitude }),
       }),
-    listOffers: (query?: RideListQuery) =>
-      request<PublicRideOfferList>(transport, listPath("offers", query)),
+    listOffers: (query?: RideListQuery, signal?: AbortSignal) =>
+      request<PublicRideOfferList>(
+        transport,
+        listPath("offers", query),
+        signal ? { signal } : undefined,
+      ),
     getOffer: (offerId: string) =>
       request<PublicRideOffer>(transport, publicRidePath(`/offers/${encodeURIComponent(offerId)}`)),
     getOfferMapLocation: (offerId: string) =>
@@ -395,8 +399,12 @@ export function createRideApi(transport: HoomaTransport) {
       requestBlob(transport, ridePath(`/offers/${encodeURIComponent(offerId)}/photo`)),
     offerMapPreviewUrl: (offerId: string) =>
       `${transport.baseUrl}${publicRidePath(`/offers/${encodeURIComponent(offerId)}/map`)}`,
-    listRequests: (query?: RideListQuery) =>
-      request<PublicRideRequestList>(transport, listPath("requests", query)),
+    listRequests: (query?: RideListQuery, signal?: AbortSignal) =>
+      request<PublicRideRequestList>(
+        transport,
+        listPath("requests", query),
+        signal ? { signal } : undefined,
+      ),
     listCommunityRequests: (communityId: string, query?: RideListQuery) =>
       request<RideRequestCommunityFeed>(
         transport,
