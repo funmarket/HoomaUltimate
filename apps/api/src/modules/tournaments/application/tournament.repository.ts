@@ -49,6 +49,8 @@ export interface ConfirmedFactView {
   readonly goals: number;
   readonly yellowCards: number;
   readonly redCards: number;
+  /** Fouls attributed to this person in the confirmed log. A confirmed zero is 0; an untracked fixture has no row. */
+  readonly fouls: number;
   readonly confirmedAt: Date;
 }
 
@@ -61,6 +63,7 @@ export interface ConfirmedFactRecord {
   readonly goals: number;
   readonly yellowCards: number;
   readonly redCards: number;
+  readonly fouls: number;
 }
 
 /** A result confirmed from an official report, applied by Tournament in one transaction. */

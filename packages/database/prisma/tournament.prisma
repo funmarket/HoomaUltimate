@@ -142,6 +142,7 @@ model TournamentConfirmedFact {
   goals              Int                 @default(0)
   yellowCards        Int                 @default(0)
   redCards           Int                 @default(0)
+  fouls              Int                 @default(0)
   createdAt          DateTime            @default(now())
   match              TournamentMatch     @relation(fields: [tournamentMatchId], references: [id], onDelete: Cascade)
   user               User                @relation("TournamentConfirmedFact", fields: [userId], references: [id], onDelete: Restrict)

@@ -288,6 +288,8 @@ export const confirmedFactSchema = z.object({
   goals: z.number().int().nonnegative(),
   yellowCards: z.number().int().nonnegative(),
   redCards: z.number().int().nonnegative(),
+  /** Confirmed fouls for this person in this fixture. A fact row exists only for a confirmed report, so an absent row is untracked, never zero. */
+  fouls: z.number().int().nonnegative(),
   confirmedAt: z.coerce.date(),
 });
 export type ConfirmedFact = z.infer<typeof confirmedFactSchema>;

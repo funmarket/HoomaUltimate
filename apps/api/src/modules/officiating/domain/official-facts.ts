@@ -24,6 +24,8 @@ export interface ProjectedFact {
   readonly goals: number;
   readonly yellowCards: number;
   readonly redCards: number;
+  /** Fouls committed by this player, attributed by `playerUserId` in the confirmed log. Zero is a confirmed zero. */
+  readonly fouls: number;
 }
 
 /**
@@ -50,6 +52,7 @@ export function officialFacts(input: {
       row.userId,
     );
     const red = count((event) => event.kind === "CARD" && event.cardKind === "RED", row.userId);
+    const fouls = count((event) => event.kind === "FOUL", row.userId);
     return {
       userId: row.userId,
       role: "PLAYER",
@@ -58,6 +61,7 @@ export function officialFacts(input: {
       goals,
       yellowCards: yellow,
       redCards: red,
+      fouls,
     };
   });
 
@@ -72,6 +76,7 @@ export function officialFacts(input: {
       goals: 0,
       yellowCards: 0,
       redCards: 0,
+      fouls: 0,
     },
   ];
 }

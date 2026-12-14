@@ -1,4 +1,4 @@
--- Official results and the T08 confirmed-fact projection (additive, local candidate; not applied to any hosted database).
+-- Official results and the T08 confirmed-fact projection, including confirmed fouls (additive, local candidate; not applied to any hosted database).
 CREATE TYPE "TournamentResultSource" AS ENUM ('MANUAL', 'OFFICIAL');
 CREATE TYPE "TournamentFactRole" AS ENUM ('PLAYER', 'REFEREE');
 
@@ -26,15 +26,16 @@ CREATE TABLE "TournamentConfirmedFact" (
     "goals" INTEGER NOT NULL DEFAULT 0,
     "yellowCards" INTEGER NOT NULL DEFAULT 0,
     "redCards" INTEGER NOT NULL DEFAULT 0,
+    "fouls" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "TournamentConfirmedFact_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "TournamentConfirmedFact_counts_check" CHECK (
-        "goals" >= 0 AND "yellowCards" >= 0 AND "redCards" >= 0
+        "goals" >= 0 AND "yellowCards" >= 0 AND "redCards" >= 0 AND "fouls" >= 0
     ),
     -- A referee is never credited with a player's appearance or discipline.
     CONSTRAINT "TournamentConfirmedFact_role_check" CHECK (
-        "role" = 'PLAYER' OR ("appearance" = false AND "goals" = 0 AND "yellowCards" = 0 AND "redCards" = 0 AND "teamEntryId" IS NULL)
+        "role" = 'PLAYER' OR ("appearance" = false AND "goals" = 0 AND "yellowCards" = 0 AND "redCards" = 0 AND "fouls" = 0 AND "teamEntryId" IS NULL)
     )
 );
 

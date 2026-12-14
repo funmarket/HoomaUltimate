@@ -738,6 +738,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
       goals: row.goals,
       yellowCards: row.yellowCards,
       redCards: row.redCards,
+      fouls: row.fouls,
       confirmedAt: row.match.completedAt ?? row.createdAt,
     }));
   }

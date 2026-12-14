@@ -481,15 +481,30 @@ export class RefereeBoardService {
     if (!reserved) return this.state(actorUserId, tournamentId, tournamentMatchId);
 
     const { report, events, lineup } = reserved;
-    await results!.apply({
-      tournamentId,
-      tournamentMatchId: fixture.tournamentMatchId,
-      homeScore: report.homeScore,
-      awayScore: report.awayScore,
-      reportRef: report.id,
-      recordedByUserId: actorUserId,
-      facts: officialFacts({ lineup, events, refereeUserId: report.submittedByUserId }),
-    });
+    try {
+      await results!.apply({
+        tournamentId,
+        tournamentMatchId: fixture.tournamentMatchId,
+        homeScore: report.homeScore,
+        awayScore: report.awayScore,
+        reportRef: report.id,
+        recordedByUserId: actorUserId,
+        facts: officialFacts({ lineup, events, refereeUserId: report.submittedByUserId }),
+      });
+    } catch (error) {
+      // Tournament refused the result and rolled its transaction back, so nothing was applied. Return the report to
+      // SUBMITTED so the review stays open with the refusal visible; a CONFIRMING report with no route forward would
+      // otherwise be stranded. Infrastructure failures keep CONFIRMING, which a retry completes.
+      if (isTournamentRefusal(error)) {
+        await this.store.transaction(async (tx) => {
+          const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+          const current = await tx.findReport(board.id);
+          if (current?.status === "CONFIRMING")
+            await tx.updateReport(current.id, { status: "SUBMITTED" });
+        });
+      }
+      throw error;
+    }
 
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
@@ -961,5 +976,16 @@ function sameCommand(stored: EventRow, input: OfficiatingEvent): boolean {
     stored.incomingUserId === incoming &&
     stored.cardKind === card &&
     stored.foulEventId === foul
+  );
+}
+
+/** A domain refusal from Tournament (its codes are TOURNAMENT_*). Checked by code so Officiating does not import Tournament's error type. */
+function isTournamentRefusal(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof (error as { code: unknown }).code === "string" &&
+    (error as { code: string }).code.startsWith("TOURNAMENT_")
   );
 }

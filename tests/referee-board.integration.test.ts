@@ -903,7 +903,10 @@ test("Flag off after tracked activation: kickoff is refused, the Board stays REA
   }
 });
 
-async function reachFullTime(f: Awaited<ReturnType<typeof setup>>) {
+async function reachFullTime(
+  f: Awaited<ReturnType<typeof setup>>,
+  options: { level?: boolean; foul?: boolean } = {},
+) {
   const t = f.tournament.id;
   const m = f.match.id;
   const service = f.board();
@@ -939,6 +942,24 @@ async function reachFullTime(f: Awaited<ReturnType<typeof setup>>) {
     playerUserId: f.players.home1.id,
     expectedRevision: state.revision,
   });
+  if (options.foul) {
+    state = await service.recordEvent(f.official.id, t, m, {
+      kind: "FOUL",
+      commandKey: "confirm-foul-0001",
+      side: "AWAY",
+      playerUserId: f.players.away1.id,
+      expectedRevision: state.revision,
+    });
+  }
+  if (options.level) {
+    state = await service.recordEvent(f.official.id, t, m, {
+      kind: "GOAL",
+      commandKey: "confirm-goal-0002",
+      side: "AWAY",
+      playerUserId: f.players.away1.id,
+      expectedRevision: state.revision,
+    });
+  }
   state = await service.period(f.official.id, t, m, {
     command: "END_FIRST_PERIOD",
     expectedRevision: state.revision,
@@ -1146,6 +1167,70 @@ test("A replayed official apply adds no second result or fact set", async () => 
       await db.tournamentMatchResultRevision.count({ where: { matchId: m, source: "OFFICIAL" } }),
       1,
     );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("A level knockout result is refused at confirmation, returns the report to SUBMITTED, and nothing is applied", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const full = await reachFullTime(f, { level: true });
+    const board = confirmingBoard(f);
+    const submitted = await board.submitReport(f.official.id, t, m, {
+      expectedRevision: full.revision,
+    });
+    const digest = submitted.report!.factsDigest;
+    // Tournament needs a winner and no penalty outcome is in the report, so the refusal is Tournament's own rule.
+    await assert.rejects(board.confirmReport(f.organizer.id, t, m, { factsDigest: digest }), {
+      code: "TOURNAMENT_RESULT_INVALID",
+    });
+    // The refusal must not strand the report in CONFIRMING: it is back in SUBMITTED and the retry is refused the same way.
+    const stored = await db.officiatingReport.findFirst({
+      where: { officiatingMatch: { tournamentMatchId: m } },
+      select: { status: true },
+    });
+    assert.equal(stored?.status, "SUBMITTED");
+    await assert.rejects(board.confirmReport(f.organizer.id, t, m, { factsDigest: digest }), {
+      code: "TOURNAMENT_RESULT_INVALID",
+    });
+    assert.equal(
+      await db.tournamentMatchResultRevision.count({ where: { matchId: m, source: "OFFICIAL" } }),
+      0,
+    );
+    assert.equal(await db.tournamentConfirmedFact.count({ where: { tournamentMatchId: m } }), 0);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("Confirmed fouls: attributed per player, a confirmed zero is recorded, an untracked player has no row", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const full = await reachFullTime(f, { foul: true });
+    const board = confirmingBoard(f);
+    const submitted = await board.submitReport(f.official.id, t, m, {
+      expectedRevision: full.revision,
+    });
+    await board.confirmReport(f.organizer.id, t, m, { factsDigest: submitted.report!.factsDigest });
+    const rows = await db.tournamentConfirmedFact.findMany({
+      where: { tournamentMatchId: m },
+      select: { userId: true, role: true, appearance: true, goals: true, fouls: true },
+    });
+    const byUser = new Map(rows.map((row) => [row.userId, row]));
+    // The away starter committed the one foul; the home starter held a confirmed zero.
+    assert.equal(byUser.get(f.players.away1.id)?.fouls, 1);
+    assert.equal(byUser.get(f.players.home1.id)?.fouls, 0);
+    assert.equal(byUser.get(f.players.home1.id)?.appearance, true);
+    // A player on neither confirmed lineup has no fact row: untracked, not zero.
+    assert.equal(byUser.get(f.players.home2.id), undefined);
+    // The self-only projection carries the same count to the person it belongs to.
+    const mine = await f.tournaments.confirmedFactsForUser(f.players.away1.id, f.players.away1.id);
+    assert.equal(mine.find((fact) => fact.tournamentMatchId === m)?.fouls, 1);
   } finally {
     await f.cleanup();
   }
