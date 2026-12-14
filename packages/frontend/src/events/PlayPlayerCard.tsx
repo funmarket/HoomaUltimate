@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui";
 import type { ReactNode } from "react";
 import { UserAvatar, YellowCardIcon } from "@hooma/ui";
 import { useHoomaFrontend } from "../context";
@@ -40,11 +41,6 @@ type PlayPlayerCardProps = {
 
 export type PlayIntention = "game" | "team";
 
-const INTENTION_LABEL: Record<PlayIntention, string> = {
-  game: "Find a Game",
-  team: "Find a Team",
-};
-
 function IntentionRow({
   intention,
   active,
@@ -56,7 +52,8 @@ function IntentionRow({
   busy: boolean;
   onSet: (intention: PlayIntention, active: boolean) => void;
 }) {
-  const label = INTENTION_LABEL[intention];
+  const { t } = useHoomaTranslation("play");
+  const label = t(intention === "game" ? "findGame" : "findTeam");
   return (
     <div
       className={`play-intent play-intent--${intention}`}
@@ -68,7 +65,7 @@ function IntentionRow({
       <button
         className="play-intent__button"
         type="button"
-        aria-label={`Turn on ${label}`}
+        aria-label={t("turnOn", { label })}
         disabled={active || busy}
         onClick={() => onSet(intention, true)}
       >
@@ -77,7 +74,7 @@ function IntentionRow({
       <button
         className="play-intent__button"
         type="button"
-        aria-label={`Turn off ${label}`}
+        aria-label={t("turnOff", { label })}
         disabled={!active || busy}
         onClick={() => onSet(intention, false)}
       >
@@ -95,16 +92,18 @@ export function PlayPlayerCard({
   actionDisabled = false,
   ownership,
 }: PlayPlayerCardProps) {
+  const { t, language } = useHoomaTranslation("play");
   const { transport } = useHoomaFrontend();
   const presentation = listing.presentation;
   if (!presentation) return null;
 
   const { lookingForGame, lookingForTeam } = listing;
-  const intentionSummary = [lookingForGame ? "a game" : null, lookingForTeam ? "a team" : null]
-    .filter(Boolean)
-    .join(" and ");
+  const intentionSummary = new Intl.ListFormat(language, { type: "conjunction" }).format([
+    ...(lookingForGame ? [t("intentionGame")] : []),
+    ...(lookingForTeam ? [t("intentionTeam")] : []),
+  ]);
   const profileHref = `/profile/${encodeURIComponent(presentation.username)}`;
-  const updatedLabel = new Intl.DateTimeFormat(undefined, {
+  const updatedLabel = new Intl.DateTimeFormat(language, {
     month: "short",
     day: "numeric",
   }).format(new Date(listing.updatedAt));
@@ -124,19 +123,19 @@ export function PlayPlayerCard({
           {lookingForGame ? (
             <span className="play-looking-badge play-looking-badge--game">
               <i aria-hidden="true" />
-              Looking for a game
+              {t("lookingGame")}
             </span>
           ) : null}
           {lookingForTeam ? (
             <span className="play-looking-badge play-looking-badge--team">
               <i aria-hidden="true" />
-              Looking for a team
+              {t("lookingTeam")}
             </span>
           ) : null}
           {!lookingForGame && !lookingForTeam ? (
             <span className="play-looking-badge play-looking-badge--neutral">
               <i aria-hidden="true" />
-              Player card
+              {t("card")}
             </span>
           ) : null}
         </span>
@@ -149,7 +148,7 @@ export function PlayPlayerCard({
       className={`play-player-card${ownership ? " play-player-card--own" : ""}`}
       aria-label={
         intentionSummary
-          ? `${presentation.displayName}, looking for ${intentionSummary}`
+          ? t("lookingDescription", { name: presentation.displayName, interest: intentionSummary })
           : presentation.displayName
       }
     >
@@ -158,7 +157,7 @@ export function PlayPlayerCard({
           type="button"
           className="play-player-card__profile-link"
           aria-haspopup="dialog"
-          aria-label={`Open ${presentation.displayName}'s User Card`}
+          aria-label={t("openUserCard", { name: presentation.displayName })}
           onClick={(event) => {
             event.currentTarget.focus();
             onOpenProfile(presentation.username);
@@ -170,7 +169,7 @@ export function PlayPlayerCard({
         <a
           className="play-player-card__profile-link"
           href={profileHref}
-          aria-label={`Open ${presentation.displayName}'s player profile`}
+          aria-label={t("openPlayerProfile", { name: presentation.displayName })}
         >
           {identity}
         </a>
@@ -185,7 +184,7 @@ export function PlayPlayerCard({
               disabled={actionDisabled}
               onClick={() => onInvite?.(listing)}
             >
-              Invite
+              {t("invite")}
             </button>
           ) : null}
           {lookingForTeam ? (
@@ -195,7 +194,7 @@ export function PlayPlayerCard({
               disabled={actionDisabled}
               onClick={() => onHire?.(listing)}
             >
-              Offer a spot
+              {t("offerSpot")}
             </button>
           ) : null}
         </div>
@@ -208,8 +207,11 @@ export function PlayPlayerCard({
             <path d="M8 11v2M7 12h2M16 11.5h.01M18 12.5h.01" />
           </FactIcon>
           {listing.attendance.rate !== null
-            ? `Attendance ${Math.round(listing.attendance.rate * 100)}% · ${listing.attendance.recorded} games`
-            : "Not enough games recorded"}
+            ? t("attendanceRecord", {
+                rate: Math.round(listing.attendance.rate * 100),
+                games: listing.attendance.recorded,
+              })
+            : t("recordMissing")}
         </span>
         <span className="play-player-card__updated">
           <FactIcon>
@@ -221,7 +223,7 @@ export function PlayPlayerCard({
         {listing.pitchYellowCard ? (
           <span className="play-player-card__yellow-card">
             <YellowCardIcon size={18} />
-            Yellow card · Previous no-show
+            {t("noShowWarning")}
           </span>
         ) : null}
       </div>

@@ -104,3 +104,31 @@ test("Arabic paragraph direction follows the requested language, not the engine'
   assert.ok(engine.translate("common", "arabic.direction.probe", line, "ar").startsWith("‏"));
   assert.equal(engine.translate("common", "arabic.direction.probe", line, "de"), line.defaultValue);
 });
+
+test("activating an off-Home route does not fetch the Home catalog", async () => {
+  const engine = await import("../packages/ui/src/i18n/engine.ts");
+  await engine.activate("it", ["common"]);
+  assert.equal(
+    engine.translate("home", "hero.title", { defaultValue: "missing" }, "it"),
+    engine.translate("home", "hero.title", { defaultValue: "missing" }, "en"),
+  );
+  await engine.activate("it", ["common", "home"]);
+  assert.notEqual(
+    engine.translate("home", "hero.title", { defaultValue: "missing" }, "it"),
+    engine.translate("home", "hero.title", { defaultValue: "missing" }, "en"),
+  );
+});
+
+test("Play has all seven catalogs and preserves named interpolation values", async () => {
+  const base = await catalog("en", "play");
+  const variables = (line: string) => (line.match(/\{\{\w+\}\}/g) ?? []).sort();
+  for (const language of INTERFACE_LANGUAGES) {
+    const localized = await catalog(language, "play");
+    assert.deepEqual([...localized.keys()].sort(), [...base.keys()].sort(), language);
+    for (const [key, english] of base) {
+      const text = localized.get(key)!;
+      assert.ok(text.trim(), `${language}:${key}`);
+      assert.deepEqual(variables(text), variables(english), `${language}:${key}`);
+    }
+  }
+});

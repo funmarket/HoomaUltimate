@@ -1,3 +1,5 @@
+import { playFailure } from "./play-copy";
+import { useHoomaTranslation } from "@hooma/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
 import type { HelpRequest } from "@hooma/contracts/requests";
@@ -7,6 +9,7 @@ import { RequestFeed } from "../requests/RequestFeed";
 import { RequestTaxonomyFilters } from "../requests/RequestTaxonomyFilters";
 
 export function PlayRequestsPane() {
+  const { t } = useHoomaTranslation("play");
   const { api, transport, protectedError } = useHoomaFrontend();
   const requestsApi = useMemo(() => createRequestsApi(transport), [transport]);
   const [taxonomy, setTaxonomy] = useState<HelpTaxonomyResponse | null>(null);
@@ -75,7 +78,7 @@ export function PlayRequestsPane() {
       })
       .catch((reason) => {
         if (!active) return;
-        setError(protectedError(reason, "Unable to load Play Requests"));
+        setError(playFailure(reason, "loadRequestsError", protectedError));
         setMemberViewer(null);
         setLoading(false);
       });
@@ -99,7 +102,7 @@ export function PlayRequestsPane() {
         setItems(result.items);
         setNextCursor(result.nextCursor);
       } catch (reason) {
-        if (active) setError(protectedError(reason, "Unable to load Play Requests"));
+        if (active) setError(playFailure(reason, "loadRequestsError", protectedError));
       } finally {
         if (active) setLoading(false);
       }
@@ -124,7 +127,7 @@ export function PlayRequestsPane() {
       ]);
       setNextCursor(result.nextCursor);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to load more Play Requests"));
+      setError(playFailure(reason, "loadMoreRequestsError", protectedError));
     } finally {
       setLoadingMore(false);
     }
@@ -135,10 +138,10 @@ export function PlayRequestsPane() {
       <div className="play-section-heading">
         <div>
           <p className="eyebrow">Requests</p>
-          <h2 id="play-requests-title">What players need</h2>
+          <h2 id="play-requests-title">{t("whatPlayersNeed")}</h2>
         </div>
         <a className="play-action play-action--commit" href="/requests/new?surface=PLAY">
-          Create Request
+          {t("createRequest")}
         </a>
       </div>
 

@@ -287,3 +287,34 @@ test("an older pick that fails after a newer pick was made never touches the ban
     dom.window.close();
   }
 });
+
+test("an account language is not copied into the shared device preference", async () => {
+  const dom = installDom(["en-US"]);
+  const React = await import("react");
+  const { renderHook, waitFor, cleanup } = await import("@testing-library/react");
+  const ui = await import("@hooma/ui");
+  const { useAccountInterfaceLanguage } =
+    await import("../packages/frontend/src/interface-language.ts");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+  const transport = { baseUrl: "https://example.invalid" };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ enabled: false, slides: [] }));
+  try {
+    const view = renderHook(({ account }) => useAccountInterfaceLanguage(account), {
+      initialProps: { account: { id: "one", interfaceLanguage: "fr" } },
+      wrapper: ({ children }) =>
+        React.createElement(HoomaFrontendProvider, { transport }, children),
+    });
+    await waitFor(() => assert.equal(ui.currentInterfaceLanguage(), "fr"));
+    assert.equal(ui.readStoredLanguageChoice(), null);
+    view.rerender({ account: { id: "two", interfaceLanguage: "it" } });
+    await waitFor(() => assert.equal(ui.currentInterfaceLanguage(), "it"));
+    view.rerender({ account: { id: "three", interfaceLanguage: null } });
+    await waitFor(() => assert.equal(ui.currentInterfaceLanguage(), "en"));
+  } finally {
+    cleanup();
+    globalThis.fetch = originalFetch;
+    await ui.changeInterfaceLanguage("en", { explicit: false });
+    dom.window.close();
+  }
+});

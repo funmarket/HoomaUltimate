@@ -25,7 +25,11 @@ const common: CommonCatalog = {
   language: {
     title: "Idioma",
     choose: "Escolha seu idioma",
-    coverage: "Já traduzido: Início e este menu. As outras telas continuam em inglês por enquanto.",
+    coverage:
+      "Já traduzidos: Início, Play e este menu. Outros produtos e algumas ferramentas compartilhadas continuam em inglês.",
+    screenLoading: "Carregando esta tela…",
+    screenUnavailable: "Não deu pra carregar esta tela.",
+    reloadScreen: "Recarregar",
     saveFailed: "Não conseguimos salvar o idioma na sua conta. Ele continua ativo neste aparelho.",
   },
 };

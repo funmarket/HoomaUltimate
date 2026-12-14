@@ -1722,7 +1722,7 @@ The frontend caches metadata, in-flight reads and artwork preparation per placem
 - HOOMA-owned text comes from prewritten catalogs, one lazily loaded chunk per language and screen namespace; English is bundled as the fallback for any missing line. No machine translation and no translation API.
 - Voice: natural local phrasing, football language and casual slang where it fits; warnings, payments, errors and confirmations stay plain. BOSS's feature, function and section names (HOOMA, HOOMA NOW, HOOMA Passport, Teams, Pitch, Places, Ride, Requests, Coach Control Room, My Whistle Board, Platform Control Room and the bottom-menu labels) stay exactly as written unless BOSS approves a localized name.
 - Arabic text reads right to left, including mixed Arabic and Latin lines, without mirroring the layout: the document keeps a left-to-right layout, the top and bottom menus keep their layout, order, alignment and behaviour, and banners and artwork are never flipped.
-- Coverage is explicit. Translated today: Home (hero, Quick actions, HOOMA NOW feed chrome) and the avatar menu. Every other screen still shows English, and the Language picker says so; coverage is never presented as app-wide until it is.
+- Coverage is explicit. Translated surfaces are registered in the shared localization coverage list: Home (hero, Quick actions, HOOMA NOW feed chrome), the avatar menu, and Play-owned screens. Shared tools in other domains and remaining screens may still be in English; coverage is never presented as app-wide until it is.
 
 ## 35. Approved current recovery targets
 

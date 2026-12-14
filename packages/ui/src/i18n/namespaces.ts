@@ -1,5 +1,12 @@
-export const INTERFACE_NAMESPACES = ["common", "home"] as const;
+export const INTERFACE_NAMESPACES = ["common", "home", "play"] as const;
 export type InterfaceNamespace = (typeof INTERFACE_NAMESPACES)[number];
+export type InterfaceProductNamespace = Exclude<InterfaceNamespace, "common">;
+
+export function requiredInterfaceNamespaces(
+  product: InterfaceProductNamespace | null,
+): readonly InterfaceNamespace[] {
+  return product ? ["common", product] : ["common"];
+}
 
 export interface TranslateOptions {
   /** Used when a line is missing in every catalog (for example data-driven keys). */
