@@ -23,6 +23,8 @@ The product owner's newest explicit instruction overrides older project document
 
 This living plan controls **execution quality**, not product scope.
 
+For every new feature or authorized UI remodeling, `requirements.md` §3.0 is the current Global UX design authority, enforced by `AGENTS.md` §0A. Historical visual examples, old control defaults and existing CSS are not competing design standards. Preserve explicitly protected compositions and approved artwork, verify actual affected renders, and keep Global Theme ownership and product-world independence. This is not a new task or additional CI gate.
+
 Documentation is part of execution quality. The affected governing docs must be updated with every completed task so the repository does not accumulate stale architectural or product instructions.
 
 ---
