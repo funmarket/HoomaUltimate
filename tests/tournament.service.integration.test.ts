@@ -605,3 +605,99 @@ test("A Team's competition archive is coach-only and counts only its own officia
     await f.cleanup();
   }
 });
+
+test("Team statistics: organizer and the fixture's coaches read confirmed facts only; others are refused", async () => {
+  const f = await fixture(4, 4);
+  try {
+    const entryIds: string[] = [];
+    for (const [index, team] of f.teams.entries()) {
+      const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+      entryIds.push(entry.id);
+    }
+    await f.service.start(f.organizer.id, f.tournament.id, {});
+    const detail = await f.service.detail(f.organizer.id, f.tournament.id);
+    const match = detail.matches.find((m) => m.homeEntryId && m.awayEntryId)!;
+    const fixtureTeamIds = [match.homeEntryId, match.awayEntryId].map(
+      (entryId) => f.teams[entryIds.indexOf(entryId as string)]!.id,
+    );
+    const homeCoach = f.managers[entryIds.indexOf(match.homeEntryId as string)]!;
+    const awayCoach = f.managers[entryIds.indexOf(match.awayEntryId as string)]!;
+    const outsideIndex = f.teams.findIndex((team) => !fixtureTeamIds.includes(team.id));
+    const outsideCoach = f.managers[outsideIndex]!;
+
+    // Before any confirmed report the fixture is untracked: no REFEREE row, no player rows.
+    const before = await f.service.teamFacts(f.organizer.id, f.tournament.id, match.id);
+    assert.equal(before.tracked, false);
+    assert.deepEqual(before.players, []);
+
+    // Official confirmation: a REFEREE row and rows for the players who featured. A player with no row did not feature.
+    const featured = homeCoach.id;
+    const confirmedZero = awayCoach.id;
+    await f.service.applyOfficialResult({
+      tournamentId: f.tournament.id,
+      matchId: match.id,
+      result: { homeScore: 2, awayScore: 1 },
+      reportRef: "report-team-facts",
+      recordedByUserId: f.organizer.id,
+      facts: [
+        {
+          userId: f.organizer.id,
+          role: "REFEREE",
+          teamEntryId: null,
+          appearance: false,
+          goals: 0,
+          yellowCards: 0,
+          redCards: 0,
+          fouls: 0,
+        },
+        {
+          userId: featured,
+          role: "PLAYER",
+          teamEntryId: match.homeEntryId,
+          appearance: true,
+          goals: 2,
+          yellowCards: 1,
+          redCards: 0,
+          fouls: 3,
+        },
+        {
+          userId: confirmedZero,
+          role: "PLAYER",
+          teamEntryId: match.awayEntryId,
+          appearance: true,
+          goals: 0,
+          yellowCards: 0,
+          redCards: 0,
+          fouls: 0,
+        },
+      ],
+    });
+
+    // The organizer and each fixture coach read the same confirmed projection.
+    for (const reader of [f.organizer, homeCoach, awayCoach]) {
+      const facts = await f.service.teamFacts(reader.id, f.tournament.id, match.id);
+      assert.equal(facts.tracked, true, "a confirmed report makes the fixture tracked");
+      assert.equal(facts.players.length, 2, "only the two confirmed players have rows");
+      const withFouls = facts.players.find((p) => p.userId === featured)!;
+      assert.equal(withFouls.fouls, 3);
+      assert.equal(withFouls.goals, 2);
+      const zero = facts.players.find((p) => p.userId === confirmedZero)!;
+      assert.equal(zero.fouls, 0, "a row with fouls 0 is a confirmed zero");
+      assert.ok(
+        !facts.players.some((p) => p.userId === outsideCoach.id),
+        "a player with no row did not feature and is absent",
+      );
+    }
+
+    // Access is restricted: a coach outside the fixture and a bystander are refused, never sent an empty list.
+    await assert.rejects(f.service.teamFacts(outsideCoach.id, f.tournament.id, match.id), {
+      code: "TOURNAMENT_FORBIDDEN",
+    });
+    await assert.rejects(f.service.teamFacts(f.outsider.id, f.tournament.id, match.id), {
+      code: "TOURNAMENT_FORBIDDEN",
+    });
+  } finally {
+    await f.cleanup();
+  }
+});
