@@ -382,6 +382,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       const publicAfter = await service.publicProfile(username);
       assert.equal("photos" in publicAfter, false);
       assert.equal("registrationPlate" in (publicAfter.vehicle ?? {}), false);
+      await assert.rejects(container.rideService.getPublicOfferVehiclePhoto(offer.id), /not found/);
       assert.equal(
         (await container.rideService.getAuthorizedOfferVehiclePhoto(requester.id, offer.id)).key,
         offerPhoto.objectKey,
