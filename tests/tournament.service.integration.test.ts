@@ -718,3 +718,86 @@ test("A League is a round robin with official draws, a derived table and a champ
     await f.cleanup();
   }
 });
+
+test("An official League result settles the table without advancing anyone: draw has no winner, facts are written once, replay is idempotent", async () => {
+  const f = await fixture(4, 4, "LEAGUE");
+  try {
+    const entryIds: string[] = [];
+    for (const [index, team] of f.teams.entries()) {
+      const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+      entryIds.push(entry.id);
+    }
+    await f.service.start(f.organizer.id, f.tournament.id, {});
+    const detail = await f.service.detail(f.organizer.id, f.tournament.id);
+    const drawMatch = detail.matches[0]!;
+    const refereeFact = {
+      userId: f.organizer.id,
+      role: "REFEREE" as const,
+      teamEntryId: null,
+      appearance: false,
+      goals: 0,
+      yellowCards: 0,
+      redCards: 0,
+      fouls: 0,
+    };
+
+    // An official draw: a confirmed result with equal scores, no winner, no advancement and no champion yet.
+    const drawRecord = {
+      tournamentId: f.tournament.id,
+      matchId: drawMatch.id,
+      result: { homeScore: 2, awayScore: 2 },
+      reportRef: "report-league-draw",
+      recordedByUserId: f.organizer.id,
+      facts: [refereeFact],
+    };
+    const drawn = await f.service.applyOfficialResult(drawRecord);
+    assert.equal(drawn.winnerEntryId, null, "an official League draw has no winner");
+    assert.notEqual(drawn.completedAt, null);
+
+    // Replay of the same confirmed report returns the stored result and writes nothing new.
+    const replayed = await f.service.applyOfficialResult(drawRecord);
+    assert.equal(replayed.id, drawn.id);
+    assert.equal(replayed.completedAt, drawn.completedAt, "the replay returns the stored completion time");
+    const factRows = await db.tournamentConfirmedFact.count({ where: { tournamentMatchId: drawMatch.id } });
+    assert.equal(factRows, 1, "the confirmed fact is written exactly once");
+    const revisions = await db.tournamentMatchResultRevision.count({ where: { matchId: drawMatch.id } });
+    assert.equal(revisions, 1, "the replay adds no revision");
+
+    const afterDraw = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(afterDraw.championEntryId, null);
+    const drawnRows = afterDraw.standings.filter((row) => row.played === 1);
+    assert.equal(drawnRows.length, 2, "the two drawn Teams each have one played");
+    assert.ok(drawnRows.every((row) => row.points === 1 && row.drawn === 1));
+    // No bracket advancement: a League never moves a winner into a next slot or completes the tournament.
+    assert.equal(afterDraw.status, "IN_PROGRESS");
+
+    // A decided official result ranks the winner above the loser on points.
+    const decisive = afterDraw.matches.find((m) => m.id !== drawMatch.id && m.completedAt === null)!;
+    const winnerDecided = await f.service.applyOfficialResult({
+      tournamentId: f.tournament.id,
+      matchId: decisive.id,
+      result: { homeScore: 3, awayScore: 0 },
+      reportRef: "report-league-win",
+      recordedByUserId: f.organizer.id,
+      facts: [],
+    });
+    assert.equal(winnerDecided.winnerEntryId, decisive.homeEntryId, "the higher scorer wins a League fixture");
+    const table = (await f.service.detail(f.organizer.id, f.tournament.id)).standings;
+    const home = table.find((row) => row.entryId === decisive.homeEntryId)!;
+    const away = table.find((row) => row.entryId === decisive.awayEntryId)!;
+    // Points come only from official matches: the winner has 3, plus 1 if it also drew earlier; the loser has
+    // only what it earned in the draw.
+    const drewHome = drawMatch.homeEntryId === decisive.homeEntryId || drawMatch.awayEntryId === decisive.homeEntryId;
+    const drewAway = drawMatch.homeEntryId === decisive.awayEntryId || drawMatch.awayEntryId === decisive.awayEntryId;
+    assert.equal(home.points, 3 + (drewHome ? 1 : 0), "the winner's points come from official results only");
+    assert.equal(away.points, drewAway ? 1 : 0, "the loser keeps only what it earned in the official draw");
+    assert.equal(
+      (await f.service.detail(f.organizer.id, f.tournament.id)).status,
+      "IN_PROGRESS",
+      "a partly played League stays open",
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
