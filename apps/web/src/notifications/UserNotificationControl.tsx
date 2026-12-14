@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
 import type { NotificationListQuery } from "@hooma/contracts/notifications";
 import type { PasswordRecoveryCodeResponse } from "@hooma/contracts/auth-recovery";
-import { useHoomaFrontend, type UserNotificationItem } from "@hooma/frontend";
-import { AccountMenuWhistleIcon, useAnchoredPopover } from "@hooma/ui";
+import { useHoomaFrontend, type UserNotificationItem } from "@hooma/frontend/shell";
+import { AccountMenuWhistleIcon, useAnchoredPopover } from "@hooma/ui/shell";
 import { NotificationCard } from "./NotificationCard";
-import { NotificationWhistleRoom } from "./NotificationWhistleRoom";
+import { lazyWithReload } from "@hooma/ui/lazy";
+
+const NotificationWhistleRoom = lazyWithReload(() =>
+  import("@hooma/frontend/entries/whistle")
+    .then(() => import("./NotificationWhistleRoom"))
+    .then((module) => ({ default: module.NotificationWhistleRoom })),
+);
 
 const inboxStatusFilters = [
   { key: "all", label: "All" },
@@ -609,18 +615,20 @@ export function UserNotificationControl({
             if (event.target === event.currentTarget) closeConversation();
           }}
         >
-          <NotificationWhistleRoom
-            key={JSON.stringify([
-              conversation.notificationId,
-              conversation.replyUsername,
-              conversation.replyContext,
-            ])}
-            notificationId={conversation.notificationId}
-            expiresAt={conversation.expiresAt}
-            {...(conversation.replyUsername ? { replyUsername: conversation.replyUsername } : {})}
-            {...(conversation.replyContext ? { replyContext: conversation.replyContext } : {})}
-            onClose={closeConversation}
-          />
+          <Suspense fallback={<p className="status">Loading conversation…</p>}>
+            <NotificationWhistleRoom
+              key={JSON.stringify([
+                conversation.notificationId,
+                conversation.replyUsername,
+                conversation.replyContext,
+              ])}
+              notificationId={conversation.notificationId}
+              expiresAt={conversation.expiresAt}
+              {...(conversation.replyUsername ? { replyUsername: conversation.replyUsername } : {})}
+              {...(conversation.replyContext ? { replyContext: conversation.replyContext } : {})}
+              onClose={closeConversation}
+            />
+          </Suspense>
         </dialog>
       ) : null}
     </div>

@@ -179,6 +179,24 @@ contain no Prisma/persistence code, and are not re-exported from the generic roo
 
 Shared Web/Telegram product feature UI and domain API integration.
 
+**Product-loading boundary:** `apps/web` keeps only the universal shell, essential shared
+infrastructure, and Home in its eager graph. Home uses the explicit `@hooma/frontend/home` and
+`@hooma/ui/home` entries. Other product routes enter through owner-scoped `@hooma/frontend/*`
+entries and load with the router's deferred route mechanism; product styles are imported by those
+entries or their route-owned components. Web application modules must not import the package root
+barrels, because those barrels are compatibility surfaces and can pull unrelated product code or
+styles into startup. Shell-wide Identity, locale/banner, Notifications, Whistle, authentication,
+and navigation remain available where their existing contracts require them. Product API clients
+and product state are initialized only on demand; account-menu-only Teams/Admin lookups wait until
+the menu opens. Product-owned effects, polling and subscriptions must stop when their owning route
+or component leaves scope.
+
+`npm run architecture:check` runs after the production build. It checks source entry discipline and
+the emitted Vite manifest/source maps/startup CSS: static/transitive startup imports may not contain
+deferred product modules or product CSS, and product route entries must remain dynamic imports.
+Changes to shared dependencies are allowed when they are genuinely required by the shell; the
+check guards product ownership and emitted behavior rather than banning shared code by name.
+
 `maps/device/` is the canonical device-location authority: `browser-device-location` alone calls native geolocation; `device-location-session` owns permission observation, validation, freshness, cancellation and cleanup. Existing domain consumers select acquisition options and retain their business/coordinate persistence authority. The shared `DeviceLocationPermissionControl` reuses that session and `useDeviceLocationPermission` in Web registration and Telegram activation; it exposes only permission feedback, never a coordinate payload or persistent consent/preference. The permission hook treats an uninitialized session as unknown without subscribing or starting GPS.
 
 The shared `maps/` package owns the deferred MapLibre/OpenStreetMap geographic renderer and map styles. `places/PlaceLocationMap.tsx` adapts canonical Place summaries; Ride owns its location selection, private-location policy, compatible Ride geocoding routes and narrow public destination map projection. Shared address search uses the configured OpenStreetMap-compatible Nominatim endpoint, with Redis-coordinated request pacing and hashed result caching; the endpoint can be changed through `RIDE_NOMINATIM_BASE_URL`. The generic location picker uses domain-neutral search results and never nests a form inside its caller. Global Maps V4 governs candidate/confirmed selection: map/GPS changes resolve fresh readable labels where authorized, with an explicit manual fallback; confirmed state survives cancellation and failed/stale resolution. Custom destination search can be prefilled; private location descriptions never prefill search. Explicit search adopts the selected result label and coordinate pair; map/GPS use the shared reverse-resolution capability. Private reverse lookups must bypass cache reads and writes; existing rate pacing and redacted errors remain. Search and GPS have component-lifetime guards independent of MapLibre availability; Ride adapters retain app authentication error handling. Ride selectors persist readable labels with complete coordinate pairs, while exact origin/pickup/meeting data stays outside public and Community projections. Search failures are recoverable service errors, not successful empty lookups. Authorized meeting-point coordinates use the authenticated no-store Ride read and are rendered with the shared MapLibre/OpenStreetMap component; labeled schematic SVGs remain map-preview fallbacks.
@@ -223,7 +241,7 @@ Typed fixtures/builders and disposable infrastructure helpers for real tests.
 
 Platform-neutral components, tokens, and governed shared assets. No feature business state.
 
-The shared interface-language module lives under `packages/ui/src/i18n`: a light startup runtime (language list, detection, device choice, bundled English, Arabic text direction) and a lazily loaded engine chunk (i18next with per-language catalogs) used only for non-English languages. Screens translate through `useHoomaTranslation`; `@hooma/frontend` saves a signed-in choice through Identity and keeps the PageBanner locale on the same language.
+The shared interface-language module lives under `packages/ui/src/i18n`: a light startup runtime (language list, detection, device choice, bundled English, Arabic text direction) and a lazily loaded engine chunk (i18next with per-language catalogs) used only for non-English languages. The always-needed `common` namespace is joined only by the visible product's namespace (currently Home or Play). The English Play fallback is a Play-only chunk; the English path never initializes i18next. Screens translate through `useHoomaTranslation`; `@hooma/frontend` saves a signed-in choice through Identity and keeps the PageBanner locale on the same language.
 
 Shared appearance palette roles and control/surface styles live under `packages/ui/src/appearance`.
 The canonical Web bootstrap owns stored preference, first paint and browser chrome;
@@ -312,9 +330,6 @@ This rule exists for scalability and user experience as well as code cleanliness
 | Athletes community, membership, join requests, Calendar | Athletes                                    |
 | Team lineup                                             | Teams                                       |
 | Team challenge + accepted TeamGame coordination         | Teams                                       |
-| TeamGame officiating agreement and official result      | Teams                                       |
-| Referee Board operations                                | Officiating                                 |
-| Tournament results and standings                        | Tournaments                                 |
 | Event lifecycle, RSVP/waitlist, formation, check-in     | Events                                      |
 | Play Open Matches, player listings, match visibility    | Play over Events                            |
 | Shared transient Whistle engine                         | Whistle                                     |
@@ -513,7 +528,7 @@ Current source-backed routes and ownership:
 
 Requests owns its canonical server-backed search, projections, detail/lifecycle behavior, responses and Request media. Donations separately owns free-item offers, private claims, quantity reservation, protected pickup data and ordered item photos through its own tables, service, routes and media cleanup. Fundraising separately owns campaign discovery, contribution intents and audit lifecycle, confirmed-only totals, organizer updates, public crypto destinations and campaign cover media. `/requests/fundme/:fundraiserId` is the Fundraiser detail route; `/fundme` remains a compatibility redirect.
 
-Tournaments is an independent API module at `/api/v1/tournaments` (Tournament-owned `KNOCKOUT` or single-round-robin `LEAGUE` competitions, entries, fixtures, official results, corrections and standings derived from those results; Teams contributes only its narrow capability and public identity answers); its phone-first frontend is `/tournaments` (list and organizer creation) and `/tournaments/:tournamentId` (entries, organizer decisions, start, bracket or League standings, fixtures and results), reached from a Tournaments link in the Teams tab bar. Gamers remains an independent implemented route family at `/gamers`, but it is not listed from the Home gateway. Athletes is an independent implemented route family at `/athletes` and is reached from permanent navigation. ULTRAS remains an independent future domain and is not routed from Home.
+Tournaments is an independent API module at `/api/v1/tournaments` (single-elimination, Tournament-owned entries, fixtures and results; Teams contributes only its narrow capability and identity answers); its phone-first frontend is `/tournaments` (list and organizer creation) and `/tournaments/:tournamentId` (entries, organizer decisions, start, bracket by round, fixtures and results), reached from a Tournaments link in the Teams tab bar. Gamers remains an independent implemented route family at `/gamers`, but it is not listed from the Home gateway. Athletes is an independent implemented route family at `/athletes` and is reached from permanent navigation. ULTRAS remains an independent future domain and is not routed from Home.
 
 HOOMA creation is Communities-owned and creates only canonical HOOMA neighborhood/local Communities. Team creation is Teams-owned and available to any authenticated user as an independent Team; the creator may optionally select a canonical HOOMA Community they actively Found or Coach. Standalone Team authority comes from direct Team responsibilities. The optional Communities-owned continuation is `/hooma/new?after=team-create` back to `/teams/new?communityId=<created-id>` after successful HOOMA creation. Team roster membership remains independent of Community membership.
 
@@ -585,9 +600,7 @@ Geographic functionality (maps, geocoding, routing, tiles, directions links) use
 Replaceable configuration belongs in environment variables, including database/Redis/storage
 credentials, origins, Telegram bot configuration, and Mini App configuration.
 
-`OFFICIATING_CONFIRMATION_ENABLED` is read by the API at startup and is enabled only when its value is exactly `true`; unset or any other value keeps new tracked activation and kickoff disabled. For a release that enables TeamGame and Tournament tracked officiating, set it to `true` consistently on every API replica only after the compatible schema is installed and the release is authorized. Turning it off blocks new activation and kickoff, but does not stop review, return, resubmission or confirmation for a fixture already kicked off; both canonical result writers remain wired. Do not toggle it off while a tracked fixture is live. This is application configuration; this task does not change hosted variables.
-
-Hosted migration preflight for the sporting integration: inspect the exact environment's `_prisma_migrations` rows and checksums, failed/rolled-back entries, schema drift and relevant data before applying anything. Confirm how the five sporting migrations (`20261214100000`, `20261214110000`, `20261214120000`, `20261214130000`, `20261214150000`) will run relative to foundation migration `20261214153500_ride_driver_registration`. A database that already applied `20261214153500` will apply these newly introduced, earlier-timestamped files as pending migrations afterward; validate that actual pending order and dependencies rather than assuming the clean-database chronology. Inspect existing `OfficiatingMatch` contexts and TeamGame references before adding the exactly-one-context check/FK, and validate existing `TournamentMatch` / result-revision rows against the replacement draw check and nullable winner before dropping/replacing constraints. Check DDL locks, API-version compatibility during rollout, backup/recovery and the authorized cutover sequence. Fresh-database migration success does not satisfy these hosted checks.
+`OFFICIATING_CONFIRMATION_ENABLED` (default off) controls only new tracked Referee Board activation and kickoff. It does not stop report review, return, resubmission or confirmation for a fixture already kicked off, and Tournament's official-result writer is always wired. Turning it off during a live fixture is safe for that fixture's completion; it only prevents new tracked matches.
 
 Production claims require evidence from the exact deployed commit. A successful build alone does not prove a complete user flow.
 

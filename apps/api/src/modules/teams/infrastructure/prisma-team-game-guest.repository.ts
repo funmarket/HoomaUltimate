@@ -1,4 +1,3 @@
-import { lockTeamGame } from "./team-game-officiating-roster.js";
 import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
 import type { PrismaClient } from "@hooma/database";
 import type { TeamGameSide } from "@hooma/contracts/team-games";
@@ -174,12 +173,6 @@ export class PrismaTeamGameGuestRepository implements TeamGameGuestRepository {
   }): Promise<GuestRespondResult> {
     const { inviteId, userId, accept } = input;
     return this.db.$transaction(async (tx) => {
-      const target = await tx.teamGameGuestInvite.findUnique({
-        where: { id: inviteId },
-        select: { gameId: true, invitedUserId: true },
-      });
-      if (!target || target.invitedUserId !== userId) return "NOT_FOUND";
-      await lockTeamGame(tx, target.gameId);
       const invite = await tx.teamGameGuestInvite.findUnique({
         where: { id: inviteId },
         select: {
@@ -203,12 +196,7 @@ export class PrismaTeamGameGuestRepository implements TeamGameGuestRepository {
         });
         return "DECLINED";
       }
-      if (
-        invite.game.status === "COMPLETED" ||
-        invite.game.status === "CANCELLED" ||
-        invite.game.status === "ABANDONED"
-      )
-        return "CLOSED";
+      if (invite.game.status === "COMPLETED" || invite.game.status === "CANCELLED") return "CLOSED";
       const participant = await tx.teamGameParticipant.findUnique({
         where: { gameId_userId: { gameId: invite.gameId, userId } },
         select: { id: true, side: true, removedAt: true },

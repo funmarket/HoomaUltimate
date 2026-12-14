@@ -153,6 +153,99 @@ test("Ride and visibility sections load and retry independently without replacin
       ),
     );
     assert.equal(visibilityCalls, 2);
+    cleanup();
+
+    const empty = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://api.test" } },
+        React.createElement(RideDriverVehicleEditor, {
+          rideApi: {
+            ...rideApiBase,
+            getDriverRegistration: async () => ({ ...registration, profile: null }),
+          } as never,
+          profileApi: { ...profileApiBase, visibility: async () => visibility } as never,
+        }),
+      ),
+    );
+    await empty.findByText("0/6 saved");
+    assert.equal(
+      empty
+        .getByText("Vehicle details", { exact: true, selector: "li" })
+        .getAttribute("aria-current"),
+      "step",
+    );
+    const photoActions = empty.getAllByRole("button", { name: /^Add / });
+    assert.equal(photoActions.length, 6);
+    assert.ok(photoActions.every((button) => (button as HTMLButtonElement).disabled));
+    assert.ok(empty.getByText(/Enter a vehicle make and model above/));
+    fireEvent.change(empty.getByLabelText("Vehicle make"), { target: { value: "Dacia" } });
+    fireEvent.change(empty.getByLabelText("Vehicle model"), { target: { value: "Logan" } });
+    assert.ok(photoActions.every((button) => !(button as HTMLButtonElement).disabled));
+    const required = empty.getByRole("region", { name: "Required photos" });
+    assert.equal(
+      required.querySelectorAll('img[src^="/brand/profile/D0"], img[src^="/brand/profile/D10"]')
+        .length,
+      6,
+    );
+    assert.equal(required.querySelectorAll('input[type="file"]').length, 0);
+    fireEvent.click(photoActions[0]!);
+    const camera = empty.getByRole("dialog", { name: "Face photo" });
+    assert.equal(camera.querySelectorAll('input[type="file"]').length, 0);
+    await empty.findByText(/Direct camera capture is unavailable/);
+    assert.ok(empty.getByText(/Open HOOMA in your phone’s browser/));
+    fireEvent.click(empty.getByRole("button", { name: "Cancel", exact: true }));
+    assert.equal(empty.queryByRole("dialog"), null);
+    assert.equal((empty.getByLabelText("Vehicle make") as HTMLInputElement).value, "Dacia");
+
+    Object.assign(dom.window.HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) {
+        this.open = true;
+      },
+      close(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    });
+    let resolveCamera!: (value: MediaStream) => void;
+    let stops = 0;
+    const cameraRequests: MediaStreamConstraints[] = [];
+    Object.defineProperty(dom.window.navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: (options: MediaStreamConstraints) => {
+          cameraRequests.push(options);
+          return new Promise<MediaStream>((resolve) => {
+            resolveCamera = resolve;
+          });
+        },
+      },
+    });
+    for (const [slot, facingMode] of [
+      ["Face photo", "user"],
+      ["Front photo", "environment"],
+    ]) {
+      fireEvent.click(empty.getByRole("button", { name: `Add ${slot}`, exact: true }));
+      await waitFor(() => assert.equal(cameraRequests.length, facingMode === "user" ? 1 : 2));
+      assert.deepEqual(cameraRequests.at(-1)?.audio, false);
+      assert.deepEqual((cameraRequests.at(-1)?.video as MediaTrackConstraints).facingMode, {
+        ideal: facingMode,
+      });
+      fireEvent.click(empty.getByRole("button", { name: "Cancel", exact: true }));
+      const previousStops = stops;
+      resolveCamera({
+        getTracks: () => [
+          {
+            stop: () => {
+              stops += 1;
+            },
+          },
+        ],
+      } as unknown as MediaStream);
+      await waitFor(() => assert.equal(stops, previousStops + 1));
+      assert.equal(empty.queryByRole("dialog"), null);
+    }
+    assert.ok(empty.getByText("Registration preview"));
+    assert.equal(empty.queryByText("Verified driver"), null);
   } finally {
     globalThis.fetch = originalFetch;
     cleanup();

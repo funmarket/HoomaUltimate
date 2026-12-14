@@ -4,7 +4,7 @@ export interface TeamGameTacticsGame {
   readonly id: string;
   readonly kind: "CHALLENGE" | "INTERNAL";
   readonly format: string;
-  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "ABANDONED";
+  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
   readonly homeTeamId: string;
   readonly awayTeamId: string;
 }

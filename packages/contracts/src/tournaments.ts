@@ -4,10 +4,6 @@ import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
 const TOURNAMENT_MIN_TEAMS = 2;
 const TOURNAMENT_MAX_TEAMS = 64;
-/** The initial Points League cap (owner-approved): a single round robin of at most 16 Teams. */
-export const TOURNAMENT_LEAGUE_MAX_TEAMS = 16;
-
-export const tournamentCompetitionSchema = z.enum(["KNOCKOUT", "LEAGUE"]);
 
 export const tournamentStatusSchema = z.enum([
   "REGISTRATION_OPEN",
@@ -22,20 +18,10 @@ export const tournamentCreateSchema = z
     name: z.string().trim().min(3).max(100),
     description: z.string().trim().min(1).max(1000).optional(),
     format: footballFormatSchema,
-    competition: tournamentCompetitionSchema.default("KNOCKOUT"),
     maxTeams: z.number().int().min(TOURNAMENT_MIN_TEAMS).max(TOURNAMENT_MAX_TEAMS),
     timezone: z.string().min(1).max(100).refine(isIanaTimeZone, "Use a valid IANA time zone"),
   })
-  .strict()
-  .superRefine((value, context) => {
-    if (value.competition === "LEAGUE" && value.maxTeams > TOURNAMENT_LEAGUE_MAX_TEAMS) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["maxTeams"],
-        message: `A league holds at most ${TOURNAMENT_LEAGUE_MAX_TEAMS} Teams`,
-      });
-    }
-  });
+  .strict();
 
 export const tournamentEntryCreateSchema = z.object({ teamId: z.string().min(1) }).strict();
 
@@ -103,8 +89,7 @@ export const tournamentResultRevisionSchema = z.object({
   awayScore: z.number().int(),
   homePenalties: z.number().int().nullable(),
   awayPenalties: z.number().int().nullable(),
-  /** Null for a confirmed league draw. */
-  winnerEntryId: z.string().min(1).nullable(),
+  winnerEntryId: z.string().min(1),
   reason: z.string().nullable(),
   recordedAt: z.string().datetime(),
 });
@@ -186,7 +171,6 @@ export const tournamentSummarySchema = z.object({
   name: z.string().min(1),
   description: z.string().nullable(),
   format: footballFormatSchema,
-  competition: tournamentCompetitionSchema,
   maxTeams: z.number().int(),
   timezone: z.string().min(1),
   status: tournamentStatusSchema,
@@ -195,25 +179,10 @@ export const tournamentSummarySchema = z.object({
   createdAt: z.string().datetime(),
 });
 
-/** The Points table of a league: official results only; empty for a knockout. */
-export const tournamentStandingSchema = z.object({
-  entryId: z.string().min(1),
-  rank: z.number().int().min(1),
-  played: z.number().int().min(0),
-  won: z.number().int().min(0),
-  drawn: z.number().int().min(0),
-  lost: z.number().int().min(0),
-  goalsFor: z.number().int().min(0),
-  goalsAgainst: z.number().int().min(0),
-  goalDifference: z.number().int(),
-  points: z.number().int().min(0),
-});
-
 export const tournamentDetailSchema = tournamentSummarySchema.extend({
   isOrganizer: z.boolean(),
   entries: z.array(tournamentEntryViewSchema),
   matches: z.array(tournamentMatchSchema),
-  standings: z.array(tournamentStandingSchema),
 });
 
 export const tournamentListQuerySchema = z.object({
@@ -222,8 +191,7 @@ export const tournamentListQuerySchema = z.object({
   cursor: z.string().min(1).optional(),
 });
 
-export type TournamentCreate = z.input<typeof tournamentCreateSchema>;
-export type TournamentStanding = z.infer<typeof tournamentStandingSchema>;
+export type TournamentCreate = z.infer<typeof tournamentCreateSchema>;
 export type TournamentEntryDecision = z.infer<typeof tournamentEntryDecisionSchema>;
 export type TournamentStart = z.infer<typeof tournamentStartSchema>;
 export type TournamentDrawPreviewInput = z.infer<typeof tournamentDrawPreviewSchema>;

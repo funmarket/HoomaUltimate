@@ -16,7 +16,6 @@ export interface RefereeBoardPanelProps {
   readonly api: RefereeBoardApi;
   readonly tournamentId: string;
   readonly matchId: string;
-  readonly onSetupChanged?: () => void;
 }
 
 const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
@@ -30,12 +29,7 @@ const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
 type CardKind = "WARNING" | "YELLOW" | "RED";
 
 /** The Board for one Tournament fixture. Every control sends a real command; a control shows only when it is allowed. */
-export function RefereeBoardPanel({
-  api,
-  tournamentId,
-  matchId,
-  onSetupChanged,
-}: RefereeBoardPanelProps) {
+export function RefereeBoardPanel({ api, tournamentId, matchId }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
   const { state, error, busy, act, reload } = useRefereeBoard(api, tournamentId, matchId);
@@ -112,17 +106,13 @@ export function RefereeBoardPanel({
         busy={busy}
         onConfirm={() =>
           run(() =>
-            api.confirmReport(tournamentId, matchId, {
-              factsDigest: reviewReport.factsDigest,
-              ...(state.teamGameId && { expectedReportRevision: reviewReport.boardRevision }),
-            }),
+            api.confirmReport(tournamentId, matchId, { factsDigest: reviewReport.factsDigest }),
           )
         }
         onReturn={(reason) =>
           run(() =>
             api.returnReport(tournamentId, matchId, {
               factsDigest: reviewReport.factsDigest,
-              ...(state.teamGameId && { expectedReportRevision: reviewReport.boardRevision }),
               reason,
             }),
           )
@@ -201,14 +191,7 @@ export function RefereeBoardPanel({
   };
 
   // Ordinary viewers get no Board surface; the server decides who may see the Board (organizer, active or pending official).
-  if (
-    !canControl &&
-    !isOrganizer &&
-    !isPending &&
-    !state.viewer.canReviewReport &&
-    !state.abandoned
-  )
-    return null;
+  if (!canControl && !isOrganizer && !isPending) return null;
   return (
     <section className="referee-board-panel" aria-label="Referee Board">
       {isOrganizer ? (
@@ -285,13 +268,11 @@ export function RefereeBoardPanel({
             className="referee-board-panel__action"
             disabled={busy}
             onClick={() =>
-              run(
-                (revision) =>
-                  api.respond(tournamentId, matchId, {
-                    decision: "DECLINE",
-                    expectedRevision: revision,
-                  }),
-                onSetupChanged,
+              run((revision) =>
+                api.respond(tournamentId, matchId, {
+                  decision: "DECLINE",
+                  expectedRevision: revision,
+                }),
               )
             }
           >
@@ -335,13 +316,11 @@ export function RefereeBoardPanel({
                   className="referee-board-panel__action"
                   disabled={busy}
                   onClick={() =>
-                    run(
-                      (revision) =>
-                        api.period(tournamentId, matchId, {
-                          command: "KICKOFF",
-                          expectedRevision: revision,
-                        }),
-                      onSetupChanged,
+                    run((revision) =>
+                      api.period(tournamentId, matchId, {
+                        command: "KICKOFF",
+                        expectedRevision: revision,
+                      }),
                     )
                   }
                 >
@@ -682,14 +661,14 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
     home: {
       name: state.fixture.home.name ?? "Home",
       badgeUrl: state.fixture.home.badgeUrl,
-      score: state.abandoned ? null : state.score.home,
+      score: state.score.home,
     },
     away: {
       name: state.fixture.away.name ?? "Away",
       badgeUrl: state.fixture.away.badgeUrl,
-      score: state.abandoned ? null : state.score.away,
+      score: state.score.away,
     },
-    periodLabel: state.abandoned ? "Abandoned" : PERIOD_LABEL[state.phase],
+    periodLabel: PERIOD_LABEL[state.phase],
     clockLabel: `${String(clockMinutes).padStart(2, "0")}:${clockSeconds}`,
     clockNote: state.clockRunning
       ? "Running match clock"

@@ -142,10 +142,7 @@ export function TeamGameTacticsPanel({
     );
   if (!tactics) return <p className="status">Loading tactics…</p>;
 
-  const closed =
-    tactics.game.status === "COMPLETED" ||
-    tactics.game.status === "CANCELLED" ||
-    tactics.game.status === "ABANDONED";
+  const closed = tactics.game.status === "COMPLETED" || tactics.game.status === "CANCELLED";
   return (
     <section className="team-game-tactics" aria-label="Match tactics">
       {(["HOME", "AWAY"] as const).map((side) => (

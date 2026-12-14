@@ -1,4 +1,3 @@
-import { createTeamGameOfficiatingRouter } from "../../modules/teams/http/team-game-officiating.routes.js";
 import { createRideMeetingPointDirectionsRouter } from "../../modules/rides/http/ride-meeting-point-directions.routes.js";
 import { createRidePlannedRouteRouter } from "../../modules/rides/http/ride-planned-route.routes.js";
 import { createRidePickupDirectionsRouter } from "../../modules/rides/http/ride-pickup-directions.routes.js";
@@ -150,13 +149,6 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       limit: config.API_RATE_LIMIT_WHISTLE_WRITE_MAX_REQUESTS,
     }),
   );
-  if (container.teamGameOfficiating) {
-    router.use("/teams", createTeamGameOfficiatingRouter(container.teamGameOfficiating.teams));
-    router.use(
-      "/teams",
-      createRefereeBoardRouter(container.teamGameOfficiating.service, "TEAM_GAME"),
-    );
-  }
   router.use("/teams", createTeamGameTacticsRouter(container.teamGameTacticsService));
   router.use("/teams", createTeamGameMatchWhistleRouter(container.teamGameMatchWhistleService));
   router.use("/teams", createTeamGameScheduleRouter(container.teamGameScheduleService));

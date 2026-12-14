@@ -1,12 +1,10 @@
-import { OfficiatingError } from "../domain/officiating-error.js";
-import type { Prisma, PrismaClient } from "@hooma/database";
+import type { PrismaClient } from "@hooma/database";
 import type {
   AssignmentRow,
   AssignmentStatus,
   BoardRow,
   EventRow,
   FixtureTx,
-  LineupRow,
   NewEvent,
   RefereeBoardStore,
   ReportActionRow,
@@ -14,18 +12,12 @@ import type {
 } from "../application/referee-board.store.js";
 
 type Db = PrismaClient;
-type Tx = Prisma.TransactionClient;
-
-export interface TeamGameBoardContext {
-  lock(tx: Tx, gameId: string): Promise<void>;
-  lineup(db: Tx, gameId: string): Promise<LineupRow[]>;
-  kickoff(tx: Tx, gameId: string, officialId: string, now: Date): Promise<LineupRow[]>;
-  assertReviewer(tx: Tx, gameId: string, userId: string): Promise<void>;
-  releaseDeclinedAppointment(tx: Tx, gameId: string): Promise<void>;
-}
+type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
 type BoardRecord = {
   id: string;
+  /** The owning Tournament fixture; null for a TeamGame board, which this store does not read yet. */
+  tournamentMatchId: string | null;
   enabled: boolean;
   rulesRevision: number | null;
   periodSeconds: number | null;
@@ -64,9 +56,19 @@ type EventRecord = {
 
 const OPEN_STATUSES: AssignmentStatus[] = ["PENDING", "ACTIVE"];
 
+/**
+ * The Tournament-fixture store reads only boards whose owning context is a Tournament fixture. A TeamGame board is
+ * valid in the database but has no store path yet, so reaching one here is an invariant failure, not a fallback.
+ */
 function toBoard(record: BoardRecord): BoardRow {
+  if (record.tournamentMatchId === null) {
+    throw new Error(
+      "Referee Board row has no Tournament match context; TeamGame boards are not wired yet",
+    );
+  }
   return {
     id: record.id,
+    tournamentMatchId: record.tournamentMatchId,
     enabled: record.enabled,
     rules:
       record.rulesRevision !== null && record.periodSeconds !== null
@@ -126,25 +128,18 @@ const EVENT_SELECT = {
 } as const;
 
 export class PrismaRefereeBoardStore implements RefereeBoardStore {
-  constructor(
-    private readonly db: Db,
-    private readonly teamGame?: TeamGameBoardContext,
-  ) {}
+  constructor(private readonly db: Db) {}
 
   transaction<T>(work: (tx: FixtureTx) => Promise<T>): Promise<T> {
-    return this.db.$transaction((tx) => work(fixtureTx(tx, this.teamGame)));
+    return this.db.$transaction((tx) => work(fixtureTx(tx)));
   }
 
   async readBoard(tournamentMatchId: string) {
-    const record = await this.db.officiatingMatch.findUnique({
-      where: this.teamGame ? { teamGameId: tournamentMatchId } : { tournamentMatchId },
+    const record = await this.db.officiatingMatch.findUnique({ where: { tournamentMatchId } });
+    const lineup = await this.db.tournamentMatchLineup.findMany({
+      where: { matchId: tournamentMatchId },
+      select: { userId: true, entryId: true, role: true },
     });
-    const lineup = this.teamGame
-      ? await this.teamGame.lineup(this.db, tournamentMatchId)
-      : await this.db.tournamentMatchLineup.findMany({
-          where: { matchId: tournamentMatchId },
-          select: { userId: true, entryId: true, role: true },
-        });
     if (!record) {
       return { board: null, open: null, events: [], lineup, report: null, reportActions: [] };
     }
@@ -262,47 +257,28 @@ function toReport(record: {
   };
 }
 
-function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
+function fixtureTx(tx: Tx): FixtureTx {
   return {
     async lockBoard(tournamentId, tournamentMatchId) {
-      // Always lock the context owner first. TeamGame setup creates the board only after both coaches agree.
-      if (teamGame) await teamGame.lock(tx, tournamentMatchId);
-      else await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
-      const created = teamGame
-        ? await tx.officiatingMatch.findUnique({
-            where: { teamGameId: tournamentMatchId },
-            select: { id: true },
-          })
-        : await tx.officiatingMatch.upsert({
-            where: { tournamentMatchId },
-            create: { tournamentMatchId },
-            update: {},
-            select: { id: true },
-          });
-      if (!created)
-        throw new OfficiatingError(
-          "OFFICIATING_NOT_ENABLED",
-          "Both coaches must approve officiating",
-        );
+      // Tournament row first, the same order Tournament's writes use (lockTournament, then the FixtureOfficiationGuard reads), so the two domains never deadlock.
+      await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
+      const created = await tx.officiatingMatch.upsert({
+        where: { tournamentMatchId },
+        create: { tournamentMatchId },
+        update: {},
+        select: { id: true },
+      });
       await tx.$queryRaw`SELECT id FROM "OfficiatingMatch" WHERE id = ${created.id} FOR UPDATE`;
       // Read after the locks: the row is current, so the revision check uses the committed state.
       const record = await tx.officiatingMatch.findUniqueOrThrow({ where: { id: created.id } });
       return toBoard(record);
     },
     async frozenLineup(tournamentMatchId) {
-      if (teamGame) return teamGame.lineup(tx, tournamentMatchId);
       return tx.tournamentMatchLineup.findMany({
         where: { matchId: tournamentMatchId },
         select: { userId: true, entryId: true, role: true },
       });
     },
-    ...(teamGame && {
-      prepareKickoff: (gameId: string, actor: string, now: Date) =>
-        teamGame.kickoff(tx, gameId, actor, now),
-      assertReviewer: (gameId: string, actor: string) => teamGame.assertReviewer(tx, gameId, actor),
-      releaseDeclinedAppointment: (gameId: string) =>
-        teamGame.releaseDeclinedAppointment(tx, gameId),
-    }),
     async saveBoard(boardId, patch) {
       // The rules snapshot is stored as two columns; the rest of the patch maps one-to-one onto the row.
       const { rules, ...rest } = patch;
@@ -430,41 +406,6 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
     },
     async displayNames(userIds) {
       return displayNamesWith(tx, userIds);
-    },
-  };
-}
-
-/** TeamGame setup calls this only while holding the TeamGame owner lock. */
-export function teamGameBoardCommands(tx: Tx) {
-  const boardData = fixtureTx(tx);
-  return {
-    async state(gameId: string) {
-      const record = await tx.officiatingMatch.findUnique({ where: { teamGameId: gameId } });
-      return record
-        ? { board: toBoard(record), report: await boardData.findReport(record.id) }
-        : null;
-    },
-    async updateAppointment(gameId: string, refereeId: string | null, actor: string, now: Date) {
-      const current = await tx.officiatingMatch.findUnique({ where: { teamGameId: gameId } });
-      if (!current && !refereeId) return;
-      const board = current ?? (await tx.officiatingMatch.create({ data: { teamGameId: gameId } }));
-      const open = await boardData.openAssignment(board.id);
-      if (open) await boardData.setAssignmentStatus(open.id, "REVOKED", now, null);
-      if (refereeId) {
-        await boardData.createAssignment(board.id, {
-          officialUserId: refereeId,
-          appointedByUserId: actor,
-          respondedAt: null,
-          status: "PENDING",
-        });
-      }
-      await boardData.saveBoard(board.id, {
-        enabled: refereeId !== null,
-        revision: board.revision + 1,
-      });
-    },
-    eligible(userId: string) {
-      return boardData.officialEligibility(userId);
     },
   };
 }

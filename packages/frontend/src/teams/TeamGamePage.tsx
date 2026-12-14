@@ -18,7 +18,6 @@ const STATUS_LABEL: Record<TeamGameDetail["status"], string> = {
   CONFIRMED: "Confirmed",
   COMPLETED: "Completed",
   CANCELLED: "Cancelled",
-  ABANDONED: "Abandoned",
 };
 
 /** Teams-owned saved match opened from Games or Coach Control; reads only, never creates a game. */
@@ -93,14 +92,6 @@ function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
           {game.challenge?.message ? <p>“{game.challenge.message}”</p> : null}
         </div>
         {game.place ? <PitchVenueDirections placeId={game.place.id} /> : null}
-        {game.challenge ? (
-          <a
-            className="team-game-pitch-link"
-            href={`/teams/games/${encodeURIComponent(game.id)}/referee`}
-          >
-            Open Referee Board
-          </a>
-        ) : null}
         <TeamGameTacticsPanel key={game.id} gameId={game.id} scheduledAt={game.scheduledAt} />
         <TeamGameMatchWhistlePanel key={`${game.id}-whistle`} gameId={game.id} />
         {game.challenge ? (

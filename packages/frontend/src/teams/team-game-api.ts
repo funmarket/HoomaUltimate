@@ -95,7 +95,7 @@ export type TeamGameListItem = {
   id: string;
   kind: "CHALLENGE" | "INTERNAL";
   format: string;
-  status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "ABANDONED";
+  status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
   scheduledAt: string | null;
   endsAt: string | null;
   venueName: string | null;

@@ -17,17 +17,13 @@ import { getAuth } from "../../identity/http/auth-request.js";
 import type { RefereeBoardService } from "../application/referee-board.service.js";
 
 /** Mounted under /tournaments: the Referee Board for one existing fixture. */
-export function createRefereeBoardRouter(
-  service: RefereeBoardService,
-  context: "TOURNAMENT" | "TEAM_GAME" = "TOURNAMENT",
-): Router {
+export function createRefereeBoardRouter(service: RefereeBoardService): Router {
   const router = Router();
-  const teamGame = context === "TEAM_GAME";
-  const base = teamGame ? "/games/:gameId/referee" : "/:tournamentId/matches/:matchId/referee";
+  const base = "/:tournamentId/matches/:matchId/referee";
   const param = (value: unknown): string => String(value);
   const ids = (req: { params: Record<string, unknown> }) => ({
-    tournamentId: param(teamGame ? req.params.gameId : req.params.tournamentId),
-    tournamentMatchId: param(teamGame ? req.params.gameId : req.params.matchId),
+    tournamentId: param(req.params.tournamentId),
+    tournamentMatchId: param(req.params.matchId),
   });
 
   router.get(
@@ -38,37 +34,35 @@ export function createRefereeBoardRouter(
     }),
   );
 
-  if (!teamGame)
-    router.put(
-      `${base}/activation`,
-      asyncHandler(async (req, res) => {
-        const { tournamentId, tournamentMatchId } = ids(req);
-        res.json(
-          await service.setActivation(
-            getAuth(req).userId,
-            tournamentId,
-            tournamentMatchId,
-            officiatingActivationSchema.parse(req.body),
-          ),
-        );
-      }),
-    );
+  router.put(
+    `${base}/activation`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.setActivation(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingActivationSchema.parse(req.body),
+        ),
+      );
+    }),
+  );
 
-  if (!teamGame)
-    router.post(
-      `${base}/appointment`,
-      asyncHandler(async (req, res) => {
-        const { tournamentId, tournamentMatchId } = ids(req);
-        res.json(
-          await service.appoint(
-            getAuth(req).userId,
-            tournamentId,
-            tournamentMatchId,
-            officiatingAppointmentSchema.parse(req.body),
-          ),
-        );
-      }),
-    );
+  router.post(
+    `${base}/appointment`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.appoint(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingAppointmentSchema.parse(req.body),
+        ),
+      );
+    }),
+  );
 
   router.post(
     `${base}/report`,
@@ -113,21 +107,20 @@ export function createRefereeBoardRouter(
     }),
   );
 
-  if (!teamGame)
-    router.post(
-      `${base}/appointment/revoke`,
-      asyncHandler(async (req, res) => {
-        const { tournamentId, tournamentMatchId } = ids(req);
-        res.json(
-          await service.revoke(
-            getAuth(req).userId,
-            tournamentId,
-            tournamentMatchId,
-            officiatingRevokeSchema.parse(req.body),
-          ),
-        );
-      }),
-    );
+  router.post(
+    `${base}/appointment/revoke`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.revoke(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingRevokeSchema.parse(req.body),
+        ),
+      );
+    }),
+  );
 
   router.post(
     `${base}/appointment/response`,

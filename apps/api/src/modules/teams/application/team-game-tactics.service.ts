@@ -49,7 +49,7 @@ export class TeamGameTacticsService {
     formation: TeamGameFormationInput,
   ) {
     const game = await this.requireGame(gameId);
-    if (game.status === "COMPLETED" || game.status === "CANCELLED" || game.status === "ABANDONED")
+    if (game.status === "COMPLETED" || game.status === "CANCELLED")
       throw new TeamError(409, "TEAM_GAME_CLOSED", "This game is closed for formation changes");
     const teamId = side === "HOME" ? game.homeTeamId : game.awayTeamId;
     if (!(await this.access.canViewTeam(userId, teamId)))

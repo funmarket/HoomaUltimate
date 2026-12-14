@@ -1,6 +1,6 @@
 export interface MatchWhistleGame {
   readonly id: string;
-  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "ABANDONED";
+  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
   readonly scheduledAt: Date | null;
   readonly endsAt: Date | null;
   readonly homeTeamId: string;

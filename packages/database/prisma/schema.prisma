@@ -150,7 +150,6 @@ enum TeamGameStatus {
   CONFIRMED
   COMPLETED
   CANCELLED
-  ABANDONED
 }
 
 enum FootballFormat {
@@ -1193,7 +1192,6 @@ model TeamGame {
   disciplineCards TeamDisciplineCard[]
   officialResults TeamGameOfficialResult[]
   officiatingMatch OfficiatingMatch?
-  officiatingAgreement TeamGameOfficiatingAgreement?
 
   @@index([homeTeamId, scheduledAt])
   @@index([awayTeamId, scheduledAt])

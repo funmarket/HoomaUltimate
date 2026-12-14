@@ -105,25 +105,3 @@ model TeamGameCheckIn {
   @@unique([gameId, userId])
   @@index([gameId, checkedInAt])
 }
-
-/// Teams-owned consent and immutable kickoff roster for a two-Team Challenge.
-model TeamGameOfficiatingAgreement {
-  gameId                  String   @id
-  revision                Int      @default(1)
-  refereeUserId           String
-  reviewerUserId          String
-  homeApprovedBy          String?
-  awayApprovedBy          String?
-  homeReadyDigest         String?
-  awayReadyDigest         String?
-  frozenRoster            Json?
-  replacementReviewerId   String?
-  replacementProposedBy   String?
-  replacementSide         TeamGameSide?
-  abandonmentRequestedBy  String?
-  abandonmentRequestReason String?
-  abandonedBy             String?
-  abandonmentReason       String?
-  abandonedAt             DateTime?
-  game                    TeamGame @relation(fields: [gameId], references: [id], onDelete: Restrict)
-}

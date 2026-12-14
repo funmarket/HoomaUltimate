@@ -1,28 +1,28 @@
 import type { HomeCatalog } from "../types.js";
 
 const home: HomeCatalog = {
-  quickActions: "وصول سريع",
+  quickActions: "اختصارات",
   featuresLabel: "ميزات HOOMA",
   hero: {
-    eyebrow: "الكورة في حومتك",
-    title: "لوّج على جماعتك. لوّج على الماتش.",
+    eyebrow: "الكورة في حيّك",
+    title: "جمّع أصحابك. يلا نلعب!",
   },
   gateways: {
     hooma: "المجتمع",
     teams: "أدِر تشكيلتك",
-    pitch: "لوّج على ملعب",
-    spots: "قهاوي وصالات",
-    ride: "هيّا للماتش",
+    pitch: "اعثر على ملعب",
+    spots: "مقاهٍ وصالات",
+    ride: "يلا على المباراة",
     requests: "معدات ودعم",
   },
   now: {
     eyebrow: "مباشر بالقرب منك",
-    introFocused: "مجتمعك على HOOMA قبل، وبعد كل شي صاير على HOOMA توّا.",
-    intro: "كل شي صاير على HOOMA توّا.",
+    introFocused: "مجتمعك على HOOMA أولًا، ثم آخر الأنشطة على HOOMA.",
+    intro: "آخر الأنشطة على HOOMA.",
     liveLabel: "نشاط مباشر",
     live: "مباشر",
-    loading: "توّا نشوفو شنوة صاير…",
-    empty: "ما فما حتى شي عاجل توّا. ارجع بعد شوية.",
+    loading: "لحظة، نشوف الجديد…",
+    empty: "لا أخبار عاجلة الآن. ارجع بعد قليل.",
     retry: "حاول مرة أخرى",
     loadFailed: "تعذّر تحميل النشاط المباشر",
     refreshPaused: "التحديث المباشر متوقف مؤقتًا. نعرض لك آخر نشاط متوفر.",

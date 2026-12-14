@@ -1,4 +1,4 @@
-import type { AppearanceChoice } from "@hooma/ui";
+import type { AppearanceChoice } from "@hooma/ui/settings";
 
 declare global {
   interface Window {

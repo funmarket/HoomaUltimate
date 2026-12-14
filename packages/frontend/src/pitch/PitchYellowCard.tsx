@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { PitchCustomerStanding } from "@hooma/contracts/pitch";
-import { YellowCardIcon } from "@hooma/ui";
+import { YellowCardIcon } from "@hooma/ui/cards";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 

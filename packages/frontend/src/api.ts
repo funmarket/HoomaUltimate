@@ -12,7 +12,6 @@ import {
 } from "@hooma/contracts/notifications";
 import { whistleNotificationActionSchema } from "@hooma/contracts/whistle";
 import type { WhistleBoardPage, WhistleBoardQuery } from "@hooma/contracts/whistle";
-import { createAthletesApi } from "./athletes/api";
 import { createPageBannerApi } from "./page-banner/api";
 import type { AthletesPublicDetail, AthletesPublicSummary } from "@hooma/contracts/athletes";
 import type {
@@ -20,11 +19,6 @@ import type {
   MeResponse,
   ProfilePresentationUpdateInput,
   RegisterInput,
-  TeamCapabilityInput,
-  TeamChallengeCreateInput,
-  TeamCreateInput,
-  TeamLineupInput,
-  TeamUpdateInput,
 } from "@hooma/contracts";
 import type {
   PasswordRecoveryCodeResponse,
@@ -42,7 +36,7 @@ import type {
   CommunityUpdateInput,
   CommunityVisibility,
 } from "@hooma/contracts/communities";
-import { HoomaApiError, request, requestBinary, requestBlob, type HoomaTransport } from "./http";
+import { HoomaApiError, request, type HoomaTransport } from "./http";
 
 export { HoomaApiError, request, requestBinary, requestBlob } from "./http";
 export type { HoomaTransport } from "./http";
@@ -245,7 +239,7 @@ export type TeamGameSummary = {
   kind?: "CHALLENGE" | "INTERNAL";
   format?: string;
   challengeId: string | null;
-  status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "ABANDONED";
+  status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
   scheduledAt: string | null;
   endsAt?: string | null;
   placeId: string | null;
@@ -293,21 +287,38 @@ function parseNotificationResponse<T>(
   return parsed.data;
 }
 
-function publicListPath(filters: TeamListFilters = {}): string {
-  const params = new URLSearchParams();
-  const search = filters.search?.trim();
-  const city = filters.city?.trim();
-  const houma = filters.houma?.trim();
-  if (search) params.set("search", search);
-  if (city) params.set("city", city);
-  if (houma) params.set("houma", houma);
-  if (filters.cursor) params.set("cursor", filters.cursor);
-  params.set("limit", String(filters.limit ?? 30));
-  return `/api/public/v1/teams?${params.toString()}`;
-}
-
 function whistleListPath(path: string, cursor?: string): string {
   return cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path;
+}
+
+function lazyApi<T extends object>(load: () => Promise<T>): T {
+  let pending: Promise<T> | undefined;
+  const methods = new Map<PropertyKey, (...args: unknown[]) => Promise<unknown>>();
+  return new Proxy(
+    {},
+    {
+      get(_target, property) {
+        let method = methods.get(property);
+        if (!method) {
+          method = (...args: unknown[]) => {
+            pending ??= load().catch((error: unknown) => {
+              pending = undefined;
+              throw error;
+            });
+            return pending.then((api) => {
+              const candidate = Reflect.get(api, property) as unknown;
+              if (typeof candidate !== "function") {
+                throw new TypeError(`Deferred API member ${String(property)} is not callable`);
+              }
+              return Reflect.apply(candidate, api, args) as unknown;
+            });
+          };
+          methods.set(property, method);
+        }
+        return method;
+      },
+    },
+  ) as T;
 }
 
 export function createHoomaApi(transport: HoomaTransport) {
@@ -360,105 +371,9 @@ export function createHoomaApi(transport: HoomaTransport) {
   const platformAdmin = {
     overview: () => request<PlatformAdminOverview>(transport, "/api/v1/admin/overview"),
   };
-  const communities = {
-    uploadIdentity: (id: string, slot: "logo" | "banner", file: File) =>
-      requestBinary<{ mediaId: string }>(
-        transport,
-        "/api/v1/communities/" + encodeURIComponent(id) + "/identity/" + slot + "/upload",
-        file,
-        file.type,
-        { method: "POST" },
-      ),
-    publicList: () =>
-      request<PublicCommunityList>(transport, "/api/public/v1/communities?limit=30"),
-    publicDetail: (id: string) =>
-      request<PublicCommunityDetail>(
-        transport,
-        `/api/public/v1/communities/${encodeURIComponent(id)}`,
-      ),
-    create: (input: CommunityCreateInput) =>
-      request<CreatedCommunity>(transport, "/api/v1/communities", {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    update: (id: string, input: CommunityUpdateInput) =>
-      request<CreatedCommunity>(transport, `/api/v1/communities/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        body: JSON.stringify(input),
-      }),
-    archive: (id: string) =>
-      request<{ ok: true }>(transport, `/api/v1/communities/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      }),
-    join: (id: string) =>
-      request<CommunityJoinResult>(
-        transport,
-        `/api/v1/communities/${encodeURIComponent(id)}/join`,
-        {
-          method: "POST",
-        },
-      ),
-    myJoinRequest: (id: string) =>
-      request<{ request: CommunityJoinRequest | null }>(
-        transport,
-        `/api/v1/communities/${encodeURIComponent(id)}/join-request`,
-      ),
-    cancelJoinRequest: (id: string) =>
-      request<{ ok: true }>(
-        transport,
-        `/api/v1/communities/${encodeURIComponent(id)}/join-request`,
-        { method: "DELETE" },
-      ),
-    joinRequests: (id: string) =>
-      request<{ requests: CommunityJoinRequestForFounder[] }>(
-        transport,
-        `/api/v1/communities/${encodeURIComponent(id)}/join-requests`,
-      ),
-    approveJoinRequest: (id: string, userId: string) =>
-      request<{ ok: true }>(
-        transport,
-        `/api/v1/communities/${encodeURIComponent(id)}/join-requests/${encodeURIComponent(userId)}/approve`,
-        { method: "POST" },
-      ),
-    declineJoinRequest: (id: string, userId: string) =>
-      request<{ ok: true }>(
-        transport,
-        `/api/v1/communities/${encodeURIComponent(id)}/join-requests/${encodeURIComponent(userId)}/decline`,
-        { method: "POST" },
-      ),
-    leave: (id: string) =>
-      request<{ ok: true }>(transport, `/api/v1/communities/${encodeURIComponent(id)}/membership`, {
-        method: "DELETE",
-      }),
-    members: (id: string) =>
-      request<CommunityMember[]>(
-        transport,
-        `/api/v1/communities/${encodeURIComponent(id)}/members`,
-      ),
-    addMember: (id: string, username: string) =>
-      request<{ member: { userId: string; username: string } }>(
-        transport,
-        `/api/v1/communities/${encodeURIComponent(id)}/members`,
-        { method: "POST", body: JSON.stringify({ username }) },
-      ),
-    removeMember: (id: string, userId: string) =>
-      request<{ ok: true }>(
-        transport,
-        `/api/v1/communities/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`,
-        { method: "DELETE" },
-      ),
-    appointCoach: (id: string, userId: string) =>
-      request<{ ok: true }>(transport, `/api/v1/communities/${encodeURIComponent(id)}/coaches`, {
-        method: "POST",
-        body: JSON.stringify({ userId }),
-      }),
-    revokeCoach: (id: string, userId: string) =>
-      request<{ ok: true }>(
-        transport,
-        `/api/v1/communities/${encodeURIComponent(id)}/coaches/${encodeURIComponent(userId)}`,
-        { method: "DELETE" },
-      ),
-  };
+  const communities = lazyApi(() =>
+    import("./communities/api").then((module) => module.createCommunitiesApi(transport)),
+  );
   const whistles = {
     board(query: WhistleBoardQuery, signal?: AbortSignal) {
       const params = new URLSearchParams();
@@ -641,126 +556,14 @@ export function createHoomaApi(transport: HoomaTransport) {
       ),
   };
 
-  const athletes = createAthletesApi(transport);
+  const athletes = lazyApi(() =>
+    import("./athletes/api").then((module) => module.createAthletesApi(transport)),
+  );
+  const teams = lazyApi(() =>
+    import("./teams/api").then((module) => module.createTeamsApi(transport)),
+  );
   const pageBanners = createPageBannerApi(transport);
 
-  const teams = {
-    identityContent: (id: string, slot: "badge" | "banner") =>
-      requestBlob(
-        transport,
-        "/api/v1/teams/" + encodeURIComponent(id) + "/identity/" + slot + "/content",
-      ),
-    uploadIdentity: (id: string, slot: "badge" | "banner", file: File) =>
-      requestBinary<{ mediaId: string }>(
-        transport,
-        "/api/v1/teams/" + encodeURIComponent(id) + "/identity/" + slot + "/upload",
-        file,
-        file.type,
-        { method: "POST" },
-      ),
-    publicList: (filters?: TeamListFilters) =>
-      request<PublicTeamList>(transport, publicListPath(filters)),
-    mine: () => request<PublicTeamSummary[]>(transport, "/api/v1/teams/mine"),
-    managed: () => request<ManagedTeam[]>(transport, "/api/v1/teams/managed"),
-    publicDetail: (teamId: string) =>
-      request<TeamControlDetail>(transport, `/api/public/v1/teams/${encodeURIComponent(teamId)}`),
-    controlDetail: (teamId: string) =>
-      request<TeamControlDetail>(transport, `/api/v1/teams/${encodeURIComponent(teamId)}/control`),
-    create: (input: TeamCreateInput) =>
-      request<{ id: string }>(transport, "/api/v1/teams", {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    update: (teamId: string, input: TeamUpdateInput) =>
-      request(transport, `/api/v1/teams/${encodeURIComponent(teamId)}`, {
-        method: "PATCH",
-        body: JSON.stringify(input),
-      }),
-    archive: (teamId: string) =>
-      request<{ ok: true }>(transport, `/api/v1/teams/${encodeURIComponent(teamId)}`, {
-        method: "DELETE",
-      }),
-    addPlayer: (teamId: string, userId: string) =>
-      request(transport, `/api/v1/teams/${encodeURIComponent(teamId)}/players`, {
-        method: "POST",
-        body: JSON.stringify({ userId }),
-      }),
-    removePlayer: (teamId: string, userId: string) =>
-      request(
-        transport,
-        `/api/v1/teams/${encodeURIComponent(teamId)}/players/${encodeURIComponent(userId)}`,
-        { method: "DELETE" },
-      ),
-    assignAssistant: (
-      teamId: string,
-      userId: string,
-      capabilities: readonly TeamCapabilityInput[],
-    ) =>
-      request(transport, `/api/v1/teams/${encodeURIComponent(teamId)}/assistants`, {
-        method: "POST",
-        body: JSON.stringify({ userId, capabilities }),
-      }),
-    revokeAssistant: (teamId: string, userId: string) =>
-      request(
-        transport,
-        `/api/v1/teams/${encodeURIComponent(teamId)}/assistants/${encodeURIComponent(userId)}`,
-        { method: "DELETE" },
-      ),
-    currentLineup: (teamId: string) =>
-      request<TeamLineupView | null>(
-        transport,
-        `/api/v1/teams/${encodeURIComponent(teamId)}/lineups/current`,
-      ),
-    saveCurrentLineup: (teamId: string, input: TeamLineupInput) =>
-      request<TeamLineupView>(
-        transport,
-        `/api/v1/teams/${encodeURIComponent(teamId)}/lineups/current`,
-        {
-          method: "PUT",
-          body: JSON.stringify(input),
-        },
-      ),
-    createChallenge: (input: TeamChallengeCreateInput) =>
-      request(transport, "/api/v1/teams/challenges", {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    incomingChallenges: () =>
-      request<TeamChallengeSummary[]>(transport, "/api/v1/teams/challenges/incoming"),
-    outgoingChallenges: () =>
-      request<TeamChallengeSummary[]>(transport, "/api/v1/teams/challenges/outgoing"),
-    games: () => request<TeamGameSummary[]>(transport, "/api/v1/teams/games"),
-    game: (id: string) =>
-      request<TeamGameDetail>(transport, `/api/v1/teams/games/${encodeURIComponent(id)}`),
-    challenge: (id: string) =>
-      request<TeamChallengeSummary>(
-        transport,
-        `/api/v1/teams/challenges/${encodeURIComponent(id)}`,
-      ),
-    challengeMessages: (id: string) =>
-      request<TeamChallengeMessageView[]>(
-        transport,
-        `/api/v1/teams/challenges/${encodeURIComponent(id)}/messages`,
-      ),
-    sendChallengeMessage: (id: string, body: string) =>
-      request<TeamChallengeMessageView>(
-        transport,
-        `/api/v1/teams/challenges/${encodeURIComponent(id)}/messages`,
-        { method: "POST", body: JSON.stringify({ body }) },
-      ),
-    acceptChallenge: (id: string) =>
-      request(transport, `/api/v1/teams/challenges/${encodeURIComponent(id)}/accept`, {
-        method: "POST",
-      }),
-    declineChallenge: (id: string) =>
-      request(transport, `/api/v1/teams/challenges/${encodeURIComponent(id)}/decline`, {
-        method: "POST",
-      }),
-    cancelChallenge: (id: string) =>
-      request(transport, `/api/v1/teams/challenges/${encodeURIComponent(id)}/cancel`, {
-        method: "POST",
-      }),
-  };
   return {
     identity,
     platformAdmin,

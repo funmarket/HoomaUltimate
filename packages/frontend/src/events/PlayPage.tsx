@@ -1,3 +1,6 @@
+import { PlayCatalogPending } from "./PlayCatalogPending";
+import { playFailure, playText } from "./play-copy";
+import { useHoomaTranslation } from "@hooma/ui";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import {
   useCallback,
@@ -10,7 +13,8 @@ import {
 } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { PlayPlayerAvailabilityInput } from "@hooma/contracts/play";
-import { PickupMatchCard, UserAvatar } from "@hooma/ui";
+import { PickupMatchCard } from "@hooma/ui/play";
+import { UserAvatar } from "@hooma/ui/media";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { PageBanner } from "../page-banner/PageBanner";
@@ -49,6 +53,7 @@ export function PlayPage({
 }: {
   PlayerOverlay?: ComponentType<PlayPlayerOverlayProps>;
 }) {
+  const { t, language, ready } = useHoomaTranslation("play");
   const accountId = useIdentityScope();
   const [openPlayer, setOpenPlayer] = useState<{
     id: string;
@@ -102,9 +107,7 @@ export function PlayPage({
     setPlayersLoading(true);
     setPlayersError("");
     void loadListings()
-      .catch((reason) =>
-        setPlayersError(errorMessage(reason, "Player listings could not be loaded")),
-      )
+      .catch((reason) => setPlayersError(errorMessage(reason, playText("loadPlayersError"))))
       .finally(() => setPlayersLoading(false));
   }, [loadListings]);
 
@@ -117,7 +120,7 @@ export function PlayPage({
         if (active) setMe(response);
       })
       .catch((reason) => {
-        if (active) setMemberError(errorMessage(reason, "Unable to check your HOOMA account"));
+        if (active) setMemberError(errorMessage(reason, playText("checkAccountError")));
       })
       .finally(() => {
         if (active) setAccountLoading(false);
@@ -147,7 +150,7 @@ export function PlayPage({
         setEventsNextCursor(page.nextCursor);
       })
       .catch((reason) => {
-        if (active) setEventsError(protectedError(reason, "Matches could not be loaded"));
+        if (active) setEventsError(playFailure(reason, "loadGamesError", protectedError));
       })
       .finally(() => {
         if (active) setEventsLoading(false);
@@ -174,8 +177,7 @@ export function PlayPage({
         setManagedEvents(mineEvents);
       })
       .catch((reason) => {
-        if (active)
-          setMemberError(protectedError(reason, "Unable to load your Play account state"));
+        if (active) setMemberError(playFailure(reason, "loadPlayError", protectedError));
       });
     return () => {
       active = false;
@@ -203,7 +205,7 @@ export function PlayPage({
       setEvents((current) => [...current, ...page.items]);
       setEventsNextCursor(page.nextCursor);
     } catch (reason) {
-      setEventsError(protectedError(reason, "Matches could not be loaded"));
+      setEventsError(playFailure(reason, "loadGamesError", protectedError));
     } finally {
       setEventsLoading(false);
     }
@@ -222,7 +224,7 @@ export function PlayPage({
       if (success) setNotice(success);
       await loadListings();
     } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to update your player card"));
+      setMemberError(playFailure(reason, "updateCardError", protectedError));
     } finally {
       setSaving(false);
     }
@@ -248,7 +250,7 @@ export function PlayPage({
     try {
       const teams = await teamOfferApi.recruitingTeams();
       if (!teams.length) {
-        setMemberError("You need a Team where you can manage the roster before sending an offer.");
+        setMemberError(playText("teamRequired"));
         return;
       }
       setRecruitingTeams(teams);
@@ -256,7 +258,7 @@ export function PlayPage({
       setOfferMessage("");
       setOfferListing(listing);
     } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to prepare Team offer"));
+      setMemberError(playFailure(reason, "prepareOfferError", protectedError));
     } finally {
       setOfferLoading(false);
     }
@@ -276,14 +278,14 @@ export function PlayPage({
     try {
       const availableEvents = await playApi.managedEvents();
       if (!availableEvents.length) {
-        setMemberError("You need an active Play event you can manage before inviting a player.");
+        setMemberError(playText("gameRequired"));
         return;
       }
       setManagedEvents(availableEvents);
       setInviteEventId(availableEvents[0]?.id ?? "");
       setInviteListing(listing);
     } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to prepare game invitation"));
+      setMemberError(playFailure(reason, "prepareInviteError", protectedError));
     } finally {
       setInviteLoading(false);
     }
@@ -305,13 +307,17 @@ export function PlayPage({
         message: offerMessage.trim() || null,
       });
       await loadActionState();
-      setNotice(`Team offer sent to ${offerListing.presentation?.displayName ?? "player"}.`);
+      setNotice(
+        playText("offerSent", {
+          name: offerListing.presentation?.displayName ?? playText("player"),
+        }),
+      );
       setOfferListing(null);
       setRecruitingTeams([]);
       setOfferTeamId("");
       setOfferMessage("");
     } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to send Team offer"));
+      setMemberError(playFailure(reason, "sendOfferError", protectedError));
     } finally {
       setOfferLoading(false);
     }
@@ -330,12 +336,16 @@ export function PlayPage({
     try {
       await playApi.sendEventInvite(inviteListing.id, { eventId: inviteEventId });
       await loadActionState();
-      setNotice(`Game invitation sent to ${inviteListing.presentation?.displayName ?? "player"}.`);
+      setNotice(
+        playText("inviteSent", {
+          name: inviteListing.presentation?.displayName ?? playText("player"),
+        }),
+      );
       setInviteListing(null);
       setInviteEventId("");
       await loadManagedEvents().catch(() => undefined);
     } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to send game invitation"));
+      setMemberError(playFailure(reason, "sendInviteError", protectedError));
     } finally {
       setInviteLoading(false);
     }
@@ -386,9 +396,18 @@ export function PlayPage({
     setOpenPlayer(null);
   }, [accountId, activeView]);
 
+  const banner = <PageBanner placementId="PLAY_TOP" className="page-banner--play" />;
+  if (!ready)
+    return (
+      <section className="play-page">
+        {banner}
+        <PlayCatalogPending />
+      </section>
+    );
+
   return (
     <section className="play-page">
-      <PageBanner placementId="PLAY_TOP" className="page-banner--play" />
+      {banner}
       <div className="hooma-lane--content">
         <a className="page-banner__action page-banner__action--play" href="/events/new">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -399,7 +418,7 @@ export function PlayPage({
               strokeLinecap="round"
             />
           </svg>
-          Create match
+          {t("createMatch")}
         </a>
       </div>
 
@@ -407,7 +426,7 @@ export function PlayPage({
         <div
           className="play-view-tabs play-view-tabs--four"
           role="tablist"
-          aria-label="Play sections"
+          aria-label={t("sections")}
         >
           <button
             className={`play-view-tab${activeView === "games" ? " is-active" : ""}`}
@@ -417,7 +436,7 @@ export function PlayPage({
             data-light-tab="sport"
             onClick={() => setActiveView("games")}
           >
-            Games
+            {t("games")}
           </button>
           <button
             className={`play-view-tab${activeView === "players" ? " is-active" : ""}`}
@@ -427,7 +446,7 @@ export function PlayPage({
             data-light-tab="people"
             onClick={() => setActiveView("players")}
           >
-            Players
+            {t("players")}
           </button>
           <button
             className={`play-view-tab${activeView === "requests" ? " is-active" : ""}`}
@@ -447,7 +466,7 @@ export function PlayPage({
             data-light-tab="neutral"
             onClick={() => setActiveView("mine")}
           >
-            Mine
+            {t("mine")}
           </button>
         </div>
       </div>
@@ -468,25 +487,25 @@ export function PlayPage({
           <section className="play-section" aria-labelledby="open-matches-title">
             <div className="play-section-heading">
               <div>
-                <p className="eyebrow">Games</p>
-                <h2 id="open-matches-title">Pickup games</h2>
+                <p className="eyebrow">{t("games")}</p>
+                <h2 id="open-matches-title">{t("pickupGames")}</h2>
               </div>
             </div>
             {!accountLoading && !me ? (
               <div className="play-state panel">
-                <strong>Sign in to see games.</strong>
-                <span>Open matches are available to HOOMA accounts.</span>
+                <strong>{t("loginGames")}</strong>
+                <span>{t("openMembers")}</span>
                 {signInHref ? (
                   <a className="play-action play-action--commit" href={signInHref}>
-                    Sign in
+                    {t("signIn")}
                   </a>
                 ) : null}
               </div>
             ) : null}
-            {eventsLoading ? <div className="play-state panel">Loading matches…</div> : null}
+            {eventsLoading ? <div className="play-state panel">{t("loadingGames")}</div> : null}
             {!eventsLoading && eventsError ? (
               <div className="play-state panel error">
-                Matches could not be loaded: {eventsError}
+                {t("loadGamesError")}: {eventsError}
               </div>
             ) : null}
             {!eventsError && me && events.length ? (
@@ -496,13 +515,19 @@ export function PlayPage({
                     <PickupMatchCard
                       key={event.id}
                       title={event.title}
-                      dateLabel={formatDate(event.startsAt)}
+                      dateLabel={formatDate(event.startsAt, language)}
                       venueName={event.place?.name || event.venueName || event.address}
-                      communityName={event.community?.name ?? "HOOMA match"}
+                      communityName={event.community?.name ?? t("hoomaMatch")}
                       goingCount={event._count.rsvps}
                       capacity={event.capacity}
                       format={event.playDetails?.format ?? null}
                       href={`/events/${event.id}`}
+                      labels={{
+                        pickup: t("pickupMatch"),
+                        essentials: t("matchEssentials"),
+                        going: t("going"),
+                        open: t("matchPage"),
+                      }}
                     />
                   ))}
                 </div>
@@ -513,15 +538,15 @@ export function PlayPage({
                     onClick={() => void loadMoreMatches()}
                     disabled={eventsLoading}
                   >
-                    {eventsLoading ? "Loading…" : "Load more matches"}
+                    {eventsLoading ? t("loading") : t("moreGames")}
                   </button>
                 ) : null}
               </>
             ) : null}
             {!eventsLoading && !eventsError && me && !events.length ? (
               <div className="play-state panel">
-                <strong>No open matches yet.</strong>
-                <span>Create the first pickup match for your HOOMA community.</span>
+                <strong>{t("emptyGames")}</strong>
+                <span>{t("firstGame")}</span>
               </div>
             ) : null}
           </section>
@@ -533,22 +558,20 @@ export function PlayPage({
           <section className="play-section" aria-labelledby="players-looking-title">
             {!accountLoading && !me && signInHref ? (
               <a className="play-player-publish" href={signInHref}>
-                Sign in to publish
+                {t("loginPublish")}
               </a>
             ) : null}
             {!accountLoading && me ? (
               <div className="play-player-editor">
                 <div className="play-player-editor__heading">
-                  <strong>{myListing?.isPublished ? "Your availability" : "Want to play?"}</strong>
+                  <strong>{myListing?.isPublished ? t("availability") : t("wantToPlay")}</strong>
                   {myListing?.isPublished ? (
                     <span className="play-looking-badge">
-                      <i aria-hidden="true" /> Live · Player card published
+                      <i aria-hidden="true" /> {t("cardPublished")}
                     </span>
                   ) : null}
                   <span>
-                    {myListing?.isPublished
-                      ? "Choose what you are looking for on your card below."
-                      : "Publish your player card so other HOOMA users can find you."}
+                    {myListing?.isPublished ? t("chooseSearch") : t("publishForDiscovery")}
                   </span>
                 </div>
                 {myListing?.isPublished ? (
@@ -557,28 +580,18 @@ export function PlayPage({
                     type="button"
                     disabled={saving}
                     data-light-action="danger"
-                    onClick={() =>
-                      void setAvailability(
-                        { isPublished: false },
-                        "Your player card has been removed from the list.",
-                      )
-                    }
+                    onClick={() => void setAvailability({ isPublished: false }, t("cardRemoved"))}
                   >
-                    {saving ? "Saving…" : "Remove from player list"}
+                    {saving ? t("saving") : t("removeCard")}
                   </button>
                 ) : (
                   <button
                     className="play-player-editor__action"
                     type="button"
                     disabled={saving}
-                    onClick={() =>
-                      void setAvailability(
-                        { isPublished: true },
-                        "Your player card is now visible in Players.",
-                      )
-                    }
+                    onClick={() => void setAvailability({ isPublished: true }, t("cardNowVisible"))}
                   >
-                    {saving ? "Saving…" : "Publish my player card"}
+                    {saving ? t("saving") : t("publishCard")}
                   </button>
                 )}
               </div>
@@ -597,21 +610,21 @@ export function PlayPage({
                         offerListing.presentation?.photoUrl,
                         transport.baseUrl,
                       )}
-                      displayName={offerListing.presentation?.displayName ?? "Player"}
+                      displayName={offerListing.presentation?.displayName ?? t("player")}
                     />
                   </div>
                   <div>
-                    <strong>{offerListing.presentation?.displayName ?? "Player"}</strong>
+                    <strong>{offerListing.presentation?.displayName ?? t("player")}</strong>
                     <small>
                       {offerListing.presentation?.username
                         ? `@${offerListing.presentation.username}`
-                        : "Looking for a team"}
+                        : t("lookingTeam")}
                     </small>
                   </div>
                 </div>
                 <div>
-                  <h3>Offer a spot</h3>
-                  <p>Choose a team you manage.</p>
+                  <h3>{t("offerSpot")}</h3>
+                  <p>{t("chooseTeam")}</p>
                 </div>
                 <div className="play-sheet__choices" role="listbox" aria-label="Teams">
                   {recruitingTeams.map((team) => (
@@ -625,34 +638,32 @@ export function PlayPage({
                       onClick={() => setOfferTeamId(team.id)}
                     >
                       <strong>{team.name}</strong>
-                      <span>Offer a roster spot</span>
+                      <span>{t("offerRosterSpot")}</span>
                     </button>
                   ))}
                 </div>
                 <label>
-                  Message (optional)
+                  {t("messageOptional")}
                   <textarea
                     value={offerMessage}
                     onChange={(event) => setOfferMessage(event.target.value)}
                     maxLength={240}
                     rows={3}
-                    placeholder="Come train with us this week."
+                    placeholder={t("trainingExample")}
                     disabled={offerLoading}
                   />
                 </label>
-                {selectedOfferPending ? (
-                  <p>This team already has a pending offer for this player.</p>
-                ) : null}
+                {selectedOfferPending ? <p>{t("duplicateOffer")}</p> : null}
                 <button
                   className="play-action play-action--commit play-action--block"
                   type="submit"
                   disabled={offerLoading || !offerTeamId || selectedOfferPending}
                 >
                   {offerLoading
-                    ? "Sending…"
+                    ? t("sending")
                     : selectedOfferPending
-                      ? "Offer pending"
-                      : "Send offer"}
+                      ? t("offerPending")
+                      : t("sendOffer")}
                 </button>
                 <button
                   className="play-action play-action--quiet"
@@ -660,7 +671,7 @@ export function PlayPage({
                   disabled={offerLoading}
                   onClick={() => setOfferListing(null)}
                 >
-                  Cancel
+                  {t("cancel")}
                 </button>
               </form>
             ) : null}
@@ -678,25 +689,27 @@ export function PlayPage({
                         inviteListing.presentation?.photoUrl,
                         transport.baseUrl,
                       )}
-                      displayName={inviteListing.presentation?.displayName ?? "Player"}
+                      displayName={inviteListing.presentation?.displayName ?? t("player")}
                     />
                   </div>
                   <div>
-                    <strong>{inviteListing.presentation?.displayName ?? "Player"}</strong>
+                    <strong>{inviteListing.presentation?.displayName ?? t("player")}</strong>
                     <small>
                       {inviteListing.presentation?.username
                         ? `@${inviteListing.presentation.username}`
-                        : "Looking for a game"}
+                        : t("lookingGame")}
                     </small>
                   </div>
                 </div>
                 <div>
                   <h3>
-                    Invite {inviteListing.presentation?.displayName ?? "this player"} to a game
+                    {inviteListing.presentation?.displayName
+                      ? t("inviteNamed", { name: inviteListing.presentation.displayName })
+                      : t("inviteTitle")}
                   </h3>
-                  <p>Choose a match and send an invite.</p>
+                  <p>{t("chooseGame")}</p>
                 </div>
-                <div className="play-sheet__choices" role="listbox" aria-label="Games">
+                <div className="play-sheet__choices" role="listbox" aria-label={t("games")}>
                   {managedEvents.map((managedEvent) => (
                     <button
                       key={managedEvent.id}
@@ -710,23 +723,21 @@ export function PlayPage({
                       onClick={() => setInviteEventId(managedEvent.id)}
                     >
                       <strong>{managedEvent.title}</strong>
-                      <span>{formatDate(managedEvent.startsAt)}</span>
+                      <span>{formatDate(managedEvent.startsAt, language)}</span>
                     </button>
                   ))}
                 </div>
-                {selectedInvitePending ? (
-                  <p>This game already has a pending invite for this player.</p>
-                ) : null}
+                {selectedInvitePending ? <p>{t("duplicateInvite")}</p> : null}
                 <button
                   className="play-action play-action--commit play-action--block"
                   type="submit"
                   disabled={inviteLoading || !inviteEventId || selectedInvitePending}
                 >
                   {inviteLoading
-                    ? "Sending…"
+                    ? t("sending")
                     : selectedInvitePending
-                      ? "Invite pending"
-                      : "Send invite"}
+                      ? t("invitePending")
+                      : t("sendInvite")}
                 </button>
                 <button
                   className="play-action play-action--quiet"
@@ -734,14 +745,14 @@ export function PlayPage({
                   disabled={inviteLoading}
                   onClick={() => setInviteListing(null)}
                 >
-                  Cancel
+                  {t("cancel")}
                 </button>
               </form>
             ) : null}
             <h2 id="players-looking-title" className="play-list-title">
-              Looking to play
+              {t("lookingToPlay")}
             </h2>
-            {playersLoading ? <div className="play-state panel">Loading players…</div> : null}
+            {playersLoading ? <div className="play-state panel">{t("loadingPlayers")}</div> : null}
             {!playersLoading && playersError ? (
               <div className="play-state panel error">{playersError}</div>
             ) : null}
@@ -770,10 +781,8 @@ export function PlayPage({
             ) : null}
             {!playersLoading && !playersError && !visibleListings.length ? (
               <div className="play-player-empty panel">
-                <strong>No players are looking right now.</strong>
-                <span>
-                  Published availability will appear here without requiring visitors to sign in.
-                </span>
+                <strong>{t("emptyPlayers")}</strong>
+                <span>{t("publicAvailability")}</span>
               </div>
             ) : null}
             {PlayerOverlay && selectedPlayer ? (
@@ -790,7 +799,7 @@ export function PlayPage({
                         ...(selectedPlayer.lookingForGame
                           ? [
                               {
-                                label: "Invite",
+                                label: t("invite"),
                                 run: () => {
                                   setOpenPlayer(null);
                                   void startInvite(selectedPlayer);
@@ -801,7 +810,7 @@ export function PlayPage({
                         ...(selectedPlayer.lookingForTeam
                           ? [
                               {
-                                label: "Offer a spot",
+                                label: t("offerSpot"),
                                 run: () => {
                                   setOpenPlayer(null);
                                   void startHire(selectedPlayer);
@@ -829,16 +838,16 @@ export function PlayPage({
           <section className="play-section play-mine" aria-labelledby="mine-title">
             <div className="play-section-heading">
               <div>
-                <p className="eyebrow">Mine</p>
-                <h2 id="mine-title">Your board</h2>
+                <p className="eyebrow">{t("mine")}</p>
+                <h2 id="mine-title">{t("yourBoard")}</h2>
               </div>
             </div>
             {!accountLoading && !me ? (
               <div className="play-state panel">
-                <strong>Sign in to see your games.</strong>
+                <strong>{t("loginMine")}</strong>
                 {signInHref ? (
                   <a className="play-action play-action--commit" href={signInHref}>
-                    Sign in
+                    {t("signIn")}
                   </a>
                 ) : null}
               </div>
@@ -849,48 +858,48 @@ export function PlayPage({
                   {myListing?.isPublished ? (
                     <>
                       <span className="play-looking-badge">
-                        <i aria-hidden="true" /> Live · Player card published
+                        <i aria-hidden="true" /> {t("cardPublished")}
                       </span>
-                      <strong>Your player card is visible on Players</strong>
+                      <strong>{t("myCardVisible")}</strong>
                       <button
                         className="play-action play-action--secondary"
                         type="button"
                         onClick={() => setActiveView("players")}
                       >
-                        Manage on Players
+                        {t("managePlayers")}
                       </button>
                     </>
                   ) : (
                     <>
-                      <strong>You are not listed right now</strong>
-                      <span>Publish your player card when you want a game or a team.</span>
+                      <strong>{t("unlisted")}</strong>
+                      <span>{t("publishWhenReady")}</span>
                       <button
                         className="play-action play-action--primary"
                         type="button"
                         onClick={() => setActiveView("players")}
                       >
-                        Go to Players
+                        {t("goPlayers")}
                       </button>
                     </>
                   )}
                 </div>
-                <h3 className="play-mine-heading">Your games</h3>
+                <h3 className="play-mine-heading">{t("yourGames")}</h3>
                 {managedEvents.length ? (
                   <div className="play-match-list">
                     {managedEvents.map((managedEvent) => (
                       <PickupMatchCard
                         key={managedEvent.id}
                         title={managedEvent.title}
-                        dateLabel={formatDate(managedEvent.startsAt)}
+                        dateLabel={formatDate(managedEvent.startsAt, language)}
                         format="Organizer"
                         href={`/events/${managedEvent.id}`}
                       />
                     ))}
                   </div>
                 ) : (
-                  <p className="play-mine-empty">Games you organize will show up here.</p>
+                  <p className="play-mine-empty">{t("emptyMine")}</p>
                 )}
-                <h3 className="play-mine-heading">Waiting on you</h3>
+                <h3 className="play-mine-heading">{t("waitingOnYou")}</h3>
                 <EventInvitesPanel />
                 <TeamOffersPanel />
                 <TeamGameGuestInvitesPanel />
@@ -903,8 +912,8 @@ export function PlayPage({
   );
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
+function formatDate(value: string, language?: string) {
+  return new Intl.DateTimeFormat(language, {
     weekday: "short",
     month: "short",
     day: "numeric",

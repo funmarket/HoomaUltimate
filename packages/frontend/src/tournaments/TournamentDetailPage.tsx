@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { TeamBadge, TeamPeopleIcon } from "@hooma/ui";
+import { TeamBadge, TeamPeopleIcon } from "@hooma/ui/team";
 import { useHoomaFrontend } from "../context";
 import { zonedInputToInstant } from "../time/zoned-wall-time";
-import { competitionLabel, fixtureRoundLabel, viewerTimeZone } from "./tournament-format";
+import { viewerTimeZone } from "./tournament-format";
 import type { TournamentMatch } from "@hooma/contracts/tournaments";
 import { createTournamentsApi } from "./api";
 import { createRefereeBoardApi } from "../officiating/api";
@@ -15,6 +15,7 @@ import {
   currentRound,
   formatLabel,
   groupRounds,
+  roundLabel,
   statusLabel,
   statusTone,
 } from "./tournament-format";
@@ -25,7 +26,6 @@ import {
   type TournamentTab,
 } from "./tournament-navigation";
 import { TournamentMatchday } from "./TournamentMatchday";
-import { TournamentStandings } from "./TournamentStandings";
 import { useTournamentDetail } from "./use-tournament-detail";
 import "./tournaments.css";
 
@@ -128,15 +128,7 @@ function TournamentDetail({
   const entriesById = new Map(detail.entries.map((entry) => [entry.id, entry]));
   const rounds = groupRounds(detail.matches);
   const open = detail.status === "REGISTRATION_OPEN";
-  const isLeague = detail.competition === "LEAGUE";
-  // A league has a table where a knockout has a bracket; a requested tab of the other kind falls back.
-  const requestedTab: TournamentTab = tab ?? (rounds.length > 0 ? "bracket" : "teams");
-  const activeTab: TournamentTab =
-    isLeague && requestedTab === "bracket"
-      ? "table"
-      : !isLeague && requestedTab === "table"
-        ? "bracket"
-        : requestedTab;
+  const activeTab: TournamentTab = tab ?? (rounds.length > 0 ? "bracket" : "teams");
   const activeRound = round ?? currentRound(rounds);
   const pending = detail.entries.filter((entry) => entry.status === "PENDING");
   const champion = detail.championEntryId ? entriesById.get(detail.championEntryId) : undefined;
@@ -236,8 +228,7 @@ function TournamentDetail({
       <div className="hooma-lane--content tournaments-stack">
         <header className="tournament-head">
           <p className="tournaments-eyebrow">
-            <Link to="/tournaments">Tournaments</Link> · {formatLabel(detail.format)} ·{" "}
-            {competitionLabel(detail.competition)}
+            <Link to="/tournaments">Tournaments</Link> · {formatLabel(detail.format)} · Knockout
           </p>
           <h1>{detail.name}</h1>
           <p className="tournament-head__meta">
@@ -271,10 +262,7 @@ function TournamentDetail({
           </>
         ) : (
           <nav className="teams-tabs" aria-label="Tournament sections">
-            {(detail.competition === "LEAGUE"
-              ? (["table", "matchday", "fixtures", "teams"] as const)
-              : (["bracket", "matchday", "fixtures", "teams"] as const)
-            ).map((key) => (
+            {(["bracket", "matchday", "fixtures", "teams"] as const).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -284,13 +272,11 @@ function TournamentDetail({
               >
                 {key === "bracket"
                   ? "Bracket"
-                  : key === "table"
-                    ? "Table"
-                    : key === "matchday"
-                      ? "Matchday"
-                      : key === "fixtures"
-                        ? "Fixtures"
-                        : "Teams"}
+                  : key === "matchday"
+                    ? "Matchday"
+                    : key === "fixtures"
+                      ? "Fixtures"
+                      : "Teams"}
               </button>
             ))}
           </nav>
@@ -314,8 +300,6 @@ function TournamentDetail({
           <p className="error-box" role="alert">
             This fixture is not part of this tournament.
           </p>
-        ) : activeTab === "table" ? (
-          <TournamentStandings standings={detail.standings} entries={detail.entries} />
         ) : activeTab === "bracket" ? (
           <TournamentBracket
             detail={detail}
@@ -350,7 +334,7 @@ function TournamentDetail({
                       aria-pressed={activeRound === number}
                       onClick={() => setRound(number)}
                     >
-                      {fixtureRoundLabel(number, rounds.length, detail.competition)}
+                      {roundLabel(number, rounds.length)}
                     </button>
                   ))}
                 </nav>

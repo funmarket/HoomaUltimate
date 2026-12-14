@@ -10,8 +10,7 @@ export function evaluateMatchWhistle(
   game: { status: string; scheduledAt: Date | null; endsAt: Date | null },
   now: Date,
 ): { window: { opensAt: Date; closesAt: Date } | null; denial: MatchWhistleDenial | null } {
-  if (game.status === "CANCELLED" || game.status === "ABANDONED")
-    return { window: null, denial: "CLOSED_GAME" };
+  if (game.status === "CANCELLED") return { window: null, denial: "CLOSED_GAME" };
   if (!game.scheduledAt) return { window: null, denial: "NO_KICKOFF" };
   const window = matchdayChatWindow(game.scheduledAt, game.endsAt);
   if (now < window.opensAt) return { window, denial: "NOT_OPEN" };

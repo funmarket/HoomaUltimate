@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { createProfileApi, createRideApi, useHoomaFrontend } from "@hooma/frontend";
+import { createProfileApi, createRideApi, useHoomaFrontend } from "@hooma/frontend/profile";
 import { useAccount } from "../account/AccountProvider";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 import { RideDriverVehicleEditor } from "./RideDriverVehicleEditor";

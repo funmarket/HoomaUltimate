@@ -90,10 +90,7 @@ export class TeamGameGuestService {
     if (!(await this.access.canViewTeam(actorId, teamId)))
       throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
     await this.access.requireManageLineup(actorId, teamId);
-    if (
-      requireOpen &&
-      (game.status === "COMPLETED" || game.status === "CANCELLED" || game.status === "ABANDONED")
-    )
+    if (requireOpen && (game.status === "COMPLETED" || game.status === "CANCELLED"))
       throw new TeamError(409, "TEAM_GAME_CLOSED", "This game is closed for squad changes");
     return teamId;
   }

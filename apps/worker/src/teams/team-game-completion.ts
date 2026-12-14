@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@hooma/database";
-import { trackedTeamGameReport } from "@hooma/database";
+import { officiatedTeamGameIdsAwaitingConfirmation } from "@hooma/database";
 import { MATCHDAY_CHAT_CLOSE_AFTER_MS, matchdayChatWindow } from "@hooma/domain/matchday";
 
 const PAGE_SIZE = 500;
@@ -19,7 +19,7 @@ export async function completeFinishedTeamGames(
   // No game can have closed before its kickoff plus the shared close delay.
   const latestKickoff = new Date(now.getTime() - MATCHDAY_CHAT_CLOSE_AFTER_MS);
   let completed = 0;
-  // Tracked games whose window has closed but whose official outcome is incomplete.
+  // Games whose window has closed but that an active Referee Board is still officiating: left CONFIRMED for now.
   let deferred = 0;
   let cursor: string | undefined;
   for (;;) {
@@ -35,37 +35,28 @@ export async function completeFinishedTeamGames(
     for (const game of page) {
       if (!game.scheduledAt) continue;
       if (matchdayChatWindow(game.scheduledAt, game.endsAt).closesAt > now) continue;
-      // Lock the owning row and revalidate the scanned schedule before reading the report.
+      // Locks the game row first (the same lock a TeamGame board command takes), then checks in this transaction
+      // whether a tracked Referee Board still awaits its confirmed official result. FULL_TIME is not confirmation, so
+      // such a game stays CONFIRMED until the report is confirmed; no timeout or automatic result is applied.
       const result = await database.$transaction(async (tx) => {
-        const [locked] = await tx.$queryRaw<{ scheduledAt: Date | null; endsAt: Date | null }[]>`
-          SELECT "scheduledAt", "endsAt" FROM "TeamGame"
-          WHERE "id" = ${game.id} AND "status" = 'CONFIRMED'
-          FOR UPDATE`;
-        if (
-          !locked ||
-          locked.scheduledAt?.getTime() !== game.scheduledAt?.getTime() ||
-          locked.endsAt?.getTime() !== game.endsAt?.getTime()
-        ) {
-          return "SKIPPED";
+        await tx.$queryRaw`SELECT "id" FROM "TeamGame" WHERE "id" = ${game.id} FOR UPDATE`;
+        if ((await officiatedTeamGameIdsAwaitingConfirmation(tx, [game.id])).has(game.id)) {
+          deferred += 1;
+          return { count: 0 };
         }
-        const report = await trackedTeamGameReport(tx, game.id);
-        if (report && !report.confirmedReportRef) return "DEFERRED";
-
-        // Teams owns the result and the lifecycle write. A different report's result
-        // cannot satisfy this gate.
-        const updated = await tx.teamGame.updateMany({
+        // The write repeats the schedule it was decided from, so a reschedule accepted after the
+        // read (which rewrites scheduledAt/endsAt) matches nothing and the game stays open.
+        return tx.teamGame.updateMany({
           where: {
             id: game.id,
-            ...(report?.confirmedReportRef && {
-              officialResults: { some: { reportRef: report.confirmedReportRef } },
-            }),
+            status: "CONFIRMED",
+            scheduledAt: game.scheduledAt,
+            endsAt: game.endsAt,
           },
           data: { status: "COMPLETED" },
         });
-        return updated.count === 1 ? "COMPLETED" : "DEFERRED";
       });
-      if (result === "COMPLETED") completed += 1;
-      if (result === "DEFERRED") deferred += 1;
+      completed += result.count;
     }
     if (page.length < PAGE_SIZE) break;
   }

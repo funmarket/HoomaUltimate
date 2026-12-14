@@ -1,3 +1,6 @@
+import { PlayCatalogPending } from "./PlayCatalogPending";
+import { playFailure, playText } from "./play-copy";
+import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { PlayEventVisibility } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
@@ -7,9 +10,14 @@ import { PlayVisibilityField } from "./PlayVisibilityField";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
 export function EditEventPage({ eventId }: { readonly eventId: string }) {
+  const { t, ready } = useHoomaTranslation("play");
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createEventApi(transport), [transport]);
   const [event, setEvent] = useState<PublicEvent | null>(null);
+  const isPlayEvent = event?.id === eventId && event.type === "PLAY";
+  useEffect(() => {
+    if (isPlayEvent) void setInterfaceProduct("play").catch(() => undefined);
+  }, [eventId, isPlayEvent]);
   const [pending, setPending] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState("");
@@ -92,9 +100,9 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
       const reconfirmationEnabled = data.get("reconfirmation") === "on";
       const updated = await api.update(event.id, { play: { visibility, reconfirmationEnabled } });
       setEvent(updated);
-      setNotice("Match settings saved.");
+      setNotice(playText("matchSettingsSaved"));
     } catch (reason) {
-      setError(protectedError(reason, "Unable to save match visibility"));
+      setError(playFailure(reason, "saveVisibilityError", protectedError));
     } finally {
       setPending(false);
     }
@@ -105,7 +113,9 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
     const surface = event.type === "WATCH" ? "Watch" : "Play";
     if (
       !window.confirm(
-        `Delete ${event.title}? It will leave active ${surface} surfaces while participation history is preserved.`,
+        event.type === "PLAY"
+          ? playText("confirmDeleteMatch", { title: event.title })
+          : `Delete ${event.title}? It will leave active ${surface} surfaces while participation history is preserved.`,
       )
     )
       return;
@@ -115,7 +125,14 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
       await api.cancel(event.id);
       window.location.href = event.type === "WATCH" ? "/watch" : "/play";
     } catch (reason) {
-      setError(protectedError(reason, `Unable to delete ${surface} event`));
+      setError(
+        protectedError(
+          reason,
+          event.type === "PLAY"
+            ? playText("deleteMatchError")
+            : `Unable to delete ${surface} event`,
+        ),
+      );
       setDeleting(false);
     }
   }
@@ -132,16 +149,17 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
     );
 
   if (event.type === "PLAY") {
+    if (!ready) return <PlayCatalogPending />;
     return (
       <div className="hooma-lane--content">
         <section className="watch-event-form-page">
           <a className="place-back-link" href={`/events/${event.id}`}>
-            ← Match
+            {t("backMatch")}
           </a>
           <header className="watch-event-form-page__header">
-            <p className="eyebrow">PLAY MATCH SETTINGS</p>
-            <h1>Edit Match</h1>
-            <p>Control who can discover this match without changing community privacy.</p>
+            <p className="eyebrow">{t("matchSettings")}</p>
+            <h1>{t("editMatch")}</h1>
+            <p>{t("matchPrivacyHelp")}</p>
           </header>
           <form className="event-form panel" onSubmit={savePlay}>
             <PlayVisibilityField
@@ -157,22 +175,22 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
               type="submit"
               disabled={pending || deleting}
             >
-              {pending ? "Saving…" : "Save Match"}
+              {pending ? t("saving") : t("saveMatch")}
             </button>
           </form>
           {notice ? <p className="success">{notice}</p> : null}
           {error ? <p className="error">{error}</p> : null}
           <section className="entity-danger-zone event-danger-zone">
-            <p className="eyebrow">EVENT MANAGEMENT</p>
-            <h3>Delete Match</h3>
-            <p>Remove this match from active Play surfaces while keeping its historical records.</p>
+            <p className="eyebrow">{t("matchManagement")}</p>
+            <h3>{t("deleteMatch")}</h3>
+            <p>{t("deleteMatchHelp")}</p>
             <button
               type="button"
               disabled={deleting || pending}
               data-light-action="danger"
               onClick={() => void deleteEvent()}
             >
-              {deleting ? "Deleting…" : "Delete Match"}
+              {deleting ? t("deleting") : t("deleteMatch")}
             </button>
           </section>
         </section>

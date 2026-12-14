@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { WhistleBoardCategory, WhistleBoardPage } from "@hooma/contracts/whistle";
-import {
-  useHoomaFrontend,
-  useWhistleConversation,
-  WhistleComposer,
-  WhistleRoom,
-} from "@hooma/frontend";
+import { useWhistleConversation, WhistleComposer, WhistleRoom } from "@hooma/frontend/whistle";
+import { useHoomaFrontend } from "@hooma/frontend/shell";
 import { ActivityTime } from "../activity/ActivityTime";
 import { useAccount } from "../account/AccountProvider";
 

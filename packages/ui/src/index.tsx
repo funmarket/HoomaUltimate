@@ -1,6 +1,4 @@
-import type { ReactNode } from "react";
-import { HomeGatewayGrid } from "./home/HomeGatewayGrid.js";
-import { useHoomaTranslation } from "./i18n/instance.js";
+export { HomeGateway } from "./home.js";
 
 export { HoomaAccountHeader } from "./account/HoomaAccountHeader.js";
 export type {
@@ -32,12 +30,8 @@ export type { YellowCardIconProps } from "./cards/YellowCardIcon.js";
 export { AppearanceSettings } from "./settings/AppearanceSettings.js";
 export type { AppearanceChoice } from "./settings/AppearanceSettings.js";
 export { HomeGatewayCard } from "./home/HomeGatewayCard.js";
-export { HomeGatewayGrid } from "./home/HomeGatewayGrid.js";
-export type { HomeGatewayGridProps } from "./home/HomeGatewayGrid.js";
 export { HoomaNowFeed } from "./home/HoomaNowFeed.js";
 export type { HoomaNowFeedItem, HoomaNowFeedProps, HoomaNowUrgency } from "./home/HoomaNowFeed.js";
-export { HOME_GATEWAYS } from "./home/home-gateways.js";
-export type { HomeGatewayId, HomeGatewayItem } from "./home/home-gateways.js";
 export { TeamDiscoveryCard } from "./teams/TeamDiscoveryCard.js";
 export type { TeamDiscoveryCardProps } from "./teams/TeamDiscoveryCard.js";
 export { TeamMatchCard } from "./teams/TeamMatchCard.js";
@@ -61,48 +55,9 @@ export type {
   MediaReorderDirection,
 } from "./media/MediaGalleryEditor.js";
 
-const HOME_GATEWAY_TYPOGRAPHY = `
-.home-gateway-title {
-  font-family: Georgia, 'Times New Roman', serif;
-  line-height: .94;
-  letter-spacing: -.045em;
-}
-`;
-
-export interface FoundationShellProps {
-  readonly surface: "Web" | "Telegram";
-  readonly children?: ReactNode;
-}
-export function FoundationShell({ surface, children }: FoundationShellProps) {
-  return (
-    <main className="foundation-shell">
-      <header>
-        <p className="eyebrow">{surface}</p>
-        <h1>HOOMA</h1>
-      </header>
-      <section className="shell-content">{children}</section>
-    </main>
-  );
-}
-export interface HomeGatewayProps {
-  readonly onNavigate?: (href: string) => void;
-}
-export function HomeGateway({ onNavigate }: HomeGatewayProps) {
-  const { t } = useHoomaTranslation("home");
-  return (
-    <>
-      <style>{HOME_GATEWAY_TYPOGRAPHY}</style>
-      <section>
-        <div className="hooma-lane--content">
-          <p className="eyebrow">{t("hero.eyebrow")}</p>
-          <h2 className="home-gateway-title">{t("hero.title")}</h2>
-        </div>
-        <div className="hooma-lane--nav">
-          <HomeGatewayGrid {...(onNavigate ? { onNavigate } : {})} />
-        </div>
-      </section>
-    </>
-  );
-}
+export { HomeGatewayGrid } from "./home/HomeGatewayGrid.js";
+export type { HomeGatewayGridProps } from "./home/HomeGatewayGrid.js";
+export { HOME_GATEWAYS } from "./home/home-gateways.js";
+export type { HomeGatewayId, HomeGatewayItem } from "./home/home-gateways.js";
 export * from "./i18n/index.js";
 export * from "./lazy/lazy-with-reload.js";

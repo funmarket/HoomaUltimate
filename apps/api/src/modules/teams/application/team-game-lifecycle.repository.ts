@@ -1,6 +1,6 @@
 export interface TeamGameLifecycleGame {
   readonly id: string;
-  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "ABANDONED";
+  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
   readonly homeTeamId: string;
   readonly awayTeamId: string;
   readonly scheduledAt: Date | null;

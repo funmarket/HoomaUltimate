@@ -2,7 +2,7 @@ export interface TeamGameListItem {
   readonly id: string;
   readonly kind: "CHALLENGE" | "INTERNAL";
   readonly format: string;
-  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "ABANDONED";
+  readonly status: "SCHEDULING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
   readonly scheduledAt: Date | null;
   readonly endsAt: Date | null;
   readonly venueName: string | null;

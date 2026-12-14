@@ -7,7 +7,12 @@ import {
   type InterfaceLanguage,
 } from "./languages.js";
 import { resolveInitialInterfaceLanguage, storeLanguageChoice } from "./preference.js";
-import type { InterfaceNamespace, TranslateOptions } from "./namespaces.js";
+import {
+  requiredInterfaceNamespaces,
+  type InterfaceProductNamespace,
+  type InterfaceNamespace,
+  type TranslateOptions,
+} from "./namespaces.js";
 import type * as EngineModule from "./engine.js";
 
 export { INTERFACE_NAMESPACES } from "./namespaces.js";
@@ -24,13 +29,82 @@ export type { InterfaceNamespace, TranslateOptions } from "./namespaces.js";
 type Engine = typeof EngineModule;
 
 type CatalogTree = { readonly [key: string]: string | CatalogTree };
-const ENGLISH: Record<InterfaceNamespace, CatalogTree> = { common: commonEn, home: homeEn };
+const ENGLISH: Partial<Record<InterfaceNamespace, CatalogTree>> = {
+  common: commonEn,
+  // Keep the initial Home screen synchronous for the existing cold-start contract.
+  home: homeEn,
+};
+
+const ENGLISH_PRODUCT_LOADERS = {
+  play: () => import("./catalogs/en/play.js"),
+  watch: () => import("./catalogs/en/watch.js"),
+};
+type LazyEnglishProduct = keyof typeof ENGLISH_PRODUCT_LOADERS;
+
+function isLazyEnglishProduct(
+  product: InterfaceProductNamespace | null,
+): product is LazyEnglishProduct {
+  return product === "play" || product === "watch";
+}
 
 let language: InterfaceLanguage = INTERFACE_FALLBACK_LANGUAGE;
 let engine: Engine | null = null;
 let revision = 0;
 let latestRequest = 0;
+let pendingRequest: number | null = null;
+// Only one current activation needs to be woken by an active-screen change.
+let wakeActivation: (() => void) | undefined;
+let activeProduct: InterfaceProductNamespace | null = "home";
+let englishUnavailable: InterfaceProductNamespace | null = null;
 const listeners = new Set<() => void>();
+
+function notify() {
+  revision += 1;
+  for (const listener of [...listeners]) listener();
+}
+
+async function prepareEnglish(product: InterfaceProductNamespace | null) {
+  if (isLazyEnglishProduct(product) && !ENGLISH[product]) {
+    const load: () => Promise<{ readonly default: CatalogTree }> = ENGLISH_PRODUCT_LOADERS[product];
+    try {
+      ENGLISH[product] = (await load().catch(() => load())).default;
+      if (englishUnavailable === product) englishUnavailable = null;
+    } catch (error) {
+      if (activeProduct === product && !ENGLISH[product]) {
+        englishUnavailable = product;
+        notify();
+      }
+      throw error;
+    }
+  }
+}
+
+/** Prepares only the screen now being visited. This never changes the language preference. */
+export async function setInterfaceProduct(
+  product: InterfaceProductNamespace | null,
+): Promise<void> {
+  if (product !== activeProduct) {
+    activeProduct = product;
+    wakeActivation?.();
+  }
+  const current = language;
+  const missingEnglish = isLazyEnglishProduct(product) && !ENGLISH[product];
+  try {
+    await Promise.all([
+      prepareEnglish(product),
+      pendingRequest === null && current !== INTERFACE_FALLBACK_LANGUAGE
+        ? engine?.activate(current, requiredInterfaceNamespaces(product))
+        : undefined,
+    ]);
+  } finally {
+    if (
+      (missingEnglish || current !== INTERFACE_FALLBACK_LANGUAGE) &&
+      activeProduct === product &&
+      language === current
+    )
+      notify();
+  }
+}
 
 function englishLine(namespace: InterfaceNamespace, key: string): string | undefined {
   let node: string | CatalogTree | undefined = ENGLISH[namespace];
@@ -54,9 +128,18 @@ export function translate(
   key: string,
   options: TranslateOptions = {},
 ): string {
-  if (engine && language !== "en") return engine.translate(namespace, key, options, language);
-  const line = englishLine(namespace, key) ?? options.defaultValue ?? key;
+  const line =
+    englishLine(namespace, key) ??
+    options.defaultValue ??
+    (namespace === "play" || namespace === "watch" ? commonEn.language.screenUnavailable : key);
+  if (engine && language !== "en") {
+    return engine.translate(namespace, key, { ...options, defaultValue: line }, language);
+  }
   return interpolate(line, options);
+}
+
+export function hasInterfaceEnglish(namespace: InterfaceNamespace): boolean {
+  return Boolean(ENGLISH[namespace]);
 }
 
 export function currentInterfaceLanguage(): InterfaceLanguage {
@@ -96,22 +179,50 @@ export async function changeInterfaceLanguage(
   options: { readonly explicit: boolean },
 ): Promise<InterfaceLanguageChange> {
   const request = ++latestRequest;
-  if (next !== "en") {
-    try {
+  pendingRequest = request;
+  wakeActivation?.();
+
+  function loadFor(product: InterfaceProductNamespace | null) {
+    const loadLanguage = async () => {
+      if (next === "en") return;
       engine ??= await import("./engine.js");
-      await engine.activate(next);
+      if (request === latestRequest && activeProduct === product) {
+        await engine.activate(next, requiredInterfaceNamespaces(product));
+      }
+    };
+    return Promise.all([prepareEnglish(product), loadLanguage()]);
+  }
+
+  while (request === latestRequest) {
+    const product = activeProduct;
+    let wake!: () => void;
+    const changed = new Promise<"changed">((resolve) => {
+      wake = () => resolve("changed");
+    });
+    wakeActivation = wake;
+    try {
+      // Already-issued imports can finish in the background. They may cache
+      // their own locale, but must not gate or commit the new route's language.
+      const outcome = await Promise.race([loadFor(product).then(() => "ready" as const), changed]);
+      if (outcome === "changed" || product !== activeProduct) continue;
+      break;
     } catch (error) {
-      if (request === latestRequest) throw error;
-      return "superseded";
+      if (request !== latestRequest) return "superseded";
+      if (product !== activeProduct) continue;
+      pendingRequest = null;
+      void setInterfaceProduct(product).catch(() => undefined);
+      throw error;
+    } finally {
+      if (wakeActivation === wake) wakeActivation = undefined;
     }
   }
   if (request !== latestRequest) return "superseded";
+  pendingRequest = null;
   if (options.explicit) storeLanguageChoice(next);
   applyDocumentLanguage(next);
   if (next !== language) {
     language = next;
-    revision += 1;
-    for (const listener of [...listeners]) listener();
+    notify();
   }
   return "applied";
 }
@@ -123,9 +234,12 @@ let started: Promise<void> | null = null;
  * English start changes nothing on screen, so it causes no re-render and loads no engine.
  */
 export function startInterfaceLanguage(): Promise<void> {
-  started ??= changeInterfaceLanguage(resolveInitialInterfaceLanguage(), { explicit: false }).then(
-    () => undefined,
-  );
+  started ??=
+    latestRequest > 0
+      ? Promise.resolve()
+      : changeInterfaceLanguage(resolveInitialInterfaceLanguage(), { explicit: false }).then(
+          () => undefined,
+        );
   return started;
 }
 
@@ -139,5 +253,10 @@ export function useHoomaTranslation(namespace: InterfaceNamespace = "common") {
     // `current` (the revision) gives `t` a new identity whenever the language changes.
     [namespace, current],
   );
-  return { t, language };
+  return {
+    t,
+    language,
+    ready: hasInterfaceEnglish(namespace),
+    unavailable: englishUnavailable === namespace,
+  };
 }
