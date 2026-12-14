@@ -11,7 +11,7 @@ import {
   useHoomaFrontend,
   type createProfileApi,
 } from "@hooma/frontend";
-import { formatPassportLabel, PassportBadges, passportIdentityLabel } from "./PassportHeader";
+import { formatPassportLabel, passportIdentityLabel } from "./PassportHeader";
 
 const SKILL_LEVELS = skillLevelSchema.options;
 type SkillLevel = NonNullable<ProfileResponse["player"]>["skillLevel"];
@@ -216,11 +216,7 @@ export function ProfileEditor({
   }
 
   return (
-    <form
-      className="panel profile-edit-form"
-      onSubmit={save}
-      onInvalidCapture={revealInvalidSection}
-    >
+    <form className="profile-edit-form" onSubmit={save} onInvalidCapture={revealInvalidSection}>
       <header className="profile-edit-heading">
         <h1 ref={heading} tabIndex={-1}>
           Edit Profile
@@ -408,7 +404,6 @@ export function ProfileEditor({
                 ))}
               </div>
             </fieldset>
-            <PassportBadges identities={identities} />
           </div>
         </details>
 

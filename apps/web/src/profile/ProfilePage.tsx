@@ -10,16 +10,24 @@ import {
   useHoomaFrontend,
 } from "@hooma/frontend";
 import { useAccount } from "../account/AccountProvider";
-import { PassportHeader } from "./PassportHeader";
+import { formatPassportLabel, PassportHeader } from "./PassportHeader";
+import { AthleteIdentityCard } from "./AthleteIdentityCard";
 import { ProfileEditor } from "./ProfileEditor";
+import { ProfileVehicleSummary } from "./ProfileVehicleSummary";
+import "@fontsource/saira-semi-condensed/latin-700.css";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 
 function DriverRegistrationEntry() {
   return (
     <section className="profile-driver-entry" aria-label="Drive With HOOMA">
-      <h2>Drive With HOOMA</h2>
+      <div>
+        <p className="profile-kicker">ON THE MOVE</p>
+        <h2>Drive With HOOMA</h2>
+        <p>Manage your Driver Card, vehicle and what people can see.</p>
+      </div>
+      <ProfileVehicleSummary />
       <Link className="profile-driver-entry__action" to={DRIVER_REGISTRATION_PATH}>
-        Create or manage Driver Card
+        Create or manage Driver Card <span aria-hidden="true">›</span>
       </Link>
     </section>
   );
@@ -69,7 +77,9 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
   const location = useLocation();
   const navigate = useNavigate();
-  const editing = new URLSearchParams(location.search).get("edit") === "1";
+  const query = new URLSearchParams(location.search);
+  const editing = query.get("edit") === "1";
+  const passport = !editing && query.get("view") === "passport";
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -142,7 +152,10 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
 
   return (
     <div className="hooma-lane--content">
-      <section className="profile-page">
+      <section
+        className="profile-page"
+        aria-label={editing ? "Edit Profile" : passport ? "My Passport" : "My Profile"}
+      >
         {editing ? (
           profile ? (
             <>
@@ -157,6 +170,9 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                 onCancel={closeEditor}
                 onAvatarSyncNeeded={() => setAvatarSyncNeeded(true)}
               />
+              {profile.identities.includes("ATHLETE") ? (
+                <AthleteIdentityCard presentation={savedPresentation} />
+              ) : null}
               <DriverRegistrationEntry />
               <PitchOwnerProfileSection />
             </>
@@ -171,28 +187,39 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
           )
         ) : (
           <>
+            <div className="profile-masthead">
+              <p className="profile-kicker">YOUR SPORTING IDENTITY</p>
+              <h2>{passport ? "My Passport" : "My Profile"}</h2>
+              <p>
+                {passport
+                  ? "Your identities, football and affiliations."
+                  : "Your game, your ride, your community."}
+              </p>
+            </div>
             <PassportHeader
               presentation={savedPresentation}
               identities={profile?.identities}
-              player={profile?.player}
+              player={passport ? profile?.player : null}
             />
-            <div className="profile-actions">
-              <Link
-                ref={editLink}
-                className="hooma-outline-control hooma-outline-control--primary"
-                to="?edit=1"
-                state={{ fromProfile: true }}
-              >
-                Edit Profile
+            <nav className="profile-command-rail" aria-label="Profile shortcuts">
+              <Link ref={editLink} to="?edit=1" state={{ fromProfile: true }}>
+                <span aria-hidden="true">✎</span> Edit Profile
               </Link>
-              <Link
-                className="hooma-outline-control"
-                to={`/profile/${encodeURIComponent(savedPresentation.username)}`}
-              >
-                Public Preview
+              <Link to={passport ? "/profile" : "?view=passport"}>
+                <span aria-hidden="true">{passport ? "←" : "▤"}</span>
+                {passport ? "My Profile" : "My Passport"}
               </Link>
-            </div>
+              <Link to={DRIVER_REGISTRATION_PATH}>
+                <span aria-hidden="true">▱</span> Driver Card
+              </Link>
+              <Link to={`/profile/${encodeURIComponent(savedPresentation.username)}`}>
+                <span aria-hidden="true">◎</span> Public Preview
+              </Link>
+            </nav>
             {profileStatus}
+            {profile?.identities.includes("ATHLETE") ? (
+              <AthleteIdentityCard presentation={savedPresentation} />
+            ) : null}
             <ProfileContent me={me} profile={profile} />
             <DriverRegistrationEntry />
             <PitchStandingNotice />
@@ -223,7 +250,7 @@ export function ProfileContent({
     <>
       {presentation.bio ? <p className="public-profile-bio">{presentation.bio}</p> : null}
 
-      <section className="panel">
+      <section className="profile-affiliation">
         <h3>My Teams</h3>
         {me.teams.length ? (
           <div className="profile-links">
@@ -247,7 +274,7 @@ export function ProfileContent({
           <p>No Team memberships yet.</p>
         )}
       </section>
-      <section className="panel">
+      <section className="profile-affiliation">
         <h3>My HOOMA</h3>
         {me.communities.length ? (
           <div className="profile-links">
@@ -279,6 +306,19 @@ export function ProfileContent({
           <p>No community memberships yet.</p>
         )}
       </section>
+      {me.athletesCommunities?.length ? (
+        <section className="profile-affiliation">
+          <h3>Athletes Communities</h3>
+          <div className="profile-links">
+            {me.athletesCommunities.map((community) => (
+              <div key={community.id} className="profile-responsibility-row">
+                <strong>{community.name}</strong>
+                <span>{formatPassportLabel(community.role)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
       {profile?.identities.includes("GAMER") ? (
         <Link className="hooma-outline-control profile-utility-link" to="/gamers">
           Manage game profiles

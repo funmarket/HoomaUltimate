@@ -105,7 +105,7 @@ export function DriverRegistrationPhotoTile({
   const preview = (error ? "" : pendingUrl) || savedUrl;
 
   return (
-    <div className={`driver-card-photo${hint ? " driver-card-photo--wide" : ""}`}>
+    <div className="driver-card-photo">
       <button
         className="driver-card-photo__main"
         type="button"

@@ -1,6 +1,7 @@
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { GamerGame } from "@hooma/contracts/gamers";
+import { SportingHudRail } from "../ui/SportingHudRail";
 import { GamerWhistlePanel } from "./GamerWhistlePanel";
 
 export type GamerHudPlayer = {
@@ -40,11 +41,7 @@ export function GamerHudCard({
   const { transport } = useHoomaFrontend();
   return (
     <article className="gamer-challenger-card">
-      <div className="gamer-card-hud-rail" aria-hidden="true">
-        <span>PLAYER PROFILE</span>
-        <b>///</b>
-        <i />
-      </div>
+      <SportingHudRail label="PLAYER PROFILE" className="gamer-card-hud-rail" />
       <div className="gamer-card-profile-content">
         <div className="gamer-card-portrait-panel">
           <div className="gamer-avatar" aria-hidden="true">

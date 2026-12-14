@@ -185,6 +185,7 @@ export function RideDriverVehicleEditor({
       />
     </label>
   );
+  const needsVehicleBasics = !draft.make.trim() || !draft.model.trim();
   const tile = (slot: RideDriverRegistrationSlot) => (
     <DriverRegistrationPhotoTile
       key={slot}
@@ -193,7 +194,7 @@ export function RideDriverVehicleEditor({
       label={labels[slot][0]}
       hint={labels[slot][1]}
       mediaId={record?.photos.find((photo) => photo.slot === slot)?.mediaId}
-      disabled={!record || loading || busy}
+      disabled={!record || loading || busy || needsVehicleBasics}
       upload={upload}
     />
   );
@@ -205,8 +206,34 @@ export function RideDriverVehicleEditor({
           <h1 id="driver-registration-title">Create your Driver Card</h1>
           <p>Add your vehicle details and six private photos.</p>
         </div>
-        <img src="/brand/driver-registration-car.webp" alt="" width="141" height="94" />
       </header>
+      <section className="driver-credential" aria-label="Driver Card preview">
+        <div className="driver-credential__rail">
+          <strong>HOOMA</strong>
+          <span>DRIVER CARD</span>
+        </div>
+        <div className="driver-credential__body">
+          <div>
+            <p className="driver-credential__status">
+              {record?.complete ? "Registration complete" : "Registration preview"}
+            </p>
+            <h2>
+              {record?.profile
+                ? `${record.profile.make} ${record.profile.model}`
+                : "Your driver credential"}
+            </h2>
+            <p>
+              {record?.profile
+                ? [record.profile.year, record.profile.color].filter(Boolean).join(" · ")
+                : "Vehicle details appear here when saved."}
+            </p>
+          </div>
+          <img src="/brand/driver-registration-car.webp" alt="" width="141" height="94" />
+        </div>
+      </section>
+      <p className="driver-registration__trust">
+        Your six registration photos and plate details stay private.
+      </p>
       {loading ? <p role="status">Loading Ride details…</p> : null}
       {loadError ? (
         <p role="alert">
@@ -216,28 +243,22 @@ export function RideDriverVehicleEditor({
           </button>
         </p>
       ) : null}
-      <section aria-labelledby="driver-card-sides">
-        <h3 id="driver-card-sides">
-          Vehicle photos <small>(4 sides)</small>
-        </h3>
+      <section className="driver-registration__photos" aria-labelledby="driver-card-photos">
+        <header>
+          <h3 id="driver-card-photos">Required photos</h3>
+          {record ? <span role="status">{record.photos.length}/6 saved</span> : null}
+        </header>
+        {needsVehicleBasics ? (
+          <p className="driver-registration__note" id="driver-photo-instructions">
+            Enter a vehicle make and model below to unlock photo uploads.
+          </p>
+        ) : null}
         <div className="driver-registration__grid">
-          {RIDE_DRIVER_REGISTRATION_SLOTS.slice(0, 4).map(tile)}
+          {(
+            ["FACE", ...RIDE_DRIVER_REGISTRATION_SLOTS.filter((slot) => slot !== "FACE")] as const
+          ).map(tile)}
         </div>
       </section>
-      <section aria-labelledby="driver-card-plate">
-        <h3 id="driver-card-plate">Plate photo</h3>
-        {tile("PLATE")}
-      </section>
-      <section aria-labelledby="driver-card-face">
-        <h3 id="driver-card-face">Your face photo</h3>
-        {tile("FACE")}
-      </section>
-      {record?.photos.length || record?.complete ? (
-        <p className="driver-registration__status" role="status">
-          {record.complete ? "Registration complete" : "Registration incomplete"} ·{" "}
-          {record.photos.length}/6 photos
-        </p>
-      ) : null}
       <fieldset className="driver-registration__fields" disabled={busy}>
         <legend>Vehicle information</legend>
         {field("make", "Vehicle make", 80)}
