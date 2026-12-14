@@ -43,9 +43,26 @@ export function TournamentStandings({
                   />
                   <strong className="tournaments-standings__name">{name}</strong>
                   <span className="tournaments-standings__figures">
-                    <span>P {row.played}</span>
-                    <span>GD {signed(row.goalDifference)}</span>
-                    <span className="tournaments-standings__points">{row.points} pts</span>
+                    <span>
+                      <abbr title="Played">P</abbr>
+                      <b>{row.played}</b>
+                    </span>
+                    <span>
+                      <abbr title="Won">W</abbr>
+                      <b>{row.won}</b>
+                    </span>
+                    <span>
+                      <abbr title="Lost">L</abbr>
+                      <b>{row.lost}</b>
+                    </span>
+                    <span>
+                      <abbr title="Goal difference">GD</abbr>
+                      <b>{signed(row.goalDifference)}</b>
+                    </span>
+                    <span className="tournaments-standings__points">
+                      <abbr title="Points">Pts</abbr>
+                      <b>{row.points}</b>
+                    </span>
                   </span>
                 </summary>
                 <dl className="tournaments-standings__record">
