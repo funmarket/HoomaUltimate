@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@hooma/database";
-import { activelyOfficiatedTeamGameIds } from "@hooma/database";
+import { officiatedTeamGameIdsAwaitingConfirmation } from "@hooma/database";
 import { MATCHDAY_CHAT_CLOSE_AFTER_MS, matchdayChatWindow } from "@hooma/domain/matchday";
 
 const PAGE_SIZE = 500;
@@ -35,11 +35,12 @@ export async function completeFinishedTeamGames(
     for (const game of page) {
       if (!game.scheduledAt) continue;
       if (matchdayChatWindow(game.scheduledAt, game.endsAt).closesAt > now) continue;
-      // Locks the game row first (the same lock a TeamGame kickoff takes), then checks for an active Referee Board
-      // in this transaction, so a kickoff that committed before the lock is seen and blocks completion.
+      // Locks the game row first (the same lock a TeamGame board command takes), then checks in this transaction
+      // whether a tracked Referee Board still awaits its confirmed official result. FULL_TIME is not confirmation, so
+      // such a game stays CONFIRMED until the report is confirmed; no timeout or automatic result is applied.
       const result = await database.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "TeamGame" WHERE "id" = ${game.id} FOR UPDATE`;
-        if ((await activelyOfficiatedTeamGameIds(tx, [game.id])).has(game.id)) {
+        if ((await officiatedTeamGameIdsAwaitingConfirmation(tx, [game.id])).has(game.id)) {
           deferred += 1;
           return { count: 0 };
         }

@@ -182,14 +182,36 @@ test("An actively officiated TeamGame is not completed by the Worker; it complet
     () => db.teamGame.delete({ where: { id: game.id } }),
     /OfficiatingMatch_teamGameId_fkey|foreign key/i,
   );
-  // Once the match reaches full time, the same window completes the game.
+  // Full time is not an official result: a tracked game stays open with no report, and with a submitted report.
   await db.officiatingMatch.update({
     where: { id: board.id },
     data: { phase: "FULL_TIME", periodStartedAt: null, elapsedBeforePeriodSeconds: 1800 },
   });
+  const statusOf = async () =>
+    (await db.teamGame.findUniqueOrThrow({ where: { id: game.id } })).status;
   await completeFinishedTeamGames(db);
-  assert.equal(
-    (await db.teamGame.findUniqueOrThrow({ where: { id: game.id } })).status,
-    "COMPLETED",
-  );
+  assert.equal(await statusOf(), "CONFIRMED");
+  const reportBase = {
+    officiatingMatchId: board.id,
+    submittedByUserId: homeCoach.id,
+    boardRevision: 1,
+    homeScore: 1,
+    awayScore: 0,
+    firstHalfStoppageSeconds: 0,
+    secondHalfStoppageSeconds: 0,
+    eventCount: 1,
+    factsDigest: "digest",
+  };
+  const report = await db.officiatingReport.create({
+    data: { ...reportBase, status: "SUBMITTED" },
+  });
+  await completeFinishedTeamGames(db);
+  assert.equal(await statusOf(), "CONFIRMED");
+  // Only a confirmed official report lets the same window complete the game.
+  await db.officiatingReport.update({
+    where: { id: report.id },
+    data: { status: "CONFIRMED", confirmedByUserId: awayCoach.id, confirmedAt: new Date() },
+  });
+  await completeFinishedTeamGames(db);
+  assert.equal(await statusOf(), "COMPLETED");
 });
