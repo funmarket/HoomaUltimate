@@ -38,12 +38,12 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
   const readSequence = useRef(0);
   // Whose authority (managed teams, platform access) the state currently holds.
   const authorityOwner = useRef<string | null>(null);
-  const authorityLoadedOwner = useRef<string | null>(null);
-  const authorityInFlight = useRef<{ owner: string; promise: Promise<void> } | null>(null);
+  const authorityInFlight = useRef<{ read: number; promise: Promise<void> } | null>(null);
 
   async function refresh(): Promise<boolean> {
     const read = ++readSequence.current;
     const isCurrent = () => read === readSequence.current;
+    authorityInFlight.current = null;
     setLoading(true);
     setError("");
     try {
@@ -53,8 +53,6 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
       // teams or platform access until its own reads settle.
       if (authorityOwner.current !== (currentUser?.id ?? null)) {
         authorityOwner.current = currentUser?.id ?? null;
-        authorityLoadedOwner.current = null;
-        authorityInFlight.current = null;
         setManagedTeams([]);
         setHasPlatformControlAccess(false);
       }
@@ -67,6 +65,7 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
       return true;
     } catch (reason) {
       if (!isCurrent()) return true;
+      authorityOwner.current = null;
       setMe(null);
       setManagedTeams([]);
       setHasPlatformControlAccess(false);
@@ -80,9 +79,10 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
   const loadAccountAuthority = useCallback(async (): Promise<void> => {
     const user = me;
     if (!user || authorityOwner.current !== user.id) return;
-    if (authorityLoadedOwner.current === user.id) return;
-    if (authorityInFlight.current?.owner === user.id) return authorityInFlight.current.promise;
     const read = readSequence.current;
+    if (authorityInFlight.current?.read === read) return authorityInFlight.current.promise;
+
+    // Each menu opening rechecks authority so a role change or transient failure can recover.
     const promise = (async () => {
       try {
         const [teams, platformAccess] = await Promise.all([
@@ -96,25 +96,23 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
         setHasPlatformControlAccess(
           platformAccess.isPlatformOwner || platformAccess.managerCapabilities.length > 0,
         );
-        authorityLoadedOwner.current = user.id;
+        setError("");
       } catch (reason) {
         if (read !== readSequence.current || authorityOwner.current !== user.id) return;
         setManagedTeams([]);
         setHasPlatformControlAccess(user.platformRoles.includes("PLATFORM_ADMIN"));
         setError(reason instanceof Error ? reason.message : "Unable to load account authority");
-        authorityLoadedOwner.current = user.id;
       } finally {
-        if (authorityInFlight.current?.owner === user.id) authorityInFlight.current = null;
+        if (authorityInFlight.current?.read === read) authorityInFlight.current = null;
       }
     })();
-    authorityInFlight.current = { owner: user.id, promise };
+    authorityInFlight.current = { read, promise };
     return promise;
   }, [api, me, transport]);
 
   function endSession() {
     readSequence.current++;
     authorityOwner.current = null;
-    authorityLoadedOwner.current = null;
     authorityInFlight.current = null;
     setLoading(false);
     setMe(null);
