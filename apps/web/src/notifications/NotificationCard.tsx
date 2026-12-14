@@ -21,6 +21,13 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "PITCH_APPLICATION_REJECTED") return "Pitch not approved";
   if (item.type === "PITCH_UPDATE_REJECTED") return "Pitch update not approved";
   if (item.type === "PITCH_BOOKING_NO_SHOW") return "Pitch no-show recorded";
+  if (item.type === "RIDE_RESPONSE_RECEIVED") return "A driver responded";
+  if (item.type === "RIDE_DRIVER_SELECTED") return "You were selected for a Ride";
+  if (item.type === "RIDE_RESPONSE_REJECTED") return "Ride response declined";
+  if (item.type === "RIDE_REQUEST_FULFILLED") return "Ride request completed";
+  if (item.type === "RIDE_REQUEST_CANCELLED") return "Ride request cancelled";
+  if (item.type === "RIDE_REQUEST_EXPIRED") return "Ride request expired";
+  if (item.type === "RIDE_OFFER_PARTICIPATION_CHANGED") return "Ride booking updated";
   if (item.type === "PITCH_GAME_SHARED") return "Game booked";
   if (item.type === "EVENT_CANCELLED_PITCH_BOOKING") return "Game cancelled";
   if (item.type === "EVENT_RECONFIRMATION_REMINDER") return "Still coming?";
@@ -86,6 +93,13 @@ function notificationDetail(
   if (item.type === "PITCH_SLOT_AVAILABLE") {
     return "A time you watched may be available. Check the current venue schedule.";
   }
+  if (item.type === "RIDE_RESPONSE_RECEIVED") return "A driver replied to your request.";
+  if (item.type === "RIDE_DRIVER_SELECTED") return "The Request owner selected you.";
+  if (item.type === "RIDE_RESPONSE_REJECTED") return "This response is no longer active.";
+  if (item.type === "RIDE_REQUEST_FULFILLED") return "This Ride request was completed.";
+  if (item.type === "RIDE_REQUEST_CANCELLED") return "This Ride request was cancelled.";
+  if (item.type === "RIDE_REQUEST_EXPIRED") return "This Ride request has expired.";
+  if (item.type === "RIDE_OFFER_PARTICIPATION_CHANGED") return "A Ride booking changed.";
   if (item.type === "PITCH_GAME_SHARED") return "A member booked a game. See it in the group.";
   if (item.type === "PITCH_APPLICATION_APPROVED")
     return "Your Pitch is approved and visible to players.";
@@ -158,6 +172,7 @@ export function NotificationCard({
 }) {
   const whistle = item.type === "DIRECT_USER_WHISTLE" || item.type === "RIDE_WHISTLE";
   const pitch = item.type.startsWith("PITCH_");
+  const ride = item.type.startsWith("RIDE_") && !whistle;
   const unread = item.readAt === null;
   const details = whistle
     ? item.type === "RIDE_WHISTLE"
@@ -175,6 +190,12 @@ export function NotificationCard({
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <rect x="4" y="6" width="16" height="15" rx="2" />
             <path d="M8 3v6m8-6v6M4 11h16" />
+          </svg>
+        ) : ride ? (
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M5 11 7 6h10l2 5m1 0H4a2 2 0 0 0-2 2v3h2m16 0h2v-3a2 2 0 0 0-2-2ZM6 16h12M6 16v2m12-2v2" />
+            <circle cx="6.5" cy="14" r="1" />
+            <circle cx="17.5" cy="14" r="1" />
           </svg>
         ) : (
           <AccountMenuShieldIcon />
@@ -218,45 +239,54 @@ export function NotificationCard({
             <button className="hooma-inbox-action" type="button" onClick={onSelect}>
               {item.type.startsWith("TEAM_CHALLENGE_")
                 ? "View challenge"
-                : item.type === "TEAM_MEMBERSHIP_REMOVED"
-                  ? "View Teams"
-                  : item.type === "TEAM_OFFER_RECEIVED"
-                    ? "View invitations"
-                    : item.type === "PITCH_SLOT_AVAILABLE"
-                      ? "View Pitch"
-                      : item.type === "PITCH_APPLICATION_APPROVED"
-                        ? "View Pitch"
-                        : item.type === "PITCH_UPDATE_REJECTED"
-                          ? "Manage Pitch"
-                          : item.type === "PITCH_GAME_SHARED"
-                            ? "View group"
-                            : item.type === "EVENT_RECONFIRMATION_REMINDER" ||
-                                item.type === "EVENT_CANCELLED" ||
-                                item.type === "EVENT_WAITLIST_PROMOTED" ||
-                                item.type === "EVENT_INVITATION_RECEIVED"
-                              ? "View game"
-                              : item.type === "TEAM_GAME_GUEST_INVITED" ||
-                                  item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
-                                  item.type === "TEAM_GAME_CANCELLED" ||
-                                  item.type === "TEAM_GAME_SCHEDULE_CONFIRMED" ||
-                                  item.type === "TEAM_GAME_SCHEDULE_DECLINED" ||
-                                  item.type === "TEAM_GAME_SQUAD_SELECTED" ||
-                                  item.type === "TEAM_GAME_SQUAD_REMOVED" ||
-                                  item.type === "TEAM_GAME_FORMATION_STARTER"
-                                ? "View match"
-                                : item.type === "TEAM_PLAYER_ADDED" ||
-                                    item.type === "TEAM_ASSISTANT_ASSIGNED" ||
-                                    item.type === "TEAM_ASSISTANT_REVOKED" ||
-                                    item.type === "TEAM_JOIN_REQUEST_RECEIVED" ||
-                                    item.type === "TEAM_JOIN_REQUEST_ACCEPTED" ||
-                                    item.type === "TEAM_JOIN_REQUEST_DECLINED" ||
-                                    item.type === "TEAM_YELLOW_CARD_ISSUED" ||
-                                    item.type === "TEAM_RED_CARD_ISSUED" ||
-                                    item.type === "TEAM_CARD_VOIDED"
-                                  ? "View Team"
-                                  : item.type === "TEAM_GAME_CHECK_IN_OPEN"
-                                    ? "Check in"
-                                    : "View booking"}
+                : item.type === "RIDE_RESPONSE_RECEIVED" || item.type === "RIDE_DRIVER_SELECTED"
+                  ? "View request"
+                  : item.type === "RIDE_RESPONSE_REJECTED" ||
+                      item.type === "RIDE_REQUEST_FULFILLED" ||
+                      item.type === "RIDE_REQUEST_CANCELLED" ||
+                      item.type === "RIDE_REQUEST_EXPIRED"
+                    ? "View My Rides"
+                    : item.type === "RIDE_OFFER_PARTICIPATION_CHANGED"
+                      ? "View My Rides"
+                      : item.type === "TEAM_MEMBERSHIP_REMOVED"
+                        ? "View Teams"
+                        : item.type === "TEAM_OFFER_RECEIVED"
+                          ? "View invitations"
+                          : item.type === "PITCH_SLOT_AVAILABLE"
+                            ? "View Pitch"
+                            : item.type === "PITCH_APPLICATION_APPROVED"
+                              ? "View Pitch"
+                              : item.type === "PITCH_UPDATE_REJECTED"
+                                ? "Manage Pitch"
+                                : item.type === "PITCH_GAME_SHARED"
+                                  ? "View group"
+                                  : item.type === "EVENT_RECONFIRMATION_REMINDER" ||
+                                      item.type === "EVENT_CANCELLED" ||
+                                      item.type === "EVENT_WAITLIST_PROMOTED" ||
+                                      item.type === "EVENT_INVITATION_RECEIVED"
+                                    ? "View game"
+                                    : item.type === "TEAM_GAME_GUEST_INVITED" ||
+                                        item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
+                                        item.type === "TEAM_GAME_CANCELLED" ||
+                                        item.type === "TEAM_GAME_SCHEDULE_CONFIRMED" ||
+                                        item.type === "TEAM_GAME_SCHEDULE_DECLINED" ||
+                                        item.type === "TEAM_GAME_SQUAD_SELECTED" ||
+                                        item.type === "TEAM_GAME_SQUAD_REMOVED" ||
+                                        item.type === "TEAM_GAME_FORMATION_STARTER"
+                                      ? "View match"
+                                      : item.type === "TEAM_PLAYER_ADDED" ||
+                                          item.type === "TEAM_ASSISTANT_ASSIGNED" ||
+                                          item.type === "TEAM_ASSISTANT_REVOKED" ||
+                                          item.type === "TEAM_JOIN_REQUEST_RECEIVED" ||
+                                          item.type === "TEAM_JOIN_REQUEST_ACCEPTED" ||
+                                          item.type === "TEAM_JOIN_REQUEST_DECLINED" ||
+                                          item.type === "TEAM_YELLOW_CARD_ISSUED" ||
+                                          item.type === "TEAM_RED_CARD_ISSUED" ||
+                                          item.type === "TEAM_CARD_VOIDED"
+                                        ? "View Team"
+                                        : item.type === "TEAM_GAME_CHECK_IN_OPEN"
+                                          ? "Check in"
+                                          : "View booking"}
             </button>
           ) : null}
         </div>

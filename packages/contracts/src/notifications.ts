@@ -8,7 +8,7 @@ export const notificationInboxViewQuerySchema = z.object({
 });
 
 export const notificationListQuerySchema = notificationInboxViewQuerySchema.extend({
-  category: z.enum(["whistle", "bookings", "moderation", "security"]).optional(),
+  category: z.enum(["whistle", "rides", "bookings", "moderation", "security"]).optional(),
   unread: z.enum(["true", "false"]).optional(),
   cursor: z.string().min(1).max(512).optional(),
 });
@@ -33,6 +33,96 @@ export const teamOfferNotificationSchema = z.object({
   occurredAt: z.string().datetime(),
 });
 export type TeamOfferNotification = z.infer<typeof teamOfferNotificationSchema>;
+
+/** Lifecycle notices are emitted by Ride in the same transaction as each transition. */
+export const RIDE_LIFECYCLE_NOTIFICATION_TOPIC = "ride.lifecycle.notification.requested";
+export const rideLifecycleNotificationTypes = [
+  "RIDE_RESPONSE_RECEIVED",
+  "RIDE_DRIVER_SELECTED",
+  "RIDE_RESPONSE_REJECTED",
+  "RIDE_REQUEST_FULFILLED",
+  "RIDE_REQUEST_CANCELLED",
+  "RIDE_REQUEST_EXPIRED",
+  "RIDE_OFFER_PARTICIPATION_CHANGED",
+] as const;
+export const rideLifecycleNotificationTypeSchema = z.enum(rideLifecycleNotificationTypes);
+export const rideLifecycleNotificationSchema = z
+  .object({
+    type: rideLifecycleNotificationTypeSchema,
+    contextType: z.enum(["RIDE", "RIDE_REQUEST_RESPONSE"]),
+    contextId: z.string().min(1),
+    recipientUserId: z.string().min(1),
+    actorUserId: z.string().min(1).nullable(),
+    // Stable identity of this exact Ride state transition; a reusable participation ID is insufficient.
+    transitionId: z.string().min(1),
+    responseId: z.string().min(1).optional(),
+    participationId: z.string().min(1).optional(),
+    attemptNumber: z.number().int().positive().optional(),
+    occurredAt: z.string().datetime(),
+  })
+  .strict()
+  .superRefine((event, context) => {
+    if (
+      ["RIDE_RESPONSE_RECEIVED", "RIDE_DRIVER_SELECTED", "RIDE_RESPONSE_REJECTED"].includes(
+        event.type,
+      ) &&
+      (!event.responseId || event.contextType !== "RIDE_REQUEST_RESPONSE")
+    ) {
+      context.addIssue({ code: "custom", path: ["responseId"], message: "Response is required" });
+    }
+    if (
+      event.type === "RIDE_OFFER_PARTICIPATION_CHANGED" &&
+      (!event.participationId || !event.attemptNumber || event.contextType !== "RIDE")
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["participationId"],
+        message: "Offer participation attempt is required",
+      });
+    }
+    if (
+      ["RIDE_REQUEST_FULFILLED", "RIDE_REQUEST_CANCELLED", "RIDE_REQUEST_EXPIRED"].includes(
+        event.type,
+      ) &&
+      event.contextType !== "RIDE_REQUEST_RESPONSE"
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["contextType"],
+        message: "Request context required",
+      });
+    }
+    if (
+      event.type === "RIDE_REQUEST_EXPIRED"
+        ? event.actorUserId !== null
+        : event.actorUserId === null
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["actorUserId"],
+        message: "Invalid transition actor",
+      });
+    }
+    if (
+      event.type !== "RIDE_OFFER_PARTICIPATION_CHANGED" &&
+      (event.participationId !== undefined || event.attemptNumber !== undefined)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["participationId"],
+        message: "Unexpected attempt",
+      });
+    }
+    if (
+      !["RIDE_RESPONSE_RECEIVED", "RIDE_DRIVER_SELECTED", "RIDE_RESPONSE_REJECTED"].includes(
+        event.type,
+      ) &&
+      event.responseId !== undefined
+    ) {
+      context.addIssue({ code: "custom", path: ["responseId"], message: "Unexpected response" });
+    }
+  });
+export type RideLifecycleNotification = z.infer<typeof rideLifecycleNotificationSchema>;
 
 export const TEAM_GAME_NOTIFICATION_TOPIC = "team.game.notification.requested";
 export const teamGameNotificationTypes = [
@@ -159,6 +249,7 @@ const notificationTypesByView = [
   [...teamGameOutcomeNotificationTypes, ...teamRosterNotificationTypes],
   teamJoinRequestNotificationTypes,
   [...teamDisciplineNotificationTypes, ...teamGameLineupNotificationTypes],
+  [...rideLifecycleNotificationTypes],
 ] as const;
 
 /**
@@ -211,6 +302,15 @@ type NotificationDestination = {
 
 function notificationDestinations(type: UserNotificationType): readonly NotificationDestination[] {
   switch (type) {
+    case "RIDE_RESPONSE_RECEIVED":
+    case "RIDE_DRIVER_SELECTED":
+    case "RIDE_RESPONSE_REJECTED":
+    case "RIDE_REQUEST_FULFILLED":
+    case "RIDE_REQUEST_CANCELLED":
+    case "RIDE_REQUEST_EXPIRED":
+      return [{ context: "RIDE_REQUEST_RESPONSE", prefix: "/rides/requests/" }];
+    case "RIDE_OFFER_PARTICIPATION_CHANGED":
+      return [{ context: "RIDE", prefix: "/rides/offers/" }];
     case "PITCH_BOOKING_CREATED":
     case "PITCH_BOOKING_CANCELLED":
     case "PITCH_BOOKING_PAYMENT_CONFIRMED":
@@ -276,6 +376,17 @@ export function notificationActionHref(
   context: UserNotificationContextType,
   id: string,
 ): string | null {
+  if (
+    type === "RIDE_RESPONSE_REJECTED" ||
+    type === "RIDE_REQUEST_FULFILLED" ||
+    type === "RIDE_REQUEST_CANCELLED" ||
+    type === "RIDE_REQUEST_EXPIRED" ||
+    type === "RIDE_OFFER_PARTICIPATION_CHANGED"
+  ) {
+    const expectedContext =
+      type === "RIDE_OFFER_PARTICIPATION_CHANGED" ? "RIDE" : "RIDE_REQUEST_RESPONSE";
+    return context === expectedContext ? "/rides/mine" : null;
+  }
   if (type === "TEAM_MEMBERSHIP_REMOVED") return context === "TEAM" ? "/teams" : null;
   if (type === "TEAM_OFFER_RECEIVED") return context === "TEAM" ? teamOfferInboxHref : null;
   const destination = notificationDestinations(type).find(
@@ -320,6 +431,20 @@ export const userNotificationItemSchema = z
     if (item.type === "TEAM_MEMBERSHIP_REMOVED") {
       return (
         item.contextType === "TEAM" && (item.actionHref === null || item.actionHref === "/teams")
+      );
+    }
+    if (
+      item.type === "RIDE_RESPONSE_REJECTED" ||
+      item.type === "RIDE_REQUEST_FULFILLED" ||
+      item.type === "RIDE_REQUEST_CANCELLED" ||
+      item.type === "RIDE_REQUEST_EXPIRED" ||
+      item.type === "RIDE_OFFER_PARTICIPATION_CHANGED"
+    ) {
+      const expectedContext =
+        item.type === "RIDE_OFFER_PARTICIPATION_CHANGED" ? "RIDE" : "RIDE_REQUEST_RESPONSE";
+      return (
+        item.contextType === expectedContext &&
+        (item.actionHref === null || item.actionHref === "/rides/mine")
       );
     }
     if (item.actionHref === null) return true;
