@@ -8,9 +8,9 @@ import {
   type RideDriverRegistrationSlot,
 } from "@hooma/contracts/rides";
 import type { createProfileApi, createRideApi } from "@hooma/frontend";
-import { DriverRegistrationCamera } from "./DriverRegistrationCamera";
 import { DriverRegistrationPhotoTile } from "./DriverRegistrationPhotoTile";
 import { DriverRegistrationProgress } from "./DriverRegistrationProgress";
+import { DriverRegistrationCamera } from "./DriverRegistrationCamera";
 import { DriverRegistrationVisibility, LegacyVehiclePhoto } from "./DriverRegistrationPreferences";
 import "@fontsource/saira-semi-condensed/latin-600.css";
 import "@fontsource/saira-semi-condensed/latin-700.css";
