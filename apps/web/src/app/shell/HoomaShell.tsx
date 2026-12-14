@@ -53,7 +53,9 @@ export function HoomaShell({
     ? "play"
     : pathname === "/" || pathname === "/telegram"
       ? "home"
-      : null;
+      : pathname === "/watch"
+        ? "watch"
+        : null;
   useLayoutEffect(() => {
     void setInterfaceProduct(languageProduct).catch(() => undefined);
   }, [languageProduct, pathname]);

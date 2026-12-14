@@ -26,7 +26,7 @@ const common: CommonCatalog = {
     title: "Langue",
     choose: "Choisis ta langue",
     coverage:
-      "Déjà traduits : l’accueil, Play et ce menu. Les autres produits et certains outils partagés restent en anglais.",
+      "Traduits : l’accueil, Play, la découverte dans Watch et ce menu. D’autres écrans restent en anglais.",
     screenLoading: "Chargement de cet écran…",
     screenUnavailable: "Impossible de charger cet écran.",
     reloadScreen: "Recharger",

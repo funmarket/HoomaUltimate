@@ -24,7 +24,7 @@ const common = {
     title: "Language",
     choose: "Choose your language",
     coverage:
-      "Translated so far: Home, Play and this menu. Other products and some shared tools remain in English.",
+      "Translated: Home, Play, Watch discovery and this menu. Other screens and some shared tools remain in English.",
     screenLoading: "Loading this screen…",
     screenUnavailable: "This screen could not be loaded.",
     reloadScreen: "Reload",

@@ -20,31 +20,37 @@ const CATALOG_LOADERS: Record<
     common: () => import("./catalogs/ar/common.js"),
     home: () => import("./catalogs/ar/home.js"),
     play: () => import("./catalogs/ar/play.js"),
+    watch: () => import("./catalogs/ar/watch.js"),
   },
   fr: {
     common: () => import("./catalogs/fr/common.js"),
     home: () => import("./catalogs/fr/home.js"),
     play: () => import("./catalogs/fr/play.js"),
+    watch: () => import("./catalogs/fr/watch.js"),
   },
   it: {
     common: () => import("./catalogs/it/common.js"),
     home: () => import("./catalogs/it/home.js"),
     play: () => import("./catalogs/it/play.js"),
+    watch: () => import("./catalogs/it/watch.js"),
   },
   es: {
     common: () => import("./catalogs/es/common.js"),
     home: () => import("./catalogs/es/home.js"),
     play: () => import("./catalogs/es/play.js"),
+    watch: () => import("./catalogs/es/watch.js"),
   },
   "pt-BR": {
     common: () => import("./catalogs/pt-BR/common.js"),
     home: () => import("./catalogs/pt-BR/home.js"),
     play: () => import("./catalogs/pt-BR/play.js"),
+    watch: () => import("./catalogs/pt-BR/watch.js"),
   },
   de: {
     common: () => import("./catalogs/de/common.js"),
     home: () => import("./catalogs/de/home.js"),
     play: () => import("./catalogs/de/play.js"),
+    watch: () => import("./catalogs/de/watch.js"),
   },
 };
 

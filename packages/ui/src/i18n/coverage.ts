@@ -5,6 +5,10 @@
 export const TRANSLATED_SURFACES = [
   { id: "home", description: "Home: Quick actions and the HOOMA NOW feed" },
   { id: "play", description: "Play: match and player screens and match participation" },
+  {
+    id: "watch-discovery",
+    description: "Watch: discovery, filters and time groups (not tickets, detail or creation)",
+  },
   { id: "account-menu", description: "Avatar menu, including Language" },
 ] as const;
 

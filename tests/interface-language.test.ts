@@ -134,3 +134,30 @@ test("Play has all seven catalogs and preserves named interpolation values", asy
     }
   }
 });
+
+test("Watch discovery has all seven catalogs without loading other product namespaces", async () => {
+  const base = await catalog("en", "watch");
+  for (const language of INTERFACE_LANGUAGES) {
+    const localized = await catalog(language, "watch");
+    assert.deepEqual([...localized.keys()].sort(), [...base.keys()].sort(), language);
+    assert.ok([...localized.values()].every((line) => line.trim()));
+  }
+  const runtime = await import("../packages/ui/src/i18n/instance.ts");
+  await runtime.setInterfaceProduct("watch");
+  assert.equal(runtime.translate("watch", "match"), "Match");
+  await runtime.changeInterfaceLanguage("ar", { explicit: false });
+  assert.equal(runtime.translate("watch", "match"), "مباريات");
+  assert.equal(runtime.translate("watch", "emptyCultural"), "لا توجد فعاليات ثقافية بعد.");
+  await runtime.setInterfaceProduct("home");
+  await runtime.changeInterfaceLanguage("en", { explicit: false });
+});
+
+test("Watch catalog preparation does not activate Play or Home for a fresh locale", async () => {
+  const engine = await import("../packages/ui/src/i18n/engine.ts");
+  const { requiredInterfaceNamespaces } = await import("../packages/ui/src/i18n/namespaces.ts");
+  const fallback = { defaultValue: "fallback" };
+  await engine.activate("pt-BR", requiredInterfaceNamespaces("watch"));
+  assert.equal(engine.translate("watch", "match", fallback, "pt-BR"), "Jogos");
+  assert.equal(engine.translate("play", "createMatch", fallback, "pt-BR"), "fallback");
+  assert.equal(engine.translate("home", "hero.title", fallback, "pt-BR"), "fallback");
+});

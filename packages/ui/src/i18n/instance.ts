@@ -35,6 +35,18 @@ const ENGLISH: Partial<Record<InterfaceNamespace, CatalogTree>> = {
   home: homeEn,
 };
 
+const ENGLISH_PRODUCT_LOADERS = {
+  play: () => import("./catalogs/en/play.js"),
+  watch: () => import("./catalogs/en/watch.js"),
+};
+type LazyEnglishProduct = keyof typeof ENGLISH_PRODUCT_LOADERS;
+
+function isLazyEnglishProduct(
+  product: InterfaceProductNamespace | null,
+): product is LazyEnglishProduct {
+  return product === "play" || product === "watch";
+}
+
 let language: InterfaceLanguage = INTERFACE_FALLBACK_LANGUAGE;
 let engine: Engine | null = null;
 let revision = 0;
@@ -52,13 +64,13 @@ function notify() {
 }
 
 async function prepareEnglish(product: InterfaceProductNamespace | null) {
-  if (product === "play" && !ENGLISH.play) {
-    const load = () => import("./catalogs/en/play.js");
+  if (isLazyEnglishProduct(product) && !ENGLISH[product]) {
+    const load: () => Promise<{ readonly default: CatalogTree }> = ENGLISH_PRODUCT_LOADERS[product];
     try {
-      ENGLISH.play = (await load().catch(() => load())).default;
+      ENGLISH[product] = (await load().catch(() => load())).default;
       if (englishUnavailable === product) englishUnavailable = null;
     } catch (error) {
-      if (activeProduct === product && !ENGLISH.play) {
+      if (activeProduct === product && !ENGLISH[product]) {
         englishUnavailable = product;
         notify();
       }
@@ -76,7 +88,7 @@ export async function setInterfaceProduct(
     wakeActivation?.();
   }
   const current = language;
-  const missingEnglish = product === "play" && !ENGLISH.play;
+  const missingEnglish = isLazyEnglishProduct(product) && !ENGLISH[product];
   try {
     await Promise.all([
       prepareEnglish(product),
@@ -119,7 +131,7 @@ export function translate(
   const line =
     englishLine(namespace, key) ??
     options.defaultValue ??
-    (namespace === "play" ? commonEn.language.screenUnavailable : key);
+    (namespace === "play" || namespace === "watch" ? commonEn.language.screenUnavailable : key);
   if (engine && language !== "en") {
     return engine.translate(namespace, key, { ...options, defaultValue: line }, language);
   }
