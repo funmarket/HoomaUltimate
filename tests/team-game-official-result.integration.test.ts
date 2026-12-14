@@ -118,7 +118,7 @@ test("A confirmed TeamGame stores one official result with its facts; a replay o
   const f = await setup();
   assert.equal(await writer.record(f.input()), "RECORDED");
   assert.equal(await writer.record(f.input()), "REPLAYED");
-  const stored = await db.teamGameOfficialResult.findUniqueOrThrow({
+  const stored = await db.teamGameOfficialResult.findFirstOrThrow({
     where: { gameId: f.game.id },
     include: { facts: true },
   });
@@ -183,4 +183,28 @@ test("The official result cannot be removed through its game", async () => {
     () => db.teamGame.delete({ where: { id: f.game.id } }),
     /TeamGameOfficialResult_gameId_fkey|foreign key/i,
   );
+});
+
+test("A replay is compared on every fact, and an identical replay stays idempotent after the game completes", async () => {
+  const f = await setup();
+  assert.equal(await writer.record(f.input()), "RECORDED");
+  // The same report reference with a changed sporting fact is a different report: refused, nothing rewritten.
+  const altered = f
+    .input()
+    .facts.map((fact) =>
+      fact.userId === f.homeStarter.id ? { ...fact, goals: fact.goals + 1 } : fact,
+    );
+  assert.equal(
+    await code(() => writer.record(f.input({ facts: altered }))),
+    "TEAM_GAME_RESULT_REPLAY_MISMATCH",
+  );
+  const stored = await db.teamGameOfficialResult.findFirstOrThrow({
+    where: { gameId: f.game.id },
+    include: { facts: true },
+  });
+  assert.equal(stored.facts.find((fact) => fact.userId === f.homeStarter.id)?.goals, 2);
+  // After the worker completes the game, the identical report is still a no-op.
+  await db.teamGame.update({ where: { id: f.game.id }, data: { status: "COMPLETED" } });
+  assert.equal(await writer.record(f.input()), "REPLAYED");
+  assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: f.game.id } }), 1);
 });

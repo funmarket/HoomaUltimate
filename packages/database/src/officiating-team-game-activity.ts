@@ -1,14 +1,13 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 /**
- * Officiating-owned capability: TeamGames that are tracked by a Referee Board whose official result is not yet
- * confirmed. A tracked game is one whose board is enabled or has kicked off. Its lifecycle waits for the official
- * report to reach CONFIRMED, because FULL_TIME is not an official result: the report may still be submitted, returned,
- * resubmitted, confirmed or left unfinished. Teams' completion Worker consumes this instead of reading Officiating's
- * table, so Officiating keeps the rule and Teams keeps the game's lifecycle.
+ * Officiating-owned capability: TeamGames tracked by a Referee Board whose official outcome is not yet complete. A
+ * tracked game is one whose board is enabled or has kicked off. Its outcome is complete only when BOTH hold: the
+ * official report is CONFIRMED, and Teams has stored the official result for that game. FULL_TIME is not confirmation,
+ * and a confirmed report with no stored result is a partial state that must not complete the game.
  *
- * Callers that act on the answer take the TeamGame row lock first and call this inside the same transaction; a
- * TeamGame board command takes that same lock before it writes.
+ * Teams' completion Worker consumes this and does not read Officiating's table itself. Callers that act on the answer
+ * take the TeamGame row lock first and call this inside the same transaction.
  */
 export async function officiatedTeamGameIdsAwaitingConfirmation(
   db: PrismaClient | Prisma.TransactionClient,
@@ -18,12 +17,19 @@ export async function officiatedTeamGameIdsAwaitingConfirmation(
   const rows = await db.officiatingMatch.findMany({
     where: {
       teamGameId: { in: [...gameIds] },
-      AND: [
-        { OR: [{ enabled: true }, { kickedOffAt: { not: null } }] },
-        { OR: [{ report: { is: null } }, { report: { is: { status: { not: "CONFIRMED" } } } }] },
-      ],
+      OR: [{ enabled: true }, { kickedOffAt: { not: null } }],
     },
-    select: { teamGameId: true },
+    select: {
+      teamGameId: true,
+      report: { select: { status: true } },
+      teamGame: { select: { officialResults: { select: { id: true }, take: 1 } } },
+    },
   });
-  return new Set(rows.flatMap((row) => (row.teamGameId ? [row.teamGameId] : [])));
+  const awaiting = rows.flatMap((row) => {
+    if (!row.teamGameId) return [];
+    const confirmed = row.report?.status === "CONFIRMED";
+    const stored = (row.teamGame?.officialResults.length ?? 0) > 0;
+    return confirmed && stored ? [] : [row.teamGameId];
+  });
+  return new Set(awaiting);
 }

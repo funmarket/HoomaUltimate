@@ -212,6 +212,18 @@ test("An actively officiated TeamGame is not completed by the Worker; it complet
     where: { id: report.id },
     data: { status: "CONFIRMED", confirmedByUserId: awayCoach.id, confirmedAt: new Date() },
   });
+  // A confirmed report without the Teams official result is a partial state: the game still waits.
+  await completeFinishedTeamGames(db);
+  assert.equal(await statusOf(), "CONFIRMED");
+  await db.teamGameOfficialResult.create({
+    data: {
+      gameId: game.id,
+      reportRef: `worker-${suffix}`,
+      homeScore: 1,
+      awayScore: 0,
+      recordedByUserId: homeCoach.id,
+    },
+  });
   await completeFinishedTeamGames(db);
   assert.equal(await statusOf(), "COMPLETED");
 });

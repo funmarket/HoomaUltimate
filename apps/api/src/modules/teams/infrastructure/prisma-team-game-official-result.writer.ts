@@ -1,15 +1,41 @@
 import type { PrismaClient } from "@hooma/database";
 import { TeamError } from "../domain/team-error.js";
 import type {
+  TeamGameOfficialFactInput,
   TeamGameOfficialResultInput,
   TeamGameOfficialResultOutcome,
   TeamGameOfficialResultWriter,
 } from "../application/team-game-official-result.writer.js";
 
+type StoredFact = {
+  userId: string;
+  role: string;
+  side: string | null;
+  appearance: boolean;
+  goals: number;
+  yellowCards: number;
+  redCards: number;
+  fouls: number;
+};
+
+/** A stable, order-independent description of a set of facts, so a replay is compared on every field. */
+function factSignature(
+  facts: readonly TeamGameOfficialFactInput[] | readonly StoredFact[],
+): string {
+  return facts
+    .map(
+      (fact) =>
+        `${fact.userId}|${fact.role}|${fact.side ?? ""}|${fact.appearance}|${fact.goals}|${fact.yellowCards}|${fact.redCards}|${fact.fouls}`,
+    )
+    .sort()
+    .join("\n");
+}
+
 /**
- * Writes a TeamGame's official result in one transaction that first locks the game row (the lock every TeamGame
- * write takes). Only a CONFIRMED game takes a result. A replay of the same report returns REPLAYED without writing.
- * Every player fact must name an active participant of this game on the side the fact states.
+ * Writes a TeamGame's official result in one transaction that first locks the game row, the lock every TeamGame write
+ * takes. The report reference identifies one confirmed report. A replay of that report is compared on its score and on
+ * every fact; only an identical replay returns REPLAYED. Corrections are not authorized yet, so a game with a recorded
+ * result refuses any other report. Every player fact must name an active participant on the side the fact states.
  */
 export class PrismaTeamGameOfficialResultWriter implements TeamGameOfficialResultWriter {
   constructor(private readonly db: PrismaClient) {}
@@ -21,21 +47,43 @@ export class PrismaTeamGameOfficialResultWriter implements TeamGameOfficialResul
       const game = locked[0];
       if (!game) throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Team game not found");
 
-      const existing = await tx.teamGameOfficialResult.findUnique({
-        where: { gameId: input.gameId },
+      // The report reference is global: the same report can never produce a second result, for this game or another.
+      const sameReport = await tx.teamGameOfficialResult.findUnique({
+        where: { reportRef: input.reportRef },
+        include: { facts: true },
       });
-      if (existing) {
-        if (
-          existing.reportRef === input.reportRef &&
-          existing.homeScore === input.homeScore &&
-          existing.awayScore === input.awayScore
-        ) {
-          return "REPLAYED" as const;
+      if (sameReport) {
+        if (sameReport.gameId !== input.gameId) {
+          throw new TeamError(
+            409,
+            "TEAM_GAME_REPORT_REFERENCE_USED",
+            "This report already produced a result",
+          );
         }
+        const identical =
+          sameReport.homeScore === input.homeScore &&
+          sameReport.awayScore === input.awayScore &&
+          factSignature(sameReport.facts) === factSignature(input.facts);
+        if (!identical) {
+          throw new TeamError(
+            409,
+            "TEAM_GAME_RESULT_REPLAY_MISMATCH",
+            "This report was already recorded with different content",
+          );
+        }
+        return "REPLAYED" as const;
+      }
+
+      // Append-only: a game with a recorded result takes no other report until a correction is authorized.
+      const recorded = await tx.teamGameOfficialResult.findFirst({
+        where: { gameId: input.gameId },
+        select: { id: true },
+      });
+      if (recorded) {
         throw new TeamError(
           409,
           "TEAM_GAME_RESULT_ALREADY_RECORDED",
-          "This game already has a different official result",
+          "This game already has an official result; a correction is not available",
         );
       }
       if (game.status !== "CONFIRMED") {
@@ -43,16 +91,6 @@ export class PrismaTeamGameOfficialResultWriter implements TeamGameOfficialResul
           409,
           "TEAM_GAME_NOT_CONFIRMED",
           "Only a confirmed game takes an official result",
-        );
-      }
-      const reportUsed = await tx.teamGameOfficialResult.findUnique({
-        where: { reportRef: input.reportRef },
-      });
-      if (reportUsed) {
-        throw new TeamError(
-          409,
-          "TEAM_GAME_REPORT_REFERENCE_USED",
-          "This report already produced a result",
         );
       }
 
@@ -78,6 +116,7 @@ export class PrismaTeamGameOfficialResultWriter implements TeamGameOfficialResul
       await tx.teamGameOfficialResult.create({
         data: {
           gameId: input.gameId,
+          revision: 1,
           reportRef: input.reportRef,
           homeScore: input.homeScore,
           awayScore: input.awayScore,

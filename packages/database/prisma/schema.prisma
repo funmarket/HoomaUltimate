@@ -1177,7 +1177,7 @@ model TeamGame {
   scheduleProposals TeamGameScheduleProposal[]
   guestInvites      TeamGameGuestInvite[]
   disciplineCards TeamDisciplineCard[]
-  officialResult  TeamGameOfficialResult?
+  officialResults TeamGameOfficialResult[]
   officiatingMatch OfficiatingMatch?
 
   @@index([homeTeamId, scheduledAt])

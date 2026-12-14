@@ -10,7 +10,9 @@ enum TeamGameFactRole {
 
 model TeamGameOfficialResult {
   id               String                 @id @default(cuid())
-  gameId           String                 @unique
+  gameId           String
+  // Append-only: a correction, once authorized, inserts the next revision; a recorded revision is never rewritten.
+  revision         Int                    @default(1)
   reportRef        String                 @unique
   homeScore        Int
   awayScore        Int
@@ -19,6 +21,8 @@ model TeamGameOfficialResult {
   game             TeamGame               @relation(fields: [gameId], references: [id], onDelete: Restrict)
   recordedBy       User                   @relation("TeamGameOfficialResultRecorder", fields: [recordedByUserId], references: [id], onDelete: Restrict)
   facts            TeamGameOfficialFact[]
+
+  @@unique([gameId, revision])
 }
 
 // A player's appearance and discipline, or the referee's refereeing fact, for one confirmed game. A player fact

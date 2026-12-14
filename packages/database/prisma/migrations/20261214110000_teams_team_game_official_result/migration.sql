@@ -8,6 +8,7 @@ CREATE TYPE "TeamGameFactRole" AS ENUM ('PLAYER', 'REFEREE');
 CREATE TABLE "TeamGameOfficialResult" (
     "id" TEXT NOT NULL,
     "gameId" TEXT NOT NULL,
+    "revision" INTEGER NOT NULL DEFAULT 1,
     "reportRef" TEXT NOT NULL,
     "homeScore" INTEGER NOT NULL,
     "awayScore" INTEGER NOT NULL,
@@ -15,7 +16,8 @@ CREATE TABLE "TeamGameOfficialResult" (
     "recordedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "TeamGameOfficialResult_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "TeamGameOfficialResult_scores_check" CHECK ("homeScore" >= 0 AND "awayScore" >= 0)
+    CONSTRAINT "TeamGameOfficialResult_scores_check" CHECK ("homeScore" >= 0 AND "awayScore" >= 0),
+    CONSTRAINT "TeamGameOfficialResult_revision_check" CHECK ("revision" >= 1)
 );
 
 -- CreateTable
@@ -45,7 +47,7 @@ CREATE TABLE "TeamGameOfficialFact" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "TeamGameOfficialResult_gameId_key" ON "TeamGameOfficialResult"("gameId");
+CREATE UNIQUE INDEX "TeamGameOfficialResult_gameId_revision_key" ON "TeamGameOfficialResult"("gameId", "revision");
 CREATE UNIQUE INDEX "TeamGameOfficialResult_reportRef_key" ON "TeamGameOfficialResult"("reportRef");
 CREATE UNIQUE INDEX "TeamGameOfficialFact_resultId_userId_role_key" ON "TeamGameOfficialFact"("resultId", "userId", "role");
 
