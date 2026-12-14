@@ -217,7 +217,7 @@ export function ProfileEditor({
 
   return (
     <form className="profile-edit-form" onSubmit={save} onInvalidCapture={revealInvalidSection}>
-      <header className="profile-edit-heading">
+      <header className="profile-edit-heading profile-field-stage">
         <h1 ref={heading} tabIndex={-1}>
           Edit Profile
         </h1>

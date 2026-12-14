@@ -2,6 +2,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { RideDriverRegistrationSlot } from "@hooma/contracts/rides";
 import type { createRideApi } from "@hooma/frontend";
 
+const guideBySlot = {
+  FACE: "D05-FACE",
+  FRONT: "D06-FRONT",
+  REAR: "D07-REAR",
+  LEFT: "D08-LEFT",
+  RIGHT: "D09-RIGHT",
+  PLATE: "D10-PLATE",
+} satisfies Record<RideDriverRegistrationSlot, string>;
+
 export function DriverRegistrationPhotoTile({
   api,
   slot,
@@ -92,10 +101,16 @@ export function DriverRegistrationPhotoTile({
         <span className="driver-card-photo__image">
           {preview ? (
             <img src={preview} alt={`${label} preview`} />
+          ) : mediaId ? (
+            <span className="driver-card-photo__empty">Preview pending</span>
           ) : (
-            <span className="driver-card-photo__empty">
-              {mediaId ? "Preview pending" : "No photo yet"}
-            </span>
+            <img
+              src={`/brand/profile/${guideBySlot[slot]}.webp`}
+              width="480"
+              height="320"
+              loading="lazy"
+              alt=""
+            />
           )}
         </span>
         <span>
