@@ -153,6 +153,37 @@ test("Ride and visibility sections load and retry independently without replacin
       ),
     );
     assert.equal(visibilityCalls, 2);
+    cleanup();
+
+    const empty = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://api.test" } },
+        React.createElement(RideDriverVehicleEditor, {
+          rideApi: {
+            ...rideApiBase,
+            getDriverRegistration: async () => ({ ...registration, profile: null }),
+          } as never,
+          profileApi: { ...profileApiBase, visibility: async () => visibility } as never,
+        }),
+      ),
+    );
+    await empty.findByText("0/6 saved");
+    assert.equal(
+      empty
+        .getByText("Vehicle details", { exact: true, selector: "li" })
+        .getAttribute("aria-current"),
+      "step",
+    );
+    const photoActions = empty.getAllByRole("button", { name: /^Add / });
+    assert.equal(photoActions.length, 6);
+    assert.ok(photoActions.every((button) => (button as HTMLButtonElement).disabled));
+    assert.ok(empty.getByText(/Enter a vehicle make and model above/));
+    fireEvent.change(empty.getByLabelText("Vehicle make"), { target: { value: "Dacia" } });
+    fireEvent.change(empty.getByLabelText("Vehicle model"), { target: { value: "Logan" } });
+    assert.ok(photoActions.every((button) => !(button as HTMLButtonElement).disabled));
+    assert.ok(empty.getByText("Registration preview"));
+    assert.equal(empty.queryByText("Verified driver"), null);
   } finally {
     globalThis.fetch = originalFetch;
     cleanup();

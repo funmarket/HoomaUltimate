@@ -110,6 +110,10 @@
       "types": "./src/entries/whistle.ts",
       "default": "./dist/entries/whistle.js"
     },
+    "./watch": {
+      "types": "./src/watch/WatchPage.tsx",
+      "default": "./dist/watch/WatchPage.js"
+    },
     "./communities.css": "./src/communities/communities.css",
     "./teams.css": "./src/teams/teams.css",
     "./play.css": "./src/events/play.css",

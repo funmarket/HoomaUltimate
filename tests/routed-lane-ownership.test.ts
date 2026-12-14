@@ -79,6 +79,8 @@ function inspectDeclaration(declaration: ts.Declaration): void {
     discover(declaration.initializer);
     if (imports.length) {
       for (const specifier of imports) {
+        // Ask the same checker that resolves ordinary imports. This follows workspace
+        // package exports' source/type condition as well as normal relative imports.
         const module = checker.getSymbolAtLocation(specifier);
         const source = module?.declarations?.find(ts.isSourceFile);
         assert.ok(
@@ -88,6 +90,8 @@ function inspectDeclaration(declaration: ts.Declaration): void {
       }
       // Resolve the actual selected re-export, not the first matching name in a
       // companion module that may only be loaded for its styles.
+      // Resolve the actual selected re-export, not the first matching name in
+      // a companion module that may only be loaded for its styles.
       assert.equal(renderedExports.length, 1, "Lazy entry must identify one rendered export");
       const exported = resolveDeclaration(renderedExports[0].name);
       assert.ok(

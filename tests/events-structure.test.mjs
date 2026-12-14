@@ -63,10 +63,10 @@ test("PLAY location stays optional and supports either canonical Pitch or manual
   assert.match(contracts, /Choose a HOOMA Pitch or add a game location, not both/);
   assert.match(
     createPage,
-    /<GameLocationPicker pitches=\{pitches\} initialPlaceId=\{playPrefill\.placeId\} \/>/,
+    /<GameLocationPicker play pitches=\{pitches\} initialPlaceId=\{playPrefill\.placeId\} \/>/,
   );
   assert.match(picker, /Where are you playing\?/);
-  assert.match(picker, /<small>Optional<\/small>/);
+  assert.match(picker, /<small>\{t\("optional", "Optional"\)\}<\/small>/);
   assert.match(picker, /name="placeId"/);
   assert.match(picker, /name="venueName"/);
   assert.match(picker, /name="address"/);

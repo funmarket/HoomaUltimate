@@ -1,9 +1,12 @@
+import { playFailure, playText } from "./play-copy";
+import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { useEventApi } from "./useEventApi";
 
 /** Share a Play game through a revocable link; the server decides who may share. */
 export function EventShareControl({ eventId }: { readonly eventId: string }) {
+  const { t } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { protectedError } = useHoomaFrontend();
   const [active, setActive] = useState(false);
@@ -31,13 +34,13 @@ export function EventShareControl({ eventId }: { readonly eventId: string }) {
       url = new URL(created.path, window.location.origin).toString();
       setActive(true);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to create a share link"));
+      setError(playFailure(reason, "shareCreateError", protectedError));
       return;
     }
     if (navigator.share) {
       try {
         await navigator.share({ title: "HOOMA game", url });
-        setMessage("Game shared.");
+        setMessage(playText("gameShared"));
         return;
       } catch {
         // Fall through to copying when the share sheet is dismissed or unavailable.
@@ -45,9 +48,9 @@ export function EventShareControl({ eventId }: { readonly eventId: string }) {
     }
     try {
       await navigator.clipboard.writeText(url);
-      setMessage("Share link copied.");
+      setMessage(playText("linkCopied"));
     } catch {
-      setError("Unable to share or copy the link on this device.");
+      setError(playText("shareCopyError"));
     }
   }
 
@@ -57,20 +60,20 @@ export function EventShareControl({ eventId }: { readonly eventId: string }) {
     try {
       await eventApi.revokeShare(eventId);
       setActive(false);
-      setMessage("Sharing stopped. The old link no longer works.");
+      setMessage(playText("shareStopped"));
     } catch (reason) {
-      setError(protectedError(reason, "Unable to stop sharing"));
+      setError(playFailure(reason, "shareStopError", protectedError));
     }
   }
 
   return (
     <div className="play-share">
       <button type="button" onClick={() => void share()}>
-        {active ? "Share a new link" : "Share game"}
+        {active ? t("shareNew") : t("shareGame")}
       </button>
       {active ? (
         <button type="button" onClick={() => void stop()}>
-          Stop sharing
+          {t("shareStop")}
         </button>
       ) : null}
       {message ? <p role="status">{message}</p> : null}

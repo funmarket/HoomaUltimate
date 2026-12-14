@@ -216,16 +216,13 @@ export function ProfileEditor({
   }
 
   return (
-    <form
-      className="panel profile-edit-form"
-      onSubmit={save}
-      onInvalidCapture={revealInvalidSection}
-    >
-      <header className="profile-edit-heading">
+    <form className="profile-edit-form" onSubmit={save} onInvalidCapture={revealInvalidSection}>
+      <header className="profile-edit-heading profile-field-stage">
         <h1 ref={heading} tabIndex={-1}>
           Edit Profile
         </h1>
-        <p className="muted">Manage your profile and what others can see.</p>
+        <p className="profile-kicker">YOUR SPORTING IDENTITY</p>
+        <p className="muted">Shape your profile and choose what others can see.</p>
       </header>
       <fieldset className="profile-edit-fields" disabled={saving || uploadingAvatar}>
         <details className="profile-edit-section" open>
@@ -376,7 +373,7 @@ export function ProfileEditor({
           </div>
         </details>
 
-        <details className="profile-edit-section">
+        <details className="profile-edit-section" open>
           <summary>
             <ProfileSectionIcon name="identities" />
             <span className="profile-edit-section__heading">
@@ -408,7 +405,6 @@ export function ProfileEditor({
                 ))}
               </div>
             </fieldset>
-            <PassportBadges identities={identities} />
           </div>
         </details>
 
