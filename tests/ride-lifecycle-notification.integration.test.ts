@@ -7,6 +7,7 @@ import {
 } from "@hooma/contracts/notifications";
 import { getDatabaseClient } from "@hooma/database";
 import { PrismaUserNotificationRepository } from "../apps/api/src/modules/notifications/infrastructure/prisma-user-notification.repository.js";
+import { UserNotificationService } from "../apps/api/src/modules/notifications/application/user-notification.service.js";
 import { createRideLifecycleNotificationHandler } from "../apps/worker/src/notifications/ride-lifecycle-notification.js";
 
 const db = getDatabaseClient();
@@ -44,11 +45,12 @@ test("Ride lifecycle delivery revalidates Request membership, deduplicates and p
     },
   };
   const notifications = new PrismaUserNotificationRepository(db);
+  const notificationService = new UserNotificationService(notifications);
   const deliver = createRideLifecycleNotificationHandler(db);
   try {
     await deliver(event);
     const first = userNotificationPageSchema.parse(
-      await notifications.listForRecipient(owner.id, 50, {
+      await notificationService.listForRecipient(owner.id, {
         view: notificationInboxClientView,
         category: "rides",
       }),
