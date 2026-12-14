@@ -192,8 +192,8 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
         <header>
           <h2 id="arena-challenges-title">Challengers</h2>
           <p className="muted">
-            Private challenges · Gym &amp; Fitness · push-ups in 60 seconds · higher count wins, ties
-            draw.
+            Private challenges · Gym &amp; Fitness · push-ups in 60 seconds · higher count wins,
+            ties draw.
           </p>
         </header>
         <form className="state-card" onSubmit={challenge}>
@@ -234,7 +234,8 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                 challengeItem.challenger.enrolled && challengeItem.challenged.enrolled;
               const actions = (
                 <div className="arena-challenge-actions">
-                  {challengeItem.status === "PENDING" && challengeItem.viewerRole === "CHALLENGED" ? (
+                  {challengeItem.status === "PENDING" &&
+                  challengeItem.viewerRole === "CHALLENGED" ? (
                     <>
                       <button
                         type="button"
@@ -355,8 +356,9 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       latestProposal.submittedByRole !== challengeItem.viewerRole ? (
                         <div>
                           <p>
-                            Revision {latestProposal.revision}: {latestProposal.challengerRepetitions}
-                            –{latestProposal.challengedRepetitions} repetitions. Confirm this exact
+                            Revision {latestProposal.revision}:{" "}
+                            {latestProposal.challengerRepetitions}–
+                            {latestProposal.challengedRepetitions} repetitions. Confirm this exact
                             result or dispute it.
                           </p>
                           <button
@@ -454,7 +456,8 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       <p>Expires {new Date(challengeItem.expiresAt).toLocaleDateString()}</p>
                       {opponent ? (
                         <p>
-                          Opponent: {opponent.nickname || opponent.displayName} · @{opponent.username}
+                          Opponent: {opponent.nickname || opponent.displayName} · @
+                          {opponent.username}
                         </p>
                       ) : null}
                       {viewer?.enrolled === false ? (
