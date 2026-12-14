@@ -845,32 +845,55 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 8px;
+  gap: 12px;
 }
 .tournaments-standings__row details {
   border: 1px solid var(--teams-outline, currentColor);
-  border-radius: 12px;
-  padding: 0 12px;
+  border-radius: 14px;
+  padding: 0 16px;
 }
 .tournaments-standings__row summary {
   display: grid;
-  grid-template-columns: 2.5rem 2.5rem minmax(0, 1fr) auto auto auto;
+  grid-template-columns: 2rem 3.25rem minmax(0, 1fr) auto auto auto;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
+  column-gap: 12px;
+  row-gap: 8px;
+  min-height: 84px;
+  padding: 14px 0;
   cursor: pointer;
   list-style: none;
 }
 .tournaments-standings__rank {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+  text-align: center;
 }
 .tournaments-standings__crest {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 3.25rem;
+  height: 3.25rem;
+  justify-self: center;
 }
 .tournaments-standings__name {
   overflow-wrap: anywhere;
+}
+.tournaments-standings__figures {
+  display: contents;
+}
+@media (max-width: 400px) {
+  .tournaments-standings__row summary {
+    grid-template-columns: 2rem 3.25rem minmax(0, 1fr);
+    min-height: 0;
+  }
+  .tournaments-standings__name {
+    grid-column: 3;
+  }
+  .tournaments-standings__figures {
+    grid-column: 3;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: 0.9rem;
+  }
 }
 .tournaments-standings__points {
   font-weight: 700;
@@ -879,7 +902,9 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0 0 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--teams-outline, currentColor);
   text-align: center;
 }
 .tournaments-standings__record dt {

@@ -42,9 +42,11 @@ export function TournamentStandings({
                     className="tournaments-standings__crest"
                   />
                   <strong className="tournaments-standings__name">{name}</strong>
-                  <span>P {row.played}</span>
-                  <span>GD {signed(row.goalDifference)}</span>
-                  <span className="tournaments-standings__points">{row.points} pts</span>
+                  <span className="tournaments-standings__figures">
+                    <span>P {row.played}</span>
+                    <span>GD {signed(row.goalDifference)}</span>
+                    <span className="tournaments-standings__points">{row.points} pts</span>
+                  </span>
                 </summary>
                 <dl className="tournaments-standings__record">
                   <div>
