@@ -585,20 +585,62 @@
   font-family: var(--font-ui, system-ui, sans-serif);
 }
 
-.profile-masthead {
-  padding: 1rem 1rem 0.8rem;
+/* Approved image layers; layout and typography remain live. */
+.profile-photo-stage,
+.profile-field-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 7rem;
+  padding: 0.75rem;
   border-radius: var(--hooma-ui-radius-card);
-  border: 1px solid var(--app-outline-gold);
-  background:
-    url("/brand/profile-credential-mesh.svg") center / 100% 100% no-repeat,
-    linear-gradient(
-      139deg,
-      color-mix(in srgb, var(--hooma-palette-surface), var(--app-gold) 12%),
-      var(--hooma-palette-surface) 58%
-    );
+  background: var(--app-surface) var(--profile-stage) center / cover no-repeat;
 }
 
-.profile-masthead h2,
+.profile-photo-stage {
+  --profile-stage: url("/brand/profile/S01-Dark.webp");
+  padding-inline-end: 32%;
+}
+
+.profile-field-stage {
+  --profile-stage: url("/brand/profile/S03.webp");
+  padding-inline-end: 24%;
+}
+
+.profile-stadium-player {
+  position: absolute;
+  z-index: -1;
+  inset-block-end: 0;
+  inset-inline-end: 4%;
+  width: auto;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+:root[data-theme="light"] :is(.profile-photo-stage, .profile-field-stage) {
+  --profile-stage: url("/brand/profile/S01-Light.webp");
+}
+
+.profile-home-identity__heading {
+  display: grid;
+  gap: 0.18rem;
+  align-content: center;
+}
+
+.profile-home-identity__heading h2 {
+  font-size: clamp(1.65rem, 6.6vw, 1.9rem);
+}
+
+.profile-home-identity__heading p {
+  margin: 0;
+}
+
+.profile-home-identity__heading p:last-child {
+  color: var(--app-text-strong);
+}
+
+.profile-home-identity__heading h2,
 .profile-affiliation h3,
 .profile-driver-entry h2,
 .profile-edit-form h1,
@@ -610,15 +652,10 @@
   margin: 0;
 }
 
-.profile-masthead h2 {
-  font-size: clamp(1.8rem, 6vw, 2.45rem);
-}
-.profile-masthead p,
 .profile-driver-entry :is(h2, p),
 .athlete-identity-card__identity p {
   margin: 0;
 }
-.profile-masthead p:last-child,
 .profile-driver-entry p:last-child,
 .athlete-identity-card__identity p {
   color: var(--app-text-secondary);
@@ -690,15 +727,20 @@
 .athlete-identity-card {
   min-width: 0;
   display: grid;
-  gap: 0.65rem;
-  padding: 0.7rem;
-  border: 1px solid var(--app-outline-gold);
-  border-radius: 0.45rem var(--hooma-ui-radius-card) 0.45rem var(--hooma-ui-radius-card);
-  background: linear-gradient(
-    140deg,
-    var(--hooma-palette-surface),
-    color-mix(in srgb, var(--hooma-palette-surface), var(--hooma-palette-accent) 8%)
-  );
+  gap: 0.35rem;
+}
+
+.athlete-identity-card__face {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.9rem 0.85rem 0.9rem;
+  border-radius: var(--hooma-ui-radius-card);
+  color: var(--hooma-on-artwork);
+  background: var(--app-bg) url("/brand/profile/A02.webp") center / 100% 100% no-repeat;
+}
+
+.athlete-identity-card__face :is(h2, .athlete-identity-card__identity p, .profile-text-action) {
+  color: inherit;
 }
 .athlete-identity-card__rail {
   display: grid;
@@ -716,7 +758,7 @@
 }
 .athlete-identity-card__rail i {
   height: 1px;
-  background: linear-gradient(to right, var(--app-gold), transparent);
+  background: currentColor;
 }
 .athlete-identity-card__identity {
   display: grid;
@@ -724,18 +766,6 @@
   gap: 0.75rem;
   align-items: center;
   overflow-wrap: anywhere;
-}
-.athlete-identity-card__portrait {
-  min-height: 4.5rem;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid var(--app-outline-gold);
-  border-radius: 0.3rem 0.9rem 0.3rem 0.9rem;
-  background: var(--hooma-palette-surface);
-}
-.athlete-identity-card__portrait img {
-  object-fit: cover;
 }
 .athlete-identity-card__status {
   color: var(--app-gold);
@@ -773,7 +803,8 @@
   padding: 0.75rem;
   border: 1px solid var(--app-outline-gold);
   border-radius: var(--hooma-ui-radius-card);
-  background: var(--hooma-palette-surface);
+  background: var(--hooma-palette-surface) url("/brand/profile/S05-road.webp") right bottom / 56%
+    auto no-repeat;
 }
 .profile-vehicle-summary summary {
   display: flex;
@@ -800,16 +831,25 @@
   gap: 0.7rem;
 }
 .profile-home-identity__member {
+  --profile-frame: url("/brand/profile/P01-Dark.webp");
   display: grid;
-  grid-template-columns: 3.6rem minmax(0, 1fr);
+  grid-template-columns: 4.3rem minmax(0, 1fr);
   gap: 0.75rem;
   align-items: center;
+  min-height: 5.8rem;
+  padding: 0.85rem;
   overflow-wrap: anywhere;
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--app-surface) var(--profile-frame) center / 100% 100% no-repeat;
+}
+
+:root[data-theme="light"] .profile-home-identity__member {
+  --profile-frame: url("/brand/profile/P01-Light.webp");
 }
 .profile-home-identity__portrait {
   display: grid;
-  width: 3.6rem;
-  height: 3.6rem;
+  width: 4.3rem;
+  height: 4.3rem;
   place-items: center;
   overflow: hidden;
   border: 1px solid var(--app-outline-gold);
@@ -856,23 +896,35 @@
 }
 
 .athlete-identity-card__portrait {
-  min-height: 6rem;
-  padding: 0.24rem;
-  border-radius: 0.3rem 1.1rem 0.3rem 1.1rem;
+  position: relative;
+  min-height: 5rem;
+  align-self: stretch;
+  display: grid;
+  align-items: end;
+  isolation: isolate;
+}
+
+.athlete-identity-card__art {
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left bottom;
 }
 .athlete-identity-card__photo {
   position: relative;
-  width: 100%;
-  min-height: 5.6rem;
+  width: 1.7rem;
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
-  isolation: isolate;
-  border-radius: inherit;
+  border: 1px solid var(--app-gold);
+  border-radius: 50%;
   overflow: hidden;
-  color: var(--app-gold);
-  font:
-    700 2rem "Saira Semi Condensed",
-    var(--font-ui);
+  background: var(--app-bg);
+  color: var(--app-text-strong);
+  font-weight: 700;
 }
 .athlete-identity-card__photo img {
   position: absolute;
@@ -881,15 +933,6 @@
   object-fit: cover;
 }
 
-.profile-home-identity__member {
-  grid-template-columns: 4.3rem minmax(0, 1fr);
-  padding-block: 0.4rem;
-}
-.profile-home-identity__portrait {
-  width: 4.3rem;
-  height: 4.3rem;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-gold), transparent 82%);
-}
 .profile-shortcut-back {
   transform: rotate(180deg);
 }
@@ -899,6 +942,7 @@
   flex: none;
 }
 .profile-identities-strip {
+  background: url("/brand/profile/S04-gold.webp") right center / 46% auto no-repeat;
   display: grid;
   gap: 0.45rem;
   border-block-end: 1px solid var(--app-outline);
@@ -910,14 +954,23 @@
     700 1.2rem "Saira Semi Condensed",
     var(--font-ui);
 }
-.profile-edit-heading {
-  border-block-end: 1px solid var(--app-outline-gold);
-  padding-block: 0.4rem 0.65rem;
-}
 .profile-edit-heading .profile-kicker {
   grid-row: 1;
 }
 .profile-edit-form .profile-edit-section > summary {
+  background: url("/brand/profile/S04-green.webp") right center / 52% auto no-repeat;
   gap: 0.35rem 0.55rem;
   padding-block: 0.4rem;
+}
+
+/* The owned Passport adds one approved football vignette without changing the public card. */
+.profile-page .hooma-passport-stats {
+  grid-template-columns: minmax(2.6rem, 1.15fr) repeat(3, minmax(0, 1fr));
+  align-items: center;
+}
+.profile-page .hooma-passport-stats::before {
+  content: "";
+  aspect-ratio: 4 / 3;
+  border-radius: 0.35rem;
+  background: url("/brand/profile/S05-football.webp") center / cover no-repeat;
 }

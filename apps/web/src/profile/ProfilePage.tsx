@@ -196,7 +196,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
           <>
             {passport ? (
               <>
-                <header className="profile-passport-intro">
+                <header className="profile-passport-intro profile-field-stage">
                   <Link to="/profile" aria-label="Back to My Profile">
                     ‹
                   </Link>
@@ -212,8 +212,15 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                 />
               </>
             ) : (
-              <header className="profile-masthead profile-home-identity">
-                <div>
+              <header className="profile-home-identity">
+                <div className="profile-photo-stage profile-home-identity__heading">
+                  <img
+                    className="profile-stadium-player"
+                    src="/brand/profile/S02.webp"
+                    width="660"
+                    height="880"
+                    alt=""
+                  />
                   <p className="profile-kicker">YOUR SPORTING IDENTITY</p>
                   <h2>My Profile</h2>
                   <p>Your game, your ride, your community.</p>

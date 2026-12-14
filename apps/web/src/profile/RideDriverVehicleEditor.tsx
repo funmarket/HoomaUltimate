@@ -216,7 +216,14 @@ export function RideDriverVehicleEditor({
 
   return (
     <section className="driver-registration" aria-labelledby="driver-registration-title">
-      <header className="driver-registration__hero">
+      <header className="driver-registration__hero profile-photo-stage">
+        <img
+          className="profile-stadium-player"
+          src="/brand/profile/S02.webp"
+          width="660"
+          height="880"
+          alt=""
+        />
         <div className="driver-registration__intro">
           <h1 id="driver-registration-title">Create your Driver Card</h1>
           <p>Enter your vehicle details, add six private photos, then create your card.</p>
@@ -228,6 +235,13 @@ export function RideDriverVehicleEditor({
           <span>DRIVER CARD</span>
         </div>
         <div className="driver-credential__body">
+          <img
+            className="driver-credential__foil"
+            src="/brand/profile/D02.webp"
+            width="256"
+            height="256"
+            alt=""
+          />
           <div>
             <p className="driver-credential__status">
               {record?.complete ? "Registration complete" : "Registration preview"}
