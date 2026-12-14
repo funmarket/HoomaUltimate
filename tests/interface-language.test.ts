@@ -87,7 +87,9 @@ test("English from the light runtime is exactly what the engine renders, so the 
   assert.equal(runtime.currentInterfaceLanguage(), "en");
   for (const namespace of ["common", "home"] as const) {
     for (const key of (await catalog("en", namespace)).keys()) {
-      assert.equal(runtime.translate(namespace, key), engine.translate(namespace, key), key);
+      const english = (await catalog("en", namespace)).get(key)!;
+      assert.equal(runtime.translate(namespace, key), english, key);
+      assert.equal(engine.translate(namespace, key, { defaultValue: english }, "fr"), english, key);
     }
   }
   assert.equal(
@@ -98,8 +100,8 @@ test("English from the light runtime is exactly what the engine renders, so the 
 
 test("Arabic paragraph direction follows the requested language, not the engine's last attempt", async () => {
   const engine = await import("../packages/ui/src/i18n/engine.ts");
-  await engine.activate("ar");
-  await engine.activate("de"); // the engine's own language is now German
+  await engine.activate("ar", ["common"]);
+  await engine.activate("de", ["common"]); // an independent bundle is now also cached
   const line = { defaultValue: "HOOMA مرحبا" };
   assert.ok(engine.translate("common", "arabic.direction.probe", line, "ar").startsWith("‏"));
   assert.equal(engine.translate("common", "arabic.direction.probe", line, "de"), line.defaultValue);
@@ -109,13 +111,13 @@ test("activating an off-Home route does not fetch the Home catalog", async () =>
   const engine = await import("../packages/ui/src/i18n/engine.ts");
   await engine.activate("it", ["common"]);
   assert.equal(
-    engine.translate("home", "hero.title", { defaultValue: "missing" }, "it"),
-    engine.translate("home", "hero.title", { defaultValue: "missing" }, "en"),
+    engine.translate("home", "hero.title", { defaultValue: "English fallback" }, "it"),
+    engine.translate("home", "hero.title", { defaultValue: "English fallback" }, "en"),
   );
   await engine.activate("it", ["common", "home"]);
   assert.notEqual(
-    engine.translate("home", "hero.title", { defaultValue: "missing" }, "it"),
-    engine.translate("home", "hero.title", { defaultValue: "missing" }, "en"),
+    engine.translate("home", "hero.title", { defaultValue: "English fallback" }, "it"),
+    engine.translate("home", "hero.title", { defaultValue: "English fallback" }, "en"),
   );
 });
 

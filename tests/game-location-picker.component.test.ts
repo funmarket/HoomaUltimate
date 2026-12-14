@@ -47,6 +47,9 @@ test("Play location picker preselects only the requested approved Pitch", async 
         },
       },
     ] as never[];
+    const ui = await import("@hooma/ui");
+    await ui.setInterfaceProduct("play");
+    await ui.changeInterfaceLanguage("fr", { explicit: false });
     const view = render(
       React.createElement(GameLocationPicker, { initialPlaceId: "place-1", pitches }),
     );
@@ -62,7 +65,13 @@ test("Play location picker preselects only the requested approved Pitch", async 
       React.createElement(GameLocationPicker, { initialPlaceId: "place-1", pitches: [...pitches] }),
     );
     assert.equal(view.container.querySelector('input[name="placeId"]'), null);
+    // The default Team Challenge consumer stays in English, even when Play copy is cached.
+    assert.ok(view.getByText("Where are you playing?"));
+    view.rerender(React.createElement(GameLocationPicker, { pitches, play: true }));
+    assert.ok(view.getByText("Vous jouez où ?"));
     cleanup();
+    await ui.changeInterfaceLanguage("en", { explicit: false });
+    await ui.setInterfaceProduct("home");
   } finally {
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

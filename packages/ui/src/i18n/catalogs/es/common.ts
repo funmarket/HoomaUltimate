@@ -30,6 +30,8 @@ const common: CommonCatalog = {
     screenLoading: "Cargando esta pantalla…",
     screenUnavailable: "No se pudo cargar esta pantalla.",
     reloadScreen: "Recargar",
+    switchFailed:
+      "No se pudo cargar ese idioma. Tu idioma actual no ha cambiado. Inténtalo de nuevo.",
     saveFailed: "No pudimos guardar el idioma en tu cuenta. Sigue activo en este dispositivo.",
   },
 };

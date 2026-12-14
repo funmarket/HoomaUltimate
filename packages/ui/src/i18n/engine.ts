@@ -4,15 +4,9 @@
  * download, parse or initialize this chunk.
  */
 import i18next, { type PostProcessorModule } from "i18next";
-import commonEn from "./catalogs/en/common.js";
-import homeEn from "./catalogs/en/home.js";
 import { INTERFACE_FALLBACK_LANGUAGE, INTERFACE_LANGUAGES } from "./languages.js";
 import type { InterfaceLanguage } from "./languages.js";
-import {
-  INTERFACE_NAMESPACES,
-  type InterfaceNamespace,
-  type TranslateOptions,
-} from "./namespaces.js";
+import { type InterfaceNamespace, type TranslateOptions } from "./namespaces.js";
 
 type CatalogModule = { readonly default: object };
 type Loader = () => Promise<CatalogModule>;
@@ -84,14 +78,14 @@ const engine = i18next.createInstance();
 engine.use(arabicParagraphDirection);
 const ready = engine.init({
   lng: INTERFACE_FALLBACK_LANGUAGE,
-  fallbackLng: INTERFACE_FALLBACK_LANGUAGE,
+  fallbackLng: false, // English fallback is provided by the lightweight runtime.
   supportedLngs: [...INTERFACE_LANGUAGES],
   // "pt-BR" must stay one code, not resolve through "pt".
   load: "currentOnly",
   nonExplicitSupportedLngs: false,
   ns: [],
   defaultNS: "common",
-  resources: { en: { common: commonEn, home: homeEn } },
+  resources: {},
   partialBundledLanguages: true,
   initAsync: false,
   postProcess: ["hoomaArabicParagraph"],
@@ -102,15 +96,9 @@ const ready = engine.init({
  * store retains successful bundles; a failed import is never marked loaded. */
 export async function activate(
   language: InterfaceLanguage,
-  required: readonly InterfaceNamespace[] = INTERFACE_NAMESPACES,
+  required: readonly InterfaceNamespace[],
 ): Promise<void> {
   await ready;
-  if (required.includes("play") && !engine.hasResourceBundle("en", "play")) {
-    const fallback = await import("./catalogs/en/play.js");
-    if (!engine.hasResourceBundle("en", "play")) {
-      engine.addResourceBundle("en", "play", fallback.default);
-    }
-  }
   if (language === "en") return;
   await Promise.all(
     required.map(async (namespace) => {

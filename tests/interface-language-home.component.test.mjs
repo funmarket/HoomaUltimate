@@ -15,6 +15,15 @@ registerHooks({
     ) {
       throw new Error("catalog chunk failed to load");
     }
+    if (globalThis.heldHomeCatalog && url.includes("/catalogs/pt-BR/home.js")) {
+      const result = nextLoad(url, context);
+      globalThis.heldHomeCatalog.entered();
+      return {
+        ...result,
+        source:
+          "await globalThis.heldHomeCatalog.release;\n" + Buffer.from(result.source).toString(),
+      };
+    }
     return nextLoad(url, context);
   },
 });
@@ -317,4 +326,70 @@ test("an account language is not copied into the shared device preference", asyn
     await ui.changeInterfaceLanguage("en", { explicit: false });
     dom.window.close();
   }
+});
+
+test("leaving Home while its catalog is in flight does not hold the Play language choice", async () => {
+  const ui = await import("@hooma/ui");
+  let release;
+  let entered;
+  const inFlight = new Promise((resolve) => {
+    entered = resolve;
+  });
+  globalThis.heldHomeCatalog = {
+    entered,
+    release: new Promise((resolve) => {
+      release = resolve;
+    }),
+  };
+  await ui.setInterfaceProduct("home");
+  const pick = ui.changeInterfaceLanguage("pt-BR", { explicit: false });
+  let deadline;
+  try {
+    await Promise.race([
+      inFlight,
+      new Promise((_, reject) => {
+        deadline = setTimeout(() => reject(Error("Home import did not start")), 3000);
+      }),
+    ]);
+    clearTimeout(deadline);
+    void ui.setInterfaceProduct("play");
+    assert.equal(
+      await Promise.race([
+        pick,
+        new Promise((_, reject) => {
+          deadline = setTimeout(() => reject(Error("Inactive Home import blocked Play")), 3000);
+        }),
+      ]),
+      "applied",
+    );
+    assert.equal(ui.translate("play", "createMatch"), "Criar partida");
+    assert.equal(ui.translate("play", "noSuchKey"), "This screen could not be loaded.");
+  } finally {
+    clearTimeout(deadline);
+    release();
+    await pick.catch(() => undefined);
+    await ui.changeInterfaceLanguage("en", { explicit: false });
+    await ui.setInterfaceProduct("home");
+  }
+});
+
+test("an ended account cannot send a queued language write", async () => {
+  const { createAccountLanguageSave } =
+    await import("../packages/frontend/src/interface-language.ts");
+  const sent = [];
+  let finish;
+  let account = "first";
+  const save = createAccountLanguageSave((language) => {
+    sent.push(language);
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  const first = save("fr", () => account === "first");
+  const queued = save("it", () => account === "first");
+  account = "second";
+  finish();
+  assert.equal(await first, "superseded");
+  assert.equal(await queued, "superseded");
+  assert.deepEqual(sent, ["fr"]);
 });

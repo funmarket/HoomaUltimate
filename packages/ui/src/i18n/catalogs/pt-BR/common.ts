@@ -30,6 +30,7 @@ const common: CommonCatalog = {
     screenLoading: "Carregando esta tela…",
     screenUnavailable: "Não deu pra carregar esta tela.",
     reloadScreen: "Recarregar",
+    switchFailed: "Não deu pra carregar esse idioma. Seu idioma atual não mudou. Tente de novo.",
     saveFailed: "Não conseguimos salvar o idioma na sua conta. Ele continua ativo neste aparelho.",
   },
 };

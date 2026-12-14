@@ -28,6 +28,7 @@ const common = {
     screenLoading: "Loading this screen…",
     screenUnavailable: "This screen could not be loaded.",
     reloadScreen: "Reload",
+    switchFailed: "That language couldn’t load. Your current language is unchanged. Try again.",
     saveFailed: "We couldn't save your language to your account. It's still set on this device.",
   },
 } as const;

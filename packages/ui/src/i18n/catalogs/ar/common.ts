@@ -30,6 +30,7 @@ const common: CommonCatalog = {
     screenLoading: "الشاشة قاعدة تتحمّل…",
     screenUnavailable: "ما نجمناش نحمّلوا الشاشة.",
     reloadScreen: "عاود حمّل",
+    switchFailed: "ما نجمناش نحمّلوا اللغة هاذي. لغتك الحالية ما تبدّلتش. عاود جرّب.",
     saveFailed: "تعذّر حفظ اللغة في حسابك. ستبقى مفعّلة على هذا الجهاز.",
   },
 };

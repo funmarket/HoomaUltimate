@@ -31,6 +31,7 @@ type Engine = typeof EngineModule;
 type CatalogTree = { readonly [key: string]: string | CatalogTree };
 const ENGLISH: Partial<Record<InterfaceNamespace, CatalogTree>> = {
   common: commonEn,
+  // Keep the initial Home screen synchronous for the existing cold-start contract.
   home: homeEn,
 };
 
@@ -38,6 +39,9 @@ let language: InterfaceLanguage = INTERFACE_FALLBACK_LANGUAGE;
 let engine: Engine | null = null;
 let revision = 0;
 let latestRequest = 0;
+let pendingRequest: number | null = null;
+// Only one current activation needs to be woken by an active-screen change.
+let wakeActivation: (() => void) | undefined;
 let activeProduct: InterfaceProductNamespace | null = "home";
 let englishUnavailable: InterfaceProductNamespace | null = null;
 const listeners = new Set<() => void>();
@@ -67,13 +71,16 @@ async function prepareEnglish(product: InterfaceProductNamespace | null) {
 export async function setInterfaceProduct(
   product: InterfaceProductNamespace | null,
 ): Promise<void> {
-  activeProduct = product;
+  if (product !== activeProduct) {
+    activeProduct = product;
+    wakeActivation?.();
+  }
   const current = language;
   const missingEnglish = product === "play" && !ENGLISH.play;
   try {
     await Promise.all([
       prepareEnglish(product),
-      current !== INTERFACE_FALLBACK_LANGUAGE
+      pendingRequest === null && current !== INTERFACE_FALLBACK_LANGUAGE
         ? engine?.activate(current, requiredInterfaceNamespaces(product))
         : undefined,
     ]);
@@ -109,8 +116,13 @@ export function translate(
   key: string,
   options: TranslateOptions = {},
 ): string {
-  if (engine && language !== "en") return engine.translate(namespace, key, options, language);
-  const line = englishLine(namespace, key) ?? options.defaultValue ?? key;
+  const line =
+    englishLine(namespace, key) ??
+    options.defaultValue ??
+    (namespace === "play" ? commonEn.language.screenUnavailable : key);
+  if (engine && language !== "en") {
+    return engine.translate(namespace, key, { ...options, defaultValue: line }, language);
+  }
   return interpolate(line, options);
 }
 
@@ -155,22 +167,45 @@ export async function changeInterfaceLanguage(
   options: { readonly explicit: boolean },
 ): Promise<InterfaceLanguageChange> {
   const request = ++latestRequest;
-  let product: InterfaceProductNamespace | null;
-  do {
-    product = activeProduct;
+  pendingRequest = request;
+  wakeActivation?.();
+
+  function loadFor(product: InterfaceProductNamespace | null) {
+    const loadLanguage = async () => {
+      if (next === "en") return;
+      engine ??= await import("./engine.js");
+      if (request === latestRequest && activeProduct === product) {
+        await engine.activate(next, requiredInterfaceNamespaces(product));
+      }
+    };
+    return Promise.all([prepareEnglish(product), loadLanguage()]);
+  }
+
+  while (request === latestRequest) {
+    const product = activeProduct;
+    let wake!: () => void;
+    const changed = new Promise<"changed">((resolve) => {
+      wake = () => resolve("changed");
+    });
+    wakeActivation = wake;
     try {
-      if (next !== "en") engine ??= await import("./engine.js");
-      if (request !== latestRequest) return "superseded";
-      await Promise.all([
-        prepareEnglish(product),
-        next !== "en" ? engine?.activate(next, requiredInterfaceNamespaces(product)) : undefined,
-      ]);
+      // Already-issued imports can finish in the background. They may cache
+      // their own locale, but must not gate or commit the new route's language.
+      const outcome = await Promise.race([loadFor(product).then(() => "ready" as const), changed]);
+      if (outcome === "changed" || product !== activeProduct) continue;
+      break;
     } catch (error) {
       if (request !== latestRequest) return "superseded";
-      if (product === activeProduct) throw error;
+      if (product !== activeProduct) continue;
+      pendingRequest = null;
+      void setInterfaceProduct(product).catch(() => undefined);
+      throw error;
+    } finally {
+      if (wakeActivation === wake) wakeActivation = undefined;
     }
-  } while (request === latestRequest && product !== activeProduct);
+  }
   if (request !== latestRequest) return "superseded";
+  pendingRequest = null;
   if (options.explicit) storeLanguageChoice(next);
   applyDocumentLanguage(next);
   if (next !== language) {

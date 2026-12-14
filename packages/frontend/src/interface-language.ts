@@ -131,23 +131,25 @@ export function useInterfaceLanguageControl(accountId: string | null) {
   const { api } = useHoomaFrontend();
   const { t } = useHoomaTranslation("common");
   const current = useInterfaceLanguage();
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [failure, setFailure] = useState<"save" | "language" | null>(null);
   const latest = useRef(0);
   const session = useRef(accountId);
   useEffect(() => {
     session.current = accountId;
     latest.current++;
-    setSaveFailed(false);
+    setFailure(null);
   }, [accountId]);
   const onChoose = useCallback(
     (language: InterfaceLanguage) => {
       const attempt = ++latest.current;
-      setSaveFailed(false);
+      setFailure(null);
       void chooseInterfaceLanguage(api, language, {
         signedIn: accountId !== null,
         belongsToSession: () => session.current === accountId,
       }).then((result) => {
-        if (attempt === latest.current) setSaveFailed(result === "failed");
+        if (attempt === latest.current) {
+          setFailure(result === "failed" ? "save" : result === "unavailable" ? "language" : null);
+        }
       });
     },
     [api, accountId],
@@ -155,7 +157,9 @@ export function useInterfaceLanguageControl(accountId: string | null) {
   return {
     current,
     onChoose,
-    ...(saveFailed ? { notice: t("language.saveFailed") } : {}),
+    ...(failure
+      ? { notice: t(failure === "save" ? "language.saveFailed" : "language.switchFailed") }
+      : {}),
   } as const;
 }
 
