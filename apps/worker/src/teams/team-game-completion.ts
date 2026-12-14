@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@hooma/database";
+import { trackedTeamGameReport } from "@hooma/database";
 import { MATCHDAY_CHAT_CLOSE_AFTER_MS, matchdayChatWindow } from "@hooma/domain/matchday";
 
 const PAGE_SIZE = 500;
@@ -11,13 +12,15 @@ const PAGE_SIZE = 500;
 export async function completeFinishedTeamGames(
   database: PrismaClient,
   now = new Date(),
-): Promise<{ readonly completed: number }> {
+): Promise<{ readonly completed: number; readonly deferred: number }> {
   if (!Number.isFinite(now.getTime())) {
     throw new RangeError("Team game completion requires a valid instant");
   }
   // No game can have closed before its kickoff plus the shared close delay.
   const latestKickoff = new Date(now.getTime() - MATCHDAY_CHAT_CLOSE_AFTER_MS);
   let completed = 0;
+  // Tracked games whose window has closed but whose official outcome is incomplete.
+  let deferred = 0;
   let cursor: string | undefined;
   for (;;) {
     const page = await database.teamGame.findMany({
@@ -32,20 +35,39 @@ export async function completeFinishedTeamGames(
     for (const game of page) {
       if (!game.scheduledAt) continue;
       if (matchdayChatWindow(game.scheduledAt, game.endsAt).closesAt > now) continue;
-      // The write repeats the schedule it was decided from, so a reschedule accepted after the
-      // read (which rewrites scheduledAt/endsAt) matches nothing and the game stays open.
-      const result = await database.teamGame.updateMany({
-        where: {
-          id: game.id,
-          status: "CONFIRMED",
-          scheduledAt: game.scheduledAt,
-          endsAt: game.endsAt,
-        },
-        data: { status: "COMPLETED" },
+      // Lock the owning row and revalidate the scanned schedule before reading the report.
+      const result = await database.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<{ scheduledAt: Date | null; endsAt: Date | null }[]>`
+          SELECT "scheduledAt", "endsAt" FROM "TeamGame"
+          WHERE "id" = ${game.id} AND "status" = 'CONFIRMED'
+          FOR UPDATE`;
+        if (
+          !locked ||
+          locked.scheduledAt?.getTime() !== game.scheduledAt?.getTime() ||
+          locked.endsAt?.getTime() !== game.endsAt?.getTime()
+        ) {
+          return "SKIPPED";
+        }
+        const report = await trackedTeamGameReport(tx, game.id);
+        if (report && !report.confirmedReportRef) return "DEFERRED";
+
+        // Teams owns the result and the lifecycle write. A different report's result
+        // cannot satisfy this gate.
+        const updated = await tx.teamGame.updateMany({
+          where: {
+            id: game.id,
+            ...(report?.confirmedReportRef && {
+              officialResults: { some: { reportRef: report.confirmedReportRef } },
+            }),
+          },
+          data: { status: "COMPLETED" },
+        });
+        return updated.count === 1 ? "COMPLETED" : "DEFERRED";
       });
-      completed += result.count;
+      if (result === "COMPLETED") completed += 1;
+      if (result === "DEFERRED") deferred += 1;
     }
     if (page.length < PAGE_SIZE) break;
   }
-  return { completed };
+  return { completed, deferred };
 }

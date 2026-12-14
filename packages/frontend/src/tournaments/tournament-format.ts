@@ -67,3 +67,17 @@ export function formatKickoff(iso: string): string {
   const text = stamp(iso, zone, true);
   return known ? text : `${text} UTC`;
 }
+
+/** A League's rounds are matchdays; a knockout's rounds are named from the final backwards. */
+export function fixtureRoundLabel(
+  round: number,
+  totalRounds: number,
+  competition: "KNOCKOUT" | "LEAGUE",
+): string {
+  return competition === "LEAGUE" ? `Matchday ${round}` : roundLabel(round, totalRounds);
+}
+
+/** The competition's name as the screens show it. */
+export function competitionLabel(competition: "KNOCKOUT" | "LEAGUE"): string {
+  return competition === "LEAGUE" ? "League" : "Knockout";
+}

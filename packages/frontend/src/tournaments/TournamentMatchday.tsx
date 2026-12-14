@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { TeamMatchCard } from "@hooma/ui";
 import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
-import { formatKickoff, roundLabel, viewerTimeZone } from "./tournament-format";
+import { fixtureRoundLabel, formatKickoff, viewerTimeZone } from "./tournament-format";
 
 /** A bye advances without a played score: it is not a fixture a spectator can attend. */
 function isBye(match: TournamentMatch): boolean {
@@ -78,7 +78,7 @@ export function TournamentMatchday({
     return (
       <TeamMatchCard
         key={match.id}
-        eyebrow={`${roundLabel(match.round, totalRounds)} · ${match.position}`}
+        eyebrow={`${fixtureRoundLabel(match.round, totalRounds, detail.competition)} · ${match.position}`}
         statusLabel={played ? "Final" : match.scheduledAt ? "To play" : "Kick-off not set"}
         statusTone={played ? "accent" : "neutral"}
         home={side(match.homeEntryId)}

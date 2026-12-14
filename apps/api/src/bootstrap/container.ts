@@ -1,3 +1,4 @@
+import { teamGameRefereeBoard } from "./team-game-referee-board.js";
 import { PrismaVerifiedOwnedPlacesReader } from "../modules/places/infrastructure/prisma-verified-owned-places.reader.js";
 import { PrismaPublicPitchVisibilityReader } from "../modules/identity/infrastructure/prisma-public-pitch-visibility.reader.js";
 import { PitchOwnerProfileService } from "../modules/pitch/application/pitch-owner-profile.service.js";
@@ -602,6 +603,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       results: tournamentOfficialResultWriter(tournamentService),
     },
   );
+  const teamGameOfficiating = teamGameRefereeBoard(
+    database,
+    process.env.OFFICIATING_CONFIRMATION_ENABLED === "true",
+  );
   const playRepository = new PrismaPlayPlayerListingRepository(database);
   const playService = new PlayService(
     playRepository,
@@ -844,6 +849,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     gamerMatchService,
     tournamentService,
     refereeBoardService,
+    teamGameOfficiating,
     arenaEnrollmentService,
     arenaChallengeService,
     playService,

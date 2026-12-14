@@ -1,3 +1,4 @@
+import { requireOpenTeamGame } from "./team-game-officiating-roster.js";
 import type { PrismaClient } from "@hooma/database";
 import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
 import type { TeamGameSide } from "@hooma/contracts/team-games";
@@ -27,6 +28,7 @@ export class PrismaTeamGameSquadRepository implements TeamGameSquadRepository {
   }): Promise<SquadAddResult> {
     const { gameId, teamId, side, userId, selectedByUserId } = input;
     return this.db.$transaction(async (tx) => {
+      await requireOpenTeamGame(tx, gameId);
       const player = await tx.teamPlayer.findUnique({
         where: { teamId_userId: { teamId, userId } },
         select: { id: true, active: true },
@@ -80,6 +82,7 @@ export class PrismaTeamGameSquadRepository implements TeamGameSquadRepository {
   }): Promise<SquadRemoveResult> {
     const { gameId, side, userId, removedByUserId } = input;
     return this.db.$transaction(async (tx) => {
+      await requireOpenTeamGame(tx, gameId);
       const participant = await tx.teamGameParticipant.findFirst({
         where: { gameId, side, userId, removedAt: null },
         select: { id: true },

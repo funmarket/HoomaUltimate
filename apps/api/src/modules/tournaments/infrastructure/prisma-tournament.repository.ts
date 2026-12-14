@@ -12,6 +12,7 @@ import type {
 import { TournamentError } from "../domain/tournament-error.js";
 import type { FixtureOfficiationGuard } from "../application/fixture-officiation-guard.js";
 import { assertDrawCurrent, validateSeedOrder } from "../domain/draw.js";
+import { leagueChampion, leagueStandings, roundRobin } from "../domain/league.js";
 import {
   advancementSlot,
   bracketRounds,
@@ -59,6 +60,7 @@ const tournamentSelect = {
   id: true,
   organizerUserId: true,
   name: true,
+  competition: true,
   description: true,
   format: true,
   maxTeams: true,
@@ -80,6 +82,7 @@ function serializeTournament(row: TournamentRow): TournamentRecord {
     name: row.name,
     description: row.description,
     format: row.format,
+    competition: row.competition,
     maxTeams: row.maxTeams,
     timezone: row.timezone,
     status: row.status,
@@ -113,6 +116,7 @@ interface LockedTournament {
   readonly id: string;
   readonly status: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
   readonly maxTeams: number;
+  readonly competition: "KNOCKOUT" | "LEAGUE";
 }
 
 /** Serializes every transition of one Tournament. */
@@ -121,7 +125,7 @@ async function lockTournament(
   tournamentId: string,
 ): Promise<LockedTournament> {
   const rows = await tx.$queryRaw<LockedTournament[]>(
-    Prisma.sql`SELECT id, status, "maxTeams" AS "maxTeams" FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`,
+    Prisma.sql`SELECT id, status, "maxTeams" AS "maxTeams", competition::text AS competition FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`,
   );
   const row = rows[0];
   if (!row) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
@@ -161,6 +165,62 @@ function winnerOf(match: MatchRow, input: TournamentMatchResult): string {
   return side === "home" ? match.homeEntryId : match.awayEntryId;
 }
 
+/**
+ * A league match has no shootout: a level score is a confirmed draw with no winner. Penalty scores are refused
+ * rather than silently ignored, so the official record never carries a decision the competition does not use.
+ */
+function leagueWinnerOf(match: MatchRow, input: TournamentMatchResult): string | null {
+  if (input.homePenalties != null || input.awayPenalties != null) {
+    throw new TournamentError("TOURNAMENT_RESULT_INVALID", "A league match has no shootout");
+  }
+  if (input.homeScore === input.awayScore) return null;
+  if (!match.homeEntryId || !match.awayEntryId) {
+    throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
+  }
+  return input.homeScore > input.awayScore ? match.homeEntryId : match.awayEntryId;
+}
+
+/**
+ * Recomputes the league table from official results and settles the tournament: the champion is declared only
+ * when every fixture is complete and one Team stands alone at the top; the tournament completes once every
+ * fixture has a result. Runs in the same transaction as the result write, so the table never lags a result.
+ */
+async function settleLeague(
+  tx: Prisma.TransactionClient,
+  tournamentId: string,
+  now: Date,
+): Promise<void> {
+  const matches = await tx.tournamentMatch.findMany({
+    where: { tournamentId },
+    select: {
+      homeEntryId: true,
+      awayEntryId: true,
+      homeScore: true,
+      awayScore: true,
+      completedAt: true,
+    },
+  });
+  const entryIds = [
+    ...new Set(matches.flatMap((match) => [match.homeEntryId, match.awayEntryId]).filter(Boolean)),
+  ] as string[];
+  const tournament = await tx.tournament.findUniqueOrThrow({
+    where: { id: tournamentId },
+    select: { status: true },
+  });
+  const allCompleted = matches.length > 0 && matches.every((match) => match.completedAt !== null);
+  const standings = leagueStandings(entryIds, matches);
+  const champion = leagueChampion(standings, allCompleted);
+  await tx.tournament.update({
+    where: { id: tournamentId },
+    data: {
+      championEntryId: champion,
+      ...(allCompleted && tournament.status === "IN_PROGRESS"
+        ? { status: "COMPLETED", completedAt: now }
+        : {}),
+    },
+  });
+}
+
 /** The winner moves into the next slot, or becomes the champion when the match was the final. */
 async function advanceBracket(
   tx: Prisma.TransactionClient,
@@ -187,7 +247,7 @@ function writeResult(
   tx: Prisma.TransactionClient,
   matchId: string,
   input: TournamentMatchResult,
-  winnerEntryId: string,
+  winnerEntryId: string | null,
   completedAt: Date,
 ) {
   return tx.tournamentMatch.update({
@@ -208,7 +268,7 @@ function appendRevision(
   matchId: string,
   revision: number,
   input: TournamentMatchResult,
-  winnerEntryId: string,
+  winnerEntryId: string | null,
   recordedByUserId: string,
   reason: string | null,
   origin: { source: "MANUAL" | "OFFICIAL"; officialReportRef: string | null } = {
@@ -279,6 +339,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         name: input.name,
         description: input.description ?? null,
         format: input.format,
+        competition: input.competition ?? "KNOCKOUT",
         maxTeams: input.maxTeams,
         timezone: input.timezone,
       },
@@ -484,11 +545,8 @@ export class PrismaTournamentRepository implements TournamentRepository {
     fieldFingerprint?: string,
   ): Promise<void> {
     return this.db.$transaction(async (tx) => {
-      requireStatus(
-        await lockTournament(tx, tournamentId),
-        "REGISTRATION_OPEN",
-        "TOURNAMENT_NOT_OPEN",
-      );
+      const locked = await lockTournament(tx, tournamentId);
+      requireStatus(locked, "REGISTRATION_OPEN", "TOURNAMENT_NOT_OPEN");
       const entries = await tx.tournamentEntry.findMany({
         where: { tournamentId, status: { in: ["PENDING", "ACCEPTED"] } },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -513,17 +571,32 @@ export class PrismaTournamentRepository implements TournamentRepository {
       for (const [index, entryId] of order.entries()) {
         await tx.tournamentEntry.update({ where: { id: entryId }, data: { seed: index + 1 } });
       }
-      await tx.tournamentMatch.createMany({
-        data: buildKnockoutBracket(order).map((match) => ({
-          tournamentId,
-          round: match.round,
-          position: match.position,
-          homeEntryId: match.homeEntryId,
-          awayEntryId: match.awayEntryId,
-          winnerEntryId: match.winnerEntryId,
-          completedAt: match.winnerEntryId ? now : null,
-        })),
-      });
+      if (locked.competition === "LEAGUE") {
+        // Every Team meets every other once; matchday is the round, and no fixture has a winner yet.
+        await tx.tournamentMatch.createMany({
+          data: roundRobin(order).map((fixture) => ({
+            tournamentId,
+            round: fixture.matchday,
+            position: fixture.position,
+            homeEntryId: fixture.homeEntryId,
+            awayEntryId: fixture.awayEntryId,
+            winnerEntryId: null,
+            completedAt: null,
+          })),
+        });
+      } else {
+        await tx.tournamentMatch.createMany({
+          data: buildKnockoutBracket(order).map((match) => ({
+            tournamentId,
+            round: match.round,
+            position: match.position,
+            homeEntryId: match.homeEntryId,
+            awayEntryId: match.awayEntryId,
+            winnerEntryId: match.winnerEntryId,
+            completedAt: match.winnerEntryId ? now : null,
+          })),
+        });
+      }
       await tx.tournament.update({
         where: { id: tournamentId },
         data: { status: "IN_PROGRESS", startedAt: now },
@@ -574,11 +647,8 @@ export class PrismaTournamentRepository implements TournamentRepository {
     recordedByUserId: string,
   ): Promise<TournamentMatch> {
     return this.db.$transaction(async (tx) => {
-      requireStatus(
-        await lockTournament(tx, tournamentId),
-        "IN_PROGRESS",
-        "TOURNAMENT_NOT_IN_PROGRESS",
-      );
+      const locked = await lockTournament(tx, tournamentId);
+      requireStatus(locked, "IN_PROGRESS", "TOURNAMENT_NOT_IN_PROGRESS");
       const match = await findMatch(tx, tournamentId, matchId);
       await assertNotOfficiated(tx, this.guard, tournamentId, matchId);
       if (!match.homeEntryId || !match.awayEntryId) {
@@ -592,8 +662,16 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "A different result is already recorded for this match; correct it instead",
         );
       }
-      const winnerEntryId = winnerOf(match, input);
       const now = new Date();
+      if (locked.competition === "LEAGUE") {
+        const winnerEntryId = leagueWinnerOf(match, input);
+        await writeResult(tx, matchId, input, winnerEntryId, now);
+        await appendRevision(tx, matchId, 1, input, winnerEntryId, recordedByUserId, null);
+        // A league result never advances anyone: the table and champion are recomputed instead.
+        await settleLeague(tx, tournamentId, now);
+        return serializeMatch(await findMatch(tx, tournamentId, matchId));
+      }
+      const winnerEntryId = winnerOf(match, input);
       await writeResult(tx, matchId, input, winnerEntryId, now);
       await appendRevision(tx, matchId, 1, input, winnerEntryId, recordedByUserId, null);
       await advanceBracket(tx, tournamentId, match, winnerEntryId, now);
@@ -630,14 +708,21 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "A result is already recorded for this match",
         );
       }
-      const winnerEntryId = winnerOf(match, result);
       const now = new Date();
+      // Same competition rules as a manual record: a League draw has no winner and never advances anyone; the
+      // table and champion are settled instead. Knockout keeps its winner rule and bracket advancement.
+      const isLeague = locked.competition === "LEAGUE";
+      const winnerEntryId = isLeague ? leagueWinnerOf(match, result) : winnerOf(match, result);
       await writeResult(tx, matchId, result, winnerEntryId, now);
       await appendRevision(tx, matchId, 1, result, winnerEntryId, recordedByUserId, null, {
         source: "OFFICIAL",
         officialReportRef: reportRef,
       });
-      await advanceBracket(tx, tournamentId, match, winnerEntryId, now);
+      if (isLeague) {
+        await settleLeague(tx, tournamentId, now);
+      } else {
+        await advanceBracket(tx, tournamentId, match, winnerEntryId as string, now);
+      }
       if (facts.length > 0) {
         await tx.tournamentConfirmedFact.createMany({
           data: facts.map((fact) => ({ tournamentMatchId: matchId, ...fact })),
@@ -668,14 +753,31 @@ export class PrismaTournamentRepository implements TournamentRepository {
         );
       }
       const match = await findMatch(tx, tournamentId, matchId);
+      const isLeague = tournament.competition === "LEAGUE";
       await assertNotOfficiated(tx, this.guard, tournamentId, matchId);
-      if (!match.completedAt || !match.winnerEntryId) {
+      // A league draw has a completed fixture with no winner, so completion alone identifies a result there.
+      if (!match.completedAt || (!isLeague && !match.winnerEntryId)) {
         throw new TournamentError(
           "TOURNAMENT_MATCH_NOT_COMPLETED",
           "This match has no result to correct",
         );
       }
       if (sameResult(match, input)) return serializeMatch(match);
+      if (isLeague) {
+        const winnerEntryId = leagueWinnerOf(match, input);
+        await writeResult(tx, matchId, input, winnerEntryId, match.completedAt);
+        await appendRevision(
+          tx,
+          matchId,
+          match._count.revisions + 1,
+          input,
+          winnerEntryId,
+          recordedByUserId,
+          input.reason,
+        );
+        await settleLeague(tx, tournamentId, new Date());
+        return serializeMatch(await findMatch(tx, tournamentId, matchId));
+      }
       const winnerEntryId = winnerOf(match, input);
       if (winnerEntryId !== match.winnerEntryId) {
         const entryCount = await tx.tournamentEntry.count({

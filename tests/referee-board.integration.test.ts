@@ -1133,7 +1133,7 @@ test("Return, resubmit and confirm: the organizer applies the official result on
   }
 });
 
-test("A replayed official apply adds no second result or fact set", async () => {
+test("A lost result acknowledgement leaves the report retryable and replay adds no result or facts", async () => {
   const f = await setup();
   try {
     const t = f.tournament.id;
@@ -1142,9 +1142,36 @@ test("A replayed official apply adds no second result or fact set", async () => 
     const submitted = await f
       .board()
       .submitReport(f.official.id, t, m, { expectedRevision: full.revision });
-    await confirmingBoard(f).confirmReport(f.organizer.id, t, m, {
-      factsDigest: submitted.report!.factsDigest,
+    const results = tournamentOfficialResultWriter(f.tournaments);
+    const acknowledgementLost = Object.assign(new Error("Result acknowledgement lost"), {
+      code: "TOURNAMENT_CONNECTION_LOST",
     });
+    const board = new RefereeBoardService(
+      new PrismaRefereeBoardStore(db),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+      {
+        enabled: true,
+        results: {
+          ...results,
+          async apply(input) {
+            await results.apply(input);
+            throw acknowledgementLost;
+          },
+        },
+      },
+    );
+    const confirmation = { factsDigest: submitted.report!.factsDigest };
+    await assert.rejects(board.confirmReport(f.organizer.id, t, m, confirmation), {
+      code: acknowledgementLost.code,
+    });
+    assert.equal((await board.state(f.organizer.id, t, m)).report?.status, "CONFIRMING");
+    const confirmed = await confirmingBoard(f).confirmReport(f.organizer.id, t, m, confirmation);
+    assert.equal(confirmed.report?.status, "CONFIRMED");
+    assert.equal(
+      await db.tournamentMatchResultRevision.count({ where: { matchId: m, source: "OFFICIAL" } }),
+      1,
+    );
     const reportRef = (await db.officiatingReport.findFirst({
       where: { officiatingMatch: { tournamentMatchId: m } },
       select: { id: true },
@@ -1285,4 +1312,31 @@ test("Identical official replays racing under the Tournament lock all succeed, w
   } finally {
     await f.cleanup();
   }
+});
+
+test("A Referee Board belongs to exactly one context, enforced by the database", async () => {
+  // Neither context: refused by OfficiatingMatch_context_check.
+  await assert.rejects(
+    () => db.officiatingMatch.create({ data: {} }),
+    /OfficiatingMatch_context_check/,
+  );
+  // A TeamGame that does not exist: refused by the real foreign key, not by application code.
+  await assert.rejects(
+    () =>
+      db.officiatingMatch.create({
+        data: { teamGameId: `missing-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
+      }),
+    /OfficiatingMatch_teamGameId_fkey/,
+  );
+  // Both contexts at once: refused by the same check.
+  await assert.rejects(
+    () =>
+      db.officiatingMatch.create({
+        data: {
+          tournamentMatchId: `missing-${Date.now()}`,
+          teamGameId: `missing-${Date.now()}`,
+        },
+      }),
+    /OfficiatingMatch_context_check|OfficiatingMatch_tournamentMatchId_fkey|OfficiatingMatch_teamGameId_fkey/,
+  );
 });
