@@ -383,7 +383,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       assert.equal("photos" in publicAfter, false);
       assert.equal("registrationPlate" in (publicAfter.vehicle ?? {}), false);
       assert.equal(
-        (await container.rideService.getPublicOfferVehiclePhoto(offer.id)).key,
+        (await container.rideService.getAuthorizedOfferVehiclePhoto(requester.id, offer.id)).key,
         offerPhoto.objectKey,
       );
     } finally {
