@@ -30,6 +30,7 @@ export function tournamentOfficialResultWriter(
         facts: input.facts,
       });
     },
+    isRefusal: (error) => error instanceof TournamentError,
   };
 }
 

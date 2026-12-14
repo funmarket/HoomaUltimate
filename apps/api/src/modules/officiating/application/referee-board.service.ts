@@ -492,10 +492,10 @@ export class RefereeBoardService {
         facts: officialFacts({ lineup, events, refereeUserId: report.submittedByUserId }),
       });
     } catch (error) {
-      // Tournament refused the result and rolled its transaction back, so nothing was applied. Return the report to
+      // The result owner refused the write and rolled its transaction back. Return the report to
       // SUBMITTED so the review stays open with the refusal visible; a CONFIRMING report with no route forward would
       // otherwise be stranded. Infrastructure failures keep CONFIRMING, which a retry completes.
-      if (isTournamentRefusal(error)) {
+      if (results!.isRefusal(error)) {
         await this.store.transaction(async (tx) => {
           const board = await tx.lockBoard(tournamentId, tournamentMatchId);
           const current = await tx.findReport(board.id);
@@ -976,16 +976,5 @@ function sameCommand(stored: EventRow, input: OfficiatingEvent): boolean {
     stored.incomingUserId === incoming &&
     stored.cardKind === card &&
     stored.foulEventId === foul
-  );
-}
-
-/** A domain refusal from Tournament (its codes are TOURNAMENT_*). Checked by code so Officiating does not import Tournament's error type. */
-function isTournamentRefusal(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    typeof (error as { code: unknown }).code === "string" &&
-    (error as { code: string }).code.startsWith("TOURNAMENT_")
   );
 }
