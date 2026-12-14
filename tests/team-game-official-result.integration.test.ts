@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { PrismaTeamGameOfficialResultWriter } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-official-result.writer.js";
 import type { TeamGameOfficialResultInput } from "../apps/api/src/modules/teams/application/team-game-official-result.writer.js";
@@ -18,7 +18,7 @@ async function code(work: () => Promise<unknown>): Promise<string | null> {
   }
 }
 
-async function setup(status: "CONFIRMED" | "SCHEDULING" = "CONFIRMED") {
+async function setup(t: TestContext, status: "CONFIRMED" | "SCHEDULING" = "CONFIRMED") {
   const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const homeCoach = await db.user.create({ data: {} });
   const awayCoach = await db.user.create({ data: {} });
@@ -51,6 +51,24 @@ async function setup(status: "CONFIRMED" | "SCHEDULING" = "CONFIRMED") {
       scheduledAt: new Date(Date.now() - 10 * 60 * 60 * 1000),
     },
   });
+  t.after(async () => {
+    await db.$transaction([
+      db.teamGameOfficialResult.deleteMany({ where: { gameId: game.id } }),
+      db.teamGame.delete({ where: { id: game.id } }),
+      db.teamChallenge.delete({ where: { id: challenge.id } }),
+      db.team.deleteMany({ where: { id: { in: [home.id, away.id] } } }),
+      db.user.deleteMany({
+        where: {
+          id: {
+            in: [homeCoach, awayCoach, homeStarter, awayStarter, referee, outsider].map(
+              (user) => user.id,
+            ),
+          },
+        },
+      }),
+    ]);
+  });
+
   await db.teamGameParticipant.createMany({
     data: [
       {
@@ -114,8 +132,8 @@ async function setup(status: "CONFIRMED" | "SCHEDULING" = "CONFIRMED") {
   return { game, homeStarter, awayStarter, referee, outsider, input };
 }
 
-test("A confirmed TeamGame stores one official result with its facts; a replay of the same report adds nothing", async () => {
-  const f = await setup();
+test("A confirmed TeamGame stores one official result with its facts; a replay of the same report adds nothing", async (t) => {
+  const f = await setup(t);
   assert.equal(await writer.record(f.input()), "RECORDED");
   assert.equal(await writer.record(f.input()), "REPLAYED");
   const stored = await db.teamGameOfficialResult.findFirstOrThrow({
@@ -132,12 +150,12 @@ test("A confirmed TeamGame stores one official result with its facts; a replay o
   assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: f.game.id } }), 1);
 });
 
-test("A result is refused until its game is confirmed, when another result already exists, when a report is reused, and when a player fact names no participant", async () => {
-  const scheduling = await setup("SCHEDULING");
+test("A result is refused until its game is confirmed, when another result already exists, when a report is reused, and when a player fact names no participant", async (t) => {
+  const scheduling = await setup(t, "SCHEDULING");
   assert.equal(await code(() => writer.record(scheduling.input())), "TEAM_GAME_NOT_CONFIRMED");
   assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: scheduling.game.id } }), 0);
 
-  const f = await setup();
+  const f = await setup(t);
   assert.equal(await writer.record(f.input()), "RECORDED");
   // A different report cannot replace the recorded result of this game.
   assert.equal(
@@ -145,13 +163,13 @@ test("A result is refused until its game is confirmed, when another result alrea
     "TEAM_GAME_RESULT_ALREADY_RECORDED",
   );
   // A report reference already used by one game cannot produce a result for another.
-  const other = await setup();
+  const other = await setup(t);
   assert.equal(
     await code(() => writer.record(other.input({ reportRef: f.input().reportRef }))),
     "TEAM_GAME_REPORT_REFERENCE_USED",
   );
   // A player fact for a user who is not a participant on that side is refused and nothing is stored.
-  const bad = await setup();
+  const bad = await setup(t);
   assert.equal(
     await code(() =>
       writer.record(
@@ -176,8 +194,8 @@ test("A result is refused until its game is confirmed, when another result alrea
   assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: bad.game.id } }), 0);
 });
 
-test("The official result cannot be removed through its game", async () => {
-  const f = await setup();
+test("The official result cannot be removed through its game", async (t) => {
+  const f = await setup(t);
   await writer.record(f.input());
   await assert.rejects(
     () => db.teamGame.delete({ where: { id: f.game.id } }),
@@ -185,8 +203,8 @@ test("The official result cannot be removed through its game", async () => {
   );
 });
 
-test("A replay is compared on every fact, and an identical replay stays idempotent after the game completes", async () => {
-  const f = await setup();
+test("A replay is compared on every fact, and an identical replay stays idempotent after the game completes", async (t) => {
+  const f = await setup(t);
   assert.equal(await writer.record(f.input()), "RECORDED");
   // The same report reference with a changed sporting fact is a different report: refused, nothing rewritten.
   const altered = f

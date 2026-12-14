@@ -18,6 +18,7 @@ import type {
   TournamentStart,
   TournamentSummary,
   TournamentLineupFreeze,
+  TournamentTeamFacts,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
 import { acceptedField, drawFingerprint, validateSeedOrder } from "../domain/draw.js";
@@ -460,6 +461,56 @@ export class TournamentService {
     const tournament = await this.repository.find(tournamentId);
     if (!tournament) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
     return tournament;
+  }
+
+  /**
+   * The team statistics of one fixture. Authority is the organizer, or a current manager of a Team in the fixture
+   * through Teams' capability; public visibility and any other user are refused, never answered with an empty list.
+   * The fixture is tracked only when its official report has been confirmed (a REFEREE fact exists).
+   */
+  async teamFacts(
+    userId: string,
+    tournamentId: string,
+    matchId: string,
+  ): Promise<TournamentTeamFacts> {
+    const tournament = await this.requireTournament(tournamentId);
+    const record = await this.repository.getDetail(tournamentId);
+    if (!record) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
+    const match = record.matches.find((candidate) => candidate.id === matchId);
+    if (!match) throw new TournamentError("TOURNAMENT_MATCH_NOT_FOUND", "Match not found");
+    let allowed = tournament.organizerUserId === userId;
+    if (!allowed) {
+      for (const entryId of [match.homeEntryId, match.awayEntryId]) {
+        const entry = record.entries.find((candidate) => candidate.id === entryId);
+        if (entry && (await this.teams.canManageTeamEvents(entry.teamId, userId))) {
+          allowed = true;
+          break;
+        }
+      }
+    }
+    if (!allowed) {
+      throw new TournamentError(
+        "TOURNAMENT_FORBIDDEN",
+        "Only the organizer or a coach of a team in this fixture can read its statistics",
+      );
+    }
+    const facts = await this.repository.confirmedFactsForMatch(matchId);
+    return {
+      tournamentId,
+      tournamentMatchId: matchId,
+      tracked: facts.some((fact) => fact.role === "REFEREE"),
+      players: facts
+        .filter((fact) => fact.role === "PLAYER")
+        .map((fact) => ({
+          userId: fact.userId,
+          teamEntryId: fact.teamEntryId,
+          appearance: fact.appearance,
+          goals: fact.goals,
+          yellowCards: fact.yellowCards,
+          redCards: fact.redCards,
+          fouls: fact.fouls,
+        })),
+    };
   }
 
   private async requireOrganizer(userId: string, tournamentId: string): Promise<void> {

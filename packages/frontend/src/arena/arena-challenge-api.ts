@@ -1,0 +1,49 @@
+import type {
+  ArenaChallenge,
+  ArenaChallengeCreate,
+  ArenaChallengePage,
+  ArenaRivalrySummary,
+  ArenaResultProposalCreate,
+  ArenaResultProposalRespond,
+} from "@hooma/contracts/arena";
+import { request, type HoomaTransport } from "../http";
+
+const path = "/api/v1/arena/challenges";
+
+export function createArenaChallengeApi(transport: HoomaTransport) {
+  return {
+    list: (signal: AbortSignal, cursor?: string) =>
+      request<ArenaChallengePage>(
+        transport,
+        `${path}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+        { signal, cache: "no-store" },
+      ),
+    get: (id: string, signal: AbortSignal) =>
+      request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}`, {
+        signal,
+        cache: "no-store",
+      }),
+    rivalry: (id: string, signal: AbortSignal) =>
+      request<ArenaRivalrySummary>(transport, `${path}/${encodeURIComponent(id)}/rivalry`, {
+        signal,
+        cache: "no-store",
+      }),
+    create: (input: ArenaChallengeCreate) =>
+      request<ArenaChallenge>(transport, path, { method: "POST", body: JSON.stringify(input) }),
+    transition: (id: string, action: "accept" | "decline" | "cancel") =>
+      request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/${action}`, {
+        method: "POST",
+      }),
+    submitResult: (id: string, input: ArenaResultProposalCreate) =>
+      request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/results`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    respondToResult: (id: string, input: ArenaResultProposalRespond) =>
+      request<ArenaChallenge>(
+        transport,
+        `${path}/${encodeURIComponent(id)}/results/${input.revision}/respond`,
+        { method: "POST", body: JSON.stringify({ action: input.action }) },
+      ),
+  };
+}

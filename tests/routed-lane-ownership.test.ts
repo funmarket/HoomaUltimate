@@ -140,6 +140,16 @@ function inspectExpression(node: ts.Node): void {
       return;
     }
     if (tag === "Navigate" || tag === "style") return;
+    // Suspense is a transparent React boundary. Trace its rendered children so lazy
+    // routed panels still participate in lane ownership without treating React's
+    // built-in wrapper as an app-owned presentation component.
+    if (tag === "Suspense") {
+      assert.ok(ts.isJsxElement(node), "Suspense must contain a traced presentation");
+      for (const child of node.children) {
+        if (!ts.isJsxText(child) || child.text.trim()) inspectExpression(child);
+      }
+      return;
+    }
     if (/^[A-Z]/.test(tag)) {
       const declaration = resolveDeclaration(open.tagName);
       assert.ok(declaration, `Unresolved top-level component ${tag}`);

@@ -125,7 +125,7 @@ test("a Coach cancels an unstarted game, closing its proposals and invitations; 
   assert.equal(await status(unstarted.id), "CANCELLED");
 });
 
-test("An actively officiated TeamGame is not completed by the Worker; it completes once its board reaches full time", async () => {
+test("A tracked TeamGame waits for both its confirmed report and stored official result", async (t) => {
   const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const homeCoach = await db.user.create({ data: {} });
   const awayCoach = await db.user.create({ data: {} });
@@ -146,7 +146,7 @@ test("An actively officiated TeamGame is not completed by the Worker; it complet
         status: "ACCEPTED",
       },
     });
-    return db.teamGame.create({
+    const game = await db.teamGame.create({
       data: {
         challengeId: challenge.id,
         format: "FIVE_V_FIVE",
@@ -156,8 +156,20 @@ test("An actively officiated TeamGame is not completed by the Worker; it complet
         scheduledAt: new Date(Date.now() - 10 * HOUR),
       },
     });
+    return { game, challenge };
   };
-  const game = await makeGame();
+  const { game, challenge } = await makeGame();
+  t.after(async () => {
+    await db.$transaction([
+      db.officiatingMatch.deleteMany({ where: { teamGameId: game.id } }),
+      db.teamGameOfficialResult.deleteMany({ where: { gameId: game.id } }),
+      db.teamGame.delete({ where: { id: game.id } }),
+      db.teamChallenge.delete({ where: { id: challenge.id } }),
+      db.team.deleteMany({ where: { id: { in: [home.id, away.id] } } }),
+      db.user.deleteMany({ where: { id: { in: [homeCoach.id, awayCoach.id] } } }),
+    ]);
+  });
+
   // A Referee Board for this TeamGame, kicked off nine hours ago, still in the first half.
   const board = await db.officiatingMatch.create({
     data: {
@@ -207,7 +219,7 @@ test("An actively officiated TeamGame is not completed by the Worker; it complet
   });
   await completeFinishedTeamGames(db);
   assert.equal(await statusOf(), "CONFIRMED");
-  // Only a confirmed official report lets the same window complete the game.
+  // Confirm the report before storing the Teams result to exercise the partial state.
   await db.officiatingReport.update({
     where: { id: report.id },
     data: { status: "CONFIRMED", confirmedByUserId: awayCoach.id, confirmedAt: new Date() },
