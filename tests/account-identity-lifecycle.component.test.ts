@@ -105,13 +105,17 @@ test("a new identity never inherits the previous account's authority while its o
   const original = globalThis.fetch;
   let user = member("account-a");
   let managed: unknown[] = [{ id: "team-a" }];
+  let authorityReads = 0;
   let releaseAuthority: () => void = () => undefined;
   let hold: Promise<void> | null = null;
   globalThis.fetch = async (input) => {
     const url = String(input);
     if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
     if (url.endsWith("/api/public/v1/auth/session")) return json(user);
-    if (hold) await hold;
+    if (hold) {
+      authorityReads++;
+      await hold;
+    }
     if (url.includes("/teams/managed")) return json(managed);
     if (url.includes("/admin/access"))
       return json({ isPlatformOwner: user.id === "account-a", managerCapabilities: [] });
@@ -134,6 +138,8 @@ test("a new identity never inherits the previous account's authority while its o
         t.React.createElement(t.AccountProvider, null, t.React.createElement(Probe)),
       ),
     );
+    await t.waitFor(() => assert.equal(account?.me?.id, "account-a"));
+    await t.act(async () => account!.loadAccountAuthority());
     await t.waitFor(() => assert.ok(seen.at(-1) === "account-a|teams=1|control=true"));
 
     // The session now belongs to account B; B's authority reads are slow.
@@ -143,6 +149,8 @@ test("a new identity never inherits the previous account's authority while its o
     seen.length = 0;
     t.act(() => void account!.refresh());
     await t.waitFor(() => assert.ok(seen.some((state) => state.startsWith("account-b"))));
+    t.act(() => void account!.loadAccountAuthority());
+    await t.waitFor(() => assert.equal(authorityReads, 2));
     // No state exposes account B with account A's teams or platform control.
     assert.ok(
       seen

@@ -492,9 +492,11 @@ try {
     }
   }
 } catch {
-  violations.push(
-    "apps/web/dist/.vite/manifest.json: build production assets before running architecture:check",
-  );
+  if (process.env.ARCHITECTURE_CHECK_SOURCE_ONLY !== "1") {
+    violations.push(
+      "apps/web/dist/.vite/manifest.json: build production assets before running architecture:check",
+    );
+  }
 }
 
 const canonicalRouterPath = path.join(root, "apps/web/src/app/router/HoomaRouter.tsx");
