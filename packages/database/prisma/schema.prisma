@@ -459,6 +459,8 @@ model User {
   officiatingReportsReturned    OfficiatingReport[]            @relation("OfficiatingReportReturner")
   officiatingReportsConfirmed   OfficiatingReport[]            @relation("OfficiatingReportConfirmer")
   tournamentConfirmedFacts      TournamentConfirmedFact[]      @relation("TournamentConfirmedFact")
+  teamGameOfficialResultsRecorded TeamGameOfficialResult[] @relation("TeamGameOfficialResultRecorder")
+  teamGameOfficialFacts           TeamGameOfficialFact[]   @relation("TeamGameOfficialFact")
   officiatingEventsRecorded     OfficiatingEvent[]             @relation("OfficiatingRecorder")
   officiatingEventsAsPlayer     OfficiatingEvent[]             @relation("OfficiatingEventPlayer")
   officiatingEventsAsIncoming   OfficiatingEvent[]             @relation("OfficiatingEventIncoming")
@@ -1175,6 +1177,7 @@ model TeamGame {
   scheduleProposals TeamGameScheduleProposal[]
   guestInvites      TeamGameGuestInvite[]
   disciplineCards TeamDisciplineCard[]
+  officialResult  TeamGameOfficialResult?
   officiatingMatch OfficiatingMatch?
 
   @@index([homeTeamId, scheduledAt])
