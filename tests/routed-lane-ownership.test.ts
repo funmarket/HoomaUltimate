@@ -75,7 +75,14 @@ function inspectDeclaration(declaration: ts.Declaration): void {
     discover(declaration.initializer);
     if (imports.length) {
       for (const specifier of imports) {
-        const file = resolve(declaration.getSourceFile().fileName, "..", `${specifier}.tsx`);
+        const file =
+          ts.resolveModuleName(
+            specifier,
+            declaration.getSourceFile().fileName,
+            program.getCompilerOptions(),
+            ts.sys,
+          ).resolvedModule?.resolvedFileName ??
+          resolve(declaration.getSourceFile().fileName, "..", `${specifier}.tsx`);
         const source = program.getSourceFile(file);
         assert.ok(source, `Missing lazy source ${file}`);
         const exported = source.statements.filter(

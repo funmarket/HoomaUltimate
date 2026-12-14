@@ -150,11 +150,13 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       limit: config.API_RATE_LIMIT_WHISTLE_WRITE_MAX_REQUESTS,
     }),
   );
-  router.use("/teams", createTeamGameOfficiatingRouter(container.teamGameOfficiating.teams));
-  router.use(
-    "/teams",
-    createRefereeBoardRouter(container.teamGameOfficiating.service, "TEAM_GAME"),
-  );
+  if (container.teamGameOfficiating) {
+    router.use("/teams", createTeamGameOfficiatingRouter(container.teamGameOfficiating.teams));
+    router.use(
+      "/teams",
+      createRefereeBoardRouter(container.teamGameOfficiating.service, "TEAM_GAME"),
+    );
+  }
   router.use("/teams", createTeamGameTacticsRouter(container.teamGameTacticsService));
   router.use("/teams", createTeamGameMatchWhistleRouter(container.teamGameMatchWhistleService));
   router.use("/teams", createTeamGameScheduleRouter(container.teamGameScheduleService));

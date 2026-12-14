@@ -87,175 +87,178 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
   const canShowBoard = agreed && state && state.status !== "CLOSED";
 
   return (
-    <section
-      className="hooma-lane--content referee-board-panel"
-      aria-labelledby="team-game-referee-heading"
-    >
-      <a href={side ? `/teams/games/${encodeURIComponent(gameId)}` : "/teams"}>
-        {side ? "← Match" : "← Teams"}
-      </a>
-      <h1 id="team-game-referee-heading">Referee Board</h1>
-      {!viewer ? <p>Sign in to open officiating for this match.</p> : null}
-      {error ? (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      ) : null}
-      {viewer ? (
-        <button
-          className="referee-board-panel__action"
-          type="button"
-          disabled={busy}
-          onClick={() => setRefresh((value) => value + 1)}
-        >
-          Refresh officiating
-        </button>
-      ) : null}
-      {viewer && !state && !error ? <p role="status">Loading officiating…</p> : null}
-      {state ? (
-        <>
-          {state.status === "SETUP" ? (
-            <p>
-              Coach consent · Home {state.agreed.HOME ? "approved" : "pending"} · Away{" "}
-              {state.agreed.AWAY ? "approved" : "pending"}
-            </p>
-          ) : null}
-          {state.status === "SETUP" && agreed ? (
-            <p>
-              Lineups · Home {state.ready.HOME ? "ready" : "pending"} · Away{" "}
-              {state.ready.AWAY ? "ready" : "pending"}
-            </p>
-          ) : null}
-          {state.canStartSetup ? (
-            <form onSubmit={submitProposal} className="team-match__composer">
-              <label>
-                Referee HOOMA user ID
-                <input
-                  required
-                  maxLength={64}
-                  value={referee}
-                  onChange={(event) => setReferee(event.target.value)}
-                />
-              </label>
-              <label>
-                Independent reviewer HOOMA user ID
-                <input
-                  required
-                  maxLength={64}
-                  value={reviewer}
-                  onChange={(event) => setReviewer(event.target.value)}
-                />
-              </label>
-              <button type="submit" className="referee-board-panel__action" disabled={busy}>
-                Propose officials
+    <div className="hooma-lane--content">
+      <section className="referee-board-panel" aria-labelledby="team-game-referee-heading">
+        <a href={side ? `/teams/games/${encodeURIComponent(gameId)}` : "/teams"}>
+          {side ? "← Match" : "← Teams"}
+        </a>
+        <h1 id="team-game-referee-heading">Referee Board</h1>
+        {!viewer ? <p>Sign in to open officiating for this match.</p> : null}
+        {error ? (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        ) : null}
+        {viewer ? (
+          <button
+            className="referee-board-panel__action"
+            type="button"
+            disabled={busy}
+            onClick={() => setRefresh((value) => value + 1)}
+          >
+            Refresh officiating
+          </button>
+        ) : null}
+        {viewer && !state && !error ? <p role="status">Loading officiating…</p> : null}
+        {state ? (
+          <>
+            {state.status === "SETUP" ? (
+              <p>
+                Coach consent · Home {state.agreed.HOME ? "approved" : "pending"} · Away{" "}
+                {state.agreed.AWAY ? "approved" : "pending"}
+              </p>
+            ) : null}
+            {state.status === "SETUP" && agreed ? (
+              <p>
+                Lineups · Home {state.ready.HOME ? "ready" : "pending"} · Away{" "}
+                {state.ready.AWAY ? "ready" : "pending"}
+              </p>
+            ) : null}
+            {state.canStartSetup ? (
+              <form onSubmit={submitProposal} className="team-match__composer">
+                <label>
+                  Referee HOOMA user ID
+                  <input
+                    required
+                    maxLength={64}
+                    value={referee}
+                    onChange={(event) => setReferee(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Independent reviewer HOOMA user ID
+                  <input
+                    required
+                    maxLength={64}
+                    value={reviewer}
+                    onChange={(event) => setReviewer(event.target.value)}
+                  />
+                </label>
+                <button type="submit" className="referee-board-panel__action" disabled={busy}>
+                  Propose officials
+                </button>
+              </form>
+            ) : null}
+            {state.status === "SETUP" && state.refereeUserId ? (
+              <p>
+                Proposed referee: {state.refereeUserId} · Reviewer: {state.reviewerUserId}
+              </p>
+            ) : null}
+            {state.canStartSetup && pendingOtherSide ? (
+              <button
+                type="button"
+                className="referee-board-panel__action"
+                disabled={busy}
+                onClick={() => void apply({ command: "APPROVE" })}
+              >
+                Approve officials and tracked officiating
               </button>
-            </form>
-          ) : null}
-          {state.status === "SETUP" && state.refereeUserId ? (
-            <p>
-              Proposed referee: {state.refereeUserId} · Reviewer: {state.reviewerUserId}
-            </p>
-          ) : null}
-          {state.canStartSetup && pendingOtherSide ? (
-            <button
-              type="button"
-              className="referee-board-panel__action"
-              disabled={busy}
-              onClick={() => void apply({ command: "APPROVE" })}
-            >
-              Approve officials and tracked officiating
-            </button>
-          ) : null}
-          {side && state.status === "SETUP" && state.agreed[side] ? (
-            <button
-              type="button"
-              className="referee-board-panel__action"
-              disabled={busy}
-              onClick={() => void apply({ command: "WITHDRAW" })}
-            >
-              Withdraw from tracked officiating
-            </button>
-          ) : null}
-          {state.canReady && side && !state.ready[side] ? (
-            <button type="button" disabled={busy} onClick={() => void apply({ command: "READY" })}>
-              Confirm published lineup
-            </button>
-          ) : null}
-          {state.canReplaceReviewer ? (
-            <form
-              className="team-match__composer"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void apply({ command: "PROPOSE_REVIEWER", reviewerUserId: reviewer.trim() });
-              }}
-            >
-              <label>
-                Replacement reviewer HOOMA user ID
-                <input
-                  required
-                  maxLength={64}
-                  value={reviewer}
-                  onChange={(event) => setReviewer(event.target.value)}
-                />
-              </label>
-              <button type="submit" className="referee-board-panel__action" disabled={busy}>
-                Propose replacement reviewer
+            ) : null}
+            {side && state.status === "SETUP" && state.agreed[side] ? (
+              <button
+                type="button"
+                className="referee-board-panel__action"
+                disabled={busy}
+                onClick={() => void apply({ command: "WITHDRAW" })}
+              >
+                Withdraw from tracked officiating
               </button>
-            </form>
-          ) : null}
-          {state.canReplaceReviewer && state.replacement && state.replacement.side !== side ? (
-            <button
-              type="button"
-              className="referee-board-panel__action"
-              disabled={busy}
-              onClick={() => void apply({ command: "APPROVE_REVIEWER" })}
-            >
-              Approve replacement {state.replacement.reviewerUserId}
-            </button>
-          ) : null}
-          {state.abandonment ? <p>Closure requested: {state.abandonment.requestReason}</p> : null}
-          {state.status === "ABANDONED" ? (
-            <p role="status">
-              Match abandoned. No official result. {state.abandonment?.closeReason}
-            </p>
-          ) : null}
-          {state.canRequestAbandon || state.canCloseAbandoned ? (
-            <form
-              className="team-match__composer"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void apply({
-                  command: state.canCloseAbandoned ? "CLOSE_ABANDON" : "REQUEST_ABANDON",
-                  reason: reason.trim(),
-                });
-              }}
-            >
-              <label>
-                Reason
-                <textarea
-                  required
-                  minLength={3}
-                  maxLength={300}
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                />
-              </label>
-              <button type="submit" className="referee-board-panel__action" disabled={busy}>
-                {state.canCloseAbandoned ? "Close as abandoned" : "Request abandoned closure"}
+            ) : null}
+            {state.canReady && side && !state.ready[side] ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void apply({ command: "READY" })}
+              >
+                Confirm published lineup
               </button>
-            </form>
-          ) : null}
-          {canShowBoard ? (
-            <RefereeBoardPanel
-              key={`${state.revision}|${refresh}`}
-              api={boardApi}
-              onSetupChanged={() => setRefresh((value) => value + 1)}
-              tournamentId={gameId}
-              matchId={gameId}
-            />
-          ) : null}
-        </>
-      ) : null}
-    </section>
+            ) : null}
+            {state.canReplaceReviewer ? (
+              <form
+                className="team-match__composer"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void apply({ command: "PROPOSE_REVIEWER", reviewerUserId: reviewer.trim() });
+                }}
+              >
+                <label>
+                  Replacement reviewer HOOMA user ID
+                  <input
+                    required
+                    maxLength={64}
+                    value={reviewer}
+                    onChange={(event) => setReviewer(event.target.value)}
+                  />
+                </label>
+                <button type="submit" className="referee-board-panel__action" disabled={busy}>
+                  Propose replacement reviewer
+                </button>
+              </form>
+            ) : null}
+            {state.canReplaceReviewer && state.replacement && state.replacement.side !== side ? (
+              <button
+                type="button"
+                className="referee-board-panel__action"
+                disabled={busy}
+                onClick={() => void apply({ command: "APPROVE_REVIEWER" })}
+              >
+                Approve replacement {state.replacement.reviewerUserId}
+              </button>
+            ) : null}
+            {state.abandonment ? <p>Closure requested: {state.abandonment.requestReason}</p> : null}
+            {state.status === "ABANDONED" ? (
+              <p role="status">
+                Match abandoned. No official result. {state.abandonment?.closeReason}
+              </p>
+            ) : null}
+            {state.canRequestAbandon || state.canCloseAbandoned ? (
+              <form
+                className="team-match__composer"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void apply({
+                    command: state.canCloseAbandoned ? "CLOSE_ABANDON" : "REQUEST_ABANDON",
+                    reason: reason.trim(),
+                  });
+                }}
+              >
+                <label>
+                  Reason
+                  <textarea
+                    required
+                    minLength={3}
+                    maxLength={300}
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                  />
+                </label>
+                <button type="submit" className="referee-board-panel__action" disabled={busy}>
+                  {state.canCloseAbandoned ? "Close as abandoned" : "Request abandoned closure"}
+                </button>
+              </form>
+            ) : null}
+            {canShowBoard ? (
+              <RefereeBoardPanel
+                key={`${state.revision}|${refresh}`}
+                api={boardApi}
+                onSetupChanged={() => setRefresh((value) => value + 1)}
+                tournamentId={gameId}
+                matchId={gameId}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </section>
+    </div>
   );
 }
