@@ -23,7 +23,7 @@ test("Watch separates primary destinations from secondary creation actions", () 
   const actionsCss = source("packages/frontend/src/watch/watch-section-actions.css");
 
   for (const label of ["Events", "Spots", "Create Event", "Add a Place"]) {
-    assert.match(navigation, new RegExp(`>\\s*${label}\\s*<`));
+    assert.match(navigation, new RegExp(`\\?\\? "${label}"`));
   }
 
   assert.match(watch, /<WatchSectionNavigation[\s\S]*?active="events"/);
@@ -66,8 +66,8 @@ test("Watch Spots reuse canonical Places and exclude canonical Pitch capabilitie
   assert.match(places, /pitchPlaceIds/);
   assert.match(places, /!pitchPlaceIds\.has\(place\.id\)/);
   assert.match(places, /<WatchSectionNavigation active="spots" \/>/);
-  assert.match(navigation, />\s*Events\s*</);
-  assert.match(navigation, />\s*Spots\s*</);
+  assert.match(navigation, /translateLabel\?\.\("events"\) \?\? "Events"/);
+  assert.match(navigation, /translateLabel\?\.\("spots"\) \?\? "Spots"/);
   assert.match(navigation, /\/events\/new\?type=WATCH&kind=MATCH/);
   assert.match(navigation, /href="\/places\/new"/);
   assert.doesNotMatch(places, /SpotService|SpotRepository|SpotVenue/);

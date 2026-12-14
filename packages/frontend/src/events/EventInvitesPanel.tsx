@@ -1,9 +1,12 @@
+import { playFailure } from "./play-copy";
+import { useHoomaTranslation } from "@hooma/ui";
 import { useCallback, useEffect, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import type { EventPlayerInvite } from "./api";
 import { useEventApi } from "./useEventApi";
 
 export function EventInvitesPanel() {
+  const { t } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { protectedError } = useHoomaFrontend();
   const [invites, setInvites] = useState<EventPlayerInvite[]>([]);
@@ -25,7 +28,7 @@ export function EventInvitesPanel() {
         if (active) setInvites(incoming);
       })
       .catch((reason) => {
-        if (active) setError(protectedError(reason, "Unable to load game invitations"));
+        if (active) setError(playFailure(reason, "loadInvitesError", protectedError));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -42,7 +45,7 @@ export function EventInvitesPanel() {
       await eventApi.acceptInvite(invite.id);
       await load();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to accept game invitation"));
+      setError(playFailure(reason, "acceptInviteError", protectedError));
     } finally {
       setBusyInviteId(null);
     }
@@ -55,7 +58,7 @@ export function EventInvitesPanel() {
       await eventApi.declineInvite(invite.id);
       await load();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to decline game invitation"));
+      setError(playFailure(reason, "declineInviteError", protectedError));
     } finally {
       setBusyInviteId(null);
     }
@@ -67,8 +70,8 @@ export function EventInvitesPanel() {
   return (
     <section className="panel team-offers-panel">
       <div>
-        <p className="eyebrow">GAME INVITATIONS</p>
-        <h3>Organizers invited you</h3>
+        <p className="eyebrow">{t("invitations")}</p>
+        <h3>{t("invitedByOrganizer")}</h3>
       </div>
       {error ? <p className="error">{error}</p> : null}
       <div className="team-offers-list">
@@ -87,7 +90,7 @@ export function EventInvitesPanel() {
                 disabled={busyInviteId === invite.id}
                 onClick={() => void accept(invite)}
               >
-                {busyInviteId === invite.id ? "Working…" : "Accept Invite"}
+                {busyInviteId === invite.id ? t("working") : t("acceptInvite")}
               </button>
               <button
                 type="button"
@@ -96,7 +99,7 @@ export function EventInvitesPanel() {
                 data-light-action="danger"
                 onClick={() => void decline(invite)}
               >
-                Decline
+                {t("decline")}
               </button>
             </div>
           </article>

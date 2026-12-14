@@ -101,7 +101,6 @@ export * from "./fundraising/FundraisingPage";
 export * from "./fundraising/FundraiserDetailPage";
 export * from "./rides/api";
 export * from "./rides/RidesPage";
-export * from "./watch/WatchPage";
 export * from "./athletes/AthletesPages";
 export * from "./page-banner/PageBanner";
 export * from "./page-banner/api";

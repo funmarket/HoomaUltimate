@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui";
 export function PlayReconfirmationField({
   defaultChecked = false,
   disabled = false,
@@ -5,6 +6,7 @@ export function PlayReconfirmationField({
   readonly defaultChecked?: boolean;
   readonly disabled?: boolean;
 }) {
+  const { t } = useHoomaTranslation("play");
   return (
     <label className="play-reconfirmation-field">
       <input
@@ -14,11 +16,8 @@ export function PlayReconfirmationField({
         disabled={disabled}
       />
       <span>
-        <strong>Ask players to reconfirm</strong>
-        <small>
-          Players get a "Still coming?" prompt 24 hours before kickoff. No answer never cancels a
-          spot.
-        </small>
+        <strong>{t("askReconfirm")}</strong>
+        <small>{t("reconfirmHelp")}</small>
       </span>
     </label>
   );

@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 
@@ -11,11 +12,16 @@ export function GameLocationPicker({
   pitches,
   initialPlaceId = "",
   disabled = false,
+  play = false,
 }: {
   readonly pitches: readonly PublicPitch[];
   readonly initialPlaceId?: string;
   readonly disabled?: boolean;
+  readonly play?: boolean;
 }) {
+  const { t: translatePlay } = useHoomaTranslation("play");
+  const t = (key: string, fallback: string) =>
+    play ? translatePlay(key, { defaultValue: fallback }) : fallback;
   const selectionEdited = useRef(false);
   const fieldsetRef = useRef<HTMLFieldSetElement>(null);
   const [mode, setMode] = useState<LocationMode>("none");
@@ -65,14 +71,21 @@ export function GameLocationPicker({
   return (
     <fieldset ref={fieldsetRef} className="game-location-picker" disabled={disabled}>
       <legend>
-        <span>Where are you playing?</span>
-        <small>Optional</small>
+        <span>{t("wherePlaying", "Where are you playing?")}</span>
+        <small>{t("optional", "Optional")}</small>
       </legend>
       <p className="game-location-picker__intro">
-        Tag an approved HOOMA Pitch, add a one-off location, or leave the venue open for now.
+        {t(
+          "locationHelp",
+          "Tag an approved HOOMA Pitch, add a one-off location, or leave the venue open for now.",
+        )}
       </p>
 
-      <div className="game-location-picker__choices" role="group" aria-label="Game location type">
+      <div
+        className="game-location-picker__choices"
+        role="group"
+        aria-label={t("locationType", "Game location type")}
+      >
         <button
           className={mode === "pitch" ? "is-active" : ""}
           type="button"
@@ -87,7 +100,7 @@ export function GameLocationPicker({
           aria-pressed={mode === "manual"}
           onClick={() => chooseMode("manual")}
         >
-          Other location
+          {t("otherLocation", "Other location")}
         </button>
         {mode !== "none" ? (
           <button
@@ -95,7 +108,7 @@ export function GameLocationPicker({
             type="button"
             onClick={() => chooseMode("none")}
           >
-            Clear
+            {t("clear", "Clear")}
           </button>
         ) : null}
       </div>
@@ -103,12 +116,12 @@ export function GameLocationPicker({
       {mode === "pitch" ? (
         <div className="game-location-picker__pitch-mode">
           <label className="game-location-picker__search">
-            <span>Search approved Pitches</span>
+            <span>{t("searchPitches", "Search approved Pitches")}</span>
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Pitch, city or houma"
+              placeholder={t("pitchSearchHint", "Pitch, city or houma")}
               autoComplete="off"
             />
           </label>
@@ -122,7 +135,7 @@ export function GameLocationPicker({
                 target="_blank"
                 rel="noreferrer"
               >
-                View on OpenStreetMap
+                {t("viewOsm", "View on OpenStreetMap")}
               </a>
             </div>
           ) : null}
@@ -137,7 +150,7 @@ export function GameLocationPicker({
                 </span>
               )}
               <div>
-                <small>Selected HOOMA Pitch</small>
+                <small>{t("selectedPitch", "Selected HOOMA Pitch")}</small>
                 <strong>{selected.place.name}</strong>
                 <span>
                   {[selected.place.city, selected.place.houma].filter(Boolean).join(" · ")}
@@ -150,7 +163,7 @@ export function GameLocationPicker({
                   setSelectedPlaceId("");
                 }}
               >
-                Change
+                {t("change", "Change")}
               </button>
             </div>
           ) : (
@@ -182,7 +195,7 @@ export function GameLocationPicker({
                 ))
               ) : (
                 <p className="game-location-picker__empty">
-                  No approved HOOMA Pitch matches that search.
+                  {t("noMatchingPitch", "No approved HOOMA Pitch matches that search.")}
                 </p>
               )}
             </div>
@@ -193,15 +206,26 @@ export function GameLocationPicker({
       {mode === "manual" ? (
         <div className="game-location-picker__manual">
           <label>
-            <span>Location name</span>
-            <input name="venueName" maxLength={120} placeholder="e.g. Municipal field" />
+            <span>{t("locationName", "Location name")}</span>
+            <input
+              name="venueName"
+              maxLength={120}
+              placeholder={t("locationExample", "e.g. Municipal field")}
+            />
           </label>
           <label>
-            <span>Address</span>
-            <input name="address" maxLength={240} placeholder="Street, area or meeting point" />
+            <span>{t("address", "Address")}</span>
+            <input
+              name="address"
+              maxLength={240}
+              placeholder={t("addressHint", "Street, area or meeting point")}
+            />
           </label>
           <small>
-            This stays attached only to this game. It does not create a HOOMA Pitch listing.
+            {t(
+              "privateVenueNote",
+              "This stays attached only to this game. It does not create a HOOMA Pitch listing.",
+            )}
           </small>
         </div>
       ) : null}

@@ -4,19 +4,9 @@
  * download, parse or initialize this chunk.
  */
 import i18next, { type PostProcessorModule } from "i18next";
-import commonEn from "./catalogs/en/common.js";
-import homeEn from "./catalogs/en/home.js";
-import {
-  INTERFACE_FALLBACK_LANGUAGE,
-  INTERFACE_LANGUAGES,
-  isInterfaceLanguage,
-} from "./languages.js";
+import { INTERFACE_FALLBACK_LANGUAGE, INTERFACE_LANGUAGES } from "./languages.js";
 import type { InterfaceLanguage } from "./languages.js";
-import {
-  INTERFACE_NAMESPACES,
-  type InterfaceNamespace,
-  type TranslateOptions,
-} from "./namespaces.js";
+import { type InterfaceNamespace, type TranslateOptions } from "./namespaces.js";
 
 type CatalogModule = { readonly default: object };
 type Loader = () => Promise<CatalogModule>;
@@ -29,26 +19,38 @@ const CATALOG_LOADERS: Record<
   ar: {
     common: () => import("./catalogs/ar/common.js"),
     home: () => import("./catalogs/ar/home.js"),
+    play: () => import("./catalogs/ar/play.js"),
+    watch: () => import("./catalogs/ar/watch.js"),
   },
   fr: {
     common: () => import("./catalogs/fr/common.js"),
     home: () => import("./catalogs/fr/home.js"),
+    play: () => import("./catalogs/fr/play.js"),
+    watch: () => import("./catalogs/fr/watch.js"),
   },
   it: {
     common: () => import("./catalogs/it/common.js"),
     home: () => import("./catalogs/it/home.js"),
+    play: () => import("./catalogs/it/play.js"),
+    watch: () => import("./catalogs/it/watch.js"),
   },
   es: {
     common: () => import("./catalogs/es/common.js"),
     home: () => import("./catalogs/es/home.js"),
+    play: () => import("./catalogs/es/play.js"),
+    watch: () => import("./catalogs/es/watch.js"),
   },
   "pt-BR": {
     common: () => import("./catalogs/pt-BR/common.js"),
     home: () => import("./catalogs/pt-BR/home.js"),
+    play: () => import("./catalogs/pt-BR/play.js"),
+    watch: () => import("./catalogs/pt-BR/watch.js"),
   },
   de: {
     common: () => import("./catalogs/de/common.js"),
     home: () => import("./catalogs/de/home.js"),
+    play: () => import("./catalogs/de/play.js"),
+    watch: () => import("./catalogs/de/watch.js"),
   },
 };
 
@@ -79,56 +81,41 @@ const arabicParagraphDirection: PostProcessorModule = {
 };
 
 const engine = i18next.createInstance();
-engine
-  .use({
-    type: "backend",
-    init() {},
-    read(language: string, namespace: string, callback: (error: unknown, data?: object) => void) {
-      const loader =
-        isInterfaceLanguage(language) && language !== "en"
-          ? CATALOG_LOADERS[language][namespace as InterfaceNamespace]
-          : undefined;
-      if (!loader) {
-        callback(null, {});
-        return;
-      }
-      loader().then(
-        (module) => callback(null, module.default),
-        (error: unknown) => callback(error),
-      );
-    },
-  })
-  .use(arabicParagraphDirection);
+engine.use(arabicParagraphDirection);
 const ready = engine.init({
   lng: INTERFACE_FALLBACK_LANGUAGE,
-  fallbackLng: INTERFACE_FALLBACK_LANGUAGE,
+  fallbackLng: false, // English fallback is provided by the lightweight runtime.
   supportedLngs: [...INTERFACE_LANGUAGES],
   // "pt-BR" must stay one code, not resolve through "pt".
   load: "currentOnly",
   nonExplicitSupportedLngs: false,
-  ns: [...INTERFACE_NAMESPACES],
+  ns: [],
   defaultNS: "common",
-  resources: { en: { common: commonEn, home: homeEn } },
+  resources: {},
   partialBundledLanguages: true,
   initAsync: false,
   postProcess: ["hoomaArabicParagraph"],
   interpolation: { escapeValue: false },
 });
 
-const loaded = (language: InterfaceLanguage) =>
-  INTERFACE_NAMESPACES.every((namespace) => engine.hasResourceBundle(language, namespace));
-
-/**
- * Loads the language's catalogs; resolves once its text is ready to render. i18next resolves
- * `changeLanguage` and keeps the language even when a catalog chunk failed to load, and it
- * remembers that failure so asking again does not retry. A missing catalog is therefore reloaded
- * once explicitly, and reported when it still is not there.
- */
-export async function activate(language: InterfaceLanguage): Promise<void> {
+/** Load exactly the requested language and namespaces. The engine's own resource
+ * store retains successful bundles; a failed import is never marked loaded. */
+export async function activate(
+  language: InterfaceLanguage,
+  required: readonly InterfaceNamespace[],
+): Promise<void> {
   await ready;
-  await engine.changeLanguage(language);
-  if (!loaded(language)) await engine.reloadResources(language, [...INTERFACE_NAMESPACES]);
-  if (!loaded(language)) throw new Error(`The ${language} catalogs did not load`);
+  if (language === "en") return;
+  await Promise.all(
+    required.map(async (namespace) => {
+      if (engine.hasResourceBundle(language, namespace)) return;
+      const load = CATALOG_LOADERS[language][namespace];
+      const module = await load().catch(() => load());
+      if (!engine.hasResourceBundle(language, namespace)) {
+        engine.addResourceBundle(language, namespace, module.default);
+      }
+    }),
+  );
 }
 
 export function translate(

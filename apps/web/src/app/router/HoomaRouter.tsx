@@ -74,7 +74,6 @@ import {
   TournamentCoachingBoardPage,
   TournamentsPage,
   useHoomaFrontend,
-  WatchPage,
 } from "@hooma/frontend";
 import { AccountProvider, useAccount } from "../../account/AccountProvider";
 import { PlayRoute } from "../../pages/PlayRoute";
@@ -108,6 +107,9 @@ const PublicProfilePage = lazyWithReload(() =>
 );
 const SettingsPage = lazyWithReload(() =>
   import("../../settings/SettingsPage").then((module) => ({ default: module.SettingsPage })),
+);
+const WatchPage = lazyWithReload(() =>
+  import("@hooma/frontend/watch").then((module) => ({ default: module.WatchPage })),
 );
 const NotFoundPage = lazyWithReload(() =>
   import("../../pages/NotFoundPage").then((module) => ({ default: module.NotFoundPage })),

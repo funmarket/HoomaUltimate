@@ -1,16 +1,14 @@
+import { playText } from "./play-copy";
+import { useHoomaTranslation } from "@hooma/ui";
 import { useCallback, useEffect, useState } from "react";
 import { HoomaApiError } from "../http";
 import { useEventApi } from "./useEventApi";
 import type { EventAttendancePlayer, EventAttendanceRoster } from "./api";
 
-const labels: Record<EventAttendancePlayer["status"], string> = {
-  CONFIRMED: "Confirmed",
-  ATTENDED: "Attended",
-  NO_SHOW: "No-show",
-};
-
 function playerName(player: EventAttendancePlayer) {
-  return player.presentation?.displayName || player.presentation?.username || "HOOMA player";
+  return (
+    player.presentation?.displayName || player.presentation?.username || playText("hoomaPlayer")
+  );
 }
 
 function isRoster(value: unknown): value is EventAttendanceRoster {
@@ -27,6 +25,7 @@ function isRoster(value: unknown): value is EventAttendanceRoster {
 
 /** Organiser attendance: mark a confirmed player as a no-show, or undo it, within the Events-owned window. */
 export function EventAttendancePanel({ eventId }: { readonly eventId: string }) {
+  const { t } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const [players, setPlayers] = useState<EventAttendanceRoster | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -36,14 +35,14 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
     try {
       const response: unknown = await eventApi.attendance(eventId);
       if (!isRoster(response)) {
-        setError("Attendance could not be loaded");
+        setError(playText("invalidAttendance"));
         return;
       }
       setError("");
       setPlayers(response);
     } catch (reason) {
       if (reason instanceof HoomaApiError && [401, 403, 404].includes(reason.status)) return;
-      setError(reason instanceof Error ? reason.message : "Unable to load attendance");
+      setError(reason instanceof Error ? reason.message : playText("loadAttendanceError"));
     }
   }, [eventApi, eventId]);
 
@@ -58,7 +57,7 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
       await eventApi.setNoShow(eventId, player.userId, player.status !== "NO_SHOW");
       await load();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to update attendance");
+      setError(reason instanceof Error ? reason.message : playText("updateAttendanceError"));
     } finally {
       setPending(null);
     }
@@ -74,20 +73,28 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
   const windowOpen = players.window.open;
   return (
     <div className="play-attendance" aria-labelledby="play-attendance-title">
-      <h3 id="play-attendance-title">Attendance</h3>
-      <p>Mark players who did not show up, from the end of the game for 24 hours.</p>
-      {windowOpen ? null : <p>Attendance marking is not open right now.</p>}
+      <h3 id="play-attendance-title">{t("attendance")}</h3>
+      <p>{t("attendanceWindow")}</p>
+      {windowOpen ? null : <p>{t("attendanceClosed")}</p>}
       <ul>
         {players.players.map((player) => (
           <li key={player.userId} data-attendance-status={player.status}>
             <span>{playerName(player)}</span>
             <span>
-              {labels[player.status]}
-              {player.status === "CONFIRMED" && player.reconfirmedAt ? " · Reconfirmed" : ""}
+              {t(
+                player.status === "ATTENDED"
+                  ? "attended"
+                  : player.status === "NO_SHOW"
+                    ? "attendanceNoShow"
+                    : "attendanceConfirmed",
+              )}
+              {player.status === "CONFIRMED" && player.reconfirmedAt
+                ? ` · ${t("reconfirmed")}`
+                : ""}
             </span>
             {windowOpen && player.status !== "ATTENDED" ? (
               <button type="button" disabled={pending !== null} onClick={() => void toggle(player)}>
-                {player.status === "NO_SHOW" ? "Undo no-show" : "Mark no-show"}
+                {player.status === "NO_SHOW" ? t("undoNoShow") : t("markNoShow")}
               </button>
             ) : null}
           </li>

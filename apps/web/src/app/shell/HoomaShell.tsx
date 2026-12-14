@@ -3,6 +3,7 @@ import {
   HoomaAccountHeader,
   HoomaBottomNav,
   PRIMARY_NAV_ITEMS,
+  setInterfaceProduct,
   useHoomaTranslation,
 } from "@hooma/ui";
 import {
@@ -42,8 +43,24 @@ export function HoomaShell({
   const [signOutError, setSignOutError] = useState("");
   const [chromeHidden, setChromeHidden] = useState(false);
   const { t } = useHoomaTranslation("common");
+  const pathname = location.pathname.replace(/\/$/, "") || "/";
+  const play =
+    pathname === "/play" ||
+    /^\/events\/[^/]+\/(?:formation|chat|check-in)$/.test(pathname) ||
+    /^\/events\/shared\/[^/]+$/.test(pathname) ||
+    (pathname === "/events/new" && new URLSearchParams(location.search).get("type") !== "WATCH");
+  const languageProduct = play
+    ? "play"
+    : pathname === "/" || pathname === "/telegram"
+      ? "home"
+      : pathname === "/watch"
+        ? "watch"
+        : null;
+  useLayoutEffect(() => {
+    void setInterfaceProduct(languageProduct).catch(() => undefined);
+  }, [languageProduct, pathname]);
   useAccountInterfaceLanguage(me);
-  const languageControl = useInterfaceLanguageControl(Boolean(me));
+  const languageControl = useInterfaceLanguageControl(me?.id ?? null);
   useTelegramBackButton(runtime);
 
   useEffect(() => runtime.connect(), [runtime]);

@@ -20,8 +20,8 @@ test("Play player cards route to the canonical profile and use real React-owned 
   );
   assert.match(card, /onClick=\{\(\) => onInvite\?\.\(listing\)\}/);
   assert.match(card, /onClick=\{\(\) => onHire\?\.\(listing\)\}/);
-  assert.match(card, /Offer a spot/);
-  assert.match(card, /Not enough games recorded/);
+  assert.match(card, /t\("offerSpot"\)/);
+  assert.match(card, /t\("recordMissing"\)/);
   assert.match(card, /listing\.attendance\.rate !== null/);
   assert.match(card, /listing\.pitchYellowCard \? \(/, "the Pitch yellow card has its own signal");
   assert.doesNotMatch(card, /pitchYellowCard[^\n]*attendance|attendance[^\n]*pitchYellowCard/);
@@ -95,7 +95,11 @@ test("Play recruitment cards reuse stadium artwork and keep facts separate from 
   ]);
   assert.match(css, /url\("\/teams\/lineup-stadium\.webp"\)/);
   assert.match(card, /\) : null\}\s+<div className="play-player-card__facts">/);
-  assert.match(card, /Find a Game/, "own card carries the two independent availability rows");
+  assert.match(
+    card,
+    /\b"findGame"\b|"findGame"/,
+    "own card carries the two independent availability rows",
+  );
   assert.doesNotMatch(card, /Update|Remove/, "no Update/Remove buttons on the card");
   assert.match(css, /\.play-player-card__intents\s*\{[^}]*grid-area:\s*intents/s);
   assert.match(css, /\.play-player-card__facts\s*\{[^}]*grid-area:\s*facts[^}]*flex-wrap:\s*wrap/s);

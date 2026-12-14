@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import {
   changeInterfaceLanguage,
   currentInterfaceLanguage,
+  resolveInitialInterfaceLanguage,
   subscribeInterfaceLanguage,
   useHoomaTranslation,
   type InterfaceLanguage,
@@ -28,7 +29,10 @@ export function useInterfaceLanguage(): InterfaceLanguage {
 export type InterfaceLanguageSaveResult =
   "device" | "saved" | "failed" | "superseded" | "unavailable";
 
-type AccountLanguageSave = (language: InterfaceLanguage) => Promise<InterfaceLanguageSaveResult>;
+type AccountLanguageSave = (
+  language: InterfaceLanguage,
+  belongsToSession?: () => boolean,
+) => Promise<InterfaceLanguageSaveResult>;
 
 /**
  * Account saves run one at a time and only the newest pending choice is sent next, so the
@@ -42,6 +46,7 @@ export function createAccountLanguageSave(
   let queued: {
     readonly language: InterfaceLanguage;
     readonly settle: (result: InterfaceLanguageSaveResult) => void;
+    readonly belongsToSession: () => boolean;
   } | null = null;
 
   async function drain() {
@@ -49,6 +54,10 @@ export function createAccountLanguageSave(
     while (queued) {
       const job = queued;
       queued = null;
+      if (!job.belongsToSession()) {
+        job.settle("superseded");
+        continue;
+      }
       let saved: boolean;
       try {
         await save(job.language);
@@ -56,15 +65,15 @@ export function createAccountLanguageSave(
       } catch {
         saved = false;
       }
-      job.settle(queued ? "superseded" : saved ? "saved" : "failed");
+      job.settle(queued || !job.belongsToSession() ? "superseded" : saved ? "saved" : "failed");
     }
     running = false;
   }
 
-  return (language) =>
+  return (language, belongsToSession = () => true) =>
     new Promise((settle) => {
       queued?.settle("superseded");
-      queued = { language, settle };
+      queued = { language, settle, belongsToSession };
       if (!running) void drain();
     });
 }
@@ -87,10 +96,11 @@ function accountSaveFor(identity: Pick<HoomaApi["identity"], "updateInterfaceLan
 async function activateLanguage(
   api: Pick<HoomaApi, "pageBanners">,
   language: InterfaceLanguage,
+  explicit: boolean,
 ): Promise<"applied" | "superseded" | "unavailable"> {
   api.pageBanners.setLocale(language);
   try {
-    return await changeInterfaceLanguage(language, { explicit: true });
+    return await changeInterfaceLanguage(language, { explicit });
   } catch {
     api.pageBanners.setLocale(currentInterfaceLanguage());
     return "unavailable";
@@ -107,34 +117,49 @@ async function activateLanguage(
 export async function chooseInterfaceLanguage(
   api: Pick<HoomaApi, "identity" | "pageBanners">,
   language: InterfaceLanguage,
-  options: { readonly signedIn: boolean },
+  options: { readonly signedIn: boolean; readonly belongsToSession?: () => boolean },
 ): Promise<InterfaceLanguageSaveResult> {
-  const change = await activateLanguage(api, language);
+  const change = await activateLanguage(api, language, true);
   if (change !== "applied") return change;
-  return options.signedIn ? accountSaveFor(api.identity)(language) : "device";
+  return options.signedIn
+    ? accountSaveFor(api.identity)(language, options.belongsToSession)
+    : "device";
 }
 
 /** The Language row's control for the avatar menu: current language, choose, and a save notice. */
-export function useInterfaceLanguageControl(signedIn: boolean) {
+export function useInterfaceLanguageControl(accountId: string | null) {
   const { api } = useHoomaFrontend();
   const { t } = useHoomaTranslation("common");
   const current = useInterfaceLanguage();
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [failure, setFailure] = useState<"save" | "language" | null>(null);
   const latest = useRef(0);
+  const session = useRef(accountId);
+  useEffect(() => {
+    session.current = accountId;
+    latest.current++;
+    setFailure(null);
+  }, [accountId]);
   const onChoose = useCallback(
     (language: InterfaceLanguage) => {
       const attempt = ++latest.current;
-      setSaveFailed(false);
-      void chooseInterfaceLanguage(api, language, { signedIn }).then((result) => {
-        if (attempt === latest.current) setSaveFailed(result === "failed");
+      setFailure(null);
+      void chooseInterfaceLanguage(api, language, {
+        signedIn: accountId !== null,
+        belongsToSession: () => session.current === accountId,
+      }).then((result) => {
+        if (attempt === latest.current) {
+          setFailure(result === "failed" ? "save" : result === "unavailable" ? "language" : null);
+        }
       });
     },
-    [api, signedIn],
+    [api, accountId],
   );
   return {
     current,
     onChoose,
-    ...(saveFailed ? { notice: t("language.saveFailed") } : {}),
+    ...(failure
+      ? { notice: t(failure === "save" ? "language.saveFailed" : "language.switchFailed") }
+      : {}),
   } as const;
 }
 
@@ -150,9 +175,10 @@ export function useAccountInterfaceLanguage(
   const accountId = account?.id ?? null;
   const saved = account?.interfaceLanguage ?? null;
   useEffect(() => {
-    if (!accountId || applied.current === accountId) return;
+    if (applied.current === accountId) return;
     applied.current = accountId;
-    if (!saved || saved === currentInterfaceLanguage()) return;
-    void activateLanguage(api, saved);
+    // Account readback is not a device choice. When a different account has
+    // no preference, don't inherit the language loaded from the previous account.
+    void activateLanguage(api, saved ?? resolveInitialInterfaceLanguage(), false);
   }, [accountId, api, saved]);
 }
