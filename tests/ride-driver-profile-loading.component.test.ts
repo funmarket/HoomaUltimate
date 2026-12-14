@@ -183,11 +183,15 @@ test("Ride and visibility sections load and retry independently without replacin
     fireEvent.change(empty.getByLabelText("Vehicle model"), { target: { value: "Logan" } });
     assert.ok(photoActions.every((button) => !(button as HTMLButtonElement).disabled));
     const required = empty.getByRole("region", { name: "Required photos" });
+    assert.equal(
+      required.querySelectorAll('img[src^="/brand/profile/D0"], img[src^="/brand/profile/D10"]')
+        .length,
+      6,
+    );
     assert.equal(required.querySelectorAll('input[type="file"]').length, 0);
     fireEvent.click(photoActions[0]!);
     const camera = empty.getByRole("dialog", { name: "Face photo" });
     assert.equal(camera.querySelectorAll('input[type="file"]').length, 0);
-    fireEvent.click(empty.getByRole("button", { name: "Open camera" }));
     await empty.findByText(/Direct camera capture is unavailable/);
     assert.ok(empty.getByText(/Open HOOMA in your phone’s browser/));
     fireEvent.click(empty.getByRole("button", { name: "Cancel", exact: true }));
@@ -221,7 +225,7 @@ test("Ride and visibility sections load and retry independently without replacin
       ["Front photo", "environment"],
     ]) {
       fireEvent.click(empty.getByRole("button", { name: `Add ${slot}`, exact: true }));
-      fireEvent.click(empty.getByRole("button", { name: "Open camera" }));
+      await waitFor(() => assert.equal(cameraRequests.length, facingMode === "user" ? 1 : 2));
       assert.deepEqual(cameraRequests.at(-1)?.audio, false);
       assert.deepEqual((cameraRequests.at(-1)?.video as MediaTrackConstraints).facingMode, {
         ideal: facingMode,

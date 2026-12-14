@@ -78,13 +78,24 @@ export function DriverRegistrationPhotoTile({
               alt=""
             />
           )}
+          <span
+            className="driver-card-photo__mark"
+            data-saved={Boolean(mediaId)}
+            aria-hidden="true"
+          >
+            {mediaId ? (
+              "✓"
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                <path d="M4 7h4l2-2h4l2 2h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
+                <circle cx="12" cy="13" r="3" />
+              </svg>
+            )}
+          </span>
         </span>
-        <span>
+        <span className="driver-card-photo__label">
           <strong>{label}</strong>
-          {hint ? <small>({hint})</small> : null}
-        </span>
-        <span className="driver-card-photo__mark" aria-hidden="true">
-          {mediaId ? "✓" : "+"}
+          {hint ? <small>{hint}</small> : null}
         </span>
       </button>
       {mediaId ? <span className="driver-card-photo__saved">Photo saved</span> : null}

@@ -337,8 +337,12 @@ export function RideDriverVehicleEditor({
           <h3 id="driver-card-photos">Required photos</h3>
           {record ? <span role="status">{record.photos.length}/6 saved</span> : null}
         </header>
+        <p className="driver-registration__photo-guide">
+          Use the examples for framing. Tap a photo to open your camera, then take a clear, well-lit
+          picture. Your saved photo replaces the example.
+        </p>
         {needsVehicleBasics ? (
-          <p className="driver-registration__note" id="driver-photo-instructions">
+          <p className="driver-registration__note">
             Enter a vehicle make and model above to unlock the camera.
           </p>
         ) : null}

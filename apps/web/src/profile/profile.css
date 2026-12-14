@@ -630,6 +630,7 @@
 
 .profile-home-identity__heading h2 {
   font-size: clamp(1.65rem, 6.6vw, 1.9rem);
+  font-style: italic;
 }
 
 .profile-home-identity__heading p {
@@ -695,8 +696,15 @@
   overflow-wrap: anywhere;
 }
 .profile-command-rail:not(.profile-command-rail--passport) a {
-  background: var(--hooma-palette-surface) url("/brand/profile/S04-green.webp") right center / auto
-    100% no-repeat;
+  border: 0;
+  border-block-end: 1px solid var(--app-outline);
+  border-radius: 0;
+  background: transparent url("/brand/profile/S04-green.webp") right center / auto 80% no-repeat;
+  color: var(--app-text-strong);
+  font-weight: 800;
+}
+.profile-command-rail:not(.profile-command-rail--passport) a:first-child {
+  color: var(--hooma-palette-accent);
 }
 .profile-command-rail--passport a {
   border: 0;
@@ -777,7 +785,7 @@
 .profile-member-list > * + * {
   border-block-start: 1px solid var(--app-outline);
 }
-.profile-member-list a:not(.hooma-outline-control) {
+.profile-member-list a:not(.profile-text-link) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -798,10 +806,20 @@
 .profile-member-list > .profile-responsibility-row {
   min-height: var(--hooma-ui-touch-target);
 }
-.profile-member-list .hooma-outline-control {
+.profile-text-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: var(--hooma-ui-touch-target);
   min-width: var(--hooma-ui-touch-target);
   padding-inline: 0.35rem;
+  color: var(--hooma-palette-accent);
+  font: 700 1rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-decoration: none;
+}
+.profile-text-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .profile-utility-actions {
   display: flex;
@@ -921,9 +939,14 @@
   gap: 0.35rem;
   font-style: italic;
 }
+.profile-page--home .profile-context-link,
 .profile-driver-entry--featured .profile-driver-entry__action {
   justify-content: space-between;
-  border-color: var(--hooma-palette-accent);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hooma-palette-accent);
+  padding-inline: 0;
 }
 .profile-vehicle-summary summary {
   display: flex;

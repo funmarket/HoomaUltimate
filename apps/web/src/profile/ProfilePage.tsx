@@ -176,7 +176,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
   return (
     <div className="hooma-lane--content">
       <section
-        className="profile-page"
+        className={`profile-page${!editing && !passport ? " profile-page--home" : ""}`}
         aria-label={editing ? "Edit Profile" : passport ? "My Passport" : "My Profile"}
       >
         {editing ? (
@@ -377,7 +377,7 @@ export function ProfileContent({
                 </a>
                 {community.role === "FOUNDER" ? (
                   <a
-                    className="hooma-outline-control"
+                    className={featured ? "profile-text-link" : "hooma-outline-control"}
                     href={`/hooma/${community.id}/edit`}
                     aria-label={`Manage ${community.name}`}
                   >
@@ -406,12 +406,17 @@ export function ProfileContent({
       ) : null}
       <div className="profile-utility-actions">
         {profile?.identities.includes("GAMER") ? (
-          <Link className="hooma-outline-control profile-utility-link" to="/gamers">
+          <Link
+            className={
+              featured ? "profile-text-link" : "hooma-outline-control profile-utility-link"
+            }
+            to="/gamers"
+          >
             Manage game profiles
           </Link>
         ) : null}
         {canEnterPlatformControlRoom ? (
-          <a className="admin-link" href="/admin">
+          <a className={featured ? "profile-text-link" : "admin-link"} href="/admin">
             Open Platform Control Room
           </a>
         ) : null}

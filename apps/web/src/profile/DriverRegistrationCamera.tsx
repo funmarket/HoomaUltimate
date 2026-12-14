@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { RideDriverRegistrationSlot } from "@hooma/contracts/rides";
 
 const supportedRoute =
@@ -38,25 +38,27 @@ export function DriverRegistrationCamera({
   const request = useRef(0);
   const saving = useRef(false);
   const opening = useRef(false);
-  const [stage, setStage] = useState<
-    "idle" | "opening" | "live" | "capturing" | "preview" | "error"
-  >("idle");
+  const [stage, setStage] = useState<"opening" | "live" | "capturing" | "preview" | "error">(
+    "opening",
+  );
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
 
-  function release() {
+  const release = useCallback(() => {
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
     if (video.current) video.current.srcObject = null;
-  }
+  }, []);
 
-  async function start() {
+  const start = useCallback(async () => {
     if (opening.current) return;
     const attempt = ++request.current;
     release();
     setPhoto(null);
+    setFrameReady(false);
     setError("");
     setStage("opening");
     if (!navigator.mediaDevices?.getUserMedia || typeof dialog.current?.showModal !== "function") {
@@ -95,7 +97,10 @@ export function DriverRegistrationCamera({
       }
       player.srcObject = next;
       await player.play();
-      if (attempt === request.current && stream.current === next) setStage("live");
+      if (attempt === request.current && stream.current === next) {
+        setFrameReady(player.readyState >= 2 && Boolean(player.videoWidth && player.videoHeight));
+        setStage("live");
+      }
     } catch (reason) {
       if (attempt !== request.current) return;
       release();
@@ -104,7 +109,7 @@ export function DriverRegistrationCamera({
     } finally {
       if (attempt === request.current) opening.current = false;
     }
-  }
+  }, [release, slot]);
 
   useEffect(() => {
     const element = dialog.current;
@@ -120,13 +125,20 @@ export function DriverRegistrationCamera({
       setError("The camera closed when you left HOOMA. Reopen it to continue.");
     };
     document.addEventListener("visibilitychange", onHidden);
+    // The guide click opens this dialog. Defer until the DOM is ready and ignore effect replay.
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void start();
+    });
     return () => {
+      active = false;
       request.current += 1;
+      opening.current = false;
       release();
       document.removeEventListener("visibilitychange", onHidden);
       if (typeof element.close === "function" && element.open) element.close();
     };
-  }, []);
+  }, [release, start]);
 
   useEffect(() => {
     if (!photo) return;
@@ -195,7 +207,6 @@ export function DriverRegistrationCamera({
     }
   }
 
-  // Start only from an explicit press, including on mobile browsers requiring user activation.
   return (
     <dialog
       className="driver-camera"
@@ -214,6 +225,12 @@ export function DriverRegistrationCamera({
         muted
         playsInline
         hidden={stage !== "live"}
+        onLoadedData={(event) => {
+          const player = event.currentTarget;
+          if (stream.current && player.srcObject === stream.current) {
+            setFrameReady(Boolean(player.videoWidth && player.videoHeight));
+          }
+        }}
         aria-label="Live camera"
       />
       {stage === "preview" && preview ? <img src={preview} alt={`New ${label} preview`} /> : null}
@@ -231,7 +248,12 @@ export function DriverRegistrationCamera({
           Cancel
         </button>
         {stage === "live" ? (
-          <button type="button" data-light-action="positive" onClick={() => void takePhoto()}>
+          <button
+            type="button"
+            disabled={!frameReady}
+            data-light-action="positive"
+            onClick={() => void takePhoto()}
+          >
             Capture photo
           </button>
         ) : null}
@@ -250,9 +272,9 @@ export function DriverRegistrationCamera({
             </button>
           </>
         ) : null}
-        {stage === "idle" || stage === "error" ? (
+        {stage === "error" ? (
           <button type="button" data-light-action="positive" onClick={() => void start()}>
-            {stage === "error" ? "Retry camera" : "Open camera"}
+            Retry camera
           </button>
         ) : null}
       </div>
