@@ -631,10 +631,19 @@ the current Arena and Gamers tabs. The standalone cleanup is superseded.
 - Outbox notices are delivered through the existing UserNotification inbox and link back to the
   private challenge deep link. A worker expiry pass handles due invitations, while reads/actions
   also enforce expiration. Deleted challenges cause stale queued notice intents to be discarded.
-- Evidence at this incremental point: Prisma generation/validation and workspace typechecks pass;
-  focused navigation and enrollment checks pass 4/4. A two-user HTTP integration journey is added,
-  but still needs an isolated migrated PostgreSQL run and exact-head CI. Browser/phone rendering and
-  staging acceptance have not been verified. This is not a completion claim.
+- Evidence at this implementation point: exact-head GitHub CI run `49182355385` passed on
+  `fa80fb5d28cf5e46ecdf2d5e20f6de6c3a7a997a`. It ran Prisma generation, validation and migration
+  deployment against isolated CI PostgreSQL; architecture, formatting, lint, typecheck, package
+  build, the full unit suite, production build, integration suite, deployment preflight, security
+  checks and migration status. The integration output includes
+  `two participants complete, dispute, pause and read private Arena challenge history`; this is
+  evidence for the connected two-account HTTP journey, not hosted runtime or phone acceptance.
+  Browser/phone rendering and staging acceptance have not been verified.
+- Engineering observations confirmed by the same routed-lane CI test: the route presentation walker
+  must treat React `Suspense` as a transparent boundary and still inspect its children, or lazy
+  presentation is reported as unowned. The Arena challenge section also placed global lane padding
+  on a semantic `<section>`; moving that class to a neutral outer `<div>` keeps the shared lane
+  contract intact while preserving section semantics. Exact-head CI now validates both corrections.
 - Visual verification limitation: local UI rendering was attempted with the installed Playwright
   runtime. Its cached Chromium binary is absent; `/usr/bin/chromium` is only a wrapper and the target
   `/usr/lib/chromium/chromium` is missing. No actual screenshot or phone visual acceptance is
