@@ -9,6 +9,7 @@ import {
 } from "@hooma/contracts/rides";
 import type { createProfileApi, createRideApi } from "@hooma/frontend";
 import { DriverRegistrationPhotoTile } from "./DriverRegistrationPhotoTile";
+import { DriverRegistrationProgress } from "./DriverRegistrationProgress";
 import { DriverRegistrationVisibility, LegacyVehiclePhoto } from "./DriverRegistrationPreferences";
 import "@fontsource/saira-semi-condensed/latin-600.css";
 import "@fontsource/saira-semi-condensed/latin-700.css";
@@ -84,8 +85,8 @@ export function RideDriverVehicleEditor({
     };
   }, [load]);
 
-  function details() {
-    const result = rideDriverRegistrationDraftSchema.safeParse({
+  function parseDetails() {
+    return rideDriverRegistrationDraftSchema.safeParse({
       make: draft.make,
       model: draft.model,
       year: draft.year ? Number(draft.year) : null,
@@ -93,6 +94,10 @@ export function RideDriverVehicleEditor({
       registrationCountry: draft.country.trim() || null,
       registrationPlate: draft.plate.trim() || null,
     });
+  }
+
+  function details() {
+    const result = parseDetails();
     if (!result.success) {
       const field = result.error.issues[0]?.path[0];
       throw new Error(
@@ -199,6 +204,16 @@ export function RideDriverVehicleEditor({
     />
   );
 
+  const vehicle = parseDetails();
+  const readyVehicle =
+    vehicle.success &&
+    Boolean(
+      vehicle.data.year &&
+      vehicle.data.color &&
+      vehicle.data.registrationCountry &&
+      vehicle.data.registrationPlate,
+    );
+
   return (
     <section className="driver-registration" aria-labelledby="driver-registration-title">
       <header className="driver-registration__hero">
@@ -234,6 +249,13 @@ export function RideDriverVehicleEditor({
       <p className="driver-registration__trust">
         Your six registration photos and plate details stay private.
       </p>
+      {record ? (
+        <DriverRegistrationProgress
+          savedPhotos={record.photos.length}
+          readyVehicle={readyVehicle}
+          complete={record.complete}
+        />
+      ) : null}
       {loading ? <p role="status">Loading Ride details…</p> : null}
       {loadError ? (
         <p role="alert">

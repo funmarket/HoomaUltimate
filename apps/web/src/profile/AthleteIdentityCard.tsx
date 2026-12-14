@@ -6,9 +6,9 @@ import {
   createArenaEnrollmentApi,
   resolveCanonicalUserPhotoUrl,
   SportingHudRail,
+  SportingHudPortrait,
   useHoomaFrontend,
 } from "@hooma/frontend";
-import { UserAvatar } from "@hooma/ui";
 import { formatPassportLabel } from "./PassportHeader";
 
 export function AthleteIdentityCard({
@@ -39,13 +39,14 @@ export function AthleteIdentityCard({
     <section className="athlete-identity-card" aria-label="Athlete Card">
       <SportingHudRail label="ATHLETE CARD" className="athlete-identity-card__rail" />
       <div className="athlete-identity-card__identity">
-        <div className="athlete-identity-card__portrait" aria-hidden="true">
-          <UserAvatar
-            displayName={presentation.displayName}
-            src={resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl)}
-          />
-        </div>
+        <SportingHudPortrait
+          panelClass="athlete-identity-card__portrait"
+          portraitClass="athlete-identity-card__photo"
+          photoUrl={resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl)}
+          fallback={presentation.displayName.slice(0, 1).toUpperCase()}
+        />
         <div>
+          <p className="profile-kicker">SPORTING IDENTITY</p>
           <h2>{enrollment?.nickname || presentation.displayName}</h2>
           <p>@{presentation.username}</p>
           {enrollment?.enrolled ? (

@@ -169,6 +169,10 @@ test("Ride and visibility sections load and retry independently without replacin
       ),
     );
     await empty.findByText("0/6 saved");
+    assert.equal(
+      empty.getByText("Add photos", { exact: true }).getAttribute("aria-current"),
+      "step",
+    );
     const photoActions = empty.getAllByRole("button", { name: /^Add / });
     assert.equal(photoActions.length, 6);
     assert.ok(photoActions.every((button) => (button as HTMLButtonElement).disabled));

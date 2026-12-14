@@ -123,3 +123,4 @@ export * from "./interface-language";
 
 export { createArenaEnrollmentApi } from "./arena/arena-enrollment-api";
 export { SportingHudRail } from "./ui/SportingHudRail";
+export { SportingHudPortrait } from "./ui/SportingHudPortrait";

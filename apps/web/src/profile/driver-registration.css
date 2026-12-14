@@ -238,7 +238,7 @@
   width: 100%;
   min-height: 4.6rem;
   align-content: center;
-  justify-items: center;
+  justify-items: stretch;
   gap: 0.28rem;
   padding: 0.45rem;
   border: 1px solid var(--driver-card-edge);
@@ -249,19 +249,25 @@
   text-align: center;
 }
 
-.driver-card-photo__main svg {
-  width: 1.55rem;
-  height: 1.55rem;
-  color: var(--driver-card-muted);
+.driver-card-photo__image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: calc(var(--hooma-ui-radius-control) - 0.2rem);
+  background: var(--hooma-palette-raised);
 }
-
-.driver-card-photo__main img {
-  width: 3rem;
-  height: 2.2rem;
-  border-radius: 0.3rem;
+.driver-card-photo__image img {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
-
+.driver-card-photo__empty {
+  color: var(--driver-card-muted);
+  font-size: 0.75rem;
+  padding-inline: 0.2rem;
+}
 .driver-card-photo__main small {
   display: block;
   font-size: 0.76rem;
@@ -414,4 +420,56 @@
 
 .driver-registration :is(input, select, button, summary) {
   scroll-margin-block-end: 4rem;
+}
+
+.driver-registration__progress {
+  padding: 0.55rem 0.6rem 0.4rem;
+  border-block: 1px solid var(--driver-card-edge);
+}
+.driver-registration__progress > p {
+  color: var(--driver-card-ink);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui));
+  font-weight: 700;
+}
+.driver-registration__progress ol {
+  list-style: none;
+  margin: 0.38rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.driver-registration__progress li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  text-align: center;
+  color: var(--driver-card-muted);
+  font-size: 0.79rem;
+}
+.driver-registration__progress li > span {
+  display: grid;
+  position: relative;
+  z-index: 1;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 1px solid var(--driver-card-edge);
+  border-radius: 50%;
+  background: var(--driver-card-panel);
+}
+.driver-registration__progress li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.72rem;
+  inset-inline: 50% -50%;
+  height: 1px;
+  background: var(--driver-card-edge);
+}
+.driver-registration__progress li:is([aria-current], [data-done]) {
+  color: var(--app-positive);
+  font-weight: 700;
+}
+.driver-registration__progress li:is([aria-current], [data-done]) > span {
+  border-color: var(--app-positive);
 }

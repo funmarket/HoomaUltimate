@@ -2,15 +2,17 @@ import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
+import { UserAvatar } from "@hooma/ui";
 import type { ProfileResponse } from "@hooma/contracts/profile";
 import {
   PitchStandingNotice,
   TeamOffersPanel,
   createProfileApi,
+  resolveCanonicalUserPhotoUrl,
   useHoomaFrontend,
 } from "@hooma/frontend";
 import { useAccount } from "../account/AccountProvider";
-import { formatPassportLabel, PassportHeader } from "./PassportHeader";
+import { formatPassportLabel, PassportBadges, PassportHeader } from "./PassportHeader";
 import { AthleteIdentityCard } from "./AthleteIdentityCard";
 import { ProfileEditor } from "./ProfileEditor";
 import { ProfileVehicleSummary } from "./ProfileVehicleSummary";
@@ -187,20 +189,48 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
           )
         ) : (
           <>
-            <div className="profile-masthead">
-              <p className="profile-kicker">YOUR SPORTING IDENTITY</p>
-              <h2>{passport ? "My Passport" : "My Profile"}</h2>
-              <p>
-                {passport
-                  ? "Your identities, football and affiliations."
-                  : "Your game, your ride, your community."}
-              </p>
-            </div>
-            <PassportHeader
-              presentation={savedPresentation}
-              identities={profile?.identities}
-              player={passport ? profile?.player : null}
-            />
+            {passport ? (
+              <>
+                <header className="profile-passport-intro">
+                  <Link to="/profile" aria-label="Back to My Profile">
+                    ‹
+                  </Link>
+                  <div>
+                    <h2>My Passport</h2>
+                    <p>Your identities, football and affiliations.</p>
+                  </div>
+                </header>
+                <PassportHeader
+                  presentation={savedPresentation}
+                  identities={profile?.identities}
+                  player={profile?.player}
+                />
+              </>
+            ) : (
+              <header className="profile-masthead profile-home-identity">
+                <div>
+                  <p className="profile-kicker">YOUR SPORTING IDENTITY</p>
+                  <h2>My Profile</h2>
+                  <p>Your game, your ride, your community.</p>
+                </div>
+                <div className="profile-home-identity__member">
+                  <div className="profile-home-identity__portrait">
+                    <UserAvatar
+                      displayName={savedPresentation.displayName}
+                      src={resolveCanonicalUserPhotoUrl(
+                        savedPresentation.photoUrl,
+                        transport.baseUrl,
+                      )}
+                    />
+                  </div>
+                  <div>
+                    <h1>{savedPresentation.displayName}</h1>
+                    <p>@{savedPresentation.username}</p>
+                  </div>
+                </div>
+                {profile ? <PassportBadges identities={profile.identities} /> : null}
+              </header>
+            )}
             <nav className="profile-command-rail" aria-label="Profile shortcuts">
               <Link ref={editLink} to="?edit=1" state={{ fromProfile: true }}>
                 <span aria-hidden="true">✎</span> Edit Profile

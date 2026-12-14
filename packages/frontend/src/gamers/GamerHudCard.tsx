@@ -1,6 +1,7 @@
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { GamerGame } from "@hooma/contracts/gamers";
+import { SportingHudPortrait } from "../ui/SportingHudPortrait";
 import { SportingHudRail } from "../ui/SportingHudRail";
 import { GamerWhistlePanel } from "./GamerWhistlePanel";
 
@@ -43,24 +44,16 @@ export function GamerHudCard({
     <article className="gamer-challenger-card">
       <SportingHudRail label="PLAYER PROFILE" className="gamer-card-hud-rail" />
       <div className="gamer-card-profile-content">
-        <div className="gamer-card-portrait-panel">
-          <div className="gamer-avatar" aria-hidden="true">
-            {player.presentation.photoUrl ? (
-              <img
-                src={
-                  resolveCanonicalUserPhotoUrl(player.presentation.photoUrl, transport.baseUrl) ??
-                  undefined
-                }
-                alt=""
-              />
-            ) : (
-              player.presentation.displayName.slice(0, 1).toUpperCase()
-            )}
-          </div>
+        <SportingHudPortrait
+          panelClass="gamer-card-portrait-panel"
+          portraitClass="gamer-avatar"
+          photoUrl={resolveCanonicalUserPhotoUrl(player.presentation.photoUrl, transport.baseUrl)}
+          fallback={player.presentation.displayName.slice(0, 1).toUpperCase()}
+        >
           <span className={player.openToChallenge ? "gamer-open-badge" : "gamer-closed-badge"}>
             {player.openToChallenge ? "OPEN TO CHALLENGE" : "NOT OPEN TO CHALLENGE"}
           </span>
-        </div>
+        </SportingHudPortrait>
         <div className="gamer-challenger-copy">
           <div className="gamer-challenger-heading">
             <span className="gamer-card-game-label">GAME · {game.name}</span>

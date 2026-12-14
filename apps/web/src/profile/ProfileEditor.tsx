@@ -372,7 +372,7 @@ export function ProfileEditor({
           </div>
         </details>
 
-        <details className="profile-edit-section">
+        <details className="profile-edit-section" open>
           <summary>
             <ProfileSectionIcon name="identities" />
             <span className="profile-edit-section__heading">

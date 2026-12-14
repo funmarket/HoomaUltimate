@@ -7,18 +7,14 @@
 
 .hooma-passport-card {
   display: grid;
-  grid-template-columns: minmax(0, 4rem) minmax(0, 1fr);
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 1px solid var(--app-outline-gold);
-  border-radius: var(--hooma-ui-radius-card);
-  background: linear-gradient(
-    145deg,
-    var(--app-surface),
-    color-mix(in srgb, var(--app-surface), var(--app-gold) 9%)
-  );
-  color: var(--app-text-strong);
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #222;
+  border-radius: 16px;
+  background: #070808;
+  color: #fff;
 }
 
 .hooma-passport-card__photo {
@@ -26,9 +22,8 @@
   place-items: center;
   aspect-ratio: 1;
   overflow: hidden;
-  border: 1px solid var(--app-outline-gold);
   border-radius: 50%;
-  background: var(--app-surface);
+  background: #101010;
   font-size: var(--type-section);
   font-weight: 700;
 }
@@ -54,25 +49,24 @@
 }
 
 .hooma-passport-card h1 {
-  color: var(--app-text-strong);
-  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui));
+  color: #fff;
   font-size: var(--type-title);
   line-height: 1.15;
 }
 
 .hooma-passport-card__kicker,
 .hooma-passport-stats dt {
-  color: var(--hooma-palette-muted);
+  color: #9a9a9a;
   font-size: var(--type-caption);
 }
 
 .hooma-passport-card__handle {
-  color: var(--hooma-palette-accent);
+  color: #5ce1ff;
   font-size: var(--type-caption);
 }
 
 .hooma-passport-card__ovr {
-  color: var(--app-gold);
+  color: #ffd200;
 }
 
 .hooma-passport-card__copy > .passport-badges {
@@ -86,7 +80,8 @@
   gap: 8px;
   margin: 0;
   padding-top: 10px;
-  border-top: 1px solid var(--app-outline);
+  border-top: 1px solid #2a2a2a;
+  background: #0b0b0b;
 }
 
 .hooma-passport-stats dd {
@@ -115,6 +110,10 @@
   justify-self: start;
 }
 
+.profile-page > .panel > h3 {
+  margin: 0 0 12px;
+}
+
 .passport-badges span {
   display: inline-flex;
   align-items: center;
@@ -127,7 +126,16 @@
 }
 
 .hooma-passport-card .passport-badges span {
-  color: var(--app-text-strong);
+  border-color: currentColor;
+  color: #22e35a;
+}
+
+.hooma-passport-card .passport-badges [data-identity="FAN"] {
+  color: #5ce1ff;
+}
+
+.hooma-passport-card .passport-badges [data-identity="GAMER"] {
+  color: #ff6a00;
 }
 
 .profile-edit-form,
@@ -750,6 +758,10 @@
 .profile-edit-form .profile-edit-actions {
   padding: 0.35rem 0;
 }
+.profile-edit-form .profile-edit-actions button {
+  min-width: var(--hooma-ui-touch-target);
+  min-height: var(--hooma-ui-touch-target);
+}
 
 @media (min-width: 480px) {
   .profile-command-rail {
@@ -784,4 +796,90 @@
 }
 .profile-vehicle-summary p {
   padding-block: 0.5rem;
+}
+
+.profile-home-identity {
+  display: grid;
+  gap: 0.7rem;
+}
+.profile-home-identity__member {
+  display: grid;
+  grid-template-columns: 3.6rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.profile-home-identity__portrait {
+  display: grid;
+  width: 3.6rem;
+  height: 3.6rem;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--app-outline-gold);
+  border-radius: 50%;
+}
+.profile-home-identity__member h1,
+.profile-passport-intro h2 {
+  margin: 0;
+  color: var(--app-text-strong);
+  font:
+    700 1.65rem / 1.1 "Saira Semi Condensed",
+    var(--font-ui);
+}
+.profile-passport-intro {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.profile-passport-intro a {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--hooma-ui-touch-target);
+  height: var(--hooma-ui-touch-target);
+  color: var(--app-text-strong);
+  font-size: 1.55rem;
+  text-decoration: none;
+}
+.profile-passport-intro p {
+  margin: 0;
+  color: var(--app-text-secondary);
+}
+.profile-command-rail a {
+  border: 0;
+  border-block-end: 1px solid var(--app-outline);
+  border-radius: 0;
+  background: transparent;
+}
+.profile-affiliation {
+  background: transparent;
+  border-inline-start: 0;
+  border-block-end: 1px solid var(--app-outline);
+  border-radius: 0;
+  padding-inline: 0;
+}
+
+.athlete-identity-card__portrait {
+  min-height: 6rem;
+  padding: 0.24rem;
+  border-radius: 0.3rem 1.1rem 0.3rem 1.1rem;
+}
+.athlete-identity-card__photo {
+  position: relative;
+  width: 100%;
+  min-height: 5.6rem;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  border-radius: inherit;
+  overflow: hidden;
+  color: var(--app-gold);
+  font:
+    700 2rem "Saira Semi Condensed",
+    var(--font-ui);
+}
+.athlete-identity-card__photo img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
