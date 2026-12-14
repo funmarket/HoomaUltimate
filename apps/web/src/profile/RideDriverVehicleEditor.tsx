@@ -1,379 +1,382 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
-import type { ProfileVisibility } from "@hooma/contracts/profile";
-import type { createProfileApi } from "@hooma/frontend";
-import type { createRideApi } from "@hooma/frontend";
-import { resolveApiPathUrl } from "@hooma/frontend";
-import { useHoomaFrontend } from "@hooma/frontend";
-import "./ride-driver-profile.css";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  RIDE_REGISTRATION_COUNTRY_CODES,
+  RIDE_DRIVER_REGISTRATION_SLOTS,
+  RIDE_DRIVER_SAFETY_VERSION,
+  rideDriverRegistrationDraftSchema,
+  type RideDriverRegistration,
+  type RideDriverRegistrationSlot,
+} from "@hooma/contracts/rides";
+import type { createProfileApi, createRideApi } from "@hooma/frontend";
+import { DriverRegistrationPhotoTile } from "./DriverRegistrationPhotoTile";
+import { DriverRegistrationVisibility, LegacyVehiclePhoto } from "./DriverRegistrationPreferences";
+import "@fontsource/saira-semi-condensed/latin-600.css";
+import "@fontsource/saira-semi-condensed/latin-700.css";
+import "./driver-registration.css";
 
 type RideApi = ReturnType<typeof createRideApi>;
 type ProfileApi = ReturnType<typeof createProfileApi>;
-type Vehicle = {
-  readonly make: string;
-  readonly model: string;
-  readonly year: number | null;
-  readonly color: string | null;
-  readonly photoMediaId: string | null;
-  readonly photoUrl: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
+const labels: Record<RideDriverRegistrationSlot, [string, string?]> = {
+  FRONT: ["Front"],
+  REAR: ["Rear"],
+  LEFT: ["Left side"],
+  RIGHT: ["Right side"],
+  PLATE: ["Vehicle plate", "Show the entire plate clearly and make sure it is readable."],
+  FACE: ["Face", "Use a clear, recent photo of your face."],
 };
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+const countries = RIDE_REGISTRATION_COUNTRY_CODES.map((code) => ({
+  code,
+  label: regionNames.of(code) ?? code,
+})).sort((a, b) => a.label.localeCompare(b.label, "en"));
+const blank = { make: "", model: "", year: "", color: "", country: "", plate: "" };
+const message = (cause: unknown, fallback: string) =>
+  cause instanceof Error ? cause.message : fallback;
 
 export function RideDriverVehicleEditor({
   rideApi,
   profileApi,
 }: {
-  readonly rideApi: RideApi;
-  readonly profileApi: ProfileApi;
+  rideApi: RideApi;
+  profileApi: ProfileApi;
 }) {
-  const { transport } = useHoomaFrontend();
-  const [vehicle, setVehicle] = useState<Vehicle | null>(null);
-  const [visibility, setVisibility] = useState<ProfileVisibility | null>(null);
-  const [driverStatus, setDriverStatus] = useState(false);
-  const [make, setMake] = useState("");
-  const [model, setModel] = useState("");
-  const [year, setYear] = useState("");
-  const [color, setColor] = useState("");
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [rideLoading, setRideLoading] = useState(true);
-  const [visibilityLoading, setVisibilityLoading] = useState(true);
-  const [rideLoadError, setRideLoadError] = useState("");
-  const [visibilityLoadError, setVisibilityLoadError] = useState("");
-  const [savingVehicle, setSavingVehicle] = useState(false);
-  const [savingVisibility, setSavingVisibility] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [record, setRecord] = useState<RideDriverRegistration | null>(null);
+  const [draft, setDraft] = useState(blank);
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const vehicleDraftChanged = useRef(false);
-  const mounted = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const edited = useRef(false);
+  const operation = useRef(false);
+  const generation = useRef(0);
 
-  const loadRideProfile = useCallback(async () => {
-    if (!mounted.current) return;
-    setRideLoading(true);
-    setRideLoadError("");
+  const load = useCallback(async () => {
+    const attempt = ++generation.current;
+    setLoading(true);
+    setLoadError("");
     try {
-      const result = await rideApi.getDriverProfile();
-      if (!mounted.current) return;
-      setVehicle(result.profile);
-      setDriverStatus(result.driverStatus);
-      if (!vehicleDraftChanged.current && result.profile) {
-        setMake(result.profile.make);
-        setModel(result.profile.model);
-        setYear(result.profile.year === null ? "" : String(result.profile.year));
-        setColor(result.profile.color ?? "");
-      }
-    } catch (reason) {
-      if (!mounted.current) return;
-      setRideLoadError(reason instanceof Error ? reason.message : "Unable to load Ride details");
+      const next = await rideApi.getDriverRegistration();
+      if (attempt !== generation.current) return;
+      setRecord(next);
+      if (!edited.current)
+        setDraft({
+          make: next.profile?.make ?? "",
+          model: next.profile?.model ?? "",
+          year: next.profile?.year == null ? "" : String(next.profile.year),
+          color: next.profile?.color ?? "",
+          country: next.registrationCountry ?? "",
+          plate: next.registrationPlate ?? "",
+        });
+    } catch (cause) {
+      if (attempt === generation.current) setLoadError(message(cause, "Please retry."));
     } finally {
-      if (mounted.current) setRideLoading(false);
+      if (attempt === generation.current) setLoading(false);
     }
   }, [rideApi]);
 
-  const loadVisibility = useCallback(async () => {
-    if (!mounted.current) return;
-    setVisibilityLoading(true);
-    setVisibilityLoadError("");
-    try {
-      const result = await profileApi.visibility();
-      if (mounted.current) setVisibility(result);
-    } catch (reason) {
-      if (!mounted.current) return;
-      setVisibilityLoadError(
-        reason instanceof Error ? reason.message : "Unable to load Profile visibility",
-      );
-    } finally {
-      if (mounted.current) setVisibilityLoading(false);
-    }
-  }, [profileApi]);
-
   useEffect(() => {
-    mounted.current = true;
-    void loadRideProfile();
-    void loadVisibility();
+    void load();
     return () => {
-      mounted.current = false;
+      generation.current += 1;
     };
-  }, [loadRideProfile, loadVisibility]);
+  }, [load]);
 
-  async function saveVehicle() {
-    setSavingVehicle(true);
-    setRideLoadError("");
-    setError("");
-    setStatus("");
-    try {
-      const saved = await rideApi.saveDriverProfile({
-        make: make.trim(),
-        model: model.trim(),
-        year: year ? Number(year) : null,
-        color: color.trim() || null,
-      });
-      setVehicle(saved);
-      setMake(saved.make);
-      setModel(saved.model);
-      setYear(saved.year === null ? "" : String(saved.year));
-      setColor(saved.color ?? "");
-      vehicleDraftChanged.current = false;
-      setStatus("Default vehicle saved. Ride offers keep their own vehicle details.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to save default vehicle");
-    } finally {
-      setSavingVehicle(false);
-    }
-  }
-
-  async function uploadPhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setPhotoFile(file);
-    if (!vehicle) {
-      setError("Save the vehicle details before uploading its photo.");
-      return;
-    }
-    setUploadingPhoto(true);
-    setError("");
-    setStatus("");
-    try {
-      const saved = await rideApi.uploadDriverProfilePhoto(file);
-      setVehicle(saved);
-      setPhotoFile(null);
-      event.target.value = "";
-      setStatus("Vehicle photo uploaded and saved.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Vehicle photo upload failed");
-    } finally {
-      setUploadingPhoto(false);
-    }
-  }
-
-  async function toggleVisibility(
-    key: "showDriverStatusOnPublicProfile" | "showDriverVehicleOnPublicProfile",
-    checked: boolean,
-  ) {
-    if (!visibility) return;
-    // Include both Ride fields for compatibility with the previous API's defaulted parser,
-    // while excluding preferences owned by other independently saved Profile sections.
-    const next = {
-      showDriverStatusOnPublicProfile:
-        key === "showDriverStatusOnPublicProfile"
-          ? checked
-          : visibility.showDriverStatusOnPublicProfile,
-      showDriverVehicleOnPublicProfile:
-        key === "showDriverVehicleOnPublicProfile"
-          ? checked
-          : visibility.showDriverVehicleOnPublicProfile,
-    };
-    setSavingVisibility(true);
-    setError("");
-    setStatus("");
-    try {
-      const saved = await profileApi.updateVisibility(next);
-      setVisibility(saved);
-      setStatus("Public Profile visibility saved.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Visibility could not be saved");
-    } finally {
-      setSavingVisibility(false);
-    }
-  }
-
-  async function deleteVehicle() {
-    setSavingVehicle(true);
-    setError("");
-    setStatus("");
-    try {
-      await rideApi.deleteDriverProfile();
-      setVehicle(null);
-      setMake("");
-      setModel("");
-      setYear("");
-      setColor("");
-      vehicleDraftChanged.current = false;
-      setStatus("Default vehicle removed. Existing Ride offers are unchanged.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to remove default vehicle");
-    } finally {
-      setSavingVehicle(false);
-    }
-  }
-
-  async function deletePhoto() {
-    setUploadingPhoto(true);
-    setError("");
-    setStatus("");
-    try {
-      await rideApi.deleteDriverProfilePhoto();
-      setVehicle((current) =>
-        current ? { ...current, photoMediaId: null, photoUrl: null } : null,
+  function details() {
+    const result = rideDriverRegistrationDraftSchema.safeParse({
+      make: draft.make,
+      model: draft.model,
+      year: draft.year ? Number(draft.year) : null,
+      color: draft.color.trim() || null,
+      registrationCountry: draft.country.trim() || null,
+      registrationPlate: draft.plate.trim() || null,
+    });
+    if (!result.success) {
+      const field = result.error.issues[0]?.path[0];
+      throw new Error(
+        field === "make" || field === "model"
+          ? "Enter a vehicle make and model first."
+          : field === "year"
+            ? "Enter a valid vehicle year."
+            : field === "registrationCountry"
+              ? "Enter a valid two-letter registration country, such as TN or FR."
+              : field === "registrationPlate"
+                ? "Enter a valid registration plate using letters or numbers."
+                : "Check the vehicle details.",
       );
-      setStatus("Vehicle photo removed.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to remove vehicle photo");
+    }
+    return result.data;
+  }
+
+  async function run(task: () => Promise<void>, fallback: string) {
+    if (operation.current || !record) return;
+    operation.current = true;
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      await task();
+    } catch (cause) {
+      setError(message(cause, fallback));
     } finally {
-      setUploadingPhoto(false);
+      operation.current = false;
+      setBusy(false);
     }
   }
+
+  async function upload(slot: RideDriverRegistrationSlot, file: File) {
+    if (!record || operation.current) throw new Error("Wait for the current change to finish.");
+    if (!file.size || file.size > 5 * 1024 * 1024) throw new Error("Choose a photo up to 5 MiB.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
+      throw new Error("Choose a JPEG, PNG or WebP photo.");
+    operation.current = true;
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      if (!record.profile || edited.current) {
+        setRecord(await rideApi.saveDriverRegistrationDraft(details()));
+        edited.current = false;
+      }
+      setRecord(await rideApi.uploadDriverRegistrationPhoto(slot, file));
+    } finally {
+      operation.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function finish() {
+    await run(async () => {
+      const input = details();
+      if (!input.year || !input.color || !input.registrationCountry || !input.registrationPlate)
+        throw new Error("Enter all vehicle details before completing registration.");
+      if (record?.photos.length !== RIDE_DRIVER_REGISTRATION_SLOTS.length)
+        throw new Error("Add all six required photos.");
+      if (!accepted) throw new Error("Read and accept the Driver Safety Commitment first.");
+      setRecord(
+        await rideApi.completeDriverRegistration({
+          ...input,
+          safetyVersion: RIDE_DRIVER_SAFETY_VERSION,
+        }),
+      );
+      edited.current = false;
+      setAccepted(false);
+      setStatus(
+        "Driver Card registration complete. This does not verify your identity or change your driving permissions.",
+      );
+    }, "Registration could not be completed.");
+  }
+
+  const field = (key: keyof typeof blank, label: string, maxLength: number) => (
+    <label>
+      {label}
+      <input
+        value={draft[key]}
+        maxLength={maxLength}
+        inputMode={key === "year" ? "numeric" : "text"}
+        autoComplete="off"
+        onChange={(event) => {
+          edited.current = true;
+          const value = event.currentTarget.value;
+          setDraft((old) => ({ ...old, [key]: key === "country" ? value.toUpperCase() : value }));
+        }}
+      />
+    </label>
+  );
+  const tile = (slot: RideDriverRegistrationSlot) => (
+    <DriverRegistrationPhotoTile
+      key={slot}
+      api={rideApi}
+      slot={slot}
+      label={labels[slot][0]}
+      hint={labels[slot][1]}
+      mediaId={record?.photos.find((photo) => photo.slot === slot)?.mediaId}
+      disabled={!record || loading || busy}
+      upload={upload}
+    />
+  );
 
   return (
-    <section className="ride-driver-profile" aria-labelledby="ride-driver-profile-heading">
-      <h2 id="ride-driver-profile-heading">Drive With HOOMA</h2>
-      <p className="muted">
-        Save one vehicle to reuse in Ride. This does not verify or grant driving permissions.
-      </p>
-      {rideLoading ? <p role="status">Loading Ride details…</p> : null}
-      {rideLoadError ? (
-        <p className="error" role="alert">
-          Ride details could not be loaded: {rideLoadError}{" "}
-          <button type="button" disabled={rideLoading} onClick={() => void loadRideProfile()}>
-            {rideLoading ? "Retrying…" : "Retry Ride details"}
+    <section className="driver-registration" aria-labelledby="driver-registration-title">
+      <header className="driver-registration__hero">
+        <img src="/brand/hooma-wordmark.webp" alt="HOOMA" width="104" />
+        <h2 id="driver-registration-title">Create your Driver Card</h2>
+        <p>
+          Add your vehicle details and six private photos. Registration is not identity or licence
+          verification.
+        </p>
+        {record ? (
+          <span className="driver-registration__status">
+            {record.complete ? "Registration complete" : "Registration incomplete"} ·{" "}
+            {record.photos.length}/6 photos
+          </span>
+        ) : null}
+      </header>
+      {loading ? <p role="status">Loading Ride details…</p> : null}
+      {loadError ? (
+        <p role="alert">
+          Ride details could not be loaded: {loadError}{" "}
+          <button type="button" disabled={loading} onClick={() => void load()}>
+            Retry Ride details
           </button>
         </p>
       ) : null}
-      <div className="ride-driver-profile__fields">
+      <fieldset className="driver-registration__fields" disabled={busy}>
+        <legend>Vehicle information</legend>
+        {field("make", "Vehicle make", 80)}
+        {field("model", "Vehicle model", 80)}
+        {field("year", "Manufacturing year", 4)}
+        {field("color", "Vehicle color", 40)}
         <label>
-          Vehicle make
-          <input
-            value={make}
-            maxLength={80}
+          Registration country
+          <select
+            value={draft.country}
             onChange={(event) => {
-              vehicleDraftChanged.current = true;
-              setMake(event.target.value);
+              edited.current = true;
+              const country = event.currentTarget.value;
+              setDraft((old) => ({ ...old, country }));
             }}
-          />
-        </label>
-        <label>
-          Vehicle model
-          <input
-            value={model}
-            maxLength={80}
-            onChange={(event) => {
-              vehicleDraftChanged.current = true;
-              setModel(event.target.value);
-            }}
-          />
-        </label>
-        <label>
-          Year
-          <input
-            type="number"
-            inputMode="numeric"
-            min="1886"
-            max={new Date().getFullYear() + 1}
-            value={year}
-            onChange={(event) => {
-              vehicleDraftChanged.current = true;
-              setYear(event.target.value);
-            }}
-          />
-        </label>
-        <label>
-          Color
-          <input
-            value={color}
-            maxLength={40}
-            onChange={(event) => {
-              vehicleDraftChanged.current = true;
-              setColor(event.target.value);
-            }}
-          />
-        </label>
-      </div>
-      {vehicle?.photoUrl ? (
-        <div className="ride-driver-profile__photo-preview">
-          <img
-            className="ride-driver-profile__photo"
-            src={resolveApiPathUrl(vehicle.photoUrl, transport.baseUrl) ?? undefined}
-            alt="Your saved vehicle"
-          />
-          <button
-            type="button"
-            disabled={uploadingPhoto || savingVehicle}
-            onClick={() => void deletePhoto()}
           >
-            Remove photo
-          </button>
-        </div>
-      ) : null}
-      <label className="ride-driver-profile__photo-control">
-        Vehicle photo
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          capture="environment"
-          disabled={rideLoading || savingVehicle || uploadingPhoto || !vehicle}
-          onChange={(event) => void uploadPhoto(event)}
-        />
-        {!vehicle ? (
-          <span className="muted">Save vehicle details before uploading a photo.</span>
-        ) : null}
-        {photoFile ? <span>{photoFile.name} selected</span> : null}
-      </label>
-      <div className="ride-driver-profile__actions">
+            <option value="">Choose country</option>
+            {countries.map(({ code, label }) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {field("plate", "Registration plate number", 32)}
+        <small className="driver-registration__note">Plate information stays private.</small>
         <button
           type="button"
-          disabled={rideLoading || savingVehicle || uploadingPhoto}
-          onClick={() => void saveVehicle()}
+          className="driver-registration__text-action"
+          disabled={!record || loading}
+          onClick={() =>
+            void run(async () => {
+              setRecord(await rideApi.saveDriverRegistrationDraft(details()));
+              edited.current = false;
+              setStatus("Draft saved. You can finish later.");
+            }, "Unable to save your draft.")
+          }
         >
-          {savingVehicle ? "Saving…" : "Save default vehicle"}
+          Save draft
         </button>
-        {vehicle ? (
-          <button
-            type="button"
-            disabled={savingVehicle || uploadingPhoto}
-            onClick={() => void deleteVehicle()}
-          >
-            Remove vehicle
-          </button>
-        ) : null}
-        {uploadingPhoto ? <span role="status">Uploading photo…</span> : null}
-      </div>
-      {visibilityLoading && !visibility ? <p role="status">Loading visibility settings…</p> : null}
-      {visibilityLoadError ? (
-        <p className="error" role="alert">
-          Profile visibility could not be loaded: {visibilityLoadError}{" "}
-          <button type="button" disabled={visibilityLoading} onClick={() => void loadVisibility()}>
-            {visibilityLoading ? "Retrying…" : "Retry visibility settings"}
-          </button>
-        </p>
-      ) : null}
-      {visibility ? (
-        <fieldset className="ride-driver-profile__visibility" disabled={savingVisibility}>
-          <legend>Public Profile</legend>
-          <label>
-            <input
-              type="checkbox"
-              checked={visibility.showDriverStatusOnPublicProfile}
-              onChange={(event) =>
-                void toggleVisibility("showDriverStatusOnPublicProfile", event.target.checked)
-              }
-            />
-            Show my Ride Driver status
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={visibility.showDriverVehicleOnPublicProfile}
-              onChange={(event) =>
-                void toggleVisibility("showDriverVehicleOnPublicProfile", event.target.checked)
-              }
-            />
-            Show vehicle details and photo
-          </label>
-          <p className="muted">Visibility never grants driving authorization.</p>
-        </fieldset>
-      ) : null}
-      {driverStatus ? (
-        <p className="muted">Your persisted Ride history establishes Driver presentation.</p>
-      ) : null}
+      </fieldset>
+      <section aria-labelledby="driver-card-sides">
+        <h3 id="driver-card-sides">
+          Vehicle photos <small>(4 sides)</small>
+        </h3>
+        <div className="driver-registration__grid">
+          {RIDE_DRIVER_REGISTRATION_SLOTS.slice(0, 4).map(tile)}
+        </div>
+      </section>
+      <section aria-labelledby="driver-card-plate">
+        <h3 id="driver-card-plate">Plate photo</h3>
+        {tile("PLATE")}
+      </section>
+      <section aria-labelledby="driver-card-face">
+        <h3 id="driver-card-face">Your face photo</h3>
+        {tile("FACE")}
+      </section>
+      <fieldset className="driver-registration__commitment" disabled={busy}>
+        <legend>Driver Safety Commitment</legend>
+        <ul>
+          <li>Provide accurate vehicle and personal information.</li>
+          <li>Drive responsibly and respect passenger safety.</li>
+          <li>
+            Passengers may report unsafe driving or inappropriate conduct. HOOMA administrators
+            review reports.
+          </li>
+          <li>
+            Confirmed incidents may lead to warnings, dangerous-driving strikes or bans. Three
+            confirmed dangerous-driving strikes result in a driving ban through HOOMA.
+          </li>
+        </ul>
+        <label>
+          <input
+            type="checkbox"
+            checked={accepted}
+            onChange={(event) => setAccepted(event.currentTarget.checked)}
+          />{" "}
+          I accept the Driver Safety Commitment
+        </label>
+      </fieldset>
       {error ? (
-        <p className="error" role="alert">
+        <p role="alert" className="driver-registration__error">
           {error}
         </p>
       ) : null}
-      {status ? (
-        <p className="status" role="status">
-          {status}
-        </p>
+      <button
+        className="driver-registration__submit"
+        type="button"
+        disabled={!record || loading || busy}
+        onClick={() => void finish()}
+      >
+        {busy ? "Saving…" : record?.complete ? "Update Driver Card" : "Create Driver Card"}
+      </button>
+      {status ? <p role="status">{status}</p> : null}
+      <DriverRegistrationVisibility api={profileApi} />
+      {record?.profile ? (
+        <details className="driver-registration__legacy">
+          <summary>Default vehicle and Offer photo</summary>
+          <p>
+            This separate photo can be used for new Ride offers or shown via existing Public Profile
+            preferences. None of your six registration photos are shared.
+          </p>
+          <LegacyVehiclePhoto
+            key={record.profile.photoMediaId ?? "none"}
+            api={rideApi}
+            hasPhoto={Boolean(record.profile.photoMediaId)}
+            busy={busy}
+            onUpload={(file) =>
+              run(async () => {
+                await rideApi.uploadDriverProfilePhoto(file);
+                setRecord(await rideApi.getDriverRegistration());
+                setStatus("Default vehicle photo saved.");
+              }, "Unable to upload the default vehicle photo.")
+            }
+            onRemove={() =>
+              run(async () => {
+                await rideApi.deleteDriverProfilePhoto();
+                setRecord(await rideApi.getDriverRegistration());
+                setStatus("Default vehicle photo removed.");
+              }, "Unable to remove the default vehicle photo.")
+            }
+          />
+          {confirmRemove ? (
+            <div>
+              <p>
+                Remove your default vehicle and all private registration photos? Existing Ride
+                offers will not change.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await rideApi.deleteDriverProfile();
+                    edited.current = false;
+                    setConfirmRemove(false);
+                    setAccepted(false);
+                    await load();
+                    setStatus("Default vehicle removed. Existing Ride offers are unchanged.");
+                  }, "Unable to remove the default vehicle.")
+                }
+              >
+                Confirm removal
+              </button>
+              <button type="button" onClick={() => setConfirmRemove(false)}>
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => setConfirmRemove(true)}>
+              Remove default vehicle
+            </button>
+          )}
+        </details>
       ) : null}
     </section>
   );

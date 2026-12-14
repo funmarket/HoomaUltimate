@@ -46,6 +46,15 @@ test("Ride and visibility sections load and retry independently without replacin
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   };
+  const registration = {
+    profile: vehicle,
+    photos: [],
+    registrationCountry: null,
+    registrationPlate: null,
+    safetyVersion: null,
+    safetyAcceptedAt: null,
+    complete: false,
+  };
   const visibility = {
     showDriverStatusOnPublicProfile: false,
     showDriverVehicleOnPublicProfile: true,
@@ -69,10 +78,10 @@ test("Ride and visibility sections load and retry independently without replacin
     let rideCalls = 0;
     const rideApi = {
       ...rideApiBase,
-      getDriverProfile: async () => {
+      getDriverRegistration: async () => {
         rideCalls += 1;
         if (rideCalls === 1) throw new Error("Ride service unavailable");
-        return { profile: vehicle, driverStatus: false };
+        return registration;
       },
     };
     const profileApi = { ...profileApiBase, visibility: async () => visibility };
@@ -125,7 +134,7 @@ test("Ride and visibility sections load and retry independently without replacin
         React.createElement(RideDriverVehicleEditor, {
           rideApi: {
             ...rideApiBase,
-            getDriverProfile: async () => ({ profile: vehicle, driverStatus: false }),
+            getDriverRegistration: async () => registration,
           } as never,
           profileApi: secondProfileApi as never,
         }),

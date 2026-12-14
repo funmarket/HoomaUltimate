@@ -1,0 +1,245 @@
+/* The registration intake is a self-contained dark HOOMA panel. */
+.driver-registration {
+  --driver-card-ink: var(--hooma-on-artwork, #f7f7f7);
+  --driver-card-muted: #b5c6cc;
+  --driver-card-panel: #12212a;
+  --driver-card-edge: #354b55;
+  --driver-card-mint: #8aebbe;
+  display: grid;
+  gap: 1rem;
+  width: min(100%, 31rem);
+  margin: 1rem auto 0;
+  padding: clamp(0.7rem, 3vw, 1.25rem);
+  border-radius: 1rem;
+  background: #09151c;
+  color: var(--driver-card-ink);
+  color-scheme: dark;
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+
+.driver-registration :is(h2, h3, p) {
+  margin: 0;
+}
+.driver-registration h3 {
+  margin-bottom: 0.45rem;
+  font-size: 1rem;
+}
+.driver-registration small {
+  color: var(--driver-card-muted);
+}
+.driver-registration__hero {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  border-radius: 0.8rem;
+  padding: 0.8rem;
+  background: linear-gradient(115deg, #162c34, #102128 55%, #0a171e);
+}
+.driver-registration__hero img {
+  width: 6.5rem;
+  height: auto;
+}
+.driver-registration__hero h2 {
+  font-size: clamp(1.35rem, 5.5vw, 1.85rem);
+  line-height: 1.08;
+}
+.driver-registration__hero p {
+  color: var(--driver-card-muted);
+}
+.driver-registration__status {
+  color: var(--driver-card-mint);
+  font-size: 0.88rem;
+}
+.driver-registration fieldset {
+  min-width: 0;
+  margin: 0;
+}
+.driver-registration legend {
+  padding: 0 0.25rem;
+  font-weight: 700;
+}
+.driver-registration__fields,
+.driver-registration__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+.driver-registration__fields {
+  border: 0;
+  padding: 0;
+}
+.driver-registration__fields label {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.93rem;
+}
+.driver-registration__fields :is(input, select) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 3rem;
+  border: 1px solid var(--driver-card-edge);
+  border-radius: 0.55rem;
+  background: var(--driver-card-panel);
+  color: var(--driver-card-ink);
+  padding-inline: 0.5rem;
+}
+.driver-registration__note {
+  grid-column: 1 / -1;
+}
+.driver-card-photo {
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.55rem;
+  border: 1px solid var(--driver-card-edge);
+  border-radius: 0.75rem;
+  background: var(--driver-card-panel);
+}
+.driver-card-photo__main {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  text-align: center;
+}
+.driver-card-photo--wide .driver-card-photo__main {
+  grid-template-columns: 2.5rem 1fr;
+  align-items: center;
+  justify-items: start;
+  text-align: left;
+  padding-inline-end: 1.4rem;
+}
+.driver-card-photo__main svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--driver-card-muted);
+}
+.driver-card-photo__main img {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.35rem;
+  object-fit: cover;
+}
+.driver-card-photo__main small {
+  display: block;
+}
+.driver-card-photo__mark {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  border-radius: 50%;
+  width: 1.15rem;
+  height: 1.15rem;
+  background: var(--driver-card-mint);
+  color: #092318;
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.15rem;
+}
+.driver-card-photo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem 0.35rem;
+}
+.driver-card-photo--wide .driver-card-photo__actions {
+  justify-content: flex-start;
+}
+.driver-registration :is(.driver-registration__text-action, .driver-card-photo button) {
+  min-height: 3rem;
+  border: 0;
+  padding: 0 0.2rem;
+  background: transparent;
+  color: var(--driver-card-mint);
+  font-weight: 650;
+  font-size: 0.86rem;
+}
+.driver-registration__text-action {
+  justify-self: start;
+}
+.driver-card-photo__message {
+  color: var(--driver-card-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.driver-card-photo progress {
+  width: 100%;
+  accent-color: var(--driver-card-mint);
+}
+.driver-registration__commitment {
+  padding: 0.7rem;
+  border: 1px solid var(--driver-card-edge);
+  border-radius: 0.75rem;
+}
+.driver-registration__commitment ul {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding-inline-start: 1.2rem;
+}
+.driver-registration__commitment label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+}
+.driver-registration__commitment input {
+  accent-color: var(--driver-card-mint);
+}
+.driver-registration .driver-registration__submit {
+  min-height: 3rem;
+  width: 100%;
+  border: 0;
+  border-radius: 0.65rem;
+  background: var(--driver-card-mint);
+  color: #092318;
+  font-weight: 800;
+}
+.driver-registration button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.driver-registration :is(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--driver-card-mint);
+  outline-offset: 2px;
+}
+.driver-registration__error {
+  color: #ffb3b0;
+}
+.driver-registration__legacy summary {
+  min-height: 3rem;
+  cursor: pointer;
+  align-content: center;
+}
+.driver-registration__legacy :is(button, input) {
+  min-height: 3rem;
+  max-width: 100%;
+}
+.driver-registration__legacy-image {
+  width: 5rem;
+  height: 4rem;
+  object-fit: cover;
+}
+
+/* The shared sport role may later supply the same face; load it on this route only. */
+.driver-registration :is(h2, h3, legend, button, .driver-card-photo__main strong) {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", "Source Sans 3", sans-serif);
+}
+.driver-registration :is(button, summary) {
+  min-block-size: 48px;
+  min-inline-size: 48px;
+}
+.driver-registration :is(h2, h3, legend) {
+  font-weight: 700;
+}
+.driver-registration__hero h2 {
+  max-width: 16ch;
+}
+.driver-registration__fields :is(input, select) {
+  font-size: 1rem;
+}

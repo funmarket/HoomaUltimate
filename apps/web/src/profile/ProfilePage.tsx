@@ -1,5 +1,5 @@
 import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import type { ProfileResponse } from "@hooma/contracts/profile";
@@ -13,7 +13,39 @@ import {
 import { useAccount } from "../account/AccountProvider";
 import { PassportHeader } from "./PassportHeader";
 import { ProfileEditor } from "./ProfileEditor";
-import { RideDriverVehicleEditor } from "./RideDriverVehicleEditor";
+const RideDriverVehicleEditor = lazy(() =>
+  import("./RideDriverVehicleEditor").then((module) => ({
+    default: module.RideDriverVehicleEditor,
+  })),
+);
+
+function DriverRegistrationEntry({
+  rideApi,
+  profileApi,
+}: {
+  rideApi: ReturnType<typeof createRideApi>;
+  profileApi: ReturnType<typeof createProfileApi>;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="profile-driver-entry" aria-label="Drive With HOOMA">
+      <h2>Drive With HOOMA</h2>
+      <button
+        type="button"
+        className="profile-driver-entry__action"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? "Close Driver Card" : "Create or manage Driver Card"}
+      </button>
+      {open ? (
+        <Suspense fallback={<p role="status">Opening Driver Card…</p>}>
+          <RideDriverVehicleEditor rideApi={rideApi} profileApi={profileApi} />
+        </Suspense>
+      ) : null}
+    </section>
+  );
+}
 
 export function ProfilePage() {
   const { authenticationHref } = useHoomaFrontend();
@@ -148,7 +180,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                 onCancel={closeEditor}
                 onAvatarSyncNeeded={() => setAvatarSyncNeeded(true)}
               />
-              <RideDriverVehicleEditor rideApi={rideApi} profileApi={profileApi} />
+              <DriverRegistrationEntry rideApi={rideApi} profileApi={profileApi} />
               <PitchOwnerProfileSection />
             </>
           ) : (
@@ -185,6 +217,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             </div>
             {profileStatus}
             <ProfileContent me={me} profile={profile} />
+            <DriverRegistrationEntry rideApi={rideApi} profileApi={profileApi} />
             <PitchStandingNotice />
             <TeamOffersPanel
               onAccepted={async () => {
