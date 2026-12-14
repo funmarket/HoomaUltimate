@@ -1230,12 +1230,19 @@ test("Control Room tools derive from one model gated by the current authority", 
     "inbox",
     "reviews",
     "people",
+    "driver-safety",
     "disputes",
     "communities",
     "banners",
     "access",
     "audit",
   ]);
+  assert.equal(
+    controlRoomToolsFor({ isPlatformOwner: true, managerCapabilities: [] }).find(
+      (tool) => tool.id === "driver-safety",
+    )?.path,
+    "rides/driver-card",
+  );
   assert.deepEqual(ids(false, ["MANAGE_USERS"]), ["people"]);
   assert.deepEqual(ids(false, ["REVIEW_PITCH_APPLICATIONS"]), ["reviews"]);
   assert.deepEqual(ids(false, ["VIEW_AUDIT"]), ["inbox", "audit"]);

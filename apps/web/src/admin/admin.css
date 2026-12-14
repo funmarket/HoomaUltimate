@@ -1073,7 +1073,7 @@
   display: grid;
   gap: 0.65rem;
   padding: 1rem 0;
-  border-top: 1px solid var(--admin-border, rgb(255 255 255 / 12%));
+  border-top: 1px solid var(--hooma-palette-outline);
 }
 .ride-admin-report p,
 .ride-admin-display p {
@@ -1096,7 +1096,7 @@
   aspect-ratio: 4 / 3;
   object-fit: contain;
   border-radius: 0.7rem;
-  background: #0e151a;
+  background: var(--hooma-palette-raised);
 }
 .ride-admin-evidence-grid figcaption {
   display: grid;
