@@ -582,6 +582,8 @@ Geographic functionality (maps, geocoding, routing, tiles, directions links) use
 Replaceable configuration belongs in environment variables, including database/Redis/storage
 credentials, origins, Telegram bot configuration, and Mini App configuration.
 
+`OFFICIATING_CONFIRMATION_ENABLED` (default off) controls only new tracked Referee Board activation and kickoff. It does not stop report review, return, resubmission or confirmation for a fixture already kicked off, and Tournament's official-result writer is always wired. Turning it off during a live fixture is safe for that fixture's completion; it only prevents new tracked matches.
+
 Production claims require evidence from the exact deployed commit. A successful build alone does not prove a complete user flow.
 
 ---

@@ -1226,7 +1226,8 @@ test("Confirmed fouls: attributed per player, a confirmed zero is recorded, an u
     assert.equal(byUser.get(f.players.away1.id)?.fouls, 1);
     assert.equal(byUser.get(f.players.home1.id)?.fouls, 0);
     assert.equal(byUser.get(f.players.home1.id)?.appearance, true);
-    // A player on neither confirmed lineup has no fact row: untracked, not zero.
+    // A player outside the confirmed lineup has no fact row: they did not feature. The fixture-level signal for
+    // "untracked" is the absence of every row for the match, not a missing player row.
     assert.equal(byUser.get(f.players.home2.id), undefined);
     // The self-only projection carries the same count to the person it belongs to.
     const mine = await f.tournaments.confirmedFactsForUser(f.players.away1.id, f.players.away1.id);
