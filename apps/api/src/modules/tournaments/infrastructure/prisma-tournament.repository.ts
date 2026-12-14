@@ -609,17 +609,16 @@ export class PrismaTournamentRepository implements TournamentRepository {
   recordOfficialResult(record: OfficialResultRecord): Promise<TournamentMatch> {
     const { tournamentId, matchId, result, reportRef, recordedByUserId, facts } = record;
     return this.db.$transaction(async (tx) => {
-      // A replay of the same confirmed report returns the stored result, whatever the tournament's status now is.
+      // The Tournament lock comes first. The replay check then runs under it, before the status and completion
+      // checks: a concurrent identical replay that waited on the lock must see the stored result, even when the
+      // first application has already completed the tournament.
+      const locked = await lockTournament(tx, tournamentId);
       const replay = await tx.tournamentMatchResultRevision.findFirst({
         where: { matchId, officialReportRef: reportRef },
       });
       if (replay) return serializeMatch(await findMatch(tx, tournamentId, matchId));
 
-      requireStatus(
-        await lockTournament(tx, tournamentId),
-        "IN_PROGRESS",
-        "TOURNAMENT_NOT_IN_PROGRESS",
-      );
+      requireStatus(locked, "IN_PROGRESS", "TOURNAMENT_NOT_IN_PROGRESS");
       const match = await findMatch(tx, tournamentId, matchId);
       if (!match.homeEntryId || !match.awayEntryId) {
         throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");

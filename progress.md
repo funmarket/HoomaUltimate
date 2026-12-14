@@ -793,3 +793,9 @@ T02 functional corrections: a full-bracket link before the draw exists shows the
 - Held capability (policy, not engineering): confirming a level knockout result stays refused until the owner decides how a shootout outcome enters the official report. No shootout rule was invented.
 - Verification for this slice: Referee Board integration 12 of 12, Tournament service 7 of 7, HTTP confirmation journey 1 of 1, official facts 3 of 3, API and frontend typecheck, architecture check.
 - Not changed: no frontend consumer of confirmed facts exists yet; the Player Card "not tracked" display belongs to the consumer (MIZAN). No hosted migration was applied.
+
+## Official replay concurrency (PR #761, MERIDIAN)
+
+- Defect (reproduced first, then fixed): identical official-result replays racing for the Tournament lock could fail. The replay check ran before the lock; the first application completed the tournament, and a waiting identical replay then failed the status guard with "This tournament is not in progress". Fix: the Tournament lock is taken first, the replay check runs under it, and only then the status and completion checks run. Revisions, facts and bracket advancement are unchanged, and no lock, schema or infrastructure was added.
+- Regression: "Identical official replays racing under the Tournament lock..." (Referee Board integration suite, real PostgreSQL). Three concurrent identical applications all succeed, one revision exists, the tournament is COMPLETED, and a later replay still succeeds.
+- Account-lifecycle restriction, recorded for future reconciliation (not built here): `TournamentConfirmedFact.user` uses `onDelete: Restrict`, so a User with a confirmed fact cannot be deleted. Any account-deletion or anonymisation flow must treat confirmed facts as historical records and reconcile this restriction with its owner before it runs.

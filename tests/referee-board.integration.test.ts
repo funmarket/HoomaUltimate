@@ -1235,3 +1235,53 @@ test("Confirmed fouls: attributed per player, a confirmed zero is recorded, an u
     await f.cleanup();
   }
 });
+
+test("Identical official replays racing under the Tournament lock all succeed, with one revision and no duplicate facts", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const input = {
+      tournamentId: t,
+      matchId: m,
+      result: { homeScore: 1, awayScore: 0 },
+      reportRef: "report-replay-race-0001",
+      recordedByUserId: f.organizer.id,
+      facts: [],
+    };
+    // Three identical applications at once: the first writes, the others must replay the stored result, not fail.
+    const settled = await Promise.allSettled([
+      f.tournaments.applyOfficialResult(input),
+      f.tournaments.applyOfficialResult(input),
+      f.tournaments.applyOfficialResult(input),
+    ]);
+    assert.deepEqual(
+      settled.map((outcome) => outcome.status),
+      ["fulfilled", "fulfilled", "fulfilled"],
+      JSON.stringify(
+        settled.map((outcome) => (outcome.status === "rejected" ? String(outcome.reason) : "ok")),
+      ),
+    );
+    assert.equal(
+      await db.tournamentMatchResultRevision.count({
+        where: { matchId: m, officialReportRef: input.reportRef },
+      }),
+      1,
+    );
+    // This single fixture is the final: the first apply completed the tournament, and a later replay still succeeds.
+    const tournament = await db.tournament.findUnique({
+      where: { id: t },
+      select: { status: true },
+    });
+    assert.equal(tournament?.status, "COMPLETED");
+    await f.tournaments.applyOfficialResult(input);
+    assert.equal(
+      await db.tournamentMatchResultRevision.count({
+        where: { matchId: m, officialReportRef: input.reportRef },
+      }),
+      1,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
