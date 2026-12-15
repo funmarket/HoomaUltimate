@@ -229,6 +229,7 @@ export type RideDriverReportAdminPage = z.infer<typeof rideDriverReportAdminPage
 
 export const rideDriverDisplayReviewItemSchema = z.object({
   userId: idSchema,
+  reviewRevision: z.string().regex(/^[0-9a-f]{64}$/),
   registrationPlate: z.string(),
   registrationCountry: z.string(),
   vehicle: z.object({

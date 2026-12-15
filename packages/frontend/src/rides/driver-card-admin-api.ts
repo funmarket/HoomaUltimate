@@ -24,17 +24,22 @@ export function createRideDriverCardAdminApi(transport: HoomaTransport) {
       if (cursor) query.set("cursor", cursor);
       return request<RideDriverDisplayReviewPage>(transport, `${base}/display-review?${query}`);
     },
-    evidenceUrl: (userId: string, slot: RideDriverRegistrationSlot) =>
-      `${base}/display-review/${encodeURIComponent(userId)}/evidence/${slot}`,
+    evidenceUrl: (userId: string, slot: RideDriverRegistrationSlot, revision: string) =>
+      `${base}/display-review/${encodeURIComponent(userId)}/evidence/${slot}?revision=${encodeURIComponent(revision)}`,
     approveDisplay: (
       userId: string,
       slot: Exclude<RideDriverRegistrationSlot, "PLATE">,
+      reviewRevision: string,
       file: File,
     ) =>
-      request(transport, `${base}/display-review/${encodeURIComponent(userId)}/${slot}/approve`, {
-        method: "POST",
-        headers: { "content-type": file.type || "application/octet-stream" },
-        body: file,
-      }),
+      request(
+        transport,
+        `${base}/display-review/${encodeURIComponent(userId)}/${slot}/approve?revision=${encodeURIComponent(reviewRevision)}`,
+        {
+          method: "POST",
+          headers: { "content-type": file.type || "application/octet-stream" },
+          body: file,
+        },
+      ),
   };
 }

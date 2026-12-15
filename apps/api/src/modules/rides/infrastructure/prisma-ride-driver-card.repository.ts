@@ -14,6 +14,7 @@ import type {
   RideDriverCardStatistics,
   RideDriverDisplayReviewRecord,
 } from "../application/ride-driver-card.repository.js";
+import { driverDisplayReviewRevision } from "../application/ride-driver-profile.repository.js";
 import { isAcceptedParticipationLive } from "../domain/ride-policy.js";
 import { isSelectedResponseLive } from "@hooma/domain/rides";
 
@@ -498,9 +499,12 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
         vehicleColor: true,
         registrationCountry: true,
         registrationPlate: true,
+        registeredVehicleKey: true,
+        displayPolicyAcceptedAt: true,
         registrationPhotos: {
           select: {
             slot: true,
+            mediaId: true,
             display: { select: { mediaId: true } },
           },
         },
@@ -509,6 +513,7 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
     const items: RideDriverDisplayReviewRecord[] = rows.slice(0, limit).map((row) => ({
       userId: row.userId,
       registrationPlate: row.registrationPlate ?? "",
+      reviewRevision: driverDisplayReviewRevision(row, row.registrationPhotos),
       registrationCountry: row.registrationCountry ?? "",
       vehicle: {
         make: row.vehicleMake,

@@ -98,13 +98,14 @@ export function RideDriverSafetyWorkspace() {
   async function approve(
     userId: string,
     slot: Exclude<RideDriverRegistrationSlot, "PLATE">,
+    reviewRevision: string,
     file?: File,
   ) {
     if (!file) return;
     setReviewing(`${userId}:${slot}`);
     setError("");
     try {
-      await api.approveDisplay(userId, slot, file);
+      await api.approveDisplay(userId, slot, reviewRevision, file);
       await load();
       setSelectedEvidence(userId);
     } catch (reason) {
@@ -215,7 +216,7 @@ export function RideDriverSafetyWorkspace() {
                 {EVIDENCE_SLOTS.map((slot) => (
                   <figure key={slot}>
                     <img
-                      src={api.evidenceUrl(driver.userId, slot)}
+                      src={api.evidenceUrl(driver.userId, slot, driver.reviewRevision)}
                       alt={`Private ${slot.toLowerCase()} registration evidence`}
                       loading="lazy"
                     />
@@ -231,7 +232,12 @@ export function RideDriverSafetyWorkspace() {
                               type="file"
                               accept="image/jpeg,image/png,image/webp"
                               onChange={(event) =>
-                                void approve(driver.userId, slot, event.currentTarget.files?.[0])
+                                void approve(
+                                  driver.userId,
+                                  slot,
+                                  driver.reviewRevision,
+                                  event.currentTarget.files?.[0],
+                                )
                               }
                             />
                           </label>

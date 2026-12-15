@@ -46,6 +46,7 @@ export interface RideDriverAdminReportRecord {
 export interface RideDriverDisplayReviewRecord {
   readonly userId: string;
   readonly registrationPlate: string;
+  readonly reviewRevision: string;
   readonly registrationCountry: string;
   readonly vehicle: {
     readonly make: string;

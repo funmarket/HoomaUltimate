@@ -148,11 +148,14 @@ export class RideDriverProfileService {
     adminUserId: string,
     userId: string,
     slot: RideDriverRegistrationSlot,
+    reviewRevision: string,
   ): Promise<StoredObject> {
     await this.requireAdmin(adminUserId);
-    const photo = (await this.repository.getRegistration(userId))?.photos.find(
-      (value) => value.slot === slot,
-    );
+    const record = await this.repository.getRegistration(userId);
+    const photo =
+      record?.displayReviewRevision === reviewRevision
+        ? record.photos.find((value) => value.slot === slot)
+        : undefined;
     if (!photo) {
       throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Registration photo not found");
     }
@@ -163,6 +166,7 @@ export class RideDriverProfileService {
     adminUserId: string,
     userId: string,
     slot: RideDriverDisplaySlot,
+    reviewRevision: string,
     input: { readonly contentType: string; readonly body: Uint8Array },
   ) {
     await this.requireAdmin(adminUserId);
@@ -180,6 +184,12 @@ export class RideDriverProfileService {
       throw new RideError(
         "RIDE_DRIVER_REGISTRATION_INCOMPLETE",
         "A complete, consented Driver Card is required for display approval",
+      );
+    }
+    if (record.displayReviewRevision !== reviewRevision) {
+      throw new RideError(
+        "RIDE_DRIVER_DISPLAY_REVIEW_STALE",
+        "Registration evidence changed. Refresh the review before approving a display photo.",
       );
     }
     const contentType = input.contentType.trim().toLowerCase().split(";")[0] ?? "";
@@ -254,6 +264,7 @@ export class RideDriverProfileService {
         slot,
         assetKind: "DISPLAY",
         approvedByUserId: adminUserId,
+        displayReviewRevision: reviewRevision,
         variants,
       });
       if (!adopted)
@@ -460,19 +471,29 @@ export class RideDriverProfileService {
   }
 
   async publicPhoto(username: string): Promise<StoredObject> {
+    const { userId, mediaId } = await this.publicDisplayPhotoAccess(username);
+    const stored = await this.approvedDisplayPhoto(userId, "FRONT", "card", mediaId);
+    const current = await this.publicDisplayPhotoAccess(username);
+    if (current.userId !== userId || current.mediaId !== mediaId)
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
+    return stored;
+  }
+
+  private async publicDisplayPhotoAccess(username: string) {
     const access = await this.access.forPublicUsername(username);
     if (!access?.showVehicle)
       throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
     const registration = await this.repository.getRegistration(access.userId);
+    const photo = registration?.photos.find((item) => item.slot === "FRONT")?.display;
     if (
       !registration ||
       !isCompleteRegistration(registration) ||
       registration.displayPolicyVersion !== RIDE_DRIVER_DISPLAY_POLICY_VERSION ||
       !registration.displayPolicyAcceptedAt ||
-      !registration.photos.some((photo) => photo.slot === "FRONT" && photo.display)
+      !photo
     )
       throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
-    return this.approvedDisplayPhoto(access.userId, "FRONT", "card");
+    return { userId: access.userId, mediaId: photo.mediaId };
   }
 
   async publicProfile(username: string) {

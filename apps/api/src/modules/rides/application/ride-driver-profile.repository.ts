@@ -1,7 +1,23 @@
+import { createHash } from "node:crypto";
 import type {
   RideDriverRegistrationDraft,
   RideDriverRegistrationSlot,
 } from "@hooma/contracts/rides";
+
+export function driverDisplayReviewRevision(
+  registration: { registeredVehicleKey: string; displayPolicyAcceptedAt: Date | null },
+  photos: readonly { mediaId: string }[],
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        registration.registeredVehicleKey,
+        registration.displayPolicyAcceptedAt,
+        photos.map(({ mediaId }) => mediaId).sort(),
+      ]),
+    )
+    .digest("hex");
+}
 
 export interface RideDriverProfilePhoto {
   readonly mediaId: string;
@@ -23,6 +39,7 @@ export interface RideDriverProfileRecord {
 
 export interface RideDriverRegistrationRecord {
   readonly profile: RideDriverProfileRecord;
+  readonly displayReviewRevision: string;
   readonly registrationCountry: string | null;
   readonly registrationPlate: string | null;
   readonly safetyAgreementVersion: string | null;
@@ -77,6 +94,7 @@ export interface RideDriverProfileRepository {
     readonly slot?: RideDriverRegistrationSlot;
     readonly assetKind?: "PROFILE" | "REGISTRATION" | "DISPLAY";
     readonly approvedByUserId?: string;
+    readonly displayReviewRevision?: string;
     readonly variants?: readonly ("master" | "card" | "thumb")[];
   }): Promise<RideDriverProfileRecord | null>;
   deletePhoto(userId: string): Promise<boolean>;

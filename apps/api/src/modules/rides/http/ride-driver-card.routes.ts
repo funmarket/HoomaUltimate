@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
+import { z } from "zod";
 import {
   rideDriverCardContextSchema,
   rideDriverDisplaySlotSchema,
@@ -10,6 +11,8 @@ import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { RideDriverCardService } from "../application/ride-driver-card.service.js";
 import type { RideDriverProfileService } from "../application/ride-driver-profile.service.js";
+
+const reviewRevisionSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 function context(kind: string, id: string) {
   return rideDriverCardContextSchema.parse(
@@ -114,6 +117,7 @@ export function createRideDriverCardAdminRouter(
         getAuth(req).userId,
         String(req.params.userId),
         slot,
+        reviewRevisionSchema.parse(req.query.revision),
       );
       res
         .type(photo.contentType)
@@ -133,10 +137,13 @@ export function createRideDriverCardAdminRouter(
         .status(201)
         .set("cache-control", "private, no-store")
         .json(
-          await card.approveDisplayPhoto(getAuth(req).userId, String(req.params.userId), slot, {
-            contentType: req.header("content-type") ?? "",
-            body,
-          }),
+          await card.approveDisplayPhoto(
+            getAuth(req).userId,
+            String(req.params.userId),
+            slot,
+            reviewRevisionSchema.parse(req.query.revision),
+            { contentType: req.header("content-type") ?? "", body },
+          ),
         );
     }),
   );

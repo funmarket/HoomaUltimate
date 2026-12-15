@@ -55,7 +55,22 @@ export class RideDriverCardService {
     if (!record || !photo) {
       throw new RideError("RIDE_DRIVER_CARD_PHOTO_NOT_FOUND", "Driver Card photo is unavailable");
     }
-    return this.profile.approvedDisplayPhoto(record.driverUserId, slot, "card", photo.mediaId);
+    const stored = await this.profile.approvedDisplayPhoto(
+      record.driverUserId,
+      slot,
+      "card",
+      photo.mediaId,
+    );
+    const current = await this.repository.authorizedCard(viewerUserId, context);
+    if (
+      current?.driverUserId !== record.driverUserId ||
+      !current.displayPhotos.some(
+        (candidate) => candidate.slot === slot && candidate.mediaId === photo.mediaId,
+      )
+    ) {
+      throw new RideError("RIDE_DRIVER_CARD_PHOTO_NOT_FOUND", "Driver Card photo is unavailable");
+    }
+    return stored;
   }
 
   async report(viewerUserId: string, context: RideDriverCardContext, input: RideDriverReportInput) {
@@ -122,9 +137,16 @@ export class RideDriverCardService {
     adminUserId: string,
     userId: string,
     slot: RideDriverDisplaySlot,
+    reviewRevision: string,
     input: { contentType: string; body: Uint8Array },
   ) {
     await this.admins.requirePlatformAdmin(adminUserId);
-    return this.profile.uploadApprovedDisplayPhoto(adminUserId, userId, slot, input);
+    return this.profile.uploadApprovedDisplayPhoto(
+      adminUserId,
+      userId,
+      slot,
+      reviewRevision,
+      input,
+    );
   }
 }

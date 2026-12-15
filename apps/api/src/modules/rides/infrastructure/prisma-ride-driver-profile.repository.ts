@@ -10,10 +10,11 @@ import {
 } from "@hooma/contracts/rides";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
-import type {
-  RideDriverProfileRecord,
-  RideDriverProfileRepository,
-  RideDriverRegistrationRecord,
+import {
+  driverDisplayReviewRevision,
+  type RideDriverProfileRecord,
+  type RideDriverProfileRepository,
+  type RideDriverRegistrationRecord,
 } from "../application/ride-driver-profile.repository.js";
 
 import { RideError } from "../domain/ride-error.js";
@@ -36,6 +37,7 @@ type Row = Prisma.RideDriverProfileGetPayload<{ select: typeof select }>;
 
 const registrationSelect = {
   ...select,
+  registeredVehicleKey: true,
   registrationCountry: true,
   registrationPlate: true,
   safetyAgreementVersion: true,
@@ -66,6 +68,7 @@ function serializeRegistration(
 ): RideDriverRegistrationRecord {
   return {
     profile: serialize(row),
+    displayReviewRevision: driverDisplayReviewRevision(row, row.registrationPhotos),
     registrationCountry: row.registrationCountry,
     registrationPlate: row.registrationPlate,
     safetyAgreementVersion: row.safetyAgreementVersion,
@@ -275,6 +278,7 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
     readonly slot?: RideDriverRegistrationSlot;
     readonly assetKind?: "PROFILE" | "REGISTRATION" | "DISPLAY";
     readonly approvedByUserId?: string;
+    readonly displayReviewRevision?: string;
     readonly variants?: readonly ("master" | "card" | "thumb")[];
   }): Promise<RideDriverProfileRecord | null> {
     return this.db.$transaction(async (tx) => {
@@ -322,12 +326,12 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
       if (consumed.count !== 1) throw new Error("Ride driver profile photo intent was claimed");
 
       if (assetKind === "DISPLAY") {
-        if (!input.slot || !input.approvedByUserId) {
+        if (!input.slot || !input.approvedByUserId || !input.displayReviewRevision) {
           throw new Error("Ride Driver Card display approval is incomplete");
         }
         const current = await tx.rideDriverProfile.findUniqueOrThrow({
           where: { userId: input.userId },
-          select: { displayPolicyVersion: true, displayPolicyAcceptedAt: true },
+          select: registrationSelect,
         });
         if (
           current.displayPolicyVersion !== RIDE_DRIVER_DISPLAY_POLICY_VERSION ||
@@ -336,6 +340,15 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
           throw new RideError(
             "RIDE_DRIVER_REGISTRATION_INCOMPLETE",
             "The driver has not accepted the passenger display policy",
+          );
+        }
+        if (
+          input.displayReviewRevision !==
+          driverDisplayReviewRevision(current, current.registrationPhotos)
+        ) {
+          throw new RideError(
+            "RIDE_DRIVER_DISPLAY_REVIEW_STALE",
+            "Registration evidence changed. Refresh the review before approving a display photo.",
           );
         }
         const slotKey = {
@@ -394,14 +407,28 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
         };
         const replaced = await tx.rideDriverRegistrationPhoto.findUnique({
           where: { userId_slot: slotKey },
+          include: { display: true },
         });
         await tx.rideDriverRegistrationPhoto.upsert({
           where: { userId_slot: slotKey },
           create: { ...slotKey, ...photo },
           update: photo,
         });
-        if (replaced)
+        if (replaced) {
           await schedulePhotoCleanup(tx, input.userId, replaced.mediaId, replaced.objectKey);
+          if (replaced.display) {
+            await tx.rideDriverDisplayPhoto.delete({
+              where: { mediaId: replaced.display.mediaId },
+            });
+            await schedulePhotoCleanup(
+              tx,
+              input.userId,
+              replaced.display.mediaId,
+              replaced.display.objectKey,
+              ["master", "card", "thumb"],
+            );
+          }
+        }
         return serialize(
           await tx.rideDriverProfile.findUniqueOrThrow({ where: { userId: input.userId }, select }),
         );
