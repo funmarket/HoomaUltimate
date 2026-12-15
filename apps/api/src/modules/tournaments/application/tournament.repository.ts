@@ -24,9 +24,57 @@ export interface TournamentEntryRecord {
   readonly createdAt: string;
 }
 
+/** An accepted entry of one Team, with the played and won counts of that entry's official results. */
+export interface TeamEntryHistoryRecord {
+  readonly tournament: TournamentRecord;
+  readonly entryId: string;
+  readonly played: number;
+  readonly wins: number;
+  readonly createdAt: string;
+}
+
 export interface TournamentDetailRecord extends TournamentRecord {
   readonly entries: readonly TournamentEntryRecord[];
   readonly matches: readonly TournamentMatch[];
+}
+
+/** A projected fact as a person sees it: the fixture it belongs to and the facts themselves. */
+export interface ConfirmedFactView {
+  readonly tournamentId: string;
+  readonly tournamentMatchId: string;
+  readonly round: number;
+  readonly role: "PLAYER" | "REFEREE";
+  readonly teamEntryId: string | null;
+  readonly appearance: boolean;
+  readonly goals: number;
+  readonly yellowCards: number;
+  readonly redCards: number;
+  /** Fouls attributed to this person in the confirmed log. A confirmed zero is 0; an untracked fixture has no row. */
+  readonly fouls: number;
+  readonly confirmedAt: Date;
+}
+
+/** One confirmed fact about a person in a fixture, as written to the T08 projection. */
+export interface ConfirmedFactRecord {
+  readonly userId: string;
+  readonly role: "PLAYER" | "REFEREE";
+  readonly teamEntryId: string | null;
+  readonly appearance: boolean;
+  readonly goals: number;
+  readonly yellowCards: number;
+  readonly redCards: number;
+  readonly fouls: number;
+}
+
+/** A result confirmed from an official report, applied by Tournament in one transaction. */
+export interface OfficialResultRecord {
+  readonly tournamentId: string;
+  readonly matchId: string;
+  readonly result: TournamentMatchResult;
+  /** Opaque reference to the confirmed report; a replay with the same reference applies nothing new. */
+  readonly reportRef: string;
+  readonly recordedByUserId: string;
+  readonly facts: ReadonlyArray<ConfirmedFactRecord>;
 }
 
 /**
@@ -41,6 +89,8 @@ export interface TournamentRepository {
   find(tournamentId: string): Promise<TournamentRecord | null>;
   getDetail(tournamentId: string): Promise<TournamentDetailRecord | null>;
   findEntry(tournamentId: string, entryId: string): Promise<TournamentEntryRecord | null>;
+  /** A Team's accepted entries, most recent first and bounded; official counts only. */
+  listTeamEntries(teamId: string): Promise<TeamEntryHistoryRecord[]>;
   register(tournamentId: string, teamId: string, userId: string): Promise<TournamentEntryRecord>;
   decide(
     tournamentId: string,
@@ -70,6 +120,20 @@ export interface TournamentRepository {
     input: TournamentResultCorrection,
     recordedByUserId: string,
   ): Promise<TournamentMatch>;
+  recordOfficialResult(record: OfficialResultRecord): Promise<TournamentMatch>;
+  /** The confirmed facts about one canonical person, newest fixture first. Self-only is enforced by the caller. */
+  confirmedFactsForUser(userId: string): Promise<ConfirmedFactView[]>;
+  /** The confirmed facts of one fixture, in one query. Authority is checked by the caller. */
+  confirmedFactsForMatch(tournamentMatchId: string): Promise<ConfirmedFactRecord[]>;
   resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]>;
   cancel(tournamentId: string): Promise<void>;
+  /** Writes a side's frozen lineup once, before the match completes. Rows are never edited afterwards. */
+  freezeLineup(
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+    players: readonly { userId: string; role: "STARTER" | "BENCH" }[],
+    frozenByUserId: string,
+    verifySide: () => Promise<void>,
+  ): Promise<void>;
 }

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { TournamentService } from "../apps/api/src/modules/tournaments/application/tournament.service.js";
+import { PrismaFixtureOfficiationGuard } from "../apps/api/src/modules/officiating/infrastructure/prisma-fixture-officiation-guard.js";
 import { PrismaTournamentRepository } from "../apps/api/src/modules/tournaments/infrastructure/prisma-tournament.repository.js";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for Tournament tests");
@@ -29,13 +30,16 @@ async function fixture(teamCount: number, maxTeams = 8) {
   );
   const managerOf = new Map(teams.map((team, index) => [team.id, managers[index]?.id as string]));
   const hidden = new Set<string>();
-  const service = new TournamentService(new PrismaTournamentRepository(db), {
-    canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
-    publicIdentities: async (teamIds) =>
-      teams
-        .filter((team) => teamIds.includes(team.id) && !hidden.has(team.id))
-        .map((team) => ({ id: team.id, name: team.name, badgeUrl: null })),
-  });
+  const service = new TournamentService(
+    new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+    {
+      canManageTeamEvents: async (teamId, userId) => managerOf.get(teamId) === userId,
+      publicIdentities: async (teamIds) =>
+        teams
+          .filter((team) => teamIds.includes(team.id) && !hidden.has(team.id))
+          .map((team) => ({ id: team.id, name: team.name, badgeUrl: null })),
+    },
+  );
   const tournament = await service.create(organizer.id, {
     name: `Cup ${suffix}`,
     format: "FIVE_V_FIVE",
@@ -485,6 +489,214 @@ test("A draw is previewed read-only; start refuses a field that changed after th
     });
     const after = await f.service.detail(f.organizer.id, f.tournament.id);
     assert.equal(after.matches.length, 3, "a retried start does not duplicate the draw");
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("The coaching board is open only to a coach of an accepted entry and shows only official facts", async () => {
+  const f = await fixture(5, 8);
+  try {
+    const [t1, t2, t3, t4, t5] = f.teams as [
+      (typeof f.teams)[number],
+      (typeof f.teams)[number],
+      (typeof f.teams)[number],
+      (typeof f.teams)[number],
+      (typeof f.teams)[number],
+    ];
+    const e = [] as string[];
+    for (const [index, team] of [t1, t2, t3, t4, t5].entries()) {
+      e.push((await f.service.register(f.managers[index]!.id, f.tournament.id, team.id)).id);
+    }
+    for (const id of e.slice(0, 4))
+      await f.service.decide(f.organizer.id, f.tournament.id, id, "ACCEPTED");
+    // The fifth entry stays pending: it has no board, and a non-coach must not learn that it exists as a board.
+    await assert.rejects(f.service.coachingBoard(f.managers[4]!.id, f.tournament.id, e[4]!), {
+      code: "TOURNAMENT_ENTRY_NOT_FOUND",
+    });
+    await assert.rejects(f.service.coachingBoard(f.outsider.id, f.tournament.id, e[0]!), {
+      code: "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+    });
+    await f.service.decide(f.organizer.id, f.tournament.id, e[4]!, "REJECTED");
+    await f.service.start(f.organizer.id, f.tournament.id, {});
+
+    const detail = await f.service.detail(f.managers[0]!.id, f.tournament.id);
+    const own = detail.entries.find((entry) => entry.id === e[0]);
+    const other = detail.entries.find((entry) => entry.id === e[1]);
+    assert.equal(
+      own?.canCoach,
+      true,
+      "a coach sees the coaching board on their own accepted entry",
+    );
+    assert.equal(other?.canCoach, false, "no coaching board is offered for another team");
+    const organizerView = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(
+      organizerView.entries.find((entry) => entry.id === e[0])?.canCoach,
+      false,
+      "the organizer role alone does not open a coaching board",
+    );
+
+    // The coach's own first-round fixture: record a home win, so the coach's side is either the winner or the loser.
+    const own1 = detail.matches.find(
+      (match) =>
+        match.round === 1 && (match.homeEntryId === own!.id || match.awayEntryId === own!.id),
+    )!;
+    const ownIsHome = own1.homeEntryId === own!.id;
+    await f.service.recordResult(f.organizer.id, f.tournament.id, own1.id, {
+      homeScore: 2,
+      awayScore: 1,
+    });
+    const board = await f.service.coachingBoard(f.managers[0]!.id, f.tournament.id, own!.id);
+    assert.equal(board.entry.id, own!.id);
+    assert.equal(board.tournament.id, f.tournament.id);
+    assert.equal(board.results.length, 1);
+    const [result] = board.results;
+    assert.equal(result!.matchId, own1.id);
+    // Scores are shown from the coach's own side: 2-1 for a home side that won, 1-2 for an away side that lost.
+    assert.deepEqual(
+      [result!.outcome, result!.scoreFor, result!.scoreAgainst],
+      ownIsHome ? ["WON", 2, 1] : ["LOST", 1, 2],
+    );
+    if (ownIsHome) {
+      // A winner's next fixture is the final, whose opponent is not decided yet: shown as null, never invented.
+      assert.equal(board.nextFixture?.round, 2);
+      assert.equal(board.nextFixture?.opponent, null);
+      assert.equal(board.nextFixture?.scoreFor, null);
+    } else {
+      assert.equal(board.nextFixture, null, "an eliminated side has no next fixture");
+    }
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("A Team's competition archive is coach-only and counts only its own official results", async () => {
+  const f = await fixture(2, 4);
+  try {
+    const [t1, t2] = f.teams as [(typeof f.teams)[number], (typeof f.teams)[number]];
+    const e1 = await f.service.register(f.managers[0]!.id, f.tournament.id, t1.id);
+    const e2 = await f.service.register(f.managers[1]!.id, f.tournament.id, t2.id);
+    await f.service.decide(f.organizer.id, f.tournament.id, e1.id, "ACCEPTED");
+    await f.service.decide(f.organizer.id, f.tournament.id, e2.id, "ACCEPTED");
+    await f.service.start(f.organizer.id, f.tournament.id, {});
+    const detail = await f.service.detail(f.organizer.id, f.tournament.id);
+    const final = detail.matches.find((match) => match.round === 1)!;
+    await f.service.recordResult(f.organizer.id, f.tournament.id, final.id, {
+      homeScore: 1,
+      awayScore: 0,
+    });
+
+    await assert.rejects(f.service.teamHistory(f.outsider.id, t1.id), {
+      code: "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+    });
+    const archive = await f.service.teamHistory(f.managers[0]!.id, t1.id);
+    assert.equal(archive.items.length, 1);
+    const [item] = archive.items;
+    assert.equal(item!.tournamentId, f.tournament.id);
+    assert.equal(item!.entryId, e1.id);
+    assert.equal(item!.played, 1);
+    assert.equal(item!.wins, final.homeEntryId === e1.id ? 1 : 0);
+    // The other Team's entry is not part of this Team's archive.
+    assert.equal(
+      archive.items.some((entry) => entry.entryId === e2.id),
+      false,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("Team statistics: organizer and the fixture's coaches read confirmed facts only; others are refused", async () => {
+  const f = await fixture(4, 4);
+  try {
+    const entryIds: string[] = [];
+    for (const [index, team] of f.teams.entries()) {
+      const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+      entryIds.push(entry.id);
+    }
+    await f.service.start(f.organizer.id, f.tournament.id, {});
+    const detail = await f.service.detail(f.organizer.id, f.tournament.id);
+    const match = detail.matches.find((m) => m.homeEntryId && m.awayEntryId)!;
+    const fixtureTeamIds = [match.homeEntryId, match.awayEntryId].map(
+      (entryId) => f.teams[entryIds.indexOf(entryId as string)]!.id,
+    );
+    const homeCoach = f.managers[entryIds.indexOf(match.homeEntryId as string)]!;
+    const awayCoach = f.managers[entryIds.indexOf(match.awayEntryId as string)]!;
+    const outsideIndex = f.teams.findIndex((team) => !fixtureTeamIds.includes(team.id));
+    const outsideCoach = f.managers[outsideIndex]!;
+
+    // Before any confirmed report the fixture is untracked: no REFEREE row, no player rows.
+    const before = await f.service.teamFacts(f.organizer.id, f.tournament.id, match.id);
+    assert.equal(before.tracked, false);
+    assert.deepEqual(before.players, []);
+
+    // Official confirmation: a REFEREE row and rows for the players who featured. A player with no row did not feature.
+    const featured = homeCoach.id;
+    const confirmedZero = awayCoach.id;
+    await f.service.applyOfficialResult({
+      tournamentId: f.tournament.id,
+      matchId: match.id,
+      result: { homeScore: 2, awayScore: 1 },
+      reportRef: "report-team-facts",
+      recordedByUserId: f.organizer.id,
+      facts: [
+        {
+          userId: f.organizer.id,
+          role: "REFEREE",
+          teamEntryId: null,
+          appearance: false,
+          goals: 0,
+          yellowCards: 0,
+          redCards: 0,
+          fouls: 0,
+        },
+        {
+          userId: featured,
+          role: "PLAYER",
+          teamEntryId: match.homeEntryId,
+          appearance: true,
+          goals: 2,
+          yellowCards: 1,
+          redCards: 0,
+          fouls: 3,
+        },
+        {
+          userId: confirmedZero,
+          role: "PLAYER",
+          teamEntryId: match.awayEntryId,
+          appearance: true,
+          goals: 0,
+          yellowCards: 0,
+          redCards: 0,
+          fouls: 0,
+        },
+      ],
+    });
+
+    // The organizer and each fixture coach read the same confirmed projection.
+    for (const reader of [f.organizer, homeCoach, awayCoach]) {
+      const facts = await f.service.teamFacts(reader.id, f.tournament.id, match.id);
+      assert.equal(facts.tracked, true, "a confirmed report makes the fixture tracked");
+      assert.equal(facts.players.length, 2, "only the two confirmed players have rows");
+      const withFouls = facts.players.find((p) => p.userId === featured)!;
+      assert.equal(withFouls.fouls, 3);
+      assert.equal(withFouls.goals, 2);
+      const zero = facts.players.find((p) => p.userId === confirmedZero)!;
+      assert.equal(zero.fouls, 0, "a row with fouls 0 is a confirmed zero");
+      assert.ok(
+        !facts.players.some((p) => p.userId === outsideCoach.id),
+        "a player with no row did not feature and is absent",
+      );
+    }
+
+    // Access is restricted: a coach outside the fixture and a bystander are refused, never sent an empty list.
+    await assert.rejects(f.service.teamFacts(outsideCoach.id, f.tournament.id, match.id), {
+      code: "TOURNAMENT_FORBIDDEN",
+    });
+    await assert.rejects(f.service.teamFacts(f.outsider.id, f.tournament.id, match.id), {
+      code: "TOURNAMENT_FORBIDDEN",
+    });
   } finally {
     await f.cleanup();
   }

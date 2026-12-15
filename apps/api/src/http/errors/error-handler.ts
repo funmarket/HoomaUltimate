@@ -26,6 +26,10 @@ import {
   TournamentError,
   type TournamentErrorCode,
 } from "../../modules/tournaments/domain/tournament-error.js";
+import {
+  OfficiatingError,
+  type OfficiatingErrorCode,
+} from "../../modules/officiating/domain/officiating-error.js";
 import { GearUpError, type GearUpErrorCode } from "../../modules/gear-up/domain/gear-up-error.js";
 import {
   PlaceMediaError,
@@ -37,6 +41,7 @@ import { FundraisingError } from "../../modules/fundraising/domain/fundraising-e
 import { AthletesIdentityMediaError } from "../../modules/athletes/domain/athletes-identity-media-error.js";
 import { CommunityIdentityMediaError } from "../../modules/communities/domain/community-identity-media-error.js";
 import { TeamError } from "../../modules/teams/domain/team-error.js";
+import { ArenaChallengeError } from "../../modules/arena/domain/arena-challenge-error.js";
 import { TeamIdentityMediaError } from "../../modules/teams/domain/team-identity-media-error.js";
 import { AvatarError } from "../../modules/identity/domain/avatar-error.js";
 import { AppError } from "./app-error.js";
@@ -131,6 +136,26 @@ const ATHLETES_STATUS: Record<AthletesErrorCode, number> = {
   ATHLETES_CALENDAR_MEDIA_UNAVAILABLE: 503,
 };
 
+const OFFICIATING_STATUS: Record<OfficiatingErrorCode, number> = {
+  OFFICIATING_FIXTURE_NOT_FOUND: 404,
+  OFFICIATING_OFFICIAL_NOT_FOUND: 404,
+  OFFICIATING_FORBIDDEN: 403,
+  OFFICIATING_NOT_ENABLED: 409,
+  OFFICIATING_NOT_READY: 409,
+  OFFICIATING_REVISION_CONFLICT: 409,
+  OFFICIATING_INVALID_TRANSITION: 409,
+  OFFICIATING_STOPPAGE_CONFLICT: 409,
+  OFFICIATING_EVENT_NOT_ALLOWED: 409,
+  OFFICIATING_PARTICIPANT_INVALID: 422,
+  OFFICIATING_ASSIGNMENT_CONFLICT: 409,
+  OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE: 409,
+  OFFICIATING_OFFICIAL_NOT_ELIGIBLE: 422,
+  OFFICIATING_COMMAND_CONFLICT: 409,
+  OFFICIATING_SUBSTITUTION_INVALID: 422,
+  OFFICIATING_CARD_LINK_INVALID: 422,
+  OFFICIATING_CONFIRMATION_NOT_ENABLED: 409,
+};
+
 const TOURNAMENT_STATUS: Record<TournamentErrorCode, number> = {
   TOURNAMENT_NOT_FOUND: 404,
   TOURNAMENT_ENTRY_NOT_FOUND: 404,
@@ -139,6 +164,10 @@ const TOURNAMENT_STATUS: Record<TournamentErrorCode, number> = {
   TOURNAMENT_FORBIDDEN: 403,
   TOURNAMENT_TEAM_MANAGER_REQUIRED: 403,
   TOURNAMENT_NOT_OPEN: 409,
+  TOURNAMENT_FIXTURE_OFFICIATED: 409,
+  TOURNAMENT_LINEUP_FROZEN: 409,
+  TOURNAMENT_LINEUP_LOCKED: 409,
+  TOURNAMENT_LINEUP_INVALID: 422,
   TOURNAMENT_NOT_IN_PROGRESS: 409,
   TOURNAMENT_NOT_CANCELLABLE: 409,
   TOURNAMENT_FULL: 409,
@@ -186,6 +215,8 @@ const RIDE_STATUS: Record<RideErrorCode, number> = {
   RIDE_VEHICLE_PHOTO_UNAVAILABLE: 503,
   RIDE_DRIVER_PROFILE_NOT_FOUND: 404,
   RIDE_DRIVER_PROFILE_INVALID: 400,
+  RIDE_DRIVER_REGISTRATION_INCOMPLETE: 409,
+  RIDE_DRIVER_REGISTRATION_UPLOAD_BUSY: 429,
   RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND: 404,
   RIDE_DRIVER_PROFILE_PHOTO_TYPE_INVALID: 415,
   RIDE_DRIVER_PROFILE_PHOTO_TOO_LARGE: 413,
@@ -320,6 +351,12 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
       .json({ error: { code: error.code, message: error.message } });
     return;
   }
+  if (error instanceof OfficiatingError) {
+    response
+      .status(OFFICIATING_STATUS[error.code])
+      .json({ error: { code: error.code, message: error.message } });
+    return;
+  }
   if (error instanceof TournamentError) {
     response
       .status(TOURNAMENT_STATUS[error.code])
@@ -415,6 +452,10 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
   }
   if (error instanceof TeamError) {
     response.status(error.statusCode).json({ error: { code: error.code, message: error.message } });
+    return;
+  }
+  if (error instanceof ArenaChallengeError) {
+    response.status(error.status).json({ error: { code: error.code, message: error.message } });
     return;
   }
   if (error instanceof AppError) {

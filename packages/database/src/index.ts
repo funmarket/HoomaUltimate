@@ -58,3 +58,5 @@ export async function disconnectDatabase(): Promise<void> {
 export { utcTimestamp } from "./utc-timestamp.js";
 
 export { teamCapabilityTeamFilters, teamCapabilityUserWhere } from "./team-eligibility.js";
+
+export { officiatedTeamGameIdsAwaitingConfirmation } from "./officiating-team-game-activity.js";

@@ -1,3 +1,5 @@
+// Compatibility styling for consumers of the historical package-root barrel. The Web app uses
+// owner-scoped route entries, which import only the CSS for the product being entered.
 import "./communities/community-media.css";
 import "./communities/community-membership.css";
 import "./communities/hooma-domain-links.css";
@@ -42,6 +44,9 @@ export * from "./communities/HoomaPage";
 export * from "./communities/HoomaEditPage";
 export * from "./teams/TeamsPage";
 export * from "./teams/CreateTeamPage";
+export * from "./officiating/RefereeBoardCard";
+export * from "./officiating/RefereeBoardPanel";
+export { createRefereeBoardApi } from "./officiating/api";
 export * from "./teams/TeamDetailPage";
 export * from "./teams/CoachControlRoomPage";
 export * from "./teams/TeamEditPage";
@@ -70,6 +75,7 @@ export * from "./events/CheckInPage";
 export * from "./tournaments/TournamentsPage";
 export * from "./tournaments/TournamentDetailPage";
 export * from "./tournaments/TournamentFullBracket";
+export * from "./tournaments/TournamentCoachingBoard";
 export * from "./gamers/api";
 export * from "./gamers/GamersPage";
 export * from "./gamers/GamerGamePage";
@@ -97,7 +103,6 @@ export * from "./fundraising/FundraisingPage";
 export * from "./fundraising/FundraiserDetailPage";
 export * from "./rides/api";
 export * from "./rides/RidesPage";
-export * from "./watch/WatchPage";
 export * from "./athletes/AthletesPages";
 export * from "./page-banner/PageBanner";
 export * from "./page-banner/api";
@@ -116,3 +121,9 @@ export { DeviceLocationPermissionControl } from "./maps/device/DeviceLocationPer
 
 export * from "./pitch/owner-profile-api";
 export * from "./interface-language";
+
+export { createArenaEnrollmentApi } from "./arena/arena-enrollment-api";
+export { SportingHudRail } from "./ui/SportingHudRail";
+export { SportingHudPortrait } from "./ui/SportingHudPortrait";
+
+export { CarIcon, EditIcon, TicketIcon, UsersIcon, ChevronRightIcon } from "./ui/HoomaIcons";

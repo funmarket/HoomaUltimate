@@ -126,6 +126,14 @@ import { PrismaAuditReader } from "../modules/audit/infrastructure/prisma-audit-
 import { GamerMatchService } from "../modules/gamers/application/gamer-match.service.js";
 import { GamerService } from "../modules/gamers/application/gamer.service.js";
 import { TournamentService } from "../modules/tournaments/application/tournament.service.js";
+import { RefereeBoardService } from "../modules/officiating/application/referee-board.service.js";
+import { PrismaRefereeBoardStore } from "../modules/officiating/infrastructure/prisma-referee-board.store.js";
+import {
+  tournamentOfficialResultWriter,
+  tournamentRefereeFixturePort,
+  fixtureOfficiationGuard,
+} from "./referee-board-ports.js";
+import { tournamentTeamsPort } from "./tournament-teams.js";
 import { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
 import { PrismaGamerChallengeRepository } from "../modules/gamers/infrastructure/prisma-gamer-challenge.repository.js";
 import { PrismaGamerEligibilityRepository } from "../modules/gamers/infrastructure/prisma-gamer-eligibility.repository.js";
@@ -134,6 +142,9 @@ import { PrismaGamerMatchRepository } from "../modules/gamers/infrastructure/pri
 import { PrismaGamerProfileRepository } from "../modules/gamers/infrastructure/prisma-gamer-profile.repository.js";
 import { ArenaEnrollmentService } from "../modules/arena/application/arena-enrollment.service.js";
 import { PrismaArenaEnrollmentRepository } from "../modules/arena/infrastructure/prisma-arena-enrollment.repository.js";
+import { ArenaChallengeService } from "../modules/arena/application/arena-challenge.service.js";
+import { PrismaArenaChallengeRepository } from "../modules/arena/infrastructure/prisma-arena-challenge.repository.js";
+import { PrismaArenaChallengeIdentityReader } from "../modules/identity/infrastructure/prisma-arena-challenge-identity.reader.js";
 import { PlayService } from "../modules/play/application/play.service.js";
 import { PrismaPlayPlayerListingRepository } from "../modules/play/infrastructure/prisma-play.repository.js";
 import { RequestMediaService } from "../modules/requests/application/request-media.service.js";
@@ -566,6 +577,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const arenaEnrollmentService = new ArenaEnrollmentService(
     new PrismaArenaEnrollmentRepository(database),
   );
+  const arenaChallengeService = new ArenaChallengeService(
+    new PrismaArenaChallengeRepository(database),
+    new PrismaArenaChallengeIdentityReader(database),
+  );
   const gamerMatchService = new GamerMatchService(
     gamerGameRepository,
     gamerChallengeRepository,
@@ -574,8 +589,18 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const tournamentService = new TournamentService(
-    new PrismaTournamentRepository(database),
-    teamService,
+    new PrismaTournamentRepository(database, fixtureOfficiationGuard()),
+    tournamentTeamsPort(teamService, database),
+  );
+  // Official report confirmation is off until the Product Owner enables it for an environment.
+  const refereeBoardService = new RefereeBoardService(
+    new PrismaRefereeBoardStore(database),
+    tournamentRefereeFixturePort(tournamentService),
+    undefined,
+    {
+      enabled: process.env.OFFICIATING_CONFIRMATION_ENABLED === "true",
+      results: tournamentOfficialResultWriter(tournamentService),
+    },
   );
   const playRepository = new PrismaPlayPlayerListingRepository(database);
   const playService = new PlayService(
@@ -818,7 +843,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     gamerService,
     gamerMatchService,
     tournamentService,
+    refereeBoardService,
     arenaEnrollmentService,
+    arenaChallengeService,
     playService,
     requestService,
     requestMediaService,

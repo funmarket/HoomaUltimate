@@ -93,7 +93,14 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
           <section className="gear-up-product-detail__media" aria-label={`${product.title} photos`}>
             <div className="gear-up-product-detail__image">
               {imageUrls[activeImage] ? (
-                <img src={imageUrls[activeImage]} alt={product.title} />
+                <img
+                  src={imageUrls[activeImage]}
+                  alt={product.title}
+                  onError={() => {
+                    setImageUrls((current) => current.filter((_, index) => index !== activeImage));
+                    setActiveImage(0);
+                  }}
+                />
               ) : (
                 <span>HOOMA</span>
               )}

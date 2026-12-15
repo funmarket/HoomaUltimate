@@ -2,7 +2,7 @@ import { TeamGamesPanel } from "./TeamGamesPanel";
 import { TeamRoomWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { useEffect, useMemo, useState } from "react";
-import { TeamBadge, TeamBanner, TeamPeopleIcon, TeamPinIcon } from "@hooma/ui";
+import { TeamBadge, TeamBanner, TeamPeopleIcon, TeamPinIcon } from "@hooma/ui/team";
 import { useHoomaFrontend } from "../context";
 import type { ManagedTeam, TeamControlDetail } from "../api";
 import { TeamLineupPitch } from "./TeamLineupPitch";

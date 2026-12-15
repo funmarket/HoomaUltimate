@@ -281,5 +281,6 @@ function runArchitectureCheck(root) {
   return spawnSync(process.execPath, [architectureCheck], {
     cwd: root,
     encoding: "utf8",
+    env: { ...process.env, ARCHITECTURE_CHECK_SOURCE_ONLY: "1" },
   });
 }

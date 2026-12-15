@@ -4,7 +4,7 @@ import {
   matchInterfaceLanguage,
   resolveInitialInterfaceLanguage,
   type InterfaceLanguageHintSource,
-} from "@hooma/ui";
+} from "@hooma/ui/i18n";
 
 /**
  * The PageBanner language is the interface language. These names stay for existing callers; the

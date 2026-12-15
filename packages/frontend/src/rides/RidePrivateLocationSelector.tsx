@@ -1,5 +1,5 @@
 import { Suspense, useMemo, useState } from "react";
-import { lazyWithReload } from "@hooma/ui";
+import { lazyWithReload } from "@hooma/ui/lazy";
 import type { RidePrivateLocation } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";

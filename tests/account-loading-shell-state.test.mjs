@@ -29,10 +29,7 @@ const accountCss = await readFile(
 );
 
 test("account loading is a distinct shell/header state rather than guest presentation", () => {
-  assert.match(
-    shell,
-    /const \{ me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession \}\s*=\s*useAccount\(\);/,
-  );
+  assert.match(shell, /loadAccountAuthority,\s*\}\s*=\s*useAccount\(\);/);
   assert.match(shell, /<HoomaAccountHeader[\s\S]*loading=\{loading\}/);
 
   assert.match(header, /readonly loading: boolean;/);

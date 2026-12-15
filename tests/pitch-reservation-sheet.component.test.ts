@@ -12,6 +12,12 @@ registerHooks({
         shortCircuit: true,
       };
     }
+    if (specifier === "@hooma/frontend/shell") {
+      return {
+        url: new URL("../packages/frontend/src/shell.ts", import.meta.url).href,
+        shortCircuit: true,
+      };
+    }
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {

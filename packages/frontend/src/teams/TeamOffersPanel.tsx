@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { TeamOfferCard } from "@hooma/ui";
+import { TeamOfferCard } from "@hooma/ui/team";
 import { useHoomaFrontend } from "../context";
 import { createTeamOfferApi, type TeamPlayerOffer } from "./team-offer-api";
 

@@ -28,7 +28,11 @@ test("the existing Gamers route exposes the live Arena experience", async () => 
   assert.match(arena, /<GladiatorEnrollment key=\{me.id\} active=\{gladiators\}/);
   assert.match(arena, /HOOMA Arena<\/span>[\s\S]*Sports Venues<\/span>[\s\S]*HOOMA Stream<\/span>/);
   assert.doesNotMatch(arena, /meOptional|fetch\(/);
-  assert.match(arena, /authenticationHref\("\/gamers\?section=gladiators"\)/);
+  assert.match(arena, /authenticationHref\(`\/gamers\?section=\$\{sectionSlugs\.Gladiators\}`\)/);
+  assert.match(arena, /Challengers: "challengers"/);
+  assert.match(arena, /"Champions Board": "champions-board"/);
+  assert.match(arena, /window\.history\.pushState/);
+  assert.match(arena, /window\.addEventListener\("popstate", syncSection\)/);
   assert.match(arena, /href="\/gamers\?view=gaming"/);
   assert.doesNotMatch(arena, /createGamersApi|gamersApi\./);
   assert.match(enrollment, /<details className="sporting-enrollment-sports">/);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DiscoveryNowItem } from "@hooma/contracts/discovery";
 import type { RideRequestCommunityFeedItem } from "@hooma/contracts/rides";
 import type { RideRequestCommunityInteraction } from "@hooma/contracts/ride-community-interaction";
-import { HoomaNowFeed, useHoomaTranslation, type HoomaNowFeedItem } from "@hooma/ui";
+import { HoomaNowFeed, useHoomaTranslation, type HoomaNowFeedItem } from "@hooma/ui/i18n";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { createRideApi } from "../rides/api";

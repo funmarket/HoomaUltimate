@@ -1,3 +1,6 @@
+import { PlayCatalogPending } from "./PlayCatalogPending";
+import { playFailure, playText } from "./play-copy";
+import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -18,15 +21,12 @@ import { createPitchApi } from "../pitch/api";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
 import { detectDeviceTimezone, deviceTimezone } from "../time/device-timezone";
-import {
-  playEventPrefillFromSearch,
-  resolvePlayRecurrenceZone,
-  resolvePlayScheduleTime,
-} from "./play-event-prefill";
+import { playEventPrefillFromSearch, resolvePlayScheduleTime } from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
 export function CreateEventPage() {
+  const { t, ready } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { api, transport, protectedError } = useHoomaFrontend();
   const navigate = useNavigate();
@@ -67,7 +67,7 @@ export function CreateEventPage() {
         setMe(identity);
         setPitches(pitchRows);
       })
-      .catch((reason) => setError(protectedError(reason, "Authentication required")));
+      .catch((reason) => setError(playFailure(reason, "authRequired", protectedError)));
   }, [api, pitchApi, placesApi, protectedError, watchMode]);
 
   const communities =
@@ -222,7 +222,7 @@ export function CreateEventPage() {
     const data = new FormData(event.currentTarget);
     const device = detectDeviceTimezone();
     if (device.kind === "unavailable") {
-      setError("Could not read your device’s local time. Try reopening HOOMA.");
+      setError(playText("deviceTimeUnavailable"));
       return;
     }
     const startsValue = String(data.get("startsAt") ?? "");
@@ -242,18 +242,11 @@ export function CreateEventPage() {
         )
       : null;
     if (startsAt.kind !== "OK" || (endsAt && endsAt.kind !== "OK")) {
-      setError("Choose a different start or end time. That local time is invalid or occurs twice.");
+      setError(playText("invalidLocalTime"));
       return;
     }
     const repeatWeeks = playPrefill.pitchBookingId ? 0 : Number(data.get("repeatWeeks") || 0);
-    const timezone = playPrefill.pitchBookingId
-      ? playPrefill.timeZone
-      : resolvePlayRecurrenceZone(
-          device.timezone,
-          searchParams.get("timezone"),
-          repeatWeeks,
-          startsValue === playPrefill.startsAt,
-        );
+    const timezone = playPrefill.pitchBookingId ? playPrefill.timeZone : device.timezone;
     const placeId = String(data.get("placeId") || "").trim() || null;
     const venueName = placeId ? null : String(data.get("venueName") || "").trim() || null;
     const address = placeId ? null : String(data.get("address") || "").trim() || null;
@@ -287,9 +280,9 @@ export function CreateEventPage() {
         },
         watch: null,
       });
-      navigate(`/events/${created.id}`, { state: successNavigationState("Game created.") });
+      navigate(`/events/${created.id}`, { state: successNavigationState(playText("gameCreated")) });
     } catch (reason) {
-      setError(protectedError(reason, "Unable to create game"));
+      setError(playFailure(reason, "createGameError", protectedError));
     } finally {
       setPending(false);
     }
@@ -343,27 +336,49 @@ export function CreateEventPage() {
     );
   }
 
+  if (!ready) return <PlayCatalogPending />;
+
+  const scheduleFields = (
+    <div className="form-grid">
+      <label>
+        {t("starts")}
+        <input
+          name="startsAt"
+          type="datetime-local"
+          required
+          defaultValue={playPrefill.startsAt}
+        />
+      </label>
+      <label>
+        {t("ends")}
+        <input name="endsAt" type="datetime-local" defaultValue={playPrefill.endsAt} />
+      </label>
+    </div>
+  );
+
   return (
     <div className="hooma-lane--content">
       <section>
         <p className="eyebrow">PLAY</p>
-        <h2>Create a game</h2>
+        <h2>{t("createGame")}</h2>
         {!communities.length && !playPrefill.pitchBookingId ? (
-          <p className="status">
-            You need Founder or Coach authority in a HOOMA community to create a community game.
-          </p>
+          <p className="status">{t("communityRole")}</p>
         ) : (
           <form className="event-form panel" onSubmit={submitPlay}>
+            {playPrefill.isPlayAgain ? (
+              <>
+                <p className="muted">{t("playAgainChooseTime")}</p>
+                {scheduleFields}
+              </>
+            ) : null}
             <label>
-              HOOMA community
+              {t("hoomaCommunity")}
               <select
                 name="communityId"
                 required={!playPrefill.pitchBookingId}
                 defaultValue={playPrefill.communityId || undefined}
               >
-                {playPrefill.pitchBookingId ? (
-                  <option value="">No community — just my reservation</option>
-                ) : null}
+                {playPrefill.pitchBookingId ? <option value="">{t("bookingOnly")}</option> : null}
                 {communities.map((community) => (
                   <option value={community.id} key={community.id}>
                     {community.name}
@@ -372,34 +387,20 @@ export function CreateEventPage() {
               </select>
             </label>
             <label>
-              Game title
+              {t("gameTitle")}
               <input name="title" required defaultValue={playPrefill.title} />
             </label>
             <label>
-              Description
+              {t("description")}
               <textarea name="description" rows={4} defaultValue={playPrefill.description} />
             </label>
-            <div className="form-grid">
-              <label>
-                Starts
-                <input
-                  name="startsAt"
-                  type="datetime-local"
-                  required
-                  defaultValue={playPrefill.startsAt}
-                />
-              </label>
-              <label>
-                Ends
-                <input name="endsAt" type="datetime-local" defaultValue={playPrefill.endsAt} />
-              </label>
-            </div>
+            {!playPrefill.isPlayAgain ? scheduleFields : null}
             {playPrefill.pitchBookingId && playPrefill.startsAt ? (
-              <p className="muted">Your booked field time is already filled in.</p>
+              <p className="muted">{t("bookedTimePrefilled")}</p>
             ) : null}
             <div className="form-grid">
               <label>
-                Capacity
+                {t("capacity")}
                 <input
                   name="capacity"
                   type="number"
@@ -409,7 +410,7 @@ export function CreateEventPage() {
                 />
               </label>
               <label>
-                Format
+                {t("format")}
                 <select name="format" defaultValue={playPrefill.format || "FIVE_V_FIVE"}>
                   {FOOTBALL_FORMATS.map((option) => (
                     <option key={option} value={option}>
@@ -421,23 +422,23 @@ export function CreateEventPage() {
             </div>
             <div className="form-grid">
               <label>
-                Pitch type
+                {t("pitchType")}
                 <select name="pitchType" defaultValue={playPrefill.pitchType || "FIVE_A_SIDE"}>
-                  <option value="FIVE_A_SIDE">5-a-side</option>
-                  <option value="SEVEN_A_SIDE">7-a-side</option>
-                  <option value="ELEVEN_A_SIDE">11-a-side</option>
+                  <option value="FIVE_A_SIDE">{t("fiveAside")}</option>
+                  <option value="SEVEN_A_SIDE">{t("sevenAside")}</option>
+                  <option value="ELEVEN_A_SIDE">{t("elevenAside")}</option>
                   <option value="FUTSAL">Futsal</option>
-                  <option value="STREET">Street</option>
-                  <option value="OTHER">Other</option>
+                  <option value="STREET">{t("street")}</option>
+                  <option value="OTHER">{t("other")}</option>
                 </select>
               </label>
               <label>
-                Skill level
+                {t("skill")}
                 <select name="skillLevel" defaultValue={playPrefill.skillLevel || "MIXED"}>
-                  <option value="MIXED">Mixed</option>
-                  <option value="BEGINNER">Beginner</option>
-                  <option value="INTERMEDIATE">Intermediate</option>
-                  <option value="ADVANCED">Advanced</option>
+                  <option value="MIXED">{t("mixed")}</option>
+                  <option value="BEGINNER">{t("beginner")}</option>
+                  <option value="INTERMEDIATE">{t("intermediate")}</option>
+                  <option value="ADVANCED">{t("advanced")}</option>
                 </select>
               </label>
             </div>
@@ -447,30 +448,25 @@ export function CreateEventPage() {
             <PlayReconfirmationField />
             {playPrefill.pitchBookingId ? null : (
               <label>
-                Repeat
+                {t("repeat")}
                 <select name="repeatWeeks" defaultValue="0">
-                  <option value="0">Just this game</option>
-                  <option value="3">Every week, 4 games in total</option>
-                  <option value="7">Every week, 8 games in total</option>
-                  <option value="11">Every week, 12 games in total</option>
+                  <option value="0">{t("once")}</option>
+                  <option value="3">{t("repeatGames", { count: 4 })}</option>
+                  <option value="7">{t("repeatGames", { count: 8 })}</option>
+                  <option value="11">{t("repeatGames", { count: 12 })}</option>
                 </select>
-                <small className="muted">
-                  Each week is its own game at the same local time, with its own players and spots.
-                </small>
+                <small className="muted">{t("repeatHelp")}</small>
               </label>
             )}
-            <GameLocationPicker pitches={pitches} initialPlaceId={playPrefill.placeId} />
-            <p className="muted">
-              Paid game entry is intentionally disabled until Cash and Telegram Stars are wired into
-              Payments.
-            </p>
+            <GameLocationPicker play pitches={pitches} initialPlaceId={playPrefill.placeId} />
+            <p className="muted">{t("freeEntry")}</p>
             <button
               className="event-form__primary-action"
               type="submit"
               disabled={pending}
               aria-busy={pending}
             >
-              {pending ? "Publishing…" : "Publish game"}
+              {pending ? t("publishing") : t("publishGame")}
             </button>
             {error ? <p className="error">{error}</p> : null}
           </form>

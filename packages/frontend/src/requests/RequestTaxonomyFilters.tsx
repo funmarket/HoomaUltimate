@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
 import { FilterIcon, SearchIcon } from "../help/HelpIcons";
 import type { RequestsListQuery } from "./api";
@@ -9,12 +10,16 @@ export function RequestTaxonomyFilters({
   value,
   onChange,
   sportOnly = false,
+  collapsible = false,
 }: {
   readonly taxonomy: HelpTaxonomyResponse;
   readonly value: RequestsListQuery;
   readonly onChange: (next: RequestsListQuery) => void;
   readonly sportOnly?: boolean;
+  readonly collapsible?: boolean;
 }) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanelId = useId();
   const root = sportOnly ? "SPORT" : value.requestType;
   const selectedSport =
     root === "SPORT" ? taxonomy.sports.find((entry) => entry.sport === value.sport) : undefined;
@@ -56,6 +61,9 @@ export function RequestTaxonomyFilters({
       : taxonomy.community.subcategories.map((entry) => ({ id: entry.id, label: entry.label }))
     : [];
   const quickValue = root === "SPORT" ? value.sport : value.subcategoryId;
+  const advancedCount = [value.subcategoryId, value.needId, value.city, value.houma].filter(
+    Boolean,
+  ).length;
 
   return (
     <section className="request-discovery" aria-label="Request discovery">
@@ -89,6 +97,17 @@ export function RequestTaxonomyFilters({
             onChange={(event) => patch({ q: event.target.value || undefined })}
           />
         </label>
+        {collapsible ? (
+          <button
+            type="button"
+            className="request-filter-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls={filterPanelId}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <FilterIcon /> Filters{advancedCount ? ` (${advancedCount})` : ""}
+          </button>
+        ) : null}
       </div>
 
       {root ? (
@@ -118,11 +137,18 @@ export function RequestTaxonomyFilters({
         </div>
       ) : null}
 
-      <div className="request-filters panel" aria-label="Request filters">
-        <div className="request-filters__heading">
-          <FilterIcon />
-          <h2>Find a need</h2>
-        </div>
+      <div
+        id={filterPanelId}
+        className={`request-filters${collapsible ? " request-filters--collapsible" : " panel"}`}
+        aria-label="Request filters"
+        hidden={collapsible && !filtersOpen}
+      >
+        {!collapsible ? (
+          <div className="request-filters__heading">
+            <FilterIcon />
+            <h2>Find a need</h2>
+          </div>
+        ) : null}
         <div className="request-filters__fields">
           <div className="request-field">
             <label className="request-field__label" htmlFor="request-filter-subcategory">

@@ -4,7 +4,7 @@ import type {
   PageBannerAdminSlide,
   PageBannerSlideMetadataInput,
   PlatformAdminApi,
-} from "@hooma/frontend";
+} from "@hooma/frontend/admin";
 import {
   PAGE_BANNER_LOCALES,
   type PageBannerLocale,

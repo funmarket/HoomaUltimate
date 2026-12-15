@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { WatchEventDetailsInput, WatchEventKind } from "@hooma/contracts";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
-import { MediaUploadField } from "@hooma/ui";
+import { MediaUploadField } from "@hooma/ui/media";
 import type { PublicEvent } from "./api";
 
 export type WatchEventFormValue = {

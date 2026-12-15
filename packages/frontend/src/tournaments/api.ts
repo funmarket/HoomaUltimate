@@ -9,6 +9,9 @@ import type {
   TournamentMatchResult,
   TournamentMatchSchedule,
   TournamentResultCorrection,
+  TournamentCoachingBoard,
+  TournamentTeamFacts,
+  TournamentTeamHistory,
   TournamentResultRevision,
   TournamentStart,
   TournamentSummary,
@@ -80,6 +83,41 @@ export function createTournamentsApi(transport: HoomaTransport) {
         transport,
         `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/result`,
         json("POST", input),
+      ),
+    /** A Team manager freezes one side's lineup before kickoff; the server checks authority and membership. */
+    freezeLineup: (
+      tournamentId: string,
+      matchId: string,
+      entryId: string,
+      input: { starterUserIds: string[]; benchUserIds: string[] },
+    ) =>
+      request<void>(
+        transport,
+        `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/lineup/${encodeURIComponent(entryId)}`,
+        { method: "PUT", body: JSON.stringify(input) },
+      ),
+    /** The Team's own roster, the canonical source for lineup choices (read from the Team owner). */
+    teamRoster: (teamId: string, signal?: AbortSignal) =>
+      request<{
+        players: { userId: string; user: { presentation: { displayName: string } | null } }[];
+      }>(transport, `/api/v1/teams/${encodeURIComponent(teamId)}`, signal ? { signal } : undefined),
+    teamHistory: (teamId: string, signal?: AbortSignal) =>
+      request<TournamentTeamHistory>(
+        transport,
+        `${base}/teams/${encodeURIComponent(teamId)}/history`,
+        signal ? { signal } : undefined,
+      ),
+    coachingBoard: (tournamentId: string, entryId: string, signal?: AbortSignal) =>
+      request<TournamentCoachingBoard>(
+        transport,
+        `${path(tournamentId)}/entries/${encodeURIComponent(entryId)}/coaching`,
+        signal ? { signal } : undefined,
+      ),
+    teamFacts: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
+      request<TournamentTeamFacts>(
+        transport,
+        `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/team-facts`,
+        signal ? { signal } : undefined,
       ),
     resultHistory: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
       request<{ items: TournamentResultRevision[] }>(

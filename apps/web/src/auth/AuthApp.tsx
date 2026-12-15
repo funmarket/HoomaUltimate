@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { DeviceLocationPermissionControl, useHoomaFrontend } from "@hooma/frontend";
+import { DeviceLocationPermissionControl } from "@hooma/frontend/maps";
+import { useHoomaFrontend } from "@hooma/frontend/shell";
 import { useAccount } from "../account/AccountProvider";
 import {
   completeGamerSignupOnboarding,

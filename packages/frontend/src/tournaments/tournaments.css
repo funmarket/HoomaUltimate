@@ -795,3 +795,82 @@
   display: grid;
   gap: 16px;
 }
+
+.coaching-board {
+  display: grid;
+  gap: 16px;
+}
+.coaching-board__head {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.coaching-board__head h1 {
+  margin: 0;
+  color: var(--teams-text);
+}
+.coaching-board section {
+  display: grid;
+  gap: 10px;
+}
+.coaching-board h2 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--teams-accent);
+}
+
+.tournaments-matchday {
+  display: grid;
+  gap: 14px;
+}
+.tournaments-matchday h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  color: var(--teams-accent);
+}
+.coaching-board__link {
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Team statistics of a completed fixture: a plain table on theme tokens; labels and values centered for 320 px. */
+.tournaments-team-totals {
+  margin-top: 16px;
+}
+.tournaments-team-totals table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.tournaments-team-totals__caption {
+  text-align: left;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.tournaments-team-totals th,
+.tournaments-team-totals td {
+  padding: 10px 4px;
+  border-top: 1px solid var(--teams-outline, currentColor);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tournaments-team-totals__side {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.tournaments-team-totals__label {
+  font-weight: 400;
+  opacity: 0.85;
+  font-size: 0.9rem;
+}
+.tournaments-team-totals__value {
+  font-weight: 700;
+  font-size: 1.1rem;
+}

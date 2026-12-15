@@ -9,6 +9,7 @@ import {
   tournamentMatchScheduleSchema,
   tournamentDrawPreviewSchema,
   tournamentStartSchema,
+  tournamentLineupFreezeSchema,
 } from "@hooma/contracts/tournaments";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -48,6 +49,36 @@ export function createTournamentMemberRouter(service: TournamentService): Router
         .status(201)
         .json(await service.register(getAuth(req).userId, param(req.params.tournamentId), teamId));
     }),
+  );
+  router.get(
+    "/teams/:teamId/history",
+    asyncHandler(async (req, res) =>
+      res.json(await service.teamHistory(getAuth(req).userId, param(req.params.teamId))),
+    ),
+  );
+  router.get(
+    "/:tournamentId/matches/:matchId/team-facts",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.teamFacts(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/:tournamentId/entries/:entryId/coaching",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.coachingBoard(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.entryId),
+        ),
+      ),
+    ),
   );
   router.post(
     "/:tournamentId/entries/:entryId/decision",
@@ -118,6 +149,19 @@ export function createTournamentMemberRouter(service: TournamentService): Router
       ),
     ),
   );
+  router.put(
+    "/:tournamentId/matches/:matchId/lineup/:entryId",
+    asyncHandler(async (req, res) => {
+      await service.freezeLineup(
+        getAuth(req).userId,
+        param(req.params.tournamentId),
+        param(req.params.matchId),
+        param(req.params.entryId),
+        tournamentLineupFreezeSchema.parse(req.body),
+      );
+      res.status(204).end();
+    }),
+  );
   router.post(
     "/:tournamentId/matches/:matchId/result",
     asyncHandler(async (req, res) =>
@@ -154,6 +198,13 @@ export function createTournamentMemberRouter(service: TournamentService): Router
         ),
       }),
     ),
+  );
+  router.get(
+    "/confirmed-facts/me",
+    asyncHandler(async (req, res) => {
+      const userId = getAuth(req).userId;
+      res.json({ items: await service.confirmedFactsForUser(userId, userId) });
+    }),
   );
   return router;
 }

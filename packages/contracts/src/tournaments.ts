@@ -113,6 +113,10 @@ export const tournamentEntrySchema = z.object({
 export const tournamentEntryViewSchema = tournamentEntrySchema.extend({
   /** Whether the viewer may withdraw this entry (their Team's manager, or the organizer). */
   canWithdraw: z.boolean(),
+  /** The viewer manages this Team and may freeze its lineup for a fixture (server-derived; not a client role). */
+  canManageLineup: z.boolean(),
+  /** Whether the viewer may open this accepted entry's coaching board (a Team coach with the capability). */
+  canCoach: z.boolean(),
 });
 
 export const tournamentMatchSchema = z.object({
@@ -202,6 +206,117 @@ export type TournamentEntryView = z.infer<typeof tournamentEntryViewSchema>;
 export type TournamentMatch = z.infer<typeof tournamentMatchSchema>;
 export type TournamentSummary = z.infer<typeof tournamentSummarySchema>;
 export type TournamentDetail = z.infer<typeof tournamentDetailSchema>;
+
+/** One fixture from a coach's point of view: the entry's side against its opponent, never another side's private facts. */
+export const tournamentCoachingFixtureSchema = z.object({
+  matchId: z.string().min(1),
+  round: z.number().int().min(1),
+  position: z.number().int().min(1),
+  scheduledAt: z.string().datetime().nullable(),
+  venueLabel: z.string().nullable(),
+  /** Null while the opponent is still to be decided by an earlier fixture. */
+  opponent: tournamentTeamSchema.nullable(),
+  /** The entry's own score and the opponent's, from its side; null for a fixture not yet played. */
+  scoreFor: z.number().int().nullable(),
+  scoreAgainst: z.number().int().nullable(),
+  penaltiesFor: z.number().int().nullable(),
+  penaltiesAgainst: z.number().int().nullable(),
+  outcome: z.enum(["WON", "LOST"]).nullable(),
+});
+
+/** The coaching board of one accepted entry: real official facts of this competition, nothing invented. */
+export const tournamentCoachingBoardSchema = z.object({
+  tournament: tournamentSummarySchema,
+  /** The bracket depth, so round names (Final, Semifinals, ...) match the tournament page. */
+  totalRounds: z.number().int().min(1),
+  entry: tournamentEntrySchema,
+  /** The earliest fixture not yet played and not a bye; null when none remains. */
+  nextFixture: tournamentCoachingFixtureSchema.nullable(),
+  /** Played fixtures, most recent round first. */
+  results: z.array(tournamentCoachingFixtureSchema),
+});
+export type TournamentCoachingBoard = z.infer<typeof tournamentCoachingBoardSchema>;
+
+/** One accepted competition of a Team, as its coach sees the archive: official counts only. */
+export const tournamentTeamHistoryItemSchema = z.object({
+  tournamentId: z.string().min(1),
+  name: z.string().min(1),
+  format: tournamentSummarySchema.shape.format,
+  status: tournamentStatusSchema,
+  createdAt: z.string().datetime(),
+  entryId: z.string().min(1),
+  /** Played fixtures of this entry, and how many of them it won. Byes are not counted. */
+  played: z.number().int().min(0),
+  wins: z.number().int().min(0),
+});
+export const tournamentTeamHistorySchema = z.object({
+  items: z.array(tournamentTeamHistoryItemSchema),
+});
+export type TournamentTeamHistory = z.infer<typeof tournamentTeamHistorySchema>;
+export type TournamentCoachingFixture = z.infer<typeof tournamentCoachingFixtureSchema>;
+
+/**
+ * A Team's frozen lineup for one fixture: starters and substitutes, drawn only from the Team's active members.
+ * Written once before kickoff; Team roster changes afterwards cannot change it.
+ */
+export const tournamentLineupFreezeSchema = z
+  .object({
+    starterUserIds: z.array(z.string().min(1).max(64)).min(1).max(40),
+    benchUserIds: z.array(z.string().min(1).max(64)).max(40),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const all = [...value.starterUserIds, ...value.benchUserIds];
+    if (new Set(all).size !== all.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A player can appear only once in the lineup",
+      });
+    }
+  });
+
+export type TournamentLineupFreeze = z.infer<typeof tournamentLineupFreezeSchema>;
+
+/** A fact confirmed from an official report, projected to the person it belongs to (T08). */
+export const confirmedFactSchema = z.object({
+  tournamentId: z.string(),
+  tournamentMatchId: z.string(),
+  round: z.number().int().min(1),
+  role: z.enum(["PLAYER", "REFEREE"]),
+  teamEntryId: z.string().nullable(),
+  appearance: z.boolean(),
+  goals: z.number().int().nonnegative(),
+  yellowCards: z.number().int().nonnegative(),
+  redCards: z.number().int().nonnegative(),
+  /** Confirmed fouls for this person in this fixture. A fact row exists only for a confirmed report, so an absent row is untracked, never zero. */
+  fouls: z.number().int().nonnegative(),
+  confirmedAt: z.coerce.date(),
+});
+export type ConfirmedFact = z.infer<typeof confirmedFactSchema>;
+export const confirmedFactListSchema = z.object({ items: z.array(confirmedFactSchema) });
+
+/**
+ * The coach- and organizer-facing team statistics of one fixture. `tracked` is fixture-level: a fixture is tracked only
+ * when its official report is confirmed. A player with no row in a tracked fixture did not feature in the confirmed
+ * lineup; a row with fouls 0 is a confirmed zero.
+ */
+export const teamFactsSchema = z.object({
+  tournamentId: z.string(),
+  tournamentMatchId: z.string(),
+  tracked: z.boolean(),
+  players: z.array(
+    z.object({
+      userId: z.string(),
+      teamEntryId: z.string().nullable(),
+      appearance: z.boolean(),
+      goals: z.number().int().nonnegative(),
+      yellowCards: z.number().int().nonnegative(),
+      redCards: z.number().int().nonnegative(),
+      fouls: z.number().int().nonnegative(),
+    }),
+  ),
+});
+export type TournamentTeamFacts = z.infer<typeof teamFactsSchema>;
 
 /**
  * The single knockout topology, shared by the server (which advances winners) and the client (which draws the

@@ -1,3 +1,6 @@
+import { PlayCatalogPending } from "./PlayCatalogPending";
+import { playFailure, playText } from "./play-copy";
+import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   footballFormatLabel,
@@ -311,6 +314,7 @@ function PitchMarkings() {
 }
 
 export function FormationBuilderPage({ eventId }: { readonly eventId: string }) {
+  const { t, ready } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { protectedError } = useHoomaFrontend();
   const selectRefs = useRef<Record<string, HTMLSelectElement | null>>({});
@@ -339,7 +343,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
         if (!active) return;
         const eventFormat = eventResult.playDetails?.format;
         if (eventResult.type !== "PLAY" || !isFormat(eventFormat)) {
-          throw new Error("Formation builder requires a managed Play event with a valid format");
+          throw new Error(playText("formationAuthority"));
         }
         const initialFormation = defaultFormation(eventFormat);
         setEvent(eventResult);
@@ -349,7 +353,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
         setFormationId(initialFormation.id);
         setSlots(makeSlots(eventFormat, initialFormation.id));
       } catch (reason) {
-        if (active) setError(protectedError(reason, "Unable to load formation builder"));
+        if (active) setError(playFailure(reason, "formationLoadError", protectedError));
       }
     }
     void load();
@@ -419,38 +423,40 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
         })),
       });
       setFormations(await eventApi.formations(eventId));
-      setSuccess("Formation saved.");
+      setSuccess(playText("formationSaved"));
     } catch (reason) {
-      setError(protectedError(reason, "Unable to save formation"));
+      setError(playFailure(reason, "formationSaveError", protectedError));
     } finally {
       setSaving(false);
     }
   }
+
+  if (!ready) return <PlayCatalogPending />;
 
   return (
     <div className="hooma-lane--content">
       <section className="formation-builder">
         <header className="formation-builder__header">
           <div>
-            <p className="eyebrow">Tactical board</p>
-            <h1>Formation builder</h1>
+            <p className="eyebrow">{t("tacticalBoard")}</p>
+            <h1>{t("formationBuilder")}</h1>
             <p>{event?.title || "Pickup match"}</p>
           </div>
-          <a href={`/events/${eventId}`}>Back to match</a>
+          <a href={`/events/${eventId}`}>{t("backToMatch")}</a>
         </header>
 
         <div className="formation-toolbar panel formation-toolbar--builder">
           <label>
-            Formation name
+            {t("formationName")}
             <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} />
           </label>
           <div className="formation-builder__selectors">
             <label>
-              Match size
+              {t("matchSize")}
               <strong>{formatLabel(format)}</strong>
             </label>
             <label>
-              Formation
+              {t("formation")}
               <select value={formationId} onChange={(event) => changeFormation(event.target.value)}>
                 {FORMATION_PRESETS[format].map((preset) => (
                   <option value={preset.id} key={preset.id}>
@@ -466,7 +472,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
               checked={published}
               onChange={(event) => setPublished(event.target.checked)}
             />{" "}
-            Publish to participants
+            {t("publishRoster")}
           </label>
         </div>
 
@@ -477,7 +483,10 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
             return (
               <section key={team} className="formation-team formation-team--game" style={teamStyle}>
                 <div className="formation-team__heading">
-                  <h2>Team {team}</h2>
+                  <h2>
+                    {t("team")}
+                    {team}
+                  </h2>
                   <span>
                     {FORMATION_PRESETS[format].find((preset) => preset.id === formationId)?.label}
                   </span>
@@ -505,7 +514,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
                               className="formation-slot__tap-target"
                               type="button"
                               onClick={() => openSlotPicker(slot.id)}
-                              aria-label={`Change Team ${team} ${slot.position}`}
+                              aria-label={t("editFormationSlot", { team, position: slot.position })}
                             >
                               <span className="formation-slot__marker formation-slot__marker--game">
                                 <PlayerPortrait player={player} fallback={slot.label} />
@@ -519,7 +528,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
                               ref={(node) => {
                                 selectRefs.current[slot.id] = node;
                               }}
-                              aria-label={`Team ${team} ${slot.position}`}
+                              aria-label={t("formationSlot", { team, position: slot.position })}
                               value={slot.userId || ""}
                               onChange={(event) => assign(slot.id, event.target.value)}
                             >
@@ -543,13 +552,10 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
                   </div>
                 </div>
 
-                <section
-                  className="formation-bench"
-                  aria-label={`Unassigned players available below Team ${team}`}
-                >
+                <section className="formation-bench" aria-label={t("benchAvailable", { team })}>
                   <div className="formation-bench__header">
-                    <strong>⚽ Bench</strong>
-                    <span>{benchPlayers.length} available</span>
+                    <strong>{t("bench")}</strong>
+                    <span>{t("availableCount", { count: benchPlayers.length })}</span>
                   </div>
                   <div className="formation-bench__players">
                     {benchPlayers.map((player) => (
@@ -565,12 +571,9 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
                         <span>{playerName(player)}</span>
                       </button>
                     ))}
-                    {!benchPlayers.length ? <p className="muted">No bench players</p> : null}
+                    {!benchPlayers.length ? <p className="muted">{t("noBench")}</p> : null}
                   </div>
-                  <p className="formation-bench__hint">
-                    Tap a player on the pitch to change the assignment. Bench players are
-                    unassigned.
-                  </p>
+                  <p className="formation-bench__hint">{t("formationAssignHelp")}</p>
                 </section>
               </section>
             );
@@ -579,8 +582,8 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
 
         <section className="formation-roster panel">
           <div>
-            <p className="eyebrow">Confirmed roster</p>
-            <h2>Available players</h2>
+            <p className="eyebrow">{t("confirmedRoster")}</p>
+            <h2>{t("availablePlayers")}</h2>
           </div>
           <div className="formation-roster__list">
             {players.map((player) => (
@@ -589,7 +592,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
                 {player.status === "ATTENDED" ? " · checked in" : ""}
               </span>
             ))}
-            {!players.length ? <p className="muted">No confirmed players yet.</p> : null}
+            {!players.length ? <p className="muted">{t("noConfirmed")}</p> : null}
           </div>
         </section>
 
@@ -599,21 +602,23 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
           disabled={saving || !name.trim()}
           onClick={() => void save()}
         >
-          {saving ? "Saving…" : "Save formation"}
+          {saving ? t("saving") : t("saveFormation")}
         </button>
         {success ? <p className="success">{success}</p> : null}
         {error ? <p className="error">{error}</p> : null}
 
         {formations.length ? (
           <section className="formation-history">
-            <p className="eyebrow">Saved formations</p>
+            <p className="eyebrow">{t("savedFormations")}</p>
             {formations.map((formation) => (
               <article className="panel" key={formation.id}>
                 <strong>{formation.name}</strong>
                 <span>
                   {formation.format.replaceAll("_", " ")} ·{" "}
-                  {formation.slots.filter((slot) => slot.userId).length} assigned ·{" "}
-                  {formation.published ? "Published" : "Draft"}
+                  {t("assignedCount", {
+                    count: formation.slots.filter((slot) => slot.userId).length,
+                  })}{" "}
+                  · {formation.published ? t("published") : t("draft")}
                 </span>
               </article>
             ))}

@@ -95,10 +95,6 @@ export function GearUpProductEditor(props: {
         <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={160} />
       </label>
       <label className="hooma-field">
-        <span>Brand</span>
-        <input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={120} />
-      </label>
-      <label className="hooma-field">
         <span>Description *</span>
         <textarea
           value={description}
@@ -137,34 +133,44 @@ export function GearUpProductEditor(props: {
           ))}
         </div>
       </fieldset>
-      <div className="gear-up-manage-editor__price">
+      <details
+        className="gear-up-manage-editor__optional"
+        open={Boolean(props.product?.brand || props.product?.price != null)}
+      >
+        <summary>Optional product details</summary>
         <label className="hooma-field">
-          <span>Price</span>
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="any"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-          />
+          <span>Brand</span>
+          <input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={120} />
         </label>
-        <label className="hooma-field">
-          <span>Currency</span>
-          <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
-            <option value="">{price.trim() ? "Select" : "—"}</option>
-            {/* A currency stored before this list existed stays selectable and unchanged. */}
-            {currency && !(SUPPORTED_CASH_CURRENCIES as readonly string[]).includes(currency) ? (
-              <option value={currency}>{currency}</option>
-            ) : null}
-            {SUPPORTED_CASH_CURRENCIES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+        <div className="gear-up-manage-editor__price">
+          <label className="hooma-field">
+            <span>Price</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="any"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+            />
+          </label>
+          <label className="hooma-field">
+            <span>Currency</span>
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              <option value="">{price.trim() ? "Select" : "—"}</option>
+              {/* A currency stored before this list existed stays selectable and unchanged. */}
+              {currency && !(SUPPORTED_CASH_CURRENCIES as readonly string[]).includes(currency) ? (
+                <option value={currency}>{currency}</option>
+              ) : null}
+              {SUPPORTED_CASH_CURRENCIES.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </details>
       {error ? (
         <p className="error" role="alert">
           {error}

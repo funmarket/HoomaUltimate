@@ -1,4 +1,7 @@
 import type {
+  TournamentCoachingBoard,
+  TournamentTeamHistory,
+  TournamentCoachingFixture,
   TournamentCreate,
   TournamentDetail,
   TournamentDrawPreview,
@@ -14,11 +17,15 @@ import type {
   TournamentResultRevision,
   TournamentStart,
   TournamentSummary,
+  TournamentLineupFreeze,
+  TournamentTeamFacts,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
 import { acceptedField, drawFingerprint, validateSeedOrder } from "../domain/draw.js";
 import { bracketRounds, buildKnockoutBracket } from "../domain/knockout-bracket.js";
 import type {
+  ConfirmedFactView,
+  OfficialResultRecord,
   TournamentEntryRecord,
   TournamentRecord,
   TournamentRepository,
@@ -27,6 +34,8 @@ import type {
 /** What Tournaments needs to know about a Team; the Teams domain keeps its own authority. */
 export interface TournamentTeams {
   canManageTeamEvents(teamId: string, userId: string): Promise<boolean>;
+  /** The Team's current active player user IDs: the pool a frozen lineup is drawn from. */
+  activeMemberIds(teamId: string): Promise<ReadonlySet<string>>;
   publicIdentities(
     teamIds: readonly string[],
   ): Promise<ReadonlyArray<{ id: string; name: string; badgeUrl: string | null }>>;
@@ -108,13 +117,17 @@ export class TournamentService {
     );
     const entries: TournamentEntryView[] = [];
     for (const entry of visible) {
+      const manager = await canManage(entry.teamId);
       entries.push({
         ...entryView(entry, identities.get(entry.teamId) ?? null),
         // The same authority the withdraw command applies: the organizer or a current Team manager.
+        canManageLineup: await canManage(entry.teamId),
         canWithdraw:
           record.status === "REGISTRATION_OPEN" &&
           (entry.status === "PENDING" || entry.status === "ACCEPTED") &&
-          (isOrganizer || (await canManage(entry.teamId))),
+          (isOrganizer || manager),
+        // Only an accepted entry has a coaching board, and only its Team's coach may open it.
+        canCoach: entry.status === "ACCEPTED" && manager,
       });
     }
     return {
@@ -122,6 +135,110 @@ export class TournamentService {
       isOrganizer,
       entries,
       matches: [...record.matches],
+    };
+  }
+
+  /**
+   * A Team's competition archive, for its coach only: the accepted entries of the Team with official counts. It is
+   * private by default (V6 decision 9) and never shows another Team's entries.
+   */
+  async teamHistory(userId: string, teamId: string): Promise<TournamentTeamHistory> {
+    if (!(await this.teams.canManageTeamEvents(teamId, userId))) {
+      throw new TournamentError(
+        "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+        "Only a coach of this team can open its competition archive",
+      );
+    }
+    const items = await this.repository.listTeamEntries(teamId);
+    return {
+      items: items.map((item) => ({
+        tournamentId: item.tournament.id,
+        name: item.tournament.name,
+        format: item.tournament.format,
+        status: item.tournament.status,
+        createdAt: item.createdAt,
+        entryId: item.entryId,
+        played: item.played,
+        wins: item.wins,
+      })),
+    };
+  }
+
+  /**
+   * The coaching board of one accepted entry. Authority is the Teams capability a coach holds (the same one that
+   * governs the entry itself), never the organizer role or public visibility. Every fact is an official Tournament
+   * fact; nothing is estimated and no other side's private data is returned.
+   */
+  async coachingBoard(
+    userId: string,
+    tournamentId: string,
+    entryId: string,
+  ): Promise<TournamentCoachingBoard> {
+    const record = await this.repository.getDetail(tournamentId);
+    if (!record) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
+    const entry = record.entries.find((candidate) => candidate.id === entryId);
+    if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+    if (!(await this.teams.canManageTeamEvents(entry.teamId, userId))) {
+      throw new TournamentError(
+        "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+        "Only a coach of this team can open its coaching board",
+      );
+    }
+    // A pending, rejected or withdrawn entry has no board; the coach gets the same answer as for a missing entry.
+    if (entry.status !== "ACCEPTED") {
+      throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+    }
+    const teamOf = new Map(record.entries.map((candidate) => [candidate.id, candidate.teamId]));
+    const mine = record.matches.filter(
+      (match) => match.homeEntryId === entry.id || match.awayEntryId === entry.id,
+    );
+    const teamIds = [
+      ...new Set([
+        entry.teamId,
+        ...mine.flatMap((match) =>
+          [match.homeEntryId, match.awayEntryId]
+            .map((id) => (id ? teamOf.get(id) : undefined))
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ]),
+    ];
+    const identities = new Map(
+      (await this.teams.publicIdentities(teamIds)).map((team) => [team.id, team]),
+    );
+    const toFixture = (match: TournamentMatch): TournamentCoachingFixture => {
+      const mineIsHome = match.homeEntryId === entry.id;
+      const opponentEntryId = mineIsHome ? match.awayEntryId : match.homeEntryId;
+      const opponentTeamId = opponentEntryId ? teamOf.get(opponentEntryId) : undefined;
+      const played = match.homeScore !== null && match.awayScore !== null;
+      return {
+        matchId: match.id,
+        round: match.round,
+        position: match.position,
+        scheduledAt: match.scheduledAt,
+        venueLabel: match.venueLabel,
+        opponent: opponentTeamId ? (identities.get(opponentTeamId) ?? null) : null,
+        scoreFor: played ? (mineIsHome ? match.homeScore : match.awayScore) : null,
+        scoreAgainst: played ? (mineIsHome ? match.awayScore : match.homeScore) : null,
+        penaltiesFor: played ? (mineIsHome ? match.homePenalties : match.awayPenalties) : null,
+        penaltiesAgainst: played ? (mineIsHome ? match.awayPenalties : match.homePenalties) : null,
+        outcome: played ? (match.winnerEntryId === entry.id ? "WON" : "LOST") : null,
+      };
+    };
+    // A bye advances without a played score; it is neither an upcoming fixture nor a result.
+    const isBye = (match: TournamentMatch) =>
+      match.winnerEntryId !== null && match.homeScore === null;
+    const played = mine
+      .filter((match) => match.homeScore !== null && match.awayScore !== null)
+      .sort((a, b) => b.round - a.round || b.position - a.position);
+    const upcoming = mine
+      .filter((match) => match.homeScore === null && !isBye(match))
+      .sort((a, b) => a.round - b.round || a.position - b.position)[0];
+    return {
+      tournament: toSummary(record),
+      totalRounds: Math.max(1, ...record.matches.map((match) => match.round)),
+      entry: entryView(entry, identities.get(entry.teamId) ?? null),
+      nextFixture: upcoming ? toFixture(upcoming) : null,
+      results: played.map(toFixture),
     };
   }
 
@@ -267,9 +384,72 @@ export class TournamentService {
     return this.repository.correctResult(tournamentId, matchId, input, userId);
   }
 
+  /**
+   * Internal, not an HTTP entry point: the officiating confirmation saga calls this through a bootstrap port.
+   * Tournament authorizes nothing here; the officiating organizer check happens before the call.
+   * Replaying the same reportRef applies nothing new.
+   */
+  async applyOfficialResult(record: OfficialResultRecord): Promise<TournamentMatch> {
+    return this.repository.recordOfficialResult(record);
+  }
+
+  /** Self-only: a person reads the confirmed facts about their own canonical User ID. */
+  async confirmedFactsForUser(userId: string, requesterId: string): Promise<ConfirmedFactView[]> {
+    if (userId !== requesterId) {
+      throw new TournamentError(
+        "TOURNAMENT_FORBIDDEN",
+        "Confirmed facts are visible to their owner only",
+      );
+    }
+    return this.repository.confirmedFactsForUser(userId);
+  }
+
   async resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]> {
     await this.requireTournament(tournamentId);
     return this.repository.resultHistory(tournamentId, matchId);
+  }
+
+  /** A Team manager freezes their side's lineup for one fixture before kickoff. */
+  async freezeLineup(
+    userId: string,
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+    input: TournamentLineupFreeze,
+  ): Promise<void> {
+    await this.requireTournament(tournamentId);
+    const entry = await this.repository.findEntry(tournamentId, entryId);
+    if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+    // Authority first: a caller who may not manage this Team is refused before any match state is revealed.
+    if (!(await this.teams.canManageTeamEvents(entry.teamId, userId))) {
+      throw new TournamentError(
+        "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+        "Only a manager of this Team can freeze its lineup",
+      );
+    }
+    // Membership is checked by the repository after it takes the tournament lock, in the same transaction as the
+    // insert. Teams owns membership; the Tournament side only reads it through the Teams port.
+    const verifySide = async () => {
+      const members = await this.teams.activeMemberIds(entry.teamId);
+      const everyone = [...input.starterUserIds, ...input.benchUserIds];
+      if (everyone.some((id) => !members.has(id))) {
+        throw new TournamentError(
+          "TOURNAMENT_LINEUP_INVALID",
+          "Every lineup player must be an active member of this Team",
+        );
+      }
+    };
+    await this.repository.freezeLineup(
+      tournamentId,
+      matchId,
+      entryId,
+      [
+        ...input.starterUserIds.map((userId) => ({ userId, role: "STARTER" as const })),
+        ...input.benchUserIds.map((userId) => ({ userId, role: "BENCH" as const })),
+      ],
+      userId,
+      verifySide,
+    );
   }
 
   async cancel(userId: string, tournamentId: string): Promise<void> {
@@ -281,6 +461,56 @@ export class TournamentService {
     const tournament = await this.repository.find(tournamentId);
     if (!tournament) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
     return tournament;
+  }
+
+  /**
+   * The team statistics of one fixture. Authority is the organizer, or a current manager of a Team in the fixture
+   * through Teams' capability; public visibility and any other user are refused, never answered with an empty list.
+   * The fixture is tracked only when its official report has been confirmed (a REFEREE fact exists).
+   */
+  async teamFacts(
+    userId: string,
+    tournamentId: string,
+    matchId: string,
+  ): Promise<TournamentTeamFacts> {
+    const tournament = await this.requireTournament(tournamentId);
+    const record = await this.repository.getDetail(tournamentId);
+    if (!record) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
+    const match = record.matches.find((candidate) => candidate.id === matchId);
+    if (!match) throw new TournamentError("TOURNAMENT_MATCH_NOT_FOUND", "Match not found");
+    let allowed = tournament.organizerUserId === userId;
+    if (!allowed) {
+      for (const entryId of [match.homeEntryId, match.awayEntryId]) {
+        const entry = record.entries.find((candidate) => candidate.id === entryId);
+        if (entry && (await this.teams.canManageTeamEvents(entry.teamId, userId))) {
+          allowed = true;
+          break;
+        }
+      }
+    }
+    if (!allowed) {
+      throw new TournamentError(
+        "TOURNAMENT_FORBIDDEN",
+        "Only the organizer or a coach of a team in this fixture can read its statistics",
+      );
+    }
+    const facts = await this.repository.confirmedFactsForMatch(matchId);
+    return {
+      tournamentId,
+      tournamentMatchId: matchId,
+      tracked: facts.some((fact) => fact.role === "REFEREE"),
+      players: facts
+        .filter((fact) => fact.role === "PLAYER")
+        .map((fact) => ({
+          userId: fact.userId,
+          teamEntryId: fact.teamEntryId,
+          appearance: fact.appearance,
+          goals: fact.goals,
+          yellowCards: fact.yellowCards,
+          redCards: fact.redCards,
+          fouls: fact.fouls,
+        })),
+    };
   }
 
   private async requireOrganizer(userId: string, tournamentId: string): Promise<void> {

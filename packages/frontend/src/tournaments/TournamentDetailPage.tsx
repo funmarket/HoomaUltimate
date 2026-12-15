@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { TeamBadge, TeamPeopleIcon } from "@hooma/ui";
+import { TeamBadge, TeamPeopleIcon } from "@hooma/ui/team";
 import { useHoomaFrontend } from "../context";
 import { zonedInputToInstant } from "../time/zoned-wall-time";
 import { viewerTimeZone } from "./tournament-format";
 import type { TournamentMatch } from "@hooma/contracts/tournaments";
 import { createTournamentsApi } from "./api";
+import { createRefereeBoardApi } from "../officiating/api";
 import { TournamentEntries } from "./TournamentEntries";
 import { TournamentBracket } from "./TournamentBracket";
 import { TournamentFixture } from "./TournamentFixture";
@@ -24,6 +25,7 @@ import {
   type FixtureNavigation,
   type TournamentTab,
 } from "./tournament-navigation";
+import { TournamentMatchday } from "./TournamentMatchday";
 import { useTournamentDetail } from "./use-tournament-detail";
 import "./tournaments.css";
 
@@ -60,6 +62,7 @@ function TournamentDetail({
   const arrival = readReturnState(location.state);
   const fixtureBack = readFixtureReturn(location.state);
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
+  const referee = useMemo(() => createRefereeBoardApi(transport), [transport]);
   const loadManagedTeams = useCallback(() => api.teams.managed(), [api]);
   const {
     detail,
@@ -133,6 +136,17 @@ function TournamentDetail({
   const focused = matchId ? detail.matches.find((match) => match.id === matchId) : undefined;
   const detailHref = `/tournaments/${encodeURIComponent(tournamentId)}`;
   const back = fixtureBack ?? { returnTo: detailHref, returnState: { tab: "bracket" as const } };
+  const backLabel = back.returnTo.endsWith("/bracket")
+    ? "full bracket"
+    : back.returnTo.includes("/entries/")
+      ? "coaching board"
+      : back.returnState.tab === "matchday"
+        ? "matchday"
+        : back.returnState.tab === "fixtures"
+          ? "fixtures"
+          : back.returnState.tab === "teams"
+            ? "teams"
+            : "bracket";
 
   function openFixture(navigation: FixtureNavigation) {
     navigate(navigation.to, {
@@ -149,6 +163,8 @@ function TournamentDetail({
   const fixtureCard = (match: TournamentMatch) => (
     <TournamentFixture
       match={match}
+      referee={referee}
+      lineup={tournaments}
       tournament={detail}
       totalRounds={rounds.length}
       entries={entriesById}
@@ -157,6 +173,7 @@ function TournamentDetail({
       loadHistory={(signal) =>
         tournaments.resultHistory(detail.id, match.id, signal).then((r) => r.items)
       }
+      loadTeamFacts={(signal) => tournaments.teamFacts(detail.id, match.id, signal)}
       onSchedule={(localTime, venue) => {
         // Entered in the scheduling user's device zone; the stored instant is UTC and is the only thing saved.
         const viewer = viewerTimeZone();
@@ -240,12 +257,12 @@ function TournamentDetail({
         {focused ? (
           <>
             <Link className="tournament-back" to={back.returnTo} state={back.returnState}>
-              ‹ Back to {back.returnTo.endsWith("/bracket") ? "full bracket" : "bracket"}
+              ‹ Back to {backLabel}
             </Link>
           </>
         ) : (
           <nav className="teams-tabs" aria-label="Tournament sections">
-            {(["bracket", "fixtures", "teams"] as const).map((key) => (
+            {(["bracket", "matchday", "fixtures", "teams"] as const).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -253,7 +270,13 @@ function TournamentDetail({
                 aria-pressed={activeTab === key}
                 onClick={() => setTab(key)}
               >
-                {key === "bracket" ? "Bracket" : key === "fixtures" ? "Fixtures" : "Teams"}
+                {key === "bracket"
+                  ? "Bracket"
+                  : key === "matchday"
+                    ? "Matchday"
+                    : key === "fixtures"
+                      ? "Fixtures"
+                      : "Teams"}
               </button>
             ))}
           </nav>
@@ -284,6 +307,17 @@ function TournamentDetail({
             onRound={setRound}
             onOpenFull={openFullBracket}
             onOpenFixture={openFixture}
+          />
+        ) : activeTab === "matchday" ? (
+          <TournamentMatchday
+            detail={detail}
+            onOpen={(match) =>
+              openFixture({
+                to: `${detailHref}/matches/${encodeURIComponent(match.id)}`,
+                returnTo: detailHref,
+                returnState: { tab: "matchday", scrollY: window.scrollY },
+              })
+            }
           />
         ) : activeTab === "fixtures" ? (
           rounds.length === 0 ? (
