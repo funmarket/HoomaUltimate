@@ -650,9 +650,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
       const locked = await lockTournament(tx, tournamentId);
       requireStatus(locked, "IN_PROGRESS", "TOURNAMENT_NOT_IN_PROGRESS");
       const match = await findMatch(tx, tournamentId, matchId);
-      if (!(await this.guard.hasTimedOut?.(tx, matchId))) {
-        await assertNotOfficiated(tx, this.guard, tournamentId, matchId);
-      }
+      await assertNotOfficiated(tx, this.guard, tournamentId, matchId);
       if (!match.homeEntryId || !match.awayEntryId) {
         throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
       }

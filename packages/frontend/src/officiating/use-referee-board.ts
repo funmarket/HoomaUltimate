@@ -90,7 +90,10 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     };
   }, [load]);
 
-  const watching = state?.enabled && !state.fixture.completed && !state.timedOutAt;
+  const watching =
+    state?.enabled &&
+    !state.fixture.completed &&
+    Boolean(state.reviewDeadlineAt || !state.timedOutAt);
   useEffect(() => {
     if (!watching) return;
     const controller = new AbortController();

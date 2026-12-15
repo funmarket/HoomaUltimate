@@ -76,11 +76,11 @@ export function TeamGamePage({ gameId }: { readonly gameId: string }) {
 }
 
 type MatchScore = {
-  status: "LIVE" | "INTERRUPTED" | "FINAL";
+  status: "LIVE" | "REVIEW" | "INTERRUPTED" | "FINAL";
   score: { home: number; away: number };
 };
 const needsMatchScoreRefresh = (value: MatchScore | null) =>
-  value === null || value.status === "LIVE";
+  value === null || value.status === "LIVE" || value.status === "REVIEW";
 
 function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
   const { transport } = useHoomaFrontend();
@@ -112,7 +112,9 @@ function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
               ? "Final"
               : sporting.status === "INTERRUPTED"
                 ? "Interrupted"
-                : "Live"}{" "}
+                : sporting.status === "REVIEW"
+                  ? "Full time · Provisional"
+                  : "Live"}{" "}
             · {sporting.score.home} : {sporting.score.away}
           </p>
         ) : null}

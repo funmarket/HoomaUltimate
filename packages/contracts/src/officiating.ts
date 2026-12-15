@@ -90,7 +90,7 @@ export const officiatingReportSchema = z.object({
   history: z.array(officiatingReportActionSchema),
 });
 
-/** Period and whistle commands. Full time never happens automatically; the official sends it. */
+/** Period, final whistle and official report sealing commands. */
 export const officiatingPeriodSchema = z
   .object({
     command: z.enum([
@@ -100,6 +100,7 @@ export const officiatingPeriodSchema = z
       "PAUSE",
       "RESUME",
       "FULL_TIME",
+      "SEAL_REPORT",
     ]),
     expectedRevision: revision,
     shootout: z
@@ -114,10 +115,11 @@ export const officiatingPeriodSchema = z
   .refine(
     (input) =>
       !input.shootout ||
-      (input.command === "FULL_TIME" && input.shootout.home !== input.shootout.away),
+      ((input.command === "FULL_TIME" || input.command === "SEAL_REPORT") &&
+        input.shootout.home !== input.shootout.away),
     {
       path: ["shootout"],
-      message: "Only End match takes a shootout, with distinct scores",
+      message: "Only the final whistle or report seal takes a shootout, with distinct scores",
     },
   );
 
@@ -257,6 +259,7 @@ export const officiatingStateSchema = z.object({
   clockAnchorAt: z.string().datetime().nullable(),
   kickedOffAt: z.string().datetime().nullable(),
   timedOutAt: z.string().datetime().nullable().optional(),
+  reviewDeadlineAt: z.string().datetime().nullable().optional(),
   pausedAt: z.string().datetime().nullable().optional(),
   /** The rule set frozen at kickoff; null before kickoff. Only the supported revision is ever returned. */
   rules: z.object({ revision: z.number().int(), periodSeconds: z.number().int() }).nullable(),
@@ -285,6 +288,8 @@ export const officiatingStateSchema = z.object({
   viewer: z.object({
     role: officiatingViewerRoleSchema,
     canControl: z.boolean(),
+    canCorrectReview: z.boolean().optional(),
+    canSealReport: z.boolean().optional(),
     canManage: z.boolean(),
     /** True only when the server has report confirmation enabled and this viewer organizes the fixture. */
     canReviewReport: z.boolean(),

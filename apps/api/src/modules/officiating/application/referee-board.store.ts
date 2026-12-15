@@ -11,6 +11,7 @@ export interface BoardRow extends ClockState {
   readonly pausedAt: Date | null;
   readonly remainingOperationalMs: number | null;
   readonly timedOutAt: Date | null;
+  readonly reviewDeadlineAt: Date | null;
   readonly id: string;
   readonly enabled: boolean;
 }
@@ -82,7 +83,7 @@ export type ReportAction = "SUBMITTED" | "RETURNED" | "RESUBMITTED" | "CONFIRMIN
 /** One append-only step of the report workflow, with its actor. */
 export interface ReportActionRow {
   readonly action: ReportAction;
-  readonly actorUserId: string;
+  readonly actorUserId: string | null;
   readonly reason: string | null;
   readonly boardRevision: number;
   readonly factsDigest: string;

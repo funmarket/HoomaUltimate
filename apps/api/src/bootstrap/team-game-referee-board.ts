@@ -22,6 +22,7 @@ export function teamGameRefereeBoard(
         return (
           state && {
             started: state.board.kickedOffAt !== null,
+            inReview: state.board.reviewDeadlineAt !== null,
             reportStatus: state.report?.status ?? null,
           }
         );

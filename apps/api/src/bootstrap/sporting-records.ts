@@ -20,10 +20,19 @@ export function createSportingRecords(
   const playerMatchRecords = async (userId: string) => {
     const boardCandidates = await database.officiatingMatch.findMany({
       where: {
-        operationalDeadlineAt: { gt: new Date() },
-        OR: [
-          { match: { lineup: { some: { userId } } } },
-          { teamGame: { participants: { some: { userId } } } },
+        AND: [
+          {
+            OR: [
+              { operationalDeadlineAt: { gt: new Date() } },
+              { reviewDeadlineAt: { not: null } },
+            ],
+          },
+          {
+            OR: [
+              { match: { lineup: { some: { userId } }, completedAt: null } },
+              { teamGame: { participants: { some: { userId } }, status: "CONFIRMED" } },
+            ],
+          },
         ],
       },
       select: { teamGameId: true, tournamentMatchId: true },
@@ -68,7 +77,9 @@ export function createSportingRecords(
       where: {
         OR: teams,
         status: "CONFIRMED",
-        officiatingMatch: { operationalDeadlineAt: { gt: new Date() } },
+        officiatingMatch: {
+          OR: [{ operationalDeadlineAt: { gt: new Date() } }, { reviewDeadlineAt: { not: null } }],
+        },
       },
       select: { id: true, homeTeamId: true },
     });
@@ -155,7 +166,15 @@ export function createSportingRecords(
           })
         : null;
     return {
-      status: result ? "FINAL" : game.status === "ABANDONED" || timedOut ? "INTERRUPTED" : "LIVE",
+      status: result
+        ? "FINAL"
+        : game.status === "ABANDONED"
+          ? "INTERRUPTED"
+          : board.reviewDeadlineAt
+            ? "REVIEW"
+            : timedOut
+              ? "INTERRUPTED"
+              : "LIVE",
       score: result
         ? { home: result.homeScore, away: result.awayScore }
         : goalsFor(effectiveMatchEvents(events)),

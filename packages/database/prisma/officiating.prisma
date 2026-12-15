@@ -50,6 +50,7 @@ model OfficiatingMatch {
   pausedAt                   DateTime?
   remainingOperationalMs     Int?
   timedOutAt                 DateTime?
+  reviewDeadlineAt           DateTime?
   // Rules frozen at kickoff (both null until kickoff). See RulesSnapshot in the officiating domain.
   rulesRevision              Int?
   periodSeconds              Int?
@@ -72,6 +73,7 @@ model OfficiatingMatch {
   report                     OfficiatingReport?
 
   @@index([operationalDeadlineAt])
+  @@index([reviewDeadlineAt])
 }
 
 // The official report: one submitted record per fixture, taken at full time from the Board's own event log. It stores
@@ -126,13 +128,13 @@ model OfficiatingReportAction {
   id            String                      @id @default(cuid())
   reportId      String
   action        OfficiatingReportActionKind
-  actorUserId   String
+  actorUserId   String?
   reason        String?
   boardRevision Int
   factsDigest   String
   createdAt     DateTime                    @default(now())
   report        OfficiatingReport           @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  actor         User                        @relation("OfficiatingReportActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  actor         User?                       @relation("OfficiatingReportActor", fields: [actorUserId], references: [id], onDelete: Restrict)
 
   @@index([reportId, createdAt])
 }

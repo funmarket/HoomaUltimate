@@ -54,6 +54,7 @@ import type { OfficialResultWriter } from "./official-result-writer.js";
 import { effectiveMatchEvents, officialFacts } from "../domain/official-facts.js";
 
 type Clock = () => Date;
+const REVIEW_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 /** Report confirmation is off unless the bootstrap enables it; `results` is Tournament's writer for confirmed results. */
 export interface ReportConfirmation {
@@ -272,22 +273,60 @@ export class RefereeBoardService {
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       const now = this.now();
-      await this.requireActiveOfficial(tx, board, actorUserId);
-      if (input.command === "FULL_TIME" && board.phase === "FULL_TIME" && tx.finalizeResult) {
+      if (input.command === "SEAL_REPORT" && tx.finalizeResult) {
+        const official = await this.requireActiveOfficial(tx, board, actorUserId, now, true);
         const report = await tx.findReport(board.id);
-        if (report?.status === "CONFIRMED") return;
+        if (report?.status === "CONFIRMED") {
+          if (
+            input.shootout &&
+            (input.shootout.home !== report.homePenalties ||
+              input.shootout.away !== report.awayPenalties)
+          ) {
+            throw new OfficiatingError(
+              "OFFICIATING_INVALID_TRANSITION",
+              "The sealed shootout cannot be changed",
+            );
+          }
+          return;
+        }
         this.requireRevision(board, input.expectedRevision);
-        await this.finalizeAtFullTime(
+        if (
+          board.phase !== "FULL_TIME" ||
+          report?.status !== "SUBMITTED" ||
+          (!board.reviewDeadlineAt && !board.timedOutAt)
+        ) {
+          throw new OfficiatingError(
+            "OFFICIATING_INVALID_TRANSITION",
+            "The report is not in review",
+          );
+        }
+        await this.sealReview(
           tx,
           board,
+          report,
           fixture,
           tournamentId,
           tournamentMatchId,
+          official.officialUserId,
           actorUserId,
           now,
           input.shootout,
         );
         return;
+      }
+      await this.requireActiveOfficial(tx, board, actorUserId, now);
+      if (input.command === "SEAL_REPORT") {
+        throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "The report cannot be sealed");
+      }
+      if (input.command === "FULL_TIME" && board.reviewDeadlineAt) {
+        const report = await tx.findReport(board.id);
+        if (
+          report?.boardRevision === input.expectedRevision + 1 &&
+          board.revision === report.boardRevision &&
+          (input.shootout?.home ?? null) === report.homePenalties &&
+          (input.shootout?.away ?? null) === report.awayPenalties
+        )
+          return;
       }
       this.requireRevision(board, input.expectedRevision);
       if (input.command === "PAUSE") {
@@ -364,40 +403,56 @@ export class RefereeBoardService {
         }),
       });
       if (input.command === "FULL_TIME" && tx.finalizeResult) {
-        await this.finalizeAtFullTime(
-          tx,
-          updated,
-          fixture,
-          tournamentId,
-          tournamentMatchId,
-          actorUserId,
-          now,
-          input.shootout,
-        );
+        await this.openReview(tx, updated, fixture.competition, actorUserId, now, input.shootout);
       }
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
 
-  /** The Worker asks the same owner-first transaction to close an overdue board. */
+  /** The Worker advances the same lifecycle under the same owner-first lock. */
   async expire(
     context: Parameters<OfficialResultWriter["apply"]>[0]["context"],
     cutoff: Date,
     competition?: RefereeFixture["competition"],
   ): Promise<boolean> {
-    const teamGameId = context.type === "TEAM_GAME" ? context.gameId : undefined;
     const ownerId = context.type === "TEAM_GAME" ? context.gameId : context.tournamentId;
     const matchId = context.type === "TEAM_GAME" ? context.gameId : context.matchId;
     return this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(ownerId, matchId);
-      const deadline = board.operationalDeadlineAt;
-      if (!deadline || deadline > cutoff || board.timedOutAt || board.phase === "FULL_TIME") {
-        return false;
-      }
+      if (!tx.finalizeResult || !board.kickedOffAt) return false;
       const official = await tx.openAssignment(board.id);
-      if (official?.status !== "ACTIVE" || !tx.finalizeResult || !board.kickedOffAt) return false;
+      if (official?.status !== "ACTIVE") return false;
+      if (board.phase === "FULL_TIME") {
+        if (!board.reviewDeadlineAt || board.reviewDeadlineAt > cutoff) return false;
+        const report = await tx.findReport(board.id);
+        if (report?.status !== "SUBMITTED") return false;
+        if (
+          competition === "KNOCKOUT" &&
+          report.homeScore === report.awayScore &&
+          (report.homePenalties == null || report.awayPenalties == null)
+        )
+          return false;
+        const fixture = {
+          ...(context.type === "TEAM_GAME" && { teamGameId: context.gameId }),
+          ...(competition && { competition }),
+        };
+        await this.sealReview(
+          tx,
+          board,
+          report,
+          fixture,
+          ownerId,
+          matchId,
+          official.officialUserId,
+          null,
+          cutoff,
+        );
+        return true;
+      }
+      const deadline = board.operationalDeadlineAt;
+      if (!deadline || deadline > cutoff || board.timedOutAt) return false;
       const stopped = board.stoppageStartedAt ? endStoppage(board, deadline) : board;
-      const sealed = await tx.saveBoard(board.id, {
+      const atWhistle = await tx.saveBoard(board.id, {
         ...toPatch(stopped),
         phase: "FULL_TIME",
         elapsedBeforePeriodSeconds: clockSecondsAt(board, deadline),
@@ -408,44 +463,30 @@ export class RefereeBoardService {
         timedOutAt: deadline,
         revision: board.revision + 1,
       });
-      await this.finalizeAtFullTime(
-        tx,
-        sealed,
-        { ...(teamGameId && { teamGameId }), ...(competition && { competition }) },
-        ownerId,
-        matchId,
-        official.officialUserId,
-        deadline,
-        undefined,
-        true,
-      );
+      await this.openReview(tx, atWhistle, competition, official.officialUserId, deadline);
       return true;
     });
   }
 
-  private async finalizeAtFullTime(
+  private async openReview(
     tx: FixtureTx,
     board: BoardRow,
-    fixture: Pick<RefereeFixture, "teamGameId" | "competition">,
-    tournamentId: string,
-    matchId: string,
-    actorUserId: string,
-    now: Date,
+    competition: RefereeFixture["competition"],
+    officialUserId: string,
+    whistleAt: Date,
     shootout?: { home: number; away: number },
-    expired = false,
   ): Promise<void> {
     const events = await tx.listEvents(board.id);
-    const lineup = await tx.frozenLineup(matchId);
     const score = goalsFor(effectiveMatchEvents(events));
-    if (shootout && (fixture.competition !== "KNOCKOUT" || score.home !== score.away)) {
+    if (shootout && (competition !== "KNOCKOUT" || score.home !== score.away)) {
       throw new OfficiatingError(
         "OFFICIATING_INVALID_TRANSITION",
-        "Only a tied knockout match can end with a shootout",
+        "Only a tied knockout match can record a shootout",
       );
     }
-    const facts: NewReport = {
-      submittedByUserId: actorUserId,
-      submittedAt: now,
+    const report = await tx.insertReport(board.id, {
+      submittedByUserId: officialUserId,
+      submittedAt: whistleAt,
       boardRevision: board.revision,
       homeScore: score.home,
       awayScore: score.away,
@@ -455,24 +496,53 @@ export class RefereeBoardService {
       secondHalfStoppageSeconds: board.secondHalfStoppageSeconds,
       eventCount: events.length,
       factsDigest: eventLogDigest(events),
-    };
-    const existing = await tx.findReport(board.id);
-    const report = existing
-      ? await tx.updateReport(existing.id, { ...facts, returnReason: null })
-      : await tx.insertReport(board.id, facts);
-    if (expired && fixture.competition === "KNOCKOUT" && score.home === score.away) {
-      // A tied knockout needs a recorded shootout. Preserve the report and seal the
-      // board without giving either team a fictional result or bracket advance.
-      await tx.insertReportAction(report.id, {
-        action: "SUBMITTED",
-        actorUserId,
-        reason: null,
-        boardRevision: facts.boardRevision,
-        factsDigest: facts.factsDigest,
-        createdAt: now,
-      });
-      return;
+    });
+    const automatic = board.timedOutAt !== null;
+    await tx.insertReportAction(report.id, {
+      action: "SUBMITTED",
+      actorUserId: automatic ? null : officialUserId,
+      reason: null,
+      boardRevision: report.boardRevision,
+      factsDigest: report.factsDigest,
+      createdAt: whistleAt,
+    });
+    await tx.saveBoard(board.id, {
+      reviewDeadlineAt: new Date(whistleAt.getTime() + REVIEW_WINDOW_MS),
+    });
+  }
+
+  private async sealReview(
+    tx: FixtureTx,
+    board: BoardRow,
+    report: ReportRow,
+    fixture: Pick<RefereeFixture, "teamGameId" | "competition">,
+    tournamentId: string,
+    matchId: string,
+    officialUserId: string,
+    actorUserId: string | null,
+    now: Date,
+    shootout?: { home: number; away: number },
+  ): Promise<void> {
+    const events = await tx.listEvents(board.id);
+    const effective = effectiveMatchEvents(events);
+    const score = goalsFor(effective);
+    const requiresShootout = fixture.competition === "KNOCKOUT" && score.home === score.away;
+    const recordedShootout =
+      report.homePenalties != null && report.awayPenalties != null
+        ? { home: report.homePenalties, away: report.awayPenalties }
+        : undefined;
+    const penalties = shootout ?? recordedShootout;
+    if (requiresShootout !== Boolean(penalties)) {
+      throw new OfficiatingError(
+        "OFFICIATING_INVALID_TRANSITION",
+        requiresShootout
+          ? "A tied knockout needs a recorded shootout"
+          : "Only a tied knockout match can record a shootout",
+      );
     }
+
+    const revision = board.revision + 1;
+    const factsDigest = eventLogDigest(events);
     await tx.finalizeResult!({
       context: fixture.teamGameId
         ? { type: "TEAM_GAME", gameId: fixture.teamGameId }
@@ -480,17 +550,24 @@ export class RefereeBoardService {
       homeScore: score.home,
       awayScore: score.away,
       reportRef: report.id,
-      ...(shootout && { shootout }),
-      recordedByUserId: actorUserId,
+      ...(penalties && { shootout: penalties }),
+      recordedByUserId: officialUserId,
       facts: officialFacts({
-        lineup,
-        events: effectiveMatchEvents(events),
-        refereeUserId: actorUserId,
+        lineup: await tx.frozenLineup(matchId),
+        events: effective,
+        refereeUserId: officialUserId,
         matchClockSeconds: board.elapsedBeforePeriodSeconds,
       }),
     });
     await tx.updateReport(report.id, {
       status: "CONFIRMED",
+      boardRevision: revision,
+      homeScore: score.home,
+      awayScore: score.away,
+      homePenalties: penalties?.home ?? null,
+      awayPenalties: penalties?.away ?? null,
+      eventCount: events.length,
+      factsDigest,
       confirmedByUserId: actorUserId,
       confirmedAt: now,
     });
@@ -498,10 +575,11 @@ export class RefereeBoardService {
       action: "CONFIRMED",
       actorUserId,
       reason: null,
-      boardRevision: facts.boardRevision,
-      factsDigest: facts.factsDigest,
+      boardRevision: revision,
+      factsDigest,
       createdAt: now,
     });
+    await tx.saveBoard(board.id, { revision, reviewDeadlineAt: null });
   }
 
   async stoppage(
@@ -623,6 +701,12 @@ export class RefereeBoardService {
     const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      if (board.reviewDeadlineAt) {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Use the official report seal",
+        );
+      }
       await tx.assertReviewer?.(tournamentMatchId, actorUserId);
       this.requireConfirmationFor(board);
       const report = await this.reviewedReport(
@@ -673,6 +757,12 @@ export class RefereeBoardService {
     let results: OfficialResultWriter | null = null;
     const reserved = await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      if (board.reviewDeadlineAt) {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Use the official report seal",
+        );
+      }
       await tx.assertReviewer?.(tournamentMatchId, actorUserId);
       results = this.requireConfirmationFor(board);
       const report = await this.reviewedReport(
@@ -813,10 +903,17 @@ export class RefereeBoardService {
     input: OfficiatingEvent,
   ): Promise<OfficiatingState> {
     const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
-    const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
-      await this.requireActiveOfficial(tx, board, actorUserId);
+      const now = this.now();
+      const reviewCorrection = Boolean(
+        board.phase === "FULL_TIME" &&
+        board.reviewDeadlineAt &&
+        now < board.reviewDeadlineAt &&
+        input.kind === "GOAL" &&
+        input.correctsEventId,
+      );
+      await this.requireActiveOfficial(tx, board, actorUserId, now, reviewCorrection);
 
       // A retry of a recorded command returns that record. It must come from the current official and repeat the
       // same command; a reused key with different content is a conflict, never a silent overwrite.
@@ -835,7 +932,7 @@ export class RefereeBoardService {
       if (board.pausedAt) {
         throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "Resume the match first");
       }
-      assertEventsAllowed(board);
+      if (!reviewCorrection) assertEventsAllowed(board);
 
       const side = input.side;
       const sideEntryId = side === "HOME" ? fixture.homeEntryId : fixture.awayEntryId;
@@ -1020,6 +1117,8 @@ export class RefereeBoardService {
     tx: FixtureTx,
     board: BoardRow,
     actorUserId: string,
+    now = this.now(),
+    allowReview = false,
   ): Promise<AssignmentRow> {
     this.requireEnabled(board);
     const open = await tx.openAssignment(board.id);
@@ -1030,8 +1129,8 @@ export class RefereeBoardService {
       );
     }
     if (
-      board.timedOutAt ||
-      (board.operationalDeadlineAt && board.operationalDeadlineAt <= this.now())
+      !allowReview &&
+      (board.timedOutAt || (board.operationalDeadlineAt && board.operationalDeadlineAt <= now))
     ) {
       throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "The Referee Card has expired");
     }
@@ -1158,6 +1257,7 @@ export class RefereeBoardService {
         fixture.abandonedAt || expiredAt ? null : (clock.periodStartedAt?.toISOString() ?? null),
       kickedOffAt: clock.kickedOffAt?.toISOString() ?? null,
       timedOutAt: expiredAt?.toISOString() ?? null,
+      reviewDeadlineAt: board?.reviewDeadlineAt?.toISOString() ?? null,
       pausedAt: board?.pausedAt?.toISOString() ?? null,
       rules: clock.rules,
       stoppage:
@@ -1190,8 +1290,18 @@ export class RefereeBoardService {
           role === "OFFICIAL" &&
           enabled &&
           !fixture.abandonedAt &&
+          clock.phase !== "FULL_TIME" &&
           !board?.timedOutAt &&
           (!board?.operationalDeadlineAt || board.operationalDeadlineAt > now),
+        canCorrectReview:
+          role === "OFFICIAL" &&
+          !fixture.abandonedAt &&
+          Boolean(board?.reviewDeadlineAt && board.reviewDeadlineAt > now),
+        canSealReport:
+          role === "OFFICIAL" &&
+          !fixture.abandonedAt &&
+          report?.status === "SUBMITTED" &&
+          Boolean(board?.reviewDeadlineAt || board?.timedOutAt),
         canManage: fixture.isOrganizer && !fixture.teamGameId,
         canReviewReport: false,
         canActivate: fixture.isOrganizer && !fixture.teamGameId && this.confirmation.enabled,
@@ -1221,7 +1331,7 @@ export class RefereeBoardService {
               confirmedAt: report.confirmedAt?.toISOString() ?? null,
               history: reportActions.map((action) => ({
                 action: action.action,
-                actorName: names.get(action.actorUserId) ?? null,
+                actorName: action.actorUserId ? (names.get(action.actorUserId) ?? null) : null,
                 reason: action.reason,
                 boardRevision: action.boardRevision,
                 createdAt: action.createdAt.toISOString(),

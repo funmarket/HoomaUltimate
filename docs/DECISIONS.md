@@ -869,7 +869,7 @@ A League draw is a confirmed result with no shootout, and `winnerEntryId` is nul
 
 ### Referee final whistle and operational expiration
 
-The authorized final whistle commits the report and the owning official result together. Officiating retains the report and event history. Teams completes TeamGames and Tournaments applies competition outcomes in their respective result writers. At the persisted deadline the Worker performs the same finalization under the same owner-first lock, using only the recorded score and facts. Time on emergency pause extends the running deadline by the same duration, and each continuous pause expires at 180 minutes. A tied knockout with no recorded shootout closes its Card and keeps the sealed report without a final competition result or advancement. Only the assigned referee may correct a goal's attribution while the Card is open; closing the Card seals its record against corrections.
+The manual or automatic final whistle stops active play and opens a two-hour review. Officiating publishes the recorded score and provisional facts to authorized readers while the match owner keeps the result unresolved. The assigned referee can correct recorded goal attribution during review and seal the report. The Worker seals eligible reports when the review deadline passes and records an automatic action. Teams and Tournaments commit the official result and its projections under the existing owner-first lock, in the same transaction as the seal. A tied knockout stays unresolved until a legitimate shootout is recorded. Emergency pause preserves the unused kickoff time and expires after 180 continuous minutes. A sealed report is read-only.
 
 ## Ride M4 — agreed drop-off, terms version and edit lock (13 December 2026)
 

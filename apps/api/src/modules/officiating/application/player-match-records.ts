@@ -19,8 +19,8 @@ export async function readLiveMatchFacts(store: RefereeBoardStore, matchId: stri
   const now = new Date();
   if (
     !board?.kickedOffAt ||
-    !board.operationalDeadlineAt ||
-    board.operationalDeadlineAt <= now ||
+    (!board.reviewDeadlineAt &&
+      (!board.operationalDeadlineAt || board.operationalDeadlineAt <= now)) ||
     open?.status !== "ACTIVE"
   )
     return null;

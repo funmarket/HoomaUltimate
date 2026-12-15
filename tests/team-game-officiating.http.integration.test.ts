@@ -20,7 +20,7 @@ const config = loadApiConfig({
   NODE_ENV: "test",
   WEB_ORIGIN: "http://localhost:5173",
   TELEGRAM_ORIGIN: "http://localhost:5174",
-  TELEGRAM_BOT_TOKEN: "team-game-officiating-test",
+  TELEGRAM_BOT_TOKEN: randomUUID(),
 });
 
 test("TeamGame officiating over HTTP: dual consent, frozen lineup, official result and abandoned closure", async (t) => {
@@ -48,7 +48,7 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
         loginUsername: username,
         displayUsername: username,
         displayName: role,
-        password: "correct horse battery staple",
+        password: randomUUID(),
       }),
     });
     assert.equal(response.status, 201, await response.clone().text());
@@ -326,12 +326,82 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   }
   const end = { command: "FULL_TIME", expectedRevision: playedBoard.revision };
   await call(homeCoach, `${journey.path}/period`, end, 403);
-  const [finished, replay] = await Promise.all([
+  const [review, whistleReplay] = await Promise.all([
     journey.command(referee, "period", end),
     journey.command(referee, "period", end),
   ]);
+  assert.equal(review.report?.status, "SUBMITTED");
+  assert.equal(whistleReplay.revision, review.revision);
+  assert.equal(review.score.home, 1);
+  assert.equal(review.clockRunning, false);
+  assert.equal(review.viewer.canControl, false);
+  assert.equal(review.viewer.canCorrectReview, true);
+  assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: played.id } }), 0);
+  await completeFinishedTeamGames(db);
+  assert.equal(
+    (await db.teamGame.findUniqueOrThrow({ where: { id: played.id } })).status,
+    "CONFIRMED",
+  );
+  assert.deepEqual(await call(homeCoach, `/officiating/records/games/${played.id}`), {
+    status: "REVIEW",
+    score: { home: 1, away: 0 },
+  });
+  assert.partialDeepStrictEqual(
+    await call(homeCoach, `/officiating/records/teams/${teams[0]!.id}`),
+    {
+      playedMatches: 0,
+      liveMatches: 1,
+      goals: 1,
+      assists: 1,
+    },
+  );
+  await call(
+    referee,
+    `${journey.path}/events`,
+    {
+      kind: "GOAL",
+      side: "HOME",
+      playerUserId: null,
+      commandKey: randomUUID(),
+      expectedRevision: review.revision,
+    },
+    409,
+  );
+  const reviewCorrection = {
+    ...correction,
+    assistUserId: null,
+    commandKey: randomUUID(),
+    expectedRevision: review.revision,
+  };
+  await call(homeCoach, `${journey.path}/events`, reviewCorrection, 403);
+  const revised = await journey.command(referee, "events", reviewCorrection);
+  assert.equal(revised.score.home, 1);
+  assert.equal(revised.timeline.find((event) => event.id === original.id)?.assistName, null);
+  const seal = { command: "SEAL_REPORT", expectedRevision: revised.revision };
+  await call(homeCoach, `${journey.path}/period`, seal, 403);
+  await call(
+    referee,
+    `${journey.path}/period`,
+    { ...seal, expectedRevision: review.revision },
+    409,
+  );
+  const [finished, replay] = await Promise.all([
+    journey.command(referee, "period", seal),
+    journey.command(referee, "period", seal),
+  ]);
   assert.equal(finished.report?.status, "CONFIRMED");
   assert.equal(replay.report?.factsDigest, finished.report?.factsDigest);
+  assert.equal(finished.viewer.canCorrectReview, false);
+  await call(
+    referee,
+    `${journey.path}/events`,
+    {
+      ...correction,
+      commandKey: randomUUID(),
+      expectedRevision: finished.revision,
+    },
+    409,
+  );
   await completeFinishedTeamGames(db);
   assert.equal(
     (await db.teamGame.findUniqueOrThrow({ where: { id: played.id } })).status,
@@ -345,13 +415,13 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.equal(report.confirmedByUserId, referee.userId);
   assert.equal(report.status, "CONFIRMED");
   assert.equal(result.homeScore, 1);
-  assert.ok(result.facts.some((fact) => fact.userId === assister && fact.assists === 1));
+  assert.ok(result.facts.some((fact) => fact.userId === assister && fact.assists === 0));
   const finalTeam = (await call(homeCoach, `/officiating/records/teams/${teams[0]!.id}`)) as Record<
     string,
     number
   >;
   assert.equal(finalTeam.goals, 1);
-  assert.equal(finalTeam.assists, 1);
+  assert.equal(finalTeam.assists, 0);
   assert.equal(finalTeam.wins, 1);
   assert.equal(finalTeam.liveMatches, 0);
   assert.ok(result.facts.some((fact) => fact.userId === scorer && fact.goals === 1));
@@ -423,7 +493,24 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     assert.equal(expired.clockRunning, false);
     assert.equal(expired.phase, "FULL_TIME");
     assert.equal(expired.viewer.canControl, false);
-    assert.equal(expired.report?.status, "CONFIRMED");
+    assert.equal(expired.report?.status, "SUBMITTED");
+    assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: expiringGame.id } }), 0);
+    const reviewDeadline = new Date(expired.reviewDeadlineAt!);
+    assert.equal(reviewDeadline.getTime() - deadline.getTime(), 2 * 60 * 60 * 1000);
+    await expireRefereeBoards(db, new Date(reviewDeadline.getTime() - 1));
+    assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: expiringGame.id } }), 0);
+    if (pause) {
+      // The referee and the deadline Worker share the owner lock, even when racing to seal.
+      await Promise.all([
+        expireRefereeBoards(db, reviewDeadline),
+        expiring.command(referee, "period", {
+          command: "SEAL_REPORT",
+          expectedRevision: expired.revision,
+        }),
+      ]);
+    } else {
+      await expireRefereeBoards(db, reviewDeadline);
+    }
     assert.equal(expired.score.home, 1);
     if (pause) assert.equal(expired.clockSeconds, state.clockSeconds);
     const official = await db.teamGameOfficialResult.findMany({
@@ -443,7 +530,14 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       where: { id: official[0]!.reportRef },
     });
     assert.equal(expiryReport.officiatingMatchId, boardRow.id);
-    assert.equal(expiryReport.confirmedAt?.toISOString(), deadline.toISOString());
+    if (!pause) {
+      assert.equal(expiryReport.confirmedAt?.toISOString(), reviewDeadline.toISOString());
+      assert.equal(expiryReport.confirmedByUserId, null);
+      const automatic = await db.officiatingReportAction.findFirstOrThrow({
+        where: { reportId: expiryReport.id, action: "CONFIRMED" },
+      });
+      assert.equal(automatic.actorUserId, null);
+    }
     assert.equal(await expireRefereeBoards(db, deadline), 0);
     assert.equal(
       (await db.teamGame.findUniqueOrThrow({ where: { id: expiringGame.id } })).status,

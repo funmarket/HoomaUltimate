@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
+import { createTournamentBoardStore } from "../apps/api/src/bootstrap/tournament-board-store.js";
 import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiration.js";
 import { RefereeBoardService } from "../apps/api/src/modules/officiating/application/referee-board.service.js";
 import { PrismaRefereeBoardStore } from "../apps/api/src/modules/officiating/infrastructure/prisma-referee-board.store.js";
@@ -1365,12 +1366,48 @@ test("automatic Tournament final whistle follows League and knockout result rule
       assert.equal(closed.score.home, 1);
       assert.equal(closed.score.away, level ? 1 : 0);
       const unresolved = competition === "KNOCKOUT" && level;
-      assert.equal(closed.report?.status, unresolved ? "SUBMITTED" : "CONFIRMED");
-      const match = await db.tournamentMatch.findUniqueOrThrow({ where: { id: f.match.id } });
+      assert.equal(closed.report?.status, "SUBMITTED");
+      const reviewEnd = new Date(closed.reviewDeadlineAt!);
+      const read = () => db.tournamentMatch.findUniqueOrThrow({ where: { id: f.match.id } });
+      assert.equal((await read()).completedAt, null);
+      await assert.rejects(
+        f.tournaments.recordResult(f.organizer.id, f.tournament.id, f.match.id, {
+          homeScore: 3,
+          awayScore: 0,
+        }),
+        /officiat/i,
+      );
+      assert.equal(await expireRefereeBoards(db, reviewEnd), unresolved ? 0 : 1);
+      const match = await read();
       assert.equal(Boolean(match.completedAt), !unresolved);
       assert.equal(match.winnerEntryId, level ? null : f.match.homeEntryId);
       assert.equal(match.homePenalties, null);
       assert.equal(match.awayPenalties, null);
+      if (unresolved) {
+        const service = new RefereeBoardService(
+          createTournamentBoardStore(
+            db,
+            new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+          ),
+          tournamentRefereeFixturePort(f.tournaments),
+          () => reviewEnd,
+        );
+        const seal = (shootout?: { home: number; away: number }) =>
+          service.period(f.official.id, f.tournament.id, f.match.id, {
+            command: "SEAL_REPORT",
+            expectedRevision: closed.revision,
+            ...(shootout && { shootout }),
+          });
+        await assert.rejects(seal(), /recorded shootout/);
+        assert.equal((await read()).completedAt, null);
+        await seal({ home: 3, away: 4 });
+        const decided = await read();
+        assert.equal(decided.homeScore, 1);
+        assert.equal(decided.awayScore, 1);
+        assert.equal(decided.homePenalties, 3);
+        assert.equal(decided.awayPenalties, 4);
+        assert.equal(decided.winnerEntryId, f.match.awayEntryId);
+      }
       assert.equal(await expireRefereeBoards(db, deadline), 0);
     } finally {
       await f.cleanup();

@@ -43,6 +43,7 @@ type BoardRecord = {
   pausedAt: Date | null;
   remainingOperationalMs: number | null;
   timedOutAt: Date | null;
+  reviewDeadlineAt: Date | null;
   stoppageStartedAt: Date | null;
   firstHalfStoppageSeconds: number;
   secondHalfStoppageSeconds: number;
@@ -99,6 +100,7 @@ function toBoard(record: BoardRecord): BoardRow {
     pausedAt: record.pausedAt,
     remainingOperationalMs: record.remainingOperationalMs,
     timedOutAt: record.timedOutAt,
+    reviewDeadlineAt: record.reviewDeadlineAt,
     stoppageStartedAt: record.stoppageStartedAt,
     firstHalfStoppageSeconds: record.firstHalfStoppageSeconds,
     secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
@@ -231,7 +233,7 @@ const REPORT_ACTION_SELECT = {
 
 function toReportAction(record: {
   action: ReportActionRow["action"];
-  actorUserId: string;
+  actorUserId: string | null;
   reason: string | null;
   boardRevision: number;
   factsDigest: string;
@@ -449,6 +451,7 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
           reason: action.reason,
           boardRevision: action.boardRevision,
           factsDigest: action.factsDigest,
+          createdAt: action.createdAt,
         },
       });
     },

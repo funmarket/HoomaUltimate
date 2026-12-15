@@ -20,6 +20,7 @@ export interface TeamGameBoardSetupPort {
     gameId: string,
   ): Promise<{
     started: boolean;
+    inReview: boolean;
     reportStatus: string | null;
   } | null>;
   eligible(tx: Tx, userId: string): Promise<boolean>;
@@ -191,6 +192,8 @@ export class PrismaTeamGameOfficiating {
     const agreement = game.officiatingAgreement;
     const started = Boolean(agreement?.frozenRoster);
     const open = game.status === "CONFIRMED";
+    const inReview =
+      open && started && Boolean((await this.board.snapshot(this.db, gameId))?.inReview);
     const lineups =
       open && !started && agreement?.homeApprovedBy && agreement.awayApprovedBy
         ? await readOfficiatingLineups(this.db, game)
@@ -223,9 +226,10 @@ export class PrismaTeamGameOfficiating {
           ? { reviewerUserId: agreement.replacementReviewerId, side: agreement.replacementSide }
           : null,
       abandonment,
-      canRequestAbandon: open && started && !abandonment && (Boolean(coachSide) || referee),
-      canCloseAbandoned: open && started && Boolean(abandonment) && reviewer,
-      canReplaceReviewer: open && started && coachSide !== null,
+      canRequestAbandon:
+        open && started && !inReview && !abandonment && (Boolean(coachSide) || referee),
+      canCloseAbandoned: open && started && !inReview && Boolean(abandonment) && reviewer,
+      canReplaceReviewer: open && started && !inReview && coachSide !== null,
       canStartSetup: this.enabled && open && !started && coachSide !== null,
       canReady: open && !started && coachSide !== null && Boolean(lineups?.[coachSide]),
     };
@@ -281,6 +285,7 @@ export class PrismaTeamGameOfficiating {
         const state = await this.board.snapshot(tx, gameId);
         if (!state?.started || !agreement.frozenRoster) refuse("The match has not started");
         if (
+          state.inReview ||
           state.reportStatus === "CONFIRMING" ||
           state.reportStatus === "CONFIRMED" ||
           (await tx.teamGameOfficialResult.findFirst({ where: { gameId }, select: { id: true } }))

@@ -1,9 +1,5 @@
+import { readLiveMatchFacts } from "../modules/officiating/application/player-match-records.js";
 import { createSportingRecords } from "./sporting-records.js";
-import { clockSecondsAt } from "../modules/officiating/domain/match-clock.js";
-import {
-  effectiveMatchEvents,
-  officialFacts,
-} from "../modules/officiating/domain/official-facts.js";
 import { teamGameRefereeBoard } from "./team-game-referee-board.js";
 import { PrismaVerifiedOwnedPlacesReader } from "../modules/places/infrastructure/prisma-verified-owned-places.reader.js";
 import { PrismaPublicPitchVisibilityReader } from "../modules/identity/infrastructure/prisma-public-pitch-visibility.reader.js";
@@ -600,16 +596,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const tournamentService = new TournamentService(
     tournamentRepository,
     tournamentTeamsPort(teamService, database),
-    async (matchId) => {
-      const { board, open, events, lineup } = await tournamentBoardStore.readBoard(matchId);
-      if (!board?.kickedOffAt || board.timedOutAt || open?.status !== "ACTIVE") return [];
-      return officialFacts({
-        lineup,
-        events: effectiveMatchEvents(events),
-        refereeUserId: open.officialUserId,
-        matchClockSeconds: clockSecondsAt(board, new Date()),
-      });
-    },
+    async (matchId) => (await readLiveMatchFacts(tournamentBoardStore, matchId))?.facts ?? [],
   );
   // Official report confirmation is off until the Product Owner enables it for an environment.
   const refereeBoardService = new RefereeBoardService(

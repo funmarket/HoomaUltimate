@@ -119,6 +119,9 @@ export function RefereeBoardPanel({
     [homePenalties, awayPenalties].every((value) => /^\d{1,2}$/.test(value)) &&
     Number(homePenalties) !== Number(awayPenalties);
   const canRecord = canControl && live;
+  const canCorrectReview = Boolean(state.viewer.canCorrectReview);
+  const canSeal = Boolean(state.viewer.canSealReport);
+  const missingShootout = needsShootout && !state.report?.shootout;
   const stoppageRunning = state.stoppage !== null;
   const isOrganizer = state.viewer.canManage;
   const isPending = state.viewer.role === "PENDING_OFFICIAL";
@@ -319,7 +322,13 @@ export function RefereeBoardPanel({
         home={model.home}
         away={model.away}
         phaseLabel={
-          timedOut ? "CARD EXPIRED" : paused ? "PAUSED" : PERIOD_LABEL[phase].toUpperCase()
+          phase === "FULL_TIME" && timedOut
+            ? "AUTOMATIC FINAL WHISTLE"
+            : timedOut
+              ? "CARD EXPIRED"
+              : paused
+                ? "PAUSED"
+                : PERIOD_LABEL[phase].toUpperCase()
         }
         live={live}
         paused={paused && !timedOut}
@@ -354,13 +363,6 @@ export function RefereeBoardPanel({
         }
         outOfPlay={
           <>
-            {timedOut ? (
-              <p className="referee-board-panel__status" role="status">
-                {state.fixture.completed
-                  ? "The Referee Card closed automatically. The official result is recorded."
-                  : "The Referee Card closed automatically. The competition result is unresolved."}
-              </p>
-            ) : null}
             {phase === "READY" && canControl ? (
               <div className="referee-board-panel__row">
                 <p className="referee-board-panel__status">{model.kickoffLabel}</p>
@@ -399,18 +401,76 @@ export function RefereeBoardPanel({
                 Start second half
               </button>
             ) : phase === "FULL_TIME" ? (
-              <p className="referee-board-panel__status" role="status">
-                {state.report ? (
-                  <>
-                    <span>Official result recorded</span>
-                    <span>
-                      {` · ${state.report.submittedByName ? `by ${state.report.submittedByName} · ` : ""}final score ${state.report.homeScore} : ${state.report.awayScore} · ${state.report.eventCount} events`}
-                    </span>
-                  </>
-                ) : (
-                  "Full time."
-                )}
-              </p>
+              <>
+                <p className="referee-board-panel__status" role="status">
+                  {state.fixture.completed
+                    ? "Official result recorded"
+                    : missingShootout
+                      ? "Provisional result. A recorded shootout is required to seal this knockout."
+                      : "Provisional result. Official records update when the report seals."}
+                </p>
+                {canCorrectReview && state.timeline.some((event) => event.kind === "GOAL") ? (
+                  <button
+                    type="button"
+                    className="referee-board-panel__action"
+                    disabled={busy}
+                    onClick={() => setSheet("GOAL")}
+                  >
+                    Correct goal attribution
+                  </button>
+                ) : null}
+                {canSeal ? (
+                  <div className="referee-board-panel__row">
+                    {missingShootout ? (
+                      <>
+                        <label className="referee-board-panel__field">
+                          <span>Home penalties</span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={2}
+                            value={homePenalties}
+                            onChange={(event) => setHomePenalties(event.target.value)}
+                          />
+                        </label>
+                        <label className="referee-board-panel__field">
+                          <span>Away penalties</span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={2}
+                            value={awayPenalties}
+                            onChange={(event) => setAwayPenalties(event.target.value)}
+                          />
+                        </label>
+                      </>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="referee-board-panel__action"
+                      disabled={busy || (missingShootout && !validShootout)}
+                      onClick={() =>
+                        run(
+                          (revision) =>
+                            api.period(tournamentId, matchId, {
+                              command: "SEAL_REPORT",
+                              ...(missingShootout && {
+                                shootout: {
+                                  home: Number(homePenalties),
+                                  away: Number(awayPenalties),
+                                },
+                              }),
+                              expectedRevision: revision,
+                            }),
+                          onSetupChanged,
+                        )
+                      }
+                    >
+                      Close &amp; Seal Official Report
+                    </button>
+                  </div>
+                ) : null}
+              </>
             ) : null}
           </>
         }
@@ -496,56 +556,29 @@ export function RefereeBoardPanel({
           ) : null}
           {phase === "SECOND_HALF" ? (
             <>
-              {needsShootout ? (
-                <div className="referee-board-panel__row">
-                  <label className="referee-board-panel__field">
-                    <span>Home penalties</span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={2}
-                      value={homePenalties}
-                      onChange={(event) => setHomePenalties(event.target.value)}
-                    />
-                  </label>
-                  <label className="referee-board-panel__field">
-                    <span>Away penalties</span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={2}
-                      value={awayPenalties}
-                      onChange={(event) => setAwayPenalties(event.target.value)}
-                    />
-                  </label>
-                </div>
-              ) : null}
               <button
                 type="button"
                 className="referee-board-panel__action"
-                disabled={busy || (needsShootout && !validShootout)}
+                disabled={busy}
                 onClick={() =>
                   run(
                     (revision) =>
                       api.period(tournamentId, matchId, {
                         command: "FULL_TIME",
-                        ...(needsShootout && {
-                          shootout: { home: Number(homePenalties), away: Number(awayPenalties) },
-                        }),
                         expectedRevision: revision,
                       }),
                     () => setPeriodOpen(false),
                   )
                 }
               >
-                End match
+                Final whistle
               </button>
             </>
           ) : null}
         </div>
       ) : null}
 
-      {sheet && canRecord ? (
+      {sheet && (canRecord || (canCorrectReview && sheet === "GOAL")) ? (
         <div className="referee-board-panel__sheet" role="group" aria-label={`Record ${sheet}`}>
           <div className="referee-board-panel__sides" role="tablist">
             {(["HOME", "AWAY"] as const).map((side) => (
@@ -600,7 +633,9 @@ export function RefereeBoardPanel({
                     setAssister("");
                   }}
                 >
-                  <option value="">New goal</option>
+                  <option value="">
+                    {canCorrectReview ? "Select a recorded goal" : "New goal"}
+                  </option>
                   {state.timeline
                     .filter((event) => event.kind === "GOAL" && event.side === sheetSide)
                     .map((event) => (
@@ -664,7 +699,7 @@ export function RefereeBoardPanel({
               <button
                 type="button"
                 className="referee-board-panel__action"
-                disabled={busy}
+                disabled={busy || (canCorrectReview && !correctsEventId)}
                 onClick={() =>
                   void recordWithKey({
                     kind: "GOAL",

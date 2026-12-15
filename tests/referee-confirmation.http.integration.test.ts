@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
@@ -15,17 +16,16 @@ const config = loadApiConfig({
   DATABASE_URL: databaseUrl,
   WEB_ORIGIN: "http://localhost:5173",
   TELEGRAM_ORIGIN: "http://localhost:5174",
-  TELEGRAM_BOT_TOKEN: "referee-confirmation-http-token",
+  TELEGRAM_BOT_TOKEN: randomUUID(),
 });
 const db = getDatabaseClient();
-const PASSWORD = "correct horse battery staple";
 
 /**
  * The full journey over real HTTP: real registration and session cookies, the real tournament and Referee Board
  * routes, the composed container (with confirmation enabled through its environment switch) and the database.
  * Nothing is stubbed; every write is read back through the API or the database.
  */
-test("End Match records the official Tournament result and projects facts exactly once", async () => {
+test("The Tournament whistle opens review and sealing projects official facts exactly once", async () => {
   const previous = process.env.OFFICIATING_CONFIRMATION_ENABLED;
   process.env.OFFICIATING_CONFIRMATION_ENABLED = "true";
   const container = createContainer(config);
@@ -44,7 +44,7 @@ test("End Match records the official Tournament result and projects facts exactl
         loginUsername: `${name}${suffix}`.replace(/[^a-z0-9_]/gi, "").slice(0, 40),
         displayUsername: `${name}${suffix}`.replace(/[^a-z0-9_]/gi, "").slice(0, 40),
         displayName: `${name} member`,
-        password: PASSWORD,
+        password: randomUUID(),
       }),
     });
     assert.equal(response.status, 201, `${name} registers`);
@@ -241,9 +241,32 @@ test("End Match records the official Tournament result and projects facts exactl
     for (const response of [ended, retry]) {
       assert.equal(response.status, 200);
       assert.equal(response.json.phase, "FULL_TIME");
-      assert.equal(response.json.report.status, "CONFIRMED");
+      assert.equal(response.json.report.status, "SUBMITTED");
+      assert.equal(response.json.score.home, 1);
+      assert.equal(response.json.clockRunning, false);
     }
     assert.equal((await call("GET", board, outsider.cookie)).json.report, null);
+    assert.equal(await db.tournamentConfirmedFact.count({ where: { tournamentMatchId: m } }), 0);
+    const provisional = await call("GET", "/api/v1/officiating/records/me", home1.cookie);
+    assert.equal(provisional.json.goals, 1);
+    assert.equal(provisional.json.liveMatches, 1);
+    assert.equal(provisional.json.playedMatches, 0);
+    const reviewTeam = await call(
+      "GET",
+      `/api/v1/tournaments/${tournamentId}/matches/${m}/team-facts`,
+      organizer.cookie,
+    );
+    assert.equal(reviewTeam.json.live, true);
+    assert.ok(reviewTeam.json.players.some((player: { goals: number }) => player.goals === 1));
+    const reviewRevision = ended.json.revision;
+    const [sealed, sealRetry] = await Promise.all([
+      period("SEAL_REPORT")(reviewRevision),
+      period("SEAL_REPORT")(reviewRevision),
+    ]);
+    for (const response of [sealed, sealRetry]) {
+      assert.equal(response.status, 200, response.text);
+      assert.equal(response.json.report.status, "CONFIRMED");
+    }
 
     const after = (await call("GET", `/api/v1/tournaments/${tournamentId}`, organizer.cookie)).json;
     const played = after.matches.find((candidate: { id: string }) => candidate.id === m);

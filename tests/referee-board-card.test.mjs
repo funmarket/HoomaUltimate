@@ -43,8 +43,10 @@ test("The panel wires the Board card to the server handlers and no superseded ca
   assert.match(panel, /command: "START_SECOND_HALF"/);
 });
 
-test("End match is the sole control for recording the official result", () => {
+test("The whistle and the official report seal use separate controls", () => {
   assert.match(panel, /command: "FULL_TIME"/);
-  assert.match(panel, /End match/);
+  assert.match(panel, /Final whistle/);
+  assert.match(panel, /command: "SEAL_REPORT"/);
+  assert.match(panel, /Seal Official Report/);
   assert.doesNotMatch(panel, /submitReport|confirmReport|returnReport/);
 });

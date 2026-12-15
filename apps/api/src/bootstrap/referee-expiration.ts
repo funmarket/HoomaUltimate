@@ -24,12 +24,37 @@ export async function expireRefereeBoards(
   for (;;) {
     const candidates = await database.officiatingMatch.findMany({
       where: {
-        operationalDeadlineAt: { lte: cutoff },
-        timedOutAt: null,
-        phase: { not: "FULL_TIME" },
-        OR: [
-          { teamGame: { status: "CONFIRMED" } },
-          { match: { completedAt: null, tournament: { status: "IN_PROGRESS" } } },
+        AND: [
+          {
+            OR: [
+              {
+                operationalDeadlineAt: { lte: cutoff },
+                timedOutAt: null,
+                phase: { not: "FULL_TIME" },
+              },
+              {
+                reviewDeadlineAt: { lte: cutoff },
+                phase: "FULL_TIME",
+                report: { status: "SUBMITTED" },
+                OR: [
+                  { teamGameId: { not: null } },
+                  { match: { tournament: { competition: "LEAGUE" } } },
+                  {
+                    report: {
+                      NOT: { homeScore: { equals: database.officiatingReport.fields.awayScore } },
+                    },
+                  },
+                  { report: { homePenalties: { not: null }, awayPenalties: { not: null } } },
+                ],
+              },
+            ],
+          },
+          {
+            OR: [
+              { teamGame: { status: "CONFIRMED" } },
+              { match: { completedAt: null, tournament: { status: "IN_PROGRESS" } } },
+            ],
+          },
         ],
         ...(cursor && { id: { gt: cursor } }),
       },
