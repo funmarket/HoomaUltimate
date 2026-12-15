@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
-import { HoomaNowSection, PageBanner, useHoomaFrontend } from "@hooma/frontend";
-import { HomeGateway, PRIMARY_NAV_ITEMS } from "@hooma/ui";
+import { HoomaNowSection, PageBanner, useHoomaFrontend } from "@hooma/frontend/home";
+import { HomeGateway } from "@hooma/ui/home";
+import { PRIMARY_NAV_ITEMS } from "@hooma/ui/shell";
 import { navigateWithPageBannerPrefetch } from "../app/shell/page-banner-navigation";
 
 export function HomePage() {

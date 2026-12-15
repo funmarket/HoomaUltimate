@@ -1,14 +1,19 @@
+import { playText } from "./play-copy";
+import { useHoomaTranslation } from "@hooma/ui";
 import { useCallback, useEffect, useState } from "react";
 import { HoomaApiError } from "../http";
 import { useEventApi } from "./useEventApi";
 import type { PreviousPlayerForInvite } from "./api";
 
 function playerName(player: PreviousPlayerForInvite) {
-  return player.presentation?.displayName || player.presentation?.username || "HOOMA player";
+  return (
+    player.presentation?.displayName || player.presentation?.username || playText("hoomaPlayer")
+  );
 }
 
 /** Organiser: invite players from your earlier games. An invitation never enrolls anyone; they accept or decline. */
 export function EventPreviousPlayersPanel({ eventId }: { readonly eventId: string }) {
+  const { t } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const [players, setPlayers] = useState<PreviousPlayerForInvite[] | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -21,7 +26,7 @@ export function EventPreviousPlayersPanel({ eventId }: { readonly eventId: strin
       setPlayers(Array.isArray(response?.players) ? response.players : []);
     } catch (reason) {
       if (reason instanceof HoomaApiError && [401, 403, 404, 409].includes(reason.status)) return;
-      setError(reason instanceof Error ? reason.message : "Unable to load earlier players");
+      setError(reason instanceof Error ? reason.message : playText("earlierPlayersError"));
     }
   }, [eventApi, eventId]);
 
@@ -36,7 +41,7 @@ export function EventPreviousPlayersPanel({ eventId }: { readonly eventId: strin
       await eventApi.invitePreviousPlayer(eventId, player.userId);
       await load();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to send the invitation");
+      setError(reason instanceof Error ? reason.message : playText("previousInviteError"));
     } finally {
       setPending(null);
     }
@@ -49,19 +54,15 @@ export function EventPreviousPlayersPanel({ eventId }: { readonly eventId: strin
       className="play-attendance play-previous-players"
       aria-labelledby="play-previous-players-title"
     >
-      <h3 id="play-previous-players-title">Invite players from your earlier games</h3>
-      <p>They get an invitation and choose whether to join; nobody is added automatically.</p>
+      <h3 id="play-previous-players-title">{t("inviteEarlierPlayers")}</h3>
+      <p>{t("consentInvite")}</p>
       <ul>
         {players.map((player) => (
           <li key={player.userId}>
             <span>{playerName(player)}</span>
-            <span>
-              {player.gamesTogether === 1
-                ? "1 game together"
-                : `${player.gamesTogether} games together`}
-            </span>
+            <span>{t("gamesTogether", { count: player.gamesTogether })}</span>
             <button type="button" disabled={pending !== null} onClick={() => void invite(player)}>
-              {pending === player.userId ? "Inviting…" : "Invite"}
+              {pending === player.userId ? t("inviting") : t("invite")}
             </button>
           </li>
         ))}

@@ -1,5 +1,5 @@
 import { Suspense, useMemo, useState } from "react";
-import { lazyWithReload } from "@hooma/ui";
+import { lazyWithReload } from "@hooma/ui/lazy";
 import type { RidePrivateLocation } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
@@ -10,10 +10,12 @@ const OsmLocationPicker = lazyWithReload(() =>
 
 export function RidePrivateLocationSelector({
   title,
+  localOnly = false,
   value,
   onChange,
 }: {
   readonly title: string;
+  readonly localOnly?: boolean;
   readonly value: RidePrivateLocation | null;
   readonly onChange: (value: RidePrivateLocation | null) => void;
 }) {
@@ -42,7 +44,8 @@ export function RidePrivateLocationSelector({
           <OsmLocationPicker
             initial={value ? { latitude: value.latitude, longitude: value.longitude } : null}
             initialLabel={value?.label ?? null}
-            searchLocations={api.searchLocations}
+            localOnly={localOnly}
+            {...(localOnly ? {} : { searchLocations: api.searchLocations })}
             searchErrorMessage={(reason) =>
               protectedError(
                 reason,

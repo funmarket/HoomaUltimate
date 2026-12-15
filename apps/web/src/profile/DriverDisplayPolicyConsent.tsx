@@ -3,7 +3,7 @@ import {
   RIDE_DRIVER_DISPLAY_POLICY_VERSION,
   type RideDriverRegistration,
 } from "@hooma/contracts/rides";
-import type { createRideApi } from "@hooma/frontend";
+import type { createRideApi } from "@hooma/frontend/profile";
 
 export function DriverDisplayPolicyConsent({
   rideApi,
@@ -22,6 +22,7 @@ export function DriverDisplayPolicyConsent({
     const controller = new AbortController();
     let active = true;
     setLoading(true);
+    setRegistration(null);
     setError("");
     void rideApi
       .getDriverRegistration(controller.signal)

@@ -418,11 +418,32 @@ export const rideDestinationColumnsSchema = z
     }
   });
 
-export const rideWaypointInputSchema = z.object({
-  sequence: z.number().int().min(0).max(100),
-  placeId: idSchema.optional().nullable(),
-  areaLabel: areaLabelSchema,
-});
+/** At most this many declared stops per Offer: the product limit, below the routing gateway's technical capacity. */
+export const RIDE_MAX_WAYPOINTS = 20;
+
+export const rideWaypointInputSchema = z
+  .object({
+    sequence: z.number().int().min(0).max(100),
+    placeId: idSchema.optional().nullable(),
+    areaLabel: areaLabelSchema,
+    // A custom stop's own point, chosen with the shared picker. A Place stop takes the Place's coordinates.
+    latitude: z.number().finite().min(-90).max(90).optional().nullable(),
+    longitude: z.number().finite().min(-180).max(180).optional().nullable(),
+  })
+  .superRefine((value, context) => {
+    if ((value.latitude == null) !== (value.longitude == null)) {
+      context.addIssue({
+        code: "custom",
+        message: "Latitude and longitude must be supplied together",
+      });
+    }
+    if (value.placeId && value.latitude != null) {
+      context.addIssue({
+        code: "custom",
+        message: "A Place stop uses the Place's coordinates",
+      });
+    }
+  });
 
 export const rideOfferCompleteSchema = z.object({ early: z.boolean().optional() }).strict();
 
@@ -439,18 +460,25 @@ export const rideOfferCreateSchema = z.object({
   vehicleModel: vehicleFieldSchema,
   vehicleColor: vehicleFieldSchema,
   vehicleYear: vehicleYearSchema,
+  registeredVehicleReviewedAt: z.string().datetime().optional(),
   note: noteSchema,
-  waypoints: z.array(rideWaypointInputSchema).max(20).optional().default([]),
+  waypoints: z.array(rideWaypointInputSchema).max(RIDE_MAX_WAYPOINTS).optional().default([]),
 });
 
 // A journey leg is established at creation. Any update that sets, changes or removes it is rejected.
 // Create defaults (context, compensation) are not inherited: a partial edit must not rewrite stored values.
 export const rideOfferUpdateSchema = rideOfferCreateSchema
-  .omit({ matchDayLeg: true, context: true, compensationTerms: true, waypoints: true })
+  .omit({
+    matchDayLeg: true,
+    context: true,
+    compensationTerms: true,
+    waypoints: true,
+    registeredVehicleReviewedAt: true,
+  })
   .extend({
     context: rideContextSchema.optional(),
     compensationTerms: rideOfferCompensationTermsSchema.optional(),
-    waypoints: z.array(rideWaypointInputSchema).max(20).optional(),
+    waypoints: z.array(rideWaypointInputSchema).max(RIDE_MAX_WAYPOINTS).optional(),
     matchDayLeg: z.never().optional(),
   })
   .partial();
@@ -516,6 +544,11 @@ export const rideRequestUpdateSchema = rideRequestCreateSchema
 
 export const rideParticipationRequestSchema = z.object({
   seatCount: z.number().int().positive(),
+  /** The `termsVersion` of the Offer the passenger was shown; the request is refused if the terms have changed. */
+  // Optional only so clients predating M4 receive a domain conflict; the server never adopts a missing version.
+  termsVersion: z.number().int().positive().optional(),
+  /** A declared stop to be dropped at (its `sequence`); omitted means the Offer destination. */
+  dropoffSequence: z.number().int().min(0).max(100).optional(),
 });
 
 export const rideMeetingPointInputSchema = z
@@ -560,6 +593,15 @@ export const rideWaypointSchema = z.object({
   areaLabel: z.string().min(1),
 });
 
+/** A declared stop with its point: owner and accepted passengers only. Never part of a public read. */
+export const rideStopSchema = z.object({
+  sequence: z.number().int().min(0),
+  placeId: idSchema.nullable(),
+  areaLabel: z.string().min(1),
+  latitude: z.number().min(-90).max(90).nullable(),
+  longitude: z.number().min(-180).max(180).nullable(),
+});
+
 export const publicRideMapLocationSchema = z.object({
   label: z.string().min(1),
   latitude: z.number().min(-90).max(90),
@@ -583,9 +625,14 @@ export const publicRideOfferSchema = z.object({
   note: z.string().nullable(),
   hasVehiclePhoto: z.boolean(),
   waypoints: z.array(rideWaypointSchema),
+  /** Changes whenever origin, destination, departure, stops, compensation or vehicle change. */
+  termsVersion: z.number().int().positive(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
+
+/** The agreed label is a booking snapshot; exact stop points remain on the authorized /stops read. */
+export const rideAgreedDropoffSchema = z.object({ label: z.string().min(1) });
 
 export const rideParticipationSchema = z.object({
   id: idSchema,
@@ -600,6 +647,8 @@ export const rideParticipationSchema = z.object({
   completedAt: z.string().datetime().nullable(),
   driverConfirmedPickupAt: z.string().datetime().nullable(),
   passengerConfirmedPickupAt: z.string().datetime().nullable(),
+  /** Null: the seat was booked before drop-offs were recorded, so the agreed drop-off is unknown. */
+  dropoff: rideAgreedDropoffSchema.nullable(),
 });
 
 export const ridePassengerPresentationSchema = z.object({
@@ -784,6 +833,8 @@ export type RideEndpointPolicy = z.infer<typeof rideEndpointPolicySchema>;
 export type RideLocationSearchResult = z.infer<typeof rideLocationSearchResultSchema>;
 export type RideDestinationSummary = z.infer<typeof rideDestinationSummarySchema>;
 export type RideWaypoint = z.infer<typeof rideWaypointSchema>;
+export type RideStop = z.infer<typeof rideStopSchema>;
+export type RideAgreedDropoff = z.infer<typeof rideAgreedDropoffSchema>;
 export type PublicRideMapLocation = z.infer<typeof publicRideMapLocationSchema>;
 export type PublicRideOffer = z.infer<typeof publicRideOfferSchema>;
 export type RideParticipation = z.infer<typeof rideParticipationSchema>;

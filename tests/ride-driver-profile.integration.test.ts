@@ -74,6 +74,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
   const topicEvents: string[] = [];
   let requesterId: string | null = null;
   let offerId: string | null = null;
+  let registeredOfferId: string | null = null;
 
   try {
     const saved = await Promise.all([
@@ -348,9 +349,10 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
         participationId: participation.id,
       };
       const passengerCard = await container.rideDriverCardService.card(requester.id, cardContext);
-      assert.equal(passengerCard.registrationPlate, details.registrationPlate);
+      assert.equal(passengerCard.registrationPlate, null);
+      assert.deepEqual(passengerCard.displayPhotos, []);
       assert.equal(passengerCard.vehicle.source, "OFFER_SNAPSHOT");
-      assert.equal(passengerCard.statistics.completedRides, 1);
+      assert.equal(passengerCard.statistics.completedRides, null);
       assert.equal(passengerCard.statistics.confirmedReturningPassengers, null);
       assert.equal(passengerCard.canReport, true);
       await assert.rejects(
@@ -470,11 +472,67 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
     await cleanup(secondPhotoCleanup);
     assert.ok(storage.removed.includes(secondKey));
     assert.ok(storage.objects.has(offerPhoto.objectKey));
+    assert.ok(requesterId);
     assert.equal(
-      (await container.rideService.getPublicOfferVehiclePhoto(offer.id)).key,
+      (await container.rideService.getAuthorizedOfferVehiclePhoto(requesterId, offer.id)).key,
       offerPhoto.objectKey,
       "replacing and deleting the default photo leave the Offer-owned snapshot readable",
     );
+
+    const details = {
+      make: "Toyota",
+      model: "Yaris",
+      year: 2020,
+      color: "White",
+      registrationCountry: "FR",
+      registrationPlate: "AB-123-CD",
+    };
+    const reviewedVehicle = (await service.getMine(user.id)).profile;
+    assert.ok(reviewedVehicle);
+    const registeredOffer = await container.rideService.createOffer(user.id, {
+      registeredVehicleReviewedAt: reviewedVehicle.updatedAt,
+      context: "GENERAL",
+      destination: { type: "CUSTOM", customDestinationLabel: "Airport" },
+      originAreaLabel: "Tunis",
+      departureAt: new Date(Date.now() + 7_200_000).toISOString(),
+      totalSeats: 1,
+      vehicleMake: details.make,
+      vehicleModel: details.model,
+      vehicleYear: details.year,
+      vehicleColor: details.color,
+      waypoints: [],
+    });
+    registeredOfferId = registeredOffer.id;
+    const matchedSeat = await db.rideParticipation.create({
+      data: {
+        rideOfferId: registeredOffer.id,
+        passengerUserId: requesterId,
+        seatCount: 1,
+        status: "ACCEPTED",
+        respondedAt: new Date(),
+      },
+    });
+    const context = { kind: "OFFER_PARTICIPATION" as const, participationId: matchedSeat.id };
+    const matched = await container.rideDriverCardService.card(requesterId, context);
+    assert.equal(matched.registrationPlate, details.registrationPlate);
+    assert.equal(matched.displayPhotos.length, 1);
+
+    // A different plate on an otherwise identical car must never appear on the earlier Offer.
+    const replacement = { ...details, registrationPlate: "ZZ-987-ZZ" };
+    await service.saveRegistrationDraft(user.id, replacement);
+    await service.completeRegistration(user.id, {
+      ...replacement,
+      safetyVersion: RIDE_DRIVER_SAFETY_VERSION,
+    });
+    await service.setDisplayPolicyConsent(user.id, RIDE_DRIVER_DISPLAY_POLICY_VERSION);
+    const oldCommitment = await container.rideDriverCardService.card(requesterId, context);
+    assert.equal(oldCommitment.registrationPlate, null);
+    assert.deepEqual(oldCommitment.displayPhotos, []);
+    await assert.rejects(
+      db.user.delete({ where: { id: admin.id } }),
+      /RideDriverReport_reviewedByUserId_fkey/,
+    );
+    await assert.rejects(container.rideDriverCardService.photo(requesterId, context, "FRONT"));
   } finally {
     await db.outboxEvent.deleteMany({
       where: {
@@ -491,6 +549,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       });
       await db.rideOffer.delete({ where: { id: offerId } });
     }
+    if (registeredOfferId) await db.rideOffer.delete({ where: { id: registeredOfferId } });
     await db.user.delete({ where: { id: user.id } });
     await db.user.delete({ where: { id: admin.id } });
     if (requesterId) await db.user.delete({ where: { id: requesterId } });

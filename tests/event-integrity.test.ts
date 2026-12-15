@@ -172,7 +172,7 @@ test("Event frontend consumers use canonical participation actions", async () =>
   assert.match(checkInPage, /eventApi\s*\.myRsvp\(eventId\)/);
   assert.match(checkInPage, /setActions\(result\.actions\)/);
   assert.match(checkInPage, /if \(!actions\?\.canCheckIn \|\| submission\.current\) return/);
-  assert.match(checkInPage, /Location is optional/);
+  assert.match(checkInPage, /t\("locationOptionalRsvp"\)/);
   assert.match(
     checkInPage,
     /eventApi\.checkIn\(eventId, point\?\.latitude, point\?\.longitude, signal\)/,

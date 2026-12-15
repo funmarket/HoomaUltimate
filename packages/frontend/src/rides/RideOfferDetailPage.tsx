@@ -9,6 +9,8 @@ import type {
   RidePrivateLocation,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
+import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
 import { readOfferDetail, isExpectedMeetingPointMiss } from "./ride-private";
 import { RideParticipationWhistleBoard } from "../whistle/HoomaWhistleBoard";
@@ -39,6 +41,7 @@ function closedOfferNotice(status: string): string {
 
 export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const { transport, protectedError, authenticationHref } = useHoomaFrontend();
+  const accountId = useIdentityScope();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [offer, setOffer] = useState<PublicRideOffer | null>(null);
   const [mapLocation, setMapLocation] = useState<PublicRideMapLocation | null>(null);
@@ -51,11 +54,35 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const [driverMeetingPoint, setDriverMeetingPoint] = useState<RideMeetingPoint | null>(null);
   const [privateOrigin, setPrivateOrigin] = useState<RidePrivateLocation | null>(null);
   const [seatCount, setSeatCount] = useState("1");
+  // "" is the Ride destination; otherwise the sequence of a declared stop.
+  const [dropoffSelection, setDropoffSelection] = useState<{
+    readonly offerId: string;
+    readonly accountId: string | null | undefined;
+    readonly termsVersion: number;
+    readonly sequence: string;
+  } | null>(null);
   const [meetingParticipationId, setMeetingParticipationId] = useState("");
   const selectedMeetingParticipationId = useRef("");
   const offerContextId = useRef(offerId);
+  const offerContextAccountId = useRef(accountId);
+  const liveAccountId = useRef(accountId);
+  liveAccountId.current = accountId;
   const privateOperationGeneration = useRef(0);
   const offerRefreshGeneration = useRef(0);
+  const bookingOperationGeneration = useRef(0);
+  const bookingScope = `${offerId}:${accountId ?? "anonymous"}:${offer?.id === offerId ? offer.termsVersion : "loading"}`;
+  const bookingScopeRef = useRef(bookingScope);
+  if (bookingScopeRef.current !== bookingScope) {
+    bookingScopeRef.current = bookingScope;
+    bookingOperationGeneration.current++;
+  }
+  const dropoff =
+    offer?.id === offerId &&
+    dropoffSelection?.offerId === offerId &&
+    dropoffSelection.accountId === accountId &&
+    dropoffSelection.termsVersion === offer.termsVersion
+      ? dropoffSelection.sequence
+      : "";
   const privateAuthorizationKey = useRef("");
   const driverDraftDirty = useRef(false);
   const passengerMeetingPointParticipationId = useRef("");
@@ -72,6 +99,16 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   const [refreshToken, setRefreshToken] = useState(0);
   const [photoRevision, setPhotoRevision] = useState(0);
   const [authorizedPhotoUrl, setAuthorizedPhotoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDropoffSelection((current) =>
+      current?.offerId === offerId &&
+      current.accountId === accountId &&
+      current.termsVersion === offer?.termsVersion
+        ? current
+        : null,
+    );
+  }, [accountId, offer?.termsVersion, offerId]);
 
   useEffect(() => startRideLifecycleRefresh(() => setRefreshToken((value) => value + 1)), []);
 
@@ -124,17 +161,23 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
   useEffect(() => {
     let active = true;
     const requestedOfferId = offerId;
+    const requestedAccountId = accountId;
     const refreshGeneration = ++offerRefreshGeneration.current;
     const isCurrentRefresh = () =>
       active &&
+      requestedAccountId === liveAccountId.current &&
+      requestedAccountId === offerContextAccountId.current &&
       isCurrentRideOperation(
         { resourceId: requestedOfferId, generation: refreshGeneration },
         { resourceId: offerContextId.current, generation: offerRefreshGeneration.current },
       );
-    const firstLoadForOffer = offerContextId.current !== offerId;
-    if (firstLoadForOffer) {
+    const firstLoadForContext =
+      offerContextId.current !== offerId || offerContextAccountId.current !== accountId;
+    if (firstLoadForContext) {
       offerContextId.current = offerId;
+      offerContextAccountId.current = accountId;
       privateOperationGeneration.current++;
+      bookingOperationGeneration.current++;
       privateAuthorizationKey.current = "";
       driverReadAllowed.current = false;
       driverWriteAllowed.current = false;
@@ -145,6 +188,9 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
       setCanJoin(false);
       setSignedOut(false);
       setMyParticipation(null);
+      setDropoffSelection(null);
+      setSeatCount("1");
+      setBusy(false);
       setHasAuthorizedHistory(false);
       passengerMeetingPointParticipationId.current = "";
       setPassengerMeetingPoint(null);
@@ -272,7 +318,7 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
     return () => {
       active = false;
     };
-  }, [api, offerId, refreshToken]);
+  }, [accountId, api, offerId, refreshToken]);
 
   useEffect(() => {
     if (!meetingParticipationId) {
@@ -333,22 +379,44 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
       Number(seatCount) > offer.availableSeats
     )
       return;
+    const requestScope = bookingScopeRef.current;
+    const requestGeneration = ++bookingOperationGeneration.current;
+    const isCurrentRequest = () =>
+      bookingScopeRef.current === requestScope &&
+      bookingOperationGeneration.current === requestGeneration;
     setBusy(true);
     setMemberError("");
     setNotice("");
     try {
       const participation = await api.requestParticipation(offerId, {
         seatCount: Number(seatCount),
+        termsVersion: offer.termsVersion,
+        ...(dropoff !== "" ? { dropoffSequence: Number(dropoff) } : {}),
       });
+      if (!isCurrentRequest()) return;
       setMyParticipation(participation);
       setNotice(
         "Ride participation requested. The driver must accept before exact meeting details are visible.",
       );
     } catch (reason) {
+      if (!isCurrentRequest()) return;
+      if (reason instanceof HoomaApiError && reason.code === "RIDE_OFFER_TERMS_CHANGED") {
+        // The Ride changed after it was opened: show the new terms and let the passenger choose again.
+        setDropoffSelection(null);
+        setRefreshToken((value) => value + 1);
+      }
       setMemberError(protectedError(reason, "Unable to request this Ride"));
     } finally {
-      setBusy(false);
+      if (isCurrentRequest()) setBusy(false);
     }
+  }
+
+  function selectDropoff(sequence: string) {
+    if (!offer || offer.id !== offerId || sequence === "") {
+      setDropoffSelection(null);
+      return;
+    }
+    setDropoffSelection({ offerId, accountId, termsVersion: offer.termsVersion, sequence });
   }
 
   async function setParticipationStatus(
@@ -672,7 +740,8 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                     <strong>{participation.status}</strong>
                     <span>
                       {passengerLabel(participation)} - {participation.seatCount} seat
-                      {participation.seatCount === 1 ? "" : "s"}
+                      {participation.seatCount === 1 ? "" : "s"} ·{" "}
+                      {agreedDropoffText(participation)}
                     </span>
                   </div>
                   <div className="ride-actions">
@@ -839,6 +908,10 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
             }
             seatCount={seatCount}
             setSeatCount={setSeatCount}
+            destinationLabel={destinationLabel(offer.destination)}
+            stops={offer.waypoints}
+            dropoff={dropoff}
+            setDropoff={selectDropoff}
             availableSeats={offer.availableSeats}
             joinState={
               offer.status !== "OPEN" ||
@@ -871,6 +944,10 @@ function PassengerParticipationPanel({
   onPickup,
   seatCount,
   setSeatCount,
+  destinationLabel,
+  stops,
+  dropoff,
+  setDropoff,
   availableSeats,
   joinState,
   signInHref,
@@ -886,6 +963,10 @@ function PassengerParticipationPanel({
   readonly onPickup: (participation: RideParticipation) => void;
   readonly seatCount: string;
   readonly setSeatCount: (value: string) => void;
+  readonly destinationLabel: string;
+  readonly stops: readonly { readonly sequence: number; readonly areaLabel: string }[];
+  readonly dropoff: string;
+  readonly setDropoff: (value: string) => void;
   readonly availableSeats: number;
   /** closed: saved status, capacity or departure says so. The other three are about the viewer's session. */
   readonly joinState: "ready" | "signed-out" | "unconfirmed" | "closed";
@@ -901,6 +982,7 @@ function PassengerParticipationPanel({
           {myParticipation.seatCount} seat{myParticipation.seatCount === 1 ? "" : "s"} requested.
           This status is restored from your signed-in Ride participation.
         </p>
+        <p className="muted">{agreedDropoffText(myParticipation)}</p>
         {["REQUESTED", "ACCEPTED"].includes(myParticipation.status) ? (
           // After departure a boarded passenger ends their journey instead of cancelling it.
           myParticipation.status === "ACCEPTED" &&
@@ -1017,6 +1099,19 @@ function PassengerParticipationPanel({
           required
         />
       </label>
+      {stops.length > 0 ? (
+        <label className="ride-field">
+          <span>Drop-off</span>
+          <select value={dropoff} onChange={(event) => setDropoff(event.target.value)}>
+            <option value="">{destinationLabel} (destination)</option>
+            {stops.map((stop) => (
+              <option key={stop.sequence} value={String(stop.sequence)}>
+                {stop.areaLabel}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <button
         className="ride-button ride-button--primary"
         type="submit"
@@ -1031,4 +1126,11 @@ function PassengerParticipationPanel({
       </button>
     </form>
   );
+}
+
+/** The drop-off agreed at booking. A seat booked before drop-offs were recorded has none to show. */
+function agreedDropoffText(participation: RideParticipation): string {
+  return participation.dropoff
+    ? `Drop-off: ${participation.dropoff.label}`
+    : "Drop-off: not recorded";
 }

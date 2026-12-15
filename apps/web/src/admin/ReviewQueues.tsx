@@ -3,7 +3,7 @@ import type {
   AdminPlaceOwnershipReviewQueueItem,
   AdminPlaceReviewQueueItem,
 } from "@hooma/contracts/platform-admin";
-import type { AdminGearUpReviewQueueItem } from "@hooma/frontend";
+import type { AdminGearUpReviewQueueItem } from "@hooma/frontend/admin";
 import { AdminIcon } from "./AdminIcons";
 
 type QueueName = "places" | "place-ownership" | "gear-up" | "pitch";

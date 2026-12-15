@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { PlatformAuditEntry, PlatformOverview } from "@hooma/frontend";
+import type { PlatformAuditEntry, PlatformOverview } from "@hooma/frontend/admin";
 import { AdminIcon } from "./AdminIcons";
 
 type AuditLoadState = "loading" | "ready" | "error";

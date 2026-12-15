@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { dismissTopDismissibleLayer } from "@hooma/frontend";
+import { dismissTopDismissibleLayer } from "@hooma/frontend/shell";
 import type { TelegramRuntime } from "./runtime";
 
 export function useTelegramBackButton(runtime: TelegramRuntime): void {

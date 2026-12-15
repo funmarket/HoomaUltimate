@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createRideDriverCardAdminApi, useHoomaFrontend } from "@hooma/frontend";
+import { createRideDriverCardAdminApi } from "@hooma/frontend/admin";
+import { useHoomaFrontend } from "@hooma/frontend/shell";
 import type {
   RideDriverDisplayReviewPage,
   RideDriverReportAdminPage,

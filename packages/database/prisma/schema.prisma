@@ -480,6 +480,8 @@ model User {
   officiatingReportsReturned    OfficiatingReport[]            @relation("OfficiatingReportReturner")
   officiatingReportsConfirmed   OfficiatingReport[]            @relation("OfficiatingReportConfirmer")
   tournamentConfirmedFacts      TournamentConfirmedFact[]      @relation("TournamentConfirmedFact")
+  teamGameOfficialResultsRecorded TeamGameOfficialResult[] @relation("TeamGameOfficialResultRecorder")
+  teamGameOfficialFacts           TeamGameOfficialFact[]   @relation("TeamGameOfficialFact")
   officiatingEventsRecorded     OfficiatingEvent[]             @relation("OfficiatingRecorder")
   officiatingEventsAsPlayer     OfficiatingEvent[]             @relation("OfficiatingEventPlayer")
   officiatingEventsAsIncoming   OfficiatingEvent[]             @relation("OfficiatingEventIncoming")
@@ -1204,6 +1206,8 @@ model TeamGame {
   scheduleProposals TeamGameScheduleProposal[]
   guestInvites      TeamGameGuestInvite[]
   disciplineCards TeamDisciplineCard[]
+  officialResults TeamGameOfficialResult[]
+  officiatingMatch OfficiatingMatch?
 
   @@index([homeTeamId, scheduledAt])
   @@index([awayTeamId, scheduledAt])
@@ -1430,7 +1434,12 @@ model RideOffer {
   vehicleModel           String?
   vehicleColor           String?
   vehicleYear            Int?
+  registeredVehicleKey   String?
   note                   String?
+  // Version of the booking terms (origin, destination, departure, stops, compensation, vehicle). Bumped by the
+  // locked Offer update that changes any of them; a seat request names the version it was shown, so a stale
+  // view can never agree to terms that have since changed.
+  termsVersion           Int                     @default(1)
   status                 RideOfferStatus         @default(OPEN)
   // Instant the driver first confirmed departure. Written once with the OPEN/FULL -> DEPARTED transition
   // and never overwritten; null for Offers that never departed and for Offers that departed before the
@@ -1475,6 +1484,7 @@ model RideDriverProfile {
   photoSizeBytes         Int?
   registrationCountry    String?                       @db.VarChar(2)
   registrationPlate      String?                       @db.VarChar(32)
+  registeredVehicleKey   String                        @default(dbgenerated("(gen_random_uuid())::text"))
   safetyAgreementVersion String?                       @db.VarChar(40)
   safetyAcceptedAt       DateTime?
   displayPolicyVersion   String?                       @db.VarChar(40)
@@ -1627,6 +1637,17 @@ model RideParticipation {
   cancelledAt     DateTime?
   cancelReason    RideParticipationCancelReason?
   completedAt     DateTime?
+  // Which booking attempt this row currently holds: 1 for the first, +1 each time a cancelled seat is requested
+  // again. A later safety share is scoped to (participation, attemptNumber), so an old link never reads a new attempt.
+  attemptNumber   Int                     @default(1)
+  // Null on pre-M4 records whose reviewed terms version cannot be reconstructed.
+  agreedTermsVersion Int?
+  // The drop-off agreed when the seat was requested: the chosen declared stop, or the Offer destination when none
+  // was chosen. A snapshot, never recomputed. Null on seats booked before this existed (agreed drop-off unknown).
+  dropoffLabel     String?
+  dropoffLatitude  Decimal?               @db.Decimal(10, 7)
+  dropoffLongitude Decimal?               @db.Decimal(10, 7)
+  dropoffPlaceId   String?
   // Pickup confirmations: each party owns exactly one. Written once, cleared only by its own party while the
   // participation is live. Either one means the passenger is on board; reliability credit needs the driver's.
   driverConfirmedPickupAt    DateTime?
@@ -1649,6 +1670,10 @@ model RideParticipationAttempt {
   id                         String                         @id @default(cuid())
   participationId            String
   passengerUserId            String
+  attemptNumber              Int
+  agreedTermsVersion         Int?
+  // Label only: the attempt's private coordinates are not archived.
+  dropoffLabel               String?
   seatCount                  Int
   requestedAt                DateTime
   respondedAt                DateTime?
@@ -1661,6 +1686,7 @@ model RideParticipationAttempt {
 
   @@index([participationId, requestedAt])
   @@index([passengerUserId, requestedAt])
+  @@unique([participationId, attemptNumber])
 }
 
 /// Private allegation tied to one completed Ride commitment. It never drives eligibility or sanctions.
@@ -1669,7 +1695,7 @@ model RideDriverReport {
   reporterUserId              String
   driverUserId                String
   rideParticipationId         String?
-  participationRequestedAt    DateTime?
+  participationAttemptNumber  Int?
   rideRequestDriverResponseId String?
   category                    RideDriverReportCategory
   description                 String                    @db.VarChar(2000)
@@ -1679,13 +1705,13 @@ model RideDriverReport {
   reviewedByUserId            String?
   reporter                    User                      @relation("RideDriverReportReporter", fields: [reporterUserId], references: [id], onDelete: Cascade)
   driver                      User                      @relation("RideDriverReportDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
-  reviewedBy                  User?                     @relation("RideDriverReportReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reviewedBy                  User?                     @relation("RideDriverReportReviewer", fields: [reviewedByUserId], references: [id], onDelete: Restrict)
   participation               RideParticipation?        @relation(fields: [rideParticipationId], references: [id], onDelete: Cascade)
   requestResponse             RideRequestDriverResponse? @relation(fields: [rideRequestDriverResponseId], references: [id], onDelete: Cascade)
 
   @@index([status, createdAt, id])
   @@index([driverUserId, createdAt])
-  @@unique([reporterUserId, rideParticipationId, participationRequestedAt], map: "RideDriverReport_offer_commitment_key")
+  @@unique([reporterUserId, rideParticipationId, participationAttemptNumber], map: "RideDriverReport_offer_commitment_key")
   @@unique([reporterUserId, rideRequestDriverResponseId], map: "RideDriverReport_request_commitment_key")
 }
 
@@ -1706,6 +1732,9 @@ model RideOfferWaypoint {
   sequence    Int
   placeId     String?
   areaLabel   String
+  // A custom stop's own point; a Place stop takes its coordinates from the Place and stores none here.
+  latitude    Decimal?  @db.Decimal(10, 7)
+  longitude   Decimal?  @db.Decimal(10, 7)
   rideOffer   RideOffer @relation(fields: [rideOfferId], references: [id], onDelete: Cascade)
   place       Place?    @relation("RideOfferWaypointPlace", fields: [placeId], references: [id], onDelete: Restrict)
 

@@ -288,6 +288,7 @@ export class RideDriverProfileService {
     userId: string,
     slot: RideDriverDisplaySlot,
     variant: "card" | "thumb",
+    expectedMediaId?: string,
   ): Promise<StoredObject> {
     const record = await this.repository.getRegistration(userId);
     const photo = record?.photos.find((value) => value.slot === slot)?.display;
@@ -295,7 +296,8 @@ export class RideDriverProfileService {
       !record ||
       record.displayPolicyVersion !== RIDE_DRIVER_DISPLAY_POLICY_VERSION ||
       !record.displayPolicyAcceptedAt ||
-      !photo
+      !photo ||
+      (expectedMediaId !== undefined && photo.mediaId !== expectedMediaId)
     ) {
       throw new RideError(
         "RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND",

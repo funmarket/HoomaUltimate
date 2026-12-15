@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  RIDE_M4_CUTOVER_MIGRATION,
   WHISTLE_CUTOVER_MIGRATION,
+  requireRideM4CutoverAcknowledgement,
   requireWhistleCutoverAcknowledgement,
 } from "../packages/database/scripts/migrate-deploy.mjs";
 
@@ -56,4 +58,28 @@ test("completed transition does not gate later normal migrations", () => {
   assert.doesNotThrow(() =>
     requireWhistleCutoverAcknowledgement(false, local, { NODE_ENV: "production" }),
   );
+});
+
+test("pending Ride M4 migration needs its exact release acknowledgement, which does not prove drain state", () => {
+  assert.throws(
+    () => requireRideM4CutoverAcknowledgement(true, local, { NODE_ENV: "production" }),
+    /HOOMA_RIDE_M4_CUTOVER_ACK=20261213010000_ride_agreed_dropoff[\s\S]*does not check or prove that older writers have drained/,
+  );
+  assert.throws(
+    () =>
+      requireRideM4CutoverAcknowledgement(true, local, {
+        NODE_ENV: "production",
+        HOOMA_WHISTLE_CUTOVER_ACK: WHISTLE_CUTOVER_MIGRATION,
+        HOOMA_RIDE_M4_CUTOVER_ACK: "yes",
+      }),
+    /coordinated cutover/,
+  );
+  assert.doesNotThrow(() =>
+    requireRideM4CutoverAcknowledgement(true, "postgresql://test@hosted.example/db", {
+      NODE_ENV: "production",
+      HOOMA_RIDE_M4_CUTOVER_ACK: RIDE_M4_CUTOVER_MIGRATION,
+    }),
+  );
+  assert.doesNotThrow(() => requireRideM4CutoverAcknowledgement(true, local, github));
+  assert.doesNotThrow(() => requireRideM4CutoverAcknowledgement(false, local, {}));
 });

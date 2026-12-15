@@ -3,8 +3,9 @@ import {
   HoomaAccountHeader,
   HoomaBottomNav,
   PRIMARY_NAV_ITEMS,
+  setInterfaceProduct,
   useHoomaTranslation,
-} from "@hooma/ui";
+} from "@hooma/ui/shell";
 import {
   clearInteractionNoticeState,
   readInteractionNotice,
@@ -12,7 +13,7 @@ import {
   useAccountInterfaceLanguage,
   useHoomaFrontend,
   useInterfaceLanguageControl,
-} from "@hooma/frontend";
+} from "@hooma/frontend/shell";
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { useAccount } from "../../account/AccountProvider";
 import { DRIVER_REGISTRATION_PATH } from "../../profile/driver-registration-path";
@@ -36,14 +37,38 @@ export function HoomaShell({
   const navigate = useNavigate();
   const location = useLocation();
   const { api, transport } = useHoomaFrontend();
-  const { me, managedTeams, hasPlatformControlAccess, loading, error, refresh, endSession } =
-    useAccount();
+  const {
+    me,
+    managedTeams,
+    hasPlatformControlAccess,
+    loading,
+    error,
+    refresh,
+    endSession,
+    loadAccountAuthority,
+  } = useAccount();
   const [interactionNotice, setInteractionNotice] = useState("");
   const [signOutError, setSignOutError] = useState("");
   const [chromeHidden, setChromeHidden] = useState(false);
   const { t } = useHoomaTranslation("common");
+  const pathname = location.pathname.replace(/\/$/, "") || "/";
+  const play =
+    pathname === "/play" ||
+    /^\/events\/[^/]+\/(?:formation|chat|check-in)$/.test(pathname) ||
+    /^\/events\/shared\/[^/]+$/.test(pathname) ||
+    (pathname === "/events/new" && new URLSearchParams(location.search).get("type") !== "WATCH");
+  const languageProduct = play
+    ? "play"
+    : pathname === "/" || pathname === "/telegram"
+      ? "home"
+      : pathname === "/watch"
+        ? "watch"
+        : null;
+  useLayoutEffect(() => {
+    void setInterfaceProduct(languageProduct).catch(() => undefined);
+  }, [languageProduct, pathname]);
   useAccountInterfaceLanguage(me);
-  const languageControl = useInterfaceLanguageControl(Boolean(me));
+  const languageControl = useInterfaceLanguageControl(me?.id ?? null);
   useTelegramBackButton(runtime);
 
   useEffect(() => runtime.connect(), [runtime]);
@@ -179,6 +204,7 @@ export function HoomaShell({
                 : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`,
             )
           }
+          onMenuOpen={() => void loadAccountAuthority()}
           {...(!hasTelegramIdentity ? { onSignOut: () => void signOut() } : {})}
         />
       ) : null}

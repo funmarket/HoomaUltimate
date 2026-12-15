@@ -18,6 +18,7 @@ import { isAcceptedParticipationLive } from "../domain/ride-policy.js";
 import { isSelectedResponseLive } from "@hooma/domain/rides";
 
 const registrationSelect = {
+  registeredVehicleKey: true,
   vehicleMake: true,
   vehicleModel: true,
   vehicleYear: true,
@@ -37,6 +38,7 @@ const registrationSelect = {
 } as const;
 
 type RegistrationRow = {
+  readonly registeredVehicleKey: string;
   readonly vehicleMake: string;
   readonly vehicleModel: string;
   readonly vehicleYear: number | null;
@@ -103,6 +105,7 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
     let completedCommitment: boolean;
     let canWhistle: boolean;
     let rideVehicle: {
+      readonly registeredVehicleKey: string | null;
       readonly vehicleMake: string | null;
       readonly vehicleModel: string | null;
       readonly vehicleYear: number | null;
@@ -121,12 +124,13 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
           id: true,
           passengerUserId: true,
           status: true,
-          requestedAt: true,
+          attemptNumber: true,
           completedAt: true,
           rideOffer: {
             select: {
               driverUserId: true,
               status: true,
+              registeredVehicleKey: true,
               vehicleMake: true,
               vehicleModel: true,
               vehicleYear: true,
@@ -144,6 +148,7 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
         offerStatus: participation.rideOffer.status,
       });
       rideVehicle = {
+        registeredVehicleKey: participation.rideOffer.registeredVehicleKey,
         vehicleMake: participation.rideOffer.vehicleMake,
         vehicleModel: participation.rideOffer.vehicleModel,
         vehicleYear: participation.rideOffer.vehicleYear,
@@ -154,7 +159,7 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
           where: {
             reporterUserId: viewerUserId,
             rideParticipationId: participation.id,
-            participationRequestedAt: participation.requestedAt,
+            participationAttemptNumber: participation.attemptNumber,
           },
           select: { id: true },
         })) !== null;
@@ -195,7 +200,17 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
       select: registrationSelect,
     });
     const complete = isCompleteRegistration(registration);
-    const consented = complete && displayConsent(registration);
+    const sameVehicle =
+      context.kind !== "OFFER_PARTICIPATION" ||
+      (rideVehicle !== null &&
+        registration !== null &&
+        rideVehicle.registeredVehicleKey !== null &&
+        rideVehicle.registeredVehicleKey === registration.registeredVehicleKey &&
+        rideVehicle.vehicleMake === registration.vehicleMake &&
+        rideVehicle.vehicleModel === registration.vehicleModel &&
+        rideVehicle.vehicleYear === registration.vehicleYear &&
+        rideVehicle.vehicleColor === registration.vehicleColor);
+    const consented = complete && sameVehicle && displayConsent(registration);
     const vehicle =
       context.kind === "OFFER_PARTICIPATION"
         ? {
@@ -224,12 +239,13 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
       completedCommitment,
       canWhistle,
       hasReported,
-      registrationComplete: complete,
+      registrationComplete: complete && sameVehicle,
       displayPolicyAccepted: consented,
       registrationPlate: consented ? (registration?.registrationPlate ?? null) : null,
-      vehicle: consented
-        ? vehicle
-        : { source: "UNAVAILABLE", make: null, model: null, year: null, color: null },
+      vehicle:
+        consented || vehicle.source === "OFFER_SNAPSHOT"
+          ? vehicle
+          : { source: "UNAVAILABLE", make: null, model: null, year: null, color: null },
       displayPhotos: cardPhotos(registration, consented),
     };
   }
@@ -298,14 +314,18 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
               status: "COMPLETED",
               completedAt: { not: null },
             },
-            select: { id: true, requestedAt: true, rideOffer: { select: { driverUserId: true } } },
+            select: {
+              id: true,
+              attemptNumber: true,
+              rideOffer: { select: { driverUserId: true } },
+            },
           });
           if (!commitment) return null;
           const existing = await tx.rideDriverReport.findFirst({
             where: {
               reporterUserId: input.reporterUserId,
               rideParticipationId: commitment.id,
-              participationRequestedAt: commitment.requestedAt,
+              participationAttemptNumber: commitment.attemptNumber,
             },
             select: { id: true },
           });
@@ -315,7 +335,7 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
               reporterUserId: input.reporterUserId,
               driverUserId: commitment.rideOffer.driverUserId,
               rideParticipationId: commitment.id,
-              participationRequestedAt: commitment.requestedAt,
+              participationAttemptNumber: commitment.attemptNumber,
               category: input.category,
               description: input.description,
             },

@@ -170,6 +170,7 @@ function validPublicOffer() {
     departureAt: now,
     totalSeats: 3,
     availableSeats: 2,
+    termsVersion: 1,
     compensationTerms: { type: "FREE" as const },
     vehicleMake: "Peugeot",
     vehicleModel: "208",

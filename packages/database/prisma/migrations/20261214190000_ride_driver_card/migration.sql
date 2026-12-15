@@ -1,3 +1,11 @@
+-- Keep legacy Offer snapshots unbound. There is no evidence of the registered vehicle used.
+ALTER TABLE "RideDriverProfile" ADD COLUMN "registeredVehicleKey" TEXT;
+UPDATE "RideDriverProfile" SET "registeredVehicleKey" = gen_random_uuid()::text;
+ALTER TABLE "RideDriverProfile"
+  ALTER COLUMN "registeredVehicleKey" SET DEFAULT (gen_random_uuid())::text,
+  ALTER COLUMN "registeredVehicleKey" SET NOT NULL;
+ALTER TABLE "RideOffer" ADD COLUMN "registeredVehicleKey" TEXT;
+
 CREATE TYPE "RideDriverReportCategory" AS ENUM (
   'DANGEROUS_DRIVING',
   'HARASSMENT',
@@ -45,7 +53,7 @@ CREATE TABLE "RideDriverReport" (
   "reporterUserId" TEXT NOT NULL,
   "driverUserId" TEXT NOT NULL,
   "rideParticipationId" TEXT,
-  "participationRequestedAt" TIMESTAMP(3),
+  "participationAttemptNumber" INTEGER,
   "rideRequestDriverResponseId" TEXT,
   "category" "RideDriverReportCategory" NOT NULL,
   "description" VARCHAR(2000) NOT NULL,
@@ -55,9 +63,9 @@ CREATE TABLE "RideDriverReport" (
   "reviewedByUserId" TEXT,
   CONSTRAINT "RideDriverReport_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "RideDriverReport_context_check" CHECK (
-    ("rideParticipationId" IS NOT NULL AND "rideRequestDriverResponseId" IS NULL AND "participationRequestedAt" IS NOT NULL)
+    ("rideParticipationId" IS NOT NULL AND "rideRequestDriverResponseId" IS NULL AND "participationAttemptNumber" IS NOT NULL AND "participationAttemptNumber" > 0)
     OR
-    ("rideParticipationId" IS NULL AND "rideRequestDriverResponseId" IS NOT NULL AND "participationRequestedAt" IS NULL)
+    ("rideParticipationId" IS NULL AND "rideRequestDriverResponseId" IS NOT NULL AND "participationAttemptNumber" IS NULL)
   ),
   CONSTRAINT "RideDriverReport_review_check" CHECK (
     ("status" = 'SUBMITTED' AND "reviewedAt" IS NULL AND "reviewedByUserId" IS NULL)
@@ -71,7 +79,7 @@ CREATE INDEX "RideDriverReport_status_createdAt_id_idx"
 CREATE INDEX "RideDriverReport_driverUserId_createdAt_idx"
   ON "RideDriverReport"("driverUserId", "createdAt" DESC);
 CREATE UNIQUE INDEX "RideDriverReport_offer_commitment_key"
-  ON "RideDriverReport"("reporterUserId", "rideParticipationId", "participationRequestedAt");
+  ON "RideDriverReport"("reporterUserId", "rideParticipationId", "participationAttemptNumber");
 CREATE UNIQUE INDEX "RideDriverReport_request_commitment_key"
   ON "RideDriverReport"("reporterUserId", "rideRequestDriverResponseId");
 
@@ -83,7 +91,7 @@ ALTER TABLE "RideDriverReport"
   FOREIGN KEY ("driverUserId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "RideDriverReport"
   ADD CONSTRAINT "RideDriverReport_reviewedByUserId_fkey"
-  FOREIGN KEY ("reviewedByUserId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  FOREIGN KEY ("reviewedByUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "RideDriverReport"
   ADD CONSTRAINT "RideDriverReport_rideParticipationId_fkey"
   FOREIGN KEY ("rideParticipationId") REFERENCES "RideParticipation"("id") ON DELETE CASCADE ON UPDATE CASCADE;

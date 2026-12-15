@@ -51,10 +51,11 @@ export class RideDriverCardService {
 
   async photo(viewerUserId: string, context: RideDriverCardContext, slot: RideDriverDisplaySlot) {
     const record = await this.repository.authorizedCard(viewerUserId, context);
-    if (!record || !record.displayPhotos.some((photo) => photo.slot === slot)) {
+    const photo = record?.displayPhotos.find((candidate) => candidate.slot === slot);
+    if (!record || !photo) {
       throw new RideError("RIDE_DRIVER_CARD_PHOTO_NOT_FOUND", "Driver Card photo is unavailable");
     }
-    return this.profile.approvedDisplayPhoto(record.driverUserId, slot, "card");
+    return this.profile.approvedDisplayPhoto(record.driverUserId, slot, "card", photo.mediaId);
   }
 
   async report(viewerUserId: string, context: RideDriverCardContext, input: RideDriverReportInput) {

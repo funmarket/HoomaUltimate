@@ -19,6 +19,12 @@ import { RideSectionHeader } from "./RideSectionHeader";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
 import {
+  RideStopsEditor,
+  stopDraftsFromStops,
+  waypointInputsFromDrafts,
+  type RideStopDraft,
+} from "./RideStopsEditor";
+import {
   dateTimeInputValue,
   dateTimeInputValueFromIso,
   destinationFormState,
@@ -85,10 +91,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const [vehicleModel, setVehicleModel] = useState("");
   const [vehicleYear, setVehicleYear] = useState("");
   const [vehicleColor, setVehicleColor] = useState("");
+  const [registeredVehicleReviewedAt, setRegisteredVehicleReviewedAt] = useState<string>();
   const [copyDefaultVehiclePhoto, setCopyDefaultVehiclePhoto] = useState(false);
   const [defaultVehicleAvailable, setDefaultVehicleAvailable] = useState(false);
   const [loadingDefaultVehicle, setLoadingDefaultVehicle] = useState(false);
   const [note, setNote] = useState("");
+  const [stops, setStops] = useState<RideStopDraft[]>([]);
   const [vehiclePhotoFile, setVehiclePhotoFile] = useState<File | null>(null);
   const vehiclePhotoInput = useRef<HTMLInputElement>(null);
   const vehiclePhotoPreview = useMemo(
@@ -117,8 +125,11 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     setError("");
     void api
       .manageOffer(offerId)
-      .then((offer) => {
+      .then(async (offer) => {
+        // The owner's own stops carry their exact points, which the public offer does not.
+        const ownStops = offer.waypoints.length > 0 ? (await api.offerStops(offerId)).items : [];
         if (!active) return;
+        setStops(stopDraftsFromStops(ownStops));
         setExistingOffer(offer);
         setRideContext(offer.context);
         setDestination(destinationFormState(offer.destination, offer.customDestinationLocation));
@@ -155,6 +166,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         return;
       }
       setDefaultVehicleAvailable(true);
+      setRegisteredVehicleReviewedAt(saved.profile.updatedAt);
       setVehicleMake(saved.profile.make);
       setVehicleModel(saved.profile.model);
       setVehicleYear(saved.profile.year === null ? "" : String(saved.profile.year));
@@ -193,12 +205,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         vehicleYear: vehicleYear ? Number(vehicleYear) : null,
         vehicleColor: vehicleColor.trim() || null,
         note: note.trim() || null,
-        waypoints:
-          existingOffer?.waypoints.map((waypoint) => ({
-            sequence: waypoint.sequence,
-            placeId: waypoint.placeId,
-            areaLabel: waypoint.areaLabel,
-          })) ?? [],
+        waypoints: waypointInputsFromDrafts(stops),
       };
 
       // An unchanged origin is not sent on edit, so a canonical Place or Event origin keeps its
@@ -208,7 +215,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             offerId,
             originLocationEdited ? { ...sharedInput, originLocation } : sharedInput,
           )
-        : await api.createOffer({ ...sharedInput, originLocation });
+        : await api.createOffer({ ...sharedInput, originLocation, registeredVehicleReviewedAt });
       const shouldCopyPhoto = copyDefaultVehiclePhoto && !vehiclePhotoFile;
       if (shouldCopyPhoto || (!offerId && vehiclePhotoFile)) setInitialPhotoUpload(true);
       setExistingOffer(saved);
@@ -387,6 +394,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 />
               </label>
             </section>
+            <RideStopsEditor stops={stops} onChange={setStops} />
             <section className="ride-form-section">
               <p className="eyebrow">SEATS</p>
               <label className="ride-field">
@@ -432,14 +440,20 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                   <span>Vehicle make</span>
                   <input
                     value={vehicleMake}
-                    onChange={(event) => setVehicleMake(event.target.value)}
+                    onChange={(event) => {
+                      setRegisteredVehicleReviewedAt(undefined);
+                      setVehicleMake(event.target.value);
+                    }}
                   />
                 </label>
                 <label className="ride-field">
                   <span>Vehicle model</span>
                   <input
                     value={vehicleModel}
-                    onChange={(event) => setVehicleModel(event.target.value)}
+                    onChange={(event) => {
+                      setRegisteredVehicleReviewedAt(undefined);
+                      setVehicleModel(event.target.value);
+                    }}
                   />
                 </label>
                 <label className="ride-field">
@@ -450,14 +464,20 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                     min="1886"
                     max={new Date().getFullYear() + 1}
                     value={vehicleYear}
-                    onChange={(event) => setVehicleYear(event.target.value)}
+                    onChange={(event) => {
+                      setRegisteredVehicleReviewedAt(undefined);
+                      setVehicleYear(event.target.value);
+                    }}
                   />
                 </label>
                 <label className="ride-field">
                   <span>Vehicle color</span>
                   <input
                     value={vehicleColor}
-                    onChange={(event) => setVehicleColor(event.target.value)}
+                    onChange={(event) => {
+                      setRegisteredVehicleReviewedAt(undefined);
+                      setVehicleColor(event.target.value);
+                    }}
                   />
                 </label>
               </div>

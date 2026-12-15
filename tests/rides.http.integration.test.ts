@@ -226,10 +226,26 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       "RIDE_OFFER_MANAGE_FORBIDDEN",
     );
 
-    const join = await fetch(`${base}/api/v1/rides/offers/${offer.id}/participations`, {
+    const legacyJoin = await fetch(`${base}/api/v1/rides/offers/${offer.id}/participations`, {
       method: "POST",
       headers: headers(passenger.cookie),
       body: JSON.stringify({ seatCount: 1 }),
+    });
+    assert.equal(legacyJoin.status, 409);
+    assert.equal(
+      ((await legacyJoin.json()) as { error: { code: string } }).error.code,
+      "RIDE_OFFER_TERMS_CHANGED",
+    );
+    const missingVersionReadback = await fetch(
+      `${base}/api/v1/rides/offers/${offer.id}/participations/me`,
+      { headers: headers(passenger.cookie) },
+    );
+    assert.equal(missingVersionReadback.status, 404);
+
+    const join = await fetch(`${base}/api/v1/rides/offers/${offer.id}/participations`, {
+      method: "POST",
+      headers: headers(passenger.cookie),
+      body: JSON.stringify({ seatCount: 1, termsVersion: 1 }),
     });
     assert.equal(join.status, 201);
     const participation = (await join.json()) as {
@@ -675,7 +691,7 @@ test("Ride My Rides reconstructs authenticated actor activity without leaking pr
       const response = await fetch(`${base}/api/v1/rides/offers/${offerId}/participations`, {
         method: "POST",
         headers: headers(cookie),
-        body: JSON.stringify({ seatCount: 1 }),
+        body: JSON.stringify({ seatCount: 1, termsVersion: 1 }),
       });
       assert.equal(response.status, 201);
       return (await response.json()) as { id: string };
@@ -692,7 +708,7 @@ test("Ride My Rides reconstructs authenticated actor activity without leaking pr
       {
         method: "POST",
         headers: headers(passengerA.cookie),
-        body: JSON.stringify({ seatCount: 1 }),
+        body: JSON.stringify({ seatCount: 1, termsVersion: 1 }),
       },
     );
     assert.equal(participationResponse.status, 201);

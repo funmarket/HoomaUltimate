@@ -8,6 +8,7 @@ import type {
   RideMineOfferList,
   RideOfferCreateInput,
   RideOfferStatus,
+  RideStop,
   RideDestinationInput,
   RideMatchDayLeg,
   RideOfferUpdateInput,
@@ -74,6 +75,11 @@ export interface RideOfferRepository {
   getPublic(rideOfferId: string): Promise<PublicRideOffer | null>;
   getAuthorizedHistory(rideOfferId: string, viewerUserId: string): Promise<PublicRideOffer | null>;
   getForOwner(rideOfferId: string, driverUserId: string): Promise<RideOfferForOwnerRecord | null>;
+  /** The Offer's stops with their points, for its driver and for a passenger whose seat is accepted; null for anyone else. */
+  listStopsForViewer(
+    rideOfferId: string,
+    viewerUserId: string,
+  ): Promise<readonly RideStop[] | null>;
   getPrivateOriginForViewer(
     rideOfferId: string,
     viewerUserId: string,

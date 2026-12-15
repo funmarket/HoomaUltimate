@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   RIDE_DRIVER_DISPLAY_POLICY_VERSION,
   RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
@@ -97,18 +98,30 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
     readonly vehicleYear: number | null;
     readonly vehicleColor: string | null;
   }): Promise<RideDriverProfileRecord> {
-    const row = await this.db.rideDriverProfile.upsert({
-      where: { userId: input.userId },
-      create: { ...input },
-      update: {
-        vehicleMake: input.vehicleMake,
-        vehicleModel: input.vehicleModel,
-        vehicleYear: input.vehicleYear,
-        vehicleColor: input.vehicleColor,
-      },
-      select,
+    const { userId, ...vehicle } = input;
+    return this.db.$transaction(async (tx) => {
+      // Ensure the owner row exists before taking the same lock as registration and media writes.
+      await tx.rideDriverProfile.createMany({ data: [input], skipDuplicates: true });
+      await lockRegistration(tx, userId);
+      const current = await tx.rideDriverProfile.findUniqueOrThrow({
+        where: { userId },
+        select,
+      });
+      if (sameVehicle(current, vehicle)) return serialize(current);
+      await clearDisplayApprovals(tx, userId);
+      return serialize(
+        await tx.rideDriverProfile.update({
+          where: { userId },
+          data: {
+            ...vehicle,
+            ...resetRegistrationAuthority(),
+            registrationCountry: null,
+            registrationPlate: null,
+          },
+          select,
+        }),
+      );
     });
-    return serialize(row);
   }
 
   async getRegistration(userId: string): Promise<RideDriverRegistrationRecord | null> {
@@ -132,42 +145,55 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
       registrationCountry: input.registrationCountry,
       registrationPlate: input.registrationPlate,
     };
-    if (!safetyVersion) {
-      return serializeRegistration(
-        await this.db.rideDriverProfile.upsert({
-          where: { userId },
-          create: { userId, ...vehicle },
-          update: vehicle,
-          select: registrationSelect,
-        }),
-      );
-    }
     return this.db.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<Array<{ userId: string }>>(
-        Prisma.sql`SELECT "userId" FROM "RideDriverProfile" WHERE "userId" = ${userId} FOR UPDATE`,
-      );
-      const current = locked.length
-        ? await tx.rideDriverProfile.findUnique({ where: { userId }, select: registrationSelect })
-        : null;
+      if (!safetyVersion) {
+        await tx.rideDriverProfile.createMany({
+          data: [{ userId, ...vehicle }],
+          skipDuplicates: true,
+        });
+      }
+      await lockRegistration(tx, userId);
+      const current = await tx.rideDriverProfile.findUnique({
+        where: { userId },
+        select: registrationSelect,
+      });
+      const identityChanged =
+        current !== null &&
+        (!sameVehicle(current, vehicle) ||
+          current.registrationCountry !== vehicle.registrationCountry ||
+          current.registrationPlate !== vehicle.registrationPlate);
       if (
-        !current ||
-        vehicle.vehicleYear === null ||
-        !vehicle.vehicleColor ||
-        !vehicle.registrationCountry ||
-        !vehicle.registrationPlate ||
-        !RIDE_DRIVER_REGISTRATION_SLOTS.every((slot) =>
-          current.registrationPhotos.some((photo) => photo.slot === slot),
-        )
+        safetyVersion &&
+        (!current ||
+          vehicle.vehicleYear === null ||
+          !vehicle.vehicleColor ||
+          !vehicle.registrationCountry ||
+          !vehicle.registrationPlate ||
+          !RIDE_DRIVER_REGISTRATION_SLOTS.every((slot) =>
+            current.registrationPhotos.some((photo) => photo.slot === slot),
+          ))
       ) {
         throw new RideError(
           "RIDE_DRIVER_REGISTRATION_INCOMPLETE",
           "Complete the vehicle details and all six photos first",
         );
       }
+      if (identityChanged) await clearDisplayApprovals(tx, userId);
       return serializeRegistration(
         await tx.rideDriverProfile.update({
           where: { userId },
-          data: { ...vehicle, safetyAgreementVersion: safetyVersion, safetyAcceptedAt: new Date() },
+          data: {
+            ...vehicle,
+            ...(identityChanged ? resetRegistrationAuthority() : {}),
+            ...(safetyVersion
+              ? {
+                  safetyAgreementVersion: safetyVersion,
+                  safetyAcceptedAt: identityChanged
+                    ? new Date()
+                    : (current?.safetyAcceptedAt ?? new Date()),
+                }
+              : {}),
+          },
           select: registrationSelect,
         }),
       );
@@ -480,6 +506,47 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
       }),
     ]);
     return offer !== null || acceptedGlobalResponse !== null;
+  }
+}
+
+function sameVehicle(
+  current: Pick<Row, "vehicleMake" | "vehicleModel" | "vehicleYear" | "vehicleColor">,
+  next: Pick<Row, "vehicleMake" | "vehicleModel" | "vehicleYear" | "vehicleColor">,
+): boolean {
+  return (
+    current.vehicleMake === next.vehicleMake &&
+    current.vehicleModel === next.vehicleModel &&
+    current.vehicleYear === next.vehicleYear &&
+    current.vehicleColor === next.vehicleColor
+  );
+}
+
+function resetRegistrationAuthority() {
+  return {
+    registeredVehicleKey: randomUUID(),
+    safetyAgreementVersion: null,
+    safetyAcceptedAt: null,
+    displayPolicyVersion: null,
+    displayPolicyAcceptedAt: null,
+  };
+}
+
+async function lockRegistration(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  await tx.$queryRaw`SELECT "userId" FROM "RideDriverProfile" WHERE "userId" = ${userId} FOR UPDATE`;
+}
+
+async function clearDisplayApprovals(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  const photos = await tx.rideDriverDisplayPhoto.findMany({
+    where: { userId },
+    select: { mediaId: true, objectKey: true },
+  });
+  await tx.rideDriverDisplayPhoto.deleteMany({ where: { userId } });
+  for (const photo of photos) {
+    await schedulePhotoCleanup(tx, userId, photo.mediaId, photo.objectKey, [
+      "master",
+      "card",
+      "thumb",
+    ]);
   }
 }
 

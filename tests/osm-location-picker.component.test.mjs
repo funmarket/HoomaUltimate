@@ -229,6 +229,65 @@ test("authorized private meeting-point coordinates render on the shared tile-fre
   }
 });
 
+test("the custom Ride stop editor uses the local-only picker and saves only confirmed points", async () => {
+  const { RideStopsEditor, stopDraftsFromStops, waypointInputsFromDrafts } =
+    await import("../packages/frontend/src/rides/RideStopsEditor.tsx");
+  const original = {
+    sequence: 0,
+    placeId: null,
+    areaLabel: "North gate",
+    latitude: 36.8,
+    longitude: 10.2,
+  };
+  let draft = stopDraftsFromStops([original]);
+  const updates = [];
+  function Editor() {
+    const [stops, setStops] = React.useState(draft);
+    return React.createElement(RideStopsEditor, {
+      stops,
+      onChange: (next) => {
+        draft = next;
+        updates.push(waypointInputsFromDrafts(next));
+        setStops(next);
+      },
+    });
+  }
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } },
+      React.createElement(Editor),
+    ),
+  );
+  const movePoint = () =>
+    act(() => maps.at(-1).handlers.click({ lngLat: { lat: 36.81, lng: 10.21 } }));
+  try {
+    fireEvent.click(view.getByRole("button", { name: "Change stop 1 point" }));
+    await view.findByRole("button", { name: "Confirm location" });
+    assert.deepEqual(maps.at(-1).options.center, [10.2, 36.8]);
+    assert.deepEqual(maps.at(-1).options.style.sources, {});
+    assert.deepEqual(maps.at(-1).options.style.layers, []);
+    assert.equal(view.queryByRole("button", { name: "Search", exact: true }), null);
+    assert.equal(view.queryByRole("button", { name: "Look up address for selected point" }), null);
+    assert.ok(view.getByRole("button", { name: "Use current location" }));
+    movePoint();
+    fireEvent.click(view.getByRole("button", { name: "Cancel", exact: true }));
+    assert.deepEqual(updates, []);
+
+    fireEvent.click(view.getByRole("button", { name: "Change stop 1 point" }));
+    await view.findByRole("button", { name: "Confirm location" });
+    assert.deepEqual(maps.at(-1).options.center, [10.2, 36.8]);
+    movePoint();
+    fireEvent.change(view.getByLabelText("Location description"), {
+      target: { value: "Near the entrance" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Confirm location" }));
+    assert.deepEqual(updates, [[{ ...original, latitude: 36.81, longitude: 10.21 }]]);
+  } finally {
+    view.unmount();
+  }
+});
+
 test("picker stages click/drag/center selections and only commits labeled locations on Confirm", async () => {
   const confirmed = [],
     cancelled = [];
