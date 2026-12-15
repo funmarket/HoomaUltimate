@@ -19,6 +19,7 @@ import { RideHistoryIcon } from "./RideIcons";
 import { RideCoordinationCard, RideCoordinationMeetingPoint } from "./RideCoordinationCard";
 import { RideSharedPickupDirections } from "./RideSharedPickupDirections";
 import { RideRequestResponseWhistleBoard } from "../whistle/HoomaWhistleBoard";
+import { RideDriverCardButton } from "./RideDriverCardButton";
 
 type ResponseStatus = RideRequestResponseForOwner["status"];
 
@@ -223,6 +224,11 @@ export function RideRequestResponsePanel({
             <div>
               <strong>{OWNER_OUTCOME[response.status]}</strong>
               <span>{driverLabel(response)}</span>
+              {response.status === "ACCEPTED" ? (
+                <RideDriverCardButton
+                  context={{ kind: "REQUEST_RESPONSE", responseId: response.id }}
+                />
+              ) : null}
             </div>
             {response.status === "OFFERED" && canDecide && loaded && !loadError ? (
               <div className="ride-actions">

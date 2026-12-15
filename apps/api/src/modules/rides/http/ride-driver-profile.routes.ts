@@ -5,6 +5,7 @@ import {
   rideDriverRegistrationDraftSchema,
   rideDriverRegistrationCompleteSchema,
   rideDriverRegistrationSlotSchema,
+  rideDriverDisplayPolicyConsentSchema,
 } from "@hooma/contracts/rides";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -98,6 +99,23 @@ export function createRideDriverProfileMemberRouter(service: RideDriverProfileSe
       response
         .set("cache-control", "private, no-store")
         .json(await service.completeRegistration(getAuth(request).userId, input));
+    }),
+  );
+  router.put(
+    "/driver-profile/registration/display-policy",
+    asyncHandler(async (request, response) => {
+      const input = rideDriverDisplayPolicyConsentSchema.parse(request.body);
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.setDisplayPolicyConsent(getAuth(request).userId, input.version));
+    }),
+  );
+  router.delete(
+    "/driver-profile/registration/display-policy",
+    asyncHandler(async (request, response) => {
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.setDisplayPolicyConsent(getAuth(request).userId, null));
     }),
   );
   router.get(

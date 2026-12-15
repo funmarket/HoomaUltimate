@@ -1020,6 +1020,26 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Gamer Profile links from Profile use the canonical Gaming view so they reach game profiles and handles directly.
 - Integration observation: the Driver Card route is shared with the pending Ride display-policy consent change. Its authenticated member branch should retain the recovered page wrapper, keyed vehicle editor and back navigation when consent is added as a sibling. Keep both progress entries and preserve the private registration media path and separate public visibility controls.
 
+## Driver Card engineering observations (2026-12-14; durable source notes)
+
+- **Registration completeness is not verification.** `RideDriverProfile` owns current vehicle and registration; completeness proves required fields/photos/terms exist, not identity or eligibility. Do not render a Verified Driver badge or change booking authorization from this fact. Owner: Ride; App Admin review is a separate capability.
+- **Original registration media is not passenger media.** Admin-approved derivatives use fresh media IDs and shared `PHOTO_STANDARD` variants; a separate derivative is required for any passenger-visible vehicle or face image. Vehicle derivatives require plate masking before Admin approval. Identity's existing `showVehicle` preference remains the public gate; Ride authorizes matched-card reads. Owner: Ride + Identity preference reader; Global Media retains media processing/storage authority.
+- **Pickup and completion do not prove safety.** Completed ride totals can be counted from completed Ride records. Returning passengers require pickup evidence on distinct Ride IDs; absent boarding evidence stays unknown. Completion rate and safety-confirmed rides remain unavailable until canonical denominator and explicit safety-fact sources exist. Owner: Ride statistics reader; Product Owner decides future fact semantics.
+- **Reports are allegations until adjudicated.** One completed-commitment report per passenger is stored privately and exposed only to App Admin. `REVIEWED` is queue triage; it is not a strike or discipline outcome. Reporting does not enforce the three-strike direction. Appeals, strike correction and in-flight accepted-Ride treatment remain policy dependencies. Owner: Ride report workflow + App Admin authority; Product Owner owns adjudication policy.
+- **Rebooked-seat identity is phase-aware.** `RideParticipationAttempt` archives superseded cancelled seat facts; only a completed current participation can be reported, and completed participations cannot be reopened. The report stores the participation ID and the M4 attempt number for the completed commitment. Owner: Ride lifecycle and report persistence.
+
+## Driver Card integration correction (#782, 2026-12-14)
+
+- **Global appearance authority:** new Driver Card and Admin evidence surfaces must consume `--hooma-palette-*` roles. Hard-coded dark fills in feature CSS bypass Light palette ownership and caused the appearance authority test to detect uncovered dark-only surfaces. Owner: Global Appearance defines roles; Ride/Admin consume them.
+- **Control Room projection:** Driver Safety already belongs in `controlRoomToolsFor` and is exposed only to Platform Owners. The component test's owner inventory predated that approved tool; update the expected owner projection and verify its route while leaving delegated-manager projections unchanged. Owner: Platform Control Room navigation; Ride owns the workspace.
+- **Integration checkpoint:** #782 follows the latest #778 Profile presentation so ATLAS DOT's artwork, registration layout and Profile composition remain canonical. The Rider-owned consent, card, media authorization and reporting flows remain in their existing Ride entry points.
+
+## Ride Driver Card integration follow-up
+
+- Offer snapshots bind to a registration identity only when the driver chooses the saved vehicle and Ride can confirm that registration at creation. A later registration change retires approval derivatives through the existing cleanup outbox and prevents the previous Ride from yielding the replacement plate or photos.
+- Report dedupe uses the canonical M4 seat attempt. The reviewer foreign key restricts deletion consistently with the reviewed-row constraint. The Admin client uses the scoped Admin entry, and the consent panel is keyed by account.
+- Request Detail and Driver Card reuse the existing account identity scope to discard private state on account changes. Driver Card also isolates Ride context, resets the passenger card when its existing commitment projection changes, and cancels obsolete reads and report submissions. Client cancellation does not undo a committed report; server authorization and attempt-specific report dedupe remain authoritative.
+
 ## Ride M6 lifecycle delivery
 
 - Ride now writes recipient-scoped intents in the same transaction as each supported response, Request, or seat transition. Expiry queues notices for the actual rows updated. The shared inbox retains Arena's released view and appends Ride lifecycle types in view 14.
