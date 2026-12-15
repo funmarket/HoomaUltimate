@@ -145,12 +145,7 @@ test("Play Again ignores stale dates; explicit weekly repeats use the newly sele
   assert.deepEqual(start, { kind: "OK", iso: "2027-03-27T17:00:00.000Z" });
   assert.deepEqual(end, { kind: "OK", iso: "2027-03-27T18:00:00.000Z" });
   if (start.kind !== "OK" || end.kind !== "OK") throw new Error("Invalid selected schedule");
-  const [next] = weeklyOccurrences(
-    new Date(start.iso),
-    new Date(end.iso),
-    prefill.timeZone,
-    1,
-  );
+  const [next] = weeklyOccurrences(new Date(start.iso), new Date(end.iso), prefill.timeZone, 1);
   assert.equal(next?.startsAt.toISOString(), "2027-04-03T16:00:00.000Z");
   assert.equal(next?.endsAt?.toISOString(), "2027-04-03T17:00:00.000Z");
 });

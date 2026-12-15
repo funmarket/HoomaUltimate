@@ -342,12 +342,7 @@ export function CreateEventPage() {
     <div className="form-grid">
       <label>
         {t("starts")}
-        <input
-          name="startsAt"
-          type="datetime-local"
-          required
-          defaultValue={playPrefill.startsAt}
-        />
+        <input name="startsAt" type="datetime-local" required defaultValue={playPrefill.startsAt} />
       </label>
       <label>
         {t("ends")}
