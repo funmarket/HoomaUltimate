@@ -449,12 +449,15 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       (await db.teamGame.findUniqueOrThrow({ where: { id: expiringGame.id } })).status,
       "COMPLETED",
     );
-    await expiring.command(
+    const rejection = await call(
       referee,
-      "period",
+      `${expiring.path}/period`,
       { command: "FULL_TIME", expectedRevision: expired.revision },
       409,
     );
+    assert.partialDeepStrictEqual(rejection, {
+      error: { code: "OFFICIATING_INVALID_TRANSITION" },
+    });
   }
 
   const stopped = await fixture();
