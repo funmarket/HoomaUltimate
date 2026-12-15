@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@hooma/database";
-import { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
+import type { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
 import { PrismaRefereeBoardStore } from "../modules/officiating/infrastructure/prisma-referee-board.store.js";
 
 export function createTournamentBoardStore(
