@@ -435,8 +435,13 @@ test("custom destination keeps its text, saves a point, and clears it when desti
   }
   const view = render(React.createElement(Form));
   try {
+    const mapsBeforeOpen = maps.length;
     fireEvent.click(view.getByRole("button", { name: "MAP" }));
     await view.findByText("Confirm location");
+    await waitFor(() => {
+      assert.ok(maps.length > mapsBeforeOpen);
+      assert.equal(view.getByText("Select map center").disabled, false);
+    });
     await choose(view, "click");
     fireEvent.click(view.getByText("Confirm location"));
     assert.equal(destination.customDestinationLabel, "Entered venue");
