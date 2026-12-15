@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
-import { TeamDiscoveryCard, TeamMatchCard } from "@hooma/ui";
+import { TeamDiscoveryCard, TeamMatchCard } from "@hooma/ui/team";
 import type { ManagedTeam, PublicTeamSummary, TeamChallengeSummary, TeamGameSummary } from "../api";
 import { useHoomaFrontend } from "../context";
 import { useManagedTeamImages } from "./use-managed-team-images";

@@ -5,7 +5,7 @@ import {
   type TournamentDrawPreview,
 } from "@hooma/contracts/tournaments";
 import type { createTournamentsApi } from "./api";
-import { TeamMatchCard } from "@hooma/ui";
+import { TeamMatchCard } from "@hooma/ui/team";
 import { roundLabel } from "./tournament-format";
 
 type Api = ReturnType<typeof createTournamentsApi>;

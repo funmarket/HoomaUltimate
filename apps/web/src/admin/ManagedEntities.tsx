@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { PublicCommunitySummary, PublicTeamSummary } from "@hooma/frontend";
+import type { PublicCommunitySummary, PublicTeamSummary } from "@hooma/frontend/shell";
 import { AdminSelect } from "./AdminSelect";
 
 type EntityLoadState = "loading" | "ready" | "error";

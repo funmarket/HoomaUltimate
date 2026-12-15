@@ -1286,3 +1286,30 @@ test("Identical official replays racing under the Tournament lock all succeed, w
     await f.cleanup();
   }
 });
+
+test("A Referee Board belongs to exactly one context, enforced by the database", async () => {
+  // Neither context: refused by OfficiatingMatch_context_check.
+  await assert.rejects(
+    () => db.officiatingMatch.create({ data: {} }),
+    /OfficiatingMatch_context_check/,
+  );
+  // A TeamGame that does not exist: refused by the real foreign key, not by application code.
+  await assert.rejects(
+    () =>
+      db.officiatingMatch.create({
+        data: { teamGameId: `missing-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
+      }),
+    /OfficiatingMatch_teamGameId_fkey/,
+  );
+  // Both contexts at once: refused by the same check.
+  await assert.rejects(
+    () =>
+      db.officiatingMatch.create({
+        data: {
+          tournamentMatchId: `missing-${Date.now()}`,
+          teamGameId: `missing-${Date.now()}`,
+        },
+      }),
+    /OfficiatingMatch_context_check|OfficiatingMatch_tournamentMatchId_fkey|OfficiatingMatch_teamGameId_fkey/,
+  );
+});

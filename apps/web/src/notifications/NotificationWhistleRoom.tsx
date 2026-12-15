@@ -1,12 +1,8 @@
 import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
 import { useCallback, useEffect, useMemo } from "react";
-import {
-  createProfileApi,
-  useHoomaFrontend,
-  useWhistleConversation,
-  WhistleRoom,
-  WhistleComposer,
-} from "@hooma/frontend";
+import { useWhistleConversation, WhistleRoom, WhistleComposer } from "@hooma/frontend/whistle";
+import { createProfileApi } from "@hooma/frontend/profile";
+import { useHoomaFrontend } from "@hooma/frontend/shell";
 
 export function NotificationWhistleRoom({
   notificationId,

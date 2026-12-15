@@ -1,5 +1,5 @@
 import { useRef, type MouseEvent, type TouchEvent } from "react";
-import { TeamExpandIcon, TeamMatchCard } from "@hooma/ui";
+import { TeamExpandIcon, TeamMatchCard } from "@hooma/ui/team";
 import {
   knockoutAdvancement,
   type TournamentDetail,

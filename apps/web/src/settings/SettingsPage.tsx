@@ -6,8 +6,8 @@ import {
   createTelegramLinkCode,
   readLoginMethods,
   useHoomaFrontend,
-} from "@hooma/frontend";
-import { AppearanceSettings } from "@hooma/ui";
+} from "@hooma/frontend/shell";
+import { AppearanceSettings } from "@hooma/ui/settings";
 import { useAccount } from "../account/AccountProvider";
 import { webAppearanceChoices, getWebAppearanceMode, saveWebAppearanceMode } from "./theme";
 

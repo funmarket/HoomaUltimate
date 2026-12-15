@@ -150,7 +150,10 @@ test("Place detail first paint is independent from bounded Watch event paginatio
   assert.match(api, /placeId\?: string/);
   assert.match(api, /params\.set\("placeId", query\.placeId\)/);
   assert.match(watch, /eventApi\.publicWatch\(\{ cursor: nextCursor \}\)/);
-  assert.match(watch, /Load more events/);
+  assert.match(watch, /onClick=\{\(\) => void loadMore\(\)\}/);
+  assert.match(watch, /disabled=\{loadingMore\}/);
+  assert.match(watch, /t\(loadingMore \? "loadingMore" : "loadMore"\)/);
+  assert.match(source("packages/ui/src/i18n/catalogs/en/watch.ts"), /loadMore: "More events"/);
   assert.match(detail, /const PLACE_EVENT_PAGE_SIZE = 20/);
   assert.match(detail, /placesApi\s*\.get\(placeId\)[\s\S]*?\.then\(\(row\) => setPlace\(row\)\)/);
   assert.match(

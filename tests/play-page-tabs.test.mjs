@@ -14,12 +14,12 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
   assert.match(page, /useState<PlayView>\("games"\)/);
   assert.match(
     page,
-    /className="play-view-tabs play-view-tabs--four"[\s\S]*role="tablist"[\s\S]*aria-label="Play sections"/,
+    /className="play-view-tabs play-view-tabs--four"[\s\S]*role="tablist"[\s\S]*aria-label=\{t\("sections"\)\}/,
   );
-  assert.match(page, />\s*Games\s*<\/button>/);
-  assert.match(page, />\s*Players\s*<\/button>/);
+  assert.match(page, />\s*\{t\("games"\)\}\s*<\/button>/);
+  assert.match(page, />\s*\{t\("players"\)\}\s*<\/button>/);
   assert.match(page, />\s*Requests\s*<\/button>/);
-  assert.match(page, />\s*Mine\s*<\/button>/);
+  assert.match(page, />\s*\{t\("mine"\)\}\s*<\/button>/);
   assert.match(page, /aria-selected=\{activeView === "games"\}/);
   assert.match(page, /aria-selected=\{activeView === "players"\}/);
   assert.match(page, /aria-selected=\{activeView === "requests"\}/);
@@ -101,7 +101,7 @@ test("PLAY_TOP is only managed artwork while Create match and section tabs remai
   assert.equal(page.includes("fallback={"), false);
   assert.equal(page.includes("<h1>PLAY</h1>"), false);
   const banner = page.indexOf("<PageBanner");
-  const action = page.indexOf("Create match");
+  const action = page.indexOf('t("createMatch")');
   const tabs = page.indexOf('className="play-view-tabs play-view-tabs--four"');
   assert.ok(banner >= 0 && action > banner && tabs > action);
   assert.match(page, /href="\/events\/new"/);

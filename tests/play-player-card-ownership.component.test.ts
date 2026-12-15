@@ -23,6 +23,7 @@ test("the owner's card carries two independent availability rows; other cards ke
     });
     const { cleanup, fireEvent, render } = await import("@testing-library/react");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    await (await import("@hooma/ui")).setInterfaceProduct("play");
     const { PlayPlayerCard } = await import("../packages/frontend/src/events/PlayPlayerCard.tsx");
     const listing = (id: string, game: boolean, team: boolean) => ({
       id,
