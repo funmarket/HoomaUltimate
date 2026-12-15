@@ -1,22 +1,22 @@
 import type { HomeCatalog } from "../types.js";
 
 const home: HomeCatalog = {
-  quickActions: "اختصارات",
+  quickActions: "قصة عربي",
   featuresLabel: "ميزات HOOMA",
   hero: {
-    eyebrow: "الكورة في حيّك",
-    title: "جمّع أصحابك. يلا نلعب!",
+    eyebrow: "الحكاية تبدأ مالحومة",
+    title: "أحبابك  جيرانك جمعيتك",
   },
   gateways: {
-    hooma: "المجتمع",
-    teams: "أدِر تشكيلتك",
-    pitch: "اعثر على ملعب",
-    spots: "مقاهٍ وصالات",
-    ride: "يلا على المباراة",
+    hooma: "الحومة",
+    teams: "الفرق",
+    pitch: "الملاعب",
+    spots: "قهاوي و صالات",
+    ride: "وصلني",
     requests: "معدات ودعم",
   },
   now: {
-    eyebrow: "مباشر بالقرب منك",
+    eyebrow: "أخبار الحومة",
     introFocused: "مجتمعك على HOOMA أولًا، ثم آخر الأنشطة على HOOMA.",
     intro: "آخر الأنشطة على HOOMA.",
     liveLabel: "نشاط مباشر",

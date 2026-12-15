@@ -170,19 +170,17 @@ test("Ride and visibility sections load and retry independently without replacin
     );
     await empty.findByText("0/6 saved");
     assert.equal(
-      empty
-        .getByText("Vehicle details", { exact: true, selector: "li" })
-        .getAttribute("aria-current"),
+      empty.getByText("Add Photos", { exact: true, selector: "li" }).getAttribute("aria-current"),
       "step",
     );
     const photoActions = empty.getAllByRole("button", { name: /^Add / });
     assert.equal(photoActions.length, 6);
     assert.ok(photoActions.every((button) => (button as HTMLButtonElement).disabled));
-    assert.ok(empty.getByText(/Enter a vehicle make and model above/));
+    assert.ok(empty.getByText(/Enter the make and model in/));
     fireEvent.change(empty.getByLabelText("Vehicle make"), { target: { value: "Dacia" } });
     fireEvent.change(empty.getByLabelText("Vehicle model"), { target: { value: "Logan" } });
     assert.ok(photoActions.every((button) => !(button as HTMLButtonElement).disabled));
-    const required = empty.getByRole("region", { name: "Required photos" });
+    const required = empty.getByRole("region", { name: "Upload Required Photos" });
     assert.equal(
       required.querySelectorAll('img[src^="/brand/profile/D0"], img[src^="/brand/profile/D10"]')
         .length,

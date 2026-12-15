@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ProfileVisibility } from "@hooma/contracts/profile";
 import type { createProfileApi, createRideApi } from "@hooma/frontend/profile";
+import { ProfileIcon } from "./ProfileArtwork";
 
 type RideApi = ReturnType<typeof createRideApi>;
 type ProfileApi = ReturnType<typeof createProfileApi>;
@@ -121,29 +122,33 @@ export function DriverRegistrationVisibility({ api }: { api: ProfileApi }) {
   }
 
   return (
-    <fieldset className="driver-registration__commitment" disabled={saving}>
-      <legend>Public Profile</legend>
+    <fieldset className="profile-privacy" id="profile-privacy" tabIndex={-1} disabled={saving}>
+      <legend>
+        <ProfileIcon name="eye" /> Public Profile
+      </legend>
       {value ? (
         <>
           <label>
+            <span>Show my Ride Driver status</span>
             <input
               type="checkbox"
+              role="switch"
               checked={value.showDriverStatusOnPublicProfile}
               onChange={(e) =>
                 void toggle("showDriverStatusOnPublicProfile", e.currentTarget.checked)
               }
-            />{" "}
-            Show my Ride Driver status
+            />
           </label>
           <label>
+            <span>Show vehicle details and photo</span>
             <input
               type="checkbox"
+              role="switch"
               checked={value.showDriverVehicleOnPublicProfile}
               onChange={(e) =>
                 void toggle("showDriverVehicleOnPublicProfile", e.currentTarget.checked)
               }
-            />{" "}
-            Show vehicle details and photo
+            />
           </label>
           <p>These preferences never share registration photos or grant driving permissions.</p>
         </>

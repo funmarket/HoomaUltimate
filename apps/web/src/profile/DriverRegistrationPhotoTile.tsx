@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
 import type { RideDriverRegistrationSlot } from "@hooma/contracts/rides";
-import type { createRideApi } from "@hooma/frontend/profile";
+import { CarIcon, type createRideApi } from "@hooma/frontend/profile";
+
+import { ProfileIcon } from "./ProfileArtwork";
+
+const captions = {
+  FACE: "Clear Face Photo",
+  FRONT: "Car Front Photo",
+  REAR: "Car Back Photo",
+  LEFT: "Left Side Photo",
+  RIGHT: "Right Side Photo",
+  PLATE: "Clear Plate Photo",
+} satisfies Record<RideDriverRegistrationSlot, string>;
 
 const guideBySlot = {
   FACE: "D05-FACE",
@@ -15,7 +26,6 @@ export function DriverRegistrationPhotoTile({
   api,
   slot,
   label,
-  hint,
   mediaId,
   disabled,
   onCapture,
@@ -23,7 +33,6 @@ export function DriverRegistrationPhotoTile({
   api: ReturnType<typeof createRideApi>;
   slot: RideDriverRegistrationSlot;
   label: string;
-  hint: string | undefined;
   mediaId: string | undefined;
   disabled: boolean;
   onCapture: () => void;
@@ -94,8 +103,14 @@ export function DriverRegistrationPhotoTile({
           </span>
         </span>
         <span className="driver-card-photo__label">
-          <strong>{label}</strong>
-          {hint ? <small>{hint}</small> : null}
+          {slot === "FACE" ? (
+            <ProfileIcon name="profile" />
+          ) : slot === "PLATE" ? (
+            <ProfileIcon name="plate" />
+          ) : (
+            <CarIcon aria-hidden="true" />
+          )}
+          <strong>{captions[slot]}</strong>
         </span>
       </button>
       {mediaId ? <span className="driver-card-photo__saved">Photo saved</span> : null}

@@ -5,6 +5,7 @@ import {
   isCurrentRideDraftVersion,
   isCurrentRideOperation,
   nextRideDiscoveryRefreshDelay,
+  startRideDiscoveryRefresh,
 } from "../packages/frontend/src/rides/ride-discovery-refresh.ts";
 
 test("refreshes discovery at the earliest future lifecycle cutoff", () => {
@@ -118,4 +119,90 @@ test("Offer refresh identity is checked before authorization-state mutation and 
   assert.ok(
     privateRead >= 0 && privateRead < postReadOfferGuard && postReadOfferGuard < postReadGuard,
   );
+});
+
+test("discovery pauses hidden polling and coalesces expiry and pagination on one foreground timer", async (t) => {
+  let now = Date.parse("2026-12-14T12:00:00Z");
+  t.mock.method(Date, "now", () => now);
+  const document = Object.assign(new EventTarget(), { visibilityState: "hidden" });
+  let timer: { callback: () => void; at: number } | undefined;
+  const window = {
+    setTimeout(callback: () => void, delay: number) {
+      assert.equal(timer, undefined);
+      timer = { callback, at: now + delay };
+      return 1;
+    },
+    clearTimeout() {
+      timer = undefined;
+    },
+  };
+  const descriptors = ["window", "document"].map((key) =>
+    Object.getOwnPropertyDescriptor(globalThis, key),
+  );
+  Object.defineProperty(globalThis, "window", { value: window, configurable: true });
+  Object.defineProperty(globalThis, "document", { value: document, configurable: true });
+
+  const calls: AbortSignal[] = [];
+  const pending: (() => void)[] = [];
+  let paginating = false;
+  const scheduler = startRideDiscoveryRefresh(
+    (signal) => {
+      calls.push(signal);
+      return new Promise<void>((resolve) => pending.push(resolve));
+    },
+    () => {},
+    () => paginating,
+  );
+  function visibility(state: string) {
+    document.visibilityState = state;
+    document.dispatchEvent(new Event("visibilitychange"));
+  }
+  async function finish() {
+    pending.shift()?.();
+    await Promise.resolve();
+  }
+
+  try {
+    scheduler.updateCutoffs([new Date(now + 121_000).toISOString()]);
+    assert.equal(timer, undefined);
+    now += 120_000;
+    assert.equal(calls.length, 0);
+    visibility("visible");
+    visibility("visible");
+    assert.equal(calls.length, 1);
+    await finish();
+
+    paginating = true;
+    scheduler.reschedule();
+    assert.equal(timer, undefined);
+    now += 1000;
+    paginating = false;
+    scheduler.reschedule();
+    const expiry = timer;
+    assert.ok(expiry);
+    assert.equal(expiry.at, now + 1000);
+    now = expiry.at;
+    timer = undefined;
+    expiry.callback();
+    assert.equal(calls.length, 2);
+    visibility("hidden");
+    assert.equal(calls[1]?.aborted, true);
+    await finish();
+    assert.equal(timer, undefined);
+    visibility("visible");
+    assert.equal(calls.length, 3);
+    scheduler.dispose();
+    assert.equal(calls[2]?.aborted, true);
+    await finish();
+    visibility("visible");
+    assert.equal(calls.length, 3);
+    assert.equal(timer, undefined);
+  } finally {
+    scheduler.dispose();
+    for (const [index, key] of ["window", "document"].entries()) {
+      const descriptor = descriptors[index];
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
 });

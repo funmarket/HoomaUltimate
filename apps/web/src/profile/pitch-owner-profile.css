@@ -1,6 +1,8 @@
 .profile-pitch-owner {
-  margin-block: 1rem;
   min-width: 0;
+}
+.panel.profile-pitch-owner {
+  margin-block: 1rem;
 }
 .profile-pitch-venue {
   display: grid;
@@ -23,7 +25,7 @@
   gap: 0.5rem;
   padding-block: 0.75rem;
 }
-.profile-pitch-visibility label {
+.profile-pitch-owner .profile-pitch-visibility label {
   display: flex;
   align-items: center;
   gap: 0.75rem;
