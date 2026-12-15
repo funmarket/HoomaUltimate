@@ -1,3 +1,4 @@
+import { enqueueRideNotices, seatNotice } from "./ride-lifecycle-outbox.js";
 import { Prisma, createRideEligibility, type PrismaClient } from "@hooma/database";
 import { cashCurrencySchema } from "@hooma/contracts/money";
 import type {
@@ -675,26 +676,37 @@ export class PrismaRideOfferRepository
         select: ownerRideOfferSelect,
       });
 
-      if (status === "CANCELLED" || status === "EXPIRED") {
-        await tx.rideParticipation.updateMany({
-          where: { rideOfferId, status: { in: ["REQUESTED", "ACCEPTED"] } },
-          data: participationStatusData(
-            "CANCELLED",
-            now,
-            status === "CANCELLED" ? "DRIVER" : "EXPIRED",
-          ),
+      async function changeSeats(
+        where: Prisma.RideParticipationWhereInput,
+        data: Prisma.RideParticipationUpdateManyMutationInput,
+      ) {
+        const changed = await tx.rideParticipation.updateManyAndReturn({
+          where,
+          data,
+          select: { id: true, passengerUserId: true, attemptNumber: true, status: true },
         });
+        await enqueueRideNotices(
+          tx,
+          changed.map((seat) => seatNotice(rideOfferId, seat, driverUserId, driverUserId, now)),
+        );
+      }
+
+      if (status === "CANCELLED" || status === "EXPIRED") {
+        await changeSeats(
+          { rideOfferId, status: { in: ["REQUESTED", "ACCEPTED"] } },
+          participationStatusData("CANCELLED", now, status === "CANCELLED" ? "DRIVER" : "EXPIRED"),
+        );
       } else if (status === "DEPARTED") {
         // Pending requests are closed when the driver departs without having accepted them.
-        await tx.rideParticipation.updateMany({
-          where: { rideOfferId, status: "REQUESTED" },
-          data: participationStatusData("CANCELLED", now, "DRIVER"),
-        });
+        await changeSeats(
+          { rideOfferId, status: "REQUESTED" },
+          participationStatusData("CANCELLED", now, "DRIVER"),
+        );
       } else if (status === "COMPLETED") {
-        await tx.rideParticipation.updateMany({
-          where: { rideOfferId, status: "REQUESTED" },
-          data: participationStatusData("CANCELLED", now, "RIDE_ENDED"),
-        });
+        await changeSeats(
+          { rideOfferId, status: "REQUESTED" },
+          participationStatusData("CANCELLED", now, "RIDE_ENDED"),
+        );
         // An Offer whose departure was recorded (every Offer departed since the instant was introduced) has
         // pickup confirmations to read: boarded seats complete and the rest close as RIDE_ENDED. A historical
         // Offer without a recorded departure has no boarding evidence at all, so its accepted seats complete
@@ -707,19 +719,19 @@ export class PrismaRideOfferRepository
           ],
         };
         if (current.departedAt) {
-          await tx.rideParticipation.updateMany({
-            where: { rideOfferId, status: "ACCEPTED", ...boarded },
-            data: participationStatusData("COMPLETED", now),
-          });
-          await tx.rideParticipation.updateMany({
-            where: { rideOfferId, status: "ACCEPTED" },
-            data: participationStatusData("CANCELLED", now, "RIDE_ENDED"),
-          });
+          await changeSeats(
+            { rideOfferId, status: "ACCEPTED", ...boarded },
+            participationStatusData("COMPLETED", now),
+          );
+          await changeSeats(
+            { rideOfferId, status: "ACCEPTED" },
+            participationStatusData("CANCELLED", now, "RIDE_ENDED"),
+          );
         } else {
-          await tx.rideParticipation.updateMany({
-            where: { rideOfferId, status: "ACCEPTED" },
-            data: participationStatusData("COMPLETED", now),
-          });
+          await changeSeats(
+            { rideOfferId, status: "ACCEPTED" },
+            participationStatusData("COMPLETED", now),
+          );
         }
       }
 
@@ -803,8 +815,17 @@ export class PrismaRideOfferRepository
             driverConfirmedPickupAt: null,
             passengerConfirmedPickupAt: null,
           },
-          select: rideParticipationSelect,
+          select: { ...rideParticipationSelect, attemptNumber: true },
         });
+        await enqueueRideNotices(tx, [
+          seatNotice(
+            rideOfferId,
+            reopened,
+            passengerUserId,
+            offer.driverUserId,
+            reopened.requestedAt,
+          ),
+        ]);
         return serializeRideParticipation(reopened);
       }
 
@@ -816,9 +837,18 @@ export class PrismaRideOfferRepository
           agreedTermsVersion: dropoff?.termsVersion ?? null,
           ...dropoffWriteData(dropoff),
         },
-        select: rideParticipationSelect,
+        select: { ...rideParticipationSelect, attemptNumber: true },
       });
 
+      await enqueueRideNotices(tx, [
+        seatNotice(
+          rideOfferId,
+          participation,
+          passengerUserId,
+          offer.driverUserId,
+          participation.requestedAt,
+        ),
+      ]);
       return serializeRideParticipation(participation);
     });
   }
@@ -870,7 +900,7 @@ export class PrismaRideOfferRepository
 
       const participation = await tx.rideParticipation.findFirst({
         where: { id: input.participationId, rideOfferId: input.rideOfferId },
-        select: rideParticipationSelect,
+        select: { ...rideParticipationSelect, attemptNumber: true },
       });
       if (!participation) return null;
 
@@ -917,13 +947,18 @@ export class PrismaRideOfferRepository
           now,
           targetStatus === "CANCELLED" ? (actorIsDriver ? "DRIVER" : "PASSENGER") : null,
         ),
-        select: rideParticipationSelect,
+        select: { ...rideParticipationSelect, attemptNumber: true },
       });
 
       if (input.status === "ACCEPTED" || input.status === "CANCELLED") {
         await refreshRideOfferCapacityStatus(tx, input.rideOfferId);
       }
 
+      if (participation.status !== updated.status) {
+        await enqueueRideNotices(tx, [
+          seatNotice(input.rideOfferId, updated, input.actorUserId, offer.driverUserId, now),
+        ]);
+      }
       return serializeRideParticipation(updated);
     });
   }
@@ -1419,6 +1454,28 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
         where: { rideRequestId, meetingPointSharedAt: { not: null } },
         data: { meetingPointSharedAt: null },
       });
+
+      if (current.status !== status && (status === "COMPLETED" || status === "CANCELLED")) {
+        const drivers = await tx.rideRequestDriverResponse.findMany({
+          where: {
+            rideRequestId,
+            status: { in: status === "CANCELLED" ? ["OFFERED", "ACCEPTED"] : ["ACCEPTED"] },
+          },
+          select: { driverUserId: true },
+        });
+        await enqueueRideNotices(
+          tx,
+          drivers.map(({ driverUserId }) => ({
+            type: status === "COMPLETED" ? "RIDE_REQUEST_FULFILLED" : "RIDE_REQUEST_CANCELLED",
+            contextType: "RIDE_REQUEST_RESPONSE",
+            contextId: rideRequestId,
+            recipientUserId: driverUserId,
+            actorUserId: requesterUserId,
+            transitionId: `request:${rideRequestId}:${status}`,
+            occurredAt: updated.updatedAt.toISOString(),
+          })),
+        );
+      }
 
       return serializeOwnerRideRequest(updated);
     });

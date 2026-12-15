@@ -1039,3 +1039,9 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Offer snapshots bind to a registration identity only when the driver chooses the saved vehicle and Ride can confirm that registration at creation. A later registration change retires approval derivatives through the existing cleanup outbox and prevents the previous Ride from yielding the replacement plate or photos.
 - Report dedupe uses the canonical M4 seat attempt. The reviewer foreign key restricts deletion consistently with the reviewed-row constraint. The Admin client uses the scoped Admin entry, and the consent panel is keyed by account.
 - Request Detail and Driver Card reuse the existing account identity scope to discard private state on account changes. Driver Card also isolates Ride context, resets the passenger card when its existing commitment projection changes, and cancels obsolete reads and report submissions. Client cancellation does not undo a committed report; server authorization and attempt-specific report dedupe remain authoritative.
+
+## Ride M6 lifecycle delivery
+
+- Ride now writes recipient-scoped intents in the same transaction as each supported response, Request, or seat transition. Expiry queues notices for the actual rows updated. The shared inbox retains Arena's released view and appends Ride lifecycle types in view 14.
+- The Worker checks the recorded participants on the current or archived numbered seat attempt. A response can be delivered after selection or fulfilment without giving the recipient access to private Ride data. Retries preserve read state. Private Offer-seat Whistle remains silent.
+- The current Ride Request state machine has no selected-driver withdrawal. This change covers existing transitions and leaves that separate policy unresolved.

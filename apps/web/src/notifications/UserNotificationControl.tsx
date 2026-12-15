@@ -19,6 +19,7 @@ const inboxStatusFilters = [
 ] as const;
 const inboxCategories = [
   { key: "whistle", label: "Whistle" },
+  { key: "rides", label: "Rides" },
   { key: "bookings", label: "Bookings" },
   { key: "moderation", label: "Moderation" },
   { key: "security", label: "Security" },
