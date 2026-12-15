@@ -1,5 +1,6 @@
 import { OfficiatingError } from "../domain/officiating-error.js";
-import type { Prisma, PrismaClient } from "@hooma/database";
+import { extraTimeRulesSchema } from "@hooma/contracts/officiating";
+import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   AssignmentRow,
   AssignmentStatus,
@@ -35,10 +36,18 @@ type BoardRecord = {
   enabled: boolean;
   rulesRevision: number | null;
   periodSeconds: number | null;
+  extraTimeRules: Prisma.JsonValue;
   phase: BoardRow["phase"];
   periodStartedAt: Date | null;
   elapsedBeforePeriodSeconds: number;
   kickedOffAt: Date | null;
+  extraTimePeriodStartSeconds: number | null;
+  extraTimeFirstHalfStoppageSeconds: number;
+  extraTimeSecondHalfStoppageSeconds: number;
+  extraTimeStartedAt: Date | null;
+  extraTimeHalfTimeEndsAt: Date | null;
+  goldenGoalEventId: string | null;
+  goldenGoalRemainingMs: number | null;
   operationalDeadlineAt: Date | null;
   pausedAt: Date | null;
   remainingOperationalMs: number | null;
@@ -69,6 +78,7 @@ type EventRecord = {
   ownGoal: boolean;
   assistUserId: string | null;
   correctsEventId: string | null;
+  voidGoal: boolean;
   cardKind: EventRow["cardKind"];
   foulEventId: string | null;
   periodNumber: number;
@@ -91,12 +101,25 @@ function toBoard(record: BoardRecord): BoardRow {
     enabled: record.enabled,
     rules:
       record.rulesRevision !== null && record.periodSeconds !== null
-        ? { revision: record.rulesRevision, periodSeconds: record.periodSeconds }
+        ? {
+            revision: record.rulesRevision,
+            periodSeconds: record.periodSeconds,
+            ...(record.extraTimeRules !== null && {
+              extraTime: extraTimeRulesSchema.parse(record.extraTimeRules),
+            }),
+          }
         : null,
     phase: record.phase,
     periodStartedAt: record.periodStartedAt,
     elapsedBeforePeriodSeconds: record.elapsedBeforePeriodSeconds,
     kickedOffAt: record.kickedOffAt,
+    extraTimePeriodStartSeconds: record.extraTimePeriodStartSeconds,
+    extraTimeFirstHalfStoppageSeconds: record.extraTimeFirstHalfStoppageSeconds,
+    extraTimeSecondHalfStoppageSeconds: record.extraTimeSecondHalfStoppageSeconds,
+    extraTimeStartedAt: record.extraTimeStartedAt,
+    extraTimeHalfTimeEndsAt: record.extraTimeHalfTimeEndsAt,
+    goldenGoalEventId: record.goldenGoalEventId,
+    goldenGoalRemainingMs: record.goldenGoalRemainingMs,
     operationalDeadlineAt: record.operationalDeadlineAt,
     pausedAt: record.pausedAt,
     remainingOperationalMs: record.remainingOperationalMs,
@@ -131,6 +154,7 @@ function toEvent(record: EventRecord): EventRow {
     ownGoal: record.ownGoal,
     assistUserId: record.assistUserId,
     correctsEventId: record.correctsEventId,
+    voidGoal: record.voidGoal,
     cardKind: record.cardKind,
     foulEventId: record.foulEventId,
     periodNumber: record.periodNumber,
@@ -150,6 +174,7 @@ const EVENT_SELECT = {
   ownGoal: true,
   assistUserId: true,
   correctsEventId: true,
+  voidGoal: true,
   cardKind: true,
   foulEventId: true,
   periodNumber: true,
@@ -354,12 +379,16 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
         teamGame.releaseDeclinedAppointment(tx, gameId),
     }),
     async saveBoard(boardId, patch) {
-      // The rules snapshot is stored as two columns; the rest of the patch maps one-to-one onto the row.
+      // Persist the frozen rule snapshot alongside the clock in the same write.
       const { rules, ...rest } = patch;
       const data = {
         ...rest,
         ...(rules !== undefined
-          ? { rulesRevision: rules?.revision ?? null, periodSeconds: rules?.periodSeconds ?? null }
+          ? {
+              rulesRevision: rules?.revision ?? null,
+              periodSeconds: rules?.periodSeconds ?? null,
+              extraTimeRules: rules?.extraTime ?? Prisma.DbNull,
+            }
           : {}),
       };
       const record = await tx.officiatingMatch.update({ where: { id: boardId }, data });
@@ -422,6 +451,7 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
           ownGoal: event.ownGoal ?? false,
           assistUserId: event.assistUserId ?? null,
           correctsEventId: event.correctsEventId ?? null,
+          voidGoal: event.voidGoal ?? false,
           cardKind: event.cardKind,
           foulEventId: event.foulEventId,
           periodNumber: event.periodNumber,

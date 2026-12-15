@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { extraTimeRulesInputSchema, extraTimeRulesSchema } from "./officiating.js";
 import { footballFormatSchema } from "./football-format.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
@@ -23,11 +24,19 @@ export const tournamentCreateSchema = z
     description: z.string().trim().min(1).max(1000).optional(),
     format: footballFormatSchema,
     competition: tournamentCompetitionSchema.default("KNOCKOUT"),
+    extraTime: extraTimeRulesInputSchema.optional(),
     maxTeams: z.number().int().min(TOURNAMENT_MIN_TEAMS).max(TOURNAMENT_MAX_TEAMS),
     timezone: z.string().min(1).max(100).refine(isIanaTimeZone, "Use a valid IANA time zone"),
   })
   .strict()
   .superRefine((value, context) => {
+    if (value.competition === "LEAGUE" && value.extraTime) {
+      context.addIssue({
+        code: "custom",
+        path: ["extraTime"],
+        message: "Extra time requires a knockout competition",
+      });
+    }
     if (value.competition === "LEAGUE" && value.maxTeams > TOURNAMENT_LEAGUE_MAX_TEAMS) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -193,6 +202,7 @@ export const tournamentSummarySchema = z.object({
   description: z.string().nullable(),
   format: footballFormatSchema,
   competition: tournamentCompetitionSchema,
+  extraTime: extraTimeRulesSchema.optional(),
   maxTeams: z.number().int(),
   timezone: z.string().min(1),
   status: tournamentStatusSchema,

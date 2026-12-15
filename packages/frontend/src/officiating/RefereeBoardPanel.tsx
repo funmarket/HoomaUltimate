@@ -26,6 +26,9 @@ const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
   FIRST_HALF: "First half",
   HALF_TIME: "Half time",
   SECOND_HALF: "Second half",
+  ET_FIRST_HALF: "Extra time · first half",
+  ET_HALF_TIME: "Extra time · half time",
+  ET_SECOND_HALF: "Extra time · second half",
   FULL_TIME: "Full time",
 };
 
@@ -129,7 +132,12 @@ export function RefereeBoardPanel({
   const phase = state.phase;
   const paused = Boolean(state.pausedAt);
   const timedOut = Boolean(state.timedOutAt);
-  const playingPeriod = phase === "FIRST_HALF" || phase === "SECOND_HALF";
+  const playingPeriod =
+    phase === "FIRST_HALF" ||
+    phase === "SECOND_HALF" ||
+    phase === "ET_FIRST_HALF" ||
+    phase === "ET_SECOND_HALF";
+  const voidableGoal = state.timeline.find((event) => event.id === state.viewer.canVoidGoldenGoal);
   const live = playingPeriod && !paused && !timedOut;
   const needsShootout = state.competition === "KNOCKOUT" && state.score.home === state.score.away;
   const validShootout =
@@ -138,7 +146,10 @@ export function RefereeBoardPanel({
   const canRecord = canControl && live;
   const canCorrectReview = Boolean(state.viewer.canCorrectReview);
   const canSeal = Boolean(state.viewer.canSealReport);
-  const awaitingKnockoutDecision = Boolean(state.knockoutDecisionDeadlineAt && !state.report);
+  const canRecordShootout = Boolean(state.viewer.canRecordExtraTimeShootout);
+  const awaitingKnockoutDecision = Boolean(
+    state.knockoutDecisionDeadlineAt && (!state.report || state.report.status === "RETURNED"),
+  );
   const missingShootout = needsShootout && !state.report?.shootout && !state.report?.advancement;
   const stoppageRunning = state.stoppage !== null;
   const isOrganizer = state.viewer.canManage;
@@ -172,20 +183,24 @@ export function RefereeBoardPanel({
     ? (state.timeline.find((e) => e.commandKey === receiptKey) ?? null)
     : null;
 
-  const recordWithKey = (input: {
-    kind: RefereeEventKind;
-    playerUserId: string | null;
-    incomingUserId?: string | null;
-    foulEventId?: string | null;
-    assistUserId?: string | null;
-    ownGoal?: boolean;
-    correctsEventId?: string;
-  }) => {
+  const recordWithKey = (
+    input: {
+      kind: RefereeEventKind;
+      playerUserId: string | null;
+      incomingUserId?: string | null;
+      foulEventId?: string | null;
+      assistUserId?: string | null;
+      ownGoal?: boolean;
+      correctsEventId?: string;
+      voidGoal?: true;
+    },
+    side = sheetSide,
+  ) => {
     // A retry of the same event (same content) reuses its command key, so an ambiguous network failure cannot record
     // it twice. The key is released only when the server confirms the event, so the next identical action is new.
     const signature = JSON.stringify([
       input.kind,
-      sheetSide,
+      side,
       cardKind,
       input.playerUserId,
       input.incomingUserId ?? null,
@@ -193,6 +208,7 @@ export function RefereeBoardPanel({
       input.assistUserId ?? null,
       input.ownGoal ?? false,
       input.correctsEventId ?? null,
+      input.voidGoal ?? false,
     ]);
     const pending = pendingEvent.current;
     const reusable = pending && pending.context === contextKey && pending.signature === signature;
@@ -202,7 +218,7 @@ export function RefereeBoardPanel({
     return run(
       (expectedRevision) =>
         api.recordEvent(tournamentId, matchId, {
-          ...eventPayload(input, sheetSide, cardKind),
+          ...eventPayload(input, side, cardKind),
           commandKey,
           expectedRevision,
         } as OfficiatingEvent),
@@ -402,7 +418,7 @@ export function RefereeBoardPanel({
                   Kick off
                 </button>
               </div>
-            ) : phase === "HALF_TIME" && canControl ? (
+            ) : (phase === "HALF_TIME" || phase === "ET_HALF_TIME") && canControl ? (
               <button
                 type="button"
                 className="referee-board-panel__action"
@@ -416,19 +432,63 @@ export function RefereeBoardPanel({
                   )
                 }
               >
-                Start second half
+                {phase === "ET_HALF_TIME" ? "Start second half of extra time" : "Start second half"}
               </button>
             ) : phase === "FULL_TIME" ? (
               <>
                 <p className="referee-board-panel__status" role="status">
                   {state.fixture.completed
                     ? "Official result recorded"
-                    : awaitingKnockoutDecision
-                      ? `Knockout decision window ends ${new Date(state.knockoutDecisionDeadlineAt!).toLocaleTimeString()}. The recorded score remains provisional.`
-                      : missingShootout
-                        ? "Provisional result. A recorded shootout is required to seal this knockout."
-                        : "Provisional result. Official records update when the report seals."}
+                    : canRecordShootout
+                      ? "Extra time ended level. Record the penalty shootout result."
+                      : awaitingKnockoutDecision
+                        ? `Knockout decision window ends ${new Date(state.knockoutDecisionDeadlineAt!).toLocaleTimeString()}. The recorded score remains provisional.`
+                        : missingShootout
+                          ? "Provisional result. A recorded shootout is required to seal this knockout."
+                          : "Provisional result. Official records update when the report seals."}
                 </p>
+                {state.viewer.canStartExtraTime && state.rules?.extraTime ? (
+                  <button
+                    type="button"
+                    className="referee-board-panel__action"
+                    disabled={busy}
+                    onClick={() =>
+                      void run((expectedRevision) =>
+                        api.period(tournamentId, matchId, {
+                          command: "START_EXTRA_TIME",
+                          expectedRevision,
+                        }),
+                      )
+                    }
+                  >
+                    {state.rules.extraTime.mode === "GOLDEN_GOAL"
+                      ? "Start golden-goal extra time (competition rule)"
+                      : "Start extra time"}{" "}
+                    · 2 × {state.rules.extraTime.halfDurationMinutes} min
+                  </button>
+                ) : null}
+                {voidableGoal?.side ? (
+                  <button
+                    type="button"
+                    className="referee-board-panel__action"
+                    disabled={busy}
+                    onClick={() => {
+                      if (window.confirm("Void the decisive goal and resume extra time?")) {
+                        void recordWithKey(
+                          {
+                            kind: "GOAL",
+                            playerUserId: null,
+                            correctsEventId: voidableGoal.id,
+                            voidGoal: true,
+                          },
+                          voidableGoal.side!,
+                        );
+                      }
+                    }}
+                  >
+                    Void decisive goal and resume
+                  </button>
+                ) : null}
                 {state.report?.advancement ? (
                   <p className="referee-board-panel__status" role="status">
                     {state.fixture.completed ? "Official advancement" : "Provisional advancement"}:{" "}
@@ -534,7 +594,7 @@ export function RefereeBoardPanel({
                     Correct goal attribution
                   </button>
                 ) : null}
-                {canSeal ? (
+                {canSeal || canRecordShootout ? (
                   <div className="referee-board-panel__row">
                     {missingShootout ? (
                       <>
@@ -568,7 +628,9 @@ export function RefereeBoardPanel({
                         run(
                           (revision) =>
                             api.period(tournamentId, matchId, {
-                              command: "SEAL_REPORT",
+                              ...(canRecordShootout
+                                ? { command: "FULL_TIME" }
+                                : { command: "SEAL_REPORT" }),
                               ...(missingShootout && {
                                 shootout: {
                                   home: Number(homePenalties),
@@ -581,7 +643,9 @@ export function RefereeBoardPanel({
                         )
                       }
                     >
-                      Close &amp; Seal Official Report
+                      {canRecordShootout
+                        ? "Record shootout result for review"
+                        : "Close & Seal Official Report"}
                     </button>
                   </div>
                 ) : null}
@@ -650,7 +714,7 @@ export function RefereeBoardPanel({
 
       {periodOpen && canControl ? (
         <div className="referee-board-panel__sheet" role="group" aria-label="Period controls">
-          {phase === "FIRST_HALF" && !paused && !stoppageRunning ? (
+          {(phase === "FIRST_HALF" || phase === "ET_FIRST_HALF") && !paused && !stoppageRunning ? (
             <button
               type="button"
               className="referee-board-panel__action"
@@ -666,10 +730,10 @@ export function RefereeBoardPanel({
                 )
               }
             >
-              End first half
+              {phase === "ET_FIRST_HALF" ? "End first half of extra time" : "End first half"}
             </button>
           ) : null}
-          {phase === "SECOND_HALF" ? (
+          {phase === "SECOND_HALF" || phase === "ET_SECOND_HALF" ? (
             <>
               <button
                 type="button"
@@ -852,7 +916,7 @@ export function RefereeBoardPanel({
                         })
                       }
                     >
-                      {`${foul.playerName ?? "Player"} · ${foul.periodNumber === 1 ? "1st" : "2nd"} half ${Math.floor(foul.clockSeconds / 60)}′`}
+                      {`${foul.playerName ?? "Player"} · ${["First half", "Second half", "Extra time first half", "Extra time second half"][foul.periodNumber - 1]} ${Math.floor(foul.clockSeconds / 60)}′`}
                     </button>
                   </li>
                 ))}
@@ -922,6 +986,7 @@ function eventPayload(
     assistUserId?: string | null;
     ownGoal?: boolean;
     correctsEventId?: string;
+    voidGoal?: true;
   },
   side: "HOME" | "AWAY",
   cardKind: CardKind,
@@ -949,6 +1014,7 @@ function eventPayload(
       side,
       playerUserId: input.playerUserId,
       ownGoal: input.ownGoal ?? false,
+      voidGoal: input.voidGoal,
       assistUserId: input.assistUserId ?? null,
       ...(input.correctsEventId && { correctsEventId: input.correctsEventId }),
     };

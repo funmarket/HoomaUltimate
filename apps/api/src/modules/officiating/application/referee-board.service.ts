@@ -25,6 +25,9 @@ import {
   fullTime,
   goalsFor,
   isRunningPhase,
+  isExtraTimeRunning,
+  periodNumber,
+  startExtraTime,
   kickoff,
   startSecondHalf,
   startStoppage,
@@ -420,7 +423,7 @@ export class RefereeBoardService {
           board.phase !== "FULL_TIME" ||
           !board.knockoutDecisionDeadlineAt ||
           board.knockoutDecisionDeadlineAt <= now ||
-          report ||
+          (report && report.status !== "RETURNED") ||
           score.home !== score.away ||
           !fixture.homeEntryId ||
           !fixture.awayEntryId
@@ -459,7 +462,44 @@ export class RefereeBoardService {
         );
         return;
       }
-      await this.requireActiveOfficial(tx, board, actorUserId, now);
+      const extraTimeShootout =
+        input.command === "FULL_TIME" &&
+        input.shootout &&
+        board.phase === "FULL_TIME" &&
+        board.extraTimeStartedAt &&
+        fixture.competition === "KNOCKOUT";
+      await this.requireActiveOfficial(
+        tx,
+        board,
+        actorUserId,
+        now,
+        input.command === "START_EXTRA_TIME" || Boolean(extraTimeShootout),
+      );
+      if (input.command === "START_EXTRA_TIME") {
+        this.requireRevision(board, input.expectedRevision);
+        const rules = board.rules?.extraTime;
+        if (
+          fixture.competition !== "KNOCKOUT" ||
+          !rules ||
+          board.extraTimeStartedAt ||
+          !board.knockoutDecisionDeadlineAt ||
+          board.knockoutDecisionDeadlineAt <= now ||
+          (await tx.findReport(board.id))
+        ) {
+          throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "Extra time is unavailable");
+        }
+        const next = startExtraTime(board, now);
+        const base = Math.max(now.getTime(), board.operationalDeadlineAt?.getTime() ?? 0);
+        await tx.saveBoard(board.id, {
+          ...toPatch(next),
+          extraTimeStartedAt: now,
+          extraTimePeriodStartSeconds: board.elapsedBeforePeriodSeconds,
+          knockoutDecisionDeadlineAt: null,
+          timedOutAt: null,
+          operationalDeadlineAt: new Date(base + (2 * rules.halfDurationMinutes + 30) * 60_000),
+        });
+        return;
+      }
       if (input.command === "SEAL_REPORT") {
         throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "The report cannot be sealed");
       }
@@ -475,12 +515,21 @@ export class RefereeBoardService {
       }
       if (
         input.command === "FULL_TIME" &&
+        !input.shootout &&
         board.knockoutDecisionDeadlineAt &&
         board.revision === input.expectedRevision + 1
       ) {
         return;
       }
       this.requireRevision(board, input.expectedRevision);
+      if (extraTimeShootout && board.knockoutDecisionDeadlineAt && tx.finalizeResult) {
+        const resolved = await tx.saveBoard(board.id, {
+          knockoutDecisionDeadlineAt: null,
+          revision: board.revision + 1,
+        });
+        await this.openReview(tx, resolved, fixture.competition, actorUserId, now, input.shootout);
+        return;
+      }
       if (input.command === "PAUSE") {
         if (!isRunningPhase(board.phase) || board.pausedAt || !board.operationalDeadlineAt) {
           throw new OfficiatingError(
@@ -516,6 +565,19 @@ export class RefereeBoardService {
       if (board.pausedAt && input.command !== "FULL_TIME") {
         throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "Resume the match first");
       }
+      if (
+        isExtraTimeRunning(board.phase) &&
+        (input.command === "END_FIRST_PERIOD" || input.command === "FULL_TIME") &&
+        (board.pausedAt ||
+          clockSecondsAt(board, now) - (board.extraTimePeriodStartSeconds ?? 0) <
+            ((board.rules?.extraTime?.halfDurationMinutes ?? 15) + board.announcedAddedMinutes) *
+              60)
+      ) {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Extra-time period has not finished",
+        );
+      }
       let next: ClockState;
       if (input.command === "KICKOFF") {
         // Kickoff needs both sides decided and a frozen starting lineup for each side, read under the lock.
@@ -530,11 +592,21 @@ export class RefereeBoardService {
           startersFor(fixture.awayEntryId) &&
           (tx.prepareKickoff !== undefined || fixture.tournamentStatus === "IN_PROGRESS") &&
           !fixture.completed;
-        next = kickoff(board, now, ready);
+        next = kickoff(
+          board,
+          now,
+          ready,
+          fixture.competition === "KNOCKOUT" ? fixture.extraTime : undefined,
+        );
       } else if (input.command === "END_FIRST_PERIOD") {
         next = endFirstPeriod(board, now);
       } else if (input.command === "START_SECOND_HALF") {
-        next = startSecondHalf(board, now);
+        next = startSecondHalf(
+          board,
+          board.extraTimeHalfTimeEndsAt && board.extraTimeHalfTimeEndsAt < now
+            ? board.extraTimeHalfTimeEndsAt
+            : now,
+        );
       } else {
         next = fullTime(
           board.stoppageStartedAt
@@ -548,6 +620,16 @@ export class RefereeBoardService {
         ...(input.command === "KICKOFF" && {
           operationalDeadlineAt: new Date(now.getTime() + OPERATIONAL_LIMIT_MS),
         }),
+        ...(next.phase === "ET_HALF_TIME" && {
+          extraTimeHalfTimeEndsAt: new Date(
+            now.getTime() + (board.rules?.extraTime?.halfTimeMinutes ?? 5) * 60_000,
+          ),
+        }),
+        ...(next.phase === "ET_SECOND_HALF" &&
+          board.phase === "ET_HALF_TIME" && {
+            extraTimeHalfTimeEndsAt: null,
+            extraTimePeriodStartSeconds: board.elapsedBeforePeriodSeconds,
+          }),
         ...(input.command === "FULL_TIME" && {
           operationalDeadlineAt: null,
           pausedAt: null,
@@ -560,6 +642,13 @@ export class RefereeBoardService {
         if (fixture.competition === "KNOCKOUT" && score.home === score.away && !input.shootout) {
           await tx.saveBoard(updated.id, {
             knockoutDecisionDeadlineAt: new Date(now.getTime() + KNOCKOUT_DECISION_WINDOW_MS),
+            ...(board.rules?.extraTime &&
+              !board.extraTimeStartedAt && {
+                operationalDeadlineAt:
+                  board.remainingOperationalMs === null
+                    ? board.operationalDeadlineAt
+                    : new Date(now.getTime() + board.remainingOperationalMs),
+              }),
           });
         } else if (tx.finalizeResult) {
           await this.openReview(tx, updated, fixture.competition, actorUserId, now, input.shootout);
@@ -582,12 +671,26 @@ export class RefereeBoardService {
       if (!tx.finalizeResult || !board.kickedOffAt) return false;
       const official = await tx.openAssignment(board.id);
       if (official?.status !== "ACTIVE") return false;
+      if (
+        board.phase === "ET_HALF_TIME" &&
+        board.extraTimeHalfTimeEndsAt &&
+        board.extraTimeHalfTimeEndsAt <= cutoff &&
+        board.operationalDeadlineAt &&
+        board.extraTimeHalfTimeEndsAt < board.operationalDeadlineAt
+      ) {
+        await tx.saveBoard(board.id, {
+          ...toPatch(startSecondHalf(board, board.extraTimeHalfTimeEndsAt)),
+          extraTimeHalfTimeEndsAt: null,
+          extraTimePeriodStartSeconds: board.elapsedBeforePeriodSeconds,
+        });
+        return true;
+      }
       if (board.phase === "FULL_TIME") {
         if (board.knockoutDecisionDeadlineAt) {
-          if (board.knockoutDecisionDeadlineAt > cutoff) return false;
+          if (board.knockoutDecisionDeadlineAt > cutoff || board.extraTimeStartedAt) return false;
           if (competition !== "KNOCKOUT") return false;
           const report = await tx.findReport(board.id);
-          if (report) return false;
+          if (report && report.status !== "RETURNED") return false;
           const events = await tx.listEvents(board.id);
           const score = goalsFor(effectiveMatchEvents(events));
           if (score.home !== score.away) return false;
@@ -646,6 +749,7 @@ export class RefereeBoardService {
         remainingOperationalMs: null,
         operationalDeadlineAt: null,
         timedOutAt: deadline,
+        extraTimeHalfTimeEndsAt: null,
         revision: board.revision + 1,
       });
       const events = await tx.listEvents(board.id);
@@ -684,7 +788,8 @@ export class RefereeBoardService {
         "Only a tied knockout match can record a shootout",
       );
     }
-    const report = await tx.insertReport(board.id, {
+    const prior = await tx.findReport(board.id);
+    const data = {
       submittedByUserId: officialUserId,
       submittedAt: whistleAt,
       boardRevision: board.revision,
@@ -699,12 +804,16 @@ export class RefereeBoardService {
       ...(advancement && {
         advancementWinnerSide: advancement.winnerSide,
         advancementMethod: advancement.method,
-        advancementEvidence: advancement.evidence,
+        advancementEvidence: { ...advancement.evidence },
       }),
-    });
+    };
+    const report =
+      prior?.status === "RETURNED"
+        ? await tx.updateReport(prior.id, { ...data, status: "SUBMITTED", returnReason: null })
+        : await tx.insertReport(board.id, data);
     const automatic = board.timedOutAt !== null;
     await tx.insertReportAction(report.id, {
-      action: "SUBMITTED",
+      action: prior?.status === "RETURNED" ? "RESUBMITTED" : "SUBMITTED",
       actorUserId: submittedByActor ?? (automatic ? null : officialUserId),
       reason: null,
       boardRevision: report.boardRevision,
@@ -1260,8 +1369,27 @@ export class RefereeBoardService {
         }
       }
 
+      const voidGoal = input.kind === "GOAL" && input.voidGoal === true;
+      const goldenGoalReport = voidGoal ? await tx.findReport(board.id) : null;
+      if (
+        voidGoal &&
+        (!reviewCorrection ||
+          !original ||
+          goldenGoalReport?.status !== "SUBMITTED" ||
+          board.goldenGoalEventId !== original.id ||
+          board.goldenGoalRemainingMs === null ||
+          (original.periodNumber !== 3 && original.periodNumber !== 4) ||
+          input.playerUserId ||
+          input.assistUserId ||
+          input.ownGoal)
+      ) {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Only the decisive golden goal in review can be voided",
+        );
+      }
       const revision = board.revision + 1;
-      await tx.insertEvent(board.id, {
+      const recorded = await tx.insertEvent(board.id, {
         commandKey: input.commandKey,
         kind: input.kind,
         side,
@@ -1273,14 +1401,67 @@ export class RefereeBoardService {
           ownGoal: input.ownGoal ?? false,
           assistUserId: input.assistUserId ?? null,
           correctsEventId: original?.id ?? null,
+          voidGoal,
         }),
-        periodNumber: original?.periodNumber ?? periodNumberFor(board),
+        periodNumber: original?.periodNumber ?? periodNumber(board.phase),
         clockSeconds: original?.clockSeconds ?? clockSecondsAt(board, now),
         revision,
         recordedByUserId: actorUserId,
         recordedAt: now,
       });
-      await tx.saveBoard(board.id, { revision });
+      if (voidGoal && goldenGoalReport && original) {
+        const reason = JSON.stringify({
+          kind: "GOLDEN_GOAL_VOIDED",
+          goalEventId: original.id,
+          correctionEventId: recorded.id,
+          previousHomeScore: goldenGoalReport.homeScore,
+          previousAwayScore: goldenGoalReport.awayScore,
+          previousReviewDeadlineAt: board.reviewDeadlineAt?.toISOString(),
+        });
+        await tx.insertReportAction(goldenGoalReport.id, {
+          action: "RETURNED",
+          actorUserId,
+          reason,
+          boardRevision: revision,
+          factsDigest: goldenGoalReport.factsDigest,
+          createdAt: now,
+        });
+        await tx.updateReport(goldenGoalReport.id, {
+          status: "RETURNED",
+          returnReason: reason,
+          returnedAt: now,
+          returnedByUserId: actorUserId,
+        });
+        await tx.saveBoard(board.id, {
+          phase: original.periodNumber === 3 ? "ET_FIRST_HALF" : "ET_SECOND_HALF",
+          periodStartedAt: now,
+          operationalDeadlineAt: new Date(now.getTime() + board.goldenGoalRemainingMs!),
+          reviewDeadlineAt: null,
+          goldenGoalEventId: null,
+          goldenGoalRemainingMs: null,
+          revision,
+        });
+      } else if (
+        input.kind === "GOAL" &&
+        !original &&
+        isExtraTimeRunning(board.phase) &&
+        board.rules?.extraTime?.mode === "GOLDEN_GOAL"
+      ) {
+        const stopped = board.stoppageStartedAt ? endStoppage(board, now) : board;
+        const closed = await tx.saveBoard(board.id, {
+          ...toPatch(fullTime(stopped, now, true)),
+          operationalDeadlineAt: null,
+          goldenGoalRemainingMs: Math.max(
+            0,
+            (board.operationalDeadlineAt?.getTime() ?? now.getTime()) - now.getTime(),
+          ),
+          goldenGoalEventId: recorded.id,
+          revision,
+        });
+        await this.openReview(tx, closed, fixture.competition, actorUserId, now);
+      } else {
+        await tx.saveBoard(board.id, { revision });
+      }
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
@@ -1405,7 +1586,9 @@ export class RefereeBoardService {
     );
 
     const deadline = board?.operationalDeadlineAt;
-    const expiredAt = board?.timedOutAt ?? (deadline && deadline <= now ? deadline : null);
+    const expiredAt =
+      board?.timedOutAt ??
+      (clock.phase !== "FULL_TIME" && deadline && deadline <= now ? deadline : null);
     const asOf = fixture.abandonedAt ?? expiredAt ?? now;
     const stoppageElapsed =
       fixture.abandonedAt || expiredAt ? null : activeStoppageSeconds(clock, asOf);
@@ -1470,7 +1653,7 @@ export class RefereeBoardService {
       },
       enabled,
       phase: clock.phase,
-      periodNumber: clock.phase === "SECOND_HALF" || clock.phase === "FULL_TIME" ? 2 : 1,
+      periodNumber: periodNumber(clock.phase),
       clockSeconds: clockSecondsAt(clock, asOf),
       clockRunning: clock.periodStartedAt !== null && !fixture.abandonedAt && !expiredAt,
       clockAnchorAt:
@@ -1488,6 +1671,10 @@ export class RefereeBoardService {
       stoppageTotals: {
         firstHalfSeconds: clock.firstHalfStoppageSeconds,
         secondHalfSeconds: clock.secondHalfStoppageSeconds,
+        ...(board?.extraTimeStartedAt && {
+          extraTimeFirstHalfSeconds: clock.extraTimeFirstHalfStoppageSeconds ?? 0,
+          extraTimeSecondHalfSeconds: clock.extraTimeSecondHalfStoppageSeconds ?? 0,
+        }),
       },
       announcedAddedMinutes: clock.announcedAddedMinutes,
       score,
@@ -1518,6 +1705,33 @@ export class RefereeBoardService {
           role === "OFFICIAL" &&
           !fixture.abandonedAt &&
           Boolean(board?.reviewDeadlineAt && board.reviewDeadlineAt > now),
+        canRecordExtraTimeShootout:
+          role === "OFFICIAL" &&
+          fixture.competition === "KNOCKOUT" &&
+          !fixture.completed &&
+          Boolean(
+            board?.extraTimeStartedAt &&
+            board.knockoutDecisionDeadlineAt &&
+            (!report || report.status === "RETURNED"),
+          ),
+        canStartExtraTime:
+          role === "OFFICIAL" &&
+          fixture.competition === "KNOCKOUT" &&
+          !fixture.completed &&
+          Boolean(
+            board?.rules?.extraTime &&
+            !board.extraTimeStartedAt &&
+            board.knockoutDecisionDeadlineAt &&
+            board.knockoutDecisionDeadlineAt > now &&
+            !report,
+          ),
+        ...(role === "OFFICIAL" &&
+          board?.goldenGoalEventId &&
+          report?.status === "SUBMITTED" &&
+          board.reviewDeadlineAt &&
+          board.reviewDeadlineAt > now && {
+            canVoidGoldenGoal: board.goldenGoalEventId,
+          }),
         canAnnounceWinner:
           role === "OFFICIAL" &&
           !fixture.abandonedAt &&
@@ -1602,6 +1816,7 @@ function eventLogDigest(events: ReadonlyArray<EventRow>): string {
     event.foulEventId,
     event.periodNumber,
     event.clockSeconds,
+    ...(event.voidGoal ? [true] : []),
     ...(event.ownGoal || event.assistUserId || event.correctsEventId
       ? [event.ownGoal ?? false, event.assistUserId ?? null, event.correctsEventId ?? null]
       : []),
@@ -1619,13 +1834,11 @@ function toPatch(state: ClockState): Partial<Omit<BoardRow, "id">> {
     stoppageStartedAt: state.stoppageStartedAt,
     firstHalfStoppageSeconds: state.firstHalfStoppageSeconds,
     secondHalfStoppageSeconds: state.secondHalfStoppageSeconds,
+    extraTimeFirstHalfStoppageSeconds: state.extraTimeFirstHalfStoppageSeconds ?? 0,
+    extraTimeSecondHalfStoppageSeconds: state.extraTimeSecondHalfStoppageSeconds ?? 0,
     announcedAddedMinutes: state.announcedAddedMinutes,
     revision: state.revision,
   };
-}
-
-function periodNumberFor(board: ClockState): number {
-  return board.phase === "SECOND_HALF" || board.phase === "FULL_TIME" ? 2 : 1;
 }
 
 /** Maps Tournament's lineup rows to sides by entry. A lineup row for neither side of the fixture is ignored. */
@@ -1676,6 +1889,7 @@ function sameCommand(stored: EventRow, input: OfficiatingEvent): boolean {
     (input.kind !== "GOAL" ||
       ((stored.ownGoal ?? false) === (input.ownGoal ?? false) &&
         (stored.assistUserId ?? null) === (input.assistUserId ?? null) &&
-        (stored.correctsEventId ?? null) === (input.correctsEventId ?? null)))
+        (stored.correctsEventId ?? null) === (input.correctsEventId ?? null) &&
+        Boolean(stored.voidGoal) === Boolean(input.voidGoal)))
   );
 }

@@ -30,7 +30,10 @@ function clockAt(start: Date) {
   };
 }
 
-async function setup(competition: "KNOCKOUT" | "LEAGUE" = "KNOCKOUT") {
+async function setup(
+  competition: "KNOCKOUT" | "LEAGUE" = "KNOCKOUT",
+  extraTime?: { halfDurationMinutes?: number; mode?: "STANDARD" | "GOLDEN_GOAL" },
+) {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const organizer = await db.user.create({ data: {} });
   const official = await db.user.create({ data: {} });
@@ -85,6 +88,7 @@ async function setup(competition: "KNOCKOUT" | "LEAGUE" = "KNOCKOUT") {
   const tournament = await tournaments.create(organizer.id, {
     name: `Referee cup ${suffix}`,
     competition,
+    extraTime,
     format: "FIVE_V_FIVE",
     maxTeams: 2,
     timezone: "Africa/Tunis",
@@ -1503,6 +1507,201 @@ test("only the assigned referee can announce a knockout winner, and sealing pres
     assert.equal(official.awayScore, 1);
     assert.equal(official.winnerEntryId, f.match.awayEntryId);
     assert.equal(official.advancementMethod, "ADVANCEMENT_REFEREE_DECISION");
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("knockout rules are frozen at kickoff and existing knockout decisions remain available", async () => {
+  const f = await setup("KNOCKOUT", { halfDurationMinutes: 7, mode: "GOLDEN_GOAL" });
+  try {
+    const original = {
+      halfDurationMinutes: 7,
+      halfTimeMinutes: 5,
+      mode: "GOLDEN_GOAL",
+      additionalSubstitution: false,
+      shootoutInitialKicks: 5,
+    };
+    assert.deepEqual(f.tournament.extraTime, original);
+    const live = await reachFullTime(f, { level: true, keepRunning: true });
+    assert.deepEqual(live.rules?.extraTime, original);
+    await db.tournament.update({
+      where: { id: f.tournament.id },
+      data: { extraTimeRules: { ...original, halfDurationMinutes: 12 } },
+    });
+    const full = await f.board().period(f.official.id, f.tournament.id, f.match.id, {
+      command: "FULL_TIME",
+      expectedRevision: live.revision,
+    });
+    assert.deepEqual(full.rules?.extraTime, original);
+    assert.deepEqual(full.score, { home: 1, away: 1 });
+    assert.ok(full.knockoutDecisionDeadlineAt);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("standard extra time extends the deadline once and preserves the match score and period history", async () => {
+  const f = await setup("KNOCKOUT", { halfDurationMinutes: 5 });
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const service = new RefereeBoardService(
+      createTournamentBoardStore(
+        db,
+        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+      ),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
+    const pending = await reachFullTime(f, { level: true });
+    const read = () => db.officiatingMatch.findUniqueOrThrow({ where: { tournamentMatchId: m } });
+    const before = await read();
+    assert.equal(pending.viewer.canStartExtraTime, true);
+    const start = { command: "START_EXTRA_TIME", expectedRevision: pending.revision } as const;
+    await assert.rejects(service.period(f.organizer.id, t, m, start), /active official/i);
+    const live = await service.period(f.official.id, t, m, start);
+    assert.equal(live.phase, "ET_FIRST_HALF");
+    assert.equal(live.periodNumber, 3);
+    const deadline = (await read()).operationalDeadlineAt!;
+    assert.equal(deadline.getTime() - before.operationalDeadlineAt!.getTime(), 40 * 60_000);
+    await assert.rejects(service.period(f.official.id, t, m, start));
+    assert.deepEqual((await read()).operationalDeadlineAt, deadline);
+    const afterGoal = await service.recordEvent(f.official.id, t, m, {
+      kind: "GOAL",
+      commandKey: "extra-time-standard-goal",
+      side: "HOME",
+      playerUserId: f.players.home1.id,
+      expectedRevision: live.revision,
+    });
+    assert.equal(afterGoal.phase, "ET_FIRST_HALF");
+    assert.deepEqual(afterGoal.score, { home: 2, away: 1 });
+    const endFirst = { command: "END_FIRST_PERIOD", expectedRevision: afterGoal.revision } as const;
+    await assert.rejects(service.period(f.official.id, t, m, endFirst), /has not finished/i);
+    f.clock.advance(300);
+    const half = await service.period(f.official.id, t, m, endFirst);
+    assert.equal(half.phase, "ET_HALF_TIME");
+    assert.equal(half.clockRunning, false);
+    f.clock.advance(300);
+    assert.equal(await expireRefereeBoards(db, f.clock.now()), 1);
+    const second = await service.state(f.official.id, t, m);
+    assert.equal(second.phase, "ET_SECOND_HALF");
+    assert.equal(second.periodNumber, 4);
+    const equalizer = await service.recordEvent(f.official.id, t, m, {
+      kind: "GOAL",
+      commandKey: "extra-time-away-equalizer",
+      side: "AWAY",
+      playerUserId: f.players.away1.id,
+      expectedRevision: second.revision,
+    });
+    f.clock.advance(300);
+    const full = await service.period(f.official.id, t, m, {
+      command: "FULL_TIME",
+      expectedRevision: equalizer.revision,
+    });
+    assert.equal(full.phase, "FULL_TIME");
+    assert.deepEqual(full.score, { home: 2, away: 2 });
+    assert.equal(full.viewer.canRecordExtraTimeShootout, true);
+    const windowEnd = new Date(full.knockoutDecisionDeadlineAt!);
+    assert.equal(await expireRefereeBoards(db, windowEnd), 0);
+    f.clock.advance(16 * 60);
+    const review = await service.period(f.official.id, t, m, {
+      command: "FULL_TIME",
+      expectedRevision: full.revision,
+      shootout: { home: 5, away: 4 },
+    });
+    assert.equal(review.report?.status, "SUBMITTED");
+    assert.deepEqual(review.report?.shootout, { home: 5, away: 4 });
+    assert.deepEqual(review.score, { home: 2, away: 2 });
+    assert.equal(
+      full.timeline.find((event) => event.commandKey === "extra-time-standard-goal")?.periodNumber,
+      3,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("voiding a golden goal reopens the same period and preserves report history through canonical seal", async () => {
+  const f = await setup("KNOCKOUT", { halfDurationMinutes: 5, mode: "GOLDEN_GOAL" });
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const pending = await reachFullTime(f, { level: true });
+    const service = new RefereeBoardService(
+      createTournamentBoardStore(
+        db,
+        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+      ),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
+    const live = await service.period(f.official.id, t, m, {
+      command: "START_EXTRA_TIME",
+      expectedRevision: pending.revision,
+    });
+    f.clock.advance(17);
+    const goal = {
+      kind: "GOAL",
+      commandKey: "test-golden-goal",
+      side: "HOME",
+      playerUserId: f.players.home1.id,
+      expectedRevision: live.revision,
+    } as const;
+    const stopped = await service.recordEvent(f.official.id, t, m, goal);
+    assert.equal(stopped.phase, "FULL_TIME");
+    assert.equal(stopped.clockRunning, false);
+    assert.deepEqual(stopped.score, { home: 2, away: 1 });
+    assert.equal((await service.recordEvent(f.official.id, t, m, goal)).revision, stopped.revision);
+    const voided = {
+      kind: "GOAL",
+      commandKey: "void-test-golden-goal",
+      side: "HOME",
+      playerUserId: null,
+      correctsEventId: stopped.viewer.canVoidGoldenGoal!,
+      voidGoal: true,
+      expectedRevision: stopped.revision,
+    } as const;
+    assert.ok(voided.correctsEventId);
+    await assert.rejects(service.recordEvent(f.organizer.id, t, m, voided), /active official/i);
+    f.clock.advance(12);
+    const resumed = await service.recordEvent(f.official.id, t, m, voided);
+    assert.equal(resumed.phase, "ET_FIRST_HALF");
+    assert.equal(resumed.clockSeconds, stopped.clockSeconds);
+    assert.deepEqual(resumed.score, { home: 1, away: 1 });
+    assert.equal(resumed.report?.status, "RETURNED");
+    assert.ok(
+      resumed.report?.history.some((action) => action.reason?.includes(voided.correctsEventId)),
+    );
+    const final = await service.recordEvent(f.official.id, t, m, {
+      ...goal,
+      commandKey: "second-test-golden-goal",
+      side: "AWAY",
+      playerUserId: f.players.away1.id,
+      expectedRevision: resumed.revision,
+    });
+    const sealed = await service.period(f.official.id, t, m, {
+      command: "SEAL_REPORT",
+      expectedRevision: final.revision,
+    });
+    assert.deepEqual(
+      sealed.report?.history.map((action) => action.action),
+      ["SUBMITTED", "RETURNED", "RESUBMITTED", "CONFIRMED"],
+    );
+    assert.equal(await db.officiatingEvent.count({ where: { id: voided.correctsEventId } }), 1);
+    const result = await db.tournamentMatch.findUniqueOrThrow({ where: { id: m } });
+    assert.equal(result.winnerEntryId, f.match.awayEntryId);
+    assert.equal(result.homeScore, 1);
+    assert.equal(result.awayScore, 2);
+    await assert.rejects(
+      service.recordEvent(f.official.id, t, m, {
+        ...voided,
+        commandKey: "void-sealed-golden-goal",
+        correctsEventId: final.viewer.canVoidGoldenGoal!,
+        side: "AWAY",
+        expectedRevision: sealed.revision,
+      }),
+    );
   } finally {
     await f.cleanup();
   }

@@ -64,6 +64,7 @@ function toSummary(record: TournamentRecord): TournamentSummary {
     description: record.description,
     format: record.format,
     competition: record.competition,
+    ...(record.extraTime && { extraTime: record.extraTime }),
     maxTeams: record.maxTeams,
     timezone: record.timezone,
     status: record.status,

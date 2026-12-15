@@ -42,6 +42,8 @@ export function TournamentsPage() {
   const [description, setDescription] = useState("");
   const [format, setFormat] = useState<TournamentCreate["format"]>("FIVE_V_FIVE");
   const [competition, setCompetition] = useState<TournamentCreate["competition"]>("KNOCKOUT");
+  const [extraTimeMode, setExtraTimeMode] = useState<"OFF" | "STANDARD" | "GOLDEN_GOAL">("OFF");
+  const [extraTimeMinutes, setExtraTimeMinutes] = useState("15");
   const [maxTeams, setMaxTeams] = useState("8");
   // The initial League cap (owner-approved): a single round robin of at most 16 Teams.
   const maxTeamsCap = competition === "LEAGUE" ? 16 : 64;
@@ -124,6 +126,10 @@ export function TournamentsPage() {
         ...(trimmed ? { description: trimmed } : {}),
         format,
         competition,
+        ...(competition === "KNOCKOUT" &&
+          extraTimeMode !== "OFF" && {
+            extraTime: { mode: extraTimeMode, halfDurationMinutes: Number(extraTimeMinutes) },
+          }),
         maxTeams: Number(maxTeams),
         timezone: device.timezone,
       });
@@ -230,6 +236,38 @@ export function TournamentsPage() {
                 <option value="LEAGUE">League (round robin, up to 16 Teams)</option>
               </select>
             </label>
+            {competition === "KNOCKOUT" ? (
+              <label className="hooma-field">
+                <span>Extra time</span>
+                <select
+                  value={extraTimeMode}
+                  onChange={(event) => {
+                    const mode = event.target.value;
+                    if (mode === "OFF" || mode === "STANDARD" || mode === "GOLDEN_GOAL")
+                      setExtraTimeMode(mode);
+                  }}
+                >
+                  <option value="OFF">Disabled</option>
+                  <option value="STANDARD">Two equal halves</option>
+                  <option value="GOLDEN_GOAL">Golden goal (grassroots competition rule)</option>
+                </select>
+              </label>
+            ) : null}
+            {competition === "KNOCKOUT" && extraTimeMode !== "OFF" ? (
+              <label className="hooma-field">
+                <span>Minutes per extra-time half</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={5}
+                  max={15}
+                  step={1}
+                  required
+                  value={extraTimeMinutes}
+                  onChange={(event) => setExtraTimeMinutes(event.target.value)}
+                />
+              </label>
+            ) : null}
             <label className="hooma-field">
               <span>{`Teams (2-${maxTeamsCap})`}</span>
               <input

@@ -139,6 +139,7 @@ export function effectiveMatchEvents<
     playerUserId: string | null;
     assistUserId?: string | null;
     ownGoal?: boolean;
+    voidGoal?: boolean;
   },
 >(events: readonly T[]): T[] {
   const effective = new Map<string, T>();
@@ -148,6 +149,10 @@ export function effectiveMatchEvents<
       continue;
     }
     const original = effective.get(event.correctsEventId);
+    if (event.voidGoal) {
+      effective.delete(event.correctsEventId);
+      continue;
+    }
     if (original)
       effective.set(original.id, {
         ...original,

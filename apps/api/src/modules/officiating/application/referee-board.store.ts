@@ -7,6 +7,11 @@ import type { ClockState } from "../domain/match-clock.js";
 export type AssignmentStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
 
 export interface BoardRow extends ClockState {
+  readonly extraTimePeriodStartSeconds: number | null;
+  readonly extraTimeStartedAt: Date | null;
+  readonly extraTimeHalfTimeEndsAt: Date | null;
+  readonly goldenGoalEventId: string | null;
+  readonly goldenGoalRemainingMs: number | null;
   readonly operationalDeadlineAt: Date | null;
   readonly pausedAt: Date | null;
   readonly remainingOperationalMs: number | null;
@@ -34,6 +39,7 @@ export interface EventRow {
   readonly ownGoal?: boolean;
   readonly assistUserId?: string | null;
   readonly correctsEventId?: string | null;
+  readonly voidGoal?: boolean;
   readonly cardKind: "WARNING" | "YELLOW" | "RED" | null;
   readonly foulEventId: string | null;
   readonly periodNumber: number;
@@ -108,6 +114,7 @@ export interface NewEvent {
   readonly ownGoal?: boolean;
   readonly assistUserId?: string | null;
   readonly correctsEventId?: string | null;
+  readonly voidGoal?: boolean;
   readonly cardKind: EventRow["cardKind"];
   readonly foulEventId: string | null;
   readonly periodNumber: number;
@@ -181,6 +188,7 @@ export interface RefereeBoardStore {
 }
 
 export interface RefereeFixture {
+  readonly extraTime?: NonNullable<ClockState["rules"]>["extraTime"];
   readonly tournamentId: string | null;
   readonly tournamentMatchId: string | null;
   readonly competition?: "KNOCKOUT" | "LEAGUE";

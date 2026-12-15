@@ -56,6 +56,7 @@ export function tournamentRefereeFixturePort(tournaments: TournamentService): Re
       return {
         tournamentId: detail.id,
         competition: detail.competition,
+        extraTime: detail.extraTime,
         tournamentMatchId: match.id,
         tournamentStatus: detail.status,
         isOrganizer: detail.isOrganizer,

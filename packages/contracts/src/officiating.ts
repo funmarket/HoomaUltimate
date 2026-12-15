@@ -7,11 +7,31 @@ const id = z.string().min(1).max(64);
 const revision = z.number().int().min(0);
 const commandKey = z.string().trim().min(8).max(64);
 
+/** A knockout must explicitly opt into extra time. Missing rules preserve the existing resolution flow. */
+export const extraTimeRulesInputSchema = z
+  .object({
+    halfDurationMinutes: z.number().int().min(5).max(15).default(15),
+    halfTimeMinutes: z.number().int().min(0).max(5).default(5),
+    mode: z.enum(["STANDARD", "GOLDEN_GOAL"]).default("STANDARD"),
+    additionalSubstitution: z.boolean().optional(),
+    shootoutInitialKicks: z.union([z.literal(5), z.literal(3)]).default(5),
+  })
+  .strict();
+
+export const extraTimeRulesSchema = extraTimeRulesInputSchema.extend({
+  additionalSubstitution: z.boolean(),
+});
+
+export type ExtraTimeRules = z.infer<typeof extraTimeRulesSchema>;
+
 export const officiatingPhaseSchema = z.enum([
   "READY",
   "FIRST_HALF",
   "HALF_TIME",
   "SECOND_HALF",
+  "ET_FIRST_HALF",
+  "ET_HALF_TIME",
+  "ET_SECOND_HALF",
   "FULL_TIME",
 ]);
 export const officiatingSideSchema = z.enum(["HOME", "AWAY"]);
@@ -124,6 +144,7 @@ export const officiatingPeriodSchema = z
       "KICKOFF",
       "END_FIRST_PERIOD",
       "START_SECOND_HALF",
+      "START_EXTRA_TIME",
       "PAUSE",
       "RESUME",
       "FULL_TIME",
@@ -188,6 +209,7 @@ export const officiatingEventSchema = z.discriminatedUnion("kind", [
       ownGoal: z.boolean().optional(),
       assistUserId: id.nullable().optional(),
       correctsEventId: id.optional(),
+      voidGoal: z.literal(true).optional(),
     })
     .strict(),
   z
@@ -233,7 +255,7 @@ export const officiatingTimelineEventSchema = z.object({
   kind: officiatingEventKindSchema,
   side: officiatingSideSchema.nullable(),
   cardKind: officiatingCardKindSchema.nullable(),
-  periodNumber: z.number().int().min(1).max(2),
+  periodNumber: z.number().int().min(1).max(4),
   clockSeconds: z.number().int().min(0),
   revision: z.number().int().min(1),
   playerName: z.string().nullable(),
@@ -292,7 +314,7 @@ export const officiatingStateSchema = z.object({
   }),
   enabled: z.boolean(),
   phase: officiatingPhaseSchema,
-  periodNumber: z.number().int().min(1).max(2),
+  periodNumber: z.number().int().min(1).max(4),
   /** The server anchor. The client interpolates the displayed clock from these values, not from a timer. */
   clockSeconds: z.number().int().min(0),
   clockRunning: z.boolean(),
@@ -303,13 +325,21 @@ export const officiatingStateSchema = z.object({
   knockoutDecisionDeadlineAt: z.string().datetime().nullable().optional(),
   pausedAt: z.string().datetime().nullable().optional(),
   /** The rule set frozen at kickoff; null before kickoff. Only the supported revision is ever returned. */
-  rules: z.object({ revision: z.number().int(), periodSeconds: z.number().int() }).nullable(),
+  rules: z
+    .object({
+      revision: z.number().int(),
+      periodSeconds: z.number().int(),
+      extraTime: extraTimeRulesSchema.optional(),
+    })
+    .nullable(),
   /** The running stoppage stopwatch, or null. It never pauses the match clock. */
   stoppage: z
     .object({ startedAt: z.string().datetime(), elapsedSeconds: z.number().int().min(0) })
     .nullable(),
   /** Closed stoppage time per half. The running stoppage is not included until it ends. */
   stoppageTotals: z.object({
+    extraTimeFirstHalfSeconds: z.number().int().min(0).optional(),
+    extraTimeSecondHalfSeconds: z.number().int().min(0).optional(),
     firstHalfSeconds: z.number().int().min(0),
     secondHalfSeconds: z.number().int().min(0),
   }),
@@ -330,6 +360,9 @@ export const officiatingStateSchema = z.object({
     role: officiatingViewerRoleSchema,
     canControl: z.boolean(),
     canCorrectReview: z.boolean().optional(),
+    canRecordExtraTimeShootout: z.boolean().optional(),
+    canStartExtraTime: z.boolean().optional(),
+    canVoidGoldenGoal: id.optional(),
     canAnnounceWinner: z.boolean().optional(),
     canSealReport: z.boolean().optional(),
     canManage: z.boolean(),

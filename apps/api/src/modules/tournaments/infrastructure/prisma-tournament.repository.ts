@@ -1,3 +1,4 @@
+import { extraTimeRulesSchema } from "@hooma/contracts/officiating";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   TournamentCreate,
@@ -64,6 +65,7 @@ const tournamentSelect = {
   organizerUserId: true,
   name: true,
   competition: true,
+  extraTimeRules: true,
   description: true,
   format: true,
   maxTeams: true,
@@ -86,6 +88,9 @@ function serializeTournament(row: TournamentRow): TournamentRecord {
     description: row.description,
     format: row.format,
     competition: row.competition,
+    ...(row.extraTimeRules !== null && {
+      extraTime: extraTimeRulesSchema.parse(row.extraTimeRules),
+    }),
     maxTeams: row.maxTeams,
     timezone: row.timezone,
     status: row.status,
@@ -354,6 +359,19 @@ export class PrismaTournamentRepository implements TournamentRepository {
   ) {}
 
   async create(organizerUserId: string, input: TournamentCreate): Promise<TournamentRecord> {
+    const extraTimeRules =
+      input.extraTime &&
+      extraTimeRulesSchema.parse({
+        ...input.extraTime,
+        additionalSubstitution:
+          input.extraTime.additionalSubstitution ?? input.format === "ELEVEN_V_ELEVEN",
+      });
+    if (extraTimeRules && input.competition === "LEAGUE") {
+      throw new TournamentError(
+        "TOURNAMENT_RESULT_INVALID",
+        "Extra time requires a knockout competition",
+      );
+    }
     const row = await this.db.tournament.create({
       data: {
         organizerUserId,
@@ -361,6 +379,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         description: input.description ?? null,
         format: input.format,
         competition: input.competition ?? "KNOCKOUT",
+        ...(extraTimeRules && { extraTimeRules }),
         maxTeams: input.maxTeams,
         timezone: input.timezone,
       },

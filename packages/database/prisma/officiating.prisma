@@ -7,6 +7,9 @@ enum OfficiatingPhase {
   FIRST_HALF
   HALF_TIME
   SECOND_HALF
+  ET_FIRST_HALF
+  ET_HALF_TIME
+  ET_SECOND_HALF
   FULL_TIME
 }
 
@@ -55,6 +58,14 @@ model OfficiatingMatch {
   // Rules frozen at kickoff (both null until kickoff). See RulesSnapshot in the officiating domain.
   rulesRevision              Int?
   periodSeconds              Int?
+  extraTimeRules             Json?
+  extraTimeStartedAt         DateTime?
+  extraTimePeriodStartSeconds Int?
+  extraTimeFirstHalfStoppageSeconds Int @default(0)
+  extraTimeSecondHalfStoppageSeconds Int @default(0)
+  extraTimeHalfTimeEndsAt    DateTime?
+  goldenGoalEventId          String?
+  goldenGoalRemainingMs      Int?
   // The stoppage stopwatch runs beside the match clock; it never pauses the clock. At most one is active.
   stoppageStartedAt          DateTime?
   // Stoppage totals kept per period, so a half's added-time record is never mixed with the other half.
@@ -181,6 +192,7 @@ model OfficiatingEvent {
   ownGoal            Boolean              @default(false)
   assistUserId       String?
   correctsEventId    String?
+  voidGoal           Boolean @default(false)
   cardKind           OfficiatingCardKind?
   // CARD only: the FOUL this card belongs to, so one foul is counted once.
   foulEventId        String?

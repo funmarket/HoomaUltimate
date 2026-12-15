@@ -131,3 +131,23 @@ test("the initial League cap is 16 Teams; a knockout keeps its own cap", () => {
   const parsed = tournamentCreateSchema.parse({ ...base, maxTeams: 8 });
   assert.equal(parsed.competition, "KNOCKOUT", "the competition defaults to a knockout");
 });
+
+test("only knockout may configure bounded extra-time and shootout rules", () => {
+  const base = { name: "Cup", format: "ELEVEN_V_ELEVEN", maxTeams: 8, timezone: "Africa/Tunis" };
+  const withRules = (extraTime: unknown, competition = "KNOCKOUT") =>
+    tournamentCreateSchema.safeParse({ ...base, competition, extraTime });
+  for (const halfDurationMinutes of [5, 15]) {
+    assert.equal(withRules({ halfDurationMinutes, shootoutInitialKicks: 3 }).success, true);
+  }
+  for (const halfDurationMinutes of [4, 16, 7.5]) {
+    assert.equal(withRules({ halfDurationMinutes }).success, false);
+  }
+  assert.equal(withRules({ halfTimeMinutes: 6 }).success, false);
+  assert.equal(withRules({ shootoutInitialKicks: 4 }).success, false);
+  assert.equal(withRules({}, "LEAGUE").success, false);
+  const defaults = tournamentCreateSchema.parse({ ...base, extraTime: {} });
+  assert.equal(defaults.extraTime?.halfDurationMinutes, 15);
+  assert.equal(defaults.extraTime?.shootoutInitialKicks, 5);
+  assert.equal(defaults.extraTime?.mode, "STANDARD");
+  assert.equal(tournamentCreateSchema.parse(base).extraTime, undefined);
+});

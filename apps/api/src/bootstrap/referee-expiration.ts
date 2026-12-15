@@ -27,6 +27,7 @@ export async function expireRefereeBoards(
         AND: [
           {
             OR: [
+              { phase: "ET_HALF_TIME", extraTimeHalfTimeEndsAt: { lte: cutoff } },
               {
                 operationalDeadlineAt: { lte: cutoff },
                 timedOutAt: null,
@@ -50,6 +51,7 @@ export async function expireRefereeBoards(
               },
               {
                 knockoutDecisionDeadlineAt: { lte: cutoff },
+                extraTimeStartedAt: null,
                 reviewDeadlineAt: null,
                 phase: "FULL_TIME",
                 match: { tournament: { competition: "KNOCKOUT" } },

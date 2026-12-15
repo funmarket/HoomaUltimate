@@ -28,6 +28,7 @@ model Tournament {
   description     String?
   format          FootballFormat
   competition     TournamentCompetition @default(KNOCKOUT)
+  extraTimeRules  Json?
   maxTeams        Int
   // Venue-local scheduling zone, chosen by the organizer; there is no implicit country default.
   timezone        String
