@@ -276,12 +276,23 @@ test("quota migration preserves existing-user usage and historical expiry; probe
       GITHUB_ACTIONS: "",
     };
     delete guardedEnv.HOOMA_WHISTLE_CUTOVER_ACK;
+    delete guardedEnv.HOOMA_RIDE_M4_CUTOVER_ACK;
     const execute = promisify(execFile);
     await assert.rejects(
       execute(process.execPath, [guardPath], { env: guardedEnv }),
       (error: unknown) =>
         error instanceof Error &&
         /coordinated cutover/.test(String((error as Error & { stderr?: string }).stderr)),
+    );
+    await assert.rejects(
+      execute(process.execPath, [guardPath], {
+        env: { ...guardedEnv, HOOMA_WHISTLE_CUTOVER_ACK: "20261209000001_whistle_local_quota" },
+      }),
+      (error: unknown) =>
+        error instanceof Error &&
+        /20261213010000_ride_agreed_dropoff/.test(
+          String((error as Error & { stderr?: string }).stderr),
+        ),
     );
     assert.equal(
       (
@@ -292,9 +303,6 @@ test("quota migration preserves existing-user usage and historical expiry; probe
       null,
       "blocked pre-deploy must not start Prisma or write schema",
     );
-    await execute(process.execPath, [guardPath, "--check"], {
-      env: { ...guardedEnv, HOOMA_WHISTLE_CUTOVER_ACK: "20261209000001_whistle_local_quota" },
-    });
     assert.equal(
       (
         await isolated.$queryRawUnsafe<Array<{ name: string | null }>>(
@@ -302,7 +310,7 @@ test("quota migration preserves existing-user usage and historical expiry; probe
         )
       )[0]!.name,
       null,
-      "read-only check must not apply migrations even with acknowledgement",
+      "read-only check must not apply migrations under the isolated test exception",
     );
     const migrationPath =
       "packages/database/prisma/migrations/20261209000001_whistle_local_quota/migration.sql";
@@ -325,7 +333,9 @@ test("quota migration preserves existing-user usage and historical expiry; probe
       'CREATE TABLE "_prisma_migrations" ("migration_name" TEXT NOT NULL, "finished_at" TIMESTAMP, "rolled_back_at" TIMESTAMP)',
     );
     await isolated.$executeRawUnsafe(
-      `INSERT INTO "_prisma_migrations" VALUES ('20261209000001_whistle_local_quota', NULL, NULL)`,
+      `INSERT INTO "_prisma_migrations" VALUES
+        ('20261209000001_whistle_local_quota', NULL, NULL),
+        ('20261213010000_ride_agreed_dropoff', NULL, NULL)`,
     );
     await assert.rejects(
       execute(process.execPath, [guardPath, "--check"], { env: guardedEnv }),

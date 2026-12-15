@@ -206,6 +206,18 @@ export class RideService {
     return offer;
   }
 
+  /** The Offer's stops with their points, for the driver and an accepted passenger only. */
+  async getOfferStops(viewerUserId: string, rideOfferId: string) {
+    const stops = await this.offers.listStopsForViewer(rideOfferId, viewerUserId);
+    if (!stops) {
+      throw new RideError(
+        "RIDE_STOPS_FORBIDDEN",
+        "Stop locations are visible only to the driver and accepted passengers",
+      );
+    }
+    return { items: stops };
+  }
+
   async getMyOffer(driverUserId: string, rideOfferId: string) {
     return this.withRideOfferPresentations(await this.requireOfferOwner(driverUserId, rideOfferId));
   }
