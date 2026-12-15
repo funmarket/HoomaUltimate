@@ -189,7 +189,12 @@ const play = {
   checkIn: "Anwesenheit melden",
   checkInHelp: "Bestätigte Teilnehmende können sich am Spieltag einchecken",
   checkInOpens: "Öffnet am {{date}}",
-  playAgain: "Nächste Woche wieder spielen",
+  playAgain: "Erneut spielen",
+  playAgainChooseTime: "Wähle Datum und Uhrzeit für dein nächstes Spiel.",
+  deviceTimeUnavailable: "Die lokale Gerätezeit konnte nicht ermittelt werden. Öffne HOOMA erneut.",
+  invalidLocalTime:
+    "Wähle eine andere Start- oder Endzeit. Diese Ortszeit ist ungültig oder kommt zweimal vor.",
+  bookedTimePrefilled: "Die gebuchte Platzzeit ist bereits eingetragen.",
   venuePending: "Spielort noch offen",
   addedWaitlist: "Du stehst auf der Warteliste.",
   youAreGoing: "Deine Teilnahme ist bestätigt.",

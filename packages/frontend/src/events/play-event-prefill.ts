@@ -1,5 +1,20 @@
 import { isIanaTimeZone } from "@hooma/contracts/time/iana-time-zone";
 import { deviceTimezone } from "../time/device-timezone";
+import { zonedInputToInstant, type ZonedInputResult } from "../time/zoned-wall-time";
+
+export function resolvePlayScheduleTime(
+  value: string,
+  deviceZone: string,
+  prefilledValue: string,
+  originalInstant: string | null,
+): ZonedInputResult {
+  // Preserve the handoff instant when its wall clock is left alone, even if that clock repeats.
+  if (value && value === prefilledValue && originalInstant) {
+    const original = new Date(originalInstant);
+    if (Number.isFinite(original.getTime())) return { kind: "OK", iso: original.toISOString() };
+  }
+  return zonedInputToInstant(value, deviceZone);
+}
 
 function datetimeLocalValue(value: string | null): string {
   if (!value) return "";
@@ -21,8 +36,11 @@ export function playEventPrefillFromSearch(
   deviceTimeZone = deviceTimezone(),
 ) {
   const text = (key: string) => (watchMode ? "" : (searchParams.get(key) ?? ""));
+  const pitchBookingId = watchMode ? "" : (searchParams.get("bookingId") ?? "");
+  const isPlayAgain = !watchMode && !pitchBookingId && searchParams.get("playAgain") === "1";
   return {
-    pitchBookingId: watchMode ? "" : (searchParams.get("bookingId") ?? ""),
+    pitchBookingId,
+    isPlayAgain,
     communityId: text("communityId"),
     title: text("title"),
     description: text("description"),
@@ -32,22 +50,20 @@ export function playEventPrefillFromSearch(
     skillLevel: text("skillLevel"),
     visibility: text("visibility"),
     placeId: watchMode ? "" : (searchParams.get("placeId") ?? ""),
-    startsAt: watchMode ? "" : datetimeLocalValue(searchParams.get("startsAt")),
-    endsAt: watchMode ? "" : datetimeLocalValue(searchParams.get("endsAt")),
-    timeZone: validEventTimeZone(watchMode ? null : searchParams.get("timezone"), deviceTimeZone),
+    startsAt: watchMode || isPlayAgain ? "" : datetimeLocalValue(searchParams.get("startsAt")),
+    endsAt: watchMode || isPlayAgain ? "" : datetimeLocalValue(searchParams.get("endsAt")),
+    timeZone: validEventTimeZone(
+      watchMode || isPlayAgain ? null : searchParams.get("timezone"),
+      deviceTimeZone,
+    ),
   };
 }
-
-const PLAY_AGAIN_SHIFT_MS = 7 * 24 * 60 * 60 * 1000;
 
 type PlayAgainSource = {
   communityId: string | null;
   placeId: string | null;
   title: string;
   description: string | null;
-  startsAt: string;
-  endsAt: string | null;
-  timezone: string;
   capacity: number | null;
   playDetails: {
     pitchType: string;
@@ -57,12 +73,9 @@ type PlayAgainSource = {
   } | null;
 };
 
-/** "Play again": the same game one week later; the organiser still reviews and publishes it. */
+/** Copy game details only; the organiser explicitly chooses a new schedule before publishing. */
 export function playAgainHref(game: PlayAgainSource): string {
-  const params = new URLSearchParams({ type: "PLAY", title: game.title, timezone: game.timezone });
-  const shifted = (value: string) => new Date(new Date(value).getTime() + PLAY_AGAIN_SHIFT_MS);
-  params.set("startsAt", shifted(game.startsAt).toISOString());
-  if (game.endsAt) params.set("endsAt", shifted(game.endsAt).toISOString());
+  const params = new URLSearchParams({ type: "PLAY", title: game.title, playAgain: "1" });
   const optional: Record<string, string | number | null | undefined> = {
     communityId: game.communityId,
     placeId: game.placeId,
