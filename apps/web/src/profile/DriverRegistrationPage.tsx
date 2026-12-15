@@ -1,41 +1,40 @@
 import { useLayoutEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { createProfileApi, createRideApi, useHoomaFrontend } from "@hooma/frontend/profile";
 import { useAccount } from "../account/AccountProvider";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 import { RideDriverVehicleEditor } from "./RideDriverVehicleEditor";
+import { ProfileIcon } from "./ProfileArtwork";
 
 export function DriverRegistrationPage() {
+  const { hash } = useLocation();
   const { transport, authenticationHref } = useHoomaFrontend();
   const { me, loading, error, refresh } = useAccount();
   const rideApi = useMemo(() => createRideApi(transport), [transport]);
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
   useLayoutEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
+    if (hash === "#vehicle-details" && me) {
+      document.getElementById("vehicle-details")?.scrollIntoView({ block: "start" });
+    } else if (!hash) {
+      window.scrollTo(0, 0);
+    }
+  }, [hash, me]);
   const signInHref =
     !me && !loading && !error ? authenticationHref(DRIVER_REGISTRATION_PATH) : null;
 
   return (
     <div className="driver-registration-screen hooma-lane--content">
-      <nav className="driver-registration-screen__breadcrumb" aria-label="Driver Card navigation">
-        <Link to="/profile">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <path d="m12 5-7 7 7 7M5 12h14" />
-          </svg>
-          Profile
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">Create Driver Card</span>
-      </nav>
       {me ? (
-        <RideDriverVehicleEditor key={me.id} rideApi={rideApi} profileApi={profileApi} />
+        <RideDriverVehicleEditor
+          key={me.id}
+          rideApi={rideApi}
+          profileApi={profileApi}
+          back={
+            <Link className="profile-heading-back" to="/profile" aria-label="Back to My Profile">
+              <ProfileIcon name="back" />
+            </Link>
+          }
+        />
       ) : loading ? (
         <p role="status">Opening Driver Card…</p>
       ) : error ? (
