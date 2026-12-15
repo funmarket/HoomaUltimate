@@ -96,6 +96,7 @@ enum OfficiatingAdvancementMethod {
 
 enum OfficiatingReportActionKind {
   SUBMITTED
+  ADVANCEMENT_RESOLVED
   RETURNED
   RESUBMITTED
   CONFIRMING

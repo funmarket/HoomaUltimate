@@ -64,7 +64,14 @@ export const officiatingReportStatusSchema = z.enum([
 
 /** One step of the report workflow, in order. Shown to the people running the board only. */
 export const officiatingReportActionSchema = z.object({
-  action: z.enum(["SUBMITTED", "RETURNED", "RESUBMITTED", "CONFIRMING", "CONFIRMED"]),
+  action: z.enum([
+    "SUBMITTED",
+    "ADVANCEMENT_RESOLVED",
+    "RETURNED",
+    "RESUBMITTED",
+    "CONFIRMING",
+    "CONFIRMED",
+  ]),
   actorName: z.string().nullable(),
   reason: z.string().nullable(),
   boardRevision: z.number().int().min(1),

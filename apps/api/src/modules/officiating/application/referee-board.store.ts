@@ -86,7 +86,8 @@ export type NewReport = Omit<
   | "advancementEvidence"
 >;
 
-export type ReportAction = "SUBMITTED" | "RETURNED" | "RESUBMITTED" | "CONFIRMING" | "CONFIRMED";
+export type ReportAction =
+  "SUBMITTED" | "ADVANCEMENT_RESOLVED" | "RETURNED" | "RESUBMITTED" | "CONFIRMING" | "CONFIRMED";
 
 /** One append-only step of the report workflow, with its actor. */
 export interface ReportActionRow {

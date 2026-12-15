@@ -319,7 +319,78 @@ export class RefereeBoardService {
       if (input.command === "ANNOUNCE_WINNER") {
         await this.requireActiveOfficial(tx, board, actorUserId, now, true);
         const announcement = input.announcement;
-        const report = await tx.findReport(board.id);
+        const existingReport = await tx.findReport(board.id);
+        if (
+          announcement &&
+          existingReport?.status === "SUBMITTED" &&
+          existingReport.advancementWinnerSide &&
+          existingReport.advancementMethod
+        ) {
+          if (existingReport.factsDigest === eventLogDigest(await tx.listEvents(board.id))) {
+            throw new OfficiatingError(
+              "OFFICIATING_INVALID_TRANSITION",
+              "A referee may replace an advancement only when a review correction invalidated its basis",
+            );
+          }
+          this.requireRevision(board, input.expectedRevision);
+          const events = await tx.listEvents(board.id);
+          const correctedScore = goalsFor(effectiveMatchEvents(events));
+          if (
+            fixture.competition !== "KNOCKOUT" ||
+            correctedScore.home !== correctedScore.away ||
+            existingReport.homeScore !== existingReport.awayScore
+          ) {
+            throw new OfficiatingError(
+              "OFFICIATING_INVALID_TRANSITION",
+              "The corrected score must remain tied before referee advancement can be resolved",
+            );
+          }
+          const previous = {
+            winnerSide: existingReport.advancementWinnerSide,
+            method: existingReport.advancementMethod,
+            evidence: existingReport.advancementEvidence,
+          };
+          const evidence = {
+            reason: announcement.reason,
+            note: announcement.note ?? "",
+            actorUserId,
+            decidedAt: now.toISOString(),
+            matchId: tournamentMatchId,
+            decisionRevision: board.revision,
+            homeGoals: correctedScore.home,
+            awayGoals: correctedScore.away,
+            supersedes: JSON.stringify(previous),
+          };
+          const revisedDigest = eventLogDigest(events);
+          const updated = await tx.updateReport(existingReport.id, {
+            homeScore: correctedScore.home,
+            awayScore: correctedScore.away,
+            eventCount: events.length,
+            factsDigest: revisedDigest,
+            boardRevision: board.revision + 1,
+            advancementWinnerSide: announcement.winnerSide,
+            advancementMethod: "ADVANCEMENT_REFEREE_DECISION",
+            advancementEvidence: evidence,
+          });
+          await tx.saveBoard(board.id, { revision: board.revision + 1 });
+          await tx.insertReportAction(updated.id, {
+            action: "ADVANCEMENT_RESOLVED",
+            actorUserId,
+            reason: JSON.stringify({
+              previous,
+              replacement: {
+                winnerSide: announcement.winnerSide,
+                method: "ADVANCEMENT_REFEREE_DECISION",
+                evidence,
+              },
+            }),
+            boardRevision: board.revision + 1,
+            factsDigest: revisedDigest,
+            createdAt: now,
+          });
+          return;
+        }
+        const report = existingReport;
         if (announcement && report?.advancementMethod === "ADVANCEMENT_REFEREE_DECISION") {
           const evidence = report.advancementEvidence;
           if (
@@ -1442,8 +1513,13 @@ export class RefereeBoardService {
           role === "OFFICIAL" &&
           !fixture.abandonedAt &&
           !fixture.completed &&
-          !report &&
-          Boolean(board?.knockoutDecisionDeadlineAt && board.knockoutDecisionDeadlineAt > now),
+          Boolean(
+            (board?.knockoutDecisionDeadlineAt && board.knockoutDecisionDeadlineAt > now) ||
+            (report?.status === "SUBMITTED" &&
+              report.advancementWinnerSide &&
+              report.advancementMethod &&
+              report.factsDigest !== eventLogDigest(events)),
+          ),
         canSealReport:
           role === "OFFICIAL" &&
           !fixture.abandonedAt &&
