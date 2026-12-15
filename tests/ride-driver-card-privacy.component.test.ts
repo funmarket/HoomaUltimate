@@ -100,9 +100,7 @@ async function setup() {
 }
 
 function isBannerRequest(url: string) {
-  return (
-    url.includes("/api/public/v1/page-banners/") || url.includes("/api/public/v1/banners/")
-  );
+  return url.includes("/api/public/v1/page-banners/") || url.includes("/api/public/v1/banners/");
 }
 
 function isCardRequest(url: string, responseId: string) {
@@ -341,4 +339,3 @@ test("My Rides discards the previous card when a refreshed seat has a new commit
     t.close();
   }
 });
-
