@@ -1480,7 +1480,17 @@ test("only the assigned referee can announce a knockout winner, and sealing pres
     assert.equal(result.report?.advancement?.method, "ADVANCEMENT_REFEREE_DECISION");
     assert.equal(result.report?.advancement?.evidence.reason, "OFFICIAL_COIN_TOSS");
     assert.equal(result.report?.advancement?.winnerSide, "AWAY");
-    assert.equal((await service.period(f.official.id, t, m, decision)).revision, result.revision);
+    const historyCount = result.report!.history.length;
+    const replayed = await service.period(f.official.id, t, m, decision);
+    assert.equal(replayed.revision, result.revision);
+    assert.equal(replayed.report?.history.length, historyCount);
+    const changedDecision = officiatingPeriodSchema.parse({
+      ...request,
+      announcement: { winnerSide: "HOME", reason: "FORFEIT_WALKOVER" },
+    });
+    await assert.rejects(service.period(f.official.id, t, m, changedDecision), {
+      code: "OFFICIATING_INVALID_TRANSITION",
+    });
     assert.equal(await expireRefereeBoards(db, new Date(pending.knockoutDecisionDeadlineAt!)), 0);
     const read = () => db.tournamentMatch.findUniqueOrThrow({ where: { id: m } });
     assert.equal((await read()).completedAt, null);

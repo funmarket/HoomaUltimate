@@ -326,14 +326,23 @@ export class RefereeBoardService {
           existingReport.advancementWinnerSide &&
           existingReport.advancementMethod
         ) {
-          if (existingReport.factsDigest === eventLogDigest(await tx.listEvents(board.id))) {
+          const events = await tx.listEvents(board.id);
+          const sameRecordedDecision =
+            existingReport.factsDigest === eventLogDigest(events) &&
+            existingReport.advancementMethod === "ADVANCEMENT_REFEREE_DECISION" &&
+            existingReport.advancementWinnerSide === announcement.winnerSide &&
+            existingReport.advancementEvidence?.decisionRevision === input.expectedRevision &&
+            existingReport.advancementEvidence?.actorUserId === actorUserId &&
+            existingReport.advancementEvidence?.reason === announcement.reason &&
+            existingReport.advancementEvidence?.note === (announcement.note ?? "");
+          if (sameRecordedDecision) return;
+          if (existingReport.factsDigest === eventLogDigest(events)) {
             throw new OfficiatingError(
               "OFFICIATING_INVALID_TRANSITION",
               "A referee may replace an advancement only when a review correction invalidated its basis",
             );
           }
           this.requireRevision(board, input.expectedRevision);
-          const events = await tx.listEvents(board.id);
           const correctedScore = goalsFor(effectiveMatchEvents(events));
           if (
             fixture.competition !== "KNOCKOUT" ||
