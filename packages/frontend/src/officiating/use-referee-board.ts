@@ -97,6 +97,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     Boolean(
       state.phase !== "FULL_TIME" ||
       state.knockoutDecisionDeadlineAt ||
+      state.penaltySeries?.nextSide ||
       state.reviewDeadlineAt ||
       !state.timedOutAt,
     );

@@ -58,6 +58,7 @@ model OfficiatingMatch {
   // Rules frozen at kickoff (both null until kickoff). See RulesSnapshot in the officiating domain.
   rulesRevision              Int?
   periodSeconds              Int?
+  shootoutLedger             Json?
   extraTimeRules             Json?
   extraTimeStartedAt         DateTime?
   extraTimePeriodStartSeconds Int?

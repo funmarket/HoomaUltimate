@@ -43,6 +43,7 @@ export function TournamentsPage() {
   const [format, setFormat] = useState<TournamentCreate["format"]>("FIVE_V_FIVE");
   const [competition, setCompetition] = useState<TournamentCreate["competition"]>("KNOCKOUT");
   const [extraTimeMode, setExtraTimeMode] = useState<"OFF" | "STANDARD" | "GOLDEN_GOAL">("OFF");
+  const [substitutionLimit, setSubstitutionLimit] = useState("");
   const [extraTimeMinutes, setExtraTimeMinutes] = useState("15");
   const [maxTeams, setMaxTeams] = useState("8");
   // The initial League cap (owner-approved): a single round robin of at most 16 Teams.
@@ -128,7 +129,11 @@ export function TournamentsPage() {
         competition,
         ...(competition === "KNOCKOUT" &&
           extraTimeMode !== "OFF" && {
-            extraTime: { mode: extraTimeMode, halfDurationMinutes: Number(extraTimeMinutes) },
+            extraTime: {
+              mode: extraTimeMode,
+              halfDurationMinutes: Number(extraTimeMinutes),
+              ...(substitutionLimit !== "" && { substitutionLimit: Number(substitutionLimit) }),
+            },
           }),
         maxTeams: Number(maxTeams),
         timezone: device.timezone,
@@ -265,6 +270,19 @@ export function TournamentsPage() {
                   required
                   value={extraTimeMinutes}
                   onChange={(event) => setExtraTimeMinutes(event.target.value)}
+                />
+              </label>
+            ) : null}
+            {competition === "KNOCKOUT" && extraTimeMode !== "OFF" ? (
+              <label className="hooma-field">
+                <span>Substitution limit per team (optional)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  value={substitutionLimit}
+                  onChange={(event) => setSubstitutionLimit(event.target.value)}
                 />
               </label>
             ) : null}

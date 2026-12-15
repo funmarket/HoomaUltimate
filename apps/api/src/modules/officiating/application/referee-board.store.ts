@@ -1,3 +1,4 @@
+import type { ShootoutLedger } from "@hooma/contracts/officiating";
 import type { OfficialResultWriter } from "./official-result-writer.js";
 import type { ClockState } from "../domain/match-clock.js";
 
@@ -8,6 +9,7 @@ export type AssignmentStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
 
 export interface BoardRow extends ClockState {
   readonly extraTimePeriodStartSeconds: number | null;
+  readonly shootoutLedger?: ShootoutLedger | null;
   readonly extraTimeStartedAt: Date | null;
   readonly extraTimeHalfTimeEndsAt: Date | null;
   readonly goldenGoalEventId: string | null;

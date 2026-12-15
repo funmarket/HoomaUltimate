@@ -1,5 +1,5 @@
 import { OfficiatingError } from "../domain/officiating-error.js";
-import { extraTimeRulesSchema } from "@hooma/contracts/officiating";
+import { extraTimeRulesSchema, shootoutLedgerSchema } from "@hooma/contracts/officiating";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   AssignmentRow,
@@ -44,6 +44,7 @@ type BoardRecord = {
   extraTimePeriodStartSeconds: number | null;
   extraTimeFirstHalfStoppageSeconds: number;
   extraTimeSecondHalfStoppageSeconds: number;
+  shootoutLedger: Prisma.JsonValue;
   extraTimeStartedAt: Date | null;
   extraTimeHalfTimeEndsAt: Date | null;
   goldenGoalEventId: string | null;
@@ -116,6 +117,8 @@ function toBoard(record: BoardRecord): BoardRow {
     extraTimePeriodStartSeconds: record.extraTimePeriodStartSeconds,
     extraTimeFirstHalfStoppageSeconds: record.extraTimeFirstHalfStoppageSeconds,
     extraTimeSecondHalfStoppageSeconds: record.extraTimeSecondHalfStoppageSeconds,
+    shootoutLedger:
+      record.shootoutLedger != null ? shootoutLedgerSchema.parse(record.shootoutLedger) : null,
     extraTimeStartedAt: record.extraTimeStartedAt,
     extraTimeHalfTimeEndsAt: record.extraTimeHalfTimeEndsAt,
     goldenGoalEventId: record.goldenGoalEventId,
@@ -380,9 +383,10 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
     }),
     async saveBoard(boardId, patch) {
       // Persist the frozen rule snapshot alongside the clock in the same write.
-      const { rules, ...rest } = patch;
+      const { rules, shootoutLedger, ...rest } = patch;
       const data = {
         ...rest,
+        ...(shootoutLedger !== undefined && { shootoutLedger: shootoutLedger ?? Prisma.DbNull }),
         ...(rules !== undefined
           ? {
               rulesRevision: rules?.revision ?? null,

@@ -7,6 +7,7 @@ import type {
   OfficiatingState,
   OfficiatingSideLineup,
 } from "@hooma/contracts/officiating";
+import { PenaltyShootoutControls } from "./PenaltyShootoutControls";
 import { RefereeBoardCard, type RefereeBoardCardEvent } from "./RefereeBoardCard";
 import type { RefereeEventKind } from "../referee/RefereeEventIcons";
 import type { RefereeBoardApi } from "./api";
@@ -447,6 +448,20 @@ export function RefereeBoardPanel({
                           ? "Provisional result. A recorded shootout is required to seal this knockout."
                           : "Provisional result. Official records update when the report seals."}
                 </p>
+                <PenaltyShootoutControls
+                  key={contextKey}
+                  state={state}
+                  busy={busy}
+                  send={(shootoutCommand) =>
+                    run((expectedRevision) =>
+                      api.period(tournamentId, matchId, {
+                        command: "SHOOTOUT",
+                        expectedRevision,
+                        shootoutCommand,
+                      }),
+                    )
+                  }
+                />
                 {state.viewer.canStartExtraTime && state.rules?.extraTime ? (
                   <button
                     type="button"

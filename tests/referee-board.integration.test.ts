@@ -32,7 +32,12 @@ function clockAt(start: Date) {
 
 async function setup(
   competition: "KNOCKOUT" | "LEAGUE" = "KNOCKOUT",
-  extraTime?: { halfDurationMinutes?: number; mode?: "STANDARD" | "GOLDEN_GOAL" },
+  extraTime?: {
+    halfDurationMinutes?: number;
+    mode?: "STANDARD" | "GOLDEN_GOAL";
+    shootoutInitialKicks?: 3 | 5;
+    substitutionLimit?: number;
+  },
 ) {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const organizer = await db.user.create({ data: {} });
@@ -913,7 +918,13 @@ test("Flag off after tracked activation: kickoff is refused, the Board stays REA
 
 async function reachFullTime(
   f: Awaited<ReturnType<typeof setup>>,
-  options: { level?: boolean; foul?: boolean; keepRunning?: boolean } = {},
+  options: {
+    level?: boolean;
+    foul?: boolean;
+    keepRunning?: boolean;
+    namedBench?: boolean;
+    useSubstitution?: boolean;
+  } = {},
 ) {
   const t = f.tournament.id;
   const m = f.match.id;
@@ -933,7 +944,7 @@ async function reachFullTime(
   });
   await f.tournaments.freezeLineup(f.homeManager.id, t, m, f.match.homeEntryId!, {
     starterUserIds: [f.players.home1.id],
-    benchUserIds: [],
+    benchUserIds: options.namedBench ? [f.players.home2.id] : [],
   });
   await f.tournaments.freezeLineup(f.awayManager.id, t, m, f.match.awayEntryId!, {
     starterUserIds: [f.players.away1.id],
@@ -965,6 +976,16 @@ async function reachFullTime(
       commandKey: "confirm-goal-0002",
       side: "AWAY",
       playerUserId: f.players.away1.id,
+      expectedRevision: state.revision,
+    });
+  }
+  if (options.useSubstitution) {
+    state = await service.recordEvent(f.official.id, t, m, {
+      kind: "SUB",
+      commandKey: "use-frozen-sub-entitlement",
+      side: "HOME",
+      playerUserId: f.players.home1.id,
+      incomingUserId: f.players.home2.id,
       expectedRevision: state.revision,
     });
   }
@@ -1704,5 +1725,184 @@ test("voiding a golden goal reopens the same period and preserves report history
     );
   } finally {
     await f.cleanup();
+  }
+});
+
+test("individual kicks and a review void feed one canonical Tournament result", async () => {
+  const f = await setup("KNOCKOUT", { halfDurationMinutes: 5, shootoutInitialKicks: 3 });
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const pending = await reachFullTime(f, { level: true });
+    const service = new RefereeBoardService(
+      createTournamentBoardStore(
+        db,
+        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+      ),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
+    type Input = Parameters<typeof service.period>[3];
+    const command = (
+      expectedRevision: number,
+      key: string,
+      action: NonNullable<Input["shootoutCommand"]>["action"],
+    ): Input => ({ command: "SHOOTOUT", expectedRevision, shootoutCommand: { key, action } });
+    const start = command(pending.revision, "start-shootout", { kind: "START", firstSide: "HOME" });
+    await assert.rejects(service.period(f.organizer.id, t, m, start), /active official/i);
+    let state = await service.period(f.official.id, t, m, start);
+    assert.equal(state.penaltySeries?.initialKicks, 3);
+    assert.equal((await service.period(f.official.id, t, m, start)).revision, state.revision);
+    for (let i = 0; i < 4; i++) {
+      const home = i % 2 === 0;
+      const input = command(state.revision, `test-kick-${i}`, {
+        kind: "KICK",
+        side: home ? "HOME" : "AWAY",
+        playerId: home ? f.players.home1.id : f.players.away1.id,
+        outcome: home ? "SCORED" : "MISSED",
+      });
+      state = await service.period(f.official.id, t, m, input);
+      assert.equal((await service.period(f.official.id, t, m, input)).revision, state.revision);
+    }
+    assert.deepEqual(state.report?.shootout, { home: 2, away: 0 });
+    assert.deepEqual(state.score, { home: 1, away: 1 });
+    const earlier = await service.period(
+      f.official.id,
+      t,
+      m,
+      command(state.revision, "correct-earlier-kick", {
+        kind: "CORRECT_KICK",
+        correctsId: "test-kick-0",
+        outcome: "SAVED",
+      }),
+    );
+    assert.equal(earlier.report?.status, "RETURNED");
+    assert.deepEqual(
+      earlier.penaltySeries?.kicks.map((kick) => kick.id),
+      ["test-kick-0", "test-kick-1", "test-kick-2", "test-kick-3"],
+    );
+    assert.deepEqual(earlier.penaltySeries?.goals, { HOME: 1, AWAY: 0 });
+    state = await service.period(
+      f.official.id,
+      t,
+      m,
+      command(earlier.revision, "restore-earlier-kick", {
+        kind: "CORRECT_KICK",
+        correctsId: "test-kick-0",
+        outcome: "SCORED",
+      }),
+    );
+    assert.equal(state.report?.status, "SUBMITTED");
+    const corrected = await service.period(
+      f.official.id,
+      t,
+      m,
+      command(state.revision, "void-latest-kick", {
+        kind: "CORRECT_KICK",
+        correctsId: "test-kick-3",
+        outcome: "VOID",
+      }),
+    );
+    assert.equal(corrected.report?.status, "RETURNED");
+    assert.equal(corrected.penaltySeries?.nextSide, "AWAY");
+    state = await service.period(
+      f.official.id,
+      t,
+      m,
+      command(corrected.revision, "replacement-kick", {
+        kind: "KICK",
+        side: "AWAY",
+        playerId: f.players.away1.id,
+        outcome: "SAVED",
+      }),
+    );
+    assert.equal(state.report?.status, "SUBMITTED");
+    const sealed = await service.period(f.official.id, t, m, {
+      command: "SEAL_REPORT",
+      expectedRevision: state.revision,
+    });
+    assert.deepEqual(
+      sealed.report?.history.map((row) => row.action),
+      ["SUBMITTED", "RETURNED", "RESUBMITTED", "RETURNED", "RESUBMITTED", "CONFIRMED"],
+    );
+    const ledger = (
+      await db.officiatingMatch.findUniqueOrThrow({ where: { tournamentMatchId: m } })
+    ).shootoutLedger;
+    const events = (ledger as { records: { id: string; action: { outcome?: string } }[] }).records;
+    assert.equal(events.find((event) => event.id === "test-kick-0")?.action.outcome, "SCORED");
+    assert.equal(
+      events.find((event) => event.id === "correct-earlier-kick")?.action.outcome,
+      "SAVED",
+    );
+    const result = await db.tournamentMatch.findUniqueOrThrow({ where: { id: m } });
+    assert.equal(result.winnerEntryId, f.match.homeEntryId);
+    assert.equal(result.homeScore, 1);
+    assert.equal(result.awayScore, 1);
+    assert.equal(result.homePenalties, 2);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("a shootout accepts a named goalkeeper substitute only with frozen unspent entitlement", async () => {
+  for (const used of [false, true]) {
+    const f = await setup("KNOCKOUT", { substitutionLimit: 1 });
+    try {
+      const t = f.tournament.id;
+      const m = f.match.id;
+      const pending = await reachFullTime(f, {
+        level: true,
+        namedBench: true,
+        useSubstitution: used,
+      });
+      const service = new RefereeBoardService(
+        createTournamentBoardStore(
+          db,
+          new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+        ),
+        tournamentRefereeFixturePort(f.tournaments),
+        f.clock.now,
+      );
+      type Input = Parameters<typeof service.period>[3];
+      const act = (
+        rev: number,
+        key: string,
+        action: NonNullable<Input["shootoutCommand"]>["action"],
+      ) =>
+        service.period(f.official.id, t, m, {
+          command: "SHOOTOUT",
+          expectedRevision: rev,
+          shootoutCommand: { key, action },
+        });
+      await db.tournament.update({
+        where: { id: t },
+        data: { extraTimeRules: { ...pending.rules!.extraTime!, substitutionLimit: 4 } },
+      });
+      const started = await act(pending.revision, "keeper-test-start", {
+        kind: "START",
+        firstSide: "HOME",
+      });
+      assert.deepEqual(started.penaltySeries?.replacements.HOME, used ? [] : [f.players.home2.id]);
+      const keeper = await act(started.revision, "record-current-keeper", {
+        kind: "KEEPER",
+        side: "HOME",
+        playerId: used ? f.players.home2.id : f.players.home1.id,
+      });
+      const replacement = act(keeper.revision, "replace-injured-keeper", {
+        kind: "REPLACE_KEEPER",
+        side: "HOME",
+        playerId: used ? f.players.home1.id : f.players.home2.id,
+      });
+      if (used) {
+        await assert.rejects(replacement, /entitled named substitute/);
+      } else {
+        const replaced = await replacement;
+        assert.equal(replaced.penaltySeries?.keepers.HOME, f.players.home2.id);
+        assert.deepEqual(replaced.penaltySeries?.eligible.HOME, [f.players.home2.id]);
+        assert.deepEqual(replaced.penaltySeries?.replacements.HOME, []);
+      }
+    } finally {
+      await f.cleanup();
+    }
   }
 });

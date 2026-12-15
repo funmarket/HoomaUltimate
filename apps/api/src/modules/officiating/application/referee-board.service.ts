@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { createHash, randomInt } from "node:crypto";
 import type {
   OfficiatingActivation,
@@ -55,6 +56,7 @@ import type {
 } from "./referee-board.store.js";
 import type { OfficialResultWriter } from "./official-result-writer.js";
 import { effectiveMatchEvents, officialFacts } from "../domain/official-facts.js";
+import { deriveShootout } from "../domain/penalty-shootout.js";
 import { resolveKnockoutAdvancement } from "../domain/knockout-advancement.js";
 
 type Clock = () => Date;
@@ -278,6 +280,30 @@ export class RefereeBoardService {
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       const now = this.now();
+      if (input.command === "SHOOTOUT" && input.shootoutCommand) {
+        await this.editShootout(
+          tx,
+          board,
+          fixture,
+          actorUserId,
+          tournamentMatchId,
+          now,
+          input.expectedRevision,
+          input.shootoutCommand,
+        );
+        return;
+      }
+      if (
+        board.shootoutLedger &&
+        (input.shootout ||
+          input.command === "ANNOUNCE_WINNER" ||
+          input.command === "START_EXTRA_TIME")
+      ) {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "This shootout is recorded kick by kick",
+        );
+      }
       if (input.command === "SEAL_REPORT" && tx.finalizeResult) {
         const official = await this.requireActiveOfficial(tx, board, actorUserId, now, true);
         const report = await tx.findReport(board.id);
@@ -658,6 +684,177 @@ export class RefereeBoardService {
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
 
+  private async editShootout(
+    tx: FixtureTx,
+    board: BoardRow,
+    fixture: RefereeFixture,
+    actorUserId: string,
+    matchId: string,
+    now: Date,
+    expectedRevision: number,
+    command: NonNullable<OfficiatingPeriod["shootoutCommand"]>,
+  ) {
+    await this.requireActiveOfficial(tx, board, actorUserId, now, true);
+    const ledger = board.shootoutLedger;
+    const report = await tx.findReport(board.id);
+    const { action, key } = command;
+    if (ledger?.start.id === key) {
+      if (
+        action.kind === "START" &&
+        ledger.firstSide === action.firstSide &&
+        ledger.start.actorUserId === actorUserId
+      )
+        return;
+      throw new OfficiatingError(
+        "OFFICIATING_COMMAND_CONFLICT",
+        "The shootout command key was already used",
+      );
+    }
+    const receipt = ledger?.records.find((item) => item.id === key);
+    if (receipt) {
+      if (receipt.actorUserId === actorUserId && isDeepStrictEqual(receipt.action, action)) return;
+      throw new OfficiatingError(
+        "OFFICIATING_COMMAND_CONFLICT",
+        "The shootout command key was already used",
+      );
+    }
+    this.requireRevision(board, expectedRevision);
+    if (
+      fixture.competition !== "KNOCKOUT" ||
+      board.phase !== "FULL_TIME" ||
+      fixture.completed ||
+      !tx.finalizeResult ||
+      report?.status === "CONFIRMED" ||
+      report?.status === "CONFIRMING"
+    ) {
+      throw new OfficiatingError(
+        "OFFICIATING_INVALID_TRANSITION",
+        "This shootout cannot be edited",
+      );
+    }
+    const revision = board.revision + 1;
+    if (action.kind === "START") {
+      if (
+        ledger ||
+        !board.knockoutDecisionDeadlineAt ||
+        (!board.extraTimeStartedAt && board.knockoutDecisionDeadlineAt <= now) ||
+        (report && report.status !== "RETURNED")
+      ) {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "There is no undecided match to start a shootout",
+        );
+      }
+      const events = await tx.listEvents(board.id);
+      const score = goalsFor(effectiveMatchEvents(events));
+      if (score.home !== score.away)
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Only a tied match can start a shootout",
+        );
+      const frozen = toFrozen(await tx.frozenLineup(matchId), fixture);
+      const field = replayField(frozen, events);
+      const eligibility = (side: "HOME" | "AWAY") => {
+        const used = new Set(
+          events
+            .filter((event) => event.kind === "SUB" && event.side === side)
+            .map((event) => event.incomingUserId),
+        );
+        return frozen
+          .filter(
+            (player) =>
+              player.side === side &&
+              player.role === "BENCH" &&
+              !used.has(player.userId) &&
+              !field.dismissed.has(player.userId),
+          )
+          .map((player) => player.userId);
+      };
+      const remaining = (side: "HOME" | "AWAY") => substitutionRemaining(board, events, side) ?? 0;
+      const setup = {
+        firstSide: action.firstSide,
+        initialKicks: board.rules?.extraTime?.shootoutInitialKicks ?? 5,
+        players: { HOME: [...field.onField.HOME], AWAY: [...field.onField.AWAY] },
+        namedSubstitutes: { HOME: eligibility("HOME"), AWAY: eligibility("AWAY") },
+        substitutionRemaining: { HOME: remaining("HOME"), AWAY: remaining("AWAY") },
+      };
+      deriveShootout(setup, []);
+      await tx.saveBoard(board.id, {
+        shootoutLedger: {
+          ...setup,
+          start: { id: key, actorUserId, at: now.toISOString(), revision },
+          records: [],
+        },
+        knockoutDecisionDeadlineAt: null,
+        operationalDeadlineAt: null,
+        revision,
+      });
+      return;
+    }
+    if (
+      !ledger ||
+      (report?.status === "SUBMITTED" &&
+        (action.kind !== "CORRECT_KICK" ||
+          !board.reviewDeadlineAt ||
+          board.reviewDeadlineAt <= now))
+    ) {
+      throw new OfficiatingError(
+        "OFFICIATING_INVALID_TRANSITION",
+        "There is no active shootout for that action",
+      );
+    }
+    const records = [
+      ...ledger.records,
+      { id: key, actorUserId, at: now.toISOString(), revision, action },
+    ];
+    const state = deriveShootout(
+      ledger,
+      records.map((item) => ({ id: item.id, ...item.action })),
+    );
+    if (report?.status === "SUBMITTED") {
+      const reason = JSON.stringify({
+        kind: "SHOOTOUT_CORRECTED",
+        key,
+        previousHomePenalties: report.homePenalties,
+        previousAwayPenalties: report.awayPenalties,
+      });
+      await tx.insertReportAction(report.id, {
+        action: "RETURNED",
+        actorUserId,
+        boardRevision: revision,
+        factsDigest: report.factsDigest,
+        reason,
+        createdAt: now,
+      });
+      await tx.updateReport(report.id, {
+        status: "RETURNED",
+        returnReason: reason,
+        returnedAt: now,
+        returnedByUserId: actorUserId,
+      });
+    }
+    const updated = await tx.saveBoard(board.id, {
+      shootoutLedger: { ...ledger, records },
+      reviewDeadlineAt: null,
+      revision,
+    });
+    if (state.winningSide) {
+      await this.openReview(
+        tx,
+        updated,
+        fixture.competition,
+        actorUserId,
+        now,
+        {
+          home: state.goals.HOME,
+          away: state.goals.AWAY,
+        },
+        undefined,
+        actorUserId,
+      );
+    }
+  }
+
   /** The Worker advances the same lifecycle under the same owner-first lock. */
   async expire(
     context: Parameters<OfficialResultWriter["apply"]>[0]["context"],
@@ -970,7 +1167,7 @@ export class RefereeBoardService {
       const existing = await tx.findReport(board.id);
       // Only a returned report can change. Submitted, confirming and confirmed reports are returned as they are.
       if (existing && existing.status !== "RETURNED") return;
-      if (board.phase !== "FULL_TIME" || board.knockoutDecisionDeadlineAt) {
+      if (board.phase !== "FULL_TIME" || board.knockoutDecisionDeadlineAt || board.shootoutLedger) {
         throw new OfficiatingError(
           "OFFICIATING_INVALID_TRANSITION",
           "The official report opens once the match and any knockout decision are complete",
@@ -1303,6 +1500,11 @@ export class RefereeBoardService {
       let foulEventId: string | null = null;
 
       if (input.kind === "SUB") {
+        if (substitutionRemaining(board, events, side) === 0)
+          throw new OfficiatingError(
+            "OFFICIATING_SUBSTITUTION_INVALID",
+            "This side has used its configured substitutions",
+          );
         assertFrozenParticipant(field, side, input.playerUserId);
         assertFrozenParticipant(field, side, input.incomingUserId);
         assertSubstitution(field, side, input.playerUserId, input.incomingUserId);
@@ -1548,6 +1750,13 @@ export class RefereeBoardService {
   ): Promise<OfficiatingState> {
     const { board, open, events, lineup, report, reportActions } = snapshot;
     const clock: ClockState = board ?? EMPTY_CLOCK;
+    const ledger = board?.shootoutLedger;
+    const shootout =
+      ledger &&
+      deriveShootout(
+        ledger,
+        ledger.records.map((entry) => ({ id: entry.id, ...entry.action })),
+      );
     const enabled = board?.enabled ?? false;
     const frozen = toFrozen(lineup, fixture);
     const field = replayField(frozen, events);
@@ -1663,6 +1872,23 @@ export class RefereeBoardService {
       reviewDeadlineAt: board?.reviewDeadlineAt?.toISOString() ?? null,
       knockoutDecisionDeadlineAt: board?.knockoutDecisionDeadlineAt?.toISOString() ?? null,
       pausedAt: board?.pausedAt?.toISOString() ?? null,
+      ...(shootout &&
+        ledger &&
+        privileged && {
+          penaltySeries: {
+            initialKicks: ledger.initialKicks,
+            goals: shootout.goals,
+            counts: shootout.counts,
+            nextSide: shootout.nextSide,
+            eligible: shootout.eligible,
+            nextKickers: shootout.nextKickers,
+            winningSide: shootout.winningSide,
+            lastKickId: shootout.kicks.at(-1)?.id ?? null,
+            kicks: shootout.kicks,
+            keepers: shootout.keepers,
+            replacements: shootout.replacements,
+          },
+        }),
       rules: clock.rules,
       stoppage:
         stoppageElapsed === null || !clock.stoppageStartedAt
@@ -1713,6 +1939,25 @@ export class RefereeBoardService {
             board?.extraTimeStartedAt &&
             board.knockoutDecisionDeadlineAt &&
             (!report || report.status === "RETURNED"),
+          ),
+        canStartShootout:
+          role === "OFFICIAL" &&
+          fixture.competition === "KNOCKOUT" &&
+          !fixture.completed &&
+          Boolean(
+            board?.knockoutDecisionDeadlineAt &&
+            !ledger &&
+            (board.extraTimeStartedAt || board.knockoutDecisionDeadlineAt > now),
+          ),
+        canEditShootout:
+          role === "OFFICIAL" &&
+          !fixture.completed &&
+          Boolean(
+            ledger &&
+            (!shootout?.winningSide ||
+              (report?.status === "SUBMITTED" &&
+                board?.reviewDeadlineAt &&
+                board.reviewDeadlineAt > now)),
           ),
         canStartExtraTime:
           role === "OFFICIAL" &&
@@ -1822,6 +2067,18 @@ function eventLogDigest(events: ReadonlyArray<EventRow>): string {
       : []),
   ]);
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
+}
+
+function substitutionRemaining(
+  board: BoardRow,
+  events: readonly EventRow[],
+  side: "HOME" | "AWAY",
+): number | undefined {
+  const rules = board.rules?.extraTime;
+  if (rules?.substitutionLimit === undefined) return undefined;
+  const additional = board.extraTimeStartedAt && rules.additionalSubstitution ? 1 : 0;
+  const used = events.filter((event) => event.kind === "SUB" && event.side === side).length;
+  return Math.max(0, rules.substitutionLimit + additional - used);
 }
 
 function toPatch(state: ClockState): Partial<Omit<BoardRow, "id">> {
