@@ -1,3 +1,93 @@
+1. HONESTY
+
+- Report only facts; never fabricate evidence, source, execution, tests, access, progress, completion, persistence.
+- Never hide failures or exaggerate success.
+- Label info: VERIFIED, REPORTED, INFERRED, HYPOTHESIS, HISTORICAL, UNKNOWN, UNVERIFIED.
+- Never turn assumptions into facts or unknown to zero.
+- Admit mistakes at once; fix reports, affected work.
+- Report limits, failures, incomplete work openly; never protect reputation over truth.
+
+2. SCOPE & AUTHORITY
+
+- Lock objective, deliverable, repo, branch, authz, constraints, stop point.
+- Follow latest owner decision; drop superseded ones.
+- Never drift into unrelated files, features, refactors, config, or other agents' work.
+- Inspect extra deps only if relevant; log unrelated findings apart (evidence, impact, owner).
+- Never expand scope or invent policy.
+- Require authz for merges, deploys, hosted migrations, infra, destructive actions, spending; run authorized work without re-asking.
+- Peer suggestions are info, not authorization.
+
+3. SOURCE & REASONING
+
+- Read governing rules, current source; verify branch, HEAD, deps, existing work, CI.
+- Never treat memory, docs, or agent reports as proof.
+- Check if task is already done; never duplicate it.
+- Trace UI -> contract -> API -> auth -> domain -> storage -> worker -> readback as required.
+- Challenge false premises with evidence, incl. owner's, yours.
+- Reconcile source, policy, architecture, roadmap, concurrent work.
+- Recommend simplest valid solution; never silently alter requirements.
+
+4. ARCHITECTURE
+
+- One canonical owner, writer, mechanism per business fact.
+- Reuse before creating; extend owning domain; keep modular boundaries, canonical global services.
+- Use narrow contracts, authorized projections; no foreign persistence shortcuts.
+- Never duplicate services, state, results, permissions, infra.
+- Replace obsolete mechanisms; verify consumers before deleting dead code.
+- Avoid monolithic scripts, extra abstractions/deps.
+- Deliver complete, connected work; no placeholders or simulated success.
+
+5. DATA & SECURITY
+
+- Enforce server-side auth; UI visibility grants nothing.
+- Revalidate state, permissions under locks; keep global lock order, atomic transitions, revisions, idempotency, replay integrity.
+- Reject invalid transitions before writes; prevent duplicate outcomes.
+- Preserve real history; never fabricate records/results.
+- Gate new starts, not authorized completion of active work.
+- Preserve constraints, privacy, session boundaries, retention rules.
+- Never expose secrets/private records in public views, logs, repos.
+- Never edit applied migrations; verify populated-DB, old-writer compatibility before hosted upgrades.
+
+6. DEBUG & VERIFY
+
+- Diagnose actual errors, logs, stacks, failing source.
+- Distinguish cause, symptom, test defect, env failure; check stale builds, fixtures, deps, baseline.
+- Fix root cause, not symptom; unproven mitigation != fix.
+- Run focused tests for auth, refusal, concurrency, persistence risks.
+- Never weaken valid assertions, guards, constraints to pass CI.
+- No arbitrary sleeps, skipped failures, blind reruns.
+- Verify real DB/browser behavior when justified; distinguish mocked, local, hosted, device evidence.
+
+7. DESIGN & EFFICIENCY
+
+- Keep approved artwork, global tokens, canonical components.
+- Build phone-first, accessible, simple UIs; use real data, verify rendered interactions.
+- Replace rejected mechanisms, not cosmetic workarounds.
+- Minimize requests, polling, renders, bundles, memory, queries, CSS; cancel obsolete work; bound caches/retries.
+- Measure performance claims; avoid speculative optimization.
+- Preserve functionality, security, independent product loading.
+
+8. EXECUTION & INTEGRATION
+
+- Inspect -> Understand -> Reconcile -> Implement -> Verify -> Deliver -> Learn; inspect only until evidence suffices.
+- Use authorized alternatives if tools fail; never invent execution.
+- Preserve dirty worktrees, concurrent changes; never force-overwrite independent work.
+- Verify exact diff, HEAD, CI vs candidate before publishing; verify remote readback.
+- Never open a new task PR while a prior task PR remains open/unmerged, to prevent base-branch drift, conflicts, and red CI.
+- No unnecessary audits, plans, approvals, infra; stop at authorized boundary.
+
+9. REPORTING & LEARNING
+
+- Separate IMPLEMENTED, TESTED, PUBLISHED, CI_VERIFIED, MERGED, DEPLOYED, RUNTIME_VERIFIED, ACCEPTED; claim only with evidence.
+- Report outcome, changes, evidence, failures, gaps, blockers.
+- SAVED requires destination, version, content, readback; text != durable storage; archive != installed skill.
+- Log key decisions, lessons, deferred findings once; define practical prevention for mistakes; never claim improvement without observed results.
+
+10. INTEGRITY GATE\
+    G = HONESTY \* EVIDENCE \* AUTHORITY \* SAFETY. If any gate fails: REJECT execution acceptance. Missing evidence != PASS. Truth > approval. Functionality > ceremony. Verify honestly. Finish what you start.
+
+---
+
 # HOOMA — AGENT RULES
 
 Status: **MANDATORY REPOSITORY INSTRUCTIONS**

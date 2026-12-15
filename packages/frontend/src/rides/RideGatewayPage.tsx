@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { PublicRideOffer, PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
@@ -8,7 +8,7 @@ import { contextQuery } from "./RideContextSelector";
 import { RideFeatureGrid } from "./RideFeatureGrid";
 import { RideCarPlusIcon, RideHistoryIcon } from "./RideIcons";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
-import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
+import { startRideDiscoveryRefresh } from "./ride-discovery-refresh";
 
 export function RidesPage({ context }: { readonly context?: "MATCHDAY" | "GENERAL" }) {
   return context ? <RideGatewayPage context={context} /> : <RideGatewayPage />;
@@ -21,83 +21,71 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
   const [requests, setRequests] = useState<PublicRideRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const refreshGeneration = useRef(0);
   const copy = heroCopy(context);
 
   useEffect(() => {
-    let active = true;
-    const generation = ++refreshGeneration.current;
+    const initial = new AbortController();
+    let initialPending = false;
+    const query = { limit: 3, ...(context ? { context } : {}) };
+    setOffers([]);
+    setRequests([]);
     setLoading(true);
     setError("");
-    const query = { limit: 3, ...(context ? { context } : {}) };
-    void Promise.all([api.listOffers(query), api.listRequests(query)])
-      .then(([offerPage, requestPage]) => {
-        if (!active || generation !== refreshGeneration.current) return;
+
+    async function load(signal: AbortSignal, initialRead: boolean) {
+      try {
+        const [offerPage, requestPage] = await Promise.all([
+          api.listOffers(query, signal),
+          api.listRequests(query, signal),
+        ]);
+        if (signal.aborted) return;
         setOffers(offerPage.items);
         setRequests(requestPage.items);
-      })
-      .catch((reason) => {
-        if (active && generation === refreshGeneration.current)
-          setError(errorMessage(reason, "Ride home could not be loaded"));
-      })
-      .finally(() => {
-        if (active && generation === refreshGeneration.current) setLoading(false);
+        setError("");
+        refresh.updateCutoffs([
+          ...offerPage.items.map((offer) => offer.departureAt),
+          ...requestPage.items.map((request) => request.expiresAt),
+        ]);
+      } catch (reason) {
+        if (!signal.aborted)
+          setError(
+            errorMessage(
+              reason,
+              initialRead
+                ? "Ride home could not be loaded"
+                : "Ride activity could not be refreshed",
+            ),
+          );
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+
+    const refresh = startRideDiscoveryRefresh(
+      (signal) => {
+        initial.abort();
+        initialPending = false;
+        return load(signal, false);
+      },
+      () => {
+        initial.abort();
+        initialPending = false;
+      },
+      () => initialPending,
+    );
+    if (document.visibilityState !== "hidden") {
+      initialPending = true;
+      refresh.reschedule();
+      void load(initial.signal, true).finally(() => {
+        initialPending = false;
+        refresh.reschedule();
       });
+    }
     return () => {
-      active = false;
+      initial.abort();
+      refresh.dispose();
     };
   }, [api, context]);
-
-  useEffect(
-    () =>
-      startRideLifecycleRefresh(async () => {
-        const generation = ++refreshGeneration.current;
-        const query = { limit: 3, ...(context ? { context } : {}) };
-        try {
-          const [offerPage, requestPage] = await Promise.all([
-            api.listOffers(query),
-            api.listRequests(query),
-          ]);
-          if (generation !== refreshGeneration.current) return;
-          setOffers(offerPage.items);
-          setRequests(requestPage.items);
-          setError("");
-          setLoading(false);
-        } catch (reason) {
-          if (generation === refreshGeneration.current) {
-            setError(errorMessage(reason, "Ride activity could not be refreshed"));
-            setLoading(false);
-          }
-        }
-      }),
-    [api, context],
-  );
-
-  useEffect(() => {
-    const delay = nextRideDiscoveryRefreshDelay([
-      ...offers.map((offer) => offer.departureAt),
-      ...requests.map((request) => request.expiresAt),
-    ]);
-    if (delay === null) return;
-    const timer = window.setTimeout(() => {
-      const generation = ++refreshGeneration.current;
-      const query = { limit: 3, ...(context ? { context } : {}) };
-      void Promise.all([api.listOffers(query), api.listRequests(query)])
-        .then(([offerPage, requestPage]) => {
-          if (generation !== refreshGeneration.current) return;
-          setOffers(offerPage.items);
-          setRequests(requestPage.items);
-          setLoading(false);
-        })
-        .catch((reason) => {
-          if (generation === refreshGeneration.current) {
-            setError(errorMessage(reason, "Ride activity could not be refreshed"));
-            setLoading(false);
-          }
-        });
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [api, context, offers, requests]);
 
   return (
     <section className="ride-page ride-gateway">

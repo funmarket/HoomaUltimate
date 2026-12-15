@@ -131,7 +131,7 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
     assert.ok(view.getByText(/découverte dans Watch/), "the picker says which screens are translated");
     fireEvent.click(view.getByRole("radio", { name: "العربية" }));
 
-    await waitFor(() => assert.ok(view.getByText("اختصارات")));
+    await waitFor(() => assert.ok(view.getByText("قصة عربي")));
     assert.deepEqual(bannerLocales, ["ar"], "the page banner follows the same choice");
     await waitFor(() => assert.deepEqual(savedLanguages, ["ar"]));
     assert.equal(ui.readStoredLanguageChoice(), "ar");
@@ -143,7 +143,7 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
     assert.equal(Intl.DateTimeFormat().resolvedOptions().timeZone, timeZone);
     // Gateway names are BOSS's product names and stay as written.
     assert.ok(view.getByText("Teams"));
-    assert.ok(view.getByText("اعثر على ملعب"));
+    assert.ok(view.getByText("الملاعب"));
 
     // A reload: the explicit choice outranks the browser's French hint.
     assert.equal(ui.resolveInitialInterfaceLanguage(), "ar");
@@ -183,7 +183,7 @@ test("account save: the final pick wins even when an earlier save finishes last,
     const italian = chooseInterfaceLanguage(api, "it", { signedIn: true });
     const arabic = chooseInterfaceLanguage(api, "ar", { signedIn: true });
     // French is still saving: Arabic text and the Arabic banner are already on screen.
-    await waitFor(() => assert.ok(view.getByText("اختصارات")));
+    await waitFor(() => assert.ok(view.getByText("قصة عربي")));
     assert.deepEqual(bannerLocales, ["fr", "it", "ar"]);
     assert.deepEqual(sent, ["fr"], "one save at a time");
     assert.equal(await italian, "superseded", "a pick replaced while waiting is never sent");

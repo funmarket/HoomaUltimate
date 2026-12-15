@@ -187,7 +187,12 @@ const play = {
   checkIn: "Check in",
   checkInHelp: "Confirmed participants can mark attendance on matchday",
   checkInOpens: "Opens {{date}}",
-  playAgain: "Play again next week",
+  playAgain: "Play again",
+  playAgainChooseTime: "Choose the date and time for your next game.",
+  deviceTimeUnavailable: "Could not read your device’s local time. Try reopening HOOMA.",
+  invalidLocalTime:
+    "Choose a different start or end time. That local time is invalid or occurs twice.",
+  bookedTimePrefilled: "Your booked field time is already filled in.",
   venuePending: "Venue to be confirmed",
   addedWaitlist: "Added to the waitlist.",
   youAreGoing: "You are going.",

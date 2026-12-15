@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   RIDE_REGISTRATION_COUNTRY_CODES,
   RIDE_DRIVER_REGISTRATION_SLOTS,
@@ -7,7 +7,7 @@ import {
   type RideDriverRegistration,
   type RideDriverRegistrationSlot,
 } from "@hooma/contracts/rides";
-import type { createProfileApi, createRideApi } from "@hooma/frontend/profile";
+import { CarIcon, type createProfileApi, type createRideApi } from "@hooma/frontend/profile";
 import { DriverRegistrationPhotoTile } from "./DriverRegistrationPhotoTile";
 import { DriverRegistrationProgress } from "./DriverRegistrationProgress";
 import { DriverRegistrationCamera } from "./DriverRegistrationCamera";
@@ -16,16 +16,17 @@ import "@fontsource/saira-semi-condensed/latin-600.css";
 import "@fontsource/saira-semi-condensed/latin-700.css";
 import "./profile.css";
 import "./driver-registration.css";
+import { ProfileCrest, ProfileIcon, ProfileStadiumHeading } from "./ProfileArtwork";
 
 type RideApi = ReturnType<typeof createRideApi>;
 type ProfileApi = ReturnType<typeof createProfileApi>;
-const labels: Record<RideDriverRegistrationSlot, [string, string?]> = {
-  FRONT: ["Front"],
-  REAR: ["Rear"],
-  LEFT: ["Left side"],
-  RIGHT: ["Right side"],
-  PLATE: ["Vehicle plate", "Clear and readable"],
-  FACE: ["Face photo", "Clear and recent"],
+const labels: Record<RideDriverRegistrationSlot, string> = {
+  FRONT: "Front",
+  REAR: "Rear",
+  LEFT: "Left side",
+  RIGHT: "Right side",
+  PLATE: "Vehicle plate",
+  FACE: "Face photo",
 };
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 const countries = RIDE_REGISTRATION_COUNTRY_CODES.map((code) => ({
@@ -39,9 +40,11 @@ const message = (cause: unknown, fallback: string) =>
 export function RideDriverVehicleEditor({
   rideApi,
   profileApi,
+  back,
 }: {
   rideApi: RideApi;
   profileApi: ProfileApi;
+  back?: ReactNode;
 }) {
   const [record, setRecord] = useState<RideDriverRegistration | null>(null);
   const [draft, setDraft] = useState(blank);
@@ -205,8 +208,7 @@ export function RideDriverVehicleEditor({
       key={slot}
       api={rideApi}
       slot={slot}
-      label={labels[slot][0]}
-      hint={labels[slot][1]}
+      label={labels[slot]}
       mediaId={record?.photos.find((photo) => photo.slot === slot)?.mediaId}
       disabled={!record || loading || busy || needsVehicleBasics}
       onCapture={() => setCaptureSlot(slot)}
@@ -225,56 +227,64 @@ export function RideDriverVehicleEditor({
 
   return (
     <section className="driver-registration" aria-labelledby="driver-registration-title">
-      <header className="driver-registration__hero profile-photo-stage">
-        <img
-          className="profile-stadium-player"
-          src="/brand/profile/S02.webp"
-          width="660"
-          height="880"
-          alt=""
-        />
-        <div className="driver-registration__intro">
-          <h1 id="driver-registration-title">Create your Driver Card</h1>
-          <p>Enter your vehicle details, add six private photos, then create your card.</p>
-        </div>
-      </header>
+      <ProfileStadiumHeading
+        title={<h1 id="driver-registration-title">Create Driver Card</h1>}
+        back={back}
+      >
+        Set up your official HOOMA Driver Card with your vehicle details and private registration
+        photos.
+      </ProfileStadiumHeading>
       <section className="driver-credential" aria-label="Driver Card preview">
         <div className="driver-credential__rail">
-          <strong>HOOMA</strong>
+          <img src="/brand/hooma-wordmark.webp" alt="HOOMA" width="180" height="52" />
           <span>DRIVER CARD</span>
+          <ProfileCrest />
+        </div>
+        <div className="driver-credential__portrait" aria-hidden="true">
+          <ProfileIcon name="profile" />
         </div>
         <div className="driver-credential__body">
-          <img
-            className="driver-credential__foil"
-            src="/brand/profile/D02.webp"
-            width="256"
-            height="256"
-            alt=""
-          />
-          <div>
-            <p className="driver-credential__status">
-              {record?.complete ? "Registration complete" : "Registration preview"}
-            </p>
-            <h2>
-              {record?.profile
-                ? `${record.profile.make} ${record.profile.model}`
-                : "Your driver credential"}
-            </h2>
-            <p>
-              {record?.profile
-                ? [record.profile.year, record.profile.color].filter(Boolean).join(" · ")
-                : "Vehicle details appear here when saved."}
-            </p>
-          </div>
-          <figure className="driver-credential__vehicle">
-            <img src="/brand/driver-registration-car.webp" alt="" width="440" height="220" />
-            <figcaption>Vehicle illustration</figcaption>
-          </figure>
+          <p className="driver-credential__status">
+            {record?.complete ? "Registration complete" : "Registration preview"}
+          </p>
+          {record?.profile ? (
+            <>
+              <h2>
+                {record.profile.make} {record.profile.model}
+              </h2>
+              <p>{[record.profile.year, record.profile.color].filter(Boolean).join(" · ")}</p>
+            </>
+          ) : (
+            <div
+              className="driver-credential__lines"
+              aria-label="Vehicle details appear here when saved"
+            >
+              <span />
+              <span />
+              <span />
+            </div>
+          )}
         </div>
+        <img
+          className="driver-credential__foil"
+          src="/brand/profile/D02.webp"
+          width="256"
+          height="256"
+          alt=""
+        />
+        <img
+          className="driver-credential__vehicle"
+          src="/brand/profile/D04.webp"
+          width="480"
+          height="160"
+          alt=""
+        />
       </section>
-      <p className="driver-registration__trust">
-        Your six registration photos and plate details stay private.
-      </p>
+      <div className="driver-registration__trust">
+        <ProfileIcon name="shield" />
+        <p>Your six registration photos and plate details stay private.</p>
+        <ProfileIcon name="info" />
+      </div>
       {record ? (
         <DriverRegistrationProgress
           savedPhotos={record.photos.length}
@@ -291,8 +301,46 @@ export function RideDriverVehicleEditor({
           </button>
         </p>
       ) : null}
-      <fieldset className="driver-registration__fields" disabled={busy}>
-        <legend>Vehicle details</legend>
+      <section className="driver-registration__photos" aria-labelledby="driver-card-photos">
+        <header className="profile-panel-heading">
+          <ProfileIcon name="camera" />
+          <div>
+            <h3 id="driver-card-photos">Upload Required Photos</h3>
+            <p>Take clear, well-lit photos of you and your vehicle.</p>
+          </div>
+          {record ? <span role="status">{record.photos.length}/6 saved</span> : null}
+        </header>
+        {needsVehicleBasics ? (
+          <p className="driver-registration__note">
+            Enter the make and model in <a href="#vehicle-details">Vehicle Details</a> to unlock the
+            camera.
+          </p>
+        ) : null}
+        {captureSlot ? (
+          <DriverRegistrationCamera
+            key={captureSlot}
+            slot={captureSlot}
+            label={labels[captureSlot]}
+            hasSavedPhoto={Boolean(record?.photos.some((photo) => photo.slot === captureSlot))}
+            onSave={(file) => upload(captureSlot, file)}
+            onClose={() => setCaptureSlot(null)}
+          />
+        ) : null}
+        <div className="driver-registration__grid">
+          {(
+            ["FACE", ...RIDE_DRIVER_REGISTRATION_SLOTS.filter((slot) => slot !== "FACE")] as const
+          ).map(tile)}
+        </div>
+      </section>
+      <fieldset className="driver-registration__fields" id="vehicle-details" disabled={busy}>
+        <legend className="visually-hidden">Vehicle Details</legend>
+        <header className="profile-panel-heading">
+          <CarIcon aria-hidden="true" />
+          <div>
+            <h3>Vehicle Details</h3>
+            <p>Add your vehicle information for your Driver Card.</p>
+          </div>
+        </header>
         {field("make", "Vehicle make", 80)}
         {field("model", "Vehicle model", 80)}
         {field("year", "Manufacturing year", 4)}
@@ -332,36 +380,6 @@ export function RideDriverVehicleEditor({
           Save draft
         </button>
       </fieldset>
-      <section className="driver-registration__photos" aria-labelledby="driver-card-photos">
-        <header>
-          <h3 id="driver-card-photos">Required photos</h3>
-          {record ? <span role="status">{record.photos.length}/6 saved</span> : null}
-        </header>
-        <p className="driver-registration__photo-guide">
-          Use the examples for framing. Tap a photo to open your camera, then take a clear, well-lit
-          picture. Your saved photo replaces the example.
-        </p>
-        {needsVehicleBasics ? (
-          <p className="driver-registration__note">
-            Enter a vehicle make and model above to unlock the camera.
-          </p>
-        ) : null}
-        {captureSlot ? (
-          <DriverRegistrationCamera
-            key={captureSlot}
-            slot={captureSlot}
-            label={labels[captureSlot][0]}
-            hasSavedPhoto={Boolean(record?.photos.some((photo) => photo.slot === captureSlot))}
-            onSave={(file) => upload(captureSlot, file)}
-            onClose={() => setCaptureSlot(null)}
-          />
-        ) : null}
-        <div className="driver-registration__grid">
-          {(
-            ["FACE", ...RIDE_DRIVER_REGISTRATION_SLOTS.filter((slot) => slot !== "FACE")] as const
-          ).map(tile)}
-        </div>
-      </section>
       <fieldset className="driver-registration__commitment" disabled={busy}>
         <legend>Driver Safety Commitment</legend>
         <ul>
@@ -386,6 +404,27 @@ export function RideDriverVehicleEditor({
         </label>
       </fieldset>
       {status ? <p role="status">{status}</p> : null}
+      <p className="driver-registration__disclaimer">
+        Registration does not verify identity or a driving licence.
+      </p>
+      <footer className="driver-registration__footer">
+        {error ? (
+          <p role="alert" className="driver-registration__error">
+            {error}
+          </p>
+        ) : null}
+        <button
+          className="driver-registration__submit"
+          data-light-action="positive"
+          type="button"
+          disabled={!record || loading || busy}
+          onClick={() => void finish()}
+        >
+          <ProfileIcon name="card" />
+          {busy ? "Saving…" : record?.complete ? "Update Driver Card" : "Create Driver Card"}
+          <ProfileIcon name="arrow" />
+        </button>
+      </footer>
       <DriverRegistrationVisibility api={profileApi} />
       {record?.profile ? (
         <details className="driver-registration__legacy">
@@ -447,35 +486,6 @@ export function RideDriverVehicleEditor({
           )}
         </details>
       ) : null}
-      <p className="driver-registration__disclaimer">
-        Registration does not verify identity or a driving licence.
-      </p>
-      <footer className="driver-registration__footer">
-        {error ? (
-          <p role="alert" className="driver-registration__error">
-            {error}
-          </p>
-        ) : null}
-        <button
-          className="driver-registration__submit"
-          data-light-action="positive"
-          type="button"
-          disabled={!record || loading || busy}
-          onClick={() => void finish()}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <path d="m12 22 5-3a8 8 0 0 0 4-7V5l-9-3-9 3v7a8 8 0 0 0 4 7z" />
-            <path d="m8 12 3 3 5-6" />
-          </svg>
-          {busy ? "Saving…" : record?.complete ? "Update Driver Card" : "Create Driver Card"}
-        </button>
-      </footer>
     </section>
   );
 }

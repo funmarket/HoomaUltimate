@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type InvalidEvent } from "react";
 import { TEAM_POSITION_ROLES, skillLevelSchema } from "@hooma/contracts";
+import { Link, useLocation } from "react-router-dom";
 import { UserAvatar } from "@hooma/ui/media";
 import {
   PROFILE_IDENTITIES,
@@ -11,50 +12,24 @@ import {
   useHoomaFrontend,
   type createProfileApi,
 } from "@hooma/frontend/profile";
-import { formatPassportLabel, passportIdentityLabel } from "./PassportHeader";
+import { formatPassportLabel } from "./PassportHeader";
+import { DriverRegistrationVisibility } from "./DriverRegistrationPreferences";
+import { ProfileDrivePanel } from "./ProfileDrivePanel";
+import { AthleteIdentityCard } from "./AthleteIdentityCard";
+import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
+import {
+  ProfileIcon,
+  ProfileIdentityLabel,
+  ProfileInterests,
+  ProfilePortrait,
+  ProfileStadiumHeading,
+} from "./ProfileArtwork";
+
+const BIO_MAX_LENGTH = 280;
 
 const SKILL_LEVELS = skillLevelSchema.options;
 type SkillLevel = NonNullable<ProfileResponse["player"]>["skillLevel"];
 type TeamPosition = (typeof TEAM_POSITION_ROLES)[number];
-
-type ProfileSectionIconName = "profile" | "identities" | "football" | "gamer";
-
-function ProfileSectionIcon({ name }: { name: ProfileSectionIconName }) {
-  return (
-    <svg className="profile-edit-section__icon" viewBox="0 0 24 24" aria-hidden="true">
-      {name === "profile" ? (
-        <>
-          <circle cx="12" cy="8" r="3.5" />
-          <path d="M4.5 20c.5-4.1 3.2-6.2 7.5-6.2s7 2.1 7.5 6.2" />
-        </>
-      ) : name === "identities" ? (
-        <>
-          <path d="m12 3 7 3v5c0 4.5-2.9 8-7 10-4.1-2-7-5.5-7-10V6l7-3Z" />
-          <path d="m9 12 2 2 4-4" />
-        </>
-      ) : name === "football" ? (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="m12 7 3 2-1 3h-4L9 9l3-2Zm-8 5 5-1m8 0 5 1m-13 2 1 5m6-5-1 5m-8-8 4 5m8-5-4 5" />
-        </>
-      ) : (
-        <>
-          <path d="M7 8h10a4 4 0 0 1 3.9 3.2l1 4.6a2 2 0 0 1-3.3 1.9L16 15H8l-2.6 2.7a2 2 0 0 1-3.3-1.9l1-4.6A4 4 0 0 1 7 8Z" />
-          <path d="M7 10v4m-2-2h4m7-.5h.01M18 13.5h.01" />
-        </>
-      )}
-    </svg>
-  );
-}
-
-function CameraIcon() {
-  return (
-    <svg className="profile-edit-camera-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4 7.5h3l1.5-2h7l1.5 2h3a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-16A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z" />
-      <circle cx="12" cy="13" r="3.5" />
-    </svg>
-  );
-}
 
 export function ProfileEditor({
   profile,
@@ -70,6 +45,7 @@ export function ProfileEditor({
   onAvatarSyncNeeded: () => void;
 }) {
   const { transport } = useHoomaFrontend();
+  const { hash } = useLocation();
   const [displayName, setDisplayName] = useState(profile.presentation.displayName);
   const [username, setUsername] = useState(profile.presentation.username);
   const [photoUrl, setPhotoUrl] = useState(profile.presentation.photoUrl ?? "");
@@ -88,6 +64,7 @@ export function ProfileEditor({
   const [status, setStatus] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const nameFields = useRef<HTMLDetailsElement>(null);
   const avatarSrc = resolveCanonicalUserPhotoUrl(photoUrl || null, transport.baseUrl);
 
   useEffect(() => {
@@ -101,8 +78,16 @@ export function ProfileEditor({
   }, [selectedAvatar]);
 
   useEffect(() => {
-    heading.current?.focus();
-  }, []);
+    if (!hash) {
+      heading.current?.focus();
+      return;
+    }
+
+    if (hash === "#profile-name" && nameFields.current) nameFields.current.open = true;
+    const destination = document.getElementById(hash.slice(1));
+    destination?.scrollIntoView({ block: "center" });
+    destination?.focus({ preventScroll: true });
+  }, [hash]);
 
   function toggleIdentity(identity: ProfileIdentity, selected: boolean) {
     setIdentities((current) =>
@@ -217,27 +202,146 @@ export function ProfileEditor({
 
   return (
     <form className="profile-edit-form" onSubmit={save} onInvalidCapture={revealInvalidSection}>
-      <header className="profile-edit-heading profile-field-stage">
-        <h1 ref={heading} tabIndex={-1}>
-          Edit Profile
-        </h1>
-        <p className="profile-kicker">YOUR SPORTING IDENTITY</p>
-        <p className="muted">Shape your profile and choose what others can see.</p>
-      </header>
+      <ProfileStadiumHeading
+        title={
+          <h1 ref={heading} tabIndex={-1}>
+            Edit Profile
+          </h1>
+        }
+        back={
+          <button
+            className="profile-heading-back"
+            type="button"
+            onClick={onCancel}
+            aria-label="Back to My Profile"
+          >
+            <ProfileIcon name="back" />
+          </button>
+        }
+      >
+        Make it yours. Show your game, your passions, your ride.
+      </ProfileStadiumHeading>
       <fieldset className="profile-edit-fields" disabled={saving || uploadingAvatar}>
-        <details className="profile-edit-section" open>
-          <summary>
-            <ProfileSectionIcon name="profile" />
-            <span className="profile-edit-section__heading">
-              <strong>Profile basics</strong>
-              <small>Name, username, photo and bio</small>
+        <ProfilePortrait
+          avatar={
+            <>
+              <div className="profile-home-identity__portrait">
+                <UserAvatar src={localAvatarPreview ?? avatarSrc} displayName={displayName} />
+              </div>
+              <input
+                className="profile-edit-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                ref={fileInput}
+                aria-label="Choose a profile photo (JPEG, PNG or WebP; maximum 5 MiB)"
+                onChange={(event) => {
+                  setSelectedAvatar(event.target.files?.[0] ?? null);
+                  setPhotoSyncPending(false);
+                  setError("");
+                }}
+              />
+              <button
+                id="profile-photo"
+                className="profile-portrait-camera"
+                type="button"
+                aria-label="Change photo"
+                onClick={() => fileInput.current?.click()}
+              >
+                <ProfileIcon name="camera" />
+              </button>
+            </>
+          }
+        >
+          <div className="profile-portrait__name">
+            <h2>{displayName || profile.presentation.displayName}</h2>
+            <button
+              type="button"
+              aria-label="Edit name and username"
+              onClick={() => {
+                if (nameFields.current) nameFields.current.open = true;
+                document.getElementById("profile-name")?.focus();
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+              >
+                <path d="m4 16-1 5 5-1L21 7l-4-4L4 16Zm10-10 4 4" />
+              </svg>
+            </button>
+          </div>
+          <p className="profile-portrait__handle">@{username || profile.presentation.username}</p>
+          <ProfileInterests identities={identities} />
+        </ProfilePortrait>
+        {selectedAvatar || photoSyncPending ? (
+          <div className="profile-edit-photo__pending">
+            <span className="muted">
+              {photoSyncPending
+                ? "Your photo is uploaded. Refresh it here before saving other changes."
+                : "This local preview is not uploaded yet. Upload it before saving profile changes."}
             </span>
-          </summary>
-          <div className="profile-edit-section__body">
+            <div className="profile-edit-photo__actions">
+              <button
+                className="hooma-outline-control profile-upload-button"
+                type="button"
+                disabled={uploadingAvatar || saving}
+                onClick={() => void uploadAvatar()}
+              >
+                {uploadingAvatar
+                  ? "Uploading…"
+                  : photoSyncPending
+                    ? "Refresh photo"
+                    : "Upload photo"}
+              </button>
+              {selectedAvatar ? (
+                <button
+                  className="profile-photo-remove"
+                  type="button"
+                  disabled={uploadingAvatar || saving}
+                  onClick={() => {
+                    setSelectedAvatar(null);
+                    if (fileInput.current) fileInput.current.value = "";
+                  }}
+                >
+                  Clear selection
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        <section className="profile-edit-panel">
+          <header className="profile-panel-heading">
+            <ProfileIcon name="profile" />
+            <div>
+              <h2>About You</h2>
+              <p>Your identity, interests, and story on HOOMA.</p>
+            </div>
+          </header>
+          <div className="profile-edit-bio">
+            <label htmlFor="profile-bio">Bio</label>
+            <textarea
+              id="profile-bio"
+              aria-describedby="profile-bio-count"
+              value={bio}
+              onChange={(event) => setBio(event.target.value)}
+              rows={2}
+              maxLength={BIO_MAX_LENGTH}
+            />
+            <small id="profile-bio-count">
+              {bio.length} / {BIO_MAX_LENGTH}
+            </small>
+          </div>
+          <details className="profile-edit-optional" ref={nameFields}>
+            <summary>Name, username and photo settings</summary>
             <div className="profile-edit-basic-grid">
               <label>
                 Display name
                 <input
+                  id="profile-name"
                   value={displayName}
                   onChange={(event) => setDisplayName(event.target.value)}
                   minLength={2}
@@ -252,181 +356,79 @@ export function ProfileEditor({
                   onChange={(event) => setUsername(event.target.value)}
                   minLength={3}
                   maxLength={64}
-                  pattern="[A-Za-z0-9_.-]+"
+                  pattern="[A-Za-z0-9_.\-]+"
                   required
                   autoCapitalize="none"
                 />
               </label>
             </div>
-            <div className="profile-edit-photo">
-              <div
-                className="profile-edit-photo__preview"
-                role="img"
-                aria-label="Profile photo preview"
-              >
-                <UserAvatar src={localAvatarPreview ?? avatarSrc} displayName={displayName} />
-              </div>
-              <div className="profile-edit-photo__controls">
-                <span className="profile-edit-photo__label">Profile photo</span>
-                <input
-                  className="profile-edit-file-input"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  ref={fileInput}
-                  aria-label="Choose a profile photo (JPEG, PNG or WebP; maximum 5 MiB)"
-                  onChange={(event) => {
-                    setSelectedAvatar(event.target.files?.[0] ?? null);
-                    setPhotoSyncPending(false);
-                    setError("");
-                  }}
-                />
-                <button
-                  className="hooma-outline-control profile-photo-change"
-                  type="button"
-                  disabled={saving || uploadingAvatar}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  <CameraIcon />
-                  Change photo
-                </button>
-                {photoUrl ? (
-                  <button
-                    className="profile-photo-remove"
-                    type="button"
-                    disabled={saving || uploadingAvatar}
-                    onClick={() => {
-                      setPhotoUrl("");
-                      setSelectedAvatar(null);
-                      if (fileInput.current) fileInput.current.value = "";
-                    }}
-                  >
-                    Remove photo
-                  </button>
-                ) : null}
-              </div>
-            </div>
-            {selectedAvatar || photoSyncPending ? (
-              <div className="profile-edit-photo__pending">
-                <span className="muted">
-                  {photoSyncPending
-                    ? "Your photo is uploaded. Refresh it here before saving other changes."
-                    : "This local preview is not uploaded yet. Upload it before saving profile changes."}
-                </span>
-                <div className="profile-edit-photo__actions">
-                  <button
-                    className="hooma-outline-control profile-upload-button"
-                    type="button"
-                    disabled={uploadingAvatar || saving}
-                    onClick={() => void uploadAvatar()}
-                  >
-                    {uploadingAvatar
-                      ? "Uploading…"
-                      : photoSyncPending
-                        ? "Refresh photo"
-                        : "Upload photo"}
-                  </button>
-                  {selectedAvatar ? (
-                    <button
-                      className="profile-photo-remove"
-                      type="button"
-                      disabled={uploadingAvatar || saving}
-                      onClick={() => {
-                        setSelectedAvatar(null);
-                        if (fileInput.current) fileInput.current.value = "";
-                      }}
-                    >
-                      Clear selection
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-            <p className="muted profile-edit-photo-note">
-              Photo uploads are saved immediately and remain saved if you cancel other profile
-              edits.
-            </p>
-            <details className="profile-edit-photo-url">
-              <summary>
-                {photoUrl && !photoUrl.startsWith("/")
-                  ? "Edit photo URL"
-                  : "Use a photo URL instead"}
-              </summary>
-              <label>
-                External profile photo URL
-                <input
-                  type="url"
-                  value={photoUrl.startsWith("/") ? "" : photoUrl}
-                  onChange={(event) => setPhotoUrl(event.target.value)}
-                  placeholder="https://…"
-                />
-              </label>
-            </details>
             <label>
-              Bio
-              <textarea
-                value={bio}
-                onChange={(event) => setBio(event.target.value)}
-                rows={3}
-                maxLength={280}
+              External profile photo URL
+              <input
+                type="url"
+                value={photoUrl.startsWith("/") ? "" : photoUrl}
+                onChange={(event) => setPhotoUrl(event.target.value)}
+                placeholder="https://…"
               />
             </label>
-          </div>
-        </details>
-
-        <details className="profile-edit-section" open>
-          <summary>
-            <ProfileSectionIcon name="identities" />
-            <span className="profile-edit-section__heading">
-              <strong>HOOMA identities</strong>
-              <small>
-                {identities.length
-                  ? identities.map(passportIdentityLabel).join(" · ")
-                  : "Choose your identities"}
-              </small>
-            </span>
-          </summary>
-          <div className="profile-edit-section__body">
-            <p className="muted profile-edit-help">
-              Choose any combination. With none selected, your Passport displays Ghost Rider; Ghost
-              Rider is never stored as an identity.
+            {photoUrl ? (
+              <button
+                className="profile-photo-remove"
+                type="button"
+                onClick={() => {
+                  setPhotoUrl("");
+                  setSelectedAvatar(null);
+                  if (fileInput.current) fileInput.current.value = "";
+                }}
+              >
+                Remove photo
+              </button>
+            ) : null}
+            <p className="muted profile-edit-photo-note">
+              Photo uploads are saved immediately and remain saved if you cancel other edits.
             </p>
-            <fieldset className="profile-identity-fieldset">
-              <legend className="visually-hidden">Select your HOOMA identities</legend>
-              <div className="profile-identity-options">
-                {PROFILE_IDENTITIES.map((identity) => (
-                  <label key={identity}>
+          </details>
+        </section>
+
+        <section className="profile-edit-panel">
+          <header className="profile-panel-heading">
+            <ProfileIcon name="identity" />
+            <div>
+              <h2>HOOMA Identities</h2>
+              <p>Choose what best describes you. You can select multiple.</p>
+            </div>
+          </header>
+          <fieldset className="profile-identity-fieldset">
+            <legend className="visually-hidden">Select your HOOMA identities</legend>
+            <div className="profile-identity-chips">
+              {PROFILE_IDENTITIES.map((identity) => {
+                const selected = identities.includes(identity);
+                return (
+                  <label key={identity} data-selected={selected}>
                     <input
                       type="checkbox"
-                      checked={identities.includes(identity)}
+                      checked={selected}
                       onChange={(event) => toggleIdentity(identity, event.target.checked)}
                     />
-                    {passportIdentityLabel(identity)}
+                    <ProfileIdentityLabel identity={identity} selected={selected} />
                   </label>
-                ))}
-              </div>
-            </fieldset>
-          </div>
-        </details>
+                );
+              })}
+            </div>
+          </fieldset>
+        </section>
 
         {identities.includes("PLAYER") ? (
-          <details className="profile-edit-section">
-            <summary>
-              <ProfileSectionIcon name="football" />
-              <span className="profile-edit-section__heading">
-                <strong>Football</strong>
-                <small>
-                  {[
-                    skillLevel ? formatPassportLabel(skillLevel) : null,
-                    preferredPositions.join(" · "),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || "Player details"}
-                </small>
-              </span>
-            </summary>
-            <fieldset className="profile-player-fields profile-edit-section__body">
-              <legend className="visually-hidden">Player details</legend>
-              <label>
+          <section className="profile-edit-panel profile-edit-panel--football">
+            <header className="profile-panel-heading">
+              <ProfileIcon name="PLAYER" />
+              <div>
+                <h2>Football</h2>
+                <p>Your role on (and off) the pitch.</p>
+              </div>
+            </header>
+            <div className="profile-football-controls">
+              <label className="profile-football-field">
                 Skill level
                 <select
                   value={skillLevel}
@@ -441,9 +443,11 @@ export function ProfileEditor({
                   ))}
                 </select>
               </label>
-              <div>
-                <strong>Preferred positions</strong>
-                <p className="muted profile-edit-help">Choose up to five.</p>
+              <details className="profile-football-field">
+                <summary>
+                  Preferred positions{" "}
+                  <strong>{preferredPositions.join(" · ") || "Choose positions"}</strong>
+                </summary>
                 <div className="profile-position-options">
                   {TEAM_POSITION_ROLES.map((position) => (
                     <label key={position}>
@@ -459,29 +463,26 @@ export function ProfileEditor({
                     </label>
                   ))}
                 </div>
-              </div>
-              {profile.player ? (
-                <p className="muted">Current overall rating: {profile.player.overallRating}</p>
-              ) : (
-                <p className="muted">
-                  Complete these canonical Player details to activate the Player identity.
-                </p>
-              )}
-            </fieldset>
-          </details>
-        ) : null}
-
-        {identities.includes("GAMER") ? (
-          <div className="profile-gamer-note">
-            <ProfileSectionIcon name="gamer" />
-            <div>
-              <strong>Gamer profile</strong>
-              <span>Game handles and challenge visibility are managed in Gamers.</span>
-              <a href="/gamers">Manage game profiles</a>
+              </details>
             </div>
-          </div>
+          </section>
         ) : null}
+        <Link to="/gamers?view=gaming" className="profile-gamer-link">
+          <ProfileIcon name="GAMER" />
+          <div>
+            <strong>Gamer Profile</strong>
+            <span>Manage your game handles, visibility, and challenges.</span>
+          </div>
+          <ProfileIcon name="arrow" />
+        </Link>
       </fieldset>
+      {profile.identities.includes("ATHLETE") ? (
+        <AthleteIdentityCard presentation={profile.presentation} />
+      ) : null}
+      <ProfileDrivePanel editing>
+        <DriverRegistrationVisibility api={profileApi} />
+      </ProfileDrivePanel>
+      <PitchOwnerProfileSection />
       {status ? (
         <p className="success" role="status">
           {status}
@@ -506,7 +507,7 @@ export function ProfileEditor({
           type="submit"
           disabled={saving || uploadingAvatar || photoSyncPending || Boolean(selectedAvatar)}
         >
-          {saving ? "Saving…" : "Save profile"}
+          <span aria-hidden="true">✓</span> {saving ? "Saving…" : "Save Profile"}
         </button>
       </div>
     </form>
