@@ -43,6 +43,22 @@ export function createRideDriverProfilePhotoCleanupHandler(
       where: { OR: [{ mediaId: payload.mediaId }, { objectKey: exactKey }] },
       select: { userId: true },
     });
-    if (!privateReference) await storage.remove(exactKey);
+    const displayReference = await database.rideDriverDisplayPhoto.findFirst({
+      where: { OR: [{ mediaId: payload.mediaId }, { objectKey: exactKey }] },
+      select: { userId: true },
+    });
+    if (!privateReference && !displayReference) {
+      for (const variant of payload.variants ?? ["master"]) {
+        await storage.remove(
+          buildMediaObjectKey({
+            scope,
+            namespace: "RIDE_VEHICLE",
+            ownerId: payload.userId,
+            mediaId: payload.mediaId,
+            variant,
+          }),
+        );
+      }
+    }
   };
 }

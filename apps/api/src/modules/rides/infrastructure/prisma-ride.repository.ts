@@ -445,6 +445,21 @@ export class PrismaRideOfferRepository
     driverUserId: string,
     input: RideOfferCreateRecord,
   ): Promise<RideOfferForOwnerRecord> {
+    const registeredVehicle = input.registeredVehicleReviewedAt
+      ? await this.db.rideDriverProfile.findFirst({
+          where: {
+            userId: driverUserId,
+            updatedAt: new Date(input.registeredVehicleReviewedAt),
+            vehicleMake: input.vehicleMake ?? "",
+            vehicleModel: input.vehicleModel ?? "",
+            vehicleYear: input.vehicleYear ?? null,
+            vehicleColor: input.vehicleColor ?? null,
+            registrationPlate: { not: null },
+            safetyAcceptedAt: { not: null },
+          },
+          select: { registeredVehicleKey: true },
+        })
+      : null;
     const created = await this.db.rideOffer.create({
       data: {
         driverUserId,
@@ -460,6 +475,7 @@ export class PrismaRideOfferRepository
         departureAt: new Date(input.departureAt),
         totalSeats: input.totalSeats,
         ...offerCompensationData(input.compensationTerms ?? { type: "FREE" }),
+        registeredVehicleKey: registeredVehicle?.registeredVehicleKey ?? null,
         vehicleMake: input.vehicleMake ?? null,
         vehicleModel: input.vehicleModel ?? null,
         vehicleColor: input.vehicleColor ?? null,
@@ -556,6 +572,9 @@ export class PrismaRideOfferRepository
         where: { id: rideOfferId },
         data: {
           ...(termsChanged ? { termsVersion: { increment: 1 } } : {}),
+          ...(termsChanged?.locked && termsChanged.vehicleChanged
+            ? { registeredVehicleKey: null }
+            : {}),
           ...(input.destination ? rideDestinationData(input.destination) : {}),
           ...(input.originLocation !== undefined
             ? {
@@ -1854,7 +1873,9 @@ async function offerTermsChange(
   rideOfferId: string,
   input: OfferTermsInput,
 ): Promise<
-  { readonly locked: true } | { readonly locked: false; readonly appendFrom: number } | null
+  | { readonly locked: true; readonly vehicleChanged: boolean }
+  | { readonly locked: false; readonly appendFrom: number }
+  | null
 > {
   const current = await tx.rideOffer.findUniqueOrThrow({
     where: { id: rideOfferId },
@@ -1934,9 +1955,10 @@ async function offerTermsChange(
         next.compensationBasis !== current.compensationBasis,
     );
   }
-  for (const key of ["vehicleMake", "vehicleModel", "vehicleColor", "vehicleYear"] as const) {
-    if (input[key] !== undefined) differs((input[key] ?? null) !== current[key]);
-  }
+  const vehicleChanged = (
+    ["vehicleMake", "vehicleModel", "vehicleColor", "vehicleYear"] as const
+  ).some((key) => input[key] !== undefined && (input[key] ?? null) !== current[key]);
+  differs(vehicleChanged);
 
   let appended = false;
   if (input.waypoints !== undefined) {
@@ -1964,7 +1986,7 @@ async function offerTermsChange(
     if (onlyAppended) appended = true;
     else differs(!unchanged);
   }
-  if (locked) return { locked: true };
+  if (locked) return { locked: true, vehicleChanged };
   if (appended) return { locked: false, appendFrom: current.waypoints.length };
   return null;
 }

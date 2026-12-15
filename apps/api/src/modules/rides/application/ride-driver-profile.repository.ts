@@ -1,7 +1,23 @@
+import { createHash } from "node:crypto";
 import type {
   RideDriverRegistrationDraft,
   RideDriverRegistrationSlot,
 } from "@hooma/contracts/rides";
+
+export function driverDisplayReviewRevision(
+  registration: { registeredVehicleKey: string; displayPolicyAcceptedAt: Date | null },
+  photos: readonly { mediaId: string }[],
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        registration.registeredVehicleKey,
+        registration.displayPolicyAcceptedAt,
+        photos.map(({ mediaId }) => mediaId).sort(),
+      ]),
+    )
+    .digest("hex");
+}
 
 export interface RideDriverProfilePhoto {
   readonly mediaId: string;
@@ -23,11 +39,23 @@ export interface RideDriverProfileRecord {
 
 export interface RideDriverRegistrationRecord {
   readonly profile: RideDriverProfileRecord;
+  readonly displayReviewRevision: string;
   readonly registrationCountry: string | null;
   readonly registrationPlate: string | null;
   readonly safetyAgreementVersion: string | null;
   readonly safetyAcceptedAt: Date | null;
-  readonly photos: readonly (RideDriverProfilePhoto & { slot: RideDriverRegistrationSlot })[];
+  readonly displayPolicyVersion: string | null;
+  readonly displayPolicyAcceptedAt: Date | null;
+  readonly photos: readonly (RideDriverProfilePhoto & {
+    slot: RideDriverRegistrationSlot;
+    display: {
+      readonly mediaId: string;
+      readonly objectKey: string;
+      readonly sizeBytes: number;
+      readonly approvedAt: Date;
+      readonly approvedByUserId: string;
+    } | null;
+  })[];
 }
 
 export interface RideDriverProfileRepository {
@@ -37,6 +65,10 @@ export interface RideDriverProfileRepository {
     input: RideDriverRegistrationDraft,
     safetyVersion?: string,
   ): Promise<RideDriverRegistrationRecord>;
+  setDisplayPolicyConsent(
+    userId: string,
+    version: string | null,
+  ): Promise<RideDriverRegistrationRecord | null>;
 
   get(userId: string): Promise<RideDriverProfileRecord | null>;
   saveVehicle(input: {
@@ -51,6 +83,8 @@ export interface RideDriverProfileRepository {
     mediaId: string,
     objectKey: string,
     slot?: RideDriverRegistrationSlot,
+    assetKind?: "PROFILE" | "REGISTRATION" | "DISPLAY",
+    variants?: readonly ("master" | "card" | "thumb")[],
   ): Promise<void>;
   adoptPhotoUpload(input: {
     readonly userId: string;
@@ -58,6 +92,10 @@ export interface RideDriverProfileRepository {
     readonly objectKey: string;
     readonly sizeBytes: number;
     readonly slot?: RideDriverRegistrationSlot;
+    readonly assetKind?: "PROFILE" | "REGISTRATION" | "DISPLAY";
+    readonly approvedByUserId?: string;
+    readonly displayReviewRevision?: string;
+    readonly variants?: readonly ("master" | "card" | "thumb")[];
   }): Promise<RideDriverProfileRecord | null>;
   deletePhoto(userId: string): Promise<boolean>;
   deleteVehicle(userId: string): Promise<boolean>;

@@ -61,6 +61,11 @@ export const rideDriverProfilePhotoCleanupPayloadSchema = z
     mediaId: z.string().uuid(),
     objectKey: z.string().trim().min(1),
     slot: rideDriverRegistrationSlotSchema.optional(),
+    assetKind: z.enum(["PROFILE", "REGISTRATION", "DISPLAY"]).optional(),
+    variants: z
+      .array(z.enum(["master", "card", "thumb"]))
+      .nonempty()
+      .optional(),
   })
   .strict();
 
@@ -82,6 +87,15 @@ export const rideDriverVehicleInputSchema = z
   .strict();
 
 export const RIDE_DRIVER_SAFETY_VERSION = "driver-safety-v1";
+export const RIDE_DRIVER_DISPLAY_POLICY_VERSION = "driver-display-v1";
+
+export const RIDE_DRIVER_DISPLAY_SLOTS = ["FRONT", "REAR", "LEFT", "RIGHT", "FACE"] as const;
+export const rideDriverDisplaySlotSchema = z.enum(RIDE_DRIVER_DISPLAY_SLOTS);
+export type RideDriverDisplaySlot = z.infer<typeof rideDriverDisplaySlotSchema>;
+
+export const rideDriverDisplayPolicyConsentSchema = z
+  .object({ version: z.literal(RIDE_DRIVER_DISPLAY_POLICY_VERSION) })
+  .strict();
 
 export const rideDriverRegistrationDraftSchema = rideDriverVehicleInputSchema.extend({
   registrationCountry: z
@@ -126,9 +140,117 @@ export const rideDriverRegistrationSchema = z.object({
   safetyVersion: z.string().nullable(),
   safetyAcceptedAt: z.string().datetime().nullable(),
   complete: z.boolean(),
-  photos: z.array(z.object({ slot: rideDriverRegistrationSlotSchema, mediaId: z.string().uuid() })),
+  photos: z.array(
+    z.object({
+      slot: rideDriverRegistrationSlotSchema,
+      mediaId: z.string().uuid(),
+      displayApproved: z.boolean().optional(),
+    }),
+  ),
+  displayPolicyVersion: z.string().nullable().optional(),
+  displayPolicyAcceptedAt: z.string().datetime().nullable().optional(),
 });
 export type RideDriverRegistration = z.infer<typeof rideDriverRegistrationSchema>;
+
+export const rideDriverCardContextSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("OFFER_PARTICIPATION"), participationId: idSchema }).strict(),
+  z.object({ kind: z.literal("REQUEST_RESPONSE"), responseId: idSchema }).strict(),
+]);
+export type RideDriverCardContext = z.infer<typeof rideDriverCardContextSchema>;
+
+export const rideDriverReportCategorySchema = z.enum([
+  "DANGEROUS_DRIVING",
+  "HARASSMENT",
+  "VEHICLE_MISMATCH",
+  "OTHER",
+]);
+export type RideDriverReportCategory = z.infer<typeof rideDriverReportCategorySchema>;
+
+export const rideDriverReportInputSchema = z
+  .object({
+    category: rideDriverReportCategorySchema,
+    description: z.string().trim().min(10).max(2000),
+  })
+  .strict();
+export type RideDriverReportInput = z.infer<typeof rideDriverReportInputSchema>;
+
+export const rideDriverCardSchema = z.object({
+  driver: z.object({ displayName: z.string(), username: z.string() }),
+  registrationComplete: z.boolean().nullable(),
+  displayPolicyAccepted: z.boolean(),
+  vehicle: z.object({
+    source: z.enum(["OFFER_SNAPSHOT", "REGISTERED", "UNAVAILABLE"]),
+    make: z.string().nullable(),
+    model: z.string().nullable(),
+    year: z.number().int().nullable(),
+    color: z.string().nullable(),
+  }),
+  registrationPlate: z.string().nullable(),
+  displayPhotos: z.array(
+    z.object({ slot: rideDriverDisplaySlotSchema, url: z.string().startsWith("/") }),
+  ),
+  canWhistle: z.boolean(),
+  statistics: z.object({
+    completedRides: z.number().int().nonnegative().nullable(),
+    confirmedReturningPassengers: z.number().int().nonnegative().nullable(),
+    completionRate: z.null(),
+    safetyConfirmedRides: z.null(),
+  }),
+  hasReported: z.boolean(),
+  canReport: z.boolean(),
+});
+export type RideDriverCard = z.infer<typeof rideDriverCardSchema>;
+
+export const rideDriverReportReceiptSchema = z.object({
+  status: z.enum(["SUBMITTED", "ALREADY_SUBMITTED"]),
+});
+export type RideDriverReportReceipt = z.infer<typeof rideDriverReportReceiptSchema>;
+
+export const rideDriverReportAdminItemSchema = z.object({
+  id: idSchema,
+  category: rideDriverReportCategorySchema,
+  description: z.string(),
+  createdAt: z.string().datetime(),
+  context: z.object({
+    type: z.enum(["OFFER_PARTICIPATION", "REQUEST_RESPONSE"]),
+    id: idSchema,
+    rideLabel: z.string(),
+  }),
+  reporter: z.object({ displayName: z.string(), username: z.string() }),
+  driver: z.object({ displayName: z.string(), username: z.string() }),
+});
+export type RideDriverReportAdminItem = z.infer<typeof rideDriverReportAdminItemSchema>;
+
+export const rideDriverReportAdminPageSchema = z.object({
+  items: z.array(rideDriverReportAdminItemSchema),
+  nextCursor: z.string().nullable(),
+});
+export type RideDriverReportAdminPage = z.infer<typeof rideDriverReportAdminPageSchema>;
+
+export const rideDriverDisplayReviewItemSchema = z.object({
+  userId: idSchema,
+  reviewRevision: z.string().regex(/^[0-9a-f]{64}$/),
+  registrationPlate: z.string(),
+  registrationCountry: z.string(),
+  vehicle: z.object({
+    make: z.string(),
+    model: z.string(),
+    year: z.number().int(),
+    color: z.string(),
+  }),
+  evidence: z.array(
+    z.object({
+      slot: rideDriverRegistrationSlotSchema,
+      approved: z.boolean(),
+    }),
+  ),
+});
+export type RideDriverDisplayReviewItem = z.infer<typeof rideDriverDisplayReviewItemSchema>;
+export const rideDriverDisplayReviewPageSchema = z.object({
+  items: z.array(rideDriverDisplayReviewItemSchema),
+  nextCursor: z.string().nullable(),
+});
+export type RideDriverDisplayReviewPage = z.infer<typeof rideDriverDisplayReviewPageSchema>;
 
 export const rideDriverPublicProfileSchema = z.object({
   driverStatus: z.literal("DRIVER").nullable(),
@@ -339,6 +461,7 @@ export const rideOfferCreateSchema = z.object({
   vehicleModel: vehicleFieldSchema,
   vehicleColor: vehicleFieldSchema,
   vehicleYear: vehicleYearSchema,
+  registeredVehicleReviewedAt: z.string().datetime().optional(),
   note: noteSchema,
   waypoints: z.array(rideWaypointInputSchema).max(RIDE_MAX_WAYPOINTS).optional().default([]),
 });
@@ -346,7 +469,13 @@ export const rideOfferCreateSchema = z.object({
 // A journey leg is established at creation. Any update that sets, changes or removes it is rejected.
 // Create defaults (context, compensation) are not inherited: a partial edit must not rewrite stored values.
 export const rideOfferUpdateSchema = rideOfferCreateSchema
-  .omit({ matchDayLeg: true, context: true, compensationTerms: true, waypoints: true })
+  .omit({
+    matchDayLeg: true,
+    context: true,
+    compensationTerms: true,
+    waypoints: true,
+    registeredVehicleReviewedAt: true,
+  })
   .extend({
     context: rideContextSchema.optional(),
     compensationTerms: rideOfferCompensationTermsSchema.optional(),
