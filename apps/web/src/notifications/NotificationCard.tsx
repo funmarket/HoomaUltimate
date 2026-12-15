@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { PasswordRecoveryCodeResponse } from "@hooma/contracts/auth-recovery";
-import type { UserNotificationItem } from "@hooma/frontend";
-import { AccountMenuShieldIcon, AccountMenuWhistleIcon } from "@hooma/ui";
+import type { UserNotificationItem } from "@hooma/frontend/shell";
+import { AccountMenuShieldIcon, AccountMenuWhistleIcon } from "@hooma/ui/shell";
 import { ActivityTime } from "../activity/ActivityTime";
 
 function notificationTitle(item: UserNotificationItem): string {

@@ -37,7 +37,9 @@ enum OfficiatingCardKind {
 
 model OfficiatingMatch {
   id                  String             @id @default(cuid())
-  tournamentMatchId   String             @unique
+  // Exactly one owning context: a Tournament fixture or a Teams TeamGame (enforced by OfficiatingMatch_context_check).
+  tournamentMatchId   String?            @unique
+  teamGameId          String?            @unique
   enabled             Boolean            @default(false)
   phase               OfficiatingPhase   @default(READY)
   // Server anchor: while a period runs, the clock is elapsedBeforePeriodSeconds + (now - periodStartedAt).
@@ -58,7 +60,9 @@ model OfficiatingMatch {
   revision            Int                @default(0)
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
-  match               TournamentMatch    @relation(fields: [tournamentMatchId], references: [id], onDelete: Cascade)
+  match               TournamentMatch?   @relation(fields: [tournamentMatchId], references: [id], onDelete: Cascade)
+  // Restrict: a TeamGame with a Referee Board history is never deleted with its board.
+  teamGame            TeamGame?          @relation(fields: [teamGameId], references: [id], onDelete: Restrict)
   assignments         OfficiatingAssignment[]
   events              OfficiatingEvent[]
   report              OfficiatingReport?

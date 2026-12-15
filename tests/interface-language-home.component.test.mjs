@@ -15,6 +15,15 @@ registerHooks({
     ) {
       throw new Error("catalog chunk failed to load");
     }
+    if (globalThis.heldHomeCatalog && url.includes("/catalogs/pt-BR/home.js")) {
+      const result = nextLoad(url, context);
+      globalThis.heldHomeCatalog.entered();
+      return {
+        ...result,
+        source:
+          "await globalThis.heldHomeCatalog.release;\n" + Buffer.from(result.source).toString(),
+      };
+    }
     return nextLoad(url, context);
   },
 });
@@ -119,10 +128,10 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
     assert.match(rows[1].textContent, /Langue/, "Language is second, directly below HOOMA Passport");
 
     fireEvent.click(rows[1]);
-    assert.ok(view.getByText(/Déjà traduit/), "the picker says which screens are translated");
+    assert.ok(view.getByText(/découverte dans Watch/), "the picker says which screens are translated");
     fireEvent.click(view.getByRole("radio", { name: "العربية" }));
 
-    await waitFor(() => assert.ok(view.getByText("وصول سريع")));
+    await waitFor(() => assert.ok(view.getByText("اختصارات")));
     assert.deepEqual(bannerLocales, ["ar"], "the page banner follows the same choice");
     await waitFor(() => assert.deepEqual(savedLanguages, ["ar"]));
     assert.equal(ui.readStoredLanguageChoice(), "ar");
@@ -134,7 +143,7 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
     assert.equal(Intl.DateTimeFormat().resolvedOptions().timeZone, timeZone);
     // Gateway names are BOSS's product names and stay as written.
     assert.ok(view.getByText("Teams"));
-    assert.ok(view.getByText("لوّج على ملعب"));
+    assert.ok(view.getByText("اعثر على ملعب"));
 
     // A reload: the explicit choice outranks the browser's French hint.
     assert.equal(ui.resolveInitialInterfaceLanguage(), "ar");
@@ -174,7 +183,7 @@ test("account save: the final pick wins even when an earlier save finishes last,
     const italian = chooseInterfaceLanguage(api, "it", { signedIn: true });
     const arabic = chooseInterfaceLanguage(api, "ar", { signedIn: true });
     // French is still saving: Arabic text and the Arabic banner are already on screen.
-    await waitFor(() => assert.ok(view.getByText("وصول سريع")));
+    await waitFor(() => assert.ok(view.getByText("اختصارات")));
     assert.deepEqual(bannerLocales, ["fr", "it", "ar"]);
     assert.deepEqual(sent, ["fr"], "one save at a time");
     assert.equal(await italian, "superseded", "a pick replaced while waiting is never sent");
@@ -286,4 +295,101 @@ test("an older pick that fails after a newer pick was made never touches the ban
     await ui.changeInterfaceLanguage("en", { explicit: false });
     dom.window.close();
   }
+});
+
+test("an account language is not copied into the shared device preference", async () => {
+  const dom = installDom(["en-US"]);
+  const React = await import("react");
+  const { renderHook, waitFor, cleanup } = await import("@testing-library/react");
+  const ui = await import("@hooma/ui");
+  const { useAccountInterfaceLanguage } =
+    await import("../packages/frontend/src/interface-language.ts");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+  const transport = { baseUrl: "https://example.invalid" };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ enabled: false, slides: [] }));
+  try {
+    const view = renderHook(({ account }) => useAccountInterfaceLanguage(account), {
+      initialProps: { account: { id: "one", interfaceLanguage: "fr" } },
+      wrapper: ({ children }) =>
+        React.createElement(HoomaFrontendProvider, { transport }, children),
+    });
+    await waitFor(() => assert.equal(ui.currentInterfaceLanguage(), "fr"));
+    assert.equal(ui.readStoredLanguageChoice(), null);
+    view.rerender({ account: { id: "two", interfaceLanguage: "it" } });
+    await waitFor(() => assert.equal(ui.currentInterfaceLanguage(), "it"));
+    view.rerender({ account: { id: "three", interfaceLanguage: null } });
+    await waitFor(() => assert.equal(ui.currentInterfaceLanguage(), "en"));
+  } finally {
+    cleanup();
+    globalThis.fetch = originalFetch;
+    await ui.changeInterfaceLanguage("en", { explicit: false });
+    dom.window.close();
+  }
+});
+
+test("leaving Home while its catalog is in flight does not hold the Play language choice", async () => {
+  const ui = await import("@hooma/ui");
+  let release;
+  let entered;
+  const inFlight = new Promise((resolve) => {
+    entered = resolve;
+  });
+  globalThis.heldHomeCatalog = {
+    entered,
+    release: new Promise((resolve) => {
+      release = resolve;
+    }),
+  };
+  await ui.setInterfaceProduct("home");
+  const pick = ui.changeInterfaceLanguage("pt-BR", { explicit: false });
+  let deadline;
+  try {
+    await Promise.race([
+      inFlight,
+      new Promise((_, reject) => {
+        deadline = setTimeout(() => reject(Error("Home import did not start")), 3000);
+      }),
+    ]);
+    clearTimeout(deadline);
+    void ui.setInterfaceProduct("play");
+    assert.equal(
+      await Promise.race([
+        pick,
+        new Promise((_, reject) => {
+          deadline = setTimeout(() => reject(Error("Inactive Home import blocked Play")), 3000);
+        }),
+      ]),
+      "applied",
+    );
+    assert.equal(ui.translate("play", "createMatch"), "Criar partida");
+    assert.equal(ui.translate("play", "noSuchKey"), "This screen could not be loaded.");
+  } finally {
+    clearTimeout(deadline);
+    release();
+    await pick.catch(() => undefined);
+    await ui.changeInterfaceLanguage("en", { explicit: false });
+    await ui.setInterfaceProduct("home");
+  }
+});
+
+test("an ended account cannot send a queued language write", async () => {
+  const { createAccountLanguageSave } =
+    await import("../packages/frontend/src/interface-language.ts");
+  const sent = [];
+  let finish;
+  let account = "first";
+  const save = createAccountLanguageSave((language) => {
+    sent.push(language);
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  const first = save("fr", () => account === "first");
+  const queued = save("it", () => account === "first");
+  account = "second";
+  finish();
+  assert.equal(await first, "superseded");
+  assert.equal(await queued, "superseded");
+  assert.deepEqual(sent, ["fr"]);
 });

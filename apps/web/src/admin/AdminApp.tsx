@@ -7,17 +7,19 @@ import type {
 } from "@hooma/contracts/platform-admin";
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import {
-  createGamersApi,
   createPlatformAdminApi,
-  useHoomaFrontend,
   type AdminIssueSummary,
   type AdminUserDetail,
   type AdminUserSearchItem,
   type PlatformAuditEntry,
   type PlatformOverview,
+} from "@hooma/frontend/admin";
+import {
+  useHoomaFrontend,
   type PublicCommunitySummary,
   type PublicTeamSummary,
-} from "@hooma/frontend";
+} from "@hooma/frontend/shell";
+import { createGamersApi } from "@hooma/frontend/entries/gamers";
 import { AccessManagers, MANAGER_CAPABILITIES } from "./AccessManagers";
 import { AdminActionInbox } from "./AdminActionInbox";
 import { AdminIcon } from "./AdminIcons";

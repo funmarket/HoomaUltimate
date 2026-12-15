@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useState } from "react";
-import { lazyWithReload } from "@hooma/ui";
+import { lazyWithReload } from "@hooma/ui/lazy";
 import type { LabeledGeographicPoint } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";

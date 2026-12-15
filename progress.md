@@ -901,3 +901,109 @@ T02 functional corrections: a full-bracket link before the draw exists shows the
 - PR #766 merged at `d7cf090d4554a0e52ffe8ed0edef981a6c647574` from approved head `53b66b0b51643b4e7cbe4a75f05893f01d06d020`; exact-head CI `49188615649` passed. Its additive Arena challenge migration and release checks passed CI. Existing canonical User/Identity, Notifications/Outbox, Gamers compatibility, and other foundation work were retained.
 - PR #771 was retargeted from #766's feature branch to `phase-0-foundation`, remained incremental (13 G08 files), and merged at `023364235429743f79ef6b36b3ae117e67153531` from approved head `67f184b8fd2ca658c4303e7174c6a2a2c96ee3a0`; exact-head CI `49194060250` passed. The integration included the corrected per-historical-challenge score orientation and reversed-direction regression.
 - Final integration base before this register update: `023364235429743f79ef6b36b3ae117e67153531`. Browser/phone rendering and staging acceptance remain outstanding; no visual acceptance is claimed.
+
+## Officiating match context: owning-context foundation (MERIDIAN)
+
+- Inspected TeamGame (Teams): `TeamGame` has no score or result columns; Teams has no official-result writer today. Its lifecycle is `SCHEDULING`/`CONFIRMED` → `CANCELLED` (Teams lifecycle service, coach only, before kickoff) and `CONFIRMED` → `COMPLETED` (Worker, after the matchday window). Teams locks a game with `SELECT … FOR UPDATE` on the `TeamGame` row. Tournament locks its `Tournament` row. Teams offers no game-detail read to Officiating yet.
+- Decision: a Referee Board has exactly one owning context, enforced by the database. `OfficiatingMatch.tournamentMatchId` and a new `OfficiatingMatch.teamGameId` each keep a real foreign key; `OfficiatingMatch_context_check` requires exactly one non-null. No polymorphic reference. TeamGame deletion is `Restrict` for a board. Migration `20261214100000_officiating_match_context` is additive and local only; nothing is applied to a hosted database.
+- Result ownership is unchanged. A TeamGame context has no official-result writer until Teams provides one, so a TeamGame board cannot be tracked or confirmed. This is fail-closed, not a fallback to Tournament.
+- Local verification: Referee Board integration 14/14 (new regression: neither context, a missing TeamGame, both contexts, each refused by the database); Tournament service 9/9; HTTP confirmation journey 1/1; official facts 3/3; API and frontend typecheck pass; architecture check pass; Prettier pass on changed files.
+- Not done (next bounded steps): the store and service still key boards by Tournament match; a context port with a Tournament adapter and a TeamGame adapter; a Teams-owned narrow read for game identity, viewer authority and the squad; a Teams-owned official-result writer; the TeamGame HTTP route. Each needs Teams' explicit capability, not an Officiating import of Teams infrastructure.
+
+## TeamGame completion protects an actively officiated game (MERIDIAN)
+
+- Rule (Officiating-owned, `@hooma/database` `activelyOfficiatedTeamGameIds`): a TeamGame is actively officiated when its Referee Board has kicked off and the phase is not `FULL_TIME`. Teams' completion Worker consumes that capability and does not read Officiating's table itself.
+- Completion (Worker, `completeFinishedTeamGames`): each game is decided in its own transaction. The transaction locks the `TeamGame` row first (`FOR UPDATE`, the same lock Teams' schedule writes take), then checks for an active board, then writes `COMPLETED` under the existing status and schedule guard. A deferred game stays `CONFIRMED` and is counted in the new `deferred` result.
+- Requirement for the TeamGame board path (not wired yet, because the store still refuses TeamGame boards): a TeamGame kickoff or any board command must take the same `TeamGame` row lock before writing, so the completion check and a kickoff serialize.
+- Deletion: a TeamGame with a board cannot be deleted; `OfficiatingMatch.teamGameId` is `ON DELETE RESTRICT`. A Team hard delete cascades to its TeamGames and is therefore refused while a board exists. Ordinary Team archive is unaffected.
+- Owner decision needed (liveness): a board that kicked off and never reaches `FULL_TIME` keeps its TeamGame from completing. The TeamGame board path is not wired yet, so this has no live effect today. The decision is what closes an abandoned board.
+- Migration compatibility: `20261214100000_officiating_match_context` is additive and nullable. Existing Tournament boards keep their `tournamentMatchId`, need no backfill and pass the new check (exactly one context).
+- Verification: TeamGame cancel/complete integration suite 2/2 (the new test covers deferral, the Restrict refusal, and completion at full time); worker and API typechecks, architecture check and Prettier pass.
+- Not done: the Officiating context port with TeamGame adapter, the Teams-owned fixture reader, roster eligibility, official-result writer and the TeamGame route. These need Teams' explicit capabilities.
+
+## Tracked TeamGame completion waits for the confirmed official result (MERIDIAN)
+
+- Correction: FULL_TIME is not an official result. A TeamGame with a tracked Referee Board (enabled or kicked off) is not completed by the scheduled Worker until its official report is CONFIRMED. A missing report, or a report in SUBMITTED, RETURNED or CONFIRMING, defers completion. The capability is Officiating-owned (`officiatedTeamGameIdsAwaitingConfirmation`); the Worker's per-game transaction still locks the TeamGame row first.
+- Verified by the TeamGame cancel/complete suite: full time with no report stays CONFIRMED; a submitted report stays CONFIRMED; a confirmed report completes the game in the same window.
+- Abandoned matches (inspected, not changed): the coach cancel path is refused once a game has started (`TEAM_GAME_STARTED`), and completion now waits for a confirmed report. A tracked game that is started and never confirmed therefore has no automatic exit: no official result, no winner, no statistics, and no recovery action. This is correct under the approved principle but it is a real gap. No timeout or automatic winner was added. Owner decision needed: the recovery path for an abandoned tracked TeamGame (organizer or coach closure, a non-sporting "abandoned" state, or other).
+- Not done yet: Teams-owned fixture reader, roster eligibility, official-result writer and fact storage, the TeamGame board store path, the reusable context adapter, TeamGame HTTP and frontend.
+
+## Teams-owned official result and facts for a TeamGame (MERIDIAN)
+
+- Storage (Teams-owned, additive migration `20261214110000_teams_team_game_official_result`, local only): `TeamGameOfficialResult` (one per game, unique `reportRef`, `RESTRICT` on the game) and `TeamGameOfficialFact` (unique per result, user and role; `CASCADE` from the result; `RESTRICT` on the user). Check constraints: non-negative scores and counts; the referee fact carries no side and no sporting counts; a player fact always names a side.
+- Writer (`PrismaTeamGameOfficialResultWriter`, behind the Teams port `TeamGameOfficialResultWriter`): locks the TeamGame row, returns REPLAYED for the identical report, refuses a conflicting result for the game (`TEAM_GAME_RESULT_ALREADY_RECORDED`), refuses a report reference used by another game (`TEAM_GAME_REPORT_REFERENCE_USED`), refuses any game that is not CONFIRMED (`TEAM_GAME_NOT_CONFIRMED`) and refuses a player fact that does not name an active participant on that side (`TEAM_GAME_FACT_NOT_PARTICIPANT`). Teams does not apply a winner or advance anything: a TeamGame is not a knockout, and a draw is a valid result.
+- Facts are context-neutral: the fact carries a side (HOME or AWAY), not a Tournament entry id. Officiating's `ProjectedFact` still carries `teamEntryId`; the TeamGame context adapter will map the Board's lineup side to this shape. That mapping is not built yet.
+- Drift observation: `prisma migrate diff` against the migrated local database lists pre-existing foreign-key and index differences in other domains (AthletesCalendar, GamerMatch, HelpRequest and others). None concern Officiating or the new Teams tables. Not fixed here; for the schema owners to reconcile.
+- Verification: Teams official result integration 3/3 (replay, refusal cases, RESTRICT on the game); API typecheck, architecture check and Prettier pass.
+- Not done: Teams-owned fixture reader, roster eligibility at kickoff (the squad still changes until a freeze exists), the Officiating TeamGame context adapter and store path, and the TeamGame HTTP and frontend.
+
+## Replay integrity, append-only revisions and the completion gate (MERIDIAN, PR #770)
+
+- Replay integrity: the report reference identifies one confirmed report, and a replay is compared on the score and on every fact (user, role, side, appearance, goals, cards, fouls), order-independent. An identical replay returns REPLAYED, including after the game completes. Any other payload under the same reference is refused with `TEAM_GAME_RESULT_REPLAY_MISMATCH`.
+- Append-only: the result table is keyed by `(gameId, revision)`, with a unique report reference. Revision 1 is the only one written. A correction, once authorized, inserts revision n+1 and never rewrites a recorded one. Until then a game with a recorded result refuses any other report (`TEAM_GAME_RESULT_ALREADY_RECORDED`). The migration `20261214110000` was edited in place: it is unmerged and was never applied to a hosted database.
+- Completion gate: a tracked TeamGame completes only when its official report is CONFIRMED and Teams has stored the official result. A confirmed report without a stored result is a partial state and does not complete the game. The Officiating capability returns both conditions, and the Worker's per-game transaction still locks the row first.
+- Atomicity: the Teams writer commits the result and its facts in one transaction under the TeamGame row lock. Officiating's saga (reserve CONFIRMING, write, then mark CONFIRMED) is safe to retry, because a replay returns REPLAYED.
+- Challenge, frozen matchday roster: the source has no freeze. `TeamGameParticipant` rows change through `addPlayer`/`removePlayer` (`removedAt`), and nothing freezes the squad at kickoff or check-in. Tournament's frozen lineup exists only for Tournament. Writer validation therefore checks active participants on the stated side at confirmation time, not an authorized frozen roster. An explicit Teams freeze rule is required and is not invented here (who freezes, when, and what a late change means). This is the open question for the owner and Teams.
+- Verification (fresh local database `hooma_referee_fresh`, all migrations deployed): TeamGame lifecycle 2/2, Teams official result 4/4, Referee Board 14/14; API and worker typechecks and the architecture check pass.
+- Local database note: `prisma migrate reset` was refused without explicit consent, as it should be; the fresh database was created instead, and the old local database was not dropped.
+- Not done: the Teams fixture reader, the Officiating TeamGame context adapter and store path, the TeamGame HTTP routes and the frontend.
+
+## Checkpoint and outstanding Teams-Officiating work (MERIDIAN, end of session)
+
+- Head `2b5dab5c` on claude/admiring-wright-aux6fr; PR #770 draft; nothing merged, migrated or deployed.
+- Saga gap (must close before any TeamGame confirmation is wired): `isTournamentRefusal` returns a report to SUBMITTED only for `TOURNAMENT_` error codes. A Teams refusal (`TEAM_`) would leave the report in CONFIRMING. Generalize the check to the domain-refusal set by code prefix, without importing another domain's error type.
+- Roster freeze for TeamGame: not defined. Reference: Tournament's frozen-lineup principle (a player is eligible only when frozen for that side at kickoff; later roster changes do not affect that fixture). No late-change or eligibility policy is invented here; Teams must decide the freeze owner and moment.
+- Remaining in order: Teams fixture reader, TeamGame context adapter and store path, saga refusal generalization, TeamGame HTTP routes, frontend (phone-first, governed tokens, protected Teams SVG menu unchanged).
+
+## PR #770 recovery checkpoint (2026-12-14, CODEX ATLAS MERIDIAN)
+
+- Reconciled the published `e7830ee5` with foundation `31693842`. The only conflict was in this register. Both histories are retained, including the Tournament team-totals and Arena checkpoints.
+- CI run `49193625925` failed six Team Media, Teams and Whistle tests during shared database reset. The new TeamGame tests had left a Referee Board and Teams official results referencing their fixtures. The Board foreign key was the reported failure. The official-result foreign key independently restricts the same deletion.
+- The two fixture producers now clean up only their own records, deleting the Board and official result before the game and then removing the remaining fixture data. The tests still assert that deleting the game while either record exists is refused. The worker test name reflects its actual gate, which requires both the confirmed report and the stored result.
+- Teams/Officiating follow-up: establish the Teams-owned read and approved roster freeze policy, then wire the TeamGame context and typed result-refusal handling under the same owner-first lock order. Confirm a real TeamGame result before exposing the TeamGame Board route and UI. Abandoned tracked games still need an owner decision before public activation.
+- Tournament follow-up for #768: its League migrations change winner-nullability and draw rules on Tournament records only. They are independent of the two #770 migrations. Reconcile League with the merged team-totals work and verify result confirmation, replay and correction on both League and knockout fixtures. The read-only merge trial found conflicts in Tournament CSS and the Tournament service integration tests.
+
+## Global product-loading boundaries and emitted-bundle enforcement
+
+- The Web entry keeps the shared shell and Home eager. Product route components and scoped CSS are
+  exposed through owner-specific frontend/UI package entries and loaded through the existing router
+  lazy-loading mechanism. The package-root barrels remain compatibility exports; the Web app may
+  not use them because they can make unrelated product code eager.
+- Product API clients for Communities, Teams and Athletes are created on first method use. The
+  authenticated account menu now requests managed-Team and Platform Admin access only when opened.
+  Identity/session, locale/banner, Notifications and Whistle remain part of the shared shell where
+  required. Existing route-owned effects and subscription cleanup remain the lifecycle boundary.
+- The architecture checker runs against the actual production Vite manifest, transitive static
+  imports, source maps and emitted startup CSS. It rejects product-module/CSS leakage and requires
+  product route entries to remain dynamically imported. CI invokes it after build output exists.
+- Matched H06 production builds used foundation `65ff9b34` and the reconciled candidate, with Node 24.24.0, npm 11.21.3, the same lockfile, generated Prisma client, and production build command. Initial JavaScript changed from 1,452,777 bytes / 393,336 gzip to 495,752 bytes / 150,375 gzip (down 957,025 raw / 242,961 gzip; 65.9% raw / 61.8% gzip). Initial CSS changed from 492,371 bytes / 79,244 gzip to 72,663 bytes / 12,802 gzip (down 419,708 raw / 66,442 gzip; 85.2% raw / 83.8% gzip). These are the entry asset and its production stylesheet from built output; gzip is measured per asset.
+- Browser request counts, first-entry transfer/timing, repeat-navigation reuse, and idle background
+  activity remain unverified because Chromium is unavailable. Build-size comparison does not
+  establish those runtime effects.
+- Scope note: H02 Ride discovery remains owned by MIZAN; Ride photo/EXIF policy and domain
+  implementation were not changed. Teams, Officiating and Tournament domain logic were not changed.
+  The Profile changes from the latest foundation, including driver-registration artwork and vehicle summary, were retained; the Profile route remains a scoped lazy boundary.
+- Verification limit: the available Chromium launcher resolves to a missing `/usr/lib/chromium/chromium`
+  binary, so interactive route-entry, repeated-navigation resource counts and runtime background
+  activity could not be measured in this environment. No battery or production-capacity claim is
+  made. Production source/build checks and route manifest boundaries are verified; live browser
+  acceptance remains outstanding.
+- Integration against foundation `65ff9b34` preserved the new Watch route and Profile additions behind scoped entries. The production build exposed missing scoped re-exports (`setInterfaceProduct`, Profile icon and identity-card APIs); these were corrected at their package owner boundaries. Root package imports in Play/Profile were replaced by scoped shell/media/profile entries. Architecture check and production build pass after those corrections. The local tsx runner could not create its IPC pipe (`EPERM`) in this environment; focused tests remain for exact-head CI.
+
+### Global Languages: active product catalogs and Play
+
+The shared language authority now prepares only common text and the active product catalog. Play copy uses the same seven language codes and existing banner selection, preserving the lightweight English runtime, Arabic text direction and fixed menu layout. Account readback no longer records another account's saved preference as this device's explicit choice, and queued saves from an ended session are dropped. Signup language, artwork publishing and neighboring products remain separate.
+
+Engineering observation: registering a feature catalog must not make that catalog mandatory on unrelated routes. Language-only changes must keep status comparisons, scheduling values, authorization and posted names out of the translation layer.
+
+- Acceptance defect: a delayed catalog for the screen just left held a language choice on the new screen. Switching route or language now releases that wait; already-issued imports may finish into their own resource bundle, but cannot apply stale UI or save stale preferences. A failed import leaves the language and form untouched, reports the failure in the picker, and allows a retry. The browser lab held French Home, moved to Play, injected a German Play HTTP 503 and recovered on retry, and switched Spanish to Arabic while Spanish was held. The component suite covers account replacement and queued writes.
+- AEGIS performance observation: the local exact foundation `ac16ce00` build measured 392,289 B initial JavaScript gzip (entry plus modulepreloads) versus 393,158 B for the acceptance build (+869 B); the 360,000 B absolute ceiling is already exceeded on foundation in this environment. No threshold or benchmark changed. Retain the synchronous bundled English Home fallback for cold Home, but keep it out of i18next ownership. The engine requires an explicit list of active namespaces.
+- Copy boundary: approved feature names and navigation labels remain unchanged by design. English in Watch, Teams/Requests/Whistle shared tools, uncataloged server messages, or the current scheduling note owned by #762 is not a protected name or proof of localization. Native date inputs use the host browser/OS formatting and retain their ISO-like local value; the interface language does not set the device timezone or move a kickoff. A disposable test merge with #762 kept its recurrence and booked-time handling; all five timezone tests passed in Europe/Paris.
+
+## Global Languages: Watch discovery and Arabic football voice
+
+- Watch discovery uses its own seven-language catalog for tabs, filters, time groups and empty states. Only the Watch route activates it. Places keeps the existing English defaults for the shared navigation until its own localization slice; tickets, Watch detail and creation are unchanged. Protected labels, routes, banner authority, device/venue time, and event data are unchanged.
+- The Arabic Home and selected high-traffic Play and account strings now favor widely intelligible football Arabic. Critical actions use clear language. Remaining older Play lines still need an editorial pass; there has been no regional native-language sign-off.
+- Focused proof: catalog parity and namespace isolation, existing Home/account/browser terminology tests, and Watch presentation checks (37/37). In a production build with a local fixture and 320px viewport, Italian Watch loaded no Home or Play catalog; late German did not overwrite Arabic or the typed search. Arabic persisted on reload without mirroring or horizontal overflow. Hosted and Telegram acceptance not covered.
+- Prevention: namespace expansion changes the English loader return type. Check the built consumer, not only unit tests that transpile source without typechecking. Keep shared consumer defaults explicit to prevent another product accidentally loading a foreign catalog.
+- Regression lesson (PR #783): Teams and Communities lost their base styles when the startup imports moved, and products with embedded Whistle rooms could open without the shared Whistle stylesheet. The affected lazy entries now load the existing CSS. The production architecture check verifies that each affected route can load its CSS without a prior visit to another product. The account menu rechecks managed Teams and platform access when opened, so failed requests can retry and same-account role changes are reflected.

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { TeamMatchCard } from "@hooma/ui";
+import { TeamMatchCard } from "@hooma/ui/team";
 import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
 import { formatKickoff, roundLabel, viewerTimeZone } from "./tournament-format";
 

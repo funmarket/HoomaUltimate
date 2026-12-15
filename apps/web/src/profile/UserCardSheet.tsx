@@ -1,4 +1,4 @@
-import { UserAvatar } from "@hooma/ui";
+import { UserAvatar } from "@hooma/ui/media";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -7,9 +7,10 @@ import {
   useDismissibleLayer,
   useHoomaFrontend,
   type CanonicalPublicProfile,
-} from "@hooma/frontend";
+} from "@hooma/frontend/profile";
 import { formatPassportLabel, PassportBadges } from "./PassportHeader";
 import { UserWhistlePanel } from "./UserWhistlePanel";
+import "./user-card.css";
 
 export function UserCardSheet({
   presentation,

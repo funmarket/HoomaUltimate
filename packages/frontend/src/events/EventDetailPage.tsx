@@ -1,3 +1,6 @@
+import { PlayCatalogPending } from "./PlayCatalogPending";
+import { playText } from "./play-copy";
+import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
@@ -100,6 +103,7 @@ const playYellow = "#f2c94c";
 const confirmedPistachio = "#d7ff8a";
 
 export function EventDetailPage({ eventId }: { readonly eventId: string }) {
+  const { t, language, ready } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { transport, protectedError } = useHoomaFrontend();
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
@@ -113,6 +117,10 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
   const [error, setError] = useState("");
 
   const participationRequest = useRef(0);
+  const activePlay = event?.id === eventId && event.type === "PLAY";
+  useEffect(() => {
+    if (activePlay) void setInterfaceProduct("play").catch(() => undefined);
+  }, [activePlay, eventId]);
 
   useEffect(() => {
     // A previous event's management authority must never carry over to this one.
@@ -172,10 +180,18 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
     setStatus("");
     try {
       const result = await eventApi.join(eventId);
-      setStatus(result.status === "WAITLISTED" ? "Added to the waitlist." : "You are going.");
+      setStatus(
+        result.status === "WAITLISTED"
+          ? activePlay
+            ? playText("addedWaitlist")
+            : "Added to the waitlist."
+          : activePlay
+            ? playText("youAreGoing")
+            : "You are going.",
+      );
       await Promise.all([reloadEvent(), reloadParticipation()]);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to join event"));
+      setError(protectedError(reason, activePlay ? playText("joinError") : "Unable to join event"));
     } finally {
       setActionPending(false);
     }
@@ -187,10 +203,12 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
     setStatus("");
     try {
       await eventApi.reconfirm(eventId);
-      setStatus("Thanks, you are still coming.");
+      setStatus(activePlay ? playText("thanksReconfirm") : "Thanks, you are still coming.");
       await reloadParticipation();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to reconfirm"));
+      setError(
+        protectedError(reason, activePlay ? playText("reconfirmError") : "Unable to reconfirm"),
+      );
     } finally {
       setActionPending(false);
     }
@@ -202,10 +220,12 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
     setStatus("");
     try {
       await eventApi.cancelRsvp(eventId);
-      setStatus("RSVP cancelled.");
+      setStatus(activePlay ? playText("rsvpCancelled") : "RSVP cancelled.");
       await Promise.all([reloadEvent(), reloadParticipation()]);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to leave event"));
+      setError(
+        protectedError(reason, activePlay ? playText("leaveGameError") : "Unable to leave event"),
+      );
     } finally {
       setActionPending(false);
     }
@@ -223,9 +243,10 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
     );
 
   const isWatch = event.type === "WATCH";
+  if (!isWatch && !ready) return <PlayCatalogPending />;
   const location = isWatch
     ? event.place?.name || "Place to be confirmed"
-    : event.place?.name || event.venueName || event.address || "Venue to be confirmed";
+    : event.place?.name || event.venueName || event.address || t("venuePending");
   const play = event.playDetails;
   const rsvpLabel =
     rsvp === "WAITLISTED"
@@ -372,8 +393,8 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
           <section className="play-event-card play-event-card--matchday">
             <span className="play-event-card__pitch-grid" aria-hidden="true" />
             <div className="play-event-card__kicker-row">
-              <div className="play-event-card__kicker">Pickup match</div>
-              <span className="play-event-card__ticket-mark">Matchday</span>
+              <div className="play-event-card__kicker">{t("pickupMatch")}</div>
+              <span className="play-event-card__ticket-mark">{t("matchday")}</span>
             </div>
             <div className="play-event-card__title-row">
               <span
@@ -395,10 +416,10 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 {event.description ? <p>{event.description}</p> : null}
               </div>
             </div>
-            <div className="play-event-card__meta" aria-label="Match essentials">
+            <div className="play-event-card__meta" aria-label={t("matchEssentials")}>
               <span>
                 <CalendarIcon color={playYellow} />
-                {new Date(event.startsAt).toLocaleString()}
+                {new Date(event.startsAt).toLocaleString(language)}
               </span>
               <span>
                 <PinIcon color={playYellow} />
@@ -407,7 +428,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
               <span>
                 <UsersIcon color={playYellow} />
                 {event._count.rsvps}
-                {event.capacity ? ` / ${event.capacity}` : ""} going
+                {event.capacity ? ` / ${event.capacity}` : ""} {t("going")}
               </span>
             </div>
 
@@ -431,19 +452,19 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                   <strong>{event.place.name}</strong>
                   <span>{[event.place.city, event.place.houma].filter(Boolean).join(" · ")}</span>
                 </div>
-                <a href={`/pitch/${event.place.id}`}>View Pitch</a>
+                <a href={`/pitch/${event.place.id}`}>{t("viewPitch")}</a>
               </div>
             ) : null}
 
             {event.status === "CANCELLED" ? (
               <p className="play-reconfirm" role="status">
-                This game was cancelled. Nobody can join it any more.
+                {t("cancelledGame")}
               </p>
             ) : null}
 
-            <div className="play-event-card__facts" aria-label="Match facts">
+            <div className="play-event-card__facts" aria-label={t("matchFacts")}>
               <div>
-                <span>Format</span>
+                <span>{t("format")}</span>
                 <strong>{pretty(play?.format)}</strong>
               </div>
               <div>
@@ -451,11 +472,11 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 <strong>{pretty(play?.pitchType)}</strong>
               </div>
               <div>
-                <span>Level</span>
+                <span>{t("level")}</span>
                 <strong>{pretty(play?.skillLevel)}</strong>
               </div>
               <div>
-                <span>Community</span>
+                <span>{t("community")}</span>
                 <strong>{event.community?.name || "—"}</strong>
               </div>
             </div>
@@ -473,27 +494,31 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 }
               >
                 {rsvp === "CONFIRMED" ? "✓ " : ""}
-                {rsvpLabel}
+                {rsvp === "WAITLISTED"
+                  ? t("waitlisted")
+                  : rsvp === "CONFIRMED"
+                    ? t("confirmed")
+                    : t("checkedIn")}
               </div>
             ) : null}
             {actions?.reconfirmation.canReconfirm ? (
               <div className="play-reconfirm">
-                <p>Still coming? Let the organiser know, or cancel your spot below.</p>
+                <p>{t("stillComing")}</p>
                 <button
                   className="play-event-primary-action"
                   type="button"
                   disabled={actionPending}
                   onClick={() => void reconfirm()}
                 >
-                  {actionPending ? "Updating…" : "Yes, I'm still coming"}
+                  {actionPending ? t("updating") : t("confirmComing")}
                 </button>
               </div>
             ) : actions?.reconfirmation.reconfirmedAt && rsvp === "CONFIRMED" ? (
-              <p className="play-reconfirm">You reconfirmed your spot.</p>
+              <p className="play-reconfirm">{t("spotReconfirmed")}</p>
             ) : null}
             {rsvp === "ATTENDED" ? (
               <div className="play-event-primary-action play-event-primary-action--static">
-                Checked in
+                {t("checkedIn")}
               </div>
             ) : actions?.canCancelRsvp ? (
               <button
@@ -514,10 +539,10 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 }
               >
                 {actionPending
-                  ? "Updating…"
+                  ? t("updating")
                   : rsvp === "WAITLISTED"
-                    ? "Leave waitlist"
-                    : "Cancel RSVP"}
+                    ? t("leaveWaitlist")
+                    : t("cancelRsvp")}
               </button>
             ) : actions?.canJoin ? (
               <button
@@ -526,7 +551,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 disabled={actionPending || participationLoading}
                 onClick={() => void join()}
               >
-                {actionPending ? "Joining…" : "Join in one tap"}
+                {actionPending ? t("joining") : t("joinOneTap")}
               </button>
             ) : null}
             {status ? <p className="success">{status}</p> : null}
@@ -543,27 +568,33 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
         {!isWatch ? (
           <section className="play-matchday-hub" aria-labelledby="play-matchday-title">
             <div>
-              <p className="eyebrow">Matchday hub</p>
-              <h2 id="play-matchday-title">Event actions</h2>
+              <p className="eyebrow">{t("matchdayHub")}</p>
+              <h2 id="play-matchday-title">{t("actions")}</h2>
             </div>
             <div className="play-matchday-actions">
               <a href={`/events/${eventId}/formation`}>
-                <strong>Formation builder</strong>
-                <span>{pretty(play?.format)} · build teams and positions</span>
+                <strong>{t("formationBuilder")}</strong>
+                <span>
+                  {pretty(play?.format)} · {t("buildPositions")}
+                </span>
               </a>
               <a href={`/events/${eventId}/chat`}>
-                <strong>Temporary event chat</strong>
-                <span>Available only to participants while the event chat window is open</span>
+                <strong>{t("eventChat")}</strong>
+                <span>{t("chatAccess")}</span>
               </a>
               {actions?.canCheckIn ? (
                 <a href={`/events/${eventId}/check-in`}>
-                  <strong>Check in</strong>
-                  <span>Confirmed participants can mark attendance on matchday</span>
+                  <strong>{t("checkIn")}</strong>
+                  <span>{t("checkInHelp")}</span>
                 </a>
               ) : actions?.checkInUnavailableReason === "TOO_EARLY" ? (
                 <div>
-                  <strong>Check in</strong>
-                  <span>Opens {new Date(actions.checkInOpensAt).toLocaleString()}</span>
+                  <strong>{t("checkIn")}</strong>
+                  <span>
+                    {t("checkInOpens", {
+                      date: new Date(actions.checkInOpensAt).toLocaleString(language),
+                    })}
+                  </span>
                 </div>
               ) : null}
             </div>
@@ -576,7 +607,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
             {canManage ? <EventAttendancePanel eventId={eventId} /> : null}
             {canManage && event.type === "PLAY" && new Date(event.startsAt) < new Date() ? (
               <a className="play-again-link" href={playAgainHref(event)}>
-                Play again next week
+                {t("playAgain")}
               </a>
             ) : null}
           </section>

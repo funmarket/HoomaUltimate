@@ -79,13 +79,13 @@ test("Play event detail keeps its existing domain presentation", () => {
   const page = source("packages/frontend/src/events/EventDetailPage.tsx");
 
   assert.match(page, /className="play-event-card__ball"/);
-  assert.match(page, /<span>Format<\/span>/);
+  assert.match(page, /<span>\{t\("format"\)\}<\/span>/);
   assert.match(page, /<span>Pitch<\/span>/);
-  assert.match(page, /<span>Level<\/span>/);
-  assert.match(page, /<span>Community<\/span>/);
-  assert.match(page, /Formation builder/);
-  assert.match(page, /Temporary event chat/);
-  assert.match(page, /Check in/);
+  assert.match(page, /<span>\{t\("level"\)\}<\/span>/);
+  assert.match(page, /<span>\{t\("community"\)\}<\/span>/);
+  assert.match(page, /t\("formationBuilder"\)/);
+  assert.match(page, /t\("eventChat"\)/);
+  assert.match(page, /t\("checkIn"\)/);
 });
 
 test("the Event venue opens on demand and never asks for GPS while routing is disabled", async () => {
