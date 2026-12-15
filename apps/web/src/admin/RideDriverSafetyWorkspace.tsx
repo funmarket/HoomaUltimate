@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createRideDriverCardAdminApi } from "@hooma/frontend/admin";
-import { useHoomaFrontend, useIdentityScope } from "@hooma/frontend/shell";
+import { HoomaApiError, useHoomaFrontend, useIdentityScope } from "@hooma/frontend/shell";
 import type {
   RideDriverDisplayReviewPage,
   RideDriverReportAdminPage,
@@ -20,10 +20,26 @@ type LoadState = "loading" | "ready" | "error";
 export function RideDriverSafetyWorkspace() {
   const accountId = useIdentityScope();
   if (accountId === null) return null;
-  return <RideDriverSafetyReview key={accountId} />;
+  return <RideDriverSafetySession key={accountId} />;
 }
 
-function RideDriverSafetyReview() {
+function RideDriverSafetySession() {
+  const [denied, setDenied] = useState(false);
+  const deny = useCallback(() => setDenied(true), []);
+  if (denied) {
+    return (
+      <div className="auth-card" role="alert">
+        <p>App Admin access is required to review Ride safety.</p>
+        <button className="admin-button" type="button" onClick={() => setDenied(false)}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+  return <RideDriverSafetyReview onAccessDenied={deny} />;
+}
+
+function RideDriverSafetyReview({ onAccessDenied }: { readonly onAccessDenied: () => void }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideDriverCardAdminApi(transport), [transport]);
   const [reports, setReports] = useState<RideDriverReportAdminPage | null>(null);
@@ -34,6 +50,17 @@ function RideDriverSafetyReview() {
   const [selectedEvidence, setSelectedEvidence] = useState("");
   const [loadingMoreReports, setLoadingMoreReports] = useState(false);
   const [loadingMoreDisplay, setLoadingMoreDisplay] = useState(false);
+
+  const showError = useCallback(
+    (reason: unknown, fallback: string) => {
+      if (reason instanceof HoomaApiError && (reason.status === 401 || reason.status === 403)) {
+        onAccessDenied();
+        return;
+      }
+      setError(protectedError(reason, fallback));
+    },
+    [onAccessDenied, protectedError],
+  );
 
   const load = useCallback(async () => {
     setState("loading");
@@ -47,10 +74,10 @@ function RideDriverSafetyReview() {
       setDisplayReview(nextDisplayReview);
       setState("ready");
     } catch (reason) {
-      setError(protectedError(reason, "Unable to load Ride safety review"));
+      showError(reason, "Unable to load Ride safety review");
       setState("error");
     }
-  }, [api, protectedError]);
+  }, [api, showError]);
 
   useEffect(() => {
     void load();
@@ -65,7 +92,7 @@ function RideDriverSafetyReview() {
         page ? { ...page, items: page.items.filter((item) => item.id !== id) } : page,
       );
     } catch (reason) {
-      setError(protectedError(reason, "Unable to record this review"));
+      showError(reason, "Unable to record this review");
     } finally {
       setReviewing("");
     }
@@ -80,7 +107,7 @@ function RideDriverSafetyReview() {
         current ? { ...page, items: [...current.items, ...page.items] } : page,
       );
     } catch (reason) {
-      setError(protectedError(reason, "Unable to load more reports"));
+      showError(reason, "Unable to load more reports");
     } finally {
       setLoadingMoreReports(false);
     }
@@ -95,7 +122,7 @@ function RideDriverSafetyReview() {
         current ? { ...page, items: [...current.items, ...page.items] } : page,
       );
     } catch (reason) {
-      setError(protectedError(reason, "Unable to load more display reviews"));
+      showError(reason, "Unable to load more display reviews");
     } finally {
       setLoadingMoreDisplay(false);
     }
@@ -115,7 +142,7 @@ function RideDriverSafetyReview() {
       await load();
       setSelectedEvidence(userId);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to save the approved display image"));
+      showError(reason, "Unable to save the approved display image");
     } finally {
       setReviewing("");
     }

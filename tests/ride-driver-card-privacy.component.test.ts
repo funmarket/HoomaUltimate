@@ -340,7 +340,7 @@ test("My Rides discards the previous card when a refreshed seat has a new commit
   }
 });
 
-test("App Admin report data and late pages are discarded on account change and sign-out", async () => {
+test("App Admin report data is discarded on account change, sign-out and denied access", async () => {
   const t = await setup();
   const React = await import("react");
   const { HoomaFrontendProvider, HoomaIdentityScope } = await import("@hooma/frontend/shell");
@@ -371,6 +371,7 @@ test("App Admin report data and late pages are discarded on account change and s
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/display-review")) return json({ items: [], nextCursor: null });
+    if (url.pathname.endsWith("/reports/b/review")) return json({}, 403);
     assert.ok(url.pathname.endsWith("/driver-card/reports"));
     if (url.searchParams.get("cursor") === "more") {
       latePageRequested = true;
@@ -396,6 +397,11 @@ test("App Admin report data and late pages are discarded on account change and s
       await latePage.promise;
     });
     assert.equal(view.queryByText("Late private description A"), null);
+    t.fireEvent.click(view.getByRole("button", { name: "Mark reviewed" }));
+    await view.findByText("App Admin access is required to review Ride safety.");
+    assert.equal(view.queryByText("Private description B"), null);
+    t.fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    await view.findByText("Private description B");
     view.rerender(element(null));
     assert.equal(view.queryByText("Private description B"), null);
   } finally {
