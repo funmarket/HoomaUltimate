@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createRideDriverCardAdminApi } from "@hooma/frontend/admin";
-import { useHoomaFrontend } from "@hooma/frontend/shell";
+import { useHoomaFrontend, useIdentityScope } from "@hooma/frontend/shell";
 import type {
   RideDriverDisplayReviewPage,
   RideDriverReportAdminPage,
@@ -18,6 +18,12 @@ const EVIDENCE_SLOTS: readonly RideDriverRegistrationSlot[] = [
 type LoadState = "loading" | "ready" | "error";
 
 export function RideDriverSafetyWorkspace() {
+  const accountId = useIdentityScope();
+  if (accountId === null) return null;
+  return <RideDriverSafetyReview key={accountId} />;
+}
+
+function RideDriverSafetyReview() {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideDriverCardAdminApi(transport), [transport]);
   const [reports, setReports] = useState<RideDriverReportAdminPage | null>(null);

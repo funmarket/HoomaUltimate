@@ -339,3 +339,66 @@ test("My Rides discards the previous card when a refreshed seat has a new commit
     t.close();
   }
 });
+
+test("App Admin report data and late pages are discarded on account change and sign-out", async () => {
+  const t = await setup();
+  const React = await import("react");
+  const { HoomaFrontendProvider, HoomaIdentityScope } = await import("@hooma/frontend/shell");
+  const { RideDriverSafetyWorkspace } =
+    await import("../apps/web/src/admin/RideDriverSafetyWorkspace");
+  const latePage = deferred<Response>();
+  const transport = { baseUrl: "http://api.test" };
+  const element = (accountId: string | null) =>
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport },
+      React.createElement(HoomaIdentityScope, {
+        accountId,
+        children: React.createElement(RideDriverSafetyWorkspace),
+      }),
+    );
+  const report = (id: string, description: string) => ({
+    id,
+    category: "OTHER",
+    description,
+    createdAt: "2026-12-01T10:00:00.000Z",
+    context: { type: "REQUEST_RESPONSE", id, rideLabel: "Fixture Ride" },
+    reporter: { displayName: "Fixture passenger", username: "fixture-passenger" },
+    driver: { displayName: "Fixture driver", username: "fixture-driver" },
+  });
+  let account = "admin-a";
+  let latePageRequested = false;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/display-review")) return json({ items: [], nextCursor: null });
+    assert.ok(url.pathname.endsWith("/driver-card/reports"));
+    if (url.searchParams.get("cursor") === "more") {
+      latePageRequested = true;
+      return latePage.promise;
+    }
+    if (account === "admin-a")
+      return json({ items: [report("a", "Private description A")], nextCursor: "more" });
+    return json({ items: [report("b", "Private description B")], nextCursor: null });
+  };
+  try {
+    const view = t.render(element(account));
+    await view.findByText("Private description A");
+    t.fireEvent.click(view.getByRole("button", { name: "Show more reports" }));
+    await t.waitFor(() => assert.equal(latePageRequested, true));
+    account = "admin-b";
+    view.rerender(element(account));
+    assert.equal(view.queryByText("Private description A"), null);
+    await view.findByText("Private description B");
+    await t.act(async () => {
+      latePage.resolve(
+        json({ items: [report("a-late", "Late private description A")], nextCursor: null }),
+      );
+      await latePage.promise;
+    });
+    assert.equal(view.queryByText("Late private description A"), null);
+    view.rerender(element(null));
+    assert.equal(view.queryByText("Private description B"), null);
+  } finally {
+    t.close();
+  }
+});
