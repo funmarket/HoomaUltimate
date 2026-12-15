@@ -14,6 +14,7 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
   const offerUpdates: unknown[] = [];
   const participationUpdates: unknown[] = [];
   const requestUpdates: unknown[] = [];
+  const outboxWrites: unknown[] = [];
   const tx = {
     rideOffer: {
       findMany: async (args: unknown) => {
@@ -40,15 +41,32 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
       return offer ? [{ id, status: offer.status, departureAt: offer.departureAt }] : [];
     },
     rideParticipation: {
-      updateMany: async (args: unknown) => {
+      updateManyAndReturn: async (args: unknown) => {
         participationUpdates.push(args);
-        return { count: 2 };
+        const index = participationUpdates.length;
+        const count = index === 3 ? 1 : 2;
+        return Array.from({ length: count }, (_, seat) => ({
+          id: `seat-${index}-${seat + 1}`,
+          attemptNumber: 1,
+          passengerUserId: `passenger-${index}-${seat + 1}`,
+          rideOfferId: index === 3 ? "accepted-seat-offer" : index === 1 ? "due-open" : "due-full",
+        }));
       },
     },
     rideRequest: {
-      updateMany: async (args: unknown) => {
+      updateManyAndReturn: async (args: unknown) => {
         requestUpdates.push(args);
-        return { count: requestUpdates.length === 1 ? 1 : 2 };
+        const count = requestUpdates.length === 1 ? 1 : 2;
+        return Array.from({ length: count }, (_, request) => ({
+          id: `request-${requestUpdates.length}-${request + 1}`,
+          requesterUserId: `requester-${requestUpdates.length}-${request + 1}`,
+        }));
+      },
+    },
+    outboxEvent: {
+      createMany: async (args: unknown) => {
+        outboxWrites.push(args);
+        return { count: 1 };
       },
     },
   };
@@ -69,6 +87,7 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
   assert.deepEqual(participationUpdates[0], {
     where: { rideOfferId: "due-open", status: { in: ["REQUESTED", "ACCEPTED"] } },
     data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
+    select: { id: true, attemptNumber: true, passengerUserId: true, rideOfferId: true },
   });
   // Pending requests on Offers kept open by an accepted seat are closed, accepted seats are not touched.
   assert.deepEqual(participationUpdates[2], {
@@ -81,14 +100,17 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
       },
     },
     data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
+    select: { id: true, attemptNumber: true, passengerUserId: true, rideOfferId: true },
   });
   // OPEN Requests expire on their own status, so a response accepted at that moment (which makes the
   // Request MATCHED) is never expired under the owner. A MATCHED Request expires too, except one whose
   // selected driver is still ACCEPTED: that selection stays live until the owner fulfils or cancels.
   assert.equal(requestUpdates.length, 2);
+  assert.equal(outboxWrites.length, 1);
   assert.deepEqual(requestUpdates[0], {
     where: { status: "OPEN", expiresAt: { lte: now } },
     data: { status: "EXPIRED", updatedAt: now },
+    select: { id: true, requesterUserId: true },
   });
   assert.deepEqual(requestUpdates[1], {
     where: {
@@ -97,5 +119,6 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
       driverResponses: { none: { status: "ACCEPTED" } },
     },
     data: { status: "EXPIRED", updatedAt: now },
+    select: { id: true, requesterUserId: true },
   });
 });
