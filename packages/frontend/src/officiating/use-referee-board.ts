@@ -93,7 +93,13 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   const watching =
     state?.enabled &&
     !state.fixture.completed &&
-    Boolean(state.reviewDeadlineAt || !state.timedOutAt);
+    !state.abandoned &&
+    Boolean(
+      state.phase !== "FULL_TIME" ||
+      state.knockoutDecisionDeadlineAt ||
+      state.reviewDeadlineAt ||
+      !state.timedOutAt,
+    );
   useEffect(() => {
     if (!watching) return;
     const controller = new AbortController();
