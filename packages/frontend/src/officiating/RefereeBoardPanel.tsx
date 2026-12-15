@@ -854,7 +854,7 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
         event.kind === "SUB"
           ? `${event.playerName ?? "Player"} off · ${event.incomingName ?? "Player"} on`
           : event.kind === "CARD"
-            ? `${event.secondCaution ? "Second caution · sent off" : event.cardKind ?? ""} · ${event.playerName ?? "Player"}`
+            ? `${event.secondCaution ? "Second caution · sent off" : (event.cardKind ?? "")} · ${event.playerName ?? "Player"}`
             : [
                 event.playerName ?? "Unnamed",
                 event.assistName ? `Assist: ${event.assistName}` : "",

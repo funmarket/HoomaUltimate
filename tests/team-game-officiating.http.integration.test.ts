@@ -357,6 +357,28 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.ok(result.facts.some((fact) => fact.userId === scorer && fact.goals === 1));
   assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: played.id } }), 1);
 
+  const resumableGame = await fixture();
+  const resumable = await start(resumableGame.id, false);
+  let resumableState = officiatingStateSchema.parse(await call(referee, resumable.path));
+  resumableState = await resumable.command(referee, "period", {
+    command: "PAUSE",
+    expectedRevision: resumableState.revision,
+  });
+  const pausedDeadline = new Date(resumableState.pausedAt!).getTime() + 180 * 60 * 1000;
+  resumableState = await resumable.command(referee, "period", {
+    command: "RESUME",
+    expectedRevision: resumableState.revision,
+  });
+  const resumedBoard = await db.officiatingMatch.findUniqueOrThrow({
+    where: { teamGameId: resumableGame.id },
+  });
+  assert.equal(resumedBoard.operationalDeadlineAt!.getTime(), pausedDeadline);
+  assert.equal(resumableState.pausedAt, null);
+  assert.equal(
+    (await db.teamGame.findUniqueOrThrow({ where: { id: resumableGame.id } })).status,
+    "CONFIRMED",
+  );
+
   for (const pause of [false, true]) {
     const expiringGame = await fixture();
     const expiring = await start(expiringGame.id, false);
@@ -385,6 +407,16 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     assert.equal(expired.clockRunning, false);
     assert.equal(expired.report, null);
     assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: expiringGame.id } }), 0);
+    assert.equal(
+      (await db.teamGame.findUniqueOrThrow({ where: { id: expiringGame.id } })).status,
+      "ABANDONED",
+    );
+    await expiring.command(
+      referee,
+      "period",
+      { command: "RESUME", expectedRevision: expired.revision },
+      409,
+    );
   }
 
   const stopped = await fixture();
