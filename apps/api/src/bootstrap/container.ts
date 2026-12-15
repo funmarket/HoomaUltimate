@@ -134,7 +134,7 @@ import { GamerMatchService } from "../modules/gamers/application/gamer-match.ser
 import { GamerService } from "../modules/gamers/application/gamer.service.js";
 import { TournamentService } from "../modules/tournaments/application/tournament.service.js";
 import { RefereeBoardService } from "../modules/officiating/application/referee-board.service.js";
-import { PrismaRefereeBoardStore } from "../modules/officiating/infrastructure/prisma-referee-board.store.js";
+import { createTournamentBoardStore } from "./tournament-board-store.js";
 import {
   tournamentOfficialResultWriter,
   tournamentRefereeFixturePort,
@@ -596,28 +596,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const tournamentRepository = new PrismaTournamentRepository(database, fixtureOfficiationGuard());
-  const tournamentBoardStore = new PrismaRefereeBoardStore(
-    database,
-    undefined,
-    async (tx, input) => {
-      if (input.context.type !== "TOURNAMENT") throw new Error("Invalid Tournament result target");
-      await tournamentRepository.recordOfficialResultInTransaction(tx, {
-        tournamentId: input.context.tournamentId,
-        matchId: input.context.matchId,
-        result: {
-          homeScore: input.homeScore,
-          awayScore: input.awayScore,
-          ...(input.shootout && {
-            homePenalties: input.shootout.home,
-            awayPenalties: input.shootout.away,
-          }),
-        },
-        reportRef: input.reportRef,
-        recordedByUserId: input.recordedByUserId,
-        facts: input.facts,
-      });
-    },
-  );
+  const tournamentBoardStore = createTournamentBoardStore(database, tournamentRepository);
   const tournamentService = new TournamentService(
     tournamentRepository,
     tournamentTeamsPort(teamService, database),

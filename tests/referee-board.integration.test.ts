@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
+import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiration.js";
 import { RefereeBoardService } from "../apps/api/src/modules/officiating/application/referee-board.service.js";
 import { PrismaRefereeBoardStore } from "../apps/api/src/modules/officiating/infrastructure/prisma-referee-board.store.js";
 import {
@@ -27,7 +28,7 @@ function clockAt(start: Date) {
   };
 }
 
-async function setup() {
+async function setup(competition: "KNOCKOUT" | "LEAGUE" = "KNOCKOUT") {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const organizer = await db.user.create({ data: {} });
   const official = await db.user.create({ data: {} });
@@ -81,6 +82,7 @@ async function setup() {
   );
   const tournament = await tournaments.create(organizer.id, {
     name: `Referee cup ${suffix}`,
+    competition,
     format: "FIVE_V_FIVE",
     maxTeams: 2,
     timezone: "Africa/Tunis",
@@ -905,7 +907,7 @@ test("Flag off after tracked activation: kickoff is refused, the Board stays REA
 
 async function reachFullTime(
   f: Awaited<ReturnType<typeof setup>>,
-  options: { level?: boolean; foul?: boolean } = {},
+  options: { level?: boolean; foul?: boolean; keepRunning?: boolean } = {},
 ) {
   const t = f.tournament.id;
   const m = f.match.id;
@@ -968,6 +970,7 @@ async function reachFullTime(
     command: "START_SECOND_HALF",
     expectedRevision: state.revision,
   });
+  if (options.keepRunning) return state;
   state = await service.period(f.official.id, t, m, {
     command: "FULL_TIME",
     expectedRevision: state.revision,
@@ -1339,4 +1342,38 @@ test("A Referee Board belongs to exactly one context, enforced by the database",
       }),
     /OfficiatingMatch_context_check|OfficiatingMatch_tournamentMatchId_fkey|OfficiatingMatch_teamGameId_fkey/,
   );
+});
+
+test("automatic Tournament final whistle follows League and knockout result rules", async () => {
+  for (const [competition, level] of [
+    ["LEAGUE", true],
+    ["KNOCKOUT", false],
+    ["KNOCKOUT", true],
+  ] as const) {
+    const f = await setup(competition);
+    try {
+      await reachFullTime(f, { level, foul: true, keepRunning: true });
+      const board = await db.officiatingMatch.findUniqueOrThrow({
+        where: { tournamentMatchId: f.match.id },
+      });
+      const deadline = board.operationalDeadlineAt!;
+      assert.equal(await expireRefereeBoards(db, deadline), 1);
+      const closed = await f.board().state(f.official.id, f.tournament.id, f.match.id);
+      assert.equal(closed.phase, "FULL_TIME");
+      assert.equal(closed.clockRunning, false);
+      assert.equal(closed.timedOutAt, deadline.toISOString());
+      assert.equal(closed.score.home, 1);
+      assert.equal(closed.score.away, level ? 1 : 0);
+      const unresolved = competition === "KNOCKOUT" && level;
+      assert.equal(closed.report?.status, unresolved ? "SUBMITTED" : "CONFIRMED");
+      const match = await db.tournamentMatch.findUniqueOrThrow({ where: { id: f.match.id } });
+      assert.equal(Boolean(match.completedAt), !unresolved);
+      assert.equal(match.winnerEntryId, level ? null : f.match.homeEntryId);
+      assert.equal(match.homePenalties, null);
+      assert.equal(match.awayPenalties, null);
+      assert.equal(await expireRefereeBoards(db, deadline), 0);
+    } finally {
+      await f.cleanup();
+    }
+  }
 });

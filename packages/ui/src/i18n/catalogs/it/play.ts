@@ -189,7 +189,12 @@ const play = {
   checkIn: "Registra la presenza",
   checkInHelp: "I partecipanti confermati possono registrare la presenza il giorno della partita",
   checkInOpens: "Apre il {{date}}",
-  playAgain: "Rigioca la prossima settimana",
+  playAgain: "Rigioca",
+  playAgainChooseTime: "Scegli data e ora della tua prossima partita.",
+  deviceTimeUnavailable: "Impossibile leggere l’ora locale del dispositivo. Riapri HOOMA.",
+  invalidLocalTime:
+    "Scegli un altro orario di inizio o fine. L’ora locale non è valida o si ripete.",
+  bookedTimePrefilled: "L’orario del campo prenotato è già inserito.",
   venuePending: "Luogo da confermare",
   addedWaitlist: "Sei in lista d’attesa.",
   youAreGoing: "La tua partecipazione è confermata.",

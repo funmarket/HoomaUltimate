@@ -20,8 +20,8 @@ import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
-import { deviceTimezone } from "../time/device-timezone";
-import { playEventPrefillFromSearch } from "./play-event-prefill";
+import { detectDeviceTimezone, deviceTimezone } from "../time/device-timezone";
+import { playEventPrefillFromSearch, resolvePlayScheduleTime } from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
@@ -37,7 +37,10 @@ export function CreateEventPage() {
   const initialWatchKind: WatchEventKind =
     searchParams.get("kind") === "CULTURAL" ? "CULTURAL" : "MATCH";
   const initialPlaceId = searchParams.get("placeId") ?? "";
-  const playPrefill = playEventPrefillFromSearch(searchParams, watchMode);
+  const playPrefill = useMemo(
+    () => playEventPrefillFromSearch(searchParams, watchMode),
+    [searchParams, watchMode],
+  );
   const [me, setMe] = useState<MeResponse | null>(null);
   const [places, setPlaces] = useState<PublicPlaceSummary[]>([]);
   const [pitches, setPitches] = useState<PublicPitch[]>([]);
@@ -217,9 +220,33 @@ export function CreateEventPage() {
     event.preventDefault();
     if (pending) return;
     const data = new FormData(event.currentTarget);
-    const startsAt = new Date(String(data.get("startsAt")));
-    const endsValue = String(data.get("endsAt") || "");
-    const endsAt = endsValue ? new Date(endsValue) : null;
+    const device = detectDeviceTimezone();
+    if (device.kind === "unavailable") {
+      setError(playText("deviceTimeUnavailable"));
+      return;
+    }
+    const startsValue = String(data.get("startsAt") ?? "");
+    const startsAt = resolvePlayScheduleTime(
+      startsValue,
+      device.timezone,
+      playPrefill.startsAt,
+      searchParams.get("startsAt"),
+    );
+    const endsValue = String(data.get("endsAt") ?? "");
+    const endsAt = endsValue
+      ? resolvePlayScheduleTime(
+          endsValue,
+          device.timezone,
+          playPrefill.endsAt,
+          searchParams.get("endsAt"),
+        )
+      : null;
+    if (startsAt.kind !== "OK" || (endsAt && endsAt.kind !== "OK")) {
+      setError(playText("invalidLocalTime"));
+      return;
+    }
+    const repeatWeeks = playPrefill.pitchBookingId ? 0 : Number(data.get("repeatWeeks") || 0);
+    const timezone = playPrefill.pitchBookingId ? playPrefill.timeZone : device.timezone;
     const placeId = String(data.get("placeId") || "").trim() || null;
     const venueName = placeId ? null : String(data.get("venueName") || "").trim() || null;
     const address = placeId ? null : String(data.get("address") || "").trim() || null;
@@ -230,9 +257,9 @@ export function CreateEventPage() {
       const created = await eventApi.create({
         title: String(data.get("title")),
         description: String(data.get("description")) || null,
-        startsAt: startsAt.toISOString(),
-        endsAt: endsAt?.toISOString() ?? null,
-        timezone: playPrefill.timeZone,
+        startsAt: startsAt.iso,
+        endsAt: endsAt?.iso ?? null,
+        timezone,
         capacity: data.get("capacity") ? Number(data.get("capacity")) : null,
         waitlistEnabled: true,
         entryFeeMinor: 0,
@@ -240,7 +267,7 @@ export function CreateEventPage() {
         communityId: String(data.get("communityId") || "") || null,
         placeId,
         pitchBookingId: playPrefill.pitchBookingId || null,
-        repeatWeeks: playPrefill.pitchBookingId ? 0 : Number(data.get("repeatWeeks") || 0),
+        repeatWeeks,
         type: "PLAY",
         venueName,
         address,
@@ -311,6 +338,19 @@ export function CreateEventPage() {
 
   if (!ready) return <PlayCatalogPending />;
 
+  const scheduleFields = (
+    <div className="form-grid">
+      <label>
+        {t("starts")}
+        <input name="startsAt" type="datetime-local" required defaultValue={playPrefill.startsAt} />
+      </label>
+      <label>
+        {t("ends")}
+        <input name="endsAt" type="datetime-local" defaultValue={playPrefill.endsAt} />
+      </label>
+    </div>
+  );
+
   return (
     <div className="hooma-lane--content">
       <section>
@@ -320,6 +360,12 @@ export function CreateEventPage() {
           <p className="status">{t("communityRole")}</p>
         ) : (
           <form className="event-form panel" onSubmit={submitPlay}>
+            {playPrefill.isPlayAgain ? (
+              <>
+                <p className="muted">{t("playAgainChooseTime")}</p>
+                {scheduleFields}
+              </>
+            ) : null}
             <label>
               {t("hoomaCommunity")}
               <select
@@ -343,26 +389,9 @@ export function CreateEventPage() {
               {t("description")}
               <textarea name="description" rows={4} defaultValue={playPrefill.description} />
             </label>
-            <div className="form-grid">
-              <label>
-                {t("starts")}
-                <input
-                  name="startsAt"
-                  type="datetime-local"
-                  required
-                  defaultValue={playPrefill.startsAt}
-                />
-              </label>
-              <label>
-                {t("ends")}
-                <input name="endsAt" type="datetime-local" defaultValue={playPrefill.endsAt} />
-              </label>
-            </div>
-            {playPrefill.startsAt ? (
-              <p className="muted">
-                The booked field time is prefilled. Edit times in your device timezone; the Play
-                context keeps the venue timezone ({playPrefill.timeZone}).
-              </p>
+            {!playPrefill.isPlayAgain ? scheduleFields : null}
+            {playPrefill.pitchBookingId && playPrefill.startsAt ? (
+              <p className="muted">{t("bookedTimePrefilled")}</p>
             ) : null}
             <div className="form-grid">
               <label>

@@ -364,7 +364,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     command: "PAUSE",
     expectedRevision: resumableState.revision,
   });
-  const pausedDeadline = new Date(resumableState.pausedAt!).getTime() + 180 * 60 * 1000;
+  const pausedBoard = await db.officiatingMatch.findUniqueOrThrow({
+    where: { teamGameId: resumableGame.id },
+  });
+  assert.ok(pausedBoard.remainingOperationalMs! > 0);
   resumableState = await resumable.command(referee, "period", {
     command: "RESUME",
     expectedRevision: resumableState.revision,
@@ -372,7 +375,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   const resumedBoard = await db.officiatingMatch.findUniqueOrThrow({
     where: { teamGameId: resumableGame.id },
   });
-  assert.equal(resumedBoard.operationalDeadlineAt!.getTime(), pausedDeadline);
+  assert.equal(
+    resumedBoard.operationalDeadlineAt!.getTime() - resumedBoard.periodStartedAt!.getTime(),
+    pausedBoard.remainingOperationalMs,
+  );
   assert.equal(resumableState.pausedAt, null);
   assert.equal(
     (await db.teamGame.findUniqueOrThrow({ where: { id: resumableGame.id } })).status,
@@ -383,6 +389,16 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     const expiringGame = await fixture();
     const expiring = await start(expiringGame.id, false);
     let state = officiatingStateSchema.parse(await call(referee, expiring.path));
+    const expiringScorer = state.lineup.home.players[0]!.userId;
+    const expiringAssister = state.lineup.home.players[1]!.userId;
+    state = await expiring.command(referee, "events", {
+      kind: "GOAL",
+      side: "HOME",
+      playerUserId: expiringScorer,
+      assistUserId: expiringAssister,
+      commandKey: randomUUID(),
+      expectedRevision: state.revision,
+    });
     if (pause) {
       state = await expiring.command(referee, "period", {
         command: "PAUSE",
@@ -401,20 +417,42 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       (await db.officiatingMatch.findUniqueOrThrow({ where: { id: boardRow.id } })).timedOutAt,
       null,
     );
-    await expireRefereeBoards(db, deadline);
+    await Promise.all([expireRefereeBoards(db, deadline), expireRefereeBoards(db, deadline)]);
     const expired = officiatingStateSchema.parse(await call(referee, expiring.path));
     assert.equal(expired.timedOutAt, deadline.toISOString());
     assert.equal(expired.clockRunning, false);
-    assert.equal(expired.report, null);
-    assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: expiringGame.id } }), 0);
+    assert.equal(expired.phase, "FULL_TIME");
+    assert.equal(expired.viewer.canControl, false);
+    assert.equal(expired.report?.status, "CONFIRMED");
+    assert.equal(expired.score.home, 1);
+    if (pause) assert.equal(expired.clockSeconds, state.clockSeconds);
+    const official = await db.teamGameOfficialResult.findMany({
+      where: { gameId: expiringGame.id },
+      include: { facts: true },
+    });
+    assert.equal(official.length, 1);
+    assert.equal(official[0]!.homeScore, 1);
+    assert.equal(official[0]!.awayScore, 0);
+    assert.ok(
+      official[0]!.facts.some((fact) => fact.userId === expiringScorer && fact.goals === 1),
+    );
+    assert.ok(
+      official[0]!.facts.some((fact) => fact.userId === expiringAssister && fact.assists === 1),
+    );
+    const expiryReport = await db.officiatingReport.findUniqueOrThrow({
+      where: { id: official[0]!.reportRef },
+    });
+    assert.equal(expiryReport.officiatingMatchId, boardRow.id);
+    assert.equal(expiryReport.confirmedAt?.toISOString(), deadline.toISOString());
+    assert.equal(await expireRefereeBoards(db, deadline), 0);
     assert.equal(
       (await db.teamGame.findUniqueOrThrow({ where: { id: expiringGame.id } })).status,
-      "ABANDONED",
+      "COMPLETED",
     );
     await expiring.command(
       referee,
       "period",
-      { command: "RESUME", expectedRevision: expired.revision },
+      { command: "FULL_TIME", expectedRevision: expired.revision },
       409,
     );
   }

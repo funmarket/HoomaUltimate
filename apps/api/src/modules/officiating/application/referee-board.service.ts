@@ -379,15 +379,60 @@ export class RefereeBoardService {
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
 
+  /** The Worker asks the same owner-first transaction to close an overdue board. */
+  async expire(
+    context: Parameters<OfficialResultWriter["apply"]>[0]["context"],
+    cutoff: Date,
+    competition?: RefereeFixture["competition"],
+  ): Promise<boolean> {
+    const teamGameId = context.type === "TEAM_GAME" ? context.gameId : undefined;
+    const ownerId = context.type === "TEAM_GAME" ? context.gameId : context.tournamentId;
+    const matchId = context.type === "TEAM_GAME" ? context.gameId : context.matchId;
+    return this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(ownerId, matchId);
+      const deadline = board.operationalDeadlineAt;
+      if (!deadline || deadline > cutoff || board.timedOutAt || board.phase === "FULL_TIME") {
+        return false;
+      }
+      const official = await tx.openAssignment(board.id);
+      if (official?.status !== "ACTIVE" || !tx.finalizeResult || !board.kickedOffAt) return false;
+      const stopped = board.stoppageStartedAt ? endStoppage(board, deadline) : board;
+      const sealed = await tx.saveBoard(board.id, {
+        ...toPatch(stopped),
+        phase: "FULL_TIME",
+        elapsedBeforePeriodSeconds: clockSecondsAt(board, deadline),
+        periodStartedAt: null,
+        pausedAt: null,
+        remainingOperationalMs: null,
+        operationalDeadlineAt: null,
+        timedOutAt: deadline,
+        revision: board.revision + 1,
+      });
+      await this.finalizeAtFullTime(
+        tx,
+        sealed,
+        { ...(teamGameId && { teamGameId }), ...(competition && { competition }) },
+        ownerId,
+        matchId,
+        official.officialUserId,
+        deadline,
+        undefined,
+        true,
+      );
+      return true;
+    });
+  }
+
   private async finalizeAtFullTime(
     tx: FixtureTx,
     board: BoardRow,
-    fixture: RefereeFixture,
+    fixture: Pick<RefereeFixture, "teamGameId" | "competition">,
     tournamentId: string,
     matchId: string,
     actorUserId: string,
     now: Date,
     shootout?: { home: number; away: number },
+    expired = false,
   ): Promise<void> {
     const events = await tx.listEvents(board.id);
     const lineup = await tx.frozenLineup(matchId);
@@ -415,6 +460,19 @@ export class RefereeBoardService {
     const report = existing
       ? await tx.updateReport(existing.id, { ...facts, returnReason: null })
       : await tx.insertReport(board.id, facts);
+    if (expired && fixture.competition === "KNOCKOUT" && score.home === score.away) {
+      // A tied knockout needs a recorded shootout. Preserve the report and seal the
+      // board without giving either team a fictional result or bracket advance.
+      await tx.insertReportAction(report.id, {
+        action: "SUBMITTED",
+        actorUserId,
+        reason: null,
+        boardRevision: facts.boardRevision,
+        factsDigest: facts.factsDigest,
+        createdAt: now,
+      });
+      return;
+    }
     await tx.finalizeResult!({
       context: fixture.teamGameId
         ? { type: "TEAM_GAME", gameId: fixture.teamGameId }

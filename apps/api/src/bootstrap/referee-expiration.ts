@@ -1,0 +1,71 @@
+import type { PrismaClient } from "@hooma/database";
+import { RefereeBoardService } from "../modules/officiating/application/referee-board.service.js";
+import { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
+import { fixtureOfficiationGuard } from "./referee-board-ports.js";
+import { teamGameRefereeBoard } from "./team-game-referee-board.js";
+import { createTournamentBoardStore } from "./tournament-board-store.js";
+
+/** Scheduled entry point. All writes use the same stores and result writers as the referee. */
+export async function expireRefereeBoards(
+  database: PrismaClient,
+  cutoff = new Date(),
+): Promise<number> {
+  const teams = teamGameRefereeBoard(database, false).service;
+  const tournaments = new RefereeBoardService(
+    createTournamentBoardStore(
+      database,
+      new PrismaTournamentRepository(database, fixtureOfficiationGuard()),
+    ),
+    { load: async () => null },
+  );
+  let closed = 0;
+  let cursor: string | undefined;
+  const errors: unknown[] = [];
+  for (;;) {
+    const candidates = await database.officiatingMatch.findMany({
+      where: {
+        operationalDeadlineAt: { lte: cutoff },
+        timedOutAt: null,
+        phase: { not: "FULL_TIME" },
+        OR: [
+          { teamGame: { status: "CONFIRMED" } },
+          { match: { completedAt: null, tournament: { status: "IN_PROGRESS" } } },
+        ],
+        ...(cursor && { id: { gt: cursor } }),
+      },
+      select: {
+        id: true,
+        teamGameId: true,
+        match: {
+          select: { id: true, tournamentId: true, tournament: { select: { competition: true } } },
+        },
+      },
+      orderBy: { id: "asc" },
+      take: 100,
+    });
+    for (const board of candidates) {
+      try {
+        const expired = board.teamGameId
+          ? await teams.expire({ type: "TEAM_GAME", gameId: board.teamGameId }, cutoff)
+          : board.match &&
+            (await tournaments.expire(
+              {
+                type: "TOURNAMENT",
+                tournamentId: board.match.tournamentId,
+                matchId: board.match.id,
+              },
+              cutoff,
+              board.match.tournament.competition,
+            ));
+        if (expired) closed++;
+      } catch (error) {
+        // A single refused result must not prevent other games from closing.
+        errors.push(error);
+      }
+    }
+    if (candidates.length < 100) break;
+    cursor = candidates.at(-1)!.id;
+  }
+  if (errors.length) throw new AggregateError(errors, "Some Referee Cards could not be finalized");
+  return closed;
+}

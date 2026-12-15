@@ -265,7 +265,11 @@ test("RideService maps Ride policy failures to stable RideError codes", async ()
   );
 
   await assertRideError(
-    () => fixture.service.requestParticipation("driver-1", "offer-1", { seatCount: 1 }),
+    () =>
+      fixture.service.requestParticipation("driver-1", "offer-1", {
+        seatCount: 1,
+        termsVersion: 1,
+      }),
     409,
     "RIDE_DRIVER_CANNOT_PARTICIPATE",
   );

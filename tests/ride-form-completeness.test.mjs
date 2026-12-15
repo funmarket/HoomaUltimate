@@ -152,10 +152,8 @@ test("Ride context journey is explicit; create forms show no Matchday/Anywhere s
 test("Ride offer list reads explicit context query while generic offers stay unfiltered", () => {
   assert.match(contextSelector, /rideContextFromQuery/);
   assert.match(offersPage, /const rideContext = rideContextFromQuery\(\)/);
-  assert.match(
-    offersPage,
-    /listOffers\(\{ limit: 30, \.\.\.\(rideContext \? \{ context: rideContext \} : \{\}\) \}\)/,
-  );
+  assert.match(offersPage, /listOffers\(\s*\{\s*limit: 30,/);
+  assert.match(offersPage, /\.\.\.\(rideContext \? \{ context: rideContext \} : \{\}\)/);
   assert.match(offersPage, /actionHref=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
 });
 

@@ -329,6 +329,15 @@ export function createRideMemberRouter(service: RideService): Router {
   );
 
   router.get(
+    "/offers/:offerId/stops",
+    asyncHandler(async (request, response) => {
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.getOfferStops(getAuth(request).userId, String(request.params.offerId)));
+    }),
+  );
+
+  router.get(
     "/offers/:offerId/participations/me",
     asyncHandler(async (request, response) => {
       response.json(

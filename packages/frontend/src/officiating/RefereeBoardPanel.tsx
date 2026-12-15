@@ -356,7 +356,9 @@ export function RefereeBoardPanel({
           <>
             {timedOut ? (
               <p className="referee-board-panel__status" role="status">
-                The Referee Card expired. The recorded match history is preserved.
+                {state.fixture.completed
+                  ? "The Referee Card closed automatically. The official result is recorded."
+                  : "The Referee Card closed automatically. The competition result is unresolved."}
               </p>
             ) : null}
             {phase === "READY" && canControl ? (
