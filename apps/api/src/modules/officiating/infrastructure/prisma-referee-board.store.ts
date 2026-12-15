@@ -308,7 +308,7 @@ function toReport(record: {
     factsDigest: record.factsDigest,
     advancementWinnerSide: record.advancementWinnerSide ?? null,
     advancementMethod: record.advancementMethod ?? null,
-    advancementEvidence: record.advancementEvidence as Record<string, number> | null,
+    advancementEvidence: record.advancementEvidence as Record<string, number | string> | null,
   };
 }
 

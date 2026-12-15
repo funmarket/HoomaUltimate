@@ -81,7 +81,8 @@ export interface OfficialResultRecord {
   readonly facts: ReadonlyArray<ConfirmedFactRecord>;
   readonly advancement?: {
     readonly winnerSide: "HOME" | "AWAY";
-    readonly method: "ADVANCEMENT_BETTER_STATS" | "ADVANCEMENT_COIN_TOSS";
+    readonly method:
+      "ADVANCEMENT_BETTER_STATS" | "ADVANCEMENT_COIN_TOSS" | "ADVANCEMENT_REFEREE_DECISION";
   };
 }
 

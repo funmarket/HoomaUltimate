@@ -91,6 +91,7 @@ enum OfficiatingReportStatus {
 enum OfficiatingAdvancementMethod {
   ADVANCEMENT_BETTER_STATS
   ADVANCEMENT_COIN_TOSS
+  ADVANCEMENT_REFEREE_DECISION
 }
 
 enum OfficiatingReportActionKind {

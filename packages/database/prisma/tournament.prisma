@@ -111,6 +111,7 @@ enum TournamentResultSource {
 enum TournamentAdvancementMethod {
   ADVANCEMENT_BETTER_STATS
   ADVANCEMENT_COIN_TOSS
+  ADVANCEMENT_REFEREE_DECISION
 }
 
 model TournamentMatchResultRevision {

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from "react";
+import { refereeWinnerReasonSchema } from "@hooma/contracts/officiating";
 import type {
+  RefereeWinnerReason,
   OfficiatingEvent,
   OfficiatingPhase,
   OfficiatingState,
@@ -27,6 +29,13 @@ const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
   FULL_TIME: "Full time",
 };
 
+const WINNER_REASONS: Record<RefereeWinnerReason, string> = {
+  FORFEIT_WALKOVER: "Forfeit or walkover",
+  INSUFFICIENT_PLAYERS: "Insufficient players",
+  DISCIPLINARY_ABANDONMENT: "Disciplinary abandonment",
+  OFFICIAL_COIN_TOSS: "Referee coin toss",
+};
+
 type CardKind = "WARNING" | "YELLOW" | "RED";
 
 /** The Board for one Tournament fixture. Every control sends a real command; a control shows only when it is allowed. */
@@ -51,6 +60,10 @@ export function RefereeBoardPanel({
   const [addedMinutes, setAddedMinutes] = useState("1");
   const [homePenalties, setHomePenalties] = useState("");
   const [awayPenalties, setAwayPenalties] = useState("");
+  const [winnerSide, setWinnerSide] = useState<"HOME" | "AWAY" | "">("");
+  const [winnerReason, setWinnerReason] = useState<RefereeWinnerReason | "">("");
+  const [winnerNote, setWinnerNote] = useState("");
+  const [winnerOpen, setWinnerOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
   // The command key of the last command this viewer sent; the receipt is read back from the server timeline by key.
   const [receiptKey, setReceiptKey] = useState<string | null>(null);
@@ -70,6 +83,10 @@ export function RefereeBoardPanel({
     setCardKind("YELLOW");
     setAddedOpen(false);
     setPeriodOpen(false);
+    setWinnerOpen(false);
+    setWinnerSide("");
+    setWinnerReason("");
+    setWinnerNote("");
     setHomePenalties("");
     setAwayPenalties("");
     setReceiptKey(null);
@@ -414,15 +431,98 @@ export function RefereeBoardPanel({
                 </p>
                 {state.report?.advancement ? (
                   <p className="referee-board-panel__status" role="status">
-                    Provisional advancement:{" "}
+                    {state.fixture.completed ? "Official advancement" : "Provisional advancement"}:{" "}
                     {state.report.advancement.winnerSide === "HOME"
                       ? (state.fixture.home.name ?? "Home")
                       : (state.fixture.away.name ?? "Away")}{" "}
                     ·{" "}
                     {state.report.advancement.method === "ADVANCEMENT_BETTER_STATS"
                       ? "Better match statistics"
-                      : "Coin toss"}
+                      : state.report.advancement.method === "ADVANCEMENT_REFEREE_DECISION"
+                        ? "Referee decision"
+                        : "Coin toss"}
                   </p>
+                ) : null}
+                {state.viewer.canAnnounceWinner ? (
+                  winnerOpen ? (
+                    <div className="referee-board-panel__sheet">
+                      <label className="referee-board-panel__field">
+                        Advancing team
+                        <select
+                          value={winnerSide}
+                          onChange={(event) => {
+                            const side = event.target.value;
+                            setWinnerSide(side === "HOME" || side === "AWAY" ? side : "");
+                          }}
+                        >
+                          <option value="" disabled>
+                            Choose team
+                          </option>
+                          <option value="HOME">{state.fixture.home.name ?? "Home"}</option>
+                          <option value="AWAY">{state.fixture.away.name ?? "Away"}</option>
+                        </select>
+                      </label>
+                      <label className="referee-board-panel__field">
+                        Reason
+                        <select
+                          value={winnerReason}
+                          onChange={(event) => {
+                            const reason = refereeWinnerReasonSchema.safeParse(event.target.value);
+                            setWinnerReason(reason.success ? reason.data : "");
+                          }}
+                        >
+                          <option value="" disabled>
+                            Choose reason
+                          </option>
+                          {refereeWinnerReasonSchema.options.map((reason) => (
+                            <option key={reason} value={reason}>
+                              {WINNER_REASONS[reason]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="referee-board-panel__field">
+                        Note (optional)
+                        <input
+                          value={winnerNote}
+                          maxLength={500}
+                          onChange={(event) => setWinnerNote(event.target.value)}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="referee-board-panel__action"
+                        disabled={busy || !winnerSide || !winnerReason}
+                        onClick={() => {
+                          if (!winnerSide || !winnerReason) return;
+                          void run(
+                            (revision) =>
+                              api.period(tournamentId, matchId, {
+                                command: "ANNOUNCE_WINNER",
+                                expectedRevision: revision,
+                                announcement: {
+                                  winnerSide,
+                                  reason: winnerReason,
+                                  note: winnerNote.trim() || undefined,
+                                },
+                              }),
+                            () => setWinnerOpen(false),
+                          );
+                        }}
+                      >
+                        Confirm advancing team
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="referee-board-panel__action"
+                      disabled={busy}
+                      onClick={() => setWinnerOpen(true)}
+                    >
+                      Announce winner
+                    </button>
+                  )
                 ) : null}
                 {canCorrectReview && state.timeline.some((event) => event.kind === "GOAL") ? (
                   <button

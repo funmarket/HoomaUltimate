@@ -60,8 +60,9 @@ export interface ReportRow {
   readonly eventCount: number;
   readonly factsDigest: string;
   readonly advancementWinnerSide?: "HOME" | "AWAY" | null;
-  readonly advancementMethod?: "ADVANCEMENT_BETTER_STATS" | "ADVANCEMENT_COIN_TOSS" | null;
-  readonly advancementEvidence?: Record<string, number> | null;
+  readonly advancementMethod?:
+    "ADVANCEMENT_BETTER_STATS" | "ADVANCEMENT_COIN_TOSS" | "ADVANCEMENT_REFEREE_DECISION" | null;
+  readonly advancementEvidence?: Record<string, number | string> | null;
   /** The latest return reason; set while the report is RETURNED. */
   readonly returnReason: string | null;
   readonly returnedByUserId: string | null;

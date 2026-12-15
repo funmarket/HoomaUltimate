@@ -85,8 +85,12 @@ export const officiatingReportSchema = z.object({
   advancement: z
     .object({
       winnerSide: officiatingSideSchema,
-      method: z.enum(["ADVANCEMENT_BETTER_STATS", "ADVANCEMENT_COIN_TOSS"]),
-      evidence: z.record(z.string(), z.number()),
+      method: z.enum([
+        "ADVANCEMENT_BETTER_STATS",
+        "ADVANCEMENT_COIN_TOSS",
+        "ADVANCEMENT_REFEREE_DECISION",
+      ]),
+      evidence: z.record(z.string(), z.union([z.number(), z.string()])),
     })
     .nullable()
     .optional(),
@@ -97,6 +101,14 @@ export const officiatingReportSchema = z.object({
   confirmedAt: z.string().datetime().nullable(),
   history: z.array(officiatingReportActionSchema),
 });
+
+export const refereeWinnerReasonSchema = z.enum([
+  "FORFEIT_WALKOVER",
+  "INSUFFICIENT_PLAYERS",
+  "DISCIPLINARY_ABANDONMENT",
+  "OFFICIAL_COIN_TOSS",
+]);
+export type RefereeWinnerReason = z.infer<typeof refereeWinnerReasonSchema>;
 
 /** Period, final whistle and official report sealing commands. */
 export const officiatingPeriodSchema = z
@@ -109,8 +121,17 @@ export const officiatingPeriodSchema = z
       "RESUME",
       "FULL_TIME",
       "SEAL_REPORT",
+      "ANNOUNCE_WINNER",
     ]),
     expectedRevision: revision,
+    announcement: z
+      .object({
+        winnerSide: officiatingSideSchema,
+        reason: refereeWinnerReasonSchema,
+        note: z.string().trim().min(1).max(500).optional(),
+      })
+      .strict()
+      .optional(),
     shootout: z
       .object({
         home: z.number().int().min(0).max(99),
@@ -120,6 +141,10 @@ export const officiatingPeriodSchema = z
       .optional(),
   })
   .strict()
+  .refine((input) => (input.command === "ANNOUNCE_WINNER") === Boolean(input.announcement), {
+    path: ["announcement"],
+    message: "A winner announcement requires a side and a structured reason",
+  })
   .refine(
     (input) =>
       !input.shootout ||
@@ -298,6 +323,7 @@ export const officiatingStateSchema = z.object({
     role: officiatingViewerRoleSchema,
     canControl: z.boolean(),
     canCorrectReview: z.boolean().optional(),
+    canAnnounceWinner: z.boolean().optional(),
     canSealReport: z.boolean().optional(),
     canManage: z.boolean(),
     /** True only when the server has report confirmation enabled and this viewer organizes the fixture. */

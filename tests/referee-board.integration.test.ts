@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
+import { officiatingPeriodSchema } from "@hooma/contracts/officiating";
+import { createTournamentBoardStore } from "../apps/api/src/bootstrap/tournament-board-store.js";
 import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiration.js";
 import { RefereeBoardService } from "../apps/api/src/modules/officiating/application/referee-board.service.js";
 import { PrismaRefereeBoardStore } from "../apps/api/src/modules/officiating/infrastructure/prisma-referee-board.store.js";
@@ -1209,6 +1211,11 @@ test("A level knockout result is refused at confirmation, returns the report to 
     const m = f.match.id;
     const full = await reachFullTime(f, { level: true });
     const board = confirmingBoard(f);
+    // Exercise a legacy full-time board that predates the persisted decision stage.
+    await db.officiatingMatch.update({
+      where: { tournamentMatchId: m },
+      data: { knockoutDecisionDeadlineAt: null },
+    });
     const submitted = await board.submitReport(f.official.id, t, m, {
       expectedRevision: full.revision,
     });
@@ -1358,12 +1365,27 @@ test("automatic Tournament final whistle resolves knockout ties with current mat
       });
       const deadline = board.operationalDeadlineAt!;
       assert.equal(await expireRefereeBoards(db, deadline), 1);
-      const closed = await f.board().state(f.official.id, f.tournament.id, f.match.id);
+      let closed = await f.board().state(f.official.id, f.tournament.id, f.match.id);
       assert.equal(closed.phase, "FULL_TIME");
       assert.equal(closed.clockRunning, false);
       assert.equal(closed.timedOutAt, deadline.toISOString());
       assert.equal(closed.score.home, 1);
       assert.equal(closed.score.away, level ? 1 : 0);
+      if (competition === "KNOCKOUT" && level) {
+        assert.equal(closed.report, null);
+        assert.equal(closed.reviewDeadlineAt, null);
+        const decisionEnd = new Date(closed.knockoutDecisionDeadlineAt!);
+        assert.equal(decisionEnd.getTime(), deadline.getTime() + 15 * 60_000);
+        await assert.rejects(
+          f.board().submitReport(f.official.id, f.tournament.id, f.match.id, {
+            expectedRevision: closed.revision,
+          }),
+          { code: "OFFICIATING_INVALID_TRANSITION" },
+        );
+        assert.equal(await expireRefereeBoards(db, new Date(decisionEnd.getTime() - 1)), 0);
+        assert.equal(await expireRefereeBoards(db, decisionEnd), 1);
+        closed = await f.board().state(f.official.id, f.tournament.id, f.match.id);
+      }
       assert.equal(closed.report?.status, "SUBMITTED");
       const reviewEnd = new Date(closed.reviewDeadlineAt!);
       const read = () => db.tournamentMatch.findUniqueOrThrow({ where: { id: f.match.id } });
@@ -1428,6 +1450,49 @@ test("manual tied knockout whistle waits for the decision deadline and coin toss
     assert.ok([f.match.homeEntryId, f.match.awayEntryId].includes(result.winnerEntryId));
     const tournament = await db.tournament.findUniqueOrThrow({ where: { id: f.tournament.id } });
     assert.equal(tournament.championEntryId, result.winnerEntryId);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("only the assigned referee can announce a knockout winner, and sealing preserves the drawn score", async () => {
+  const f = await setup("KNOCKOUT");
+  try {
+    const pending = await reachFullTime(f, { level: true });
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const service = new RefereeBoardService(
+      createTournamentBoardStore(
+        db,
+        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+      ),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
+    const request = { command: "ANNOUNCE_WINNER", expectedRevision: pending.revision };
+    assert.equal(officiatingPeriodSchema.safeParse(request).success, false);
+    const decision = officiatingPeriodSchema.parse({
+      ...request,
+      announcement: { winnerSide: "AWAY", reason: "OFFICIAL_COIN_TOSS" },
+    });
+    await assert.rejects(service.period(f.organizer.id, t, m, decision), /active official/i);
+    const result = await service.period(f.official.id, t, m, decision);
+    assert.equal(result.report?.advancement?.method, "ADVANCEMENT_REFEREE_DECISION");
+    assert.equal(result.report?.advancement?.evidence.reason, "OFFICIAL_COIN_TOSS");
+    assert.equal(result.report?.advancement?.winnerSide, "AWAY");
+    assert.equal((await service.period(f.official.id, t, m, decision)).revision, result.revision);
+    assert.equal(await expireRefereeBoards(db, new Date(pending.knockoutDecisionDeadlineAt!)), 0);
+    const read = () => db.tournamentMatch.findUniqueOrThrow({ where: { id: m } });
+    assert.equal((await read()).completedAt, null);
+    await service.period(f.official.id, t, m, {
+      command: "SEAL_REPORT",
+      expectedRevision: result.revision,
+    });
+    const official = await read();
+    assert.equal(official.homeScore, 1);
+    assert.equal(official.awayScore, 1);
+    assert.equal(official.winnerEntryId, f.match.awayEntryId);
+    assert.equal(official.advancementMethod, "ADVANCEMENT_REFEREE_DECISION");
   } finally {
     await f.cleanup();
   }

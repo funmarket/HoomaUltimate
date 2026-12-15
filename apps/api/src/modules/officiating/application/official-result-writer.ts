@@ -16,7 +16,7 @@ export interface OfficialResultWriter {
     shootout?: { home: number; away: number };
     advancement?: {
       winnerSide: "HOME" | "AWAY";
-      method: "ADVANCEMENT_BETTER_STATS" | "ADVANCEMENT_COIN_TOSS";
+      method: "ADVANCEMENT_BETTER_STATS" | "ADVANCEMENT_COIN_TOSS" | "ADVANCEMENT_REFEREE_DECISION";
     };
     recordedByUserId: string;
     facts: readonly ProjectedFact[];

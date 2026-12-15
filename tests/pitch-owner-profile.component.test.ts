@@ -69,8 +69,7 @@ test("Pitch section retries venue reads independently and never reports a failed
         React.createElement(PitchOwnerProfileSection),
       ),
     );
-    const details = view.container.querySelector("details")!;
-    details.open = true;
+    assert.ok(view.getByRole("region", { name: "Pitch Owner" }));
     await view.findByText("Pitch read unavailable");
     const checkbox = await view.findByLabelText(
       "Show verified Pitch ownership on my public profile",

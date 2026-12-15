@@ -316,6 +316,69 @@ export class RefereeBoardService {
         );
         return;
       }
+      if (input.command === "ANNOUNCE_WINNER") {
+        await this.requireActiveOfficial(tx, board, actorUserId, now, true);
+        const announcement = input.announcement;
+        const report = await tx.findReport(board.id);
+        if (announcement && report?.advancementMethod === "ADVANCEMENT_REFEREE_DECISION") {
+          const evidence = report.advancementEvidence;
+          if (
+            evidence?.decisionRevision === input.expectedRevision &&
+            evidence.actorUserId === actorUserId &&
+            evidence.reason === announcement.reason &&
+            evidence.note === (announcement.note ?? "") &&
+            report.advancementWinnerSide === announcement.winnerSide
+          )
+            return;
+        }
+        this.requireRevision(board, input.expectedRevision);
+        const score = goalsFor(effectiveMatchEvents(await tx.listEvents(board.id)));
+        if (
+          !tx.finalizeResult ||
+          !announcement ||
+          fixture.competition !== "KNOCKOUT" ||
+          board.phase !== "FULL_TIME" ||
+          !board.knockoutDecisionDeadlineAt ||
+          board.knockoutDecisionDeadlineAt <= now ||
+          report ||
+          score.home !== score.away ||
+          !fixture.homeEntryId ||
+          !fixture.awayEntryId
+        ) {
+          throw new OfficiatingError(
+            "OFFICIATING_INVALID_TRANSITION",
+            "A winner can be announced only during an open knockout decision window",
+          );
+        }
+        const resolved = await tx.saveBoard(board.id, {
+          knockoutDecisionDeadlineAt: null,
+          revision: board.revision + 1,
+        });
+        await this.openReview(
+          tx,
+          resolved,
+          fixture.competition,
+          actorUserId,
+          now,
+          undefined,
+          {
+            winnerSide: announcement.winnerSide,
+            method: "ADVANCEMENT_REFEREE_DECISION",
+            evidence: {
+              reason: announcement.reason,
+              note: announcement.note ?? "",
+              actorUserId,
+              decidedAt: now.toISOString(),
+              matchId: tournamentMatchId,
+              decisionRevision: board.revision,
+              homeGoals: score.home,
+              awayGoals: score.away,
+            },
+          },
+          actorUserId,
+        );
+        return;
+      }
       await this.requireActiveOfficial(tx, board, actorUserId, now);
       if (input.command === "SEAL_REPORT") {
         throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "The report cannot be sealed");
@@ -507,19 +570,13 @@ export class RefereeBoardService {
       });
       const events = await tx.listEvents(board.id);
       const score = goalsFor(effectiveMatchEvents(events));
-      const advancement =
-        competition === "KNOCKOUT" && score.home === score.away
-          ? resolveKnockoutAdvancement(events, randomInt(0, 2) as 0 | 1)
-          : undefined;
-      await this.openReview(
-        tx,
-        atWhistle,
-        competition,
-        official.officialUserId,
-        deadline,
-        undefined,
-        advancement,
-      );
+      if (competition === "KNOCKOUT" && score.home === score.away) {
+        await tx.saveBoard(atWhistle.id, {
+          knockoutDecisionDeadlineAt: new Date(cutoff.getTime() + KNOCKOUT_DECISION_WINDOW_MS),
+        });
+      } else {
+        await this.openReview(tx, atWhistle, competition, official.officialUserId, deadline);
+      }
       return true;
     });
   }
@@ -531,7 +588,13 @@ export class RefereeBoardService {
     officialUserId: string,
     whistleAt: Date,
     shootout?: { home: number; away: number },
-    advancement?: ReturnType<typeof resolveKnockoutAdvancement>,
+    advancement?: {
+      winnerSide: NonNullable<ReportRow["advancementWinnerSide"]>;
+      method: NonNullable<ReportRow["advancementMethod"]>;
+      evidence:
+        ReturnType<typeof resolveKnockoutAdvancement>["evidence"] | Record<string, string | number>;
+    },
+    submittedByActor?: string,
   ): Promise<void> {
     const events = await tx.listEvents(board.id);
     const score = goalsFor(effectiveMatchEvents(events));
@@ -562,7 +625,7 @@ export class RefereeBoardService {
     const automatic = board.timedOutAt !== null;
     await tx.insertReportAction(report.id, {
       action: "SUBMITTED",
-      actorUserId: automatic ? null : officialUserId,
+      actorUserId: submittedByActor ?? (automatic ? null : officialUserId),
       reason: null,
       boardRevision: report.boardRevision,
       factsDigest: report.factsDigest,
@@ -595,6 +658,12 @@ export class RefereeBoardService {
             method: report.advancementMethod,
           }
         : undefined;
+    if (advancement && (score.home !== report.homeScore || score.away !== report.awayScore)) {
+      throw new OfficiatingError(
+        "OFFICIATING_INVALID_TRANSITION",
+        "The score changed after advancement was determined and requires resolution before sealing",
+      );
+    }
     const requiresShootout =
       fixture.competition === "KNOCKOUT" && score.home === score.away && !advancement;
     const recordedShootout =
@@ -712,10 +781,10 @@ export class RefereeBoardService {
       const existing = await tx.findReport(board.id);
       // Only a returned report can change. Submitted, confirming and confirmed reports are returned as they are.
       if (existing && existing.status !== "RETURNED") return;
-      if (board.phase !== "FULL_TIME") {
+      if (board.phase !== "FULL_TIME" || board.knockoutDecisionDeadlineAt) {
         throw new OfficiatingError(
           "OFFICIATING_INVALID_TRANSITION",
-          "The official report opens at full time",
+          "The official report opens once the match and any knockout decision are complete",
         );
       }
       this.requireRevision(board, input.expectedRevision);
@@ -1369,6 +1438,12 @@ export class RefereeBoardService {
           role === "OFFICIAL" &&
           !fixture.abandonedAt &&
           Boolean(board?.reviewDeadlineAt && board.reviewDeadlineAt > now),
+        canAnnounceWinner:
+          role === "OFFICIAL" &&
+          !fixture.abandonedAt &&
+          !fixture.completed &&
+          !report &&
+          Boolean(board?.knockoutDecisionDeadlineAt && board.knockoutDecisionDeadlineAt > now),
         canSealReport:
           role === "OFFICIAL" &&
           !fixture.abandonedAt &&
@@ -1400,7 +1475,11 @@ export class RefereeBoardService {
                   ? {
                       winnerSide: report.advancementWinnerSide,
                       method: report.advancementMethod,
-                      evidence: report.advancementEvidence ?? {},
+                      evidence: Object.fromEntries(
+                        Object.entries(report.advancementEvidence ?? {}).filter(
+                          ([key]) => key !== "actorUserId",
+                        ),
+                      ),
                     }
                   : null,
               status: report.status,

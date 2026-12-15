@@ -1,6 +1,6 @@
 import { RIDE_DRIVER_REGISTRATION_SLOTS } from "@hooma/contracts/rides";
 
-const steps = ["Vehicle details", "Add photos", "Create card"] as const;
+const steps = ["Add Photos", "Vehicle Details", "Create Card"] as const;
 
 export function DriverRegistrationProgress({
   savedPhotos,
@@ -11,12 +11,25 @@ export function DriverRegistrationProgress({
   readyVehicle: boolean;
   complete: boolean;
 }) {
-  const current = !readyVehicle ? 0 : savedPhotos < RIDE_DRIVER_REGISTRATION_SLOTS.length ? 1 : 2;
+  const totalPhotos = RIDE_DRIVER_REGISTRATION_SLOTS.length;
+  const current = savedPhotos < totalPhotos ? 0 : !readyVehicle ? 1 : 2;
+  const percent = complete
+    ? 100
+    : Math.floor(((savedPhotos / totalPhotos + Number(readyVehicle)) * 100) / 3);
   return (
     <section className="driver-registration__progress" aria-label="Registration progress">
-      <p role="status">
-        {complete ? "All three steps complete" : `Step ${current + 1} of 3: ${steps[current]}`}
-      </p>
+      <div className="driver-registration__progress-heading" role="status">
+        <p>
+          {complete ? (
+            "All three steps complete"
+          ) : (
+            <>
+              <strong>Step {current + 1} of 3:</strong> {steps[current]}
+            </>
+          )}
+        </p>
+        <span>{percent}% Complete</span>
+      </div>
       <ol>
         {steps.map((step, index) => (
           <li
