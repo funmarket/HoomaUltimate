@@ -95,7 +95,7 @@ export const rideLifecycleNotificationSchema = z
     if (
       event.type === "RIDE_REQUEST_EXPIRED"
         ? event.actorUserId !== null
-        : event.actorUserId === null
+        : event.type !== "RIDE_OFFER_PARTICIPATION_CHANGED" && event.actorUserId === null
     ) {
       context.addIssue({
         code: "custom",
@@ -215,6 +215,28 @@ export const teamActivityNotificationSchema = z
   .strict();
 export type TeamActivityNotification = z.infer<typeof teamActivityNotificationSchema>;
 
+export const ARENA_CHALLENGE_NOTIFICATION_TOPIC = "arena.challenge.notification.requested";
+export const arenaChallengeNotificationTypes = [
+  "ARENA_CHALLENGE_RECEIVED",
+  "ARENA_CHALLENGE_ACCEPTED",
+  "ARENA_CHALLENGE_DECLINED",
+  "ARENA_CHALLENGE_CANCELLED",
+  "ARENA_CHALLENGE_EXPIRED",
+  "ARENA_RESULT_PROPOSED",
+  "ARENA_RESULT_CONFIRMED",
+  "ARENA_RESULT_DISPUTED",
+] as const;
+export const arenaChallengeNotificationSchema = z
+  .object({
+    type: z.enum(arenaChallengeNotificationTypes),
+    challengeId: z.string().min(1),
+    recipientUserId: z.string().min(1),
+    actorUserId: z.string().min(1).nullable(),
+    occurredAt: z.string().datetime(),
+  })
+  .strict();
+export type ArenaChallengeNotification = z.infer<typeof arenaChallengeNotificationSchema>;
+
 // Keep previously released views fixed. Append a view for new notification types.
 const notificationTypesByView = [
   [
@@ -249,7 +271,8 @@ const notificationTypesByView = [
   [...teamGameOutcomeNotificationTypes, ...teamRosterNotificationTypes],
   teamJoinRequestNotificationTypes,
   [...teamDisciplineNotificationTypes, ...teamGameLineupNotificationTypes],
-  [...rideLifecycleNotificationTypes],
+  arenaChallengeNotificationTypes,
+  rideLifecycleNotificationTypes,
 ] as const;
 
 /**
@@ -267,6 +290,8 @@ export const teamContextNotificationTypes = [
   ...teamJoinRequestNotificationTypes,
   ...teamDisciplineNotificationTypes,
 ] as const;
+
+export const arenaContextNotificationTypes = [...arenaChallengeNotificationTypes] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
 
@@ -290,6 +315,7 @@ export const userNotificationContextSchema = z.enum([
   "PITCH_BOOKING",
   "PITCH_AVAILABILITY",
   "PITCH_APPLICATION",
+  "ARENA",
 ]);
 
 export type UserNotificationType = z.infer<typeof userNotificationTypeSchema>;
@@ -346,6 +372,15 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "TEAM_CHALLENGE_ACCEPTED":
     case "TEAM_CHALLENGE_DECLINED":
       return [{ context: "TEAM", prefix: "/teams/challenges/" }];
+    case "ARENA_CHALLENGE_RECEIVED":
+    case "ARENA_CHALLENGE_ACCEPTED":
+    case "ARENA_CHALLENGE_DECLINED":
+    case "ARENA_CHALLENGE_CANCELLED":
+    case "ARENA_CHALLENGE_EXPIRED":
+    case "ARENA_RESULT_PROPOSED":
+    case "ARENA_RESULT_CONFIRMED":
+    case "ARENA_RESULT_DISPUTED":
+      return [{ context: "ARENA", prefix: "/gamers?section=challengers&challenge=" }];
     case "TEAM_PLAYER_ADDED":
     case "TEAM_ASSISTANT_ASSIGNED":
     case "TEAM_ASSISTANT_REVOKED":

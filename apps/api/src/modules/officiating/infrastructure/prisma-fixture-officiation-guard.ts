@@ -20,6 +20,7 @@ export class PrismaFixtureOfficiationGuard implements FixtureOfficiationGuard {
       },
       select: { tournamentMatchId: true },
     });
-    return rows.map((row) => row.tournamentMatchId);
+    // A TeamGame board has no Tournament match and can never officiate a Tournament fixture.
+    return rows.flatMap((row) => (row.tournamentMatchId ? [row.tournamentMatchId] : []));
   }
 }

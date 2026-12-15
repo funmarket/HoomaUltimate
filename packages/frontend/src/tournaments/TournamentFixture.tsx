@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { TeamMatchCard } from "@hooma/ui";
+import { TeamMatchCard } from "@hooma/ui/team";
 import type {
   TournamentDetail,
   TournamentMatch,
   TournamentResultRevision,
+  TournamentTeamFacts,
 } from "@hooma/contracts/tournaments";
 import { instantToZonedInput } from "../time/zoned-wall-time";
 import { formatKickoff, roundLabel, viewerTimeZone } from "./tournament-format";
 import { RefereeBoardPanel } from "../officiating/RefereeBoardPanel";
 import type { RefereeBoardApi } from "../officiating/api";
 import { TournamentLineupFreeze, type LineupFreezeApi } from "./TournamentLineupFreeze";
+import { TournamentTeamTotals } from "./TournamentTeamTotals";
 import { matchKind, matchStatus } from "./tournament-bracket";
 
 type Tool = "fixture" | "result" | "history" | null;
@@ -242,6 +244,7 @@ export function TournamentFixture({
   busy,
   error,
   loadHistory,
+  loadTeamFacts,
   onSchedule,
   onResult,
   referee,
@@ -255,6 +258,8 @@ export function TournamentFixture({
   /** Why the last save on this fixture failed; shown beside the editor that caused it. */
   error: string;
   loadHistory: (signal: AbortSignal) => Promise<TournamentResultRevision[]>;
+  /** Team totals of this fixture; the server answers only the organizer and the fixture's coaches. */
+  loadTeamFacts?: (signal: AbortSignal) => Promise<TournamentTeamFacts>;
   /** Resolves true once saved, so the editor can close; false keeps it open for another attempt. */
   onSchedule: (localTime: string, venue: string) => Promise<boolean>;
   /** A null reason records a first result; a reason corrects the recorded one. */
@@ -373,6 +378,15 @@ export function TournamentFixture({
           busy={busy}
           error={error}
           onSave={(scores, reason) => closeWhen(onResult(scores, reason))}
+        />
+      ) : null}
+      {match.completedAt && loadTeamFacts ? (
+        <TournamentTeamTotals
+          load={loadTeamFacts}
+          homeEntryId={match.homeEntryId}
+          awayEntryId={match.awayEntryId}
+          homeName={home?.name ?? "Home"}
+          awayName={away?.name ?? "Away"}
         />
       ) : null}
       {tool === "history" && match.resultRevisions > 1 ? (

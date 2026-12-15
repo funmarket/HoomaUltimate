@@ -4,6 +4,10 @@ import type {
   PublicRideOffer,
   PublicRideMapLocation,
   RideDriverProfileMine,
+  RideDriverRegistration,
+  RideDriverRegistrationDraft,
+  RideDriverRegistrationComplete,
+  RideDriverRegistrationSlot,
   RideDriverProfileResponse,
   RideDriverPublicProfile,
   RideDriverVehicleInput,
@@ -202,6 +206,34 @@ export function createRideApi(transport: HoomaTransport) {
         { method: "POST", signal },
       ),
     getMyRides: (query?: RideMineQuery) => request<RideMine>(transport, minePath(query)),
+    getDriverRegistration: () =>
+      request<RideDriverRegistration>(transport, ridePath("/driver-profile/registration")),
+    saveDriverRegistrationDraft: (input: RideDriverRegistrationDraft) =>
+      request<RideDriverRegistration>(transport, ridePath("/driver-profile/registration/draft"), {
+        method: "PUT",
+        body: JSON.stringify(input),
+      }),
+    completeDriverRegistration: (input: RideDriverRegistrationComplete) =>
+      request<RideDriverRegistration>(
+        transport,
+        ridePath("/driver-profile/registration/complete"),
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      ),
+    uploadDriverRegistrationPhoto: (slot: RideDriverRegistrationSlot, file: File) =>
+      request<RideDriverRegistration>(
+        transport,
+        ridePath(`/driver-profile/registration/photos/${slot}`),
+        {
+          method: "POST",
+          headers: { "content-type": file.type || "application/octet-stream" },
+          body: file,
+        },
+      ),
+    getDriverRegistrationPhoto: (slot: RideDriverRegistrationSlot, signal: AbortSignal) =>
+      requestBlob(transport, ridePath(`/driver-profile/registration/photos/${slot}`), { signal }),
     getDriverProfile: () => request<RideDriverProfileMine>(transport, ridePath("/driver-profile")),
     getPublicDriverProfile: (username: string) =>
       request<RideDriverPublicProfile>(

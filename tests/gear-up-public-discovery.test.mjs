@@ -47,8 +47,13 @@ test("Athletes owns Gear Up presentation navigation while Watch remains Events a
   assert.match(athletes, /<AthletesHubTabs active=\{activeView\} \/>/);
   assert.match(gearUp, /<AthletesHubTabs active="gear-up" \/>/);
 
-  for (const label of ["Events", "Spots", "Create Event", "Add a Place"]) {
-    assert.match(watchNav, new RegExp(`>\\s*${label}\\s*<`));
+  for (const [key, fallback] of [
+    ["events", "Events"],
+    ["spots", "Spots"],
+    ["createEvent", "Create Event"],
+    ["addPlace", "Add a Place"],
+  ]) {
+    assert.ok(watchNav.includes(`translateLabel?.("${key}") ?? "${fallback}"`));
   }
   assert.doesNotMatch(watchNav, />\\s*Gear Up\\s*</);
   assert.doesNotMatch(watchNav, /href="\/gear-up"/);
@@ -60,8 +65,10 @@ test("Athletes owns Gear Up presentation navigation while Watch remains Events a
 
   assert.match(watch, /watch-kind-tabs/);
   assert.match(watch, /publicWatch\(\)/);
-  assert.match(watch, /Search matches, teams or venues/);
-  assert.match(watch, /Search cultural events or venues/);
+  assert.match(watch, /kind === "MATCH" \? t\("searchMatches"\) : t\("searchCultural"\)/);
+  const english = source("packages/ui/src/i18n/catalogs/en/watch.ts");
+  assert.match(english, /searchMatches: "Find matches, teams or venues"/);
+  assert.match(english, /searchCultural: "Find cultural events or venues"/);
 });
 
 test("Gear Up API maps canonical public filter fields to the real public HTTP surface", () => {

@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { PasswordRecoveryCodeResponse } from "@hooma/contracts/auth-recovery";
-import type { UserNotificationItem } from "@hooma/frontend";
-import { AccountMenuShieldIcon, AccountMenuWhistleIcon } from "@hooma/ui";
+import type { UserNotificationItem } from "@hooma/frontend/shell";
+import { AccountMenuShieldIcon, AccountMenuWhistleIcon } from "@hooma/ui/shell";
 import { ActivityTime } from "../activity/ActivityTime";
 
 function notificationTitle(item: UserNotificationItem): string {
@@ -9,6 +9,14 @@ function notificationTitle(item: UserNotificationItem): string {
   if (item.type === "TEAM_CHALLENGE_RECEIVED") return "New Team challenge";
   if (item.type === "TEAM_CHALLENGE_ACCEPTED") return "Challenge accepted";
   if (item.type === "TEAM_CHALLENGE_DECLINED") return "Challenge declined";
+  if (item.type === "ARENA_CHALLENGE_RECEIVED") return "New Arena challenge";
+  if (item.type === "ARENA_CHALLENGE_ACCEPTED") return "Arena challenge accepted";
+  if (item.type === "ARENA_CHALLENGE_DECLINED") return "Arena challenge declined";
+  if (item.type === "ARENA_CHALLENGE_CANCELLED") return "Arena challenge cancelled";
+  if (item.type === "ARENA_CHALLENGE_EXPIRED") return "Arena challenge expired";
+  if (item.type === "ARENA_RESULT_PROPOSED") return "Arena result submitted";
+  if (item.type === "ARENA_RESULT_CONFIRMED") return "Arena result confirmed";
+  if (item.type === "ARENA_RESULT_DISPUTED") return "Arena result disputed";
   if (item.type === "TEAM_MEMBERSHIP_REMOVED") return "Team membership ended";
   if (item.type === "TEAM_OFFER_RECEIVED") return "New Team invitation";
   if (item.type === "TEAM_OFFER_ACCEPTED") return "Team invitation accepted";
@@ -86,6 +94,18 @@ function notificationDetail(
     return "Your Team received a challenge. Open it to respond.";
   if (item.type === "TEAM_CHALLENGE_ACCEPTED") return "The other Team accepted your challenge.";
   if (item.type === "TEAM_CHALLENGE_DECLINED") return "The other Team declined your challenge.";
+  if (item.type === "ARENA_CHALLENGE_RECEIVED")
+    return "You received a sporting challenge. Open it to respond.";
+  if (item.type === "ARENA_CHALLENGE_ACCEPTED") return "Your sporting challenge was accepted.";
+  if (item.type === "ARENA_CHALLENGE_DECLINED") return "Your sporting challenge was declined.";
+  if (item.type === "ARENA_CHALLENGE_CANCELLED")
+    return "A pending sporting challenge was cancelled.";
+  if (item.type === "ARENA_CHALLENGE_EXPIRED") return "A pending sporting challenge expired.";
+  if (item.type === "ARENA_RESULT_PROPOSED")
+    return "A participant submitted a result for your challenge.";
+  if (item.type === "ARENA_RESULT_CONFIRMED") return "The proposed sporting result was confirmed.";
+  if (item.type === "ARENA_RESULT_DISPUTED")
+    return "The proposed sporting result was disputed and remains unresolved.";
   if (item.type === "TEAM_MEMBERSHIP_REMOVED") return "A Team manager ended your membership.";
   if (item.type === "MODERATION_SANCTION_CLEARED") {
     return `Lifted ${new Date(item.createdAt).toLocaleString()}`;
@@ -237,7 +257,9 @@ export function NotificationCard({
           ) : null}
           {item.actionHref ? (
             <button className="hooma-inbox-action" type="button" onClick={onSelect}>
-              {item.type.startsWith("TEAM_CHALLENGE_")
+              {item.type.startsWith("TEAM_CHALLENGE_") ||
+              item.type.startsWith("ARENA_CHALLENGE_") ||
+              item.type.startsWith("ARENA_RESULT_")
                 ? "View challenge"
                 : item.type === "RIDE_RESPONSE_RECEIVED" || item.type === "RIDE_DRIVER_SELECTED"
                   ? "View request"

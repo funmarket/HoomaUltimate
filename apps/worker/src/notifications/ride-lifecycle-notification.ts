@@ -14,13 +14,12 @@ async function isAuthorizedRideNotice(
       select: {
         driverUserId: true,
         status: true,
-        rideRequest: { select: { requesterUserId: true, status: true } },
+        rideRequest: { select: { requesterUserId: true } },
       },
     });
     if (!response || !event.actorUserId) return false;
     if (event.type === "RIDE_RESPONSE_RECEIVED") {
       return (
-        response.status === "OFFERED" &&
         response.rideRequest.requesterUserId === event.recipientUserId &&
         response.driverUserId === event.actorUserId
       );
@@ -34,41 +33,43 @@ async function isAuthorizedRideNotice(
     return (
       expectedStatus !== null &&
       response.status === expectedStatus &&
-      (event.type !== "RIDE_DRIVER_SELECTED" || response.rideRequest.status === "MATCHED") &&
       response.driverUserId === event.recipientUserId &&
       response.rideRequest.requesterUserId === event.actorUserId
     );
   }
 
   if (event.type === "RIDE_OFFER_PARTICIPATION_CHANGED") {
-    if (!event.participationId || !event.attemptNumber || !event.actorUserId) return false;
+    if (!event.participationId || !event.attemptNumber) return false;
     const participation = await database.rideParticipation.findFirst({
-      where: {
-        id: event.participationId,
-        rideOfferId: event.contextId,
-        OR: [
-          { attemptNumber: event.attemptNumber, passengerUserId: event.recipientUserId },
-          {
-            attempts: {
-              some: {
-                attemptNumber: event.attemptNumber,
-                passengerUserId: event.recipientUserId,
-              },
-            },
-          },
-        ],
-      },
+      where: { id: event.participationId, rideOfferId: event.contextId },
       select: {
+        attemptNumber: true,
         passengerUserId: true,
+        cancelReason: true,
+        attempts: {
+          where: { attemptNumber: event.attemptNumber },
+          select: { passengerUserId: true, cancelReason: true },
+          take: 1,
+        },
         rideOffer: { select: { driverUserId: true } },
       },
     });
-    return Boolean(
-      participation &&
-      ((participation.passengerUserId === event.recipientUserId &&
+    if (!participation) return false;
+    const attempt =
+      participation.attemptNumber === event.attemptNumber
+        ? participation
+        : participation.attempts[0];
+    if (!attempt) return false;
+    if (event.actorUserId === null) {
+      return (
+        attempt.cancelReason === "EXPIRED" && event.recipientUserId === attempt.passengerUserId
+      );
+    }
+    return (
+      (attempt.passengerUserId === event.recipientUserId &&
         participation.rideOffer.driverUserId === event.actorUserId) ||
-        (participation.passengerUserId === event.actorUserId &&
-          participation.rideOffer.driverUserId === event.recipientUserId)),
+      (attempt.passengerUserId === event.actorUserId &&
+        participation.rideOffer.driverUserId === event.recipientUserId)
     );
   }
 
@@ -98,14 +99,9 @@ async function isAuthorizedRideNotice(
       ? response.status === "OFFERED" || response.status === "ACCEPTED"
       : response.status === "ACCEPTED",
   );
-  const requestPeople = new Set([
-    request.requesterUserId,
-    ...allowedDrivers.map((response) => response.driverUserId),
-  ]);
   return (
-    requestPeople.has(event.recipientUserId) &&
-    event.actorUserId !== null &&
-    requestPeople.has(event.actorUserId)
+    event.actorUserId === request.requesterUserId &&
+    allowedDrivers.some((response) => response.driverUserId === event.recipientUserId)
   );
 }
 

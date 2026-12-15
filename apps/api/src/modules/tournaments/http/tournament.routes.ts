@@ -57,6 +57,18 @@ export function createTournamentMemberRouter(service: TournamentService): Router
     ),
   );
   router.get(
+    "/:tournamentId/matches/:matchId/team-facts",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.teamFacts(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+        ),
+      ),
+    ),
+  );
+  router.get(
     "/:tournamentId/entries/:entryId/coaching",
     asyncHandler(async (req, res) =>
       res.json(

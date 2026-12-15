@@ -1,0 +1,534 @@
+.driver-registration-screen {
+  width: min(100%, 31rem);
+  margin-inline: auto;
+  padding-block-end: 1rem;
+  color: var(--app-text);
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+
+.driver-registration-screen__breadcrumb,
+.driver-registration-screen__breadcrumb a {
+  display: flex;
+  align-items: center;
+}
+
+.driver-registration-screen__breadcrumb {
+  gap: 0.65rem;
+  min-height: var(--hooma-ui-touch-target);
+  padding-inline: 0.1rem;
+  font-size: 0.875rem;
+}
+
+.driver-registration-screen__breadcrumb a {
+  gap: 0.65rem;
+  min-height: var(--hooma-ui-touch-target);
+  color: var(--app-text-strong);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.driver-registration-screen__breadcrumb svg,
+.driver-registration__submit svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+.driver-registration {
+  --driver-card-ink: var(--app-text-strong);
+  --driver-card-muted: var(--app-text-secondary);
+  --driver-card-panel: color-mix(in srgb, var(--app-surface), var(--app-people-blue) 4%);
+  --driver-card-edge: var(--app-outline);
+  --driver-card-mint: var(--hooma-ui-success, var(--hooma-palette-accent));
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.driver-registration :is(h1, h3, p) {
+  margin: 0;
+}
+
+.driver-registration h3 {
+  margin-bottom: 0.35rem;
+  font-size: 1rem;
+}
+
+.driver-registration small {
+  color: var(--driver-card-muted);
+}
+
+.driver-credential {
+  --driver-frame: url("/brand/profile/D01-Dark.webp");
+  display: grid;
+  gap: 0.4rem;
+  min-height: 7.6rem;
+  border-radius: var(--hooma-ui-radius-card);
+  padding: 0.65rem 0.9rem;
+  color: var(--driver-card-ink);
+  background: var(--app-surface) var(--driver-frame) center / 100% 100% no-repeat;
+}
+
+:root[data-theme="light"] .driver-credential {
+  --driver-frame: url("/brand/profile/D01-Light.webp");
+}
+
+.driver-credential__foil {
+  position: absolute;
+  z-index: -1;
+  inset-block-start: -0.45rem;
+  inset-inline-end: 0;
+  width: 1.65rem;
+  height: auto;
+  pointer-events: none;
+}
+
+.driver-credential__rail {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding-block-end: 0.28rem;
+  border-bottom: 1px solid var(--app-outline-gold);
+  color: var(--app-gold);
+  font: 700 1rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  letter-spacing: 0.09em;
+}
+
+.driver-credential__rail strong {
+  font-size: 1.16rem;
+  letter-spacing: 0.045em;
+}
+
+.driver-credential__body {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.driver-credential__vehicle {
+  margin: 0;
+  min-width: 0;
+}
+.driver-credential__vehicle img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.driver-credential__vehicle figcaption {
+  text-align: center;
+  color: var(--driver-card-muted);
+  font-size: 0.75rem;
+}
+
+.driver-credential__body h2 {
+  margin: 0;
+  font: 700 1.26rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  line-height: 1.12;
+}
+.driver-credential__status {
+  color: var(--app-gold);
+}
+.driver-credential__body p:last-child,
+.driver-registration__trust {
+  color: var(--driver-card-muted);
+}
+.driver-registration__trust {
+  border-inline-start: 2px solid var(--driver-card-mint);
+  padding-inline-start: 0.65rem;
+}
+.driver-registration__photos {
+  display: grid;
+  gap: 0.45rem;
+  border: 1px solid var(--driver-card-edge);
+  border-radius: var(--hooma-ui-radius-card);
+  padding: 0.6rem;
+}
+.driver-registration__photos header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.3rem 0.5rem;
+}
+.driver-registration__photos header h3 {
+  margin: 0;
+}
+.driver-registration__photos header span,
+.driver-registration__photo-guide {
+  color: var(--driver-card-muted);
+}
+.driver-registration__photo-guide {
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+@media (min-width: 360px) {
+  .driver-registration .driver-registration__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.driver-registration__hero h1 {
+  font-size: clamp(1.55rem, 6.6vw, 2rem);
+  line-height: 1.03;
+  text-align: start;
+}
+
+.driver-registration__hero p {
+  margin-top: 0.42rem;
+  color: var(--driver-card-ink);
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.driver-registration :is(h1, h3, legend, button, .driver-card-photo strong) {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", "Source Sans 3", sans-serif);
+}
+
+.driver-registration :is(h1, h3, legend) {
+  font-weight: 700;
+}
+
+.driver-registration__status,
+.driver-registration__disclaimer {
+  font-size: 0.83rem;
+}
+
+.driver-registration__disclaimer {
+  color: var(--driver-card-muted);
+}
+
+.driver-registration fieldset {
+  min-width: 0;
+  margin: 0;
+}
+
+.driver-registration legend {
+  padding: 0 0.25rem;
+}
+
+.driver-registration__fields,
+.driver-registration__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.driver-registration__fields {
+  border: 0;
+  border-block-end: 1px solid var(--driver-card-edge);
+  padding: 0.2rem 0 0.45rem;
+}
+
+.driver-registration__fields legend {
+  width: 100%;
+  min-height: 1.5rem;
+  background: url("/brand/profile/D04.webp") right center / 4.8rem auto no-repeat;
+}
+
+.driver-registration__fields label {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.93rem;
+}
+
+.driver-registration__fields :is(input, select) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: var(--hooma-ui-touch-target);
+  border: 1px solid var(--driver-card-edge);
+  border-radius: 0.55rem;
+  background: var(--driver-card-panel);
+  color: var(--driver-card-ink);
+  padding-inline: 0.5rem;
+  font-size: 1rem;
+}
+
+.driver-registration__note {
+  grid-column: 1 / -1;
+}
+
+.driver-card-photo {
+  min-width: 0;
+  display: grid;
+}
+
+.driver-card-photo__main {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 4.6rem;
+  align-content: start;
+  justify-items: stretch;
+  gap: 0.28rem;
+  padding: 0.45rem;
+  border: 1px solid var(--driver-card-edge);
+  border-radius: 0.8rem;
+  background: var(--driver-card-panel);
+  color: var(--driver-card-ink);
+  font-size: 0.91rem;
+  text-align: center;
+}
+
+.driver-card-photo__image {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: calc(var(--hooma-ui-radius-control) - 0.2rem);
+  background: var(--hooma-palette-raised);
+}
+.driver-card-photo__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.driver-card-photo__empty {
+  color: var(--driver-card-muted);
+  font-size: 0.75rem;
+  padding-inline: 0.2rem;
+}
+.driver-card-photo__main small {
+  display: block;
+  font-size: 0.76rem;
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+
+.driver-card-photo__label {
+  padding-block: 0.18rem;
+}
+.driver-card-photo__mark {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--app-outline);
+  border-radius: 50%;
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+  font-weight: 800;
+}
+.driver-card-photo__mark svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.driver-card-photo__mark[data-saved="true"] {
+  inset: 0.16rem 0.16rem auto auto;
+  transform: none;
+  width: 1.2rem;
+  color: var(--app-positive);
+}
+.driver-registration
+  :is(.driver-registration__text-action, .driver-card-photo button:not(.driver-card-photo__main)) {
+  border: 0;
+  padding: 0 0.2rem;
+  background: transparent;
+  color: var(--app-positive);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.driver-registration__text-action {
+  justify-self: start;
+}
+
+.driver-card-photo__saved {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.driver-camera {
+  box-sizing: border-box;
+  width: min(calc(100% - 2rem), 28rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0.8rem;
+  border: 1px solid var(--app-outline);
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+  overflow: auto;
+}
+.driver-camera::backdrop {
+  background: color-mix(in srgb, var(--hooma-ui-bg) 76%, transparent);
+}
+.driver-camera :is(h3, p) {
+  margin: 0 0 0.45rem;
+}
+.driver-camera :is(video, img) {
+  width: 100%;
+  max-height: 52dvh;
+  object-fit: contain;
+  border-radius: var(--hooma-ui-radius-control);
+}
+.driver-camera__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block-start: 0.5rem;
+}
+.driver-camera__actions button {
+  min-height: var(--hooma-ui-touch-target);
+  min-width: var(--hooma-ui-touch-target);
+}
+.driver-registration__commitment {
+  padding: 0.65rem;
+  border: 1px solid var(--driver-card-edge);
+  border-radius: 0.75rem;
+}
+
+.driver-registration__commitment ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-inline-start: 1.1rem;
+}
+
+.driver-registration__commitment label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--hooma-ui-touch-target);
+}
+
+.driver-registration__commitment input {
+  accent-color: var(--app-positive);
+}
+
+.driver-registration__footer {
+  position: sticky;
+  z-index: 2;
+  inset-block-end: 0;
+  padding-block-start: 0.3rem;
+  padding-block-end: max(
+    0.55rem,
+    var(--hooma-safe-area-inset-bottom),
+    var(--hooma-content-safe-area-inset-bottom)
+  );
+  background: var(--hooma-palette-canvas);
+}
+
+.driver-registration .driver-registration__submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  border: 0;
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--driver-card-mint);
+  color: #092318;
+  font-size: 1.06rem;
+  font-weight: 800;
+}
+
+.driver-registration button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.driver-registration :is(button, input, select, summary):focus-visible,
+.driver-registration-screen__breadcrumb a:focus-visible {
+  outline: 2px solid var(--app-positive);
+  outline-offset: 2px;
+}
+
+.driver-registration :is(button, summary) {
+  min-block-size: var(--hooma-ui-touch-target);
+  min-inline-size: var(--hooma-ui-touch-target);
+}
+
+.driver-registration__error {
+  color: var(--app-danger);
+  padding-block-end: 0.35rem;
+}
+
+.driver-registration__legacy summary {
+  cursor: pointer;
+  align-content: center;
+}
+
+.driver-registration__legacy :is(button, input) {
+  min-height: var(--hooma-ui-touch-target);
+  max-width: 100%;
+}
+
+.driver-registration__legacy-image {
+  width: 5rem;
+  height: 4rem;
+  object-fit: cover;
+}
+
+.driver-registration :is(input, select, button, summary) {
+  scroll-margin-block-end: 4rem;
+}
+
+.driver-registration__progress {
+  padding: 0.55rem 0.6rem 0.4rem;
+  border-block: 1px solid var(--driver-card-edge);
+}
+.driver-registration__progress > p {
+  color: var(--driver-card-ink);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui));
+  font-weight: 700;
+}
+.driver-registration__progress ol {
+  list-style: none;
+  margin: 0.38rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.driver-registration__progress li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  text-align: center;
+  color: var(--driver-card-muted);
+  font-size: 0.79rem;
+}
+.driver-registration__progress li > span {
+  display: grid;
+  position: relative;
+  z-index: 1;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 1px solid var(--driver-card-edge);
+  border-radius: 50%;
+  background: var(--driver-card-panel);
+}
+.driver-registration__progress li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.72rem;
+  inset-inline: 50% -50%;
+  height: 1px;
+  background: var(--driver-card-edge);
+}
+.driver-registration__progress li:is([aria-current], [data-done]) {
+  color: var(--app-positive);
+  font-weight: 700;
+}
+.driver-registration__progress li:is([aria-current], [data-done]) > span {
+  border-color: var(--app-positive);
+}

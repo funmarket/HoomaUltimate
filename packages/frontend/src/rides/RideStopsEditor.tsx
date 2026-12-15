@@ -84,6 +84,7 @@ export function RideStopsEditor({
             {stop.placeId === null ? (
               <RidePrivateLocationSelector
                 title={`Stop ${index + 1} point`}
+                localOnly
                 value={stop.location}
                 onChange={(location) => update(index, { location })}
               />

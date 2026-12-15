@@ -28,6 +28,7 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
     "PITCH_BOOKING",
     "PITCH_AVAILABILITY",
     "PITCH_APPLICATION",
+    "ARENA",
   ];
   if (allowed.includes(value)) return value as UserNotificationContextType;
   throw new Error(`Unsupported notification context type: ${value}`);
@@ -57,6 +58,7 @@ function recipientNotificationWhere(
                 "PITCH_BOOKING",
                 "PITCH_AVAILABILITY",
                 "PITCH_APPLICATION",
+                "ARENA",
                 "EVENT",
               ],
             },

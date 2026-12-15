@@ -1,3 +1,7 @@
+import {
+  RIDE_LIFECYCLE_NOTIFICATION_TOPIC,
+  type RideLifecycleNotification,
+} from "@hooma/contracts/notifications";
 import { Prisma, type PrismaClient } from "@hooma/database";
 
 export interface RideExpiryResult {
@@ -23,6 +27,28 @@ export async function expireDueRides(
       take: 100,
       select: { id: true },
     });
+    const notices: RideLifecycleNotification[] = [];
+    async function closeExpiredSeats(where: Prisma.RideParticipationWhereInput) {
+      const seats = await tx.rideParticipation.updateManyAndReturn({
+        where,
+        data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
+        select: { id: true, attemptNumber: true, passengerUserId: true, rideOfferId: true },
+      });
+      for (const seat of seats) {
+        notices.push({
+          type: "RIDE_OFFER_PARTICIPATION_CHANGED",
+          contextType: "RIDE",
+          contextId: seat.rideOfferId,
+          participationId: seat.id,
+          attemptNumber: seat.attemptNumber,
+          recipientUserId: seat.passengerUserId,
+          actorUserId: null,
+          transitionId: `seat:${seat.id}:CANCELLED`,
+          occurredAt: now.toISOString(),
+        });
+      }
+    }
+
     let expiredOffers = 0;
     for (const { id } of dueOffers) {
       const locked = await tx.$queryRaw<Array<{ id: string; status: string; departureAt: Date }>>(
@@ -41,40 +67,57 @@ export async function expireDueRides(
       });
       if (!changed.count) continue;
       expiredOffers++;
-      await tx.rideParticipation.updateMany({
-        where: { rideOfferId: id, status: { in: ["REQUESTED", "ACCEPTED"] } },
-        data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
-      });
+      await closeExpiredSeats({ rideOfferId: id, status: { in: ["REQUESTED", "ACCEPTED"] } });
     }
     // Past pickup time a pending request can no longer be accepted; close it on Offers kept alive above.
-    await tx.rideParticipation.updateMany({
-      where: {
-        status: "REQUESTED",
-        rideOffer: {
-          status: { in: ["OPEN", "FULL"] },
-          departureAt: { lte: now },
-          participations: { some: { status: "ACCEPTED" } },
-        },
+    await closeExpiredSeats({
+      status: "REQUESTED",
+      rideOffer: {
+        status: { in: ["OPEN", "FULL"] },
+        departureAt: { lte: now },
+        participations: { some: { status: "ACCEPTED" } },
       },
-      data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
     });
     // An OPEN Request expires at expiresAt. Its status is the guard, so a response accepted at the same
     // moment (which moves it to MATCHED) is never expired from under the owner.
-    const open = await tx.rideRequest.updateMany({
+    const open = await tx.rideRequest.updateManyAndReturn({
       where: { status: "OPEN", expiresAt: { lte: now } },
       data: { status: "EXPIRED", updatedAt: now },
+      select: { id: true, requesterUserId: true },
     });
     // A MATCHED Request expires too, except one with a selected driver still ACCEPTED: that selection
     // stays live until the owner fulfils or cancels it. A MATCHED Request cannot gain an ACCEPTED
     // response later, so this condition is stable for the statement.
-    const matched = await tx.rideRequest.updateMany({
+    const matched = await tx.rideRequest.updateManyAndReturn({
       where: {
         status: "MATCHED",
         expiresAt: { lte: now },
         driverResponses: { none: { status: "ACCEPTED" } },
       },
       data: { status: "EXPIRED", updatedAt: now },
+      select: { id: true, requesterUserId: true },
     });
-    return { expiredOffers, expiredRequests: open.count + matched.count };
+    for (const request of [...open, ...matched]) {
+      notices.push({
+        type: "RIDE_REQUEST_EXPIRED",
+        contextType: "RIDE_REQUEST_RESPONSE",
+        contextId: request.id,
+        recipientUserId: request.requesterUserId,
+        actorUserId: null,
+        transitionId: `request:${request.id}:EXPIRED`,
+        occurredAt: now.toISOString(),
+      });
+    }
+    if (notices.length) {
+      await tx.outboxEvent.createMany({
+        data: notices.map((payload) => ({
+          topic: RIDE_LIFECYCLE_NOTIFICATION_TOPIC,
+          aggregateType: payload.contextType === "RIDE" ? "RideOffer" : "RideRequest",
+          aggregateId: payload.contextId,
+          payload,
+        })),
+      });
+    }
+    return { expiredOffers, expiredRequests: open.length + matched.length };
   });
 }

@@ -1,3 +1,4 @@
+import { enqueueRideNotices } from "./ride-lifecycle-outbox.js";
 import { createRideEligibility } from "@hooma/database";
 import { isSelectedResponseLive } from "@hooma/domain/rides";
 import type { PrismaClient } from "@hooma/database";
@@ -257,6 +258,18 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         data: { rideRequestId: input.rideRequestId, driverUserId: input.driverUserId },
         select: responseSelect,
       });
+      await enqueueRideNotices(tx, [
+        {
+          type: "RIDE_RESPONSE_RECEIVED",
+          contextType: "RIDE_REQUEST_RESPONSE",
+          contextId: request.id,
+          responseId: created.id,
+          recipientUserId: request.requesterUserId,
+          actorUserId: input.driverUserId,
+          transitionId: `response:${created.id}:OFFERED`,
+          occurredAt: created.createdAt.toISOString(),
+        },
+      ]);
       return serializeResponse(created);
     });
   }
@@ -297,15 +310,19 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         data: { status: input.decision, respondedAt: now },
         select: responseSelect,
       });
+      const rejected =
+        input.decision === "ACCEPTED"
+          ? await tx.rideRequestDriverResponse.updateManyAndReturn({
+              where: {
+                rideRequestId: input.rideRequestId,
+                status: "OFFERED",
+                id: { not: response.id },
+              },
+              data: { status: "REJECTED", respondedAt: now },
+              select: { id: true, driverUserId: true, status: true },
+            })
+          : [];
       if (input.decision === "ACCEPTED") {
-        await tx.rideRequestDriverResponse.updateMany({
-          where: {
-            rideRequestId: input.rideRequestId,
-            status: "OFFERED",
-            id: { not: response.id },
-          },
-          data: { status: "REJECTED", respondedAt: now },
-        });
         assertRideRequestStatusTransition(request.status, "MATCHED");
         await tx.rideRequest.update({
           where: { id: input.rideRequestId },
@@ -313,6 +330,19 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
           select: { id: true },
         });
       }
+      await enqueueRideNotices(
+        tx,
+        [decided, ...rejected].map((row) => ({
+          type: row.status === "ACCEPTED" ? "RIDE_DRIVER_SELECTED" : "RIDE_RESPONSE_REJECTED",
+          contextType: "RIDE_REQUEST_RESPONSE",
+          contextId: request.id,
+          responseId: row.id,
+          recipientUserId: row.driverUserId,
+          actorUserId: request.requesterUserId,
+          transitionId: `response:${row.id}:${row.status}`,
+          occurredAt: now.toISOString(),
+        })),
+      );
       return serializeResponse(decided);
     });
   }

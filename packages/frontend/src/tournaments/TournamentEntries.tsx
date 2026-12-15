@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { TeamBadge } from "@hooma/ui";
+import { TeamBadge } from "@hooma/ui/team";
 import type { TournamentDetail } from "@hooma/contracts/tournaments";
 import type { ManagedTeam } from "../api";
 import type { createTournamentsApi } from "./api";

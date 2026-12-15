@@ -1,5 +1,6 @@
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import type { PrismaClient } from "@hooma/database";
+import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
 import type {
   ArenaEnrollmentRecord,
   ArenaEnrollmentRepository,
@@ -53,13 +54,56 @@ export class PrismaArenaEnrollmentRepository implements ArenaEnrollmentRepositor
 
   async withdraw(userId: string): Promise<void> {
     await this.database.$transaction(async (transaction) => {
-      const enrollment = await transaction.arenaEnrollment.findUnique({ where: { userId } });
+      const [enrollment] = await transaction.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "ArenaEnrollment" WHERE "userId" = ${userId} FOR UPDATE
+      `;
       if (!enrollment) return;
-      await transaction.arenaEnrollment.updateMany({
-        where: { id: enrollment.id, withdrawnAt: null },
-        data: { withdrawnAt: new Date(), nickname: null },
+      const now = new Date();
+      await transaction.arenaEnrollment.update({
+        where: { id: enrollment.id },
+        data: { withdrawnAt: now, nickname: null },
       });
       await transaction.arenaEnrollmentSport.deleteMany({ where: { enrollmentId: enrollment.id } });
+      const pending = await transaction.arenaChallenge.findMany({
+        where: {
+          status: "PENDING",
+          OR: [{ challengerUserId: userId }, { challengedUserId: userId }],
+        },
+        select: { id: true, challengerUserId: true, challengedUserId: true, expiresAt: true },
+      });
+      for (const challenge of pending) {
+        const expired = challenge.expiresAt <= now;
+        const changed = await transaction.arenaChallenge.updateMany({
+          where: { id: challenge.id, status: "PENDING" },
+          data: {
+            status: expired ? "EXPIRED" : "CANCELLED",
+            ...(expired ? {} : { cancelledAt: now }),
+            updatedAt: now,
+          },
+        });
+        if (changed.count !== 1) continue;
+        const recipientUserId =
+          challenge.challengerUserId === userId
+            ? challenge.challengedUserId
+            : challenge.challengerUserId;
+        const recipients = expired
+          ? [challenge.challengerUserId, challenge.challengedUserId]
+          : [recipientUserId];
+        await transaction.outboxEvent.createMany({
+          data: recipients.map((recipient) => ({
+            topic: ARENA_CHALLENGE_NOTIFICATION_TOPIC,
+            aggregateType: "ArenaChallenge",
+            aggregateId: challenge.id,
+            payload: {
+              type: expired ? "ARENA_CHALLENGE_EXPIRED" : "ARENA_CHALLENGE_CANCELLED",
+              challengeId: challenge.id,
+              recipientUserId: recipient,
+              actorUserId: expired ? null : userId,
+              occurredAt: now.toISOString(),
+            },
+          })),
+        });
+      }
     });
   }
 }
