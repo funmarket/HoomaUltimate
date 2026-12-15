@@ -1,3 +1,9 @@
+import { createSportingRecords } from "./sporting-records.js";
+import { clockSecondsAt } from "../modules/officiating/domain/match-clock.js";
+import {
+  effectiveMatchEvents,
+  officialFacts,
+} from "../modules/officiating/domain/official-facts.js";
 import { teamGameRefereeBoard } from "./team-game-referee-board.js";
 import { PrismaVerifiedOwnedPlacesReader } from "../modules/places/infrastructure/prisma-verified-owned-places.reader.js";
 import { PrismaPublicPitchVisibilityReader } from "../modules/identity/infrastructure/prisma-public-pitch-visibility.reader.js";
@@ -589,13 +595,46 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     platformAdminService,
   );
+  const tournamentRepository = new PrismaTournamentRepository(database, fixtureOfficiationGuard());
+  const tournamentBoardStore = new PrismaRefereeBoardStore(
+    database,
+    undefined,
+    async (tx, input) => {
+      if (input.context.type !== "TOURNAMENT") throw new Error("Invalid Tournament result target");
+      await tournamentRepository.recordOfficialResultInTransaction(tx, {
+        tournamentId: input.context.tournamentId,
+        matchId: input.context.matchId,
+        result: {
+          homeScore: input.homeScore,
+          awayScore: input.awayScore,
+          ...(input.shootout && {
+            homePenalties: input.shootout.home,
+            awayPenalties: input.shootout.away,
+          }),
+        },
+        reportRef: input.reportRef,
+        recordedByUserId: input.recordedByUserId,
+        facts: input.facts,
+      });
+    },
+  );
   const tournamentService = new TournamentService(
-    new PrismaTournamentRepository(database, fixtureOfficiationGuard()),
+    tournamentRepository,
     tournamentTeamsPort(teamService, database),
+    async (matchId) => {
+      const { board, open, events, lineup } = await tournamentBoardStore.readBoard(matchId);
+      if (!board?.kickedOffAt || board.timedOutAt || open?.status !== "ACTIVE") return [];
+      return officialFacts({
+        lineup,
+        events: effectiveMatchEvents(events),
+        refereeUserId: open.officialUserId,
+        matchClockSeconds: clockSecondsAt(board, new Date()),
+      });
+    },
   );
   // Official report confirmation is off until the Product Owner enables it for an environment.
   const refereeBoardService = new RefereeBoardService(
-    new PrismaRefereeBoardStore(database),
+    tournamentBoardStore,
     tournamentRefereeFixturePort(tournamentService),
     undefined,
     {
@@ -606,6 +645,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const teamGameOfficiating = teamGameRefereeBoard(
     database,
     process.env.OFFICIATING_CONFIRMATION_ENABLED === "true",
+  );
+  const sportingRecords = createSportingRecords(
+    database,
+    teamService,
+    tournamentService,
+    teamGameOfficiating.store,
+    tournamentBoardStore,
   );
   const playRepository = new PrismaPlayPlayerListingRepository(database);
   const playService = new PlayService(
@@ -849,6 +895,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     gamerMatchService,
     tournamentService,
     refereeBoardService,
+    sportingRecords,
     teamGameOfficiating,
     arenaEnrollmentService,
     arenaChallengeService,

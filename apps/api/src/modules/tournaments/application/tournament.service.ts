@@ -26,6 +26,7 @@ import { bracketRounds, buildKnockoutBracket } from "../domain/knockout-bracket.
 import { leagueStandings, roundRobin } from "../domain/league.js";
 import type {
   ConfirmedFactView,
+  ConfirmedFactRecord,
   OfficialResultRecord,
   TournamentEntryRecord,
   TournamentRecord,
@@ -76,6 +77,7 @@ export class TournamentService {
   constructor(
     private readonly repository: TournamentRepository,
     private readonly teams: TournamentTeams,
+    private readonly liveMatchFacts?: (matchId: string) => Promise<ConfirmedFactRecord[]>,
   ) {}
 
   async create(userId: string, input: TournamentCreate) {
@@ -493,7 +495,7 @@ export class TournamentService {
   /**
    * The team statistics of one fixture. Authority is the organizer, or a current manager of a Team in the fixture
    * through Teams' capability; public visibility and any other user are refused, never answered with an empty list.
-   * The fixture is tracked only when its official report has been confirmed (a REFEREE fact exists).
+   * Before full time, project the same authorized match facts directly from the officiating log.
    */
   async teamFacts(
     userId: string,
@@ -521,11 +523,17 @@ export class TournamentService {
         "Only the organizer or a coach of a team in this fixture can read its statistics",
       );
     }
-    const facts = await this.repository.confirmedFactsForMatch(matchId);
+    const confirmed = await this.repository.confirmedFactsForMatch(matchId);
+    const live =
+      confirmed.length === 0 && !match.completedAt
+        ? ((await this.liveMatchFacts?.(matchId)) ?? [])
+        : [];
+    const facts = confirmed.length > 0 ? confirmed : live;
     return {
       tournamentId,
       tournamentMatchId: matchId,
       tracked: facts.some((fact) => fact.role === "REFEREE"),
+      live: live.length > 0,
       players: facts
         .filter((fact) => fact.role === "PLAYER")
         .map((fact) => ({
@@ -533,6 +541,8 @@ export class TournamentService {
           teamEntryId: fact.teamEntryId,
           appearance: fact.appearance,
           goals: fact.goals,
+          assists: fact.assists ?? 0,
+          playingSeconds: fact.playingSeconds ?? null,
           yellowCards: fact.yellowCards,
           redCards: fact.redCards,
           fouls: fact.fouls,

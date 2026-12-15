@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import { UserAvatar } from "@hooma/ui/media";
+import type { PlayerMatchRecords } from "@hooma/contracts/officiating";
 import type { ProfileResponse } from "@hooma/contracts/profile";
 import {
   PitchStandingNotice,
@@ -15,6 +16,7 @@ import {
   createProfileApi,
   resolveCanonicalUserPhotoUrl,
   useHoomaFrontend,
+  useVisibleSportingRead,
 } from "@hooma/frontend/profile";
 import { useAccount } from "../account/AccountProvider";
 import { formatPassportLabel, PassportBadges, PassportHeader } from "./PassportHeader";
@@ -24,6 +26,55 @@ import "./profile.css";
 import { ProfileVehicleSummary } from "./ProfileVehicleSummary";
 import "@fontsource/saira-semi-condensed/latin-700.css";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
+
+const keepRecordsCurrent = () => true;
+
+function FootballRecords({
+  load,
+}: {
+  readonly load: (signal: AbortSignal) => Promise<PlayerMatchRecords>;
+}) {
+  const records = useVisibleSportingRead(load, keepRecordsCurrent);
+  if (!records?.trackedMatches) return null;
+  return (
+    <section aria-label="Football records">
+      <h2>Football records</h2>
+      {records.liveMatches > 0 ? <p role="status">Includes live matches</p> : null}
+      <dl className="hooma-passport-stats">
+        <div>
+          <dt>Matches played</dt>
+          <dd>{records.playedMatches}</dd>
+        </div>
+        <div>
+          <dt>Goals</dt>
+          <dd>{records.goals}</dd>
+        </div>
+        <div>
+          <dt>Assists</dt>
+          <dd>{records.assists}</dd>
+        </div>
+        <div>
+          <dt>Fouls</dt>
+          <dd>{records.fouls}</dd>
+        </div>
+        <div>
+          <dt>Yellow cards</dt>
+          <dd>{records.yellowCards}</dd>
+        </div>
+        <div>
+          <dt>Red cards</dt>
+          <dd>{records.redCards}</dd>
+        </div>
+        {records.playingSeconds === null ? null : (
+          <div>
+            <dt>Minutes recorded</dt>
+            <dd>{Math.floor(records.playingSeconds / 60)}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
+  );
+}
 
 function DriverRegistrationEntry({ featured = false }: { featured?: boolean }) {
   return (
@@ -287,6 +338,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
               </Link>
             </nav>
             {profileStatus}
+            {passport && <FootballRecords load={profileApi.playerMatchRecords} />}
             {passport && profile?.identities.includes("ATHLETE") ? (
               <AthleteIdentityCard presentation={savedPresentation} />
             ) : null}

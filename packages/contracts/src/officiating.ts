@@ -82,6 +82,7 @@ export const officiatingReportSchema = z.object({
   secondHalfStoppageSeconds: z.number().int().min(0),
   eventCount: z.number().int().min(0),
   factsDigest,
+  shootout: z.object({ home: z.number(), away: z.number() }).nullable().optional(),
   status: officiatingReportStatusSchema,
   returnReason: z.string().nullable(),
   confirmedByName: z.string().nullable(),
@@ -92,10 +93,33 @@ export const officiatingReportSchema = z.object({
 /** Period and whistle commands. Full time never happens automatically; the official sends it. */
 export const officiatingPeriodSchema = z
   .object({
-    command: z.enum(["KICKOFF", "END_FIRST_PERIOD", "START_SECOND_HALF", "FULL_TIME"]),
+    command: z.enum([
+      "KICKOFF",
+      "END_FIRST_PERIOD",
+      "START_SECOND_HALF",
+      "PAUSE",
+      "RESUME",
+      "FULL_TIME",
+    ]),
     expectedRevision: revision,
+    shootout: z
+      .object({
+        home: z.number().int().min(0).max(99),
+        away: z.number().int().min(0).max(99),
+      })
+      .strict()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (input) =>
+      !input.shootout ||
+      (input.command === "FULL_TIME" && input.shootout.home !== input.shootout.away),
+    {
+      path: ["shootout"],
+      message: "Only End match takes a shootout, with distinct scores",
+    },
+  );
 
 export const officiatingStoppageSchema = z
   .object({ command: z.enum(["START", "END"]), expectedRevision: revision })
@@ -119,6 +143,9 @@ export const officiatingEventSchema = z.discriminatedUnion("kind", [
       side: officiatingSideSchema,
       /** Null when the scorer is unknown; attribution is never invented. */
       playerUserId: id.nullable(),
+      ownGoal: z.boolean().optional(),
+      assistUserId: id.nullable().optional(),
+      correctsEventId: id.optional(),
     })
     .strict(),
   z
@@ -156,6 +183,10 @@ export const officiatingEventSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const officiatingTimelineEventSchema = z.object({
+  ownGoal: z.boolean().optional(),
+  assistName: z.string().nullable().optional(),
+  corrected: z.boolean().optional(),
+  secondCaution: z.boolean().optional(),
   id: z.string(),
   kind: officiatingEventKindSchema,
   side: officiatingSideSchema.nullable(),
@@ -185,6 +216,7 @@ export const officiatingLineupPlayerSchema = z.object({
   name: z.string().nullable(),
   role: z.enum(["STARTER", "BENCH"]),
   onField: z.boolean(),
+  dismissed: z.boolean().optional(),
 });
 
 export const officiatingSideLineupSchema = z.object({
@@ -199,6 +231,7 @@ export const officiatingStateSchema = z.object({
     .enum(["REGISTRATION_OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"])
     .nullable(),
   teamGameId: z.string().optional(),
+  competition: z.enum(["KNOCKOUT", "LEAGUE"]).optional(),
   abandoned: z.boolean().optional(),
   fixture: z.object({
     home: z.object({
@@ -223,6 +256,8 @@ export const officiatingStateSchema = z.object({
   clockRunning: z.boolean(),
   clockAnchorAt: z.string().datetime().nullable(),
   kickedOffAt: z.string().datetime().nullable(),
+  timedOutAt: z.string().datetime().nullable().optional(),
+  pausedAt: z.string().datetime().nullable().optional(),
   /** The rule set frozen at kickoff; null before kickoff. Only the supported revision is ever returned. */
   rules: z.object({ revision: z.number().int(), periodSeconds: z.number().int() }).nullable(),
   /** The running stoppage stopwatch, or null. It never pauses the match clock. */
@@ -331,3 +366,28 @@ export interface TeamGameOfficiatingSetupState {
   readonly canStartSetup: boolean;
   readonly canReady: boolean;
 }
+
+export const playerMatchRecordsSchema = z.object({
+  trackedMatches: z.number().int().nonnegative(),
+  liveMatches: z.number().int().nonnegative(),
+  playedMatches: z.number().int().nonnegative(),
+  goals: z.number().int().nonnegative(),
+  assists: z.number().int().nonnegative(),
+  fouls: z.number().int().nonnegative(),
+  yellowCards: z.number().int().nonnegative(),
+  redCards: z.number().int().nonnegative(),
+  playingSeconds: z.number().int().nonnegative().nullable(),
+});
+
+export type PlayerMatchRecords = z.infer<typeof playerMatchRecordsSchema>;
+
+export const teamMatchRecordsSchema = playerMatchRecordsSchema
+  .omit({ trackedMatches: true, playingSeconds: true })
+  .extend({
+    wins: z.number().int().nonnegative(),
+    draws: z.number().int().nonnegative(),
+    losses: z.number().int().nonnegative(),
+    cleanSheets: z.number().int().nonnegative(),
+  });
+
+export type TeamMatchRecords = z.infer<typeof teamMatchRecordsSchema>;

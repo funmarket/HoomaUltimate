@@ -318,6 +318,8 @@ export const confirmedFactSchema = z.object({
   teamEntryId: z.string().nullable(),
   appearance: z.boolean(),
   goals: z.number().int().nonnegative(),
+  assists: z.number().int().nonnegative().optional(),
+  playingSeconds: z.number().int().nonnegative().nullable().optional(),
   yellowCards: z.number().int().nonnegative(),
   redCards: z.number().int().nonnegative(),
   /** Confirmed fouls for this person in this fixture. A fact row exists only for a confirmed report, so an absent row is untracked, never zero. */
@@ -336,12 +338,15 @@ export const teamFactsSchema = z.object({
   tournamentId: z.string(),
   tournamentMatchId: z.string(),
   tracked: z.boolean(),
+  live: z.boolean().optional(),
   players: z.array(
     z.object({
       userId: z.string(),
       teamEntryId: z.string().nullable(),
       appearance: z.boolean(),
       goals: z.number().int().nonnegative(),
+      assists: z.number().int().nonnegative().optional(),
+      playingSeconds: z.number().int().nonnegative().nullable().optional(),
       yellowCards: z.number().int().nonnegative(),
       redCards: z.number().int().nonnegative(),
       fouls: z.number().int().nonnegative(),

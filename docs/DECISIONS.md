@@ -866,3 +866,7 @@ A League draw is a confirmed result with no shootout, and `winnerEntryId` is nul
 **Reason:** a League is a sporting competition format owned where the competition results live, so the table is a projection of authoritative results rather than a second scoring authority. Deriving the table keeps corrections consistent without a second write path.
 
 **Migrations (local test database only until Product Owner authorizes hosted application):** `20261214120000_tournament_points_league` (enum `TournamentCompetition`, `Tournament.competition` default `KNOCKOUT`, nullable `TournamentMatchResultRevision.winnerEntryId`) and `20261214130000_tournament_league_draw` (the match result check accepts a completed level League match with null winner and no shootout).
+
+### Referee final whistle and operational expiration
+
+The authorized final whistle commits the report and the owning official result together. Officiating retains the report and event history. Teams completes TeamGames and Tournaments applies competition outcomes in their respective result writers. The Worker expires a Card under the persisted deadline without writing an official score or awarding advancement. Time on emergency pause extends the running deadline by the same duration, and each continuous pause expires at 180 minutes. A timed out Tournament fixture remains unresolved until its organizer records a disposition allowed by the competition rules. Only the assigned referee may correct a goal's attribution while the Card is open; closing the Card seals its record against corrections.

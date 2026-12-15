@@ -90,6 +90,25 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     };
   }, [load]);
 
+  const watching = state?.enabled && !state.fixture.completed && !state.timedOutAt;
+  useEffect(() => {
+    if (!watching) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      timer = setTimeout(async () => {
+        if (document.visibilityState !== "hidden" && !inFlight.current)
+          await load(controller.signal);
+        if (!controller.signal.aborted) schedule();
+      }, 15_000);
+    };
+    schedule();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [load, watching, contextKey]);
+
   /** Runs one command at a time against the state it was based on. */
   const act = useCallback(
     async (

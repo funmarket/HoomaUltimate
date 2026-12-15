@@ -650,7 +650,9 @@ export class PrismaTournamentRepository implements TournamentRepository {
       const locked = await lockTournament(tx, tournamentId);
       requireStatus(locked, "IN_PROGRESS", "TOURNAMENT_NOT_IN_PROGRESS");
       const match = await findMatch(tx, tournamentId, matchId);
-      await assertNotOfficiated(tx, this.guard, tournamentId, matchId);
+      if (!(await this.guard.hasTimedOut?.(tx, matchId))) {
+        await assertNotOfficiated(tx, this.guard, tournamentId, matchId);
+      }
       if (!match.homeEntryId || !match.awayEntryId) {
         throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
       }
@@ -686,51 +688,56 @@ export class PrismaTournamentRepository implements TournamentRepository {
    * exists exactly when its result does.
    */
   recordOfficialResult(record: OfficialResultRecord): Promise<TournamentMatch> {
-    const { tournamentId, matchId, result, reportRef, recordedByUserId, facts } = record;
-    return this.db.$transaction(async (tx) => {
-      // The Tournament lock comes first. The replay check then runs under it, before the status and completion
-      // checks: a concurrent identical replay that waited on the lock must see the stored result, even when the
-      // first application has already completed the tournament.
-      const locked = await lockTournament(tx, tournamentId);
-      const replay = await tx.tournamentMatchResultRevision.findFirst({
-        where: { matchId, officialReportRef: reportRef },
-      });
-      if (replay) return serializeMatch(await findMatch(tx, tournamentId, matchId));
+    return this.db.$transaction((tx) => this.recordOfficialResultInTransaction(tx, record));
+  }
 
-      requireStatus(locked, "IN_PROGRESS", "TOURNAMENT_NOT_IN_PROGRESS");
-      const match = await findMatch(tx, tournamentId, matchId);
-      if (!match.homeEntryId || !match.awayEntryId) {
-        throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
-      }
-      if (match.completedAt) {
-        throw new TournamentError(
-          "TOURNAMENT_MATCH_RESULT_RECORDED",
-          "A result is already recorded for this match",
-        );
-      }
-      const now = new Date();
-      // Same competition rules as a manual record: a League draw has no winner and never advances anyone; the
-      // table and champion are settled instead. Knockout keeps its winner rule and bracket advancement.
-      const isLeague = locked.competition === "LEAGUE";
-      const winnerEntryId = isLeague ? leagueWinnerOf(match, result) : winnerOf(match, result);
-      await writeResult(tx, matchId, result, winnerEntryId, now);
-      await appendRevision(tx, matchId, 1, result, winnerEntryId, recordedByUserId, null, {
-        source: "OFFICIAL",
-        officialReportRef: reportRef,
-      });
-      if (isLeague) {
-        await settleLeague(tx, tournamentId, now);
-      } else {
-        await advanceBracket(tx, tournamentId, match, winnerEntryId as string, now);
-      }
-      if (facts.length > 0) {
-        await tx.tournamentConfirmedFact.createMany({
-          data: facts.map((fact) => ({ tournamentMatchId: matchId, ...fact })),
-          skipDuplicates: true,
-        });
-      }
-      return serializeMatch(await findMatch(tx, tournamentId, matchId));
+  async recordOfficialResultInTransaction(
+    tx: Prisma.TransactionClient,
+    record: OfficialResultRecord,
+  ): Promise<TournamentMatch> {
+    const { tournamentId, matchId, result, reportRef, recordedByUserId, facts } = record;
+    // The Tournament lock comes first. The replay check then runs under it, before the status and completion
+    // checks: a concurrent identical replay that waited on the lock must see the stored result, even when the
+    // first application has already completed the tournament.
+    const locked = await lockTournament(tx, tournamentId);
+    const replay = await tx.tournamentMatchResultRevision.findFirst({
+      where: { matchId, officialReportRef: reportRef },
     });
+    if (replay) return serializeMatch(await findMatch(tx, tournamentId, matchId));
+
+    requireStatus(locked, "IN_PROGRESS", "TOURNAMENT_NOT_IN_PROGRESS");
+    const match = await findMatch(tx, tournamentId, matchId);
+    if (!match.homeEntryId || !match.awayEntryId) {
+      throw new TournamentError("TOURNAMENT_MATCH_NOT_READY", "Both teams are not decided yet");
+    }
+    if (match.completedAt) {
+      throw new TournamentError(
+        "TOURNAMENT_MATCH_RESULT_RECORDED",
+        "A result is already recorded for this match",
+      );
+    }
+    const now = new Date();
+    // Same competition rules as a manual record: a League draw has no winner and never advances anyone; the
+    // table and champion are settled instead. Knockout keeps its winner rule and bracket advancement.
+    const isLeague = locked.competition === "LEAGUE";
+    const winnerEntryId = isLeague ? leagueWinnerOf(match, result) : winnerOf(match, result);
+    await writeResult(tx, matchId, result, winnerEntryId, now);
+    await appendRevision(tx, matchId, 1, result, winnerEntryId, recordedByUserId, null, {
+      source: "OFFICIAL",
+      officialReportRef: reportRef,
+    });
+    if (isLeague) {
+      await settleLeague(tx, tournamentId, now);
+    } else {
+      await advanceBracket(tx, tournamentId, match, winnerEntryId as string, now);
+    }
+    if (facts.length > 0) {
+      await tx.tournamentConfirmedFact.createMany({
+        data: facts.map((fact) => ({ tournamentMatchId: matchId, ...fact })),
+        skipDuplicates: true,
+      });
+    }
+    return serializeMatch(await findMatch(tx, tournamentId, matchId));
   }
 
   /**
@@ -838,6 +845,8 @@ export class PrismaTournamentRepository implements TournamentRepository {
       teamEntryId: row.teamEntryId,
       appearance: row.appearance,
       goals: row.goals,
+      assists: row.assists,
+      playingSeconds: row.playingSeconds,
       yellowCards: row.yellowCards,
       redCards: row.redCards,
       fouls: row.fouls,
@@ -856,6 +865,8 @@ export class PrismaTournamentRepository implements TournamentRepository {
       teamEntryId: row.teamEntryId,
       appearance: row.appearance,
       goals: row.goals,
+      assists: row.assists,
+      playingSeconds: row.playingSeconds,
       yellowCards: row.yellowCards,
       redCards: row.redCards,
       fouls: row.fouls,

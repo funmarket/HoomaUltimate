@@ -1,3 +1,5 @@
+import { asyncHandler } from "../middleware/async-handler.js";
+import { getAuth } from "../../modules/identity/http/auth-request.js";
 import { createTeamGameOfficiatingRouter } from "../../modules/teams/http/team-game-officiating.routes.js";
 import { createRideMeetingPointDirectionsRouter } from "../../modules/rides/http/ride-meeting-point-directions.routes.js";
 import { createRidePlannedRouteRouter } from "../../modules/rides/http/ride-planned-route.routes.js";
@@ -185,6 +187,42 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     createGamerMemberRouter(container.gamerService, container.gamerMatchService),
   );
   router.use("/tournaments", createTournamentMemberRouter(container.tournamentService));
+  router.get(
+    "/officiating/records/games/:gameId",
+    asyncHandler(async (req, res) => {
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json(
+        await container.sportingRecords.teamGameScore(
+          String(req.params.gameId),
+          getAuth(req).userId,
+        ),
+      );
+    }),
+  );
+  router.get(
+    "/officiating/records/teams/:teamId",
+    asyncHandler(async (req, res) => {
+      const records = await container.sportingRecords.teamMatchRecords(
+        String(req.params.teamId),
+        getAuth(req).userId,
+      );
+      res.setHeader("Cache-Control", "private, no-store");
+      if (!records) {
+        res
+          .status(404)
+          .json({ error: { code: "TEAM_NOT_FOUND", message: "Team records unavailable" } });
+        return;
+      }
+      res.json(records);
+    }),
+  );
+  router.get(
+    "/officiating/records/me",
+    asyncHandler(async (req, res) => {
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json(await container.sportingRecords.playerMatchRecords(getAuth(req).userId));
+    }),
+  );
   router.use("/tournaments", createRefereeBoardRouter(container.refereeBoardService));
   router.use(
     "/arena",

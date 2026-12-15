@@ -31,6 +31,8 @@ export interface ClockState {
   readonly revision: number;
 }
 
+export const OPERATIONAL_LIMIT_MS = 180 * 60 * 1000;
+
 export const EMPTY_CLOCK: ClockState = {
   rules: null,
   phase: "READY",

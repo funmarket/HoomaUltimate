@@ -55,6 +55,7 @@ export function tournamentRefereeFixturePort(tournaments: TournamentService): Re
       const away = detail.entries.find((entry) => entry.id === match.awayEntryId) ?? null;
       return {
         tournamentId: detail.id,
+        competition: detail.competition,
         tournamentMatchId: match.id,
         tournamentStatus: detail.status,
         isOrganizer: detail.isOrganizer,

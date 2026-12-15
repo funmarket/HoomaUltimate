@@ -6,9 +6,6 @@ import {
   officiatingEventSchema,
   officiatingPeriodSchema,
   officiatingResponseSchema,
-  officiatingReportConfirmSchema,
-  officiatingReportReturnSchema,
-  officiatingReportSubmitSchema,
   officiatingRevokeSchema,
   officiatingStoppageSchema,
 } from "@hooma/contracts/officiating";
@@ -69,49 +66,6 @@ export function createRefereeBoardRouter(
         );
       }),
     );
-
-  router.post(
-    `${base}/report`,
-    asyncHandler(async (req, res) => {
-      const { tournamentId, tournamentMatchId } = ids(req);
-      res.json(
-        await service.submitReport(
-          getAuth(req).userId,
-          tournamentId,
-          tournamentMatchId,
-          officiatingReportSubmitSchema.parse(req.body),
-        ),
-      );
-    }),
-  );
-  router.post(
-    `${base}/report/return`,
-    asyncHandler(async (req, res) => {
-      const { tournamentId, tournamentMatchId } = ids(req);
-      res.json(
-        await service.returnReport(
-          getAuth(req).userId,
-          tournamentId,
-          tournamentMatchId,
-          officiatingReportReturnSchema.parse(req.body),
-        ),
-      );
-    }),
-  );
-  router.post(
-    `${base}/report/confirm`,
-    asyncHandler(async (req, res) => {
-      const { tournamentId, tournamentMatchId } = ids(req);
-      res.json(
-        await service.confirmReport(
-          getAuth(req).userId,
-          tournamentId,
-          tournamentMatchId,
-          officiatingReportConfirmSchema.parse(req.body),
-        ),
-      );
-    }),
-  );
 
   if (!teamGame)
     router.post(

@@ -1004,7 +1004,7 @@ test("Disabling new tracked matches keeps a started fixture's report review open
     });
     const digest = submitted.report!.factsDigest;
     const organizerView = await off.state(f.organizer.id, t, m);
-    assert.equal(organizerView.viewer.canReviewReport, true);
+    assert.equal(organizerView.viewer.canReviewReport, false);
     assert.equal(
       organizerView.viewer.canActivate,
       false,
@@ -1059,7 +1059,7 @@ test("Return, resubmit and confirm: the organizer applies the official result on
     });
     assert.equal(returned.report?.status, "RETURNED");
     assert.equal(returned.report?.returnReason, "Recheck the first goal");
-    assert.equal(returned.viewer.canReviewReport, true);
+    assert.equal(returned.viewer.canReviewReport, false);
     await assert.rejects(board.confirmReport(f.organizer.id, t, m, { factsDigest: firstDigest }), {
       code: "OFFICIATING_INVALID_TRANSITION",
     });

@@ -15,6 +15,10 @@ import type {
 
 type Db = PrismaClient;
 type Tx = Prisma.TransactionClient;
+type FinalizeResult = (
+  tx: Tx,
+  input: Parameters<NonNullable<FixtureTx["finalizeResult"]>>[0],
+) => Promise<void>;
 
 export interface TeamGameBoardContext {
   lock(tx: Tx, gameId: string): Promise<void>;
@@ -35,6 +39,10 @@ type BoardRecord = {
   periodStartedAt: Date | null;
   elapsedBeforePeriodSeconds: number;
   kickedOffAt: Date | null;
+  operationalDeadlineAt: Date | null;
+  pausedAt: Date | null;
+  remainingOperationalMs: number | null;
+  timedOutAt: Date | null;
   stoppageStartedAt: Date | null;
   firstHalfStoppageSeconds: number;
   secondHalfStoppageSeconds: number;
@@ -56,6 +64,9 @@ type EventRecord = {
   side: EventRow["side"];
   playerUserId: string | null;
   incomingUserId: string | null;
+  ownGoal: boolean;
+  assistUserId: string | null;
+  correctsEventId: string | null;
   cardKind: EventRow["cardKind"];
   foulEventId: string | null;
   periodNumber: number;
@@ -84,6 +95,10 @@ function toBoard(record: BoardRecord): BoardRow {
     periodStartedAt: record.periodStartedAt,
     elapsedBeforePeriodSeconds: record.elapsedBeforePeriodSeconds,
     kickedOffAt: record.kickedOffAt,
+    operationalDeadlineAt: record.operationalDeadlineAt,
+    pausedAt: record.pausedAt,
+    remainingOperationalMs: record.remainingOperationalMs,
+    timedOutAt: record.timedOutAt,
     stoppageStartedAt: record.stoppageStartedAt,
     firstHalfStoppageSeconds: record.firstHalfStoppageSeconds,
     secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
@@ -109,6 +124,9 @@ function toEvent(record: EventRecord): EventRow {
     side: record.side,
     playerUserId: record.playerUserId,
     incomingUserId: record.incomingUserId,
+    ownGoal: record.ownGoal,
+    assistUserId: record.assistUserId,
+    correctsEventId: record.correctsEventId,
     cardKind: record.cardKind,
     foulEventId: record.foulEventId,
     periodNumber: record.periodNumber,
@@ -125,6 +143,9 @@ const EVENT_SELECT = {
   side: true,
   playerUserId: true,
   incomingUserId: true,
+  ownGoal: true,
+  assistUserId: true,
+  correctsEventId: true,
   cardKind: true,
   foulEventId: true,
   periodNumber: true,
@@ -137,10 +158,17 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
   constructor(
     private readonly db: Db,
     private readonly teamGame?: TeamGameBoardContext,
+    private readonly finalizeResult?: FinalizeResult,
   ) {}
 
   transaction<T>(work: (tx: FixtureTx) => Promise<T>): Promise<T> {
-    return this.db.$transaction((tx) => work(fixtureTx(tx, this.teamGame)));
+    return this.db.$transaction((tx) => {
+      const resultWriter = this.finalizeResult;
+      const fixture = fixtureTx(tx, this.teamGame);
+      return work(
+        resultWriter ? { ...fixture, finalizeResult: (input) => resultWriter(tx, input) } : fixture,
+      );
+    });
   }
 
   async readBoard(tournamentMatchId: string) {
@@ -245,6 +273,8 @@ function toReport(record: {
   boardRevision: number;
   homeScore: number;
   awayScore: number;
+  homePenalties: number | null;
+  awayPenalties: number | null;
   firstHalfStoppageSeconds: number;
   secondHalfStoppageSeconds: number;
   eventCount: number;
@@ -263,6 +293,8 @@ function toReport(record: {
     boardRevision: record.boardRevision,
     homeScore: record.homeScore,
     awayScore: record.awayScore,
+    homePenalties: record.homePenalties,
+    awayPenalties: record.awayPenalties,
     firstHalfStoppageSeconds: record.firstHalfStoppageSeconds,
     secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
     eventCount: record.eventCount,
@@ -377,6 +409,9 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
           side: event.side,
           playerUserId: event.playerUserId,
           incomingUserId: event.incomingUserId,
+          ownGoal: event.ownGoal ?? false,
+          assistUserId: event.assistUserId ?? null,
+          correctsEventId: event.correctsEventId ?? null,
           cardKind: event.cardKind,
           foulEventId: event.foulEventId,
           periodNumber: event.periodNumber,

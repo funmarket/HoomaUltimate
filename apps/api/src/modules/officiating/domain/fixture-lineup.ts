@@ -17,6 +17,7 @@ export interface SubstitutionFact {
   readonly kind: string;
   readonly playerUserId: string | null;
   readonly incomingUserId: string | null;
+  readonly cardKind?: string | null;
 }
 
 export interface FieldState {
@@ -24,6 +25,7 @@ export interface FieldState {
   readonly onField: Readonly<Record<LineupSide, ReadonlySet<string>>>;
   /** Frozen players of the side who are substitutes right now (frozen, not on the pitch). */
   readonly bench: Readonly<Record<LineupSide, ReadonlySet<string>>>;
+  readonly dismissed: ReadonlySet<string>;
   readonly frozen: Readonly<Record<LineupSide, ReadonlySet<string>>>;
 }
 
@@ -37,16 +39,32 @@ export function replayField(
     frozenBySide[player.side].add(player.userId);
     if (player.role === "STARTER") onField[player.side].add(player.userId);
   }
+  const cautioned = new Set<string>();
+  const dismissed = new Set<string>();
   for (const fact of substitutions) {
-    if (fact.kind !== "SUB" || !fact.side || !fact.playerUserId || !fact.incomingUserId) continue;
-    onField[fact.side].delete(fact.playerUserId);
-    onField[fact.side].add(fact.incomingUserId);
+    if (!fact.side || !fact.playerUserId) continue;
+    if (fact.kind === "CARD") {
+      if (
+        fact.cardKind === "RED" ||
+        (fact.cardKind === "YELLOW" && cautioned.has(fact.playerUserId))
+      ) {
+        dismissed.add(fact.playerUserId);
+        onField[fact.side].delete(fact.playerUserId);
+      } else if (fact.cardKind === "YELLOW") {
+        cautioned.add(fact.playerUserId);
+      }
+    } else if (fact.kind === "SUB" && fact.incomingUserId && !dismissed.has(fact.incomingUserId)) {
+      onField[fact.side].delete(fact.playerUserId);
+      onField[fact.side].add(fact.incomingUserId);
+    }
   }
+  const availableBench = (side: LineupSide) =>
+    new Set([...frozenBySide[side]].filter((id) => !onField[side].has(id) && !dismissed.has(id)));
   const bench: Record<LineupSide, Set<string>> = {
-    HOME: new Set([...frozenBySide.HOME].filter((id) => !onField.HOME.has(id))),
-    AWAY: new Set([...frozenBySide.AWAY].filter((id) => !onField.AWAY.has(id))),
+    HOME: availableBench("HOME"),
+    AWAY: availableBench("AWAY"),
   };
-  return { onField, bench, frozen: frozenBySide };
+  return { onField, bench, dismissed, frozen: frozenBySide };
 }
 
 /** An event attributed to a player must name someone frozen for that side. Attribution is never invented. */

@@ -472,6 +472,7 @@ model User {
   teamGameOfficialResultsRecorded TeamGameOfficialResult[] @relation("TeamGameOfficialResultRecorder")
   teamGameOfficialFacts           TeamGameOfficialFact[]   @relation("TeamGameOfficialFact")
   officiatingEventsRecorded     OfficiatingEvent[]             @relation("OfficiatingRecorder")
+  officiatingAssists            OfficiatingEvent[]             @relation("OfficiatingAssist")
   officiatingEventsAsPlayer     OfficiatingEvent[]             @relation("OfficiatingEventPlayer")
   officiatingEventsAsIncoming   OfficiatingEvent[]             @relation("OfficiatingEventIncoming")
   teamGameScheduleProposed      TeamGameScheduleProposal[]     @relation("TeamGameScheduleProposer")

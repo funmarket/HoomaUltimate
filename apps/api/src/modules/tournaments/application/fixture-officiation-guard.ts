@@ -9,6 +9,8 @@
  * caller holds the lock; the implementation reads without a second lock.
  */
 export interface FixtureOfficiationGuard {
+  /** Only an operational timeout releases the protection for the competition owner's result command. */
+  hasTimedOut?(tx: unknown, matchId: string): Promise<boolean>;
   /** Returns the subset of `tournamentMatchIds` that is officiated: enabled, or kicked off. */
   officiatedMatchIds(
     tx: unknown,

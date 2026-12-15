@@ -41,6 +41,7 @@ test("a side's totals sum only its own confirmed rows; a confirmed zero counts a
   assert.deepEqual(teamTotals(facts, "home"), {
     appearances: 2,
     goals: 2,
+    assists: 0,
     yellowCards: 1,
     redCards: 0,
     fouls: 3,
@@ -48,6 +49,7 @@ test("a side's totals sum only its own confirmed rows; a confirmed zero counts a
   assert.deepEqual(teamTotals(facts, "away"), {
     appearances: 1,
     goals: 1,
+    assists: 0,
     yellowCards: 0,
     redCards: 1,
     fouls: 2,

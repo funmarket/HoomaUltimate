@@ -1,3 +1,4 @@
+import type { OfficialResultWriter } from "./official-result-writer.js";
 import type { ClockState } from "../domain/match-clock.js";
 
 // Ports the Referee Board needs. Officiating owns its own state; fixture identity and result authority stay with
@@ -6,6 +7,10 @@ import type { ClockState } from "../domain/match-clock.js";
 export type AssignmentStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
 
 export interface BoardRow extends ClockState {
+  readonly operationalDeadlineAt: Date | null;
+  readonly pausedAt: Date | null;
+  readonly remainingOperationalMs: number | null;
+  readonly timedOutAt: Date | null;
   readonly id: string;
   readonly enabled: boolean;
 }
@@ -24,6 +29,9 @@ export interface EventRow {
   readonly side: "HOME" | "AWAY" | null;
   readonly playerUserId: string | null;
   readonly incomingUserId: string | null;
+  readonly ownGoal?: boolean;
+  readonly assistUserId?: string | null;
+  readonly correctsEventId?: string | null;
   readonly cardKind: "WARNING" | "YELLOW" | "RED" | null;
   readonly foulEventId: string | null;
   readonly periodNumber: number;
@@ -43,6 +51,8 @@ export interface ReportRow {
   readonly boardRevision: number;
   readonly homeScore: number;
   readonly awayScore: number;
+  readonly homePenalties?: number | null;
+  readonly awayPenalties?: number | null;
   readonly firstHalfStoppageSeconds: number;
   readonly secondHalfStoppageSeconds: number;
   readonly eventCount: number;
@@ -85,6 +95,9 @@ export interface NewEvent {
   readonly side: EventRow["side"];
   readonly playerUserId: string | null;
   readonly incomingUserId: string | null;
+  readonly ownGoal?: boolean;
+  readonly assistUserId?: string | null;
+  readonly correctsEventId?: string | null;
   readonly cardKind: EventRow["cardKind"];
   readonly foulEventId: string | null;
   readonly periodNumber: number;
@@ -104,6 +117,7 @@ export interface LineupRow {
 export type OfficialEligibility = "ELIGIBLE" | "MISSING" | "INELIGIBLE";
 
 export interface FixtureTx {
+  finalizeResult?: OfficialResultWriter["apply"];
   /**
    * Serialises every command on the fixture: locks the owning Tournament row first (the same lock Tournament's own
    * result and participant writes take), then the board row, then returns the board read after those locks.
@@ -159,6 +173,7 @@ export interface RefereeBoardStore {
 export interface RefereeFixture {
   readonly tournamentId: string | null;
   readonly tournamentMatchId: string | null;
+  readonly competition?: "KNOCKOUT" | "LEAGUE";
   readonly tournamentStatus: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
   readonly teamGameId?: string;
   readonly abandonedAt?: Date | null;

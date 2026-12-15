@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { request } from "../http";
+import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { HoomaApiError } from "../api";
 import type { TeamChallengeMessageView, TeamGameDetail } from "../api";
 import { useHoomaFrontend } from "../context";
@@ -73,7 +75,29 @@ export function TeamGamePage({ gameId }: { readonly gameId: string }) {
   );
 }
 
+type MatchScore = {
+  status: "LIVE" | "INTERRUPTED" | "FINAL";
+  score: { home: number; away: number };
+};
+const needsMatchScoreRefresh = (value: MatchScore | null) =>
+  value === null || value.status === "LIVE";
+
 function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
+  const { transport } = useHoomaFrontend();
+  const load = useMemo(
+    () =>
+      game.challenge &&
+      (game.status === "CONFIRMED" || game.status === "COMPLETED" || game.status === "ABANDONED")
+        ? (signal: AbortSignal) =>
+            request<MatchScore | null>(
+              transport,
+              `/api/v1/officiating/records/games/${encodeURIComponent(game.id)}`,
+              { signal },
+            )
+        : null,
+    [transport, game.challenge, game.status, game.id],
+  );
+  const sporting = useVisibleSportingRead(load, needsMatchScoreRefresh);
   const location = game.place?.name || game.venueName || game.address;
   return (
     <article className="team-game-card">
@@ -82,6 +106,16 @@ function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
         <h2>
           {game.homeTeam.name} <em>vs</em> {game.awayTeam.name}
         </h2>
+        {sporting ? (
+          <p role="status">
+            {sporting.status === "FINAL"
+              ? "Final"
+              : sporting.status === "INTERRUPTED"
+                ? "Interrupted"
+                : "Live"}{" "}
+            · {sporting.score.home} : {sporting.score.away}
+          </p>
+        ) : null}
         <div className="team-match__facts">
           <p>{friendlyDate(game.scheduledAt)}</p>
           {location ? <p className="team-game-location">{location}</p> : null}

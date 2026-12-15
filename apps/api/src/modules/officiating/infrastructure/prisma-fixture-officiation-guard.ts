@@ -8,6 +8,14 @@ import type { FixtureOfficiationGuard } from "../../tournaments/application/fixt
  * Lock order: Tournament row, then OfficiatingMatch row.
  */
 export class PrismaFixtureOfficiationGuard implements FixtureOfficiationGuard {
+  async hasTimedOut(tx: unknown, tournamentMatchId: string): Promise<boolean> {
+    const board = await (tx as Prisma.TransactionClient).officiatingMatch.findUnique({
+      where: { tournamentMatchId },
+      select: { timedOutAt: true },
+    });
+    return Boolean(board?.timedOutAt);
+  }
+
   async officiatedMatchIds(
     tx: unknown,
     tournamentMatchIds: readonly string[],

@@ -1,3 +1,6 @@
+import type { TeamMatchRecords } from "@hooma/contracts/officiating";
+import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
+import { request } from "../http";
 import { TeamGamesPanel } from "./TeamGamesPanel";
 import { TeamRoomWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
@@ -119,6 +122,7 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
       </div>
 
       <div className="hooma-lane--content">
+        {canManage ? <TeamFootballRecords teamId={team.id} /> : null}
         <TeamGamesPanel teamId={team.id} />
         <TeamRoomWhistleBoard teamId={team.id} />
         <div className="two-col team-profile-grid">
@@ -211,5 +215,36 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
         </section>
       </div>
     </div>
+  );
+}
+
+const trackTeamRecords = () => true;
+
+function TeamFootballRecords({ teamId }: { readonly teamId: string }) {
+  const { transport } = useHoomaFrontend();
+  const load = useMemo(
+    () => (signal: AbortSignal) =>
+      request<TeamMatchRecords>(
+        transport,
+        `/api/v1/officiating/records/teams/${encodeURIComponent(teamId)}`,
+        { signal },
+      ),
+    [transport, teamId],
+  );
+  const stats = useVisibleSportingRead(load, trackTeamRecords);
+  if (!stats || (!stats.liveMatches && !stats.playedMatches)) return null;
+  return (
+    <section className="team-profile-lineup-section" aria-label="Football records">
+      <h2>Football records</h2>
+      <p>
+        {stats.wins} wins · {stats.draws} draws · {stats.losses} losses · {stats.cleanSheets} clean
+        sheets
+      </p>
+      <p>
+        {stats.goals} goals · {stats.assists} assists · {stats.fouls} fouls · {stats.yellowCards}{" "}
+        yellow · {stats.redCards} red
+      </p>
+      {stats.liveMatches ? <p role="status">Event totals include live matches</p> : null}
+    </section>
   );
 }

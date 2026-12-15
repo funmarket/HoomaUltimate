@@ -1,3 +1,4 @@
+import type { PlayerMatchRecords } from "@hooma/contracts/officiating";
 import type {
   ProfileVisibility,
   ProfileVisibilityUpdate,
@@ -33,6 +34,8 @@ export type CanonicalPublicProfile = {
 export function createProfileApi(transport: HoomaTransport) {
   return {
     mine: () => request<ProfileResponse>(transport, "/api/v1/me/profile"),
+    playerMatchRecords: (signal: AbortSignal) =>
+      request<PlayerMatchRecords>(transport, "/api/v1/officiating/records/me", { signal }),
     visibility: () => request<ProfileVisibility>(transport, "/api/v1/me/profile/visibility"),
     updateVisibility: (input: ProfileVisibilityUpdate) =>
       request<ProfileVisibility>(transport, "/api/v1/me/profile/visibility", {

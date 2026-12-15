@@ -25,7 +25,7 @@ const PASSWORD = "correct horse battery staple";
  * routes, the composed container (with confirmation enabled through its environment switch) and the database.
  * Nothing is stubbed; every write is read back through the API or the database.
  */
-test("official report journey over HTTP: submit, return, resubmit, confirm, projection", async () => {
+test("End Match records the official Tournament result and projects facts exactly once", async () => {
   const previous = process.env.OFFICIATING_CONFIRMATION_ENABLED;
   process.env.OFFICIATING_CONFIRMATION_ENABLED = "true";
   const container = createContainer(config);
@@ -215,51 +215,35 @@ test("official report journey over HTTP: submit, return, resubmit, confirm, proj
       })
     ).json;
     assert.equal(state.score.home, 1);
+    const livePlayer = await call("GET", "/api/v1/officiating/records/me", home1.cookie);
+    assert.equal(livePlayer.json.goals, 1);
+    assert.equal(livePlayer.json.liveMatches, 1);
+    assert.equal(livePlayer.json.playedMatches, 0);
+    const liveTeam = await call(
+      "GET",
+      `/api/v1/tournaments/${tournamentId}/matches/${m}/team-facts`,
+      organizer.cookie,
+    );
+    assert.equal(liveTeam.json.live, true);
+    assert.ok(liveTeam.json.players.some((player: { goals: number }) => player.goals === 1));
     state = (await period("END_FIRST_PERIOD")(state.revision)).json;
     state = (await period("START_SECOND_HALF")(state.revision)).json;
-    state = (await period("FULL_TIME")(state.revision)).json;
-    assert.equal(state.phase, "FULL_TIME");
-
-    // The official submits; an outsider sees no report and cannot review it.
-    const submitted = await call("POST", `${board}/report`, official.cookie, {
-      expectedRevision: state.revision,
+    const endRevision = state.revision;
+    const unauthorized = await call("POST", `${board}/period`, outsider.cookie, {
+      command: "FULL_TIME",
+      expectedRevision: endRevision,
     });
-    assert.equal(submitted.status, 200);
-    assert.equal(submitted.json.report.status, "SUBMITTED");
-    const digest = submitted.json.report.factsDigest as string;
-    const viewed = await call("GET", board, outsider.cookie);
-    assert.equal(viewed.json.report, null);
-    assert.equal(viewed.json.viewer.canReviewReport, false);
-    const refused = await call("POST", `${board}/report/confirm`, outsider.cookie, {
-      factsDigest: digest,
-    });
-    assert.equal(refused.status, 403);
-    assert.equal(refused.json.error?.code ?? refused.json.code, "OFFICIATING_FORBIDDEN");
-
-    // The organizer sees the review controls, returns the report with a reason, and the official resubmits.
-    const reviewer = (await call("GET", board, organizer.cookie)).json;
-    assert.equal(reviewer.viewer.canReviewReport, true);
-    const returned = await call("POST", `${board}/report/return`, organizer.cookie, {
-      factsDigest: digest,
-      reason: "Recheck the goal",
-    });
-    assert.equal(returned.status, 200);
-    assert.equal(returned.json.report.status, "RETURNED");
-    const resubmitted = await call("POST", `${board}/report`, official.cookie, {
-      expectedRevision: returned.json.revision,
-    });
-    assert.equal(resubmitted.json.report.status, "SUBMITTED");
-    assert.deepEqual(
-      resubmitted.json.report.history.map((step: { action: string }) => step.action),
-      ["SUBMITTED", "RETURNED", "RESUBMITTED"],
-    );
-
-    // Confirmation applies the official result to Tournament and projects the facts.
-    const confirmed = await call("POST", `${board}/report/confirm`, organizer.cookie, {
-      factsDigest: resubmitted.json.report.factsDigest,
-    });
-    assert.equal(confirmed.status, 200);
-    assert.equal(confirmed.json.report.status, "CONFIRMED");
+    assert.equal(unauthorized.status, 403);
+    const [ended, retry] = await Promise.all([
+      period("FULL_TIME")(endRevision),
+      period("FULL_TIME")(endRevision),
+    ]);
+    for (const response of [ended, retry]) {
+      assert.equal(response.status, 200);
+      assert.equal(response.json.phase, "FULL_TIME");
+      assert.equal(response.json.report.status, "CONFIRMED");
+    }
+    assert.equal((await call("GET", board, outsider.cookie)).json.report, null);
 
     const after = (await call("GET", `/api/v1/tournaments/${tournamentId}`, organizer.cookie)).json;
     const played = after.matches.find((candidate: { id: string }) => candidate.id === m);
@@ -273,6 +257,10 @@ test("official report journey over HTTP: submit, return, resubmit, confirm, proj
     assert.equal(mine.json.items.length, 1);
     assert.equal(mine.json.items[0].goals, 1);
     assert.equal(mine.json.items[0].role, "PLAYER");
+    const finalPlayer = await call("GET", "/api/v1/officiating/records/me", home1.cookie);
+    assert.equal(finalPlayer.json.goals, 1);
+    assert.equal(finalPlayer.json.playedMatches, 1);
+    assert.equal(finalPlayer.json.liveMatches, 0);
     const officialFacts = await call(
       "GET",
       "/api/v1/tournaments/confirmed-facts/me",
@@ -281,11 +269,6 @@ test("official report journey over HTTP: submit, return, resubmit, confirm, proj
     assert.equal(officialFacts.json.items[0].role, "REFEREE");
     assert.equal(officialFacts.json.items[0].appearance, false);
 
-    // Replaying the confirmation over HTTP changes nothing.
-    const replay = await call("POST", `${board}/report/confirm`, organizer.cookie, {
-      factsDigest: resubmitted.json.report.factsDigest,
-    });
-    assert.equal(replay.json.report.status, "CONFIRMED");
     assert.equal(await db.tournamentConfirmedFact.count({ where: { tournamentMatchId: m } }), 3);
   } finally {
     server.closeAllConnections();

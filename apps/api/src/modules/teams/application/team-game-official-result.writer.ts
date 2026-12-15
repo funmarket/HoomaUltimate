@@ -12,6 +12,8 @@ export interface TeamGameOfficialFactInput {
   readonly side: TeamGameFactSide | null;
   readonly appearance: boolean;
   readonly goals: number;
+  readonly assists?: number;
+  readonly playingSeconds?: number;
   readonly yellowCards: number;
   readonly redCards: number;
   readonly fouls: number;

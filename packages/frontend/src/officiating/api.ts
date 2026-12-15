@@ -4,9 +4,6 @@ import type {
   OfficiatingAppointment,
   OfficiatingEvent,
   OfficiatingPeriod,
-  OfficiatingReportConfirm,
-  OfficiatingReportReturn,
-  OfficiatingReportSubmit,
   OfficiatingResponse,
   OfficiatingRevoke,
   OfficiatingState,
@@ -78,24 +75,6 @@ export function createRefereeBoardApi(
       request<OfficiatingState>(
         transport,
         `${board(tournamentId, matchId)}/added-time`,
-        json("POST", input),
-      ),
-    submitReport: (tournamentId: string, matchId: string, input: OfficiatingReportSubmit) =>
-      request<OfficiatingState>(
-        transport,
-        `${board(tournamentId, matchId)}/report`,
-        json("POST", input),
-      ),
-    returnReport: (tournamentId: string, matchId: string, input: OfficiatingReportReturn) =>
-      request<OfficiatingState>(
-        transport,
-        `${board(tournamentId, matchId)}/report/return`,
-        json("POST", input),
-      ),
-    confirmReport: (tournamentId: string, matchId: string, input: OfficiatingReportConfirm) =>
-      request<OfficiatingState>(
-        transport,
-        `${board(tournamentId, matchId)}/report/confirm`,
         json("POST", input),
       ),
     recordEvent: (tournamentId: string, matchId: string, input: OfficiatingEvent) =>

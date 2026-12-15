@@ -41,10 +41,16 @@ export function RefereeBoardPanel({
   const { state, error, busy, act, reload } = useRefereeBoard(api, tournamentId, matchId);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
   const [sheetSide, setSheetSide] = useState<"HOME" | "AWAY">("HOME");
+  const [scorer, setScorer] = useState("");
+  const [assister, setAssister] = useState("");
+  const [ownGoal, setOwnGoal] = useState(false);
+  const [correctsEventId, setCorrectsEventId] = useState("");
   const [outgoing, setOutgoing] = useState<string | null>(null);
   const [cardKind, setCardKind] = useState<CardKind>("YELLOW");
   const [addedOpen, setAddedOpen] = useState(false);
   const [addedMinutes, setAddedMinutes] = useState("1");
+  const [homePenalties, setHomePenalties] = useState("");
+  const [awayPenalties, setAwayPenalties] = useState("");
   const [periodOpen, setPeriodOpen] = useState(false);
   // The command key of the last command this viewer sent; the receipt is read back from the server timeline by key.
   const [receiptKey, setReceiptKey] = useState<string | null>(null);
@@ -56,10 +62,16 @@ export function RefereeBoardPanel({
     pendingEvent.current = null;
     setSheet(null);
     setSheetSide("HOME");
+    setScorer("");
+    setAssister("");
+    setOwnGoal(false);
+    setCorrectsEventId("");
     setOutgoing(null);
     setCardKind("YELLOW");
     setAddedOpen(false);
     setPeriodOpen(false);
+    setHomePenalties("");
+    setAwayPenalties("");
     setReceiptKey(null);
   }, [contextKey]);
 
@@ -98,38 +110,20 @@ export function RefereeBoardPanel({
   const canControl = state.viewer.canControl;
   const assignment = state.assignment;
   const phase = state.phase;
+  const paused = Boolean(state.pausedAt);
+  const timedOut = Boolean(state.timedOutAt);
+  const playingPeriod = phase === "FIRST_HALF" || phase === "SECOND_HALF";
+  const live = playingPeriod && !paused && !timedOut;
+  const needsShootout = state.competition === "KNOCKOUT" && state.score.home === state.score.away;
+  const validShootout =
+    [homePenalties, awayPenalties].every((value) => /^\d{1,2}$/.test(value)) &&
+    Number(homePenalties) !== Number(awayPenalties);
+  const canRecord = canControl && live;
   const stoppageRunning = state.stoppage !== null;
   const isOrganizer = state.viewer.canManage;
   const isPending = state.viewer.role === "PENDING_OFFICIAL";
 
   // Every command is based on the revision of the state it is applied to, not on the render that created it.
-  // Organizer review of the official report. Shown only when the server reports confirmation enabled for this viewer.
-  const reviewReport = state.report;
-  const reviewBlock =
-    state.viewer.canReviewReport && reviewReport && phase === "FULL_TIME" ? (
-      <ReportReview
-        report={reviewReport}
-        busy={busy}
-        onConfirm={() =>
-          run(() =>
-            api.confirmReport(tournamentId, matchId, {
-              factsDigest: reviewReport.factsDigest,
-              ...(state.teamGameId && { expectedReportRevision: reviewReport.boardRevision }),
-            }),
-          )
-        }
-        onReturn={(reason) =>
-          run(() =>
-            api.returnReport(tournamentId, matchId, {
-              factsDigest: reviewReport.factsDigest,
-              ...(state.teamGameId && { expectedReportRevision: reviewReport.boardRevision }),
-              reason,
-            }),
-          )
-        }
-      />
-    ) : null;
-
   const run = (
     command: (revision: number) => Promise<OfficiatingState>,
     done?: () => void,
@@ -143,7 +137,7 @@ export function RefereeBoardPanel({
   // Event picking uses the frozen lineup only; a player who is not frozen for a side is never offered.
   const sideLineup: OfficiatingSideLineup = state.lineup[sheetSide === "HOME" ? "home" : "away"];
   const onField = sideLineup.players.filter((player) => player.onField);
-  const bench = sideLineup.players.filter((player) => !player.onField);
+  const bench = sideLineup.players.filter((player) => !player.onField && !player.dismissed);
   // A yellow or red card links to one foul on the same side that has no card yet, against the foul's player.
   const carded = new Set(
     state.timeline.filter((e) => e.kind === "CARD" && e.foulEventId).map((e) => e.foulEventId),
@@ -162,6 +156,9 @@ export function RefereeBoardPanel({
     playerUserId: string | null;
     incomingUserId?: string | null;
     foulEventId?: string | null;
+    assistUserId?: string | null;
+    ownGoal?: boolean;
+    correctsEventId?: string;
   }) => {
     // A retry of the same event (same content) reuses its command key, so an ambiguous network failure cannot record
     // it twice. The key is released only when the server confirms the event, so the next identical action is new.
@@ -172,6 +169,9 @@ export function RefereeBoardPanel({
       input.playerUserId,
       input.incomingUserId ?? null,
       input.foulEventId ?? null,
+      input.assistUserId ?? null,
+      input.ownGoal ?? false,
+      input.correctsEventId ?? null,
     ]);
     const pending = pendingEvent.current;
     const reusable = pending && pending.context === contextKey && pending.signature === signature;
@@ -189,6 +189,10 @@ export function RefereeBoardPanel({
         pendingEvent.current = null;
         setSheet(null);
         setOutgoing(null);
+        setScorer("");
+        setAssister("");
+        setOwnGoal(false);
+        setCorrectsEventId("");
       },
     ).then((outcome) => {
       // A refusal releases the key, so the next action is a new event. An unknown outcome keeps the key for the retry.
@@ -205,7 +209,8 @@ export function RefereeBoardPanel({
     !canControl &&
     !isOrganizer &&
     !isPending &&
-    !state.viewer.canReviewReport &&
+    state.viewer.role !== "ORGANIZER" &&
+    state.viewer.role !== "OFFICIAL" &&
     !state.abandoned
   )
     return null;
@@ -313,8 +318,11 @@ export function RefereeBoardPanel({
       <RefereeBoardCard
         home={model.home}
         away={model.away}
-        phaseLabel={PERIOD_LABEL[phase].toUpperCase()}
-        live={phase === "FIRST_HALF" || phase === "SECOND_HALF"}
+        phaseLabel={
+          timedOut ? "CARD EXPIRED" : paused ? "PAUSED" : PERIOD_LABEL[phase].toUpperCase()
+        }
+        live={live}
+        paused={paused && !timedOut}
         clockLabel={model.clockLabel}
         stoppage={model.stoppage ? { label: model.stoppage.elapsedLabel, running: true } : null}
         events={model.timeline.map((item): RefereeBoardCardEvent => ({
@@ -325,8 +333,32 @@ export function RefereeBoardPanel({
           kind: item.kind,
         }))}
         pending={busy}
+        clockControl={
+          playingPeriod && canControl ? (
+            <button
+              type="button"
+              className="referee-board-panel__action"
+              disabled={busy}
+              onClick={() =>
+                run((revision) =>
+                  api.period(tournamentId, matchId, {
+                    command: paused ? "RESUME" : "PAUSE",
+                    expectedRevision: revision,
+                  }),
+                )
+              }
+            >
+              {paused ? "Resume match" : "Pause match"}
+            </button>
+          ) : null
+        }
         outOfPlay={
           <>
+            {timedOut ? (
+              <p className="referee-board-panel__status" role="status">
+                The Referee Card expired. The recorded match history is preserved.
+              </p>
+            ) : null}
             {phase === "READY" && canControl ? (
               <div className="referee-board-panel__row">
                 <p className="referee-board-panel__status">{model.kickoffLabel}</p>
@@ -364,33 +396,11 @@ export function RefereeBoardPanel({
               >
                 Start second half
               </button>
-            ) : phase === "FULL_TIME" &&
-              canControl &&
-              (!state.report || state.report.status === "RETURNED") ? (
-              <div className="referee-board-panel__row">
-                <p className="referee-board-panel__status" role="status">
-                  {state.report
-                    ? `Returned by the organizer${state.report.returnReason ? `: ${state.report.returnReason}` : ""}. Correct the record, then resubmit.`
-                    : "Full time. Submit the official report for this fixture."}
-                </p>
-                <button
-                  type="button"
-                  className="referee-board-panel__action"
-                  disabled={busy}
-                  onClick={() =>
-                    run((revision) =>
-                      api.submitReport(tournamentId, matchId, { expectedRevision: revision }),
-                    )
-                  }
-                >
-                  {state.report ? "Resubmit official report" : "Submit official report"}
-                </button>
-              </div>
             ) : phase === "FULL_TIME" ? (
               <p className="referee-board-panel__status" role="status">
                 {state.report ? (
                   <>
-                    <span>Official report submitted</span>
+                    <span>Official result recorded</span>
                     <span>
                       {` · ${state.report.submittedByName ? `by ${state.report.submittedByName} · ` : ""}final score ${state.report.homeScore} : ${state.report.awayScore} · ${state.report.eventCount} events`}
                     </span>
@@ -400,16 +410,11 @@ export function RefereeBoardPanel({
                 )}
               </p>
             ) : null}
-            {reviewBlock}
           </>
         }
-        onRecordEvent={
-          canControl && (phase === "FIRST_HALF" || phase === "SECOND_HALF")
-            ? (kind) => setSheet(kind)
-            : undefined
-        }
+        onRecordEvent={canRecord ? (kind) => setSheet(kind) : undefined}
         onStartStoppage={
-          canControl && (phase === "FIRST_HALF" || phase === "SECOND_HALF") && !stoppageRunning
+          canRecord && !stoppageRunning
             ? () =>
                 run((revision) =>
                   api.stoppage(tournamentId, matchId, {
@@ -430,19 +435,13 @@ export function RefereeBoardPanel({
                 )
             : undefined
         }
-        onOpenAddedTime={
-          canControl && (phase === "FIRST_HALF" || phase === "SECOND_HALF")
-            ? () => setAddedOpen((open) => !open)
-            : undefined
-        }
+        onOpenAddedTime={canRecord ? () => setAddedOpen((open) => !open) : undefined}
         onOpenPeriodControls={
-          canControl && (phase === "FIRST_HALF" || phase === "SECOND_HALF")
-            ? () => setPeriodOpen((open) => !open)
-            : undefined
+          canControl && playingPeriod ? () => setPeriodOpen((open) => !open) : undefined
         }
       />
 
-      {addedOpen && canControl ? (
+      {addedOpen && canRecord ? (
         <form
           className="referee-board-panel__sheet"
           onSubmit={(event) => {
@@ -474,7 +473,7 @@ export function RefereeBoardPanel({
 
       {periodOpen && canControl ? (
         <div className="referee-board-panel__sheet" role="group" aria-label="Period controls">
-          {phase === "FIRST_HALF" && !stoppageRunning ? (
+          {phase === "FIRST_HALF" && !paused && !stoppageRunning ? (
             <button
               type="button"
               className="referee-board-panel__action"
@@ -493,29 +492,58 @@ export function RefereeBoardPanel({
               End first half
             </button>
           ) : null}
-          {phase === "SECOND_HALF" && !stoppageRunning ? (
-            <button
-              type="button"
-              className="referee-board-panel__action"
-              disabled={busy}
-              onClick={() =>
-                run(
-                  (revision) =>
-                    api.period(tournamentId, matchId, {
-                      command: "FULL_TIME",
-                      expectedRevision: revision,
-                    }),
-                  () => setPeriodOpen(false),
-                )
-              }
-            >
-              Full time
-            </button>
+          {phase === "SECOND_HALF" ? (
+            <>
+              {needsShootout ? (
+                <div className="referee-board-panel__row">
+                  <label className="referee-board-panel__field">
+                    <span>Home penalties</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={2}
+                      value={homePenalties}
+                      onChange={(event) => setHomePenalties(event.target.value)}
+                    />
+                  </label>
+                  <label className="referee-board-panel__field">
+                    <span>Away penalties</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={2}
+                      value={awayPenalties}
+                      onChange={(event) => setAwayPenalties(event.target.value)}
+                    />
+                  </label>
+                </div>
+              ) : null}
+              <button
+                type="button"
+                className="referee-board-panel__action"
+                disabled={busy || (needsShootout && !validShootout)}
+                onClick={() =>
+                  run(
+                    (revision) =>
+                      api.period(tournamentId, matchId, {
+                        command: "FULL_TIME",
+                        ...(needsShootout && {
+                          shootout: { home: Number(homePenalties), away: Number(awayPenalties) },
+                        }),
+                        expectedRevision: revision,
+                      }),
+                    () => setPeriodOpen(false),
+                  )
+                }
+              >
+                End match
+              </button>
+            </>
           ) : null}
         </div>
       ) : null}
 
-      {sheet && canControl ? (
+      {sheet && canRecord ? (
         <div className="referee-board-panel__sheet" role="group" aria-label={`Record ${sheet}`}>
           <div className="referee-board-panel__sides" role="tablist">
             {(["HOME", "AWAY"] as const).map((side) => (
@@ -528,6 +556,9 @@ export function RefereeBoardPanel({
                 onClick={() => {
                   setSheetSide(side);
                   setOutgoing(null);
+                  setScorer("");
+                  setAssister("");
+                  setCorrectsEventId("");
                 }}
               >
                 {side === "HOME"
@@ -555,7 +586,97 @@ export function RefereeBoardPanel({
           {sheet === "SUB" && !outgoing ? (
             <p className="referee-board-panel__status">Choose the player coming off.</p>
           ) : null}
-          {sheet === "CARD" && cardKind !== "WARNING" ? (
+          {sheet === "GOAL" ? (
+            <div className="referee-board-panel__row">
+              <label className="referee-board-panel__field">
+                <span>Goal</span>
+                <select
+                  value={correctsEventId}
+                  onChange={(event) => {
+                    setCorrectsEventId(event.target.value);
+                    setScorer("");
+                    setAssister("");
+                  }}
+                >
+                  <option value="">New goal</option>
+                  {state.timeline
+                    .filter((event) => event.kind === "GOAL" && event.side === sheetSide)
+                    .map((event) => (
+                      <option key={event.id} value={event.id}>
+                        {Math.floor(event.clockSeconds / 60)}′ {event.playerName ?? "Unknown"}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="referee-board-panel__field">
+                <span>Own goal</span>
+                <input
+                  type="checkbox"
+                  checked={ownGoal}
+                  onChange={(event) => {
+                    setOwnGoal(event.target.checked);
+                    setScorer("");
+                    setAssister("");
+                  }}
+                />
+              </label>
+              <label className="referee-board-panel__field">
+                <span>Scorer</span>
+                <select
+                  value={scorer}
+                  onChange={(event) => {
+                    setScorer(event.target.value);
+                    setAssister("");
+                  }}
+                >
+                  <option value="">Unknown scorer</option>
+                  {(ownGoal
+                    ? state.lineup[sheetSide === "HOME" ? "away" : "home"].players
+                    : sideLineup.players
+                  )
+                    .filter((player) => correctsEventId || player.onField)
+                    .map((player) => (
+                      <option key={player.userId} value={player.userId}>
+                        {player.name ?? "Player"}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {!ownGoal && scorer ? (
+                <label className="referee-board-panel__field">
+                  <span>Assist</span>
+                  <select value={assister} onChange={(event) => setAssister(event.target.value)}>
+                    <option value="">No recorded assist</option>
+                    {sideLineup.players
+                      .filter(
+                        (player) => player.userId !== scorer && (correctsEventId || player.onField),
+                      )
+                      .map((player) => (
+                        <option key={player.userId} value={player.userId}>
+                          {player.name ?? "Player"}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ) : null}
+              <button
+                type="button"
+                className="referee-board-panel__action"
+                disabled={busy}
+                onClick={() =>
+                  void recordWithKey({
+                    kind: "GOAL",
+                    playerUserId: scorer || null,
+                    ownGoal,
+                    assistUserId: assister || null,
+                    ...(correctsEventId && { correctsEventId }),
+                  })
+                }
+              >
+                {correctsEventId ? "Correct attribution" : "Record goal"}
+              </button>
+            </div>
+          ) : sheet === "CARD" && cardKind !== "WARNING" && linkableFouls.length > 0 ? (
             <div className="referee-board-panel__fouls" role="group" aria-label="Linked foul">
               {linkableFouls.length === 0 ? (
                 <p className="referee-board-panel__status">
@@ -646,6 +767,9 @@ function eventPayload(
     playerUserId: string | null;
     incomingUserId?: string | null;
     foulEventId?: string | null;
+    assistUserId?: string | null;
+    ownGoal?: boolean;
+    correctsEventId?: string;
   },
   side: "HOME" | "AWAY",
   cardKind: CardKind,
@@ -665,6 +789,16 @@ function eventPayload(
       cardKind,
       playerUserId: input.playerUserId,
       foulEventId: input.foulEventId ?? null,
+    };
+  }
+  if (input.kind === "GOAL") {
+    return {
+      kind: "GOAL" as const,
+      side,
+      playerUserId: input.playerUserId,
+      ownGoal: input.ownGoal ?? false,
+      assistUserId: input.assistUserId ?? null,
+      ...(input.correctsEventId && { correctsEventId: input.correctsEventId }),
     };
   }
   return { kind: input.kind, side, playerUserId: input.playerUserId };
@@ -713,98 +847,22 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
             ? "Card"
             : event.kind === "FOUL"
               ? "Foul"
-              : "Goal",
+              : event.ownGoal
+                ? "Own goal"
+                : "Goal",
       detail:
         event.kind === "SUB"
           ? `${event.playerName ?? "Player"} off · ${event.incomingName ?? "Player"} on`
           : event.kind === "CARD"
-            ? `${event.cardKind ?? ""} · ${event.playerName ?? "Player"}`
-            : (event.playerName ?? "Unnamed"),
+            ? `${event.secondCaution ? "Second caution · sent off" : event.cardKind ?? ""} · ${event.playerName ?? "Player"}`
+            : [
+                event.playerName ?? "Unnamed",
+                event.assistName ? `Assist: ${event.assistName}` : "",
+                event.corrected ? "Corrected" : "",
+              ]
+                .filter(Boolean)
+                .join(" · "),
       kind: event.kind,
     })),
   };
-}
-
-type ReviewReport = NonNullable<OfficiatingState["report"]>;
-
-const REVIEW_STATUS: Record<ReviewReport["status"], string> = {
-  SUBMITTED: "Awaiting your review",
-  RETURNED: "Returned to the official",
-  CONFIRMING: "Confirmation did not finish. Retry to apply the result.",
-  CONFIRMED: "Confirmed",
-};
-
-/** The organizer's decision on a submitted report: return it with a reason, or confirm the result it states. */
-function ReportReview({
-  report,
-  busy,
-  onConfirm,
-  onReturn,
-}: {
-  report: ReviewReport;
-  busy: boolean;
-  onConfirm: () => unknown;
-  onReturn: (reason: string) => unknown;
-}) {
-  const [reason, setReason] = useState("");
-  const trimmed = reason.trim();
-  return (
-    <section className="referee-board-panel__review" aria-label="Official report review">
-      <p className="referee-board-panel__status" role="status">
-        {REVIEW_STATUS[report.status]}
-        {report.status === "RETURNED" && report.returnReason ? `: ${report.returnReason}` : ""}
-        {report.status === "CONFIRMED" && report.confirmedByName
-          ? ` by ${report.confirmedByName}`
-          : ""}
-      </p>
-      {report.status === "SUBMITTED" ? (
-        <>
-          <label className="referee-board-panel__field">
-            <span>Return reason</span>
-            <textarea
-              maxLength={300}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </label>
-          <div className="referee-board-panel__row">
-            <button
-              type="button"
-              className="referee-board-panel__action"
-              disabled={busy || trimmed.length < 3}
-              onClick={() => onReturn(trimmed)}
-            >
-              Return report
-            </button>
-            <button
-              type="button"
-              className="referee-board-panel__action"
-              disabled={busy}
-              onClick={() => onConfirm()}
-            >
-              Confirm result
-            </button>
-          </div>
-        </>
-      ) : report.status === "CONFIRMING" ? (
-        <button
-          type="button"
-          className="referee-board-panel__action"
-          disabled={busy}
-          onClick={() => onConfirm()}
-        >
-          Retry confirmation
-        </button>
-      ) : null}
-      {report.history.length > 0 ? (
-        <ol className="referee-board-panel__history" aria-label="Report history">
-          {report.history.map((step) => (
-            <li key={`${step.createdAt}-${step.action}`}>
-              {`${step.action.toLowerCase()} · ${step.actorName ?? "Unnamed"}${step.reason ? ` · ${step.reason}` : ""}`}
-            </li>
-          ))}
-        </ol>
-      ) : null}
-    </section>
-  );
 }

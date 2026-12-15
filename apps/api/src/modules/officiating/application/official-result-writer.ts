@@ -13,6 +13,7 @@ export interface OfficialResultWriter {
     homeScore: number;
     awayScore: number;
     reportRef: string;
+    shootout?: { home: number; away: number };
     recordedByUserId: string;
     facts: readonly ProjectedFact[];
   }): Promise<void>;

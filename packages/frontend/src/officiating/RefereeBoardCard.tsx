@@ -30,11 +30,13 @@ export interface RefereeBoardCardProps {
   /** Upper-case phase label, e.g. "SECOND HALF". */
   readonly phaseLabel: string;
   readonly live: boolean;
+  readonly paused?: boolean;
   readonly clockLabel: string;
   readonly stoppage: { readonly label: string; readonly running: boolean } | null;
   readonly events: ReadonlyArray<RefereeBoardCardEvent>;
   readonly pending?: boolean;
   /** Shown in place of the live controls before kickoff and after full time (kickoff, report). */
+  readonly clockControl?: ReactNode | undefined;
   readonly outOfPlay?: ReactNode | undefined;
   readonly onRecordEvent?: ((kind: RefereeEventKind) => unknown) | undefined;
   readonly onStartStoppage?: (() => unknown) | undefined;
@@ -53,10 +55,12 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
     away,
     phaseLabel,
     live,
+    paused = false,
     clockLabel,
     stoppage,
     events,
     pending = false,
+    clockControl,
     outOfPlay,
     onRecordEvent,
     onStartStoppage,
@@ -75,10 +79,10 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
             Referee <span>Board</span>
           </h2>
         </div>
-        {live ? (
+        {live || paused ? (
           <span className="referee-board-card__live" role="status">
             <span aria-hidden="true" className="referee-board-card__dot" />
-            LIVE MATCH
+            {paused ? "PAUSED" : "LIVE MATCH"}
           </span>
         ) : null}
       </header>
@@ -95,6 +99,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         <div className="referee-board-card__clock" aria-label="Match clock">
           {clockLabel}
         </div>
+        {clockControl}
       </div>
 
       {live || stoppage ? (

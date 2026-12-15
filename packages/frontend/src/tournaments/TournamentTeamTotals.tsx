@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
 import type { TournamentTeamFacts } from "@hooma/contracts/tournaments";
 import { teamTotals } from "./team-totals";
+
+const trackMatch = (facts: TournamentTeamFacts) => facts.live === true;
 
 /**
  * Team totals of one completed fixture, from its official confirmed facts. An untracked fixture says so plainly:
@@ -13,29 +15,18 @@ export function TournamentTeamTotals({
   awayEntryId,
   homeName,
   awayName,
+  completed,
 }: {
   load: (signal: AbortSignal) => Promise<TournamentTeamFacts>;
   homeEntryId: string | null;
   awayEntryId: string | null;
   homeName: string;
   awayName: string;
+  completed: boolean;
 }) {
-  const [facts, setFacts] = useState<TournamentTeamFacts | null>(null);
-  const [hidden, setHidden] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal)
-      .then(setFacts)
-      .catch(() => {
-        // Not authorized, or the read failed: the statistics are not shown to this viewer.
-        if (!controller.signal.aborted) setHidden(true);
-      });
-    return () => controller.abort();
-  }, [load]);
-
-  if (hidden) return null;
+  const facts = useVisibleSportingRead(load, trackMatch);
   if (!facts) return null;
+  if (!facts.tracked && !completed) return null;
   if (!facts.tracked) {
     return (
       <section className="tournaments-team-totals" aria-label="Team statistics">
@@ -48,6 +39,7 @@ export function TournamentTeamTotals({
   const rows: Array<[string, number, number]> = [
     ["Appearances", home.appearances, away.appearances],
     ["Goals", home.goals, away.goals],
+    ["Assists", home.assists, away.assists],
     ["Yellow cards", home.yellowCards, away.yellowCards],
     ["Red cards", home.redCards, away.redCards],
     ["Fouls", home.fouls, away.fouls],
@@ -55,7 +47,9 @@ export function TournamentTeamTotals({
   return (
     <section className="tournaments-team-totals" aria-label="Team statistics">
       <table>
-        <caption className="tournaments-team-totals__caption">Team statistics</caption>
+        <caption className="tournaments-team-totals__caption">
+          {facts.live ? "Live team statistics" : "Team statistics"}
+        </caption>
         <thead>
           <tr>
             <th scope="col">

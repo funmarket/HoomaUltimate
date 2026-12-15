@@ -148,6 +148,8 @@ model TournamentConfirmedFact {
   teamEntryId        String?
   appearance         Boolean             @default(false)
   goals              Int                 @default(0)
+  assists Int @default(0)
+  playingSeconds Int?
   yellowCards        Int                 @default(0)
   redCards           Int                 @default(0)
   fouls              Int                 @default(0)

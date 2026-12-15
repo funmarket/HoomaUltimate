@@ -386,9 +386,10 @@ export function TournamentFixture({
           onSave={(scores, reason) => closeWhen(onResult(scores, reason))}
         />
       ) : null}
-      {match.completedAt && loadTeamFacts ? (
+      {loadTeamFacts && (match.completedAt || Boolean(referee)) ? (
         <TournamentTeamTotals
           load={loadTeamFacts}
+          completed={Boolean(match.completedAt)}
           homeEntryId={match.homeEntryId}
           awayEntryId={match.awayEntryId}
           homeName={home?.name ?? "Home"}

@@ -36,30 +36,45 @@ export function teamGameRefereeBoard(
     now,
   );
   const teamResults = new PrismaTeamGameOfficialResultWriter(database);
+  const toTeamResult = ({
+    context,
+    facts,
+    shootout,
+    ...input
+  }: Parameters<OfficialResultWriter["apply"]>[0]) => {
+    if (context.type !== "TEAM_GAME" || shootout) throw new Error("Invalid TeamGame result target");
+    return {
+      ...input,
+      gameId: context.gameId,
+      facts: facts.map(({ teamEntryId, ...fact }) => {
+        if (teamEntryId !== null && teamEntryId !== "HOME" && teamEntryId !== "AWAY")
+          throw new Error("Invalid frozen TeamGame side");
+        return { ...fact, side: teamEntryId as "HOME" | "AWAY" | null };
+      }),
+    };
+  };
   const results: OfficialResultWriter = {
-    async apply({ context, facts, ...input }) {
-      if (context.type !== "TEAM_GAME") throw new Error("Invalid TeamGame result target");
-      await teamResults.record({
-        ...input,
-        gameId: context.gameId,
-        facts: facts.map(({ teamEntryId, ...fact }) => {
-          if (teamEntryId !== null && teamEntryId !== "HOME" && teamEntryId !== "AWAY")
-            throw new Error("Invalid frozen TeamGame side");
-          return { ...fact, side: teamEntryId };
-        }),
-      });
+    async apply(input) {
+      await teamResults.record(toTeamResult(input));
     },
     isRefusal: (error) => error instanceof TeamError,
   };
-  const service = new RefereeBoardService(
-    new PrismaRefereeBoardStore(database, {
+  const store = new PrismaRefereeBoardStore(
+    database,
+    {
       lock: (tx, gameId) => teams.lockBoardOwner(tx, gameId),
       lineup: (tx, gameId) => teams.lineup(tx, gameId),
       kickoff: (tx, gameId, official, instant) =>
         teams.freezeAtKickoff(tx, gameId, official, instant),
       assertReviewer: (tx, gameId, actor) => teams.assertReviewer(tx, gameId, actor),
       releaseDeclinedAppointment: (tx, gameId) => teams.releaseDeclinedAppointment(tx, gameId),
-    }),
+    },
+    async (tx, input) => {
+      await teamResults.finalizeInTransaction(tx, toTeamResult(input));
+    },
+  );
+  const service = new RefereeBoardService(
+    store,
     {
       async load(viewer, _owner, gameId) {
         const fixture = await teams.fixture(viewer, gameId);
@@ -92,5 +107,5 @@ export function teamGameRefereeBoard(
     now,
     { enabled, results },
   );
-  return { service, teams };
+  return { service, teams, store };
 }
