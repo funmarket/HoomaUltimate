@@ -478,11 +478,19 @@ try {
     }
 
     // A deferred route must receive its styles on a cold visit, including styles in shared chunks.
+    const requestFeedCss = [".request-search__icon", ".request-quick-rail", ".request-card__meta"];
     const requiredRouteCss = {
-      communities: [".hooma-community-row", ".hooma-discovery-card", ".whistle-room-shell"],
+      communities: [
+        ".hooma-community-row",
+        ".hooma-discovery-card",
+        ".whistle-room-shell",
+        ".ride-active-row__link",
+        ".ride-button--primary",
+      ],
       teams: [".team-discovery-grid", ".team-discovery-card-pro", ".whistle-room-shell"],
-      athletes: [".whistle-room-shell"],
-      events: [".whistle-room-shell"],
+      athletes: [".whistle-room-shell", ...requestFeedCss],
+      events: [".whistle-room-shell", ...requestFeedCss],
+      requests: requestFeedCss,
       gamers: [".whistle-room-shell"],
       rides: [".whistle-room-shell"],
       whistle: [".whistle-room-shell", ".whistle-action.whistle-action"],
