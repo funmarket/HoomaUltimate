@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PitchOwnerProfile } from "@hooma/contracts/pitch";
 import {
+  TicketIcon,
   createPitchOwnerProfileApi,
   createProfileApi,
   useHoomaFrontend,
@@ -201,17 +202,15 @@ export function PitchOwnerProfileSection({ username }: { readonly username?: str
       {content}
     </section>
   ) : (
-    <details className="profile-edit-section profile-pitch-owner">
-      <summary>
-        <svg className="profile-edit-section__icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 4h18v16H3zM12 4v16M3 9h4v6H3m18-6h-4v6h4" fill="none" />
-        </svg>
-        <span className="profile-edit-section__heading">
-          <strong>Pitch Owner</strong>
-          <small>Verified business and Pitch locations · Optional</small>
-        </span>
-      </summary>
-      <div className="profile-edit-section__body">{content}</div>
-    </details>
+    <section className="profile-edit-panel profile-pitch-owner" aria-labelledby="edit-pitch-owner">
+      <header className="profile-panel-heading">
+        <TicketIcon aria-hidden="true" />
+        <div>
+          <h2 id="edit-pitch-owner">Pitch Owner</h2>
+          <p>Verified Pitch locations and public profile visibility.</p>
+        </div>
+      </header>
+      {content}
+    </section>
   );
 }
