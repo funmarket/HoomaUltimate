@@ -690,6 +690,7 @@ function PassengerTripCard({
         </span>
         {participation.status === "ACCEPTED" || participation.status === "COMPLETED" ? (
           <RideDriverCardButton
+            key={`${participation.requestedAt}:${participation.status}`}
             context={{ kind: "OFFER_PARTICIPATION", participationId: participation.id }}
           />
         ) : null}

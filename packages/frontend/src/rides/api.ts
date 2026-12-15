@@ -227,13 +227,17 @@ export function createRideApi(transport: HoomaTransport) {
         signal ? { signal } : {},
       );
     },
-    reportDriver: (context: RideDriverCardContext, input: RideDriverReportInput) => {
+    reportDriver: (
+      context: RideDriverCardContext,
+      input: RideDriverReportInput,
+      signal?: AbortSignal,
+    ) => {
       const id =
         context.kind === "OFFER_PARTICIPATION" ? context.participationId : context.responseId;
       return request<{ status: "SUBMITTED" | "ALREADY_SUBMITTED" }>(
         transport,
         ridePath(`/driver-card/${context.kind}/${encodeURIComponent(id)}/reports`),
-        { method: "POST", body: JSON.stringify(input) },
+        { method: "POST", body: JSON.stringify(input), ...(signal ? { signal } : {}) },
       );
     },
     saveDriverRegistrationDraft: (input: RideDriverRegistrationDraft) =>

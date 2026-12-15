@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RideDriverCardContext, RideDriverReportCategory } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { createRideApi } from "./api";
 
 const CATEGORIES: readonly { value: RideDriverReportCategory; label: string }[] = [
@@ -11,6 +12,19 @@ const CATEGORIES: readonly { value: RideDriverReportCategory; label: string }[] 
 ];
 
 export function RideDriverCardButton({ context }: { readonly context: RideDriverCardContext }) {
+  const scope = useIdentityScope();
+  if (scope === null) return null;
+  const contextId =
+    context.kind === "OFFER_PARTICIPATION" ? context.participationId : context.responseId;
+  return (
+    <RideDriverCardContent
+      key={JSON.stringify([scope, context.kind, contextId])}
+      context={context}
+    />
+  );
+}
+
+function RideDriverCardContent({ context }: { readonly context: RideDriverCardContext }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const contextKind = context.kind;
@@ -24,8 +38,19 @@ export function RideDriverCardButton({ context }: { readonly context: RideDriver
   const [category, setCategory] = useState<RideDriverReportCategory>("DANGEROUS_DRIVING");
   const [description, setDescription] = useState("");
   const [reportMessage, setReportMessage] = useState("");
+  const reportController = useRef<AbortController | null>(null);
 
-  useEffect(() => {
+  // The keyed account/commitment boundary discards every private state value. Cancel its
+  // asynchronous work synchronously on removal; abort does not undo a committed server report.
+  useLayoutEffect(
+    () => () => {
+      reportController.current?.abort();
+      reportController.current = null;
+    },
+    [],
+  );
+
+  useLayoutEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     setLoading(true);
@@ -37,7 +62,9 @@ export function RideDriverCardButton({ context }: { readonly context: RideDriver
         : ({ kind: contextKind, responseId: contextId } as const);
     void api
       .getDriverCard(readContext, controller.signal)
-      .then(setCard)
+      .then((value) => {
+        if (!controller.signal.aborted) setCard(value);
+      })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted)
           setError(protectedError(reason, "Unable to load this Driver Card"));
@@ -58,10 +85,14 @@ export function RideDriverCardButton({ context }: { readonly context: RideDriver
   }, [open]);
 
   async function submitReport() {
+    if (reportController.current) return;
+    const controller = new AbortController();
+    reportController.current = controller;
     setReporting(true);
     setError("");
     try {
-      const receipt = await api.reportDriver(context, { category, description });
+      const receipt = await api.reportDriver(context, { category, description }, controller.signal);
+      if (controller.signal.aborted) return;
       setReportMessage(
         receipt.status === "ALREADY_SUBMITTED"
           ? "You have already reported this completed Ride."
@@ -69,9 +100,13 @@ export function RideDriverCardButton({ context }: { readonly context: RideDriver
       );
       setCard((value) => (value ? { ...value, hasReported: true, canReport: false } : value));
     } catch (reason) {
-      setError(protectedError(reason, "Unable to submit your report. Try again."));
+      if (!controller.signal.aborted)
+        setError(protectedError(reason, "Unable to submit your report. Try again."));
     } finally {
-      setReporting(false);
+      if (reportController.current === controller) {
+        reportController.current = null;
+        if (!controller.signal.aborted) setReporting(false);
+      }
     }
   }
 
