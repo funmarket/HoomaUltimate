@@ -79,6 +79,10 @@ export interface OfficialResultRecord {
   readonly reportRef: string;
   readonly recordedByUserId: string;
   readonly facts: ReadonlyArray<ConfirmedFactRecord>;
+  readonly advancement?: {
+    readonly winnerSide: "HOME" | "AWAY";
+    readonly method: "ADVANCEMENT_BETTER_STATS" | "ADVANCEMENT_COIN_TOSS";
+  };
 }
 
 /**

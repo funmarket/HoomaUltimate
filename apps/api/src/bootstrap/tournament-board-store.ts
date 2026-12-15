@@ -22,6 +22,7 @@ export function createTournamentBoardStore(
       reportRef: input.reportRef,
       recordedByUserId: input.recordedByUserId,
       facts: input.facts,
+      ...(input.advancement && { advancement: input.advancement }),
     });
   });
 }

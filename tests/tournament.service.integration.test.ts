@@ -923,3 +923,46 @@ test("An official League result settles the table without advancing anyone: draw
     await f.cleanup();
   }
 });
+
+test("official tied knockout results preserve the score and advance the explicit better-stats or coin-toss winner", async () => {
+  for (const [method, winnerSide] of [
+    ["ADVANCEMENT_BETTER_STATS", "HOME"],
+    ["ADVANCEMENT_COIN_TOSS", "AWAY"],
+  ] as const) {
+    const f = await fixture(4, 4);
+    try {
+      for (const [index, team] of f.teams.entries()) {
+        const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+        await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+      }
+      await f.service.start(f.organizer.id, f.tournament.id, {});
+      const firstRound = (await f.service.detail(f.organizer.id, f.tournament.id)).matches;
+      const match = firstRound.find((candidate) => candidate.homeEntryId && candidate.awayEntryId)!;
+      const winnerEntryId = winnerSide === "HOME" ? match.homeEntryId : match.awayEntryId;
+      const result = await f.service.applyOfficialResult({
+        tournamentId: f.tournament.id,
+        matchId: match.id,
+        result: { homeScore: 2, awayScore: 2 },
+        reportRef: `report-${method}-${match.id}`,
+        recordedByUserId: f.organizer.id,
+        facts: [],
+        advancement: { winnerSide, method },
+      });
+      assert.equal(result.homeScore, 2);
+      assert.equal(result.awayScore, 2);
+      assert.equal(result.homePenalties, null);
+      assert.equal(result.awayPenalties, null);
+      assert.equal(result.winnerEntryId, winnerEntryId);
+      assert.equal(result.advancementMethod, method);
+
+      const after = await f.service.detail(f.organizer.id, f.tournament.id);
+      const final = after.matches.find((candidate) => candidate.round > match.round)!;
+      assert.ok(
+        final.homeEntryId === winnerEntryId || final.awayEntryId === winnerEntryId,
+        `${method} winner must fill the next bracket slot`,
+      );
+    } finally {
+      await f.cleanup();
+    }
+  }
+});

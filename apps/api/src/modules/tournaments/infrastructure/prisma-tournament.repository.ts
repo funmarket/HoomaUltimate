@@ -30,6 +30,8 @@ import type {
   TournamentRepository,
 } from "../application/tournament.repository.js";
 
+type AdvancementMethod = NonNullable<OfficialResultRecord["advancement"]>["method"];
+
 const entrySelect = {
   id: true,
   teamId: true,
@@ -52,6 +54,7 @@ const matchSelect = {
   homePenalties: true,
   awayPenalties: true,
   winnerEntryId: true,
+  advancementMethod: true,
   completedAt: true,
   _count: { select: { revisions: true } },
 } satisfies Prisma.TournamentMatchSelect;
@@ -154,8 +157,18 @@ function sameResult(match: MatchRow, input: TournamentMatchResult): boolean {
   );
 }
 
-function winnerOf(match: MatchRow, input: TournamentMatchResult): string {
-  const side = decideWinner(input);
+function winnerOf(
+  match: MatchRow,
+  input: TournamentMatchResult,
+  advancement?: OfficialResultRecord["advancement"],
+): string {
+  const side = advancement
+    ? input.homeScore === input.awayScore && input.homePenalties == null
+      ? advancement.winnerSide === "HOME"
+        ? "home"
+        : "away"
+      : null
+    : decideWinner(input);
   if (!side || !match.homeEntryId || !match.awayEntryId) {
     throw new TournamentError(
       "TOURNAMENT_RESULT_INVALID",
@@ -249,6 +262,7 @@ function writeResult(
   input: TournamentMatchResult,
   winnerEntryId: string | null,
   completedAt: Date,
+  advancementMethod: AdvancementMethod | null = null,
 ) {
   return tx.tournamentMatch.update({
     where: { id: matchId },
@@ -258,6 +272,7 @@ function writeResult(
       homePenalties: input.homePenalties ?? null,
       awayPenalties: input.awayPenalties ?? null,
       winnerEntryId,
+      advancementMethod,
       completedAt,
     },
   });
@@ -271,9 +286,14 @@ function appendRevision(
   winnerEntryId: string | null,
   recordedByUserId: string,
   reason: string | null,
-  origin: { source: "MANUAL" | "OFFICIAL"; officialReportRef: string | null } = {
+  origin: {
+    source: "MANUAL" | "OFFICIAL";
+    officialReportRef: string | null;
+    advancementMethod?: AdvancementMethod | null;
+  } = {
     source: "MANUAL",
     officialReportRef: null,
+    advancementMethod: null,
   },
 ) {
   return tx.tournamentMatchResultRevision.create({
@@ -287,6 +307,7 @@ function appendRevision(
       homePenalties: input.homePenalties ?? null,
       awayPenalties: input.awayPenalties ?? null,
       winnerEntryId,
+      advancementMethod: origin.advancementMethod ?? null,
       recordedByUserId,
       reason,
     },
@@ -718,11 +739,20 @@ export class PrismaTournamentRepository implements TournamentRepository {
     // Same competition rules as a manual record: a League draw has no winner and never advances anyone; the
     // table and champion are settled instead. Knockout keeps its winner rule and bracket advancement.
     const isLeague = locked.competition === "LEAGUE";
-    const winnerEntryId = isLeague ? leagueWinnerOf(match, result) : winnerOf(match, result);
-    await writeResult(tx, matchId, result, winnerEntryId, now);
+    if (isLeague && record.advancement) {
+      throw new TournamentError(
+        "TOURNAMENT_RESULT_INVALID",
+        "League results cannot carry advancement",
+      );
+    }
+    const winnerEntryId = isLeague
+      ? leagueWinnerOf(match, result)
+      : winnerOf(match, result, record.advancement);
+    await writeResult(tx, matchId, result, winnerEntryId, now, record.advancement?.method ?? null);
     await appendRevision(tx, matchId, 1, result, winnerEntryId, recordedByUserId, null, {
       source: "OFFICIAL",
       officialReportRef: reportRef,
+      advancementMethod: record.advancement?.method ?? null,
     });
     if (isLeague) {
       await settleLeague(tx, tournamentId, now);
@@ -883,6 +913,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         homePenalties: true,
         awayPenalties: true,
         winnerEntryId: true,
+        advancementMethod: true,
         reason: true,
         recordedAt: true,
       },

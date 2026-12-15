@@ -121,7 +121,8 @@ export function RefereeBoardPanel({
   const canRecord = canControl && live;
   const canCorrectReview = Boolean(state.viewer.canCorrectReview);
   const canSeal = Boolean(state.viewer.canSealReport);
-  const missingShootout = needsShootout && !state.report?.shootout;
+  const awaitingKnockoutDecision = Boolean(state.knockoutDecisionDeadlineAt && !state.report);
+  const missingShootout = needsShootout && !state.report?.shootout && !state.report?.advancement;
   const stoppageRunning = state.stoppage !== null;
   const isOrganizer = state.viewer.canManage;
   const isPending = state.viewer.role === "PENDING_OFFICIAL";
@@ -405,10 +406,24 @@ export function RefereeBoardPanel({
                 <p className="referee-board-panel__status" role="status">
                   {state.fixture.completed
                     ? "Official result recorded"
-                    : missingShootout
-                      ? "Provisional result. A recorded shootout is required to seal this knockout."
-                      : "Provisional result. Official records update when the report seals."}
+                    : awaitingKnockoutDecision
+                      ? `Knockout decision window ends ${new Date(state.knockoutDecisionDeadlineAt!).toLocaleTimeString()}. The recorded score remains provisional.`
+                      : missingShootout
+                        ? "Provisional result. A recorded shootout is required to seal this knockout."
+                        : "Provisional result. Official records update when the report seals."}
                 </p>
+                {state.report?.advancement ? (
+                  <p className="referee-board-panel__status" role="status">
+                    Provisional advancement:{" "}
+                    {state.report.advancement.winnerSide === "HOME"
+                      ? (state.fixture.home.name ?? "Home")
+                      : (state.fixture.away.name ?? "Away")}{" "}
+                    ·{" "}
+                    {state.report.advancement.method === "ADVANCEMENT_BETTER_STATS"
+                      ? "Better match statistics"
+                      : "Coin toss"}
+                  </p>
+                ) : null}
                 {canCorrectReview && state.timeline.some((event) => event.kind === "GOAL") ? (
                   <button
                     type="button"

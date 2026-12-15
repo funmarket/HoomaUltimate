@@ -12,6 +12,7 @@ export interface BoardRow extends ClockState {
   readonly remainingOperationalMs: number | null;
   readonly timedOutAt: Date | null;
   readonly reviewDeadlineAt: Date | null;
+  readonly knockoutDecisionDeadlineAt: Date | null;
   readonly id: string;
   readonly enabled: boolean;
 }
@@ -58,6 +59,9 @@ export interface ReportRow {
   readonly secondHalfStoppageSeconds: number;
   readonly eventCount: number;
   readonly factsDigest: string;
+  readonly advancementWinnerSide?: "HOME" | "AWAY" | null;
+  readonly advancementMethod?: "ADVANCEMENT_BETTER_STATS" | "ADVANCEMENT_COIN_TOSS" | null;
+  readonly advancementEvidence?: Record<string, number> | null;
   /** The latest return reason; set while the report is RETURNED. */
   readonly returnReason: string | null;
   readonly returnedByUserId: string | null;
@@ -76,6 +80,9 @@ export type NewReport = Omit<
   | "returnedAt"
   | "confirmedByUserId"
   | "confirmedAt"
+  | "advancementWinnerSide"
+  | "advancementMethod"
+  | "advancementEvidence"
 >;
 
 export type ReportAction = "SUBMITTED" | "RETURNED" | "RESUBMITTED" | "CONFIRMING" | "CONFIRMED";

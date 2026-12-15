@@ -82,6 +82,14 @@ export const officiatingReportSchema = z.object({
   secondHalfStoppageSeconds: z.number().int().min(0),
   eventCount: z.number().int().min(0),
   factsDigest,
+  advancement: z
+    .object({
+      winnerSide: officiatingSideSchema,
+      method: z.enum(["ADVANCEMENT_BETTER_STATS", "ADVANCEMENT_COIN_TOSS"]),
+      evidence: z.record(z.string(), z.number()),
+    })
+    .nullable()
+    .optional(),
   shootout: z.object({ home: z.number(), away: z.number() }).nullable().optional(),
   status: officiatingReportStatusSchema,
   returnReason: z.string().nullable(),
@@ -260,6 +268,7 @@ export const officiatingStateSchema = z.object({
   kickedOffAt: z.string().datetime().nullable(),
   timedOutAt: z.string().datetime().nullable().optional(),
   reviewDeadlineAt: z.string().datetime().nullable().optional(),
+  knockoutDecisionDeadlineAt: z.string().datetime().nullable().optional(),
   pausedAt: z.string().datetime().nullable().optional(),
   /** The rule set frozen at kickoff; null before kickoff. Only the supported revision is ever returned. */
   rules: z.object({ revision: z.number().int(), periodSeconds: z.number().int() }).nullable(),

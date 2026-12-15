@@ -105,6 +105,7 @@ export const tournamentResultRevisionSchema = z.object({
   awayPenalties: z.number().int().nullable(),
   /** Null for a confirmed league draw. */
   winnerEntryId: z.string().min(1).nullable(),
+  advancementMethod: z.enum(["ADVANCEMENT_BETTER_STATS", "ADVANCEMENT_COIN_TOSS"]).nullable(),
   reason: z.string().nullable(),
   recordedAt: z.string().datetime(),
 });
@@ -147,6 +148,7 @@ export const tournamentMatchSchema = z.object({
   homePenalties: z.number().int().nullable(),
   awayPenalties: z.number().int().nullable(),
   winnerEntryId: z.string().nullable(),
+  advancementMethod: z.enum(["ADVANCEMENT_BETTER_STATS", "ADVANCEMENT_COIN_TOSS"]).nullable(),
   completedAt: z.string().datetime().nullable(),
   /** How many revisions of the result exist: 0 before a result, 1 original, more once corrected. */
   resultRevisions: z.number().int().min(0),

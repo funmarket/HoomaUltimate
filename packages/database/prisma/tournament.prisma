@@ -85,6 +85,7 @@ model TournamentMatch {
   homePenalties Int?
   awayPenalties Int?
   winnerEntryId String?
+  advancementMethod TournamentAdvancementMethod?
   completedAt   DateTime?
   tournament    Tournament                      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   home          TournamentEntry?                @relation("TournamentMatchHome", fields: [homeEntryId], references: [id], onDelete: Restrict)
@@ -107,6 +108,11 @@ enum TournamentResultSource {
   OFFICIAL
 }
 
+enum TournamentAdvancementMethod {
+  ADVANCEMENT_BETTER_STATS
+  ADVANCEMENT_COIN_TOSS
+}
+
 model TournamentMatchResultRevision {
   id               String          @id @default(cuid())
   matchId          String
@@ -121,6 +127,7 @@ model TournamentMatchResultRevision {
   awayPenalties    Int?
   /// Null for a confirmed league draw; a knockout result always has a winner.
   winnerEntryId    String?
+  advancementMethod TournamentAdvancementMethod?
   // Null only for results recorded before revisions existed (no recorder was kept) or after the recorder's account was deleted.
   recordedByUserId String?
   // Null for the original record; required for every correction.

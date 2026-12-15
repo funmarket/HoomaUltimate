@@ -50,6 +50,7 @@ model OfficiatingMatch {
   pausedAt                   DateTime?
   remainingOperationalMs     Int?
   timedOutAt                 DateTime?
+  knockoutDecisionDeadlineAt DateTime?
   reviewDeadlineAt           DateTime?
   // Rules frozen at kickoff (both null until kickoff). See RulesSnapshot in the officiating domain.
   rulesRevision              Int?
@@ -87,6 +88,11 @@ enum OfficiatingReportStatus {
   CONFIRMED
 }
 
+enum OfficiatingAdvancementMethod {
+  ADVANCEMENT_BETTER_STATS
+  ADVANCEMENT_COIN_TOSS
+}
+
 enum OfficiatingReportActionKind {
   SUBMITTED
   RETURNED
@@ -110,6 +116,9 @@ model OfficiatingReport {
   secondHalfStoppageSeconds Int
   eventCount                Int
   factsDigest               String
+  advancementWinnerSide     OfficiatingSide?
+  advancementMethod         OfficiatingAdvancementMethod?
+  advancementEvidence       Json?
   // The latest return reason (set while RETURNED) and the organizer confirmation. Null until those steps happen.
   returnReason              String?
   returnedByUserId          String?

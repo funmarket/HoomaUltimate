@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import type {
   OfficiatingActivation,
   OfficiatingAddedTime,
@@ -52,9 +52,11 @@ import type {
 } from "./referee-board.store.js";
 import type { OfficialResultWriter } from "./official-result-writer.js";
 import { effectiveMatchEvents, officialFacts } from "../domain/official-facts.js";
+import { resolveKnockoutAdvancement } from "../domain/knockout-advancement.js";
 
 type Clock = () => Date;
 const REVIEW_WINDOW_MS = 2 * 60 * 60 * 1000;
+const KNOCKOUT_DECISION_WINDOW_MS = 15 * 60 * 1000;
 
 /** Report confirmation is off unless the bootstrap enables it; `results` is Tournament's writer for confirmed results. */
 export interface ReportConfirmation {
@@ -328,6 +330,13 @@ export class RefereeBoardService {
         )
           return;
       }
+      if (
+        input.command === "FULL_TIME" &&
+        board.knockoutDecisionDeadlineAt &&
+        board.revision === input.expectedRevision + 1
+      ) {
+        return;
+      }
       this.requireRevision(board, input.expectedRevision);
       if (input.command === "PAUSE") {
         if (!isRunningPhase(board.phase) || board.pausedAt || !board.operationalDeadlineAt) {
@@ -402,8 +411,16 @@ export class RefereeBoardService {
           remainingOperationalMs: null,
         }),
       });
-      if (input.command === "FULL_TIME" && tx.finalizeResult) {
-        await this.openReview(tx, updated, fixture.competition, actorUserId, now, input.shootout);
+      if (input.command === "FULL_TIME") {
+        const events = await tx.listEvents(updated.id);
+        const score = goalsFor(effectiveMatchEvents(events));
+        if (fixture.competition === "KNOCKOUT" && score.home === score.away && !input.shootout) {
+          await tx.saveBoard(updated.id, {
+            knockoutDecisionDeadlineAt: new Date(now.getTime() + KNOCKOUT_DECISION_WINDOW_MS),
+          });
+        } else if (tx.finalizeResult) {
+          await this.openReview(tx, updated, fixture.competition, actorUserId, now, input.shootout);
+        }
       }
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
@@ -423,13 +440,38 @@ export class RefereeBoardService {
       const official = await tx.openAssignment(board.id);
       if (official?.status !== "ACTIVE") return false;
       if (board.phase === "FULL_TIME") {
+        if (board.knockoutDecisionDeadlineAt) {
+          if (board.knockoutDecisionDeadlineAt > cutoff) return false;
+          if (competition !== "KNOCKOUT") return false;
+          const report = await tx.findReport(board.id);
+          if (report) return false;
+          const events = await tx.listEvents(board.id);
+          const score = goalsFor(effectiveMatchEvents(events));
+          if (score.home !== score.away) return false;
+          const advancement = resolveKnockoutAdvancement(events, randomInt(0, 2) as 0 | 1);
+          const resolved = await tx.saveBoard(board.id, {
+            knockoutDecisionDeadlineAt: null,
+            revision: board.revision + 1,
+          });
+          await this.openReview(
+            tx,
+            resolved,
+            competition,
+            official.officialUserId,
+            cutoff,
+            undefined,
+            advancement,
+          );
+          return true;
+        }
         if (!board.reviewDeadlineAt || board.reviewDeadlineAt > cutoff) return false;
         const report = await tx.findReport(board.id);
         if (report?.status !== "SUBMITTED") return false;
         if (
           competition === "KNOCKOUT" &&
           report.homeScore === report.awayScore &&
-          (report.homePenalties == null || report.awayPenalties == null)
+          (report.homePenalties == null || report.awayPenalties == null) &&
+          !report.advancementMethod
         )
           return false;
         const fixture = {
@@ -463,7 +505,21 @@ export class RefereeBoardService {
         timedOutAt: deadline,
         revision: board.revision + 1,
       });
-      await this.openReview(tx, atWhistle, competition, official.officialUserId, deadline);
+      const events = await tx.listEvents(board.id);
+      const score = goalsFor(effectiveMatchEvents(events));
+      const advancement =
+        competition === "KNOCKOUT" && score.home === score.away
+          ? resolveKnockoutAdvancement(events, randomInt(0, 2) as 0 | 1)
+          : undefined;
+      await this.openReview(
+        tx,
+        atWhistle,
+        competition,
+        official.officialUserId,
+        deadline,
+        undefined,
+        advancement,
+      );
       return true;
     });
   }
@@ -475,6 +531,7 @@ export class RefereeBoardService {
     officialUserId: string,
     whistleAt: Date,
     shootout?: { home: number; away: number },
+    advancement?: ReturnType<typeof resolveKnockoutAdvancement>,
   ): Promise<void> {
     const events = await tx.listEvents(board.id);
     const score = goalsFor(effectiveMatchEvents(events));
@@ -496,6 +553,11 @@ export class RefereeBoardService {
       secondHalfStoppageSeconds: board.secondHalfStoppageSeconds,
       eventCount: events.length,
       factsDigest: eventLogDigest(events),
+      ...(advancement && {
+        advancementWinnerSide: advancement.winnerSide,
+        advancementMethod: advancement.method,
+        advancementEvidence: advancement.evidence,
+      }),
     });
     const automatic = board.timedOutAt !== null;
     await tx.insertReportAction(report.id, {
@@ -526,7 +588,15 @@ export class RefereeBoardService {
     const events = await tx.listEvents(board.id);
     const effective = effectiveMatchEvents(events);
     const score = goalsFor(effective);
-    const requiresShootout = fixture.competition === "KNOCKOUT" && score.home === score.away;
+    const advancement =
+      report.advancementMethod && report.advancementWinnerSide
+        ? {
+            winnerSide: report.advancementWinnerSide,
+            method: report.advancementMethod,
+          }
+        : undefined;
+    const requiresShootout =
+      fixture.competition === "KNOCKOUT" && score.home === score.away && !advancement;
     const recordedShootout =
       report.homePenalties != null && report.awayPenalties != null
         ? { home: report.homePenalties, away: report.awayPenalties }
@@ -551,6 +621,7 @@ export class RefereeBoardService {
       awayScore: score.away,
       reportRef: report.id,
       ...(penalties && { shootout: penalties }),
+      ...(advancement && { advancement }),
       recordedByUserId: officialUserId,
       facts: officialFacts({
         lineup: await tx.frozenLineup(matchId),
@@ -1258,6 +1329,7 @@ export class RefereeBoardService {
       kickedOffAt: clock.kickedOffAt?.toISOString() ?? null,
       timedOutAt: expiredAt?.toISOString() ?? null,
       reviewDeadlineAt: board?.reviewDeadlineAt?.toISOString() ?? null,
+      knockoutDecisionDeadlineAt: board?.knockoutDecisionDeadlineAt?.toISOString() ?? null,
       pausedAt: board?.pausedAt?.toISOString() ?? null,
       rules: clock.rules,
       stoppage:
@@ -1323,6 +1395,14 @@ export class RefereeBoardService {
               secondHalfStoppageSeconds: report.secondHalfStoppageSeconds,
               eventCount: report.eventCount,
               factsDigest: report.factsDigest,
+              advancement:
+                report.advancementMethod && report.advancementWinnerSide
+                  ? {
+                      winnerSide: report.advancementWinnerSide,
+                      method: report.advancementMethod,
+                      evidence: report.advancementEvidence ?? {},
+                    }
+                  : null,
               status: report.status,
               returnReason: report.returnReason,
               confirmedByName: report.confirmedByUserId

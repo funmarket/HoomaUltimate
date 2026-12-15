@@ -14,6 +14,10 @@ export interface OfficialResultWriter {
     awayScore: number;
     reportRef: string;
     shootout?: { home: number; away: number };
+    advancement?: {
+      winnerSide: "HOME" | "AWAY";
+      method: "ADVANCEMENT_BETTER_STATS" | "ADVANCEMENT_COIN_TOSS";
+    };
     recordedByUserId: string;
     facts: readonly ProjectedFact[];
   }): Promise<void>;

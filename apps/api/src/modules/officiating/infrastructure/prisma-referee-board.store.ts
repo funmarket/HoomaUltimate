@@ -44,6 +44,7 @@ type BoardRecord = {
   remainingOperationalMs: number | null;
   timedOutAt: Date | null;
   reviewDeadlineAt: Date | null;
+  knockoutDecisionDeadlineAt: Date | null;
   stoppageStartedAt: Date | null;
   firstHalfStoppageSeconds: number;
   secondHalfStoppageSeconds: number;
@@ -101,6 +102,7 @@ function toBoard(record: BoardRecord): BoardRow {
     remainingOperationalMs: record.remainingOperationalMs,
     timedOutAt: record.timedOutAt,
     reviewDeadlineAt: record.reviewDeadlineAt,
+    knockoutDecisionDeadlineAt: record.knockoutDecisionDeadlineAt,
     stoppageStartedAt: record.stoppageStartedAt,
     firstHalfStoppageSeconds: record.firstHalfStoppageSeconds,
     secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
@@ -281,6 +283,9 @@ function toReport(record: {
   secondHalfStoppageSeconds: number;
   eventCount: number;
   factsDigest: string;
+  advancementWinnerSide?: ReportRow["advancementWinnerSide"];
+  advancementMethod?: ReportRow["advancementMethod"];
+  advancementEvidence?: Prisma.JsonValue;
 }): ReportRow {
   return {
     id: record.id,
@@ -301,6 +306,9 @@ function toReport(record: {
     secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
     eventCount: record.eventCount,
     factsDigest: record.factsDigest,
+    advancementWinnerSide: record.advancementWinnerSide ?? null,
+    advancementMethod: record.advancementMethod ?? null,
+    advancementEvidence: record.advancementEvidence as Record<string, number> | null,
   };
 }
 
@@ -439,7 +447,10 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
       return toReport(record);
     },
     async updateReport(reportId, patch) {
-      const record = await tx.officiatingReport.update({ where: { id: reportId }, data: patch });
+      const record = await tx.officiatingReport.update({
+        where: { id: reportId },
+        data: patch as Prisma.OfficiatingReportUncheckedUpdateInput,
+      });
       return toReport(record);
     },
     async insertReportAction(reportId, action) {
