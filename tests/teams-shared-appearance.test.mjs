@@ -12,6 +12,8 @@ test("Teams and Coach controls use one palette without theme-specific selectors"
     "TeamLineupPitch",
     "team-offers",
     "team-media",
+    "team-match-card",
+    "team-tabs",
   ]) {
     assert.doesNotMatch(style(file), /\[data-(?:theme|appearance)|--hooma-paper-/);
   }
@@ -19,7 +21,11 @@ test("Teams and Coach controls use one palette without theme-specific selectors"
   assert.match(style("teams"), /\.teams-discover-tools\s*\{[^}]*var\(--teams-accent\)/);
   assert.match(
     style("teams"),
-    /\.team-discovery-actions a\.primary,\s*\.team-match-card__actions \.primary,\s*\.team-offer-card__actions \.primary\s*\{[^}]*border-color: var\(--hooma-palette-accent\)/,
+    /\.team-discovery-actions a\.primary,\s*\.team-offer-card__actions \.primary\s*\{[^}]*border-color: var\(--hooma-palette-accent\)/,
+  );
+  assert.match(
+    style("team-match-card"),
+    /\.team-match-card__actions \.primary\s*\{[^}]*border-color: var\(--hooma-palette-accent\)/,
   );
 });
 
