@@ -384,6 +384,30 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             {passport && profile?.identities.includes("ATHLETE") ? (
               <AthleteIdentityCard presentation={savedPresentation} />
             ) : null}
+            {profile?.identities.includes("REFEREE") ? (
+              <section className="profile-identities-panel referee-profile-card" aria-label={t("refereeCard")}>
+                <header className="profile-panel-heading">
+                  <ProfileIcon name="REFEREE" />
+                  <div>
+                    <h2>{t("refereeCard")}</h2>
+                    <p>{t("refereeSelfDeclared")}</p>
+                  </div>
+                </header>
+                <div className="referee-profile-card__identity">
+                  <UserAvatar
+                    src={resolveCanonicalUserPhotoUrl(savedPresentation.photoUrl, transport.baseUrl)}
+                    displayName={savedPresentation.displayName}
+                  />
+                  <div>
+                    <strong dir="auto">{savedPresentation.displayName}</strong>
+                    <p dir="auto">@{savedPresentation.username}</p>
+                  </div>
+                </div>
+                <Link className="profile-context-link" to="?edit=1" state={{ fromProfile: true }}>
+                  {t("editRefereeIdentity")} <span aria-hidden="true">›</span>
+                </Link>
+              </section>
+            ) : null}
             <ProfileDrivePanel />
             {!passport ? (
               <Link

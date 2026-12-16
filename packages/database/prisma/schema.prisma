@@ -424,6 +424,7 @@ enum ProfileIdentity {
   FAN
   GAMER
   ATHLETE
+  REFEREE
 }
 
 enum UserSanctionType {

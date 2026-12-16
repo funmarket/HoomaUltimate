@@ -245,7 +245,8 @@ export class PrismaIdentityRepository implements IdentityRepository {
       },
     });
     if (!presentation) return null;
-    const identities = presentation.user.identities;
+    // Referee discovery and public card fields require a separate affirmative choice.
+    const identities = presentation.user.identities.filter((identity) => identity !== "REFEREE");
     return {
       presentation: {
         username: presentation.username,

@@ -52,7 +52,7 @@ async function updateProfile(
   base: string,
   cookie: string,
   input: {
-    identities: Array<"PLAYER" | "FAN" | "GAMER" | "ATHLETE">;
+    identities: Array<"PLAYER" | "FAN" | "GAMER" | "ATHLETE" | "REFEREE">;
     player: { skillLevel: string; preferredPositions: string[] } | null;
   },
 ) {
@@ -127,6 +127,14 @@ test("public Passport projects canonical identities and only exposes Player deta
       0,
       "declared Athlete identity does not require an Athletes membership",
     );
+
+    const rolesBefore = await db.platformRoleAssignment.count({ where: { userId: athleteUser.id } });
+    await updateProfile(base, cookie, { identities: ["ATHLETE", "REFEREE"], player: null });
+    const own = await fetch(`${base}/api/v1/me/profile`, { headers: { cookie } });
+    assert.equal(own.status, 200);
+    assert.deepEqual((await own.json()).identities, ["ATHLETE", "REFEREE"]);
+    assert.deepEqual((await publicProfile(base)).identities, ["ATHLETE"]);
+    assert.equal(await db.platformRoleAssignment.count({ where: { userId: athleteUser.id } }), rolesBefore);
 
     await updateProfile(base, cookie, {
       identities: ["PLAYER", "FAN", "GAMER"],

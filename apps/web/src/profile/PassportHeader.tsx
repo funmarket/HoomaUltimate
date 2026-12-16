@@ -8,6 +8,7 @@ const identityKeys = {
   FAN: "fan",
   GAMER: "gamer",
   ATHLETE: "athlete",
+  REFEREE: "referee",
 } as const satisfies Record<ProfileIdentity, Parameters<ProfileTranslate>[0]>;
 
 const skillKeys = {
