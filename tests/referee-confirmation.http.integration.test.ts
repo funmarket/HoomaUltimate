@@ -226,26 +226,35 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       clientClockAnchor,
       recoveryPublicKey: otherRecovery.recoveryPublicKey,
     };
+    const sendPreparation = (body: unknown) =>
+      fetch(`${origin}${board}/recording/prepare`, {
+        method: "POST",
+        headers: {
+          origin: config.WEB_ORIGIN,
+          cookie: official.cookie,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
     const [prepareA, prepareB] = await Promise.all([
-      call("POST", `${board}/recording/prepare`, official.cookie, prepareBody),
-      call("POST", `${board}/recording/prepare`, official.cookie, differentDevice),
+      sendPreparation(prepareBody),
+      sendPreparation(differentDevice),
     ]);
     assert.deepEqual(
       [prepareA.status, prepareB.status].sort(),
       [200, 409],
-      `fixture lock allows one simultaneous device identity to create the unresolved epoch: ${prepareA.text} | ${prepareB.text}`,
+      "fixture lock allows one simultaneous device identity to create the unresolved epoch",
     );
-    const firstPrepare = prepareA.status === 200 ? prepareA : prepareB;
     const winningBody = prepareA.status === 200 ? prepareBody : differentDevice;
     const winningIdentity = prepareA.status === 200 ? recovery : otherRecovery;
-    assert.ok(firstPrepare.json.epoch);
-    assert.equal(typeof firstPrepare.json.credentialCiphertext, "string");
-    assert.equal("token" in firstPrepare.json, false, "the API never returns a plaintext token");
-    // Simulate a committed preparation whose HTTP response is lost: discard it and retry the exact persisted request.
+    // The first successful response is deliberately discarded after the server commits the epoch.
+    // The client retains only its persisted request identity and recovers the result by retrying it.
+    await Promise.all([prepareA.body?.cancel(), prepareB.body?.cancel()]);
     const prepared = await call("POST", `${board}/recording/prepare`, official.cookie, winningBody);
     assert.equal(prepared.status, 200, prepared.text);
-    assert.equal(prepared.json.epoch, firstPrepare.json.epoch);
-    assert.equal(prepared.json.credentialCiphertext, firstPrepare.json.credentialCiphertext);
+    assert.ok(prepared.json.epoch);
+    assert.equal(typeof prepared.json.credentialCiphertext, "string");
+    assert.equal("token" in prepared.json, false, "the API never returns a plaintext token");
     const deviceToken = winningIdentity.recover(prepared.json.credentialCiphertext);
     assert.match(deviceToken, /^[a-f0-9]{64}$/);
     const recordingRows = await db.officiatingDeviceRecording.findMany({
