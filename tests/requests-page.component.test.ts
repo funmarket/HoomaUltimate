@@ -639,3 +639,44 @@ test("advanced filters are available through disclosure", async () => {
     page.close();
   }
 });
+
+test("switching Requests to Arabic retains the expanded post and public read scope", async () => {
+  const page = await renderRequestsPage({ me: null, publicItems: [publicRequest] });
+  // Use the same workspace package instance as RequestsPage, not a second source-only runtime.
+  const { changeInterfaceLanguage, setInterfaceProduct } = await import("@hooma/ui");
+  const { act } = await import("@testing-library/react");
+  try {
+    await page.waitFor(() => assert.ok(page.view.getByText(publicRequest.title)));
+    const card = page.view.getByRole("button", { name: /Need size 43 running shoes/i });
+    page.fireEvent.click(card);
+    const before = page.calls.filter((call) => call.includes("/requests"));
+
+    await act(async () => {
+      await setInterfaceProduct("community");
+      await changeInterfaceLanguage("ar", { explicit: false });
+    });
+
+    assert.equal(card.getAttribute("aria-expanded"), "true");
+    assert.ok(page.view.getByText(publicRequest.title));
+    assert.equal(
+      page.view.getByRole("link", { name: "طلب جديد" }).getAttribute("href"),
+      "/requests/new",
+    );
+    assert.equal(
+      page.view.getByRole("link", { name: "افتح الطلب كامل" }).getAttribute("href"),
+      "/requests/request-1",
+    );
+    assert.equal(page.view.queryByText("12 Private Street"), null);
+    assert.equal(document.documentElement.dataset.hoomaTextDirection, "rtl");
+    assert.deepEqual(
+      page.calls.filter((call) => call.includes("/requests")),
+      before,
+    );
+  } finally {
+    await act(async () => {
+      await setInterfaceProduct("home");
+      await changeInterfaceLanguage("en", { explicit: false });
+    });
+    page.close();
+  }
+});

@@ -1,3 +1,5 @@
+import { requestStatusLabel } from "./request-status-label";
+import type { CommunityTranslator } from "../communities/use-community-text";
 import { useEffect, useRef, useState } from "react";
 import type { HelpRequest } from "@hooma/contracts/requests";
 import { ChevronRightIcon, ChevronUpIcon, ClockIcon, LocationIcon } from "../help/HelpIcons";
@@ -14,7 +16,11 @@ function titleCase(value: string): string {
 export function RequestCard({
   item,
   loadImage,
+  translate,
+  dateLocale,
 }: {
+  readonly dateLocale?: string | undefined;
+  readonly translate?: CommunityTranslator | undefined;
   readonly item: HelpRequest;
   readonly loadImage?: ((requestId: string) => Promise<string>) | undefined;
 }) {
@@ -93,7 +99,7 @@ export function RequestCard({
         <img
           className="request-card__image"
           src={imageUrl}
-          alt={`${item.title} Request`}
+          alt={translate?.("requestImageAlt", { title: item.title }) ?? `${item.title} Request`}
           loading="lazy"
         />
       ) : null}
@@ -110,7 +116,7 @@ export function RequestCard({
           </span>
           <span className={`request-status request-status--${item.status.toLowerCase()}`}>
             <span className="request-status__dot" aria-hidden="true" />
-            {titleCase(item.status)}
+            {translate ? requestStatusLabel(translate, item.status) : titleCase(item.status)}
           </span>
         </span>
         <span className="request-card__body">
@@ -128,19 +134,28 @@ export function RequestCard({
             {item.neededByAt ? (
               <span>
                 <ClockIcon />
-                Needed {new Date(item.neededByAt).toLocaleDateString()}
+                {translate?.("neededOn", {
+                  date: new Date(item.neededByAt).toLocaleDateString(dateLocale),
+                }) ?? `Needed ${new Date(item.neededByAt).toLocaleDateString()}`}
               </span>
             ) : null}
             {taxonomySummary ? (
               <span className="request-card__meta-secondary">{taxonomySummary}</span>
             ) : null}
             {item.quantityNeeded ? (
-              <span className="request-card__meta-secondary">Qty {item.quantityNeeded}</span>
+              <span className="request-card__meta-secondary">
+                {translate?.("shortQuantity", { quantity: item.quantityNeeded }) ??
+                  `Qty ${item.quantityNeeded}`}
+              </span>
             ) : null}
           </span>
         ) : null}
         <span className="request-card__expand-label">
-          <span className="sr-only">{expanded ? "Hide details" : "Show details"}</span>
+          <span className="sr-only">
+            {expanded
+              ? (translate?.("hideDetails") ?? "Hide details")
+              : (translate?.("showDetails") ?? "Show details")}
+          </span>
           {expanded ? <ChevronUpIcon /> : <ChevronRightIcon />}
         </span>
       </button>
@@ -151,49 +166,55 @@ export function RequestCard({
         <section
           id={detailsId}
           className="request-card__details"
-          aria-label={`${item.title} details`}
+          aria-label={translate?.("namedDetails", { title: item.title }) ?? `${item.title} details`}
         >
           {hasRequestFacts ? (
-            <dl className="request-card-detail__facts" aria-label="Request facts">
+            <dl
+              className="request-card-detail__facts"
+              aria-label={translate?.("requestFacts") ?? "Request facts"}
+            >
               {taxonomySummary ? (
                 <div className="request-card-detail__fact">
-                  <dt>Category</dt>
+                  <dt>{translate?.("category") ?? "Category"}</dt>
                   <dd>{taxonomySummary}</dd>
                 </div>
               ) : null}
               {item.quantityNeeded ? (
                 <div className="request-card-detail__fact">
-                  <dt>Quantity</dt>
+                  <dt>{translate?.("quantity") ?? "Quantity"}</dt>
                   <dd>{item.quantityNeeded}</dd>
                 </div>
               ) : null}
               {item.customNeed ? (
                 <div className="request-card-detail__fact">
-                  <dt>Specific need</dt>
+                  <dt>{translate?.("specificNeed") ?? "Specific need"}</dt>
                   <dd>{item.customNeed}</dd>
                 </div>
               ) : null}
               {item.sizeLabel ? (
                 <div className="request-card-detail__fact">
-                  <dt>Size</dt>
+                  <dt>{translate?.("size") ?? "Size"}</dt>
                   <dd>{item.sizeLabel}</dd>
                 </div>
               ) : null}
               {item.conditionPreference ? (
                 <div className="request-card-detail__fact">
-                  <dt>Condition</dt>
+                  <dt>{translate?.("condition") ?? "Condition"}</dt>
                   <dd>{titleCase(item.conditionPreference)}</dd>
                 </div>
               ) : null}
             </dl>
           ) : null}
           {hasRequestContext ? (
-            <div className="request-card-detail__context" aria-label="Request location and timing">
+            <div
+              className="request-card-detail__context"
+              aria-label={translate?.("requestLocationAndTiming") ?? "Request location and timing"}
+            >
               {place ? (
                 <span>
                   <LocationIcon />
                   <span className="request-card-detail__context-copy">
-                    <small>Location</small>
+                    <small>{translate?.("location") ?? "Location"}</small>
                     <strong>{place}</strong>
                   </span>
                 </span>
@@ -202,21 +223,21 @@ export function RequestCard({
                 <span>
                   <ClockIcon />
                   <span className="request-card-detail__context-copy">
-                    <small>Needed by</small>
-                    <strong>{new Date(item.neededByAt).toLocaleDateString()}</strong>
+                    <small>{translate?.("neededBy") ?? "Needed by"}</small>
+                    <strong>{new Date(item.neededByAt).toLocaleDateString(dateLocale)}</strong>
                   </span>
                 </span>
               ) : null}
               {item.locationNote ? (
                 <span className="request-card-detail__context-copy">
-                  <small>Location note</small>
+                  <small>{translate?.("locationNote") ?? "Location note"}</small>
                   <strong>{item.locationNote}</strong>
                 </span>
               ) : null}
               {item.expiresAt ? (
                 <span className="request-card-detail__context-copy">
-                  <small>Closes</small>
-                  <strong>{new Date(item.expiresAt).toLocaleDateString()}</strong>
+                  <small>{translate?.("closes") ?? "Closes"}</small>
+                  <strong>{new Date(item.expiresAt).toLocaleDateString(dateLocale)}</strong>
                 </span>
               ) : null}
             </div>
@@ -225,7 +246,7 @@ export function RequestCard({
             className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
             href={`/requests/${encodeURIComponent(item.id)}`}
           >
-            View full Request
+            {translate?.("viewFullRequest") ?? "View full Request"}
           </a>
         </section>
       ) : null}

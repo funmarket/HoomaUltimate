@@ -1,8 +1,15 @@
 import { useRef, useState, type TouchEvent } from "react";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import "./place-gallery.css";
+import type { PlacesText } from "./use-places-text";
 
-export function PlaceGallery({ place }: { readonly place: PublicPlaceSummary }) {
+export function PlaceGallery({
+  place,
+  translateLabel,
+}: {
+  readonly place: PublicPlaceSummary;
+  readonly translateLabel?: PlacesText;
+}) {
   const source = place.images.length
     ? place.images.map((image) => image.imageUrl)
     : place.imageUrl
@@ -39,15 +46,24 @@ export function PlaceGallery({ place }: { readonly place: PublicPlaceSummary }) 
   }
 
   return (
-    <section className="place-gallery" aria-label={`${place.name} photos`}>
+    <section
+      className="place-gallery"
+      aria-label={translateLabel?.("photos", { name: place.name }) ?? `${place.name} photos`}
+    >
       <div className="place-gallery__frame" onTouchStart={startSwipe} onTouchEnd={endSwipe}>
-        <img src={source[active]} alt={`${place.name} photo ${active + 1}`} />
+        <img
+          src={source[active]}
+          alt={
+            translateLabel?.("photo", { name: place.name, number: active + 1 }) ??
+            `${place.name} photo ${active + 1}`
+          }
+        />
         {showControls ? (
           <>
             <button
               className="place-gallery__arrow place-gallery__arrow--previous"
               type="button"
-              aria-label="Previous photo"
+              aria-label={translateLabel?.("previousPhoto") ?? "Previous photo"}
               onClick={previous}
             >
               ‹
@@ -55,7 +71,7 @@ export function PlaceGallery({ place }: { readonly place: PublicPlaceSummary }) 
             <button
               className="place-gallery__arrow place-gallery__arrow--next"
               type="button"
-              aria-label="Next photo"
+              aria-label={translateLabel?.("nextPhoto") ?? "Next photo"}
               onClick={next}
             >
               ›
@@ -64,13 +80,18 @@ export function PlaceGallery({ place }: { readonly place: PublicPlaceSummary }) 
         ) : null}
       </div>
       {showControls ? (
-        <div className="place-gallery__dots" aria-label="Choose Place photo">
+        <div
+          className="place-gallery__dots"
+          aria-label={translateLabel?.("choosePhoto") ?? "Choose Place photo"}
+        >
           {source.map((imageUrl, index) => (
             <button
               type="button"
               key={`${imageUrl}-${index}`}
               className={index === active ? "is-active" : ""}
-              aria-label={`Show photo ${index + 1}`}
+              aria-label={
+                translateLabel?.("showPhoto", { number: index + 1 }) ?? `Show photo ${index + 1}`
+              }
               aria-current={index === active ? "true" : undefined}
               onClick={() => setActiveIndex(index)}
             />

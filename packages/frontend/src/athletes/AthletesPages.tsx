@@ -1,3 +1,4 @@
+import { useAthletesText } from "./use-athletes-text";
 import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { useAthletesDetail } from "./useAthletesDetail";
 import { useAthletesMembershipPages } from "./useAthletesMembershipPages";
@@ -32,6 +33,7 @@ export function AthletesPage({
   readonly onCreateCommunity: () => void;
   readonly createCommunityDisabled?: boolean;
 }) {
+  const { t, language } = useAthletesText();
   const { api } = useHoomaFrontend();
   const navigate = useNavigate();
   const [items, setItems] = useState<PublicAthletesSummary[]>([]);
@@ -109,7 +111,7 @@ export function AthletesPage({
             <span className="athletes-action__icon" aria-hidden="true">
               +
             </span>
-            Create community
+            {t("createCommunity")}
           </button>
         </div>
       </div>
@@ -120,13 +122,10 @@ export function AthletesPage({
 
       {activeView === "communities" ? (
         <div className="hooma-lane--content">
-          <section
-            className="athletes-surface athletes-filter"
-            aria-label="Filter Athletes by sport"
-          >
+          <section className="athletes-surface athletes-filter" aria-label={t("filterSport")}>
             <div className="athletes-section-heading">
-              <span className="eyebrow">SPORT</span>
-              <span className="athletes-section-heading__hint">Find your pace</span>
+              <span className="eyebrow">{t("sportEyebrow")}</span>
+              <span className="athletes-section-heading__hint">{t("findPace")}</span>
             </div>
             <div className="athletes-sport-chips">
               <button
@@ -135,7 +134,7 @@ export function AthletesPage({
                 aria-pressed={sport === "ALL"}
                 onClick={() => setSport("ALL")}
               >
-                All
+                {t("all")}
               </button>
               {sports.map((option) => (
                 <button
@@ -145,7 +144,7 @@ export function AthletesPage({
                   aria-pressed={sport === option.value}
                   onClick={() => setSport(option.value)}
                 >
-                  {option.label}
+                  {language === "en" ? option.label : t(`sport${option.value}`)}
                 </button>
               ))}
             </div>
@@ -156,25 +155,24 @@ export function AthletesPage({
       {activeView === "communities" && error ? (
         <div className="hooma-lane--content">
           <div className="error-box" role="alert">
-            {error} <button onClick={() => void load(nextCursor ?? undefined)}>Retry</button>
+            {language === "en" ? error : t("loadAthletesError")}{" "}
+            <button onClick={() => void load(nextCursor ?? undefined)}>{t("retry")}</button>
           </div>
         </div>
       ) : null}
       {activeView === "communities" && loading ? (
         <div className="hooma-lane--content">
-          <div className="state-card">Loading Athletes communities…</div>
+          <div className="state-card">{t("loadingCommunities")}</div>
         </div>
       ) : null}
       {activeView === "communities" && !loading && !items.length && !error ? (
         <div className="hooma-lane--content">
-          <div className="state-card">
-            No Athletes communities yet. Start the first real training circle.
-          </div>
+          <div className="state-card">{t("noCommunities")}</div>
         </div>
       ) : null}
       {activeView === "communities" && items.length ? (
         <div className="hooma-lane--content">
-          <section className="athletes-grid" aria-label="Athletes communities">
+          <section className="athletes-grid" aria-label={t("athletesCommunities")}>
             {items.map((item) => (
               <button
                 className="athletes-card"
@@ -189,7 +187,7 @@ export function AthletesPage({
                     item.bannerMediaPath ? api.athletes.identityMediaUrl(item.id, "banner") : null
                   }
                   className="athletes-banner"
-                  alt={`${item.name} banner`}
+                  alt={t("bannerAlt", { name: item.name })}
                 />
                 <AthletesImage
                   src={
@@ -198,21 +196,23 @@ export function AthletesPage({
                       : item.logoUrl
                   }
                   className="athletes-logo"
-                  alt={`${item.name} logo`}
+                  alt={t("logoAlt", { name: item.name })}
                 />
                 <span className="athletes-card__motif" aria-hidden="true" />
-                <span className="athletes-sport">{sportLabel(item.sport)}</span>
+                <span className="athletes-sport">
+                  {language === "en" ? sportLabel(item.sport) : t(`sport${item.sport}`)}
+                </span>
                 <h2>{item.name}</h2>
-                <p>{item.description || "Train and compete with people nearby."}</p>
+                <p>{item.description || t("trainNearby")}</p>
                 <div className="athletes-card__footer">
                   <small>{locationLabel(item)}</small>
                   <span>
                     {item.visibility === "PRIVATE"
-                      ? "Approval required"
+                      ? t("approvalRequired")
                       : item.joinPolicy === "OPEN"
-                        ? "Open to join"
-                        : "Request to join"}{" "}
-                    · {item.memberCount} members
+                        ? t("openToJoin")
+                        : t("requestToJoin")}{" "}
+                    · {t("memberCount", { count: item.memberCount })}
                   </span>
                 </div>
               </button>
@@ -227,7 +227,7 @@ export function AthletesPage({
             disabled={loadingMore}
             onClick={() => void load(nextCursor)}
           >
-            {loadingMore ? "Loading…" : "Load more communities"}
+            {loadingMore ? t("loading") : t("loadCommunities")}
           </button>
         </div>
       ) : null}
@@ -242,13 +242,14 @@ export function AthletesPage({
 }
 
 export function CreateAthletesPage() {
+  const { t } = useAthletesText();
   const navigate = useNavigate();
   return (
     <AthletesCommunityForm
       onSaved={(id) =>
         navigate(`/athletes/${id}`, {
           replace: true,
-          state: successNavigationState("Athletes community created."),
+          state: successNavigationState(t("communityCreated")),
         })
       }
       onCancel={() => navigate("/athletes")}
@@ -271,6 +272,7 @@ function AthletesDetailContent({
 }: {
   readonly athletesCommunityId: string;
 }) {
+  const { t, language } = useAthletesText();
   const { api } = useHoomaFrontend();
   const navigate = useNavigate();
   const state = useAthletesDetail(id);
@@ -309,7 +311,7 @@ function AthletesDetailContent({
       <div className="page athletes-page">
         <div className="hooma-lane--content">
           <div className="state-card" role="status">
-            Loading Athletes community…
+            {t("loadingCommunity")}
           </div>
         </div>
       </div>
@@ -319,12 +321,12 @@ function AthletesDetailContent({
       <div className="page athletes-page">
         <div className="hooma-lane--content">
           <div className="error-box" role="alert">
-            {error || "Community unavailable."}
+            {error || t("communityUnavailable")}
           </div>
         </div>
         <div className="hooma-lane--content">
           <button className="button" onClick={() => void reload()}>
-            Retry
+            {t("retry")}
           </button>
         </div>
       </div>
@@ -349,7 +351,7 @@ function AthletesDetailContent({
           className="team-management-back athletes-back"
           onClick={() => navigate("/athletes")}
         >
-          ← Athletes
+          {t("backAthletes")}
         </button>
       </div>
       <div className="hooma-lane--media">
@@ -363,7 +365,7 @@ function AthletesDetailContent({
               detail.bannerMediaPath ? api.athletes.identityMediaUrl(id, "banner") : null
             }
             className="athletes-banner"
-            alt={`${detail.name} banner`}
+            alt={t("bannerAlt", { name: detail.name })}
           />
           <div className="athletes-hero__content">
             <AthletesImage
@@ -371,14 +373,16 @@ function AthletesDetailContent({
                 detail.logoMediaPath ? api.athletes.identityMediaUrl(id, "logo") : detail.logoUrl
               }
               className="athletes-logo"
-              alt={`${detail.name} logo`}
+              alt={t("logoAlt", { name: detail.name })}
             />
-            <span className="eyebrow">{sportLabel(detail.sport)}</span>
+            <span className="eyebrow">
+              {language === "en" ? sportLabel(detail.sport) : t(`sport${detail.sport}`)}
+            </span>
             <h1>{detail.name}</h1>
-            <p>{detail.description || "Train and compete with this Athletes community."}</p>
+            <p>{detail.description || t("trainHere")}</p>
             <div className="athletes-hero__meta">
               <span>{locationLabel(detail)}</span>
-              <span>{detail.memberCount} athletes</span>
+              <span>{t("athleteCount", { count: detail.memberCount })}</span>
             </div>
           </div>
         </section>
@@ -393,30 +397,30 @@ function AthletesDetailContent({
       {error ? (
         <div className="hooma-lane--content">
           <div className="error-box" role="alert">
-            {error}
+            {language === "en" ? error : t("loadCommunityError")}
           </div>
         </div>
       ) : null}
       <div className="hooma-lane--content">
         <section className="athletes-surface athletes-join-panel">
           <div className="athletes-join-panel__status">
-            <span>{detail.visibility === "PRIVATE" ? "Private" : "Public"}</span>
-            <span>{detail.joinPolicy === "OPEN" ? "Open join" : "Approval required"}</span>
+            <span>{detail.visibility === "PRIVATE" ? t("private") : t("public")}</span>
+            <span>{detail.joinPolicy === "OPEN" ? t("openJoin") : t("approvalRequired")}</span>
           </div>
           {detail.viewerRole ? (
-            <strong className="athletes-role">{detail.viewerRole}</strong>
+            <strong className="athletes-role">{t(`role${detail.viewerRole}`)}</strong>
           ) : detail.viewerJoinRequestStatus === "PENDING" ? (
             <>
-              <span role="status">Join request pending</span>
+              <span role="status">{t("pendingJoin")}</span>
               <button
                 type="button"
                 className="button secondary athletes-action athletes-action--secondary"
                 disabled={busy}
                 onClick={() =>
-                  void act(() => api.athletes.cancelJoinRequest(id), "Join request cancelled.")
+                  void act(() => api.athletes.cancelJoinRequest(id), t("joinCancelled"))
                 }
               >
-                Cancel request
+                {t("cancelRequest")}
               </button>
             </>
           ) : (
@@ -426,13 +430,11 @@ function AthletesDetailContent({
               onClick={() =>
                 void act(
                   () => api.athletes.join(id),
-                  detail.joinPolicy === "OPEN"
-                    ? "Joined Athletes community."
-                    : "Join request sent.",
+                  detail.joinPolicy === "OPEN" ? t("joined") : t("joinSent"),
                 )
               }
             >
-              {detail.joinPolicy === "OPEN" ? "Join" : "Request to join"}
+              {detail.joinPolicy === "OPEN" ? t("join") : t("requestToJoin")}
             </button>
           )}
         </section>
@@ -440,45 +442,45 @@ function AthletesDetailContent({
       {founder ? (
         <div className="hooma-lane--content">
           <section className="athletes-surface athletes-section">
-            <h2>Community settings</h2>
+            <h2>{t("communitySettings")}</h2>
             <div className="athletes-actions">
               <button
                 className="button athletes-action athletes-action--secondary"
                 disabled={busy}
                 onClick={() => setEditing(true)}
               >
-                Edit community
+                {t("editCommunity")}
               </button>
               <button
                 className="athletes-mini-action athletes-mini-action--decline"
                 disabled={busy}
                 onClick={() => setConfirmArchive(true)}
               >
-                Archive community
+                {t("archiveCommunity")}
               </button>
             </div>
             {confirmArchive ? (
-              <div role="group" aria-label="Confirm archive">
-                <p>Archive {detail.name}? Member access will close. Photos will be retained.</p>
+              <div role="group" aria-label={t("confirmArchive")}>
+                <p>{t("archiveConfirm", { name: detail.name })}</p>
                 <button
                   className="athletes-mini-action athletes-mini-action--decline"
                   disabled={busy}
                   onClick={() =>
                     void act(
                       () => api.athletes.archive(id),
-                      "Community archived.",
+                      t("communityArchived"),
                       () => navigate("/athletes", { replace: true }),
                     )
                   }
                 >
-                  Confirm archive
+                  {t("confirmArchive")}
                 </button>{" "}
                 <button
                   className="athletes-mini-action"
                   disabled={busy}
                   onClick={() => setConfirmArchive(false)}
                 >
-                  Keep community
+                  {t("keepCommunity")}
                 </button>
               </div>
             ) : null}
@@ -507,11 +509,11 @@ function AthletesDetailContent({
           </div>
           <div className="hooma-lane--content">
             <section className="athletes-surface athletes-section">
-              <h2>Active Athletes</h2>
+              <h2>{t("activeAthletes")}</h2>
               {membersError ? (
                 <div role="alert" className="error-box">
                   {membersError}{" "}
-                  <button onClick={() => void refreshMembers()}>Retry members</button>
+                  <button onClick={() => void refreshMembers()}>{t("retryMembers")}</button>
                 </div>
               ) : (
                 <>
@@ -528,14 +530,14 @@ function AthletesDetailContent({
                             member.userId,
                             member.role === "MODERATOR" ? "MEMBER" : "MODERATOR",
                           ),
-                        "Member role updated.",
+                        t("memberRoleUpdated"),
                         refreshMembershipAfterAction,
                       )
                     }
                     onRemove={(member) =>
                       void act(
                         () => api.athletes.removeMember(id, member.userId),
-                        "Member removed.",
+                        t("memberRemoved"),
                         refreshDetailAndMembershipAfterAction,
                       )
                     }
@@ -546,7 +548,7 @@ function AthletesDetailContent({
                       disabled={loadingMoreMembers}
                       onClick={() => void loadMoreMembers()}
                     >
-                      {loadingMoreMembers ? "Loading…" : "Load more athletes"}
+                      {loadingMoreMembers ? t("loading") : t("loadAthletes")}
                     </button>
                   ) : null}
                 </>
@@ -560,14 +562,14 @@ function AthletesDetailContent({
           <section className="athletes-surface athletes-section athletes-manage-section">
             <div className="athletes-section-heading athletes-manage-heading">
               <div>
-                <span className="eyebrow">MEMBERSHIP</span>
-                <h2>Join requests</h2>
+                <span className="eyebrow">{t("membership")}</span>
+                <h2>{t("joinRequests")}</h2>
               </div>
               <span
                 className="athletes-section-count"
-                aria-label={`${requests.length} loaded pending join ${
-                  requests.length === 1 ? "request" : "requests"
-                }`}
+                aria-label={t(requests.length === 1 ? "pendingCountOne" : "pendingCountMany", {
+                  count: requests.length,
+                })}
               >
                 {requests.length}
               </span>
@@ -575,7 +577,7 @@ function AthletesDetailContent({
             {requestsError ? (
               <div className="error-box" role="alert">
                 {requestsError}{" "}
-                <button onClick={() => void refreshRequests()}>Retry requests</button>
+                <button onClick={() => void refreshRequests()}>{t("retryRequests")}</button>
               </div>
             ) : requests.length ? (
               <>
@@ -595,12 +597,12 @@ function AthletesDetailContent({
                           onClick={() =>
                             void act(
                               () => api.athletes.approveJoinRequest(id, request.userId),
-                              "Join request approved.",
+                              t("joinApproved"),
                               refreshDetailAndMembershipAfterAction,
                             )
                           }
                         >
-                          Approve
+                          {t("approve")}
                         </button>
                         <button
                           className="athletes-mini-action athletes-mini-action--decline"
@@ -608,12 +610,12 @@ function AthletesDetailContent({
                           onClick={() =>
                             void act(
                               () => api.athletes.declineJoinRequest(id, request.userId),
-                              "Join request declined.",
+                              t("joinDeclined"),
                               refreshMembershipAfterAction,
                             )
                           }
                         >
-                          Decline
+                          {t("decline")}
                         </button>
                       </span>
                     </div>
@@ -625,17 +627,17 @@ function AthletesDetailContent({
                     disabled={loadingMoreRequests}
                     onClick={() => void loadMoreRequests()}
                   >
-                    {loadingMoreRequests ? "Loading…" : "Load more requests"}
+                    {loadingMoreRequests ? t("loading") : t("loadRequests")}
                   </button>
                 ) : null}
               </>
             ) : (
-              <p className="muted">No pending join requests.</p>
+              <p className="muted">{t("noPending")}</p>
             )}
             <details className="athletes-direct-add">
-              <summary>Add member directly</summary>
+              <summary>{t("addMemberDirect")}</summary>
               <div className="athletes-direct-add__body">
-                <p className="muted">Add an existing HOOMA user by username.</p>
+                <p className="muted">{t("addUserByName")}</p>
                 <form
                   className="athletes-inline-form athletes-direct-add__form"
                   onSubmit={(event) => {
@@ -645,13 +647,13 @@ function AthletesDetailContent({
                         await api.athletes.addMember(id, username);
                         setUsername("");
                       },
-                      "Member added.",
+                      t("memberAdded"),
                       refreshDetailAndMembershipAfterAction,
                     );
                   }}
                 >
                   <label className="athletes-direct-add__field">
-                    <span>HOOMA username</span>
+                    <span>{t("hoomaUsername")}</span>
                     <input
                       value={username}
                       onChange={(event) => setUsername(event.currentTarget.value)}
@@ -667,7 +669,7 @@ function AthletesDetailContent({
                     type="submit"
                     disabled={busy}
                   >
-                    Add member
+                    {t("addMember")}
                   </button>
                 </form>
               </div>

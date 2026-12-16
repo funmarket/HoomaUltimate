@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import placesEnglish from "../packages/ui/src/i18n/catalogs/en/places.ts";
 
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -16,8 +17,10 @@ test("Place detail uses canonical Watch event context for ticket, RSVP and share
   assert.match(detail, /eventsApi\.join\(selectedEventId\)/);
   assert.match(detail, /eventsApi\.cancelRsvp\(selectedEventId\)/);
   assert.match(detail, /navigator\.share/);
-  assert.match(detail, /Share event/);
-  assert.match(detail, /Join event/);
+  assert.match(detail, /t\("shareEvent"\)/);
+  assert.equal(placesEnglish.shareEvent, "Share event");
+  assert.match(detail, /t\("joinEvent"\)/);
+  assert.equal(placesEnglish.joinEvent, "Join event");
   assert.match(detail, /selectedEvent\.publisherAuthority === "VERIFIED_PLACE_OWNER"/);
 });
 
@@ -73,9 +76,12 @@ test("Place detail uses the shared HOOMA icon source and rich Watch presentation
   }
 
   assert.match(detail, /place-info-card__action/);
-  assert.match(detail, /View on map/);
-  assert.match(detail, /View full menu/);
-  assert.match(detail, /Upcoming Watch events at this place/);
+  assert.match(detail, /t\("viewMap"\)/);
+  assert.equal(placesEnglish.viewMap, "View on map");
+  assert.match(detail, /t\("fullMenu"\)/);
+  assert.equal(placesEnglish.fullMenu, "View full menu");
+  assert.match(detail, /t\("upcoming"\)/);
+  assert.equal(placesEnglish.upcoming, "Upcoming Watch events at this place");
   assert.match(detail, /place-event-row__date/);
 
   assert.match(css, /\.place-watch-action--primary/);
@@ -164,7 +170,8 @@ test("Place detail first paint is independent from bounded Watch event paginatio
   assert.match(detail, /row\.type === "WATCH" && row\.placeId === placeId/);
   assert.match(detail, /setEventsNextCursor\(page\.nextCursor\)/);
   assert.match(detail, /loadPlaceEvents\(eventsNextCursor\)/);
-  assert.match(detail, /Load more events/);
+  assert.match(detail, /t\(eventsLoading \? "loading" : "moreEvents"\)/);
+  assert.equal(placesEnglish.moreEvents, "Load more events");
   assert.doesNotMatch(
     detail,
     /do\s*\{[\s\S]*?eventsApi\.publicWatch[\s\S]*?\}\s*while\s*\(cursor\)/,

@@ -13,6 +13,13 @@ export interface TeamDiscoveryCardProps {
   /** Photos of the first active players (no names); the rest show as "+N". */
   readonly memberPreview?: readonly { readonly photoUrl?: string | null }[];
   readonly challengeHref?: string | null;
+  readonly labels?: {
+    readonly visibility: string;
+    readonly defaultMotto: string;
+    readonly playerCountLabel: string;
+    readonly view: string;
+    readonly challenge: string;
+  };
 }
 
 export function TeamDiscoveryCard({
@@ -26,6 +33,7 @@ export function TeamDiscoveryCard({
   playerCount,
   memberPreview = [],
   challengeHref,
+  labels,
 }: TeamDiscoveryCardProps) {
   const teamHref = `/teams/${encodeURIComponent(id)}`;
   return (
@@ -34,7 +42,7 @@ export function TeamDiscoveryCard({
       <div className="team-discovery-content">
         <div className="team-discovery-top">
           <TeamBadge name={name} src={badgeUrl} className="team-discovery-badge" />
-          <span className="team-discovery-visibility">Public team</span>
+          <span className="team-discovery-visibility">{labels?.visibility ?? "Public team"}</span>
         </div>
         <h3>
           <a className="team-discovery-link" href={teamHref}>
@@ -55,11 +63,14 @@ export function TeamDiscoveryCard({
             </li>
           ) : null}
         </ul>
-        <p className="team-discovery-motto">{motto || "Ready for the next challenge."}</p>
+        <p className="team-discovery-motto">
+          {motto || (labels?.defaultMotto ?? "Ready for the next challenge.")}
+        </p>
         <p className="team-discovery-meta">
           <TeamPeopleIcon />
           <span>
-            <b>{playerCount}</b> {playerCount === 1 ? "player" : "players"}
+            <b>{playerCount}</b>{" "}
+            {labels?.playerCountLabel ?? (playerCount === 1 ? "player" : "players")}
           </span>
           {memberPreview.length ? (
             <span className="team-discovery-stack" aria-hidden="true">
@@ -78,12 +89,12 @@ export function TeamDiscoveryCard({
         </p>
         <div className="team-discovery-actions">
           <a data-light-action="view" href={teamHref}>
-            View team
+            {labels?.view ?? "View team"}
           </a>
           {challengeHref ? (
             <a className="primary" data-light-action="challenge" href={challengeHref}>
               <TeamSwordsIcon />
-              Challenge
+              {labels?.challenge ?? "Challenge"}
             </a>
           ) : null}
         </div>

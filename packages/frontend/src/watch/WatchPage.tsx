@@ -39,7 +39,7 @@ const timeGroupOrder: readonly TimeGroup[] = ["today", "tomorrow", "thisWeek", "
 
 export function WatchPage() {
   const eventApi = useEventApi();
-  const { t: translate } = useHoomaTranslation("watch");
+  const { t: translate, language } = useHoomaTranslation("watch");
   // The route owns this synchronous English fallback. Catalog loading must never
   // unmount the banner, controls or event content, even when a request fails.
   const t = (key: keyof typeof english) => translate(key, { defaultValue: english[key] });
@@ -283,7 +283,19 @@ export function WatchPage() {
                       kind === "MATCH" ? (
                         <WatchTicket key={event.id} event={event} />
                       ) : (
-                        <CulturalEventCard key={event.id} event={event} />
+                        <CulturalEventCard
+                          key={event.id}
+                          event={event}
+                          copy={{
+                            category: t(
+                              event.watchDetails?.kind === "CULTURAL"
+                                ? event.watchDetails.culturalCategory
+                                : "OTHER",
+                            ),
+                            going: t("going"),
+                            locale: language,
+                          }}
+                        />
                       ),
                     )}
                   </div>

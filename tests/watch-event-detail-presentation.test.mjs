@@ -12,8 +12,11 @@ test("Watch event detail is an informative card instead of form-like fact boxes"
   assert.match(page, /event\.place\.imageUrl/);
   assert.match(page, /watchAuthority/);
   assert.match(page, /event\.publisherAuthority === "VERIFIED_PLACE_OWNER"/);
-  assert.match(page, /Published by venue/);
-  assert.match(page, /Community-published/);
+  assert.match(page, /watchText\("venuePublisher"\)/);
+  assert.match(page, /watchText\("communityPublisher"\)/);
+  const catalog = source("packages/ui/src/i18n/catalogs/en/watch.ts");
+  assert.match(catalog, /venuePublisher: "Published by venue"/);
+  assert.match(catalog, /communityPublisher: "Community-published"/);
   assert.doesNotMatch(page, /Official venue|Suggested by community/);
   assert.doesNotMatch(
     page,
@@ -53,7 +56,7 @@ test("Creator-only Event edit authority remains capability-driven", () => {
   );
   assert.match(page, /\{canManage \? \(/);
   assert.match(page, /href=\{`\/events\/\$\{event\.id\}\/edit`\}/);
-  assert.match(page, />\s*Edit event\s*<\/a>/);
+  assert.match(page, /\{watchText\("editEvent"\)\}/);
 });
 
 test("Watch detail remains compact and responsive on phone-width layouts", () => {

@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { createTeamJoinRequestApi, type OwnTeamJoinRequest } from "./team-join-request-api";
 
+import { useTeamsText } from "./use-teams-text";
+
 /** The viewer's own join-request control on a Team profile; hidden for members and guests. */
 export function TeamJoinRequestButton({ teamId }: { readonly teamId: string }) {
+  const t = useTeamsText();
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createTeamJoinRequestApi(transport), [transport]);
   const [state, setState] = useState<{ isPlayer: boolean; request: OwnTeamJoinRequest | null }>();
@@ -44,18 +47,18 @@ export function TeamJoinRequestButton({ teamId }: { readonly teamId: string }) {
           className="team-profile-action"
           type="button"
           disabled={busy}
-          onClick={() => void run(() => api.cancel(pending.id), "Unable to cancel the request")}
+          onClick={() => void run(() => api.cancel(pending.id), t("cancelFailed"))}
         >
-          Cancel join request
+          {t("cancelRequest")}
         </button>
       ) : (
         <button
           className="team-profile-action"
           type="button"
           disabled={busy}
-          onClick={() => void run(() => api.request(teamId), "Unable to send the request")}
+          onClick={() => void run(() => api.request(teamId), t("requestFailed"))}
         >
-          Request to join
+          {t("joinRequest")}
         </button>
       )}
       {error ? (

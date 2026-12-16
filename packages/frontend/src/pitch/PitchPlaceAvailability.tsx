@@ -1,3 +1,4 @@
+import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type {
@@ -55,6 +56,7 @@ export function PitchPlaceAvailability({
     returnedDate && VENUE_DATE.test(returnedDate) && returnedDate >= today ? returnedDate : today,
   );
   const [windowStart, setWindowStart] = useState(date);
+  const { t, language } = usePitchText();
   const [resourceId, setResourceId] = useState(
     resources.find((resource) => resource.resourceId === returnedResourceId)?.resourceId ??
       resources[0]?.resourceId ??
@@ -80,8 +82,10 @@ export function PitchPlaceAvailability({
   const [monthData, setMonthData] = useState<readonly PitchPublicCalendarMonth[]>([]);
   const [dayData, setDayData] = useState<PitchPublicCalendarSchedule | null>(null);
   const [loadingDay, setLoadingDay] = useState(false);
-  const [monthError, setMonthError] = useState("");
-  const [dayError, setDayError] = useState("");
+  const [monthFailure, setMonthError] = useState<string | null>("");
+  const monthError = monthFailure ?? t("calendarLoadError");
+  const [dayFailure, setDayError] = useState<string | null>("");
+  const dayError = dayFailure ?? t("availabilityLoadError");
   // The strip shows one week, which can straddle two months; both come from the public month read.
   const stripMonths = useMemo(
     () => [
@@ -135,7 +139,7 @@ export function PitchPlaceAvailability({
       .catch((reason) => {
         if (!current) return;
         setMonthData([]);
-        setMonthError(reason instanceof Error ? reason.message : "Unable to load calendar");
+        setMonthError(reason instanceof Error ? reason.message : null);
       });
     return () => {
       current = false;
@@ -158,8 +162,7 @@ export function PitchPlaceAvailability({
         if (current) setDayData(response);
       })
       .catch((reason) => {
-        if (current)
-          setDayError(reason instanceof Error ? reason.message : "Unable to load availability");
+        if (current) setDayError(reason instanceof Error ? reason.message : null);
       })
       .finally(() => {
         if (current) setLoadingDay(false);
@@ -185,18 +188,16 @@ export function PitchPlaceAvailability({
         <div>
           <h2 id="pitch-place-availability-heading">
             <UsersIcon size={22} />
-            Reserve a Pitch
+            {t("reservePitch")}
           </h2>
-          <p className="muted">
-            Choose your field and date. Availability and rates come from the current venue schedule.
-          </p>
+          <p className="muted">{t("selectFieldDate")}</p>
         </div>
       </div>
       {resources.length > 0 ? (
         <label className="pitch-owner-calendar__field">
-          Select field
+          {t("selectField")}
           <select
-            aria-label="Select field"
+            aria-label={t("selectField")}
             value={resourceId}
             disabled={resources.length === 1}
             onChange={(event) => setResourceId(event.currentTarget.value)}
@@ -209,9 +210,7 @@ export function PitchPlaceAvailability({
           </select>
         </label>
       ) : null}
-      {resources.length === 0 ? (
-        <p className="muted">No rentable fields are currently available.</p>
-      ) : null}
+      {resources.length === 0 ? <p className="muted">{t("noRentable")}</p> : null}
       {resourceId ? (
         <PitchDateStrip
           windowStart={windowStart}
@@ -231,7 +230,7 @@ export function PitchPlaceAvailability({
       <section className="pitch-customer-calendar__selected" aria-live="polite">
         <h3>
           <CalendarIcon size={20} />
-          {new Intl.DateTimeFormat(undefined, {
+          {new Intl.DateTimeFormat(language, {
             weekday: "long",
             month: "long",
             day: "numeric",
