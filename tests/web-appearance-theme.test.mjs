@@ -186,7 +186,7 @@ test("Teams menu uses its responsive approved artwork while filter fields keep t
 
 test("Teams removes the superseded markup and preserves the shared Tournament styles", () => {
   const css = readFileSync(
-    new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
+    new URL("../packages/frontend/src/teams/team-tabs.css", import.meta.url),
     "utf8",
   );
   const page = readFileSync(
@@ -333,6 +333,10 @@ test("Teams member surfaces use the selected palette without changing the groupe
     /\.teams-page,\s*\.team-profile-page\s*\{[^}]*--teams-panel: var\(--hooma-palette-surface\)/,
   );
   assert.match(css, /\.team-game-card\s*\{[^}]*background: var\(--hooma-palette-raised\)/);
-  assert.match(css, /\.team-match-card\s*\{[^}]*color: var\(--hooma-on-artwork\)/);
+  const card = readFileSync(
+    new URL("../packages/frontend/src/teams/team-match-card.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(card, /\.team-match-card\s*\{[^}]*color: var\(--hooma-on-artwork\)/);
   assert.doesNotMatch(css, /\.challenge-card|\.team-fixture/);
 });
