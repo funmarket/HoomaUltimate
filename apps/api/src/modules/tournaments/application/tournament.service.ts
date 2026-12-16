@@ -20,6 +20,7 @@ import type {
   TournamentLineupFreeze,
   TournamentFrozenLineup,
   TournamentTeamFacts,
+  TournamentViewerTeamStats,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
 import { acceptedField, drawFingerprint, validateSeedOrder } from "../domain/draw.js";
@@ -568,6 +569,53 @@ export class TournamentService {
           redCards: fact.redCards,
           fouls: fact.fouls,
         })),
+    };
+  }
+
+  /**
+   * Public-to-members aggregate for a tournament fixture. The tournament's own detail read defines viewer access;
+   * only canonical confirmed/live facts are summed here. Individual player identities never leave this service.
+   */
+  async viewerTeamStats(
+    userId: string,
+    tournamentId: string,
+    matchId: string,
+  ): Promise<TournamentViewerTeamStats> {
+    await this.detail(userId, tournamentId);
+    const record = await this.repository.getDetail(tournamentId);
+    if (!record) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
+    const match = record.matches.find((candidate) => candidate.id === matchId);
+    if (!match) throw new TournamentError("TOURNAMENT_MATCH_NOT_FOUND", "Match not found");
+    const confirmed = await this.repository.confirmedFactsForMatch(matchId);
+    const live = confirmed.length === 0 && !match.completedAt
+      ? ((await this.liveMatchFacts?.(matchId)) ?? [])
+      : [];
+    const facts = confirmed.length > 0 ? confirmed : live;
+    const aggregate = (entryId: string | null) => {
+      if (!entryId) return null;
+      const players = facts.filter((fact) => fact.role === "PLAYER" && fact.teamEntryId === entryId);
+      if (players.length === 0) return null;
+      const sum = (values: Array<number | undefined>): number | null =>
+        values.every((value) => value !== undefined)
+          ? values.reduce<number>((total, value) => total + (value ?? 0), 0)
+          : null;
+      return {
+        appearances: players.filter((fact) => fact.appearance).length,
+        goals: sum(players.map((fact) => fact.goals)) ?? 0,
+        assists: sum(players.map((fact) => fact.assists)),
+        yellowCards: sum(players.map((fact) => fact.yellowCards)) ?? 0,
+        redCards: sum(players.map((fact) => fact.redCards)) ?? 0,
+        fouls: sum(players.map((fact) => fact.fouls)) ?? 0,
+        substitutions: null,
+      };
+    };
+    return {
+      tournamentId,
+      tournamentMatchId: matchId,
+      tracked: facts.some((fact) => fact.role === "REFEREE"),
+      live: live.length > 0,
+      home: aggregate(match.homeEntryId),
+      away: aggregate(match.awayEntryId),
     };
   }
 

@@ -12,6 +12,7 @@ import type {
   TournamentResultCorrection,
   TournamentCoachingBoard,
   TournamentTeamFacts,
+  TournamentViewerTeamStats,
   TournamentTeamHistory,
   TournamentResultRevision,
   TournamentStart,
@@ -139,6 +140,12 @@ export function createTournamentsApi(transport: HoomaTransport) {
       request<TournamentTeamFacts>(
         transport,
         `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/team-facts`,
+        signal ? { signal } : undefined,
+      ),
+    viewerStats: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
+      request<TournamentViewerTeamStats>(
+        transport,
+        `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/viewer-stats`,
         signal ? { signal } : undefined,
       ),
     resultHistory: (tournamentId: string, matchId: string, signal?: AbortSignal) =>

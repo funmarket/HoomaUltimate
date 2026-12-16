@@ -635,6 +635,10 @@ test("Team statistics: organizer and the fixture's coaches read confirmed facts 
     const before = await f.service.teamFacts(f.organizer.id, f.tournament.id, match.id);
     assert.equal(before.tracked, false);
     assert.deepEqual(before.players, []);
+    const publicBefore = await f.service.viewerTeamStats(f.outsider.id, f.tournament.id, match.id);
+    assert.equal(publicBefore.tracked, false);
+    assert.equal(publicBefore.home, null);
+    assert.equal(publicBefore.away, null);
 
     // Official confirmation: a REFEREE row and rows for the players who featured. A player with no row did not feature.
     const featured = homeCoach.id;
@@ -695,7 +699,19 @@ test("Team statistics: organizer and the fixture's coaches read confirmed facts 
       );
     }
 
-    // Access is restricted: a coach outside the fixture and a bystander are refused, never sent an empty list.
+    // Ordinary viewers receive a server-aggregated projection, without player identifiers or row access.
+    const viewerStats = await f.service.viewerTeamStats(f.outsider.id, f.tournament.id, match.id);
+    assert.equal(viewerStats.tracked, true);
+    assert.deepEqual(viewerStats.home, {
+      appearances: 1, goals: 2, assists: null, yellowCards: 1, redCards: 0, fouls: 3, substitutions: null,
+    });
+    assert.deepEqual(viewerStats.away, {
+      appearances: 1, goals: 0, assists: null, yellowCards: 0, redCards: 0, fouls: 0, substitutions: null,
+    });
+    assert.equal(JSON.stringify(viewerStats).includes("userId"), false);
+    assert.equal("players" in viewerStats, false);
+
+    // Access is restricted: a coach outside the fixture and a bystander are refused from the individual facts endpoint.
     await assert.rejects(f.service.teamFacts(outsideCoach.id, f.tournament.id, match.id), {
       code: "TOURNAMENT_FORBIDDEN",
     });

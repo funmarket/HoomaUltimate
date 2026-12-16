@@ -74,7 +74,11 @@ Allowed Telegram-specific differences are only host/runtime capabilities that th
 
 Telegram must not become a second product frontend, second router/shell, duplicate feature tree, duplicate canonical asset tree, alternate business workflow, or separate backend. A legacy Telegram deployment may exist only as a compatibility/runtime facade into the canonical Web application.
 
-## 1.3 Admin means App Admin only
+### Tournament fixture viewers and referees
+
+Ordinary authenticated Tournament viewers can read a server-owned, team-level Match Stats projection built only from canonical confirmed facts (or authorized live facts). The projection contains no individual identities. A missing fact or unsupported metric is shown as “Not tracked,” never as a browser-computed or fabricated zero. Individual player fact rows remain restricted to the organizer and current coaches of fixture teams. Referee controls remain server-authorized and read-only viewers cannot gain authority through UI state.
+
+
 
 The word **Admin** is reserved for global application authority only.
 

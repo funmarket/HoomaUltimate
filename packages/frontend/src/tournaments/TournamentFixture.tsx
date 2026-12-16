@@ -5,7 +5,7 @@ import type {
   TournamentDetail,
   TournamentMatch,
   TournamentResultRevision,
-  TournamentTeamFacts,
+  TournamentViewerTeamStats,
 } from "@hooma/contracts/tournaments";
 import { useIdentityScope } from "../identity-scope";
 import { instantToZonedInput } from "../time/zoned-wall-time";
@@ -267,7 +267,7 @@ export function TournamentFixture({
   error: string;
   loadHistory: (signal: AbortSignal) => Promise<TournamentResultRevision[]>;
   /** Team totals of this fixture; the server answers only the organizer and the fixture's coaches. */
-  loadTeamFacts?: (signal: AbortSignal) => Promise<TournamentTeamFacts>;
+  loadTeamFacts?: (signal: AbortSignal) => Promise<TournamentViewerTeamStats>;
   /** Resolves true once saved, so the editor can close; false keeps it open for another attempt. */
   onSchedule: (localTime: string, venue: string) => Promise<boolean>;
   /** A null reason records a first result; a reason corrects the recorded one. */
@@ -336,6 +336,7 @@ export function TournamentFixture({
     });
 
   const renderFixture = (board: ReactNode, presentation?: FixturePresentation) => (
+    <>
     <TeamMatchCard
       eyebrow={`${fixtureRoundLabel(match.round, totalRounds, tournament.competition)} · ${match.position}`}
       statusLabel={played ? status.label : presentation?.live ? "Live" : presentation?.phaseLabel ?? status.label}
@@ -412,16 +413,6 @@ export function TournamentFixture({
           onSave={(scores, reason) => closeWhen(onResult(scores, reason))}
         />
       ) : null}
-      {loadTeamFacts && (match.completedAt || Boolean(referee)) ? (
-        <TournamentTeamTotals
-          load={loadTeamFacts}
-          completed={Boolean(match.completedAt)}
-          homeEntryId={match.homeEntryId}
-          awayEntryId={match.awayEntryId}
-          homeName={home?.name ?? "Home"}
-          awayName={away?.name ?? "Away"}
-        />
-      ) : null}
       {tool === "history" && match.resultRevisions > 1 ? (
         <ResultHistory revisions={match.resultRevisions} load={loadHistory} />
       ) : null}
@@ -442,8 +433,17 @@ export function TournamentFixture({
             );
           })
         : null}
-      {board}
     </TeamMatchCard>
+    {loadTeamFacts && (match.completedAt || Boolean(referee)) ? (
+      <TournamentTeamTotals
+        load={loadTeamFacts}
+        completed={Boolean(match.completedAt)}
+        homeName={home?.name ?? "Home"}
+        awayName={away?.name ?? "Away"}
+      />
+    ) : null}
+    {board}
+    </>
   );
   return referee && (running || tournament.status === "COMPLETED") && ready && !bye ? (
     <RefereeBoardPanel

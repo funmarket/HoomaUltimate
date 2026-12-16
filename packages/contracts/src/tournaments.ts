@@ -376,6 +376,36 @@ export const teamFactsSchema = z.object({
 export type TournamentTeamFacts = z.infer<typeof teamFactsSchema>;
 
 /**
+ * Viewer-safe fixture aggregate. Null means the source did not track that side/metric;
+ * it must never be rendered as a zero. No individual player identities are projected.
+ */
+export const tournamentViewerTeamStatsSchema = z.object({
+  tournamentId: z.string(),
+  tournamentMatchId: z.string(),
+  tracked: z.boolean(),
+  live: z.boolean(),
+  home: z.object({
+    appearances: z.number().int().nonnegative(),
+    goals: z.number().int().nonnegative(),
+    assists: z.number().int().nonnegative().nullable(),
+    yellowCards: z.number().int().nonnegative(),
+    redCards: z.number().int().nonnegative(),
+    fouls: z.number().int().nonnegative(),
+    substitutions: z.number().int().nonnegative().nullable(),
+  }).nullable(),
+  away: z.object({
+    appearances: z.number().int().nonnegative(),
+    goals: z.number().int().nonnegative(),
+    assists: z.number().int().nonnegative().nullable(),
+    yellowCards: z.number().int().nonnegative(),
+    redCards: z.number().int().nonnegative(),
+    fouls: z.number().int().nonnegative(),
+    substitutions: z.number().int().nonnegative().nullable(),
+  }).nullable(),
+});
+export type TournamentViewerTeamStats = z.infer<typeof tournamentViewerTeamStatsSchema>;
+
+/**
  * The single knockout topology, shared by the server (which advances winners) and the client (which draws the
  * connections). The winner of (round, position) goes to (round + 1, ceil(position / 2)), as the home side when the
  * position is odd. Nothing here decides a result; it only says where a recorded winner goes.
