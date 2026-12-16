@@ -12,6 +12,23 @@ export type RecordedCommand =
   | { readonly kind: "ADDED_TIME"; readonly payload: OfficiatingAddedTime }
   | { readonly kind: "EVENT"; readonly payload: OfficiatingEvent };
 
+/** Local refusal metadata, separate from the immutable queued command. */
+export interface RecordingBlock {
+  readonly epoch: string;
+  readonly sequence: number;
+  readonly idempotencyKey: string;
+  readonly payloadDigest: string;
+  readonly status: number;
+  readonly code?: string;
+}
+
+export class RecordingBlockedError extends Error {
+  constructor(readonly block: RecordingBlock) {
+    super(`Recording #${block.sequence} was refused (HTTP ${block.status}). This and later commands remain saved. Synchronization and sealing are blocked pending authorized resolution.`);
+    this.name = "RecordingBlockedError";
+  }
+}
+
 export interface StoredRecordingSession {
   readonly key: string;
   readonly accountId: string;
@@ -22,6 +39,7 @@ export interface StoredRecordingSession {
   readonly lastSequence: number;
   readonly frozen: boolean;
   readonly closing: boolean;
+  readonly blocked?: RecordingBlock;
 }
 
 export interface ClientRecordingSession {
@@ -124,6 +142,10 @@ export async function saveRecordingSession(
     const tx = db.transaction(["sessions", "preparations", "commands"], "readwrite");
     const sessionStore = tx.objectStore("sessions");
     const prior = await requestResult<StoredRecordingSession | undefined>(sessionStore.get(key));
+    if (prior?.blocked) {
+      await transactionDone(tx);
+      throw new RecordingBlockedError(prior.blocked);
+    }
     if (prior?.session.epoch !== session.epoch) {
       const pending = await requestResult<StoredRecordedCommand[]>(
         tx.objectStore("commands").index("sessionKey").getAll(key),
@@ -215,7 +237,7 @@ export async function markRecordingClosing(
     const store = tx.objectStore("sessions");
     const key = scopeKey(accountId, matchId);
     const prior = await requestResult<StoredRecordingSession | undefined>(store.get(key));
-    if (!prior || prior.session.epoch !== epoch || prior.frozen) {
+    if (!prior || prior.session.epoch !== epoch || prior.frozen || prior.blocked) {
       await transactionDone(tx);
       return false;
     }
@@ -259,6 +281,10 @@ export async function enqueueRecordedCommand(
     const tx = db.transaction(["sessions", "commands"], "readwrite");
     const sessions = tx.objectStore("sessions");
     const prior = await requestResult<StoredRecordingSession | undefined>(sessions.get(key));
+    if (prior?.blocked) {
+      await transactionDone(tx);
+      throw new Error("Synchronization is blocked; this new command was not recorded.");
+    }
     if (!prior || prior.frozen || prior.closing) {
       tx.abort();
       throw new Error("The original referee recording is not open on this account and device");
@@ -318,10 +344,52 @@ export async function pendingRecordedCommands(
   }
 }
 
+/** Persist the first refusal without changing any command record or its sequence. */
+export async function blockRecordedCommand(
+  row: StoredRecordedCommand,
+  status: number,
+  code?: string,
+): Promise<RecordingBlock> {
+  const db = await openDb();
+  try {
+    const tx = db.transaction(["sessions", "commands"], "readwrite");
+    const sessions = tx.objectStore("sessions");
+    const prior = await requestResult<StoredRecordingSession | undefined>(sessions.get(row.sessionKey));
+    if (!prior || prior.session.epoch !== row.epoch || prior.frozen) {
+      await transactionDone(tx);
+      throw new Error("The original recording changed before its refusal could be saved");
+    }
+    if (prior.blocked) {
+      await transactionDone(tx);
+      return prior.blocked;
+    }
+    const block: RecordingBlock = {
+      epoch: row.epoch,
+      sequence: row.sequence,
+      idempotencyKey: row.idempotencyKey,
+      payloadDigest: row.payloadDigest,
+      status,
+      ...(code === undefined ? {} : { code }),
+    };
+    sessions.put({ ...prior, blocked: block });
+    await transactionDone(tx);
+    return block;
+  } finally {
+    db.close();
+  }
+}
+
 export async function removeRecordedCommand(row: StoredRecordedCommand): Promise<void> {
   const db = await openDb();
   try {
-    const tx = db.transaction("commands", "readwrite");
+    const tx = db.transaction(["sessions", "commands"], "readwrite");
+    const prior = await requestResult<StoredRecordingSession | undefined>(
+      tx.objectStore("sessions").get(row.sessionKey),
+    );
+    if (prior?.blocked) {
+      await transactionDone(tx);
+      throw new RecordingBlockedError(prior.blocked);
+    }
     tx.objectStore("commands").delete(row.id);
     await transactionDone(tx);
   } finally {
@@ -340,7 +408,7 @@ export async function freezeRecordingSession(
     const store = tx.objectStore("sessions");
     const key = scopeKey(accountId, matchId);
     const prior = await requestResult<StoredRecordingSession | undefined>(store.get(key));
-    if (prior && prior.session.epoch === expectedEpoch) {
+    if (prior && prior.session.epoch === expectedEpoch && !prior.blocked) {
       store.put({
         ...prior,
         frozen: true,

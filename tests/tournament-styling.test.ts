@@ -24,8 +24,17 @@ test("Tournament feature entry loads shared match-card and form styles lazily", 
     new URL("../packages/frontend/src/entries/tournaments.ts", import.meta.url),
     "utf8",
   );
-  assert.match(entry, /teams\/teams\.css/);
-  assert.match(entry, /forms\/hooma-form\.css/);
+  assert.match(entry, /import "\.\.\/teams\/team-match-card\.css";/);
+  assert.match(entry, /import "\.\.\/teams\/team-tabs\.css";/);
+  assert.match(entry, /import "\.\.\/teams\/team-media\.css";/);
+  assert.match(entry, /import "\.\.\/forms\/hooma-form\.css";/);
+  assert.doesNotMatch(entry, /teams\/(?:teams|team-offers)\.css/);
+  const teams = readFileSync(
+    new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(teams, /@import "\.\/team-match-card\.css";/);
+  assert.match(teams, /@import "\.\/team-tabs\.css";/);
 });
 
 test("Tournament lineup controls have phone-sized, visible selected and focus states", () => {

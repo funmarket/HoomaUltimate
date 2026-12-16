@@ -4,6 +4,7 @@ import { HoomaApiError } from "../http";
 import { useIdentityScope } from "../identity-scope";
 import type { RefereeBoardApi } from "./api";
 import { RecordedOfflineError } from "./api";
+import { RecordingBlockedError } from "./recording-outbox";
 
 /**
  * How a command ended. `refused` means the server answered and recorded nothing, so the caller may release its
@@ -28,6 +29,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   const [readError, setReadError] = useState("");
   const [commandError, setCommandError] = useState("");
   const [syncError, setSyncError] = useState("");
+  const [syncBlocked, setSyncBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [queuedCount, setQueuedCount] = useState(0);
 
@@ -77,9 +79,13 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         if (!signal?.aborted && contextRef.current === forContext) {
           if (flushed) apply(flushed, forContext);
           setSyncError("");
+          setSyncBlocked(false);
         }
       } catch (cause) {
-        if (!signal?.aborted && contextRef.current === forContext) setSyncError(messageOf(cause));
+        if (!signal?.aborted && contextRef.current === forContext) {
+          setSyncError(messageOf(cause));
+          if (cause instanceof RecordingBlockedError) setSyncBlocked(true);
+        }
       }
       try {
         await refreshQueuedCount();
@@ -100,6 +106,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     setReadError("");
     setCommandError("");
     setSyncError("");
+    setSyncBlocked(false);
     setBusy(false);
     setQueuedCount(0);
     const controller = new AbortController();
@@ -120,7 +127,10 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
       return;
     let active = true;
     void api.prepareRecording(tournamentId, matchId, account).catch((cause: unknown) => {
-      if (active && contextRef.current === contextKey) setSyncError(messageOf(cause));
+      if (active && contextRef.current === contextKey) {
+        setSyncError(messageOf(cause));
+        if (cause instanceof RecordingBlockedError) setSyncBlocked(true);
+      }
     });
     return () => {
       active = false;
@@ -198,6 +208,12 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         return "applied";
       } catch (cause) {
         if (contextRef.current !== forContext) return "stale";
+        if (cause instanceof RecordingBlockedError) {
+          setSyncBlocked(true);
+          setSyncError(cause.message);
+          await refreshQueuedCount();
+          return "queued";
+        }
         if (cause instanceof RecordedOfflineError) {
           setSyncError(cause.message);
           await refreshQueuedCount();
@@ -218,12 +234,16 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     [apply, load, refreshQueuedCount],
   );
 
+  // Rendering can happen before the scope-reset effect. Never expose the prior
+  // account's recording metadata during that render.
+  const currentScope = contextRef.current === contextKey;
   return {
-    state,
-    error: syncError || commandError || readError,
-    syncError,
-    busy,
-    queuedCount,
+    state: currentScope ? state : null,
+    error: currentScope ? syncError || commandError || readError : "",
+    syncError: currentScope ? syncError : "",
+    syncBlocked: currentScope && syncBlocked,
+    busy: currentScope && busy,
+    queuedCount: currentScope ? queuedCount : 0,
     act,
     reload: () => resume(),
     closeRecording: async () => {
@@ -237,6 +257,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         await load();
       } catch (cause) {
         setSyncError(messageOf(cause));
+        if (cause instanceof RecordingBlockedError) setSyncBlocked(true);
         await load();
       } finally {
         setBusy(false);

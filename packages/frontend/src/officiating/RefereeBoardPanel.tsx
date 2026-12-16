@@ -75,7 +75,7 @@ export function RefereeBoardPanel({
 }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
-  const { state, error, syncError, busy, queuedCount, act, reload, closeRecording } = useRefereeBoard(
+  const { state, error, syncError, syncBlocked, busy, queuedCount, act, reload, closeRecording } = useRefereeBoard(
     api,
     tournamentId,
     matchId,
@@ -306,9 +306,15 @@ export function RefereeBoardPanel({
       }
     : undefined;
 
+  // A refused local recording remains visible to its original account even if
+  // the fixture has closed or the server no longer grants referee controls.
+  const blockedNotice = syncBlocked ? (
+    <p className="referee-board-panel__status" role="alert">{syncError}</p>
+  ) : null;
+
   // Manually completed fixtures without an officiated report have no Board to display.
   if (state.fixture.completed && !state.kickedOffAt && !state.report) {
-    return renderFixture?.(null) ?? null;
+    return renderFixture ? renderFixture(blockedNotice) : blockedNotice;
   }
 
   // Ordinary viewers receive only the authorized timeline projection, never Board controls.
@@ -320,26 +326,29 @@ export function RefereeBoardPanel({
     state.viewer.role !== "OFFICIAL" &&
     (!state.abandoned || Boolean(renderFixture))
   ) {
-    if (!renderFixture) return null;
+    if (!renderFixture) return blockedNotice;
     return renderFixture(
-      presentation ? (
-        <section className="referee-board-card__timeline tournament-match-events" aria-label="Match events">
-          <h3>Match events</h3>
-          {model.timeline.length ? (
-            <ol>
-              {model.timeline.map((event) => (
-                <li key={event.id}>
-                  <span className="referee-board-card__minute">{event.minute}</span>
-                  <span className="referee-board-card__event-copy">
-                    <strong>{event.label}</strong>
-                    <span>{event.detail}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          ) : <p>No visible events recorded.</p>}
-        </section>
-      ) : null,
+      <>
+        {blockedNotice}
+        {presentation ? (
+          <section className="referee-board-card__timeline tournament-match-events" aria-label="Match events">
+            <h3>Match events</h3>
+            {model.timeline.length ? (
+              <ol>
+                {model.timeline.map((event) => (
+                  <li key={event.id}>
+                    <span className="referee-board-card__minute">{event.minute}</span>
+                    <span className="referee-board-card__event-copy">
+                      <strong>{event.label}</strong>
+                      <span>{event.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : <p>No visible events recorded.</p>}
+          </section>
+        ) : null}
+      </>,
       presentation,
     );
   }
@@ -455,7 +464,9 @@ export function RefereeBoardPanel({
           {receipt
             ? `Recorded: ${receipt.kind.toLowerCase()}${receipt.playerName ? ` ${receipt.playerName}` : ""} at ${Math.floor(receipt.clockSeconds / 60)}′, revision ${receipt.revision}.`
             : queuedCount > 0
-              ? "Saved on this device; waiting to synchronize."
+              ? syncBlocked
+                ? "Saved on this device; synchronization is blocked."
+                : "Saved on this device; waiting to synchronize."
               : busy
                 ? "Recording…"
                 : "Not confirmed by the server yet. Choose the same event again to retry it."}
@@ -464,11 +475,11 @@ export function RefereeBoardPanel({
       {queuedCount > 0 || syncError ? (
         <div className="referee-board-panel__status" role={syncError ? "alert" : "status"}>
           {queuedCount > 0 ? (
-            <p>{queuedCount} recorded command{queuedCount === 1 ? "" : "s"} waiting to synchronize in order.</p>
+            <p>{queuedCount} recorded command{queuedCount === 1 ? "" : "s"} {syncBlocked ? "preserved; synchronization blocked." : "waiting to synchronize in order."}</p>
           ) : null}
           {syncError ? <p>{syncError}</p> : null}
           <button type="button" className="referee-board-panel__action" disabled={busy} onClick={() => void reload()}>
-            Retry synchronization
+            {syncBlocked ? "Refresh match" : "Retry synchronization"}
           </button>
         </div>
       ) : null}

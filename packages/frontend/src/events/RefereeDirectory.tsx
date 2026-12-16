@@ -50,15 +50,20 @@ export function RefereeDirectory() {
         {page.items.length > 0 ? (
           <ul className="play-referee-directory">
             {page.items.map((referee) => (
-              <li className="panel play-referee-directory__card" key={referee.username}>
-                <UserAvatar
-                  src={resolveCanonicalUserPhotoUrl(referee.photoUrl, transport.baseUrl)}
-                  displayName={referee.displayName}
-                />
-                <div>
-                  <strong dir="auto">{referee.displayName}</strong>
-                  <span dir="auto">@{referee.username}</span>
-                </div>
+              <li key={referee.username}>
+                <a
+                  className="panel play-referee-directory__card"
+                  href={`/profile/${encodeURIComponent(referee.username)}`}
+                >
+                  <UserAvatar
+                    src={resolveCanonicalUserPhotoUrl(referee.photoUrl, transport.baseUrl)}
+                    displayName={referee.displayName}
+                  />
+                  <div>
+                    <strong dir="auto">{referee.displayName}</strong>
+                    <span dir="auto">@{referee.username}</span>
+                  </div>
+                </a>
               </li>
             ))}
           </ul>

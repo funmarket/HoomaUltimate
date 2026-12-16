@@ -17,6 +17,8 @@ import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { createProfileApi } from "../profile-api";
 import {
   enqueueRecordedCommand,
+  blockRecordedCommand,
+  RecordingBlockedError,
   clearRecordingClosing,
   decryptPreparedCredential,
   freezeRecordingSession,
@@ -61,6 +63,7 @@ export function createRefereeBoardApi(
   const prepareRecording = async (tournamentId: string, matchId: string, owner = accountId) => {
     if (!owner) return null;
     const existing = await readRecordingSession(owner, matchId);
+    if (existing?.blocked) throw new RecordingBlockedError(existing.blocked);
     if (existing && !existing.frozen && !existing.closing) return existing.session;
     if (existing?.closing)
       throw new Error("Recover the previous recording closure before preparing another epoch");
@@ -110,6 +113,7 @@ export function createRefereeBoardApi(
   ): Promise<OfficiatingState | null> => {
     if (!owner) return null;
     const stored = await readRecordingSession(owner, matchId);
+    if (stored?.blocked) throw new RecordingBlockedError(stored.blocked);
     const queued = await pendingRecordedCommands(owner, matchId);
     if (!stored || stored.frozen) {
       if (queued.length) throw new Error("Pending commands belong to an unavailable recording; they were preserved");
@@ -118,6 +122,8 @@ export function createRefereeBoardApi(
     const token = await recordingToken(stored);
     let current = await request<OfficiatingState>(transport, board(tournamentId, matchId));
     for (const row of queued) {
+      const latest = await readRecordingSession(owner, matchId);
+      if (latest?.blocked) throw new RecordingBlockedError(latest.blocked);
       if (row.epoch !== stored.session.epoch) {
         throw new Error("An earlier referee recording still has unsent commands");
       }
@@ -143,8 +149,16 @@ export function createRefereeBoardApi(
         if (!Number.isSafeInteger(current.revision))
           throw new Error("The server did not return a valid Board revision");
       } catch (cause) {
-        if (cause instanceof HoomaApiError && cause.status >= 400 && cause.status < 500)
-          throw new RecordedOfflineError(`Recording #${row.sequence} was refused: ${cause.message}. This and later commands remain saved; synchronization is blocked.`);
+        // Authentication expiry, timeouts and throttling are retryable transport failures.
+        // A deterministic refusal must survive reload and cannot be replayed automatically.
+        if (
+          cause instanceof HoomaApiError &&
+          cause.status >= 400 && cause.status < 500 &&
+          ![401, 408, 425, 429].includes(cause.status)
+        ) {
+          const block = await blockRecordedCommand(row, cause.status, cause.code);
+          throw new RecordingBlockedError(block);
+        }
         throw cause;
       }
       await removeRecordedCommand(row);
@@ -152,6 +166,7 @@ export function createRefereeBoardApi(
     const remaining = await pendingRecordedCommands(owner, matchId);
     if (remaining.length === 0) {
       const latest = (await readRecordingSession(owner, matchId)) ?? stored;
+      if (latest.blocked) throw new RecordingBlockedError(latest.blocked);
       if (latest.session.epoch !== stored.session.epoch || latest.frozen)
         throw new Error("The original recording changed during synchronization");
       const receipt = await request<OfficiatingDeviceReceipt>(
@@ -201,6 +216,7 @@ export function createRefereeBoardApi(
     const owner = accountId;
     if (!owner) return null;
     const before = await readRecordingSession(owner, matchId);
+    if (before?.blocked) throw new RecordingBlockedError(before.blocked);
     if (!before || before.frozen) {
       if ((await pendingRecordedCommands(owner, matchId)).length)
         throw new Error("Pending commands prevent recording closure");
@@ -267,6 +283,7 @@ export function createRefereeBoardApi(
     const owner = accountId;
     if (!owner) return normal();
     let stored = await readRecordingSession(owner, matchId);
+    if (stored?.blocked) throw new Error("Synchronization is blocked; this new command was not recorded.");
     if (stored?.closing) {
       await closeRecording(tournamentId, matchId);
       stored = await readRecordingSession(owner, matchId);
@@ -287,7 +304,7 @@ export function createRefereeBoardApi(
       if (!state) throw new Error("The original referee recording is unavailable");
       return state;
     } catch (cause) {
-      if (cause instanceof RecordedOfflineError) throw cause;
+      if (cause instanceof RecordedOfflineError || cause instanceof RecordingBlockedError) throw cause;
       throw new RecordedOfflineError(
         cause instanceof Error && !(cause instanceof TypeError)
           ? `Recording preserved; synchronization pending: ${cause.message}`
@@ -358,7 +375,10 @@ export function createRefereeBoardApi(
       if (input.command !== "SEAL_REPORT")
         return runRecorded(tournamentId, matchId, { kind: "PERIOD", payload: input }, send);
       return (async () => {
-        if (accountId && (await pendingRecordedCommands(accountId, matchId)).length)
+        const owner = accountId;
+        const stored = owner ? await readRecordingSession(owner, matchId) : null;
+        if (stored?.blocked) throw new RecordingBlockedError(stored.blocked);
+        if (owner && (await pendingRecordedCommands(owner, matchId)).length)
           throw new RecordedOfflineError("Pending recordings must be synchronized before sealing.");
         return send();
       })();
