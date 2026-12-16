@@ -146,6 +146,23 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+.team-match-card__actions :is(a, button) {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--hooma-on-artwork);
+  font-size: 15px;
+  font-weight: 900;
+  text-decoration: none;
+}
+.team-match-card__actions .primary {
+  border-color: var(--hooma-palette-accent);
+}
 .team-match-card__actions {
   position: relative;
   z-index: 2;
@@ -245,22 +262,7 @@
   outline-offset: 3px;
   border-radius: 14px;
 }
-.team-match-card__identity-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-
-.team-match-card__actions :is(a, button) {
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.45);
-  color: var(--hooma-on-artwork);
-  font-size: 15px;
-  font-weight: 900;
-  text-decoration: none;
-}
-.team-match-card__actions .primary {
-  border-color: var(--hooma-palette-accent);
+.team-match-card__identity-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

@@ -18,23 +18,44 @@ test("tournament text never drops below the 12px reading floor", () => {
   }
 });
 
+test("a cold Tournament entry loads shared tabs, stadium cards, fixture links, and forms", () => {
+  const entry = new URL("../packages/frontend/src/entries/tournaments.ts", import.meta.url);
+  const source = readFileSync(entry, "utf8");
+  const imports = [...source.matchAll(/^import "([^"]+\.css)";$/gm)].map(([, file]) => file!);
+  assert.ok(!imports.includes("../teams/teams.css"), "do not load the full Teams layout");
+  const entryCss = imports.map((file) => readFileSync(new URL(file, entry), "utf8")).join("\n");
 
-test("Tournament feature entry loads shared match-card and form styles lazily", () => {
-  const entry = readFileSync(
-    new URL("../packages/frontend/src/entries/tournaments.ts", import.meta.url),
-    "utf8",
+  assert.match(entryCss, /\.teams-tabs\s*\{[^}]*display:\s*grid/, "shared tab layout");
+  assert.match(entryCss, /\.teams-tab\s*\{[^}]*border:\s*0;/, "shared tab reset");
+  assert.match(
+    entryCss,
+    /\.team-match-card\s*\{[^}]*url\("\/teams\/lineup-stadium\.webp"\)/,
+    "shared stadium artwork",
   );
-  assert.match(entry, /import "\.\.\/teams\/team-match-card\.css";/);
-  assert.match(entry, /import "\.\.\/teams\/team-tabs\.css";/);
-  assert.match(entry, /import "\.\.\/teams\/team-media\.css";/);
-  assert.match(entry, /import "\.\.\/forms\/hooma-form\.css";/);
-  assert.doesNotMatch(entry, /teams\/(?:teams|team-offers)\.css/);
+  assert.match(
+    entryCss,
+    /\.team-match-card__link\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;/,
+    "fixture link stretches over the card",
+  );
+  assert.match(entryCss, /\.hooma-field\s*\{[^}]*display:\s*grid/, "shared form field layout");
+});
+
+test("Teams and Tournament load shared card and tab styles once through their entries", () => {
+  for (const product of ["teams", "tournaments"]) {
+    const entry = readFileSync(
+      new URL(`../packages/frontend/src/entries/${product}.ts`, import.meta.url),
+      "utf8",
+    );
+    for (const stylesheet of ["team-match-card", "team-tabs"]) {
+      const importLine = `import "../teams/${stylesheet}.css";`;
+      assert.equal(entry.split(importLine).length - 1, 1);
+    }
+  }
   const teams = readFileSync(
     new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
     "utf8",
   );
-  assert.match(teams, /@import "\.\/team-match-card\.css";/);
-  assert.match(teams, /@import "\.\/team-tabs\.css";/);
+  assert.doesNotMatch(teams, /@import "\.\/team-(?:match-card|tabs)\.css";/);
 });
 
 test("Tournament lineup controls have phone-sized, visible selected and focus states", () => {
@@ -42,7 +63,6 @@ test("Tournament lineup controls have phone-sized, visible selected and focus st
   assert.match(css, /\.lineup-freeze__pick:focus-visible/);
   assert.match(css, /@media \(max-width: 380px\)/);
 });
-
 
 test("Tournament entry team identities link only when a real Team exists", () => {
   const entries = readFileSync(
@@ -52,5 +72,8 @@ test("Tournament entry team identities link only when a real Team exists", () =>
   assert.ok(entries.includes("to={`/teams/${encodeURIComponent(entry.team.id)}`}"));
   assert.ok(entries.includes("entry.team ? ("));
   assert.match(entries, /UNAVAILABLE/);
-  assert.equal((entries.match(/state=\{\{ returnTo, returnState: \{ tab: "teams" \} \}\}/g) ?? []).length, 2);
+  assert.equal(
+    (entries.match(/state=\{\{ returnTo, returnState: \{ tab: "teams" \} \}\}/g) ?? []).length,
+    2,
+  );
 });

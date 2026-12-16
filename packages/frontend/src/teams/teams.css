@@ -1,6 +1,3 @@
-@import "./team-match-card.css";
-@import "./team-tabs.css";
-
 .teams-page,
 .team-profile-page {
   --teams-text: var(--hooma-palette-text);
