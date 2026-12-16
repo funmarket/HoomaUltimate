@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import placesEnglish from "../packages/ui/src/i18n/catalogs/en/places.ts";
 
 const placesPage = await readFile(
   new URL("../packages/frontend/src/places/PlacesPages.tsx", import.meta.url),
@@ -69,11 +70,13 @@ function section(source, start, end) {
 }
 
 test("Spots expose only By Owner and FanHub source tabs without hiding unclassified history", () => {
-  assert.match(placesPage, />\s*By Owner\s*</);
+  assert.match(placesPage, />\s*\{t\("byOwner"\)\}\s*</);
+  assert.equal(placesEnglish.byOwner, "By Owner");
   assert.match(placesPage, />\s*FanHub\s*</);
   assert.ok(placesPage.includes("place.submissionOrigin === spotOrigin"));
   assert.ok(placesPage.includes("place.submissionOrigin === null"));
-  assert.ok(placesPage.includes("SOURCE PENDING VERIFICATION"));
+  assert.match(placesPage, /t\("pendingSource"\)/);
+  assert.equal(placesEnglish.pendingSource, "SOURCE PENDING VERIFICATION");
   assert.ok(placesPage.includes("pitchApi.list()"));
   assert.ok(placesPage.includes("!pitchPlaceIds.has(place.id)"));
   assert.ok(!placesPage.includes("SpotService"));

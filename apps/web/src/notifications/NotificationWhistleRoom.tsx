@@ -1,3 +1,4 @@
+import { useInboxText, whistleRoomCopy, whistleComposerCopy } from "./use-inbox-text";
 import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
 import { useCallback, useEffect, useMemo } from "react";
 import { useWhistleConversation, WhistleRoom, WhistleComposer } from "@hooma/frontend/whistle";
@@ -20,6 +21,7 @@ export function NotificationWhistleRoom({
     { kind: "USER_DIRECT" }
   >;
 }) {
+  const { t, language } = useInboxText();
   const { api, transport } = useHoomaFrontend();
   const profile = useMemo(() => createProfileApi(transport), [transport]);
   const list = useCallback(
@@ -63,12 +65,15 @@ export function NotificationWhistleRoom({
   }, [expiresAt, onClose]);
 
   return (
-    <section className="hooma-notification-whistle-room" aria-label="Whistle conversation">
+    <section
+      className="hooma-notification-whistle-room"
+      aria-label={t("conversation", "Whistle conversation")}
+    >
       <header className="hooma-notification-conversation-header">
         <button
           type="button"
           className="hooma-inbox-action hooma-inbox-icon-action"
-          aria-label="Close conversation"
+          aria-label={t("close", "Close conversation")}
           onClick={onClose}
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none">
@@ -86,12 +91,16 @@ export function NotificationWhistleRoom({
             ?.presentation?.displayName ||
             replyUsername ||
             (replyContext?.kind === "RIDE_REQUEST_RESPONSE"
-              ? "Selected driver coordination"
-              : "Whistle conversation")}
+              ? t("coordination", "Selected driver coordination")
+              : t("conversation", "Whistle conversation"))}
         </strong>
       </header>
       {error ? (
-        <p role="alert">{authorized ? error : "This Whistle conversation is unavailable."}</p>
+        <p role="alert">
+          {authorized && language === "en"
+            ? error
+            : t("unavailable", "This Whistle conversation is unavailable.")}
+        </p>
       ) : null}
       {error ? (
         <button
@@ -100,21 +109,26 @@ export function NotificationWhistleRoom({
           disabled={loading}
           onClick={() => void load()}
         >
-          Retry conversation
+          {t("retryConversation", "Retry conversation")}
         </button>
       ) : null}
       <WhistleRoom
+        text={whistleRoomCopy(t)}
         items={feed.items}
         loading={loading}
-        emptyText="No Whistles are available in this conversation."
+        emptyText={t(
+          "emptyNotificationConversation",
+          "No Whistles are available in this conversation.",
+        )}
         hasOlder={Boolean(feed.nextCursor)}
         loadingOlder={loadingOlder}
         onLoadOlder={() => void loadOlder()}
       />
       {(replyUsername || replyContext) && authorized ? (
         <WhistleComposer
-          label="Reply to this conversation"
-          placeholder="Reply…"
+          text={whistleComposerCopy(t)}
+          label={t("replyLabel", "Reply to this conversation")}
+          placeholder={t("reply", "Reply…")}
           value={body}
           onChange={setBody}
           onSubmit={submit}

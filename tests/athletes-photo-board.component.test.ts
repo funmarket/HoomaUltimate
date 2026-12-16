@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import athletesEnglish from "../packages/ui/src/i18n/catalogs/en/athletes.ts";
 import { ATHLETES_PHOTO_MAX_BYTES } from "@hooma/contracts/athletes";
 import { validateAthletesPhotoUpload } from "../packages/frontend/src/athletes/AthletesPhotoBoard";
 
@@ -105,7 +106,8 @@ test("Photo Board remains integrated into the member-only Athletes detail surfac
   const calendarIndex = athletesPages.indexOf("<AthletesCalendar");
   const photoIndex = athletesPages.indexOf("<AthletesPhotoBoard");
   const whistleIndex = athletesPages.indexOf("<AthletesWhistleBoard");
-  const activeIndex = athletesPages.indexOf("<h2>Active Athletes</h2>");
+  const activeIndex = athletesPages.indexOf('<h2>{t("activeAthletes")}</h2>');
+  assert.equal(athletesEnglish.activeAthletes, "Active Athletes");
 
   assert.ok(calendarIndex >= 0);
   assert.ok(photoIndex > calendarIndex);

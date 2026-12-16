@@ -1,3 +1,4 @@
+import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
@@ -14,6 +15,7 @@ import { PitchPlaceAvailability } from "./PitchPlaceAvailability";
 import { formatPitchHourlyRate } from "./pricing";
 
 export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
@@ -26,7 +28,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   const [selectedResourceId, setSelectedResourceId] = useState("");
   const [claimPending, setClaimPending] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | null>("");
   const [errorPlaceId, setErrorPlaceId] = useState<string | null>(null);
   const requestSequence = useRef(0);
   const currentPlaceId = useRef(placeId);
@@ -54,7 +56,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       })
       .catch((reason) => {
         if (!isCurrentRequest()) return;
-        setError(reason instanceof Error ? reason.message : "Unable to load Pitch");
+        setError(reason instanceof Error ? reason.message : null);
         setErrorPlaceId(placeId);
       })
       .finally(() => {
@@ -114,12 +116,12 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   }
 
   const currentItem = item?.place.id === placeId ? item : null;
-  const currentError = errorPlaceId === placeId ? error : "";
+  const currentError = errorPlaceId === placeId ? (error ?? t("pitchLoadError")) : "";
 
   if (loading || (!currentItem && !currentError))
     return (
       <div className="hooma-lane--content">
-        <p className="status">Loading pitch…</p>
+        <p className="status">{t("loadingPitch")}</p>
       </div>
     );
   if (currentError && !currentItem)
@@ -133,10 +135,10 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       <section className="pitch-detail-page">
         <div className="hooma-lane--content">
           <div className="panel pitch-empty">
-            <h1>Pitch unavailable</h1>
-            <p className="muted">This pitch is not currently approved or publicly available.</p>
+            <h1>{t("pitchUnavailable")}</h1>
+            <p className="muted">{t("notPublic")}</p>
             <a className="pitch-back-link" href="/pitch">
-              Back to Pitch
+              {t("back")}
             </a>
           </div>
         </div>
@@ -153,27 +155,26 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   const rate = startingRate
     ? formatPitchHourlyRate(startingRate.amountMinor, startingRate.currency)
     : hasFieldRates
-      ? "See field rates"
-      : "Rates being set";
-  const description =
-    currentItem.summary ?? place.description ?? "Rent this football pitch through HOOMA.";
+      ? t("fieldRates")
+      : t("ratesPending");
+  const description = currentItem.summary ?? place.description ?? t("rentThroughHooma");
 
   return (
     <section className="pitch-detail-page">
       <div className="hooma-lane--nav">
-        <nav className="pitch-actions" aria-label="Pitch sections">
+        <nav className="pitch-actions" aria-label={t("sections")}>
           <a className="pitch-action pitch-action--active" href="/pitch">
-            Pitches
+            {t("pitches")}
           </a>
           <a className="pitch-action pitch-action--primary" href="/pitch/new">
-            Add a Pitch
+            {t("addPitch")}
           </a>
         </nav>
       </div>
 
       <div className="hooma-lane--content">
         <div className="pitch-detail-toolbar">
-          <a className="pitch-back-link" href="/pitch" aria-label="Back to Pitch">
+          <a className="pitch-back-link" href="/pitch" aria-label={t("back")}>
             ← Pitch
           </a>
           {verifiedOwner ? (
@@ -197,12 +198,14 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
 
       <div className="hooma-lane--content">
         <header className="pitch-detail-hero">
-          <p className="pitch-detail-hero__eyebrow">PITCH RENTAL</p>
+          <p className="pitch-detail-hero__eyebrow">{t("rental")}</p>
           <h1>{place.name}</h1>
           <p className="pitch-detail-hero__description">{description}</p>
-          <div className="pitch-detail-rate" aria-label="Hourly rental price">
+          <div className="pitch-detail-rate" aria-label={t("hourlyPrice")}>
             <strong>{rate}</strong>
-            <span>{startingRate ? `${startingRate.currency} / hour, starting from` : ""}</span>
+            <span>
+              {startingRate ? t("startingHourly", { currency: startingRate.currency }) : ""}
+            </span>
           </div>
         </header>
       </div>
@@ -210,7 +213,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       <div className="hooma-lane--content">
         <section className="pitch-contact-card" aria-labelledby="pitch-address-heading">
           <h2 id="pitch-address-heading">
-            <PinIcon size={24} /> Address
+            <PinIcon size={24} /> {t("address")}
           </h2>
           <p className="pitch-contact-card__address" dir="auto">
             {place.address}
@@ -226,9 +229,9 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
               href={openStreetMapHref(place)}
               target="_blank"
               rel="noreferrer"
-              aria-label={place.houma ? `View ${place.houma} on map` : "View on map"}
+              aria-label={place.houma ? t("viewArea", { area: place.houma }) : t("viewMap")}
             >
-              <PinIcon size={19} /> <bdi>{place.houma || "View on map"}</bdi>
+              <PinIcon size={19} /> <bdi>{place.houma || t("viewMap")}</bdi>
             </a>
           </div>
           {place.phone || place.email || place.websiteUrl ? (
@@ -237,7 +240,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
                 <a
                   className="pitch-contact-card__phone"
                   href={`tel:${place.phone}`}
-                  aria-label={`Call ${place.phone}`}
+                  aria-label={t("call", { phone: place.phone })}
                 >
                   <span>
                     <PhoneIcon size={25} />
@@ -248,7 +251,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
               {place.email ? <a href={`mailto:${place.email}`}>{place.email}</a> : null}
               {place.websiteUrl ? (
                 <a href={place.websiteUrl} target="_blank" rel="noreferrer">
-                  Website
+                  {t("website")}
                 </a>
               ) : null}
             </div>
@@ -265,7 +268,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       <div className="hooma-lane--content">
         <section className="pitch-detail-about" aria-labelledby="pitch-about-heading">
           <h2 id="pitch-about-heading">
-            <InfoIcon /> About
+            <InfoIcon /> {t("about")}
           </h2>
           <p dir="auto">{place.description || currentItem.summary || "—"}</p>
         </section>

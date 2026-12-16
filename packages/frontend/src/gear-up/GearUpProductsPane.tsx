@@ -1,3 +1,4 @@
+import { useAthletesText } from "../athletes/use-athletes-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicGearUpProductListing } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
@@ -26,6 +27,7 @@ export function GearUpProductsPane({
   ) => void;
   readonly onClearFilters: () => void;
 }) {
+  const { t, language } = useAthletesText();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createGearUpApi(transport), [transport]);
   const [items, setItems] = useState<PublicGearUpProductListing[]>([]);
@@ -135,20 +137,20 @@ export function GearUpProductsPane({
     <section className="gear-up-products-pane">
       {error ? (
         <p className="error" role="alert">
-          {error}
-          {items.length ? " Showing the previous results. " : " "}
+          {language === "en" ? error : t("loadProductsError")}
+          {items.length ? ` ${t("previousResults")} ` : " "}
           <button type="button" className="gear-up-retry" onClick={() => setReloads((n) => n + 1)}>
-            Retry
+            {t("retry")}
           </button>
         </p>
       ) : null}
-      {loading && !items.length ? <p className="status">Loading products…</p> : null}
+      {loading && !items.length ? <p className="status">{t("loadingProducts")}</p> : null}
 
       {items.length ? (
-        <section className="gear-up-results" aria-label="Gear Up products" aria-busy={loading}>
+        <section className="gear-up-results" aria-label={t("gearProducts")} aria-busy={loading}>
           <div className="gear-up-results__heading">
-            <h2>Discover products</h2>
-            <span>{origin ? "Closest first" : `${items.length} shown`}</span>
+            <h2>{t("discoverProducts")}</h2>
+            <span>{origin ? t("closest") : t("shownCount", { count: items.length })}</span>
           </div>
           <div className="gear-up-product-grid">
             {items.map((product) => (
@@ -172,9 +174,7 @@ export function GearUpProductsPane({
             ))}
           </div>
           {hasMore && !canLoadMore ? (
-            <p className="gear-up-results__limit">
-              Showing the first {MAX_LISTED} products. Narrow your search to see more.
-            </p>
+            <p className="gear-up-results__limit">{t("productLimit", { count: MAX_LISTED })}</p>
           ) : null}
           {canLoadMore ? (
             <button
@@ -183,7 +183,7 @@ export function GearUpProductsPane({
               disabled={loadingMore}
               onClick={() => void loadMore()}
             >
-              {loadingMore ? "Loading…" : "Load more products"}
+              {loadingMore ? t("loading") : t("loadProducts")}
             </button>
           ) : null}
         </section>
@@ -194,11 +194,11 @@ export function GearUpProductsPane({
           <div className="gear-up-empty-state__mark" aria-hidden="true">
             GU
           </div>
-          <h2>No products match these filters yet.</h2>
-          <p>Try adjusting your search, sport, category or location filters.</p>
+          <h2>{t("noProducts")}</h2>
+          <p>{t("adjustProducts")}</p>
           <div className="gear-up-empty-state__actions">
             <button type="button" onClick={onClearFilters}>
-              Clear filters
+              {t("clearFilters")}
             </button>
           </div>
         </section>

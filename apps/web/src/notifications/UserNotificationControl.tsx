@@ -3,7 +3,12 @@ import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
 import type { NotificationListQuery } from "@hooma/contracts/notifications";
 import type { PasswordRecoveryCodeResponse } from "@hooma/contracts/auth-recovery";
 import { useHoomaFrontend, type UserNotificationItem } from "@hooma/frontend/shell";
-import { AccountMenuWhistleIcon, useAnchoredPopover } from "@hooma/ui/shell";
+import {
+  AccountMenuWhistleIcon,
+  prepareInterfaceOverlay,
+  useAnchoredPopover,
+} from "@hooma/ui/shell";
+import { useInboxText, type InboxText } from "./use-inbox-text";
 import { NotificationCard } from "./NotificationCard";
 import { lazyWithReload } from "@hooma/ui/lazy";
 
@@ -42,6 +47,22 @@ function isCurrentInboxItem(item: UserNotificationItem): boolean {
   );
 }
 
+const actionErrorLines = {
+  readAllError: "Notifications could not be marked as read. Try again.",
+  readOneError: "Unable to mark this notification read.",
+  unavailable: "This Whistle conversation is unavailable.",
+  telegramRequired: "Open HOOMA in Telegram to view this recovery code.",
+  recoveryError: "Unable to open recovery code. Start a new password recovery request if needed.",
+} as const;
+
+type ActionError = { readonly key: keyof typeof actionErrorLines; readonly detail?: string };
+
+function actionErrorLabel(error: ActionError, t: InboxText, language: string) {
+  return language === "en" && error.detail
+    ? error.detail
+    : t(error.key, actionErrorLines[error.key]);
+}
+
 export function UserNotificationControl({
   enabled,
   telegramRuntime = false,
@@ -52,6 +73,7 @@ export function UserNotificationControl({
   readonly onNavigate?: (href: string) => void;
 }) {
   const { api } = useHoomaFrontend();
+  const { t, language } = useInboxText();
   const requestGeneration = useRef(0);
   const mutationGeneration = useRef(0);
   const inFlightLoad = useRef<{ generation: number; promise: Promise<void> } | null>(null);
@@ -76,13 +98,18 @@ export function UserNotificationControl({
   const [recoveryCodes, setRecoveryCodes] = useState<
     Readonly<Record<string, PasswordRecoveryCodeResponse>>
   >({});
-  const [actionError, setActionError] = useState("");
+  const [actionError, setActionError] = useState<ActionError>();
   const [conversation, setConversation] = useState<{
     notificationId: string;
     expiresAt: string;
     replyUsername?: string;
     replyContext?: Exclude<WhistleNotificationAction["conversation"], { kind: "USER_DIRECT" }>;
   } | null>(null);
+  const overlayVisible = enabled && (open || conversation !== null);
+  useEffect(() => {
+    if (overlayVisible) void prepareInterfaceOverlay("inbox", language).catch(() => undefined);
+  }, [overlayVisible, language]);
+
   const pendingWhistleAction = useRef<AbortController | null>(null);
   const conversationDialogRef = useRef<HTMLDialogElement>(null);
   const closeConversation = useCallback(() => {
@@ -242,7 +269,7 @@ export function UserNotificationControl({
       setLoadError("");
       setOpen(false);
       setRecoveryCodes({});
-      setActionError("");
+      setActionError(undefined);
       return () => {
         if (requestGeneration.current === generation) requestGeneration.current += 1;
       };
@@ -253,7 +280,7 @@ export function UserNotificationControl({
     setLoadError("");
     setOpen(false);
     setRecoveryCodes({});
-    setActionError("");
+    setActionError(undefined);
     void load(generation);
     const refreshIfVisible = () => {
       if (document.visibilityState === "visible") void load(generation);
@@ -290,7 +317,7 @@ export function UserNotificationControl({
     readAllPending.current = true;
     bulkReadRevision.current += 1;
     setReadingAll(true);
-    setActionError("");
+    setActionError(undefined);
     try {
       const { unreadCount: total } = await api.notifications.markAllRead();
       if (generation !== requestGeneration.current) return;
@@ -301,8 +328,7 @@ export function UserNotificationControl({
       if (inFlightLoad.current) refreshAfterLoad.current = true;
       void load(generation);
     } catch {
-      if (generation === requestGeneration.current)
-        setActionError("Notifications could not be marked as read. Try again.");
+      if (generation === requestGeneration.current) setActionError({ key: "readAllError" });
     } finally {
       if (generation === requestGeneration.current) {
         readAllPending.current = false;
@@ -341,14 +367,15 @@ export function UserNotificationControl({
       );
       if (wasUnread && bulkAtStart === bulkReadRevision.current && !readAllPending.current)
         setUnreadCount((current) => Math.max(0, current - 1));
-      setActionError("");
+      setActionError(undefined);
       void load(generation);
       return true;
     } catch (reason) {
       if (generation !== requestGeneration.current) return false;
-      setActionError(
-        reason instanceof Error ? reason.message : "Unable to mark this notification read.",
-      );
+      setActionError({
+        key: "readOneError",
+        ...(reason instanceof Error ? { detail: reason.message } : {}),
+      });
       void load(generation);
       return false;
     } finally {
@@ -358,7 +385,7 @@ export function UserNotificationControl({
 
   async function openWhistle(item: UserNotificationItem) {
     if (pendingWhistleAction.current) return;
-    setActionError("");
+    setActionError(undefined);
     setConversation(null);
     const controller = new AbortController();
     const generation = requestGeneration.current;
@@ -377,14 +404,14 @@ export function UserNotificationControl({
       void markRead(item);
     } catch {
       if (!controller.signal.aborted && generation === requestGeneration.current)
-        setActionError("This Whistle conversation is unavailable.");
+        setActionError({ key: "unavailable" });
     } finally {
       if (pendingWhistleAction.current === controller) pendingWhistleAction.current = null;
     }
   }
 
   async function selectNotification(item: UserNotificationItem) {
-    setActionError("");
+    setActionError(undefined);
     const generation = requestGeneration.current;
     if (item.type !== "PASSWORD_RECOVERY") {
       if (item.actionHref && (await markRead(item))) {
@@ -402,7 +429,7 @@ export function UserNotificationControl({
     )
       return;
     if (!telegramRuntime) {
-      setActionError("Open HOOMA in Telegram to view this recovery code.");
+      setActionError({ key: "telegramRequired" });
       return;
     }
     const presentationGeneration = recoveryPresentationGeneration.current;
@@ -436,9 +463,7 @@ export function UserNotificationControl({
       void load(generation);
     } catch {
       if (generation !== requestGeneration.current) return;
-      setActionError(
-        "Unable to open recovery code. Start a new password recovery request if needed.",
-      );
+      setActionError({ key: "recoveryError" });
     } finally {
       recoveryInFlight.current.delete(item.id);
     }
@@ -451,7 +476,9 @@ export function UserNotificationControl({
       <button
         className="hooma-notification-trigger"
         type="button"
-        aria-label={`Notifications, ${unreadCount} unread`}
+        aria-label={t("notificationsUnread", "Notifications, {{count}} unread", {
+          count: unreadCount,
+        })}
         aria-expanded={open}
         onClick={() => {
           const opening = !open;
@@ -470,31 +497,35 @@ export function UserNotificationControl({
         <section
           ref={popoverRef}
           className="hooma-notification-popover"
-          aria-label="Notifications"
+          aria-label={t("notifications", "Notifications")}
           popover="auto"
         >
           <header className="hooma-notification-heading">
             <div>
-              <strong>Notifications</strong>
-              <span>{unreadCount} unread</span>
+              <strong>{t("notifications", "Notifications")}</strong>
+              <span>{t("unreadCount", "{{count}} unread", { count: unreadCount })}</span>
             </div>
             <div className="hooma-notification-heading-actions">
               <button
                 className="hooma-inbox-action hooma-inbox-read-all"
                 type="button"
-                aria-label={readingAll ? "Marking as read…" : "Read All"}
+                aria-label={
+                  readingAll ? t("markingRead", "Marking as read…") : t("readAll", "Read All")
+                }
                 disabled={!unreadCount || readingAll}
                 onClick={() => void readAll()}
               >
-                <span aria-hidden="true">{readingAll ? "Marking as read…" : "Read All"}</span>
+                <span aria-hidden="true">
+                  {readingAll ? t("markingRead", "Marking as read…") : t("readAll", "Read All")}
+                </span>
                 <span className="hooma-inbox-read-all-reserve" aria-hidden="true">
-                  Marking as read…
+                  {t("markingRead", "Marking as read…")}
                 </span>
               </button>
               <button
                 className="hooma-inbox-action hooma-inbox-icon-action"
                 type="button"
-                aria-label="Refresh notifications"
+                aria-label={t("refresh", "Refresh notifications")}
                 disabled={loadState === "loading"}
                 onClick={() => void load()}
               >
@@ -507,7 +538,7 @@ export function UserNotificationControl({
           <div
             className="hooma-notification-filters"
             role="group"
-            aria-label="Notification filters"
+            aria-label={t("filters", "Notification filters")}
           >
             {inboxStatusFilters.map(({ key, label }) => (
               <button
@@ -517,13 +548,13 @@ export function UserNotificationControl({
                 aria-pressed={filter === key}
                 onClick={() => selectFilter(key)}
               >
-                {label}
+                {t(key, label)}
               </button>
             ))}
             <label className="hooma-inbox-category-control">
               <select
                 className="hooma-inbox-category"
-                aria-label="Notification category"
+                aria-label={t("category", "Notification category")}
                 value={filter === "unread" || filter === "all" ? "" : filter}
                 onChange={(event) => {
                   const value = event.currentTarget.value;
@@ -532,10 +563,10 @@ export function UserNotificationControl({
                   else selectFilter("all");
                 }}
               >
-                <option value="">Categories</option>
+                <option value="">{t("categories", "Categories")}</option>
                 {inboxCategories.map(({ key, label }) => (
                   <option key={key} value={key}>
-                    {label}
+                    {t(key, label)}
                   </option>
                 ))}
               </select>
@@ -547,14 +578,15 @@ export function UserNotificationControl({
           <div className="hooma-notification-list" aria-busy={loadState === "loading"}>
             {actionError ? (
               <p className="error" role="alert">
-                {actionError}
+                {actionErrorLabel(actionError, t, language)}
               </p>
             ) : null}
             {loadError ? (
               <p className="error" role="alert">
-                Notifications could not be refreshed. {loadError}{" "}
+                {t("refreshFailed", "Notifications could not be refreshed.")}{" "}
+                {language === "en" ? loadError : null}{" "}
                 <button className="hooma-inbox-action" type="button" onClick={() => void load()}>
-                  Retry
+                  {t("retry", "Retry")}
                 </button>
               </p>
             ) : null}
@@ -563,6 +595,7 @@ export function UserNotificationControl({
                 <NotificationCard
                   key={item.id}
                   item={item}
+                  t={t}
                   recovery={recoveryCodes[item.id]}
                   telegramRuntime={telegramRuntime}
                   recoveryResolved={recoveryResolved.current.has(item.id)}
@@ -573,10 +606,10 @@ export function UserNotificationControl({
             ) : (
               <p>
                 {loadState === "loading"
-                  ? "Loading notifications…"
+                  ? t("loadingNotifications", "Loading notifications…")
                   : loadState === "error"
-                    ? "No notifications are available yet. Retry to check again."
-                    : "No notifications yet."}
+                    ? t("failedEmpty", "No notifications are available yet. Retry to check again.")
+                    : t("noNotifications", "No notifications yet.")}
               </p>
             )}
             {nextCursor ? (
@@ -585,7 +618,7 @@ export function UserNotificationControl({
                 type="button"
                 onClick={() => void load(requestGeneration.current, nextCursor)}
               >
-                Load more
+                {t("loadMore", "Load more")}
               </button>
             ) : null}
           </div>
@@ -600,7 +633,7 @@ export function UserNotificationControl({
               }}
             >
               <AccountMenuWhistleIcon />
-              My Whistle Board
+              {t("board", "My Whistle Board")}
             </button>
           </footer>
         </section>
@@ -609,14 +642,16 @@ export function UserNotificationControl({
         <dialog
           ref={conversationDialogRef}
           className="hooma-notification-conversation-dialog"
-          aria-label="Whistle conversation"
+          aria-label={t("conversation", "Whistle conversation")}
           onCancel={closeConversation}
           onClose={closeConversation}
           onClick={(event) => {
             if (event.target === event.currentTarget) closeConversation();
           }}
         >
-          <Suspense fallback={<p className="status">Loading conversation…</p>}>
+          <Suspense
+            fallback={<p className="status">{t("loadingConversation", "Loading conversation…")}</p>}
+          >
             <NotificationWhistleRoom
               key={JSON.stringify([
                 conversation.notificationId,

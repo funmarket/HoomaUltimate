@@ -1,16 +1,15 @@
+import { useAthletesText } from "../athletes/use-athletes-text";
 import { useId, useState } from "react";
 import { ATHLETES_SPORTS, type AthletesSport } from "@hooma/contracts/athletes";
 import {
   GEAR_UP_GEAR_CATEGORIES,
   GEAR_UP_PRODUCT_CATEGORIES,
-  GEAR_UP_PRODUCT_CATEGORY_LABELS,
   GEAR_UP_SPORTSWEAR_CATEGORIES,
   type GearUpOfferType,
   type GearUpProductCategory,
 } from "@hooma/contracts/gear-up";
 import type { PlaceSubmissionOrigin } from "@hooma/contracts/places";
 import { SearchIcon, FilterIcon } from "../help/HelpIcons";
-import { GEAR_UP_SPORT_LABELS } from "./presentation";
 
 /** One discovery state shared by Stores and Products. */
 export interface GearUpDiscoveryFilters {
@@ -79,6 +78,7 @@ export function GearUpFilters({
   readonly onNearbyToggle: () => void;
   readonly onChange: (next: GearUpDiscoveryFilters) => void;
 }) {
+  const { t } = useAthletesText();
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const categories = categoriesForOffer(value.offer);
@@ -90,16 +90,16 @@ export function GearUpFilters({
     (mode === "products" && value.featured ? 1 : 0);
 
   return (
-    <section className="gear-up-filters" aria-label="Gear Up filters">
+    <section className="gear-up-filters" aria-label={t("gearFilters")}>
       <div className="gear-up-filters__search-row">
         <label className="gear-up-search">
-          <span className="gear-up-visually-hidden">Search Gear Up</span>
+          <span className="gear-up-visually-hidden">{t("searchGear")}</span>
           <SearchIcon className="gear-up-search__icon" />
           <input
             type="search"
             value={value.query}
             onChange={(event) => onChange({ ...value, query: event.target.value })}
-            placeholder={mode === "stores" ? "Search stores" : "Search products or shops"}
+            placeholder={mode === "stores" ? t("searchStores") : t("searchProducts")}
           />
         </label>
         <button
@@ -110,7 +110,8 @@ export function GearUpFilters({
           onClick={() => setOpen((current) => !current)}
         >
           <FilterIcon />
-          Filters{advancedCount ? ` (${advancedCount})` : ""}
+          {t("filters")}
+          {advancedCount ? ` (${advancedCount})` : ""}
         </button>
       </div>
 
@@ -122,10 +123,10 @@ export function GearUpFilters({
           disabled={nearbyPending}
           onClick={onNearbyToggle}
         >
-          {nearbyPending ? "Locating…" : "Nearby"}
+          {nearbyPending ? t("locating") : t("nearby")}
         </button>
         <label className="gear-up-quick-control">
-          <span className="gear-up-visually-hidden">Shopping category</span>
+          <span className="gear-up-visually-hidden">{t("shopCategory")}</span>
           <select
             value={value.offer ?? ""}
             onChange={(event) =>
@@ -136,23 +137,23 @@ export function GearUpFilters({
               })
             }
           >
-            <option value="">All gear</option>
-            <option value="SPORTSWEAR">Sportswear</option>
-            <option value="GEAR">Gear</option>
+            <option value="">{t("allGear")}</option>
+            <option value="SPORTSWEAR">{t("sportswear")}</option>
+            <option value="GEAR">{t("gear")}</option>
           </select>
         </label>
         <label className="gear-up-quick-control">
-          <span className="gear-up-visually-hidden">Sport</span>
+          <span className="gear-up-visually-hidden">{t("sport")}</span>
           <select
             value={value.sport ?? ""}
             onChange={(event) =>
               onChange({ ...value, sport: (event.target.value || null) as AthletesSport | null })
             }
           >
-            <option value="">All sports</option>
+            <option value="">{t("allSports")}</option>
             {ATHLETES_SPORTS.map((sport) => (
               <option key={sport} value={sport}>
-                {GEAR_UP_SPORT_LABELS[sport]}
+                {t(`sport${sport}`)}
               </option>
             ))}
           </select>
@@ -163,7 +164,7 @@ export function GearUpFilters({
         <div id={panelId} className="gear-up-filters__panel">
           {mode === "stores" ? (
             <fieldset className="gear-up-filter-group">
-              <legend>Who added the place?</legend>
+              <legend>{t("addedBy")}</legend>
               <div className="gear-up-filter-row">
                 {(["OWNER", "FANHUB"] as const).map((source) => (
                   <button
@@ -175,14 +176,14 @@ export function GearUpFilters({
                       onChange({ ...value, source: value.source === source ? null : source })
                     }
                   >
-                    {source === "OWNER" ? "By Owner" : "FanHub"}
+                    {source === "OWNER" ? t("byOwner") : "FanHub"}
                   </button>
                 ))}
               </div>
             </fieldset>
           ) : (
             <fieldset className="gear-up-filter-group">
-              <legend>Product type</legend>
+              <legend>{t("productType")}</legend>
               <div className="gear-up-filter-row">
                 <button
                   type="button"
@@ -190,7 +191,7 @@ export function GearUpFilters({
                   aria-pressed={value.featured}
                   onClick={() => onChange({ ...value, featured: !value.featured })}
                 >
-                  Featured
+                  {t("featured")}
                 </button>
               </div>
             </fieldset>
@@ -198,12 +199,12 @@ export function GearUpFilters({
 
           <div className="gear-up-location-filters">
             <label>
-              <span>City</span>
+              <span>{t("city")}</span>
               <select
                 value={value.city}
                 onChange={(event) => onChange({ ...value, city: event.target.value, houma: "" })}
               >
-                <option value="">All cities</option>
+                <option value="">{t("allCities")}</option>
                 {cities.map((city) => (
                   <option key={city} value={city}>
                     {city}
@@ -212,12 +213,12 @@ export function GearUpFilters({
               </select>
             </label>
             <label>
-              <span>Houma</span>
+              <span>{t("houma")}</span>
               <select
                 value={value.houma}
                 onChange={(event) => onChange({ ...value, houma: event.target.value })}
               >
-                <option value="">All Houmas</option>
+                <option value="">{t("allHoumas")}</option>
                 {houmas.map((houma) => (
                   <option key={houma} value={houma}>
                     {houma}
@@ -228,7 +229,7 @@ export function GearUpFilters({
           </div>
 
           <fieldset className="gear-up-filter-group">
-            <legend>Category</legend>
+            <legend>{t("category")}</legend>
             <div className="gear-up-filter-rail">
               {categories.map((category) => (
                 <button
@@ -240,7 +241,7 @@ export function GearUpFilters({
                     onChange({ ...value, category: value.category === category ? null : category })
                   }
                 >
-                  {GEAR_UP_PRODUCT_CATEGORY_LABELS[category]}
+                  {t(`category${category}`)}
                 </button>
               ))}
             </div>
