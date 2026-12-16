@@ -42,6 +42,10 @@ import { createRideCommunityInteractionRouter } from "../../modules/rides/http/r
 import { createLocationMemberRouter } from "../../modules/geolocation/http/location.routes.js";
 import { createRideMemberRouter } from "../../modules/rides/http/ride.routes.js";
 import { createRideDriverProfileMemberRouter } from "../../modules/rides/http/ride-driver-profile.routes.js";
+import {
+  createRideDriverCardMemberRouter,
+  createRideDriverCardAdminRouter,
+} from "../../modules/rides/http/ride-driver-card.routes.js";
 import { createRideRequestResponseRouter } from "../../modules/rides/http/ride-request-response.routes.js";
 import { createWhistleRouter } from "../../modules/whistle/http/whistle.routes.js";
 import { createUserNotificationRouter } from "../../modules/notifications/http/user-notification.routes.js";
@@ -77,6 +81,13 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.gearUpService,
       container.gearUpSettingsService,
       container.pageBannerService,
+    ),
+  );
+  router.use(
+    "/admin/rides/driver-card",
+    createRideDriverCardAdminRouter(
+      container.rideDriverCardService,
+      container.rideDriverProfileService,
     ),
   );
   router.use("/pitch", createPitchOwnerProfileMemberRouter(container.pitchOwnerProfileService));
@@ -251,6 +262,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use("/rides", createRidePlannedRouteRouter(container.ridePlannedRouteService));
   router.use("/rides", createRideDriverProfileMemberRouter(container.rideDriverProfileService));
+  router.use("/rides", createRideDriverCardMemberRouter(container.rideDriverCardService));
   router.use("/rides", createRideRequestResponseRouter(container.rideRequestResponseService));
   router.use(
     "/rides",

@@ -49,6 +49,7 @@ function request(status: string, id = "request-1") {
 async function setup(
   initialStatus: string,
   options: {
+    readonly initialAccountId?: string;
     readonly communityId?: string;
     readonly initialPublic?: Response | ((requestId: string, communityId: string) => Response);
     readonly initialCommunity?: Response | ((requestId: string, communityId: string) => Response);
@@ -92,8 +93,9 @@ async function setup(
     configurable: true,
     writable: true,
   });
-  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
   const { RideRequestDetailPage } =
     await import("../packages/frontend/src/rides/RideRequestDetailPage");
   const oldPublicRead = deferred<Response>();
@@ -163,22 +165,31 @@ async function setup(
     }
     throw new Error(`Unexpected Ride detail request: ${method} ${url}`);
   };
-  const view = render(
-    React.createElement(
+  const transport = { baseUrl: "http://api.test" };
+  const accountView = (accountId: string | null | undefined) => {
+    const page = React.createElement(RideRequestDetailPage, { requestId: "request-1" });
+    return React.createElement(
       HoomaFrontendProvider,
-      { transport: { baseUrl: "http://api.test" } },
-      React.createElement(RideRequestDetailPage, { requestId: "request-1" }),
-    ),
-  );
+      { transport },
+      accountId === undefined
+        ? page
+        : React.createElement(HoomaIdentityScope, { accountId, children: page }),
+    );
+  };
+  const view = render(accountView(options.initialAccountId));
   if (!options.noInitialRequest)
     await waitFor(() => assert.ok(view.getByText(`RIDE REQUEST · ${initialStatus}`)));
   return {
     dom,
     view,
+    act,
     fireEvent,
     waitFor,
     oldPublicRead,
     oldOwnerRead,
+    switchAccount(accountId: string | null) {
+      view.rerender(accountView(accountId));
+    },
     rerender(requestId: string) {
       view.rerender(
         React.createElement(
@@ -214,6 +225,57 @@ async function setup(
     },
   };
 }
+
+test("the same Request discards the previous account's private projection and pending read", async () => {
+  const oldPublic = deferred<Response>();
+  const oldOwner = deferred<Response>();
+  const newPublic = deferred<Response>();
+  const newOwner = deferred<Response>();
+  const context = await setup("OPEN", {
+    initialAccountId: "account-a",
+    refreshPublic: (count) => (count === 2 ? oldPublic.promise : newPublic.promise),
+    refreshOwner: (count) => (count === 2 ? oldOwner.promise : newOwner.promise),
+  });
+  try {
+    assert.ok(context.view.getByText("Private pickup: Private pickup"));
+    context.dom.window.document.dispatchEvent(new context.dom.window.Event("visibilitychange"));
+    await context.waitFor(() =>
+      assert.deepEqual(context.readCounts, { publicReads: 2, ownerReads: 2 }),
+    );
+    // Keep the Request ID and transport stable; change only the canonical account scope.
+    context.switchAccount("account-b");
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }), null);
+    await context.waitFor(() =>
+      assert.deepEqual(context.readCounts, { publicReads: 3, ownerReads: 3 }),
+    );
+    await context.act(async () => {
+      oldPublic.resolve(json(request("OPEN")));
+      oldOwner.resolve(
+        json({
+          ...request("OPEN"),
+          requesterUserId: "owner-1",
+          audience: { scope: "GLOBAL" },
+          pickupLocation: { label: "Obsolete private pickup", latitude: 36.8, longitude: 10.2 },
+        }),
+      );
+      await Promise.all([oldPublic.promise, oldOwner.promise]);
+    });
+    assert.equal(context.view.queryByText("Private pickup: Obsolete private pickup"), null);
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }), null);
+    await context.act(async () => {
+      newPublic.resolve(json(request("OPEN")));
+      newOwner.resolve(failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"));
+      await Promise.all([newPublic.promise, newOwner.promise]);
+    });
+    await context.waitFor(() => assert.ok(context.view.getByText("RIDE REQUEST · OPEN")));
+    assert.equal(context.view.queryByText("Private pickup: Private pickup"), null);
+    assert.equal(context.view.queryByText("Private pickup: Obsolete private pickup"), null);
+    assert.equal(context.view.queryByRole("button", { name: "Mark matched" }), null);
+  } finally {
+    context.close();
+  }
+});
 
 test("Ride Request owner refresh keeps the current owner projection and controls", async () => {
   const context = await setup("OPEN", {

@@ -1,5 +1,6 @@
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import { RIDE_DRIVER_DISPLAY_POLICY_VERSION } from "@hooma/contracts/rides";
 import type {
   PublicRideOffer,
   PublicRideMapLocation,
@@ -31,6 +32,9 @@ import type {
   RidePrivateLocation,
   RideLocationSearchResult,
   RidePlannedRouteResult,
+  RideDriverCard,
+  RideDriverCardContext,
+  RideDriverReportInput,
 } from "@hooma/contracts/rides";
 import type {
   RideMineResponseList,
@@ -156,7 +160,7 @@ export function createRideApi(transport: HoomaTransport) {
       request<DirectionsVenue | null>(
         transport,
         publicRidePath(`/${target.kind}s/${encodeURIComponent(target.id)}/directions-venue`),
-        { signal },
+        signal ? { signal } : {},
       ),
     drivingDirections: (
       target: RideDirectionsTarget,
@@ -173,7 +177,7 @@ export function createRideApi(transport: HoomaTransport) {
       request<DirectionsVenue>(
         transport,
         ridePath(`/requests/${encodeURIComponent(rideRequestId)}/shared-pickup/directions`),
-        { signal },
+        signal ? { signal } : {},
       ),
     sharedPickupDrivingDirections: (
       rideRequestId: string,
@@ -210,8 +214,32 @@ export function createRideApi(transport: HoomaTransport) {
         { method: "POST", signal },
       ),
     getMyRides: (query?: RideMineQuery) => request<RideMine>(transport, minePath(query)),
-    getDriverRegistration: () =>
-      request<RideDriverRegistration>(transport, ridePath("/driver-profile/registration")),
+    getDriverRegistration: (signal?: AbortSignal) =>
+      request<RideDriverRegistration>(transport, ridePath("/driver-profile/registration"), {
+        ...(signal ? { signal } : {}),
+      }),
+    getDriverCard: (context: RideDriverCardContext, signal?: AbortSignal) => {
+      const id =
+        context.kind === "OFFER_PARTICIPATION" ? context.participationId : context.responseId;
+      return request<RideDriverCard>(
+        transport,
+        ridePath(`/driver-card/${context.kind}/${encodeURIComponent(id)}`),
+        signal ? { signal } : {},
+      );
+    },
+    reportDriver: (
+      context: RideDriverCardContext,
+      input: RideDriverReportInput,
+      signal?: AbortSignal,
+    ) => {
+      const id =
+        context.kind === "OFFER_PARTICIPATION" ? context.participationId : context.responseId;
+      return request<{ status: "SUBMITTED" | "ALREADY_SUBMITTED" }>(
+        transport,
+        ridePath(`/driver-card/${context.kind}/${encodeURIComponent(id)}/reports`),
+        { method: "POST", body: JSON.stringify(input), ...(signal ? { signal } : {}) },
+      );
+    },
     saveDriverRegistrationDraft: (input: RideDriverRegistrationDraft) =>
       request<RideDriverRegistration>(transport, ridePath("/driver-profile/registration/draft"), {
         method: "PUT",
@@ -225,6 +253,17 @@ export function createRideApi(transport: HoomaTransport) {
           method: "POST",
           body: JSON.stringify(input),
         },
+      ),
+    setDriverDisplayConsent: (accepted: boolean) =>
+      request<RideDriverRegistration>(
+        transport,
+        ridePath("/driver-profile/registration/display-policy"),
+        accepted
+          ? {
+              method: "PUT",
+              body: JSON.stringify({ version: RIDE_DRIVER_DISPLAY_POLICY_VERSION }),
+            }
+          : { method: "DELETE" },
       ),
     uploadDriverRegistrationPhoto: (slot: RideDriverRegistrationSlot, file: File) =>
       request<RideDriverRegistration>(

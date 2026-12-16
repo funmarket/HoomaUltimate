@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { userNotificationPageSchema } from "@hooma/contracts/notifications";
+import {
+  notificationInboxClientView,
+  notificationTypesForView,
+  notificationActionHref,
+  rideLifecycleNotificationSchema,
+  rideLifecycleNotificationTypes,
+  userNotificationPageSchema,
+} from "@hooma/contracts/notifications";
 import { whistleNotificationActionSchema } from "@hooma/contracts/whistle";
 
 const notice = {
@@ -71,5 +78,49 @@ test("every Team notification type is visible in the inbox through one Team-cont
   assert.deepEqual(
     teamTypes.filter((type) => !teamContextNotificationTypes.includes(type)),
     [],
+  );
+});
+
+test("Ride lifecycle notices use the new inbox view and authorized Ride destinations", () => {
+  assert.equal(notificationInboxClientView, "14");
+  assert.deepEqual(
+    notificationTypesForView("13").filter((type) => type.startsWith("RIDE_")),
+    ["RIDE_WHISTLE"],
+  );
+  assert.deepEqual(
+    notificationTypesForView("14").filter((type) =>
+      rideLifecycleNotificationTypes.includes(type as never),
+    ),
+    rideLifecycleNotificationTypes,
+  );
+  assert.equal(
+    notificationActionHref("RIDE_DRIVER_SELECTED", "RIDE_REQUEST_RESPONSE", "request-1"),
+    "/rides/requests/request-1",
+  );
+  assert.equal(
+    notificationActionHref("RIDE_RESPONSE_REJECTED", "RIDE_REQUEST_RESPONSE", "request-1"),
+    "/rides/mine",
+  );
+  assert.equal(
+    notificationActionHref("RIDE_OFFER_PARTICIPATION_CHANGED", "RIDE", "offer-1"),
+    "/rides/mine",
+  );
+
+  const metadataOnly = {
+    type: "RIDE_OFFER_PARTICIPATION_CHANGED",
+    contextType: "RIDE",
+    contextId: "offer-1",
+    recipientUserId: "passenger-1",
+    actorUserId: "driver-1",
+    transitionId: "participation-status-3",
+    participationId: "participation-1",
+    attemptNumber: 3,
+    occurredAt: "2026-12-14T12:00:00.000Z",
+  };
+  assert.deepEqual(rideLifecycleNotificationSchema.parse(metadataOnly), metadataOnly);
+  assert.equal(
+    rideLifecycleNotificationSchema.safeParse({ ...metadataOnly, privateLocation: "hidden" })
+      .success,
+    false,
   );
 });

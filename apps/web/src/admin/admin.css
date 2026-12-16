@@ -1057,3 +1057,57 @@
   display: grid;
   gap: 6px;
 }
+.ride-driver-safety-workspace {
+  display: grid;
+  gap: 1rem;
+}
+.ride-driver-safety-workspace .admin-card > header,
+.ride-admin-report > div {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.ride-admin-report,
+.ride-admin-display {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--hooma-palette-outline);
+}
+.ride-admin-report p,
+.ride-admin-display p {
+  margin: 0;
+}
+.ride-admin-evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 0.8rem;
+}
+.ride-admin-evidence-grid figure {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.ride-admin-evidence-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border-radius: 0.7rem;
+  background: var(--hooma-palette-raised);
+}
+.ride-admin-evidence-grid figcaption {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+}
+.ride-admin-evidence-grid input[type="file"] {
+  display: none;
+}
+@media (max-width: 430px) {
+  .ride-admin-report > div {
+    flex-direction: column;
+  }
+}

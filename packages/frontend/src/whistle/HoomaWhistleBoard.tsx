@@ -250,25 +250,29 @@ export function RideParticipationWhistleBoard({
   readonly participationId: string;
 }) {
   return (
-    <WhistleBoard
-      contextType="RIDE_PARTICIPATION"
-      contextId={participationId}
-      eyebrow="RIDE · PRIVATE"
-      emptyTitle="No messages yet."
-      emptyText="Only the driver and this accepted passenger can read this."
-    />
+    <div id={`ride-whistle-${participationId}`}>
+      <WhistleBoard
+        contextType="RIDE_PARTICIPATION"
+        contextId={participationId}
+        eyebrow="RIDE · PRIVATE"
+        emptyTitle="No messages yet."
+        emptyText="Only the driver and this accepted passenger can read this."
+      />
+    </div>
   );
 }
 
 /** The private Whistle of one live Request selection: the Request owner and the selected driver only. */
 export function RideRequestResponseWhistleBoard({ responseId }: { readonly responseId: string }) {
   return (
-    <WhistleBoard
-      contextType="RIDE_REQUEST_RESPONSE"
-      contextId={responseId}
-      eyebrow="RIDE · PRIVATE"
-      emptyTitle="No messages yet."
-      emptyText="Only the passenger and the selected driver can read this."
-    />
+    <div id={`ride-whistle-${responseId}`}>
+      <WhistleBoard
+        contextType="RIDE_REQUEST_RESPONSE"
+        contextId={responseId}
+        eyebrow="RIDE · PRIVATE"
+        emptyTitle="No messages yet."
+        emptyText="Only the passenger and the selected driver can read this."
+      />
+    </div>
   );
 }

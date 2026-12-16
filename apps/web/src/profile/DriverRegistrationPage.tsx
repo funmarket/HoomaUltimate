@@ -4,6 +4,7 @@ import { createProfileApi, createRideApi, useHoomaFrontend } from "@hooma/fronte
 import { useAccount } from "../account/AccountProvider";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 import { RideDriverVehicleEditor } from "./RideDriverVehicleEditor";
+import { DriverDisplayPolicyConsent } from "./DriverDisplayPolicyConsent";
 import { ProfileIcon } from "./ProfileArtwork";
 
 export function DriverRegistrationPage() {
@@ -25,16 +26,19 @@ export function DriverRegistrationPage() {
   return (
     <div className="driver-registration-screen hooma-lane--content">
       {me ? (
-        <RideDriverVehicleEditor
-          key={me.id}
-          rideApi={rideApi}
-          profileApi={profileApi}
-          back={
-            <Link className="profile-heading-back" to="/profile" aria-label="Back to My Profile">
-              <ProfileIcon name="back" />
-            </Link>
-          }
-        />
+        <>
+          <RideDriverVehicleEditor
+            key={me.id}
+            rideApi={rideApi}
+            profileApi={profileApi}
+            back={
+              <Link className="profile-heading-back" to="/profile" aria-label="Back to My Profile">
+                <ProfileIcon name="back" />
+              </Link>
+            }
+          />
+          <DriverDisplayPolicyConsent key={me.id} rideApi={rideApi} />
+        </>
       ) : loading ? (
         <p role="status">Opening Driver Card…</p>
       ) : error ? (

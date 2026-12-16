@@ -1,8 +1,9 @@
 import { RideVenueDirections } from "./RideVenueDirections";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PublicRideRequest, RideRequestForOwner } from "@hooma/contracts/rides";
 import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { HoomaApiError } from "../http";
 import { DeferredOsmRasterMap } from "../maps/DeferredOsmRasterMap";
 import { createRideApi } from "./api";
@@ -50,6 +51,11 @@ function isDefinitiveUnavailable(reason: unknown): boolean {
 }
 
 export function RideRequestDetailPage({ requestId }: { readonly requestId: string }) {
+  const scope = useIdentityScope();
+  return <RideRequestDetailContent key={scope ?? "anonymous"} requestId={requestId} />;
+}
+
+function RideRequestDetailContent({ requestId }: { readonly requestId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const communityId = new URLSearchParams(window.location.search).get("community");
@@ -75,6 +81,15 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const currentContextIdentity = useRef(contextIdentity);
   currentContextIdentity.current = contextIdentity;
   const displayedContextIdentity = useRef<string | null>(null);
+  // Invalidate obsolete reads and commands at the keyed account boundary, before passive cleanup.
+  useLayoutEffect(
+    () => () => {
+      readGeneration.current++;
+      mutationGeneration.current++;
+      ownerAuthorizationGeneration.current++;
+    },
+    [],
+  );
   useEffect(() => startRideLifecycleRefresh(() => setRefreshToken((value) => value + 1)), []);
   useEffect(() => {
     let active = true;

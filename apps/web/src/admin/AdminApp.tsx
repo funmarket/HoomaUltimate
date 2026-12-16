@@ -41,6 +41,7 @@ import { GamerDisputeConsole } from "./GamerDisputeConsole";
 import { ManagedEntities } from "./ManagedEntities";
 import { PageBannerManager, pageBannerPlacementLabel } from "./PageBannerManager";
 import { GearUpSettingsPanel } from "./GearUpSettingsPanel";
+import { RideDriverSafetyWorkspace } from "./RideDriverSafetyWorkspace";
 import { ReviewQueues, type AdminQueueStates, type AdminQueues } from "./ReviewQueues";
 import "./admin.css";
 
@@ -913,6 +914,17 @@ export function AdminApp() {
             )
           }
         />
+
+        {toolIds.has("driver-safety") ? (
+          <Route
+            path="rides/driver-card"
+            element={
+              <ControlRoomWorkspace title="Ride safety & Driver Cards">
+                <RideDriverSafetyWorkspace />
+              </ControlRoomWorkspace>
+            }
+          />
+        ) : null}
 
         {toolIds.has("inbox") ? (
           <Route

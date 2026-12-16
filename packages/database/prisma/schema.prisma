@@ -294,6 +294,18 @@ enum RideRequestResponseStatus {
   REJECTED
 }
 
+enum RideDriverReportCategory {
+  DANGEROUS_DRIVING
+  HARASSMENT
+  VEHICLE_MISMATCH
+  OTHER
+}
+
+enum RideDriverReportStatus {
+  SUBMITTED
+  REVIEWED
+}
+
 enum RideContext {
   MATCHDAY
   GENERAL
@@ -325,6 +337,13 @@ enum RideCompensationBasis {
 enum UserNotificationType {
   DIRECT_USER_WHISTLE
   RIDE_WHISTLE
+  RIDE_RESPONSE_RECEIVED
+  RIDE_DRIVER_SELECTED
+  RIDE_RESPONSE_REJECTED
+  RIDE_REQUEST_FULFILLED
+  RIDE_REQUEST_CANCELLED
+  RIDE_REQUEST_EXPIRED
+  RIDE_OFFER_PARTICIPATION_CHANGED
   MODERATION_YELLOW_CARD
   MODERATION_SECOND_YELLOW_CARD
   MODERATION_RED_CARD_BAN
@@ -501,6 +520,10 @@ model User {
   rideRequestsCreated           RideRequest[]                  @relation("RideRequestRequester")
   rideParticipations            RideParticipation[]            @relation("RideParticipationPassenger")
   rideRequestDriverResponses    RideRequestDriverResponse[]    @relation("RideRequestDriverResponseDriver")
+  rideDriverReportsSubmitted   RideDriverReport[]             @relation("RideDriverReportReporter")
+  rideDriverReportsAbout       RideDriverReport[]             @relation("RideDriverReportDriver")
+  rideDriverReportsReviewed    RideDriverReport[]             @relation("RideDriverReportReviewer")
+  rideDriverDisplayPhotosApproved RideDriverDisplayPhoto[]     @relation("RideDriverDisplayPhotoApprover")
   whistleQuota                  WhistleQuota?
   whistlesAuthored              WhistleMetadata[]
   notificationsReceived         UserNotification[]            @relation("UserNotificationRecipient")
@@ -1423,6 +1446,7 @@ model RideOffer {
   vehicleModel           String?
   vehicleColor           String?
   vehicleYear            Int?
+  registeredVehicleKey   String?
   note                   String?
   // Version of the booking terms (origin, destination, departure, stops, compensation, vehicle). Bumped by the
   // locked Offer update that changes any of them; a seat request names the version it was shown, so a stale
@@ -1472,8 +1496,11 @@ model RideDriverProfile {
   photoSizeBytes         Int?
   registrationCountry    String?                       @db.VarChar(2)
   registrationPlate      String?                       @db.VarChar(32)
+  registeredVehicleKey   String                        @default(dbgenerated("(gen_random_uuid())::text"))
   safetyAgreementVersion String?                       @db.VarChar(40)
   safetyAcceptedAt       DateTime?
+  displayPolicyVersion   String?                       @db.VarChar(40)
+  displayPolicyAcceptedAt DateTime?
   registrationPhotos     RideDriverRegistrationPhoto[]
   createdAt              DateTime                      @default(now())
   updatedAt              DateTime                      @updatedAt
@@ -1496,6 +1523,22 @@ model RideDriverRegistrationPhoto {
   objectKey String                     @unique
   sizeBytes Int
   profile   RideDriverProfile          @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  display   RideDriverDisplayPhoto?
+
+  @@id([userId, slot])
+}
+
+/// A separately processed, App Admin approved display derivative. Registration evidence is never served here.
+model RideDriverDisplayPhoto {
+  userId           String
+  slot             RideDriverRegistrationSlot
+  mediaId          String                    @unique
+  objectKey        String                    @unique
+  sizeBytes        Int
+  approvedAt       DateTime                  @default(now())
+  approvedByUserId String
+  registrationPhoto RideDriverRegistrationPhoto @relation(fields: [userId, slot], references: [userId, slot], onDelete: Cascade)
+  approvedBy       User                      @relation("RideDriverDisplayPhotoApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
 
   @@id([userId, slot])
 }
@@ -1588,6 +1631,7 @@ model RideRequestDriverResponse {
   passengerConfirmedPickupAt DateTime?
   rideRequest   RideRequest               @relation(fields: [rideRequestId], references: [id], onDelete: Cascade)
   driver        User                      @relation("RideRequestDriverResponseDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
+  driverReports RideDriverReport[]
 
   @@unique([rideRequestId, driverUserId])
   @@index([rideRequestId, status, createdAt])
@@ -1624,6 +1668,7 @@ model RideParticipation {
   passenger       User                    @relation("RideParticipationPassenger", fields: [passengerUserId], references: [id], onDelete: Cascade)
   meetingPoint    RideMeetingPoint?
   attempts        RideParticipationAttempt[]
+  driverReports   RideDriverReport[]
 
   @@unique([rideOfferId, passengerUserId])
   @@index([rideOfferId, status, requestedAt])
@@ -1654,6 +1699,32 @@ model RideParticipationAttempt {
   @@index([participationId, requestedAt])
   @@index([passengerUserId, requestedAt])
   @@unique([participationId, attemptNumber])
+}
+
+/// Private allegation tied to one completed Ride commitment. It never drives eligibility or sanctions.
+model RideDriverReport {
+  id                          String                    @id @default(cuid())
+  reporterUserId              String
+  driverUserId                String
+  rideParticipationId         String?
+  participationAttemptNumber  Int?
+  rideRequestDriverResponseId String?
+  category                    RideDriverReportCategory
+  description                 String                    @db.VarChar(2000)
+  status                      RideDriverReportStatus    @default(SUBMITTED)
+  createdAt                   DateTime                  @default(now())
+  reviewedAt                  DateTime?
+  reviewedByUserId            String?
+  reporter                    User                      @relation("RideDriverReportReporter", fields: [reporterUserId], references: [id], onDelete: Cascade)
+  driver                      User                      @relation("RideDriverReportDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
+  reviewedBy                  User?                     @relation("RideDriverReportReviewer", fields: [reviewedByUserId], references: [id], onDelete: Restrict)
+  participation               RideParticipation?        @relation(fields: [rideParticipationId], references: [id], onDelete: Cascade)
+  requestResponse             RideRequestDriverResponse? @relation(fields: [rideRequestDriverResponseId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt, id])
+  @@index([driverUserId, createdAt])
+  @@unique([reporterUserId, rideParticipationId, participationAttemptNumber], map: "RideDriverReport_offer_commitment_key")
+  @@unique([reporterUserId, rideRequestDriverResponseId], map: "RideDriverReport_request_commitment_key")
 }
 
 model RideMeetingPoint {

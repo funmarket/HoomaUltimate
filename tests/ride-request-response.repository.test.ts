@@ -8,6 +8,8 @@ type Step = string;
 /** A transaction double that records the order of the Request lock, visibility read and writes. */
 function createRepository(options: { visible: boolean; audienceScope: "GLOBAL" | "COMMUNITY" }) {
   const steps: Step[] = [];
+  const outboxWrites: unknown[] = [];
+  const bulkResponseUpdates: unknown[] = [];
   const tx = {
     // Only the Request row lock is raw SQL: there is no Community membership lock any more.
     $queryRaw: async (query: { sql?: string; strings?: readonly string[] }) => {
@@ -57,6 +59,10 @@ function createRepository(options: { visible: boolean; audienceScope: "GLOBAL" |
         };
       },
       updateMany: async () => ({ count: 0 }),
+      updateManyAndReturn: async (args: unknown) => {
+        bulkResponseUpdates.push(args);
+        return [];
+      },
       create: async () => {
         steps.push("create");
         return {
@@ -69,18 +75,30 @@ function createRepository(options: { visible: boolean; audienceScope: "GLOBAL" |
         };
       },
     },
+    outboxEvent: {
+      createMany: async (args: unknown) => {
+        outboxWrites.push(args);
+        return { count: 1 };
+      },
+    },
   };
   const db = { $transaction: async (run: (client: unknown) => unknown) => run(tx) };
   return {
     repository: new PrismaRideRequestResponseRepository(db as unknown as PrismaClient),
     steps,
+    outboxWrites,
+    bulkResponseUpdates,
   };
 }
 
 test("a Community reply takes the Request lock, reuses the Request visibility rule, then saves", async () => {
-  const { repository, steps } = createRepository({ visible: true, audienceScope: "COMMUNITY" });
+  const { repository, steps, outboxWrites } = createRepository({
+    visible: true,
+    audienceScope: "COMMUNITY",
+  });
   await repository.submit({ rideRequestId: "request-1", driverUserId: "driver-1" });
   assert.deepEqual(steps, ["lock-request", "visibility", "create"]);
+  assert.equal(outboxWrites.length, 1);
 });
 
 test("a driver who cannot see the Community Request cannot save a reply", async () => {
@@ -93,13 +111,20 @@ test("a driver who cannot see the Community Request cannot save a reply", async 
 });
 
 test("a Global Request reply needs no Community visibility check", async () => {
-  const { repository, steps } = createRepository({ visible: false, audienceScope: "GLOBAL" });
+  const { repository, steps, outboxWrites } = createRepository({
+    visible: false,
+    audienceScope: "GLOBAL",
+  });
   await repository.submit({ rideRequestId: "request-1", driverUserId: "driver-1" });
   assert.deepEqual(steps, ["lock-request", "create"]);
+  assert.equal(outboxWrites.length, 1);
 });
 
 test("selecting a saved reply takes the Request lock and never rechecks Community membership", async () => {
-  const { repository, steps } = createRepository({ visible: false, audienceScope: "COMMUNITY" });
+  const { repository, steps, outboxWrites, bulkResponseUpdates } = createRepository({
+    visible: false,
+    audienceScope: "COMMUNITY",
+  });
   const decided = await repository.decide({
     rideRequestId: "request-1",
     responseId: "response-1",
@@ -108,6 +133,21 @@ test("selecting a saved reply takes the Request lock and never rechecks Communit
   });
   assert.equal(decided.status, "ACCEPTED");
   assert.deepEqual(steps, ["lock-request", "select-driver"]);
+  assert.equal(bulkResponseUpdates.length, 1);
+  const bulkResponseUpdate = bulkResponseUpdates[0] as {
+    where: unknown;
+    data: { status: string; respondedAt: unknown };
+    select: unknown;
+  };
+  assert.deepEqual(bulkResponseUpdate.where, {
+    rideRequestId: "request-1",
+    status: "OFFERED",
+    id: { not: "response-1" },
+  });
+  assert.equal(bulkResponseUpdate.data.status, "REJECTED");
+  assert.ok(bulkResponseUpdate.data.respondedAt instanceof Date);
+  assert.deepEqual(bulkResponseUpdate.select, { id: true, driverUserId: true, status: true });
+  assert.equal(outboxWrites.length, 1);
 });
 
 const savedAt = new Date("2026-12-01T10:00:00.000Z");

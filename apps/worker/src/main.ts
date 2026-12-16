@@ -7,9 +7,11 @@ import {
   TEAM_GAME_NOTIFICATION_TOPIC,
   TEAM_ACTIVITY_NOTIFICATION_TOPIC,
   TEAM_OFFER_NOTIFICATION_TOPIC,
+  RIDE_LIFECYCLE_NOTIFICATION_TOPIC,
 } from "@hooma/contracts/notifications";
 import { createTeamGameNotificationHandler } from "./notifications/team-game-notification.js";
 import { createTeamOfferNotificationHandler } from "./notifications/team-offer-notification.js";
+import { createRideLifecycleNotificationHandler } from "./notifications/ride-lifecycle-notification.js";
 import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
 import { createWhistleNotificationHandler } from "./notifications/whistle-notification.js";
 import {
@@ -142,6 +144,10 @@ const missingObjectStorageProbe: ObjectStorageReadinessProbe = {
 const objectStorageConfig = loadObjectStorageConfig(process.env);
 const database = getDatabaseClient();
 const outboxHandlers = new Map<string, OutboxHandler>();
+outboxHandlers.set(
+  RIDE_LIFECYCLE_NOTIFICATION_TOPIC,
+  createRideLifecycleNotificationHandler(database),
+);
 outboxHandlers.set(TEAM_OFFER_NOTIFICATION_TOPIC, createTeamOfferNotificationHandler(database));
 outboxHandlers.set(
   ARENA_CHALLENGE_NOTIFICATION_TOPIC,
