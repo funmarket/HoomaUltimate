@@ -107,7 +107,11 @@ function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
           {game.homeTeam.name} <em>vs</em> {game.awayTeam.name}
         </h2>
         {sporting ? (
-          <p role="status">
+          <p
+            className="team-match__scoreline"
+            data-sporting-status={sporting.status}
+            role="status"
+          >
             {sporting.status === "FINAL"
               ? "Final"
               : sporting.status === "INTERRUPTED"
@@ -115,7 +119,7 @@ function MatchDetails({ game }: { readonly game: TeamGameDetail }) {
                 : sporting.status === "REVIEW"
                   ? "Full time · Provisional"
                   : "Live"}{" "}
-            · {sporting.score.home} : {sporting.score.away}
+            · <strong>{sporting.score.home} : {sporting.score.away}</strong>
           </p>
         ) : null}
         <div className="team-match__facts">

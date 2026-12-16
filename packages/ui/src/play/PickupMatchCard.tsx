@@ -79,8 +79,6 @@ function UsersIcon({ color }: IconProps = {}) {
 }
 
 const playYellow = "#f2c94c";
-const goingCurrent = "#d7ff8a";
-const goingCapacity = "#22e35a";
 
 export function PickupMatchCard(props: PickupMatchCardProps) {
   return (
@@ -96,7 +94,6 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
       <div
         className="pickup-match-card-meta"
         aria-label={props.labels?.essentials ?? "Match essentials"}
-        style={{ fontSize: "16px" }}
       >
         <span className="pickup-match-card-meta__date">
           <CalendarIcon color={playYellow} />
@@ -109,14 +106,11 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
           </span>
         ) : null}
         {props.goingCount == null ? null : (
-          <span
-            className="pickup-match-card-meta__going"
-            style={{ color: "rgba(246, 243, 232, 0.84)" }}
-          >
+          <span className="pickup-match-card-meta__going">
             <UsersIcon color={playYellow} />
-            <strong style={{ color: goingCurrent }}>{props.goingCount}</strong>
+            <strong className="pickup-match-card-meta__count">{props.goingCount}</strong>
             {props.capacity ? (
-              <strong style={{ color: goingCapacity }}> / {props.capacity}</strong>
+              <strong className="pickup-match-card-meta__capacity"> / {props.capacity}</strong>
             ) : null}{" "}
             {props.labels?.going ?? "going"}
           </span>

@@ -353,7 +353,7 @@ export function CreateEventPage() {
 
   return (
     <div className="hooma-lane--content">
-      <section>
+      <section className="play-create-game">
         <p className="eyebrow">PLAY</p>
         <h2>{t("createGame")}</h2>
         {!communities.length && !playPrefill.pitchBookingId ? (

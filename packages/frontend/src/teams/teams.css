@@ -1215,3 +1215,44 @@
   border-radius: 14px;
 }
 .team-match-card__identity-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Rev47 game typography. The shared match card also serves Requests and Tournaments; keep them unchanged. */
+.teams-games .team-match-card__side strong {
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: clamp(16px, 4.6vw, 18px);
+  font-weight: 700;
+  color: var(--hooma-on-artwork);
+}
+.teams-games .team-match-card__vs {
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: clamp(22px, 6vw, 24px);
+  font-weight: 700;
+  color: var(--hooma-on-artwork);
+}
+.teams-games .team-match-card__status--accent {
+  color: var(--hooma-accent-on-artwork);
+}
+.teams-games .team-match-card__status--gold {
+  color: color-mix(in srgb, var(--teams-gold) 45%, var(--hooma-on-artwork));
+}
+.team-match .team-game-card > div > h2 {
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: clamp(24px, 6.7vw, 26px);
+  font-weight: 700;
+}
+.team-match .team-match__facts p {
+  font-size: 14px;
+}
+.team-match .team-match__scoreline[data-sporting-status="LIVE"] {
+  color: var(--app-positive);
+}
+.team-match .team-match__scoreline[data-sporting-status="REVIEW"] {
+  color: var(--app-warning);
+}
+.team-match .team-match__scoreline strong {
+  color: var(--hooma-palette-text);
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: clamp(30px, 8vw, 32px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
