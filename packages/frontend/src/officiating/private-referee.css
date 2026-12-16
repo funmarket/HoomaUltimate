@@ -88,7 +88,7 @@
 }
 .private-referee__events > p > :last-child {
   grid-column: 2 / -1;
-  opacity: .78;
+  opacity: 0.78;
 }
 .private-referee__share :is(button, a) {
   min-height: 48px;

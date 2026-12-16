@@ -37,7 +37,7 @@ export function TournamentTeamTotals({
     ["Assists", stats.home?.assists ?? null, stats.away?.assists ?? null],
     ["Appearances", stats.home?.appearances ?? null, stats.away?.appearances ?? null],
   ];
-  const value = (count: number | null) => count === null ? "Not tracked" : count;
+  const value = (count: number | null) => (count === null ? "Not tracked" : count);
   return (
     <section className="tournaments-team-totals" aria-label="Match stats">
       <table>
@@ -46,9 +46,13 @@ export function TournamentTeamTotals({
         </caption>
         <thead>
           <tr>
-            <th scope="col"><span className="tournaments-team-totals__side">{homeName}</span></th>
+            <th scope="col">
+              <span className="tournaments-team-totals__side">{homeName}</span>
+            </th>
             <th scope="col" aria-label="Statistic" />
-            <th scope="col"><span className="tournaments-team-totals__side">{awayName}</span></th>
+            <th scope="col">
+              <span className="tournaments-team-totals__side">{awayName}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -63,34 +67,40 @@ export function TournamentTeamTotals({
       </table>
       {showEvents ? (
         <section aria-label="Match events" className="tournaments-team-events">
-        <h3>Match events</h3>
-        {stats.events == null ? (
-          <p className="muted">Match events are not tracked for this fixture.</p>
-        ) : stats.events.length === 0 ? (
-          <p className="muted">No events recorded yet.</p>
-        ) : (
-          <ol>
-            {stats.events.map((event) => (
-              <li key={event.id}>
-                <span>{Math.floor(event.clockSeconds / 60)}′</span>
-                <span>
-                  {event.kind === "GOAL"
-                    ? "Goal"
-                    : event.kind === "FOUL"
-                      ? "Foul"
-                      : event.kind === "SUB"
-                        ? "Substitution"
-                        : event.cardKind === "YELLOW"
-                          ? "Yellow card"
-                          : event.cardKind === "RED"
-                            ? "Red card"
-                            : "Warning"}
-                </span>
-                <bdi>{event.side === "HOME" ? homeName : event.side === "AWAY" ? awayName : "Side not recorded"}</bdi>
-              </li>
-            ))}
-          </ol>
-        )}
+          <h3>Match events</h3>
+          {stats.events == null ? (
+            <p className="muted">Match events are not tracked for this fixture.</p>
+          ) : stats.events.length === 0 ? (
+            <p className="muted">No events recorded yet.</p>
+          ) : (
+            <ol>
+              {stats.events.map((event) => (
+                <li key={event.id}>
+                  <span>{Math.floor(event.clockSeconds / 60)}′</span>
+                  <span>
+                    {event.kind === "GOAL"
+                      ? "Goal"
+                      : event.kind === "FOUL"
+                        ? "Foul"
+                        : event.kind === "SUB"
+                          ? "Substitution"
+                          : event.cardKind === "YELLOW"
+                            ? "Yellow card"
+                            : event.cardKind === "RED"
+                              ? "Red card"
+                              : "Warning"}
+                  </span>
+                  <bdi>
+                    {event.side === "HOME"
+                      ? homeName
+                      : event.side === "AWAY"
+                        ? awayName
+                        : "Side not recorded"}
+                  </bdi>
+                </li>
+              ))}
+            </ol>
+          )}
         </section>
       ) : null}
     </section>

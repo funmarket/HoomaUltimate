@@ -158,7 +158,8 @@ const profile = {
   referee: "Árbitro",
   refereeCard: "Tarjeta de árbitro",
   refereeDirectoryOptIn: "Mostrarme en Play → Árbitros",
-  refereeDirectoryPrivacy: "Solo se mostrarán tu nombre, avatar y usuario. Esto no concede autoridad sobre partidos.",
+  refereeDirectoryPrivacy:
+    "Solo se mostrarán tu nombre, avatar y usuario. Esto no concede autoridad sobre partidos.",
   refereeSelfDeclared: "Identidad declarada, no una cualificación arbitral",
   editRefereeIdentity: "Editar identidad del perfil",
   beginner: "Principiante",

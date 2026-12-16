@@ -40,11 +40,13 @@ export type ProfileVisibility = z.infer<typeof profileVisibilitySchema>;
 export const refereeDirectoryQuerySchema = z.object({
   cursor: usernameSchema.optional(),
 });
-export const refereeDirectoryItemSchema = z.object({
-  username: usernameSchema,
-  displayName: z.string(),
-  photoUrl: canonicalUserPhotoUrlSchema,
-}).strict();
+export const refereeDirectoryItemSchema = z
+  .object({
+    username: usernameSchema,
+    displayName: z.string(),
+    photoUrl: canonicalUserPhotoUrlSchema,
+  })
+  .strict();
 export const refereeDirectoryPageSchema = z.object({
   items: z.array(refereeDirectoryItemSchema),
   nextCursor: usernameSchema.nullable(),

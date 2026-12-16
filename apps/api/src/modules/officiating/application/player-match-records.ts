@@ -54,7 +54,8 @@ export async function readViewerMatchStats(
     (board.phase === "FULL_TIME" ||
       !board.operationalDeadlineAt ||
       board.operationalDeadlineAt <= new Date())
-  ) return null;
+  )
+    return null;
   const current = effectiveMatchEvents(events);
   const facts = officialFacts({
     lineup,
@@ -71,23 +72,29 @@ export async function readViewerMatchStats(
       goals: side === "HOME" ? score.home : score.away,
       assists: sideEvents.filter((event) => event.kind === "GOAL" && event.assistUserId).length,
       fouls: sideEvents.filter((event) => event.kind === "FOUL").length,
-      yellowCards: sideEvents.filter((event) => event.kind === "CARD" && event.cardKind === "YELLOW").length,
-      redCards: players.reduce((total, fact) => total + fact.redCards, 0) +
-        sideEvents.filter((event) => event.kind === "CARD" && event.cardKind === "RED" && !event.playerUserId).length,
+      yellowCards: sideEvents.filter((event) => event.kind === "CARD" && event.cardKind === "YELLOW")
+        .length,
+      redCards:
+        players.reduce((total, fact) => total + fact.redCards, 0) +
+        sideEvents.filter(
+          (event) => event.kind === "CARD" && event.cardKind === "RED" && !event.playerUserId,
+        ).length,
       substitutions: sideEvents.filter((event) => event.kind === "SUB").length,
     };
   };
   return {
     tracked: true,
     live: !confirmed,
-    events: [...current].sort((a, b) => b.revision - a.revision).map((event) => ({
-      id: event.id,
-      kind: event.kind,
-      side: event.side,
-      cardKind: event.cardKind,
-      clockSeconds: event.clockSeconds,
-      periodNumber: event.periodNumber,
-    })),
+    events: [...current]
+      .sort((a, b) => b.revision - a.revision)
+      .map((event) => ({
+        id: event.id,
+        kind: event.kind,
+        side: event.side,
+        cardKind: event.cardKind,
+        clockSeconds: event.clockSeconds,
+        periodNumber: event.periodNumber,
+      })),
     home: aggregate("HOME", entries.home),
     away: aggregate("AWAY", entries.away),
   };

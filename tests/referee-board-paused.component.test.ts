@@ -26,7 +26,8 @@ test("A paused Board renders and invokes its supplied Resume control", async () 
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const { render, fireEvent, cleanup } = await import("@testing-library/react");
-  const { RefereeBoardCard } = await import("../packages/frontend/dist/officiating/RefereeBoardCard.js");
+  const { RefereeBoardCard } =
+    await import("../packages/frontend/dist/officiating/RefereeBoardCard.js");
   let resumes = 0;
   try {
     const screen = render(

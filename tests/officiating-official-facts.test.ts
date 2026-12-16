@@ -70,9 +70,9 @@ test("official facts: the referee has one refereeing fact with no player appeara
   ]);
 });
 
-
 test("viewer team totals count effective unattributed events and substitutions without player records", async () => {
-  const { readViewerMatchStats } = await import("../apps/api/src/modules/officiating/application/player-match-records.js");
+  const { readViewerMatchStats } =
+    await import("../apps/api/src/modules/officiating/application/player-match-records.js");
   const { EMPTY_CLOCK } = await import("../apps/api/src/modules/officiating/domain/match-clock.js");
   const { kickoff } = await import("../apps/api/src/modules/officiating/domain/match-clock.js");
   const now = new Date();
@@ -117,7 +117,12 @@ test("viewer team totals count effective unattributed events and substitutions w
       reviewDeadlineAt: null,
       knockoutDecisionDeadlineAt: null,
     },
-    open: { id: "assignment", officialUserId: "referee", appointedByUserId: "organizer", status: "ACTIVE" as const },
+    open: {
+      id: "assignment",
+      officialUserId: "referee",
+      appointedByUserId: "organizer",
+      status: "ACTIVE" as const,
+    },
     lineup,
     events: [
       event("first", "GOAL", "HOME"),
@@ -132,7 +137,10 @@ test("viewer team totals count effective unattributed events and substitutions w
     stoppageHistory: [],
     deviceRecording: null,
   };
-  const stats = await readViewerMatchStats({ readBoard: async () => snapshot }, "match", { home: "home", away: "away" });
+  const stats = await readViewerMatchStats({ readBoard: async () => snapshot }, "match", {
+    home: "home",
+    away: "away",
+  });
   assert.equal(stats?.home?.goals, 1);
   assert.equal(stats?.away?.goals, 0);
   assert.equal(stats?.home?.fouls, 1);

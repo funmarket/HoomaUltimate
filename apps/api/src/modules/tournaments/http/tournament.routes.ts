@@ -81,7 +81,6 @@ export function createTournamentMemberRouter(service: TournamentService): Router
     ),
   );
   router.get(
-    "/:tournamentId/entries/:entryId/coaching",  router.get(
     "/:tournamentId/entries/:entryId/coaching",
     asyncHandler(async (req, res) =>
       res.json(

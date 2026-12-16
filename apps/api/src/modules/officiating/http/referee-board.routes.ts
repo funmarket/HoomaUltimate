@@ -64,7 +64,9 @@ export function createRefereeBoardRouter(
       `${base}/share`,
       asyncHandler(async (req, res) => {
         res.setHeader("Cache-Control", "private, no-store");
-        res.json(await service.privateFixtureShare(getAuth(req).userId, param(req.params.fixtureId)));
+        res.json(
+          await service.privateFixtureShare(getAuth(req).userId, param(req.params.fixtureId)),
+        );
       }),
     );
 
