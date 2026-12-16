@@ -394,6 +394,21 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     });
     assert.equal(kickoff.status, 200, kickoff.text);
     state = kickoff.json;
+    const pause = await replay({
+      kind: "PERIOD",
+      payload: { command: "PAUSE", expectedRevision: state.revision },
+    });
+    assert.equal(pause.status, 200, pause.text);
+    assert.equal(pause.json.clockRunning, false);
+    assert.ok(pause.json.pausedAt);
+    const resume = await replay({
+      kind: "PERIOD",
+      payload: { command: "RESUME", expectedRevision: pause.json.revision },
+    });
+    assert.equal(resume.status, 200, resume.text);
+    assert.equal(resume.json.clockRunning, true);
+    assert.equal(resume.json.pausedAt, null);
+    state = resume.json;
     const goal = await replay({
       kind: "EVENT",
       payload: {

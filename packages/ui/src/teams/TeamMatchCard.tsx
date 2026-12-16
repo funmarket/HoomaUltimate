@@ -28,6 +28,8 @@ export interface TeamMatchCardProps {
   readonly onTeamClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
   readonly phaseLabel?: string | undefined;
   readonly clockLabel?: string | undefined;
+  readonly scoreVisible?: boolean | undefined;
+  readonly paused?: boolean | undefined;
   /** Text for a `null` side, e.g. "To be decided" or "Bye". */
   readonly openLabel?: string;
   /** Per-side text for a `null` side, e.g. "Winner of Semi-final 2"; falls back to `openLabel`. */
@@ -122,6 +124,8 @@ export function TeamMatchCard({
   centerLabel = "VS",
   phaseLabel,
   clockLabel,
+  scoreVisible,
+  paused,
   dateLabel,
   formatLabel,
   venue,
@@ -147,10 +151,16 @@ export function TeamMatchCard({
       {phaseLabel ? <p className="team-match-card__phase">{phaseLabel}</p> : null}
       <div className="team-match-card__teams">
         <Side team={home} openLabel={homeOpenLabel} href={homeHref} onClick={onTeamClick} />
-        <span className="team-match-card__vs">{centerLabel}</span>
+        <span className="team-match-card__vs" data-score={scoreVisible || undefined}>
+          {centerLabel}
+        </span>
         <Side team={away} openLabel={awayOpenLabel} href={awayHref} onClick={onTeamClick} />
       </div>
-      {clockLabel ? <p className="team-match-card__clock">{clockLabel}</p> : null}
+      {clockLabel ? (
+        <p className="team-match-card__clock" data-paused={paused || undefined} aria-label="Match clock">
+          {clockLabel}
+        </p>
+      ) : null}
       <ul className="team-match-card__meta">
         <li>
           <TeamCalendarIcon />

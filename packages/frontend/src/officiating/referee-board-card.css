@@ -368,3 +368,12 @@
     grid-column: 1 / -1;
   }
 }
+
+/* A paused clock and status use the existing caution color, not the live accent. */
+.referee-board-card[data-paused] :is(.referee-board-card__live, .referee-board-card__clock) {
+  color: var(--rb-amber);
+  border-color: var(--rb-amber);
+}
+.referee-board-card[data-paused] .referee-board-card__dot {
+  background: var(--rb-amber);
+}

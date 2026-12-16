@@ -1032,7 +1032,13 @@
   color: var(--teams-accent);
   font-size: 1.2rem;
 }
-.team-match-card__actions > :is(.lineup-freeze, .referee-board-panel, .tournament-match-events, .tournaments-team-totals) {
+.tournaments-page .team-match-card__actions > :is(
+  .lineup-freeze,
+  .referee-board-panel,
+  .referee-console-inline,
+  .tournament-match-events,
+  .tournaments-team-totals
+) {
   grid-column: 1 / -1;
   min-width: 0;
 }
@@ -1041,4 +1047,34 @@
 }
 .lineup-freeze__pick[aria-pressed="true"]:disabled {
   opacity: 1;
+}
+
+.tournaments-page .team-match-card__side strong {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  text-transform: none;
+  font-size: 0.95rem;
+}
+.tournaments-page .team-match-card__status {
+  white-space: normal;
+  text-align: center;
+}
+.tournaments-page .team-match-card__vs[data-score] {
+  font-size: clamp(1.4rem, 6vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  color: var(--hooma-on-artwork);
+  min-height: 44px;
+}
+.tournaments-page .team-match-card__clock {
+  justify-self: center;
+  min-inline-size: 7ch;
+  padding: 4px 12px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--teams-accent);
+  background: rgba(0, 0, 0, 0.65);
+}
+.tournaments-page .team-match-card__clock[data-paused] {
+  color: var(--teams-gold);
 }

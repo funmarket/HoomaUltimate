@@ -339,9 +339,11 @@ export function TournamentFixture({
     <TeamMatchCard
       eyebrow={`${fixtureRoundLabel(match.round, totalRounds, tournament.competition)} · ${match.position}`}
       statusLabel={played ? status.label : presentation?.live ? "Live" : presentation?.phaseLabel ?? status.label}
-      statusTone={!played && presentation?.live ? "accent" : status.tone}
+      statusTone={!played && presentation?.live ? "accent" : presentation?.paused ? "gold" : status.tone}
       phaseLabel={presentation?.phaseLabel}
       clockLabel={presentation?.clockLabel}
+      scoreVisible={played || Boolean(presentation)}
+      paused={presentation?.paused}
       home={home}
       away={away}
       homeHref={home && match.homeEntryId && entries.get(match.homeEntryId)?.team ? `/teams/${encodeURIComponent(home.id)}` : undefined}
