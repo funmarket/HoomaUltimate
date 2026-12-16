@@ -1,4 +1,6 @@
 import "../teams/teams.css";
+import "../teams/team-match-card.css";
+import "../teams/team-tabs.css";
 import "../communities/community-media.css";
 import "../communities/community-membership.css";
 import "../communities/hooma-domain-links.css";
