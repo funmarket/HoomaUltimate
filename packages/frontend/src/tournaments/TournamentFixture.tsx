@@ -323,6 +323,8 @@ export function TournamentFixture({
       statusTone={status.tone}
       home={home}
       away={away}
+      homeHref={home ? `/teams/${encodeURIComponent(home.id)}` : undefined}
+      awayHref={away ? `/teams/${encodeURIComponent(away.id)}` : undefined}
       openLabel={bye ? "Bye" : "To be decided"}
       centerLabel={played ? `${match.homeScore}-${match.awayScore}` : bye ? "—" : "VS"}
       dateLabel={

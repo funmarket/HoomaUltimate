@@ -214,15 +214,15 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         )}
       </section>
 
-      {live && (onOpenAddedTime || onOpenPeriodControls) ? (
+      {(live || paused) && (clockControl || (live && (onOpenAddedTime || onOpenPeriodControls))) ? (
         <div className="referee-board-card__controls">
           {clockControl}
-          {onOpenAddedTime ? (
+          {live && onOpenAddedTime ? (
             <button type="button" disabled={pending} onClick={onOpenAddedTime}>
               Added time
             </button>
           ) : null}
-          {onOpenPeriodControls ? (
+          {live && onOpenPeriodControls ? (
             <button type="button" disabled={pending} onClick={onOpenPeriodControls}>
               Period controls
             </button>

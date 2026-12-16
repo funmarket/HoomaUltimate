@@ -1200,3 +1200,18 @@
 .team-offer-card__actions [data-light-action="danger"] {
   border-color: var(--hooma-palette-danger);
 }
+
+.team-match-card__identity-link {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+.team-match-card__identity-link:focus-visible {
+  outline: 2px solid var(--teams-accent);
+  outline-offset: 3px;
+  border-radius: 14px;
+}
+.team-match-card__identity-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }

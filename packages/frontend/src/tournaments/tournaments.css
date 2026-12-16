@@ -956,3 +956,65 @@
   margin: 0;
   font-weight: 700;
 }
+
+
+/* Lineup selection controls: clear, phone-sized choices that match the shared Teams forms. */
+.lineup-freeze {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--teams-line);
+  border-radius: 16px;
+  background: var(--teams-panel);
+  color: var(--teams-text);
+}
+.lineup-freeze__title { margin: 0; font-size: 1rem; }
+.lineup-freeze__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lineup-freeze__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(76px, auto));
+  align-items: center;
+  gap: 8px;
+}
+.lineup-freeze__name { min-width: 0; overflow-wrap: anywhere; }
+.lineup-freeze__pick,
+.lineup-freeze__save {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--teams-line);
+  border-radius: 999px;
+  background: var(--hooma-palette-canvas);
+  color: var(--teams-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lineup-freeze__pick[aria-pressed="true"] {
+  border-color: var(--teams-accent);
+  color: var(--teams-accent);
+  box-shadow: inset 0 0 0 1px var(--teams-accent);
+}
+.lineup-freeze__save { justify-self: end; border-color: var(--teams-accent); }
+.lineup-freeze__pick:focus-visible,
+.lineup-freeze__save:focus-visible { outline: 2px solid var(--teams-accent); outline-offset: 2px; }
+.lineup-freeze__pick:disabled,
+.lineup-freeze__save:disabled { opacity: .55; cursor: not-allowed; }
+.lineup-freeze__status,
+.lineup-freeze__error { margin: 0; color: var(--teams-muted); }
+.lineup-freeze__error { color: var(--teams-accent); }
+@media (max-width: 380px) {
+  .lineup-freeze__row { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(66px, auto)); gap: 6px; }
+  .lineup-freeze__pick { padding-inline: 8px; }
+}
+
+.tournaments-entry-crest-link { display: inline-flex; border-radius: 50%; }
+.tournaments-entry-crest-link:focus-visible,
+.tournaments-entry-name a:focus-visible { outline: 2px solid var(--teams-accent); outline-offset: 3px; }
+.tournaments-entry-name a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }

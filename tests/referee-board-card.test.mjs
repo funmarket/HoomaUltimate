@@ -74,3 +74,18 @@ test("The whistle and the official report seal use separate controls", () => {
   assert.match(panel, /Seal Official Report/);
   assert.doesNotMatch(panel, /submitReport|confirmReport|returnReport/);
 });
+
+
+test("Resume remains visible while paused and calls the revision-checked RESUME command", () => {
+  assert.match(card, /\{\(live \|\| paused\) && \(clockControl \|\|/);
+  assert.match(panel, /command: paused \? "RESUME" : "PAUSE",\s*expectedRevision: revision/);
+  assert.match(card, /\{clockControl\}/);
+});
+
+
+test("Organizer can appoint another HOOMA official through the canonical revision-checked API", () => {
+  assert.ok(panel.includes('mode: "APPOINT"'));
+  assert.ok(panel.includes("officialUserId: officialUserId.trim()"));
+  assert.ok(panel.includes("expectedRevision: revision"));
+  assert.ok(panel.includes('decision: "ACCEPT"'));
+});

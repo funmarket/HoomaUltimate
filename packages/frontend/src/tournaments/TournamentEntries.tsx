@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { TeamBadge } from "@hooma/ui/team";
 import type { TournamentDetail } from "@hooma/contracts/tournaments";
 import type { ManagedTeam } from "../api";
@@ -25,6 +25,8 @@ export function TournamentEntries({
   run: Run;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const open = detail.status === "REGISTRATION_OPEN";
   const [managed, setManaged] = useState<ManagedTeam[]>([]);
   const [teamId, setTeamId] = useState("");
@@ -83,14 +85,30 @@ export function TournamentEntries({
       <ul className="tournaments-entries">
         {detail.entries.map((entry) => (
           <li key={entry.id} className="panel">
-            <TeamBadge
-              name={entry.team?.name ?? UNAVAILABLE}
-              src={entry.team?.badgeUrl}
-              className="tournaments-entry-crest"
-            />
+            {entry.team ? (
+              <Link
+                to={`/teams/${encodeURIComponent(entry.team.id)}`}
+                state={{ returnTo }}
+                aria-label={`Open ${entry.team.name} team`}
+                className="tournaments-entry-crest-link"
+              >
+                <TeamBadge
+                  name={entry.team.name}
+                  src={entry.team.badgeUrl}
+                  className="tournaments-entry-crest"
+                />
+              </Link>
+            ) : (
+              <TeamBadge name={UNAVAILABLE} src={null} className="tournaments-entry-crest" />
+            )}
             <span className="tournaments-entry-name">
-              {entry.seed ? `${entry.seed}. ` : ""}
-              {entry.team?.name ?? UNAVAILABLE}
+              {entry.team ? (
+                <Link to={`/teams/${encodeURIComponent(entry.team.id)}`} state={{ returnTo }}>
+                  {entry.seed ? `${entry.seed}. ` : ""}{entry.team.name}
+                </Link>
+              ) : (
+                <>{entry.seed ? `${entry.seed}. ` : ""}{UNAVAILABLE}</>
+              )}
               {entry.status === "ACCEPTED" ? null : (
                 <small className="muted"> · {entry.status.toLowerCase()}</small>
               )}

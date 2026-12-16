@@ -82,6 +82,7 @@ export function RefereeBoardPanel({
   const [winnerSide, setWinnerSide] = useState<"HOME" | "AWAY" | "">("");
   const [winnerReason, setWinnerReason] = useState<RefereeWinnerReason | "">("");
   const [winnerNote, setWinnerNote] = useState("");
+  const [officialUserId, setOfficialUserId] = useState("");
   const [winnerOpen, setWinnerOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [consoleContext, setConsoleContext] = useState<string>();
@@ -115,6 +116,7 @@ export function RefereeBoardPanel({
     setWinnerSide("");
     setWinnerReason("");
     setWinnerNote("");
+    setOfficialUserId("");
     setHomePenalties("");
     setAwayPenalties("");
     setReceiptKey(null);
@@ -335,6 +337,34 @@ export function RefereeBoardPanel({
                 >
                   {assignment ? "Remove referee" : "Officiate this fixture myself"}
                 </button>
+              ) : null}
+              {state.enabled && !assignment ? (
+                <form
+                  className="referee-board-panel__row"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!officialUserId.trim()) return;
+                    void run((revision) =>
+                      api.appoint(tournamentId, matchId, {
+                        mode: "APPOINT",
+                        officialUserId: officialUserId.trim(),
+                        expectedRevision: revision,
+                      }),
+                    );
+                  }}
+                >
+                  <label className="hooma-field">
+                    <span>Appoint a HOOMA referee by user ID</span>
+                    <input
+                      value={officialUserId}
+                      autoComplete="off"
+                      onChange={(event) => setOfficialUserId(event.target.value)}
+                    />
+                  </label>
+                  <button type="submit" className="referee-board-panel__action" disabled={busy || !officialUserId.trim()}>
+                    Appoint referee
+                  </button>
+                </form>
               ) : null}
             </div>
           ) : null}
