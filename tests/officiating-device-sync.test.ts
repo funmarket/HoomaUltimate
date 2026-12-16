@@ -100,3 +100,25 @@ test("client and server agree on optional fields in the recorded JSON command", 
     devicePayloadDigest({ nested: { present: false }, items: [null, true] }),
   );
 });
+
+
+test("legacy outbox wire digest is derived without changing persisted command identity", async () => {
+  const { payloadDigest, replayPayloadDigest } = await import("../packages/frontend/src/officiating/recording-outbox");
+  const command = {
+    kind: "EVENT" as const,
+    payload: { kind: "GOAL" as const, side: "HOME" as const, playerUserId: null,
+      commandKey: "original-event", expectedRevision: 1, voidGoal: undefined },
+  };
+  const original = {
+    id: "original-row", sessionKey: "original-session", epoch: "original-epoch",
+    sequence: 1, idempotencyKey: "original-key", recordedAt: "2026-12-16T00:00:00.000Z",
+    payloadDigest: devicePayloadDigest(command), command,
+  };
+  const before = structuredClone(original);
+  const wire = await replayPayloadDigest(original);
+  assert.equal(wire, devicePayloadDigest(JSON.parse(JSON.stringify(command))));
+  assert.notEqual(wire, original.payloadDigest);
+  assert.deepEqual(original, before);
+  assert.equal(await replayPayloadDigest({ ...original, payloadDigest: await payloadDigest(command) }), wire);
+  await assert.rejects(replayPayloadDigest({ ...original, payloadDigest: "f".repeat(64) }), /integrity check failed/);
+});

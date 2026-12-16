@@ -27,6 +27,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   // even though the state is re-read after it.
   const [readError, setReadError] = useState("");
   const [commandError, setCommandError] = useState("");
+  const [syncError, setSyncError] = useState("");
   const [busy, setBusy] = useState(false);
   const [queuedCount, setQueuedCount] = useState(0);
 
@@ -63,7 +64,9 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   );
 
   const refreshQueuedCount = useCallback(async () => {
-    setQueuedCount(await api.pendingRecordingCount(matchId, account ?? undefined));
+    const forContext = contextRef.current;
+    const count = await api.pendingRecordingCount(matchId, account ?? undefined);
+    if (contextRef.current === forContext) setQueuedCount(count);
   }, [account, api, matchId]);
 
   const resume = useCallback(
@@ -71,11 +74,18 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
       const forContext = contextRef.current;
       try {
         const flushed = await api.flushRecording(tournamentId, matchId, account ?? undefined);
-        if (flushed && contextRef.current === forContext) apply(flushed, forContext);
+        if (!signal?.aborted && contextRef.current === forContext) {
+          if (flushed) apply(flushed, forContext);
+          setSyncError("");
+        }
       } catch (cause) {
-        if (!signal?.aborted && contextRef.current === forContext) setReadError(messageOf(cause));
+        if (!signal?.aborted && contextRef.current === forContext) setSyncError(messageOf(cause));
       }
-      await refreshQueuedCount();
+      try {
+        await refreshQueuedCount();
+      } catch (cause) {
+        if (!signal?.aborted && contextRef.current === forContext) setSyncError(messageOf(cause));
+      }
       if (!signal?.aborted) await load(signal);
     },
     [account, api, apply, load, matchId, refreshQueuedCount, tournamentId],
@@ -89,6 +99,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     setState(null);
     setReadError("");
     setCommandError("");
+    setSyncError("");
     setBusy(false);
     setQueuedCount(0);
     const controller = new AbortController();
@@ -109,7 +120,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
       return;
     let active = true;
     void api.prepareRecording(tournamentId, matchId, account).catch((cause: unknown) => {
-      if (active && contextRef.current === contextKey) setReadError(messageOf(cause));
+      if (active && contextRef.current === contextKey) setSyncError(messageOf(cause));
     });
     return () => {
       active = false;
@@ -183,11 +194,12 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         const next = await command(current);
         if (contextRef.current !== forContext) return "stale";
         apply(next, forContext);
+        await refreshQueuedCount();
         return "applied";
       } catch (cause) {
         if (contextRef.current !== forContext) return "stale";
         if (cause instanceof RecordedOfflineError) {
-          setCommandError(cause.message);
+          setSyncError(cause.message);
           await refreshQueuedCount();
           return "queued";
         }
@@ -208,20 +220,23 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
 
   return {
     state,
-    error: commandError || readError,
+    error: syncError || commandError || readError,
+    syncError,
     busy,
     queuedCount,
     act,
-    reload: () => load(),
+    reload: () => resume(),
     closeRecording: async () => {
       if (busy || !account) return;
       setBusy(true);
       setCommandError("");
       try {
         await api.closeRecording(tournamentId, matchId);
+        await refreshQueuedCount();
+        setSyncError("");
         await load();
       } catch (cause) {
-        setCommandError(messageOf(cause));
+        setSyncError(messageOf(cause));
         await load();
       } finally {
         setBusy(false);
@@ -231,6 +246,6 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
 }
 
 function messageOf(cause: unknown): string {
-  if (cause instanceof HoomaApiError) return cause.message;
+  if (cause instanceof Error) return cause.message;
   return "The Referee Board could not be reached. Try again.";
 }

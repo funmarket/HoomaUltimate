@@ -1,6 +1,6 @@
 import "../teams/team-media.css";
-import "../teams/team-offers.css";
-import "../teams/teams.css";
+import "../teams/team-match-card.css";
+import "../teams/team-tabs.css";
 import "../forms/hooma-form.css";
 export * from "../tournaments/TournamentsPage";
 export * from "../tournaments/TournamentDetailPage";

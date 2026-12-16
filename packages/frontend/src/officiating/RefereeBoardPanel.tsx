@@ -75,7 +75,7 @@ export function RefereeBoardPanel({
 }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
-  const { state, error, busy, queuedCount, act, reload, closeRecording } = useRefereeBoard(
+  const { state, error, syncError, busy, queuedCount, act, reload, closeRecording } = useRefereeBoard(
     api,
     tournamentId,
     matchId,
@@ -461,11 +461,16 @@ export function RefereeBoardPanel({
                 : "Not confirmed by the server yet. Choose the same event again to retry it."}
         </p>
       ) : null}
-      {queuedCount > 0 ? (
-        <p className="referee-board-panel__status" role="status">
-          {queuedCount} recorded command{queuedCount === 1 ? "" : "s"} waiting to synchronize in
-          order.
-        </p>
+      {queuedCount > 0 || syncError ? (
+        <div className="referee-board-panel__status" role={syncError ? "alert" : "status"}>
+          {queuedCount > 0 ? (
+            <p>{queuedCount} recorded command{queuedCount === 1 ? "" : "s"} waiting to synchronize in order.</p>
+          ) : null}
+          {syncError ? <p>{syncError}</p> : null}
+          <button type="button" className="referee-board-panel__action" disabled={busy} onClick={() => void reload()}>
+            Retry synchronization
+          </button>
+        </div>
       ) : null}
 
       {!inConsole && consoleAvailable ? (
@@ -1222,7 +1227,7 @@ export function RefereeBoardPanel({
         </div>
       ) : null}
 
-      {error ? (
+      {error && error !== syncError ? (
         <p className="referee-board-panel__status" role="alert">
           {error}
         </p>

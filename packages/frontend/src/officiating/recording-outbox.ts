@@ -121,9 +121,18 @@ export async function saveRecordingSession(
   const key = scopeKey(accountId, matchId);
   const db = await openDb();
   try {
-    const tx = db.transaction(["sessions", "preparations"], "readwrite");
+    const tx = db.transaction(["sessions", "preparations", "commands"], "readwrite");
     const sessionStore = tx.objectStore("sessions");
     const prior = await requestResult<StoredRecordingSession | undefined>(sessionStore.get(key));
+    if (prior?.session.epoch !== session.epoch) {
+      const pending = await requestResult<StoredRecordedCommand[]>(
+        tx.objectStore("commands").index("sessionKey").getAll(key),
+      );
+      if (pending.length) {
+        await transactionDone(tx);
+        throw new Error("An earlier recording still has pending commands; no new epoch was saved");
+      }
+    }
     const stored: StoredRecordingSession = {
       key,
       accountId,
@@ -254,6 +263,24 @@ export async function enqueueRecordedCommand(
       tx.abort();
       throw new Error("The original referee recording is not open on this account and device");
     }
+    // Reusing a sporting command key must not allocate a second recording sequence.
+    const commandKey = "commandKey" in command.payload ? command.payload.commandKey : undefined;
+    if (typeof commandKey === "string") {
+      const pending = await requestResult<StoredRecordedCommand[]>(
+        tx.objectStore("commands").index("sessionKey").getAll(key),
+      );
+      const existing = pending.find(
+        (row) => row.epoch === prior.session.epoch &&
+          "commandKey" in row.command.payload && row.command.payload.commandKey === commandKey,
+      );
+      if (existing) {
+        await transactionDone(tx);
+        // The old digest may include undefined fields, but the original payload must still match.
+        if (await payloadDigest(existing.command) !== digest)
+          throw new Error("A different recorded command already uses this sporting command key");
+        return existing;
+      }
+    }
     const sequence = prior.lastSequence + 1;
     const row: StoredRecordedCommand = {
       id: `${key}:${prior.session.epoch}:${sequence}`,
@@ -365,18 +392,38 @@ function base64UrlToArrayBuffer(value: string): ArrayBuffer {
 }
 
 export async function payloadDigest(value: unknown): Promise<string> {
-  const canonical = stableJson(withoutExpectedRevision(value));
+  return hashCanonical(withoutExpectedRevision(value));
+}
+
+/**
+ * The previous client hashed undefined object fields as null, but JSON omitted them.
+ * Recover only a provable legacy digest from the original structured-cloned payload.
+ * Never alter the stored command, timestamp, sequence, key or original digest.
+ * The deterministic wire digest also matches any receipt produced by an earlier
+ * successful recovery whose response was lost.
+ */
+export async function replayPayloadDigest(row: StoredRecordedCommand): Promise<string> {
+  const canonical = await payloadDigest(row.command);
+  if (canonical === row.payloadDigest) return canonical;
+  const legacy = await hashCanonical(withoutExpectedRevision(row.command, true));
+  if (legacy !== row.payloadDigest)
+    throw new Error("Stored recording integrity check failed; the original command was preserved");
+  return canonical;
+}
+
+async function hashCanonical(value: unknown): Promise<string> {
+  const canonical = stableJson(value);
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function withoutExpectedRevision(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutExpectedRevision);
+function withoutExpectedRevision(value: unknown, legacy = false): unknown {
+  if (Array.isArray(value)) return value.map((item) => withoutExpectedRevision(item, legacy));
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>)
-      .filter(([key, item]) => key !== "expectedRevision" && item !== undefined)
-      .map(([key, item]) => [key, withoutExpectedRevision(item)]),
+      .filter(([key, item]) => key !== "expectedRevision" && (legacy || item !== undefined))
+      .map(([key, item]) => [key, withoutExpectedRevision(item, legacy)]),
   );
 }
 
