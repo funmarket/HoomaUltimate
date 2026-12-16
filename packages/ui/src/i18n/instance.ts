@@ -38,13 +38,15 @@ const ENGLISH: Partial<Record<InterfaceNamespace, CatalogTree>> = {
 const ENGLISH_PRODUCT_LOADERS = {
   play: () => import("./catalogs/en/play.js"),
   watch: () => import("./catalogs/en/watch.js"),
+  teams: () => import("./catalogs/en/teams.js"),
+  pitch: () => import("./catalogs/en/pitch.js"),
 };
 type LazyEnglishProduct = keyof typeof ENGLISH_PRODUCT_LOADERS;
 
 function isLazyEnglishProduct(
   product: InterfaceProductNamespace | null,
 ): product is LazyEnglishProduct {
-  return product === "play" || product === "watch";
+  return product !== null && Object.hasOwn(ENGLISH_PRODUCT_LOADERS, product);
 }
 
 let language: InterfaceLanguage = INTERFACE_FALLBACK_LANGUAGE;
@@ -131,7 +133,9 @@ export function translate(
   const line =
     englishLine(namespace, key) ??
     options.defaultValue ??
-    (namespace === "play" || namespace === "watch" ? commonEn.language.screenUnavailable : key);
+    (isLazyEnglishProduct(namespace === "common" ? null : namespace)
+      ? commonEn.language.screenUnavailable
+      : key);
   if (engine && language !== "en") {
     return engine.translate(namespace, key, { ...options, defaultValue: line }, language);
   }

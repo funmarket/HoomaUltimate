@@ -135,12 +135,16 @@ test("Play has all seven catalogs and preserves named interpolation values", asy
   }
 });
 
-test("Watch discovery has all seven catalogs without loading other product namespaces", async () => {
+test("Watch viewer has all seven catalogs without loading other product namespaces", async () => {
   const base = await catalog("en", "watch");
+  const variables = (line: string) => (line.match(/\{\{\w+\}\}/g) ?? []).sort();
   for (const language of INTERFACE_LANGUAGES) {
     const localized = await catalog(language, "watch");
     assert.deepEqual([...localized.keys()].sort(), [...base.keys()].sort(), language);
-    assert.ok([...localized.values()].every((line) => line.trim()));
+    for (const [key, line] of localized) {
+      assert.ok(line.trim(), `${language}:${key}`);
+      assert.deepEqual(variables(line), variables(base.get(key)!), `${language}:${key}`);
+    }
   }
   const runtime = await import("../packages/ui/src/i18n/instance.ts");
   await runtime.setInterfaceProduct("watch");
@@ -148,6 +152,11 @@ test("Watch discovery has all seven catalogs without loading other product names
   await runtime.changeInterfaceLanguage("ar", { explicit: false });
   assert.equal(runtime.translate("watch", "match"), "مباريات");
   assert.equal(runtime.translate("watch", "emptyCultural"), "لا توجد فعاليات ثقافية بعد.");
+  assert.equal(runtime.translate("watch", "join"), "أنا جاي");
+  assert.equal(
+    runtime.translate("watch", "openTicket", { event: "Derby", date: "20/12", time: "20:00" }),
+    "افتح Derby، 20/12 الساعة 20:00",
+  );
   await runtime.setInterfaceProduct("home");
   await runtime.changeInterfaceLanguage("en", { explicit: false });
 });
@@ -160,4 +169,51 @@ test("Watch catalog preparation does not activate Play or Home for a fresh local
   assert.equal(engine.translate("watch", "match", fallback, "pt-BR"), "Jogos");
   assert.equal(engine.translate("play", "createMatch", fallback, "pt-BR"), "fallback");
   assert.equal(engine.translate("home", "hero.title", fallback, "pt-BR"), "fallback");
+});
+
+test("Teams catalogs preserve join vs. cancel copy and load independently", async () => {
+  const base = await catalog("en", "teams");
+  const variables = (line: string) => (line.match(/\{\{\w+\}\}/g) ?? []).sort();
+  for (const language of INTERFACE_LANGUAGES) {
+    const localized = await catalog(language, "teams");
+    assert.deepEqual([...localized.keys()].sort(), [...base.keys()].sort(), language);
+    assert.notEqual(localized.get("joinRequest"), localized.get("cancelRequest"));
+    for (const [key, english] of base) {
+      const text = localized.get(key)!;
+      assert.ok(text.trim(), `${language}:${key}`);
+      assert.deepEqual(variables(text), variables(english), `${language}:${key}`);
+    }
+  }
+  const engine = await import("../packages/ui/src/i18n/engine.ts");
+  const { requiredInterfaceNamespaces } = await import("../packages/ui/src/i18n/namespaces.ts");
+  await engine.activate("de", requiredInterfaceNamespaces("teams"));
+  const fallback = { defaultValue: "fallback" };
+  assert.equal(engine.translate("teams", "joinRequest", fallback, "de"), "Beitritt anfragen");
+  assert.equal(engine.translate("watch", "match", fallback, "de"), "fallback");
+  assert.equal(engine.translate("play", "createMatch", fallback, "de"), "fallback");
+  assert.equal(engine.translate("home", "hero.title", fallback, "de"), "fallback");
+});
+
+test("Public Pitch catalogs preserve quote values and lazy product isolation", async () => {
+  const base = await catalog("en", "pitch");
+  const variables = (line: string) => (line.match(/\{\{\w+\}\}/g) ?? []).sort();
+  for (const language of INTERFACE_LANGUAGES) {
+    const localized = await catalog(language, "pitch");
+    assert.deepEqual([...localized.keys()].sort(), [...base.keys()].sort(), language);
+    const groups = ["available", "reserved", "unavailable"].map((key) => localized.get(key));
+    assert.equal(new Set(groups).size, 3, language);
+    for (const [key, english] of base) {
+      const text = localized.get(key)!;
+      assert.ok(text.trim(), `${language}:${key}`);
+      assert.deepEqual(variables(text), variables(english), `${language}:${key}`);
+    }
+  }
+  const engine = await import("../packages/ui/src/i18n/engine.ts");
+  const { requiredInterfaceNamespaces } = await import("../packages/ui/src/i18n/namespaces.ts");
+  await engine.activate("de", requiredInterfaceNamespaces("pitch"));
+  const fallback = { defaultValue: "fallback" };
+  assert.equal(engine.translate("pitch", "reserved", fallback, "de"), "Gebucht");
+  assert.equal(engine.translate("watch", "match", fallback, "de"), "fallback");
+  assert.equal(engine.translate("play", "createMatch", fallback, "de"), "fallback");
+  assert.equal(engine.translate("home", "hero.title", fallback, "de"), "fallback");
 });

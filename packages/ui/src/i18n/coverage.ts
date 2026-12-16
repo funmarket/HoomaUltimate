@@ -7,8 +7,10 @@ export const TRANSLATED_SURFACES = [
   { id: "play", description: "Play: match and player screens and match participation" },
   {
     id: "watch-discovery",
-    description: "Watch: discovery, filters and time groups (not tickets, detail or creation)",
+    description: "Watch: event discovery, event details and tickets (not event creation)",
   },
+  { id: "teams-discovery", description: "Teams: discovery, public profile and join requests" },
+  { id: "pitch-public", description: "Pitch: discovery, public venue details and availability" },
   { id: "account-menu", description: "Avatar menu, including Language" },
 ] as const;
 

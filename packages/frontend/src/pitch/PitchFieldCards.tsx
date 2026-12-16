@@ -1,10 +1,7 @@
+import { usePitchText } from "./use-pitch-text";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { formatPitchHourlyRate } from "./pricing";
-import {
-  pitchEnvironmentLabel,
-  pitchFormatLabel,
-  pitchSurfaceLabel,
-} from "./pitch-resource-labels";
+import { pitchFormatLabel } from "./pitch-resource-labels";
 
 type PitchField = NonNullable<PublicPitch["resourcePricing"]>["rates"][number];
 
@@ -21,10 +18,11 @@ export function PitchFieldCards({
   readonly selectedResourceId: string;
   readonly onSelect: (resourceId: string) => void;
 }) {
+  const { t } = usePitchText();
   if (fields.length === 0) return null;
   return (
     <section className="pitch-field-cards" aria-labelledby="pitch-field-cards-heading">
-      <h2 id="pitch-field-cards-heading">Fields</h2>
+      <h2 id="pitch-field-cards-heading">{t("fields")}</h2>
       <ul>
         {fields.map((field) => {
           const selected = field.resourceId === selectedResourceId;
@@ -38,18 +36,22 @@ export function PitchFieldCards({
               >
                 <span className="pitch-field-card__head">
                   <strong>{field.name}</strong>
-                  {selected ? <span className="pitch-field-card__selected">Selected</span> : null}
+                  {selected ? (
+                    <span className="pitch-field-card__selected">{t("selected")}</span>
+                  ) : null}
                 </span>
                 <span className="pitch-field-card__chips">
                   <span>{pitchFormatLabel(field.format)}</span>
-                  <span>{pitchSurfaceLabel(field.surfaceType)}</span>
-                  <span>{pitchEnvironmentLabel(field.environment)}</span>
-                  {field.floodlit ? <span>Floodlit</span> : null}
+                  <span>{t(field.surfaceType)}</span>
+                  <span>{t(field.environment)}</span>
+                  {field.floodlit ? <span>{t("floodlit")}</span> : null}
                   <span>{field.slotDurationMinutes} min</span>
                 </span>
                 <span className="pitch-field-card__price">
-                  From {formatPitchHourlyRate(field.amountMinor, field.currency)} {field.currency} /
-                  hour
+                  {t("rateFrom", {
+                    amount: formatPitchHourlyRate(field.amountMinor, field.currency),
+                    currency: field.currency,
+                  })}
                 </span>
               </button>
             </li>

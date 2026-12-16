@@ -63,7 +63,18 @@ export function HoomaShell({
       ? "home"
       : pathname === "/watch"
         ? "watch"
-        : null;
+        : pathname === "/teams" ||
+            (/^\/teams\/[^/]+$/.test(pathname) &&
+              pathname !== "/teams/new" &&
+              pathname !== "/teams/control")
+          ? "teams"
+          : pathname === "/pitch" ||
+              (/^\/pitch\/[^/]+$/.test(pathname) &&
+                !["/pitch/bookings", "/pitch/new", "/pitch/manage", "/pitch/edit"].includes(
+                  pathname,
+                ))
+            ? "pitch"
+            : null;
   useLayoutEffect(() => {
     void setInterfaceProduct(languageProduct).catch(() => undefined);
   }, [languageProduct, pathname]);

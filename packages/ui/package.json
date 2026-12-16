@@ -61,6 +61,14 @@
     "./bottom-nav.css": "./src/navigation/bottom-nav.css",
     "./palettes.css": "./src/appearance/palettes.css",
     "./controls.css": "./src/appearance/controls.css",
+    "./teams-english": {
+      "types": "./src/i18n/catalogs/en/teams.ts",
+      "default": "./dist/i18n/catalogs/en/teams.js"
+    },
+    "./pitch-english": {
+      "types": "./src/i18n/catalogs/en/pitch.ts",
+      "default": "./dist/i18n/catalogs/en/pitch.js"
+    },
     "./watch-english": {
       "types": "./src/i18n/catalogs/en/watch.ts",
       "default": "./dist/i18n/catalogs/en/watch.js"
