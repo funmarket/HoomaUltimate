@@ -100,7 +100,13 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   }, [contextKey, resume]);
 
   useEffect(() => {
-    if (!account || state?.viewer.role !== "OFFICIAL" || state.fixture.completed) return;
+    if (
+      !account ||
+      state?.viewer.role !== "OFFICIAL" ||
+      state.fixture.completed ||
+      state.phase === "FULL_TIME"
+    )
+      return;
     let active = true;
     void api.prepareRecording(tournamentId, matchId, account).catch((cause: unknown) => {
       if (active && contextRef.current === contextKey) setReadError(messageOf(cause));
@@ -114,6 +120,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     contextKey,
     matchId,
     state?.fixture.completed,
+    state?.phase,
     state?.viewer.role,
     tournamentId,
   ]);

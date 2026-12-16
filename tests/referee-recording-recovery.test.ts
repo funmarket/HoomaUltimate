@@ -7,6 +7,7 @@ import {
   enqueueRecordedCommand,
   pendingRecordingPreparation,
   readRecordingSession,
+  pendingRecordedCommands,
 } from "../packages/frontend/src/officiating/recording-outbox";
 
 const accountId = "referee-account";
@@ -26,6 +27,8 @@ test("recording preparation and closure recover after committed responses are lo
   } | null = null;
   let savedCloseReceipt: Record<string, unknown> | null = null;
   let closeCommits = 0;
+  let sealRequests = 0;
+  let rejectSeal = 0;
   const preparationRequests: Array<Record<string, unknown>> = [];
   const recordingToken = randomBytes(32).toString("hex");
   const response = (body: unknown, status = 200) =>
@@ -88,6 +91,14 @@ test("recording preparation and closure recover after committed responses are lo
       }
       return response(savedCloseReceipt);
     }
+    if (url.endsWith("/period")) {
+      sealRequests += 1;
+      assert.deepEqual(body, { command: "SEAL_REPORT", expectedRevision: 1 });
+      if (rejectSeal) {
+        return response({ error: { code: "OFFICIATING_DEVICE_CONFLICT", message: "Refused" } }, rejectSeal);
+      }
+      return response({ revision: 2, viewer: { role: "OFFICIAL" } });
+    }
     if (url.endsWith("/referee")) {
       return response({ revision: 0, viewer: { role: "OFFICIAL" } });
     }
@@ -127,6 +138,23 @@ test("recording preparation and closure recover after committed responses are lo
     assert.equal(frozen?.session.token, undefined);
     assert.equal(frozen?.session.credentialCiphertext, "");
     assert.equal(frozen?.recoveryPrivateKey, null);
+    // Sealing is online-only and must not create a new epoch or enqueue a command.
+    const beforeSeal = await pendingRecordedCommands(accountId, matchId);
+    for (const refusal of [403, 409]) {
+      rejectSeal = refusal;
+      await assert.rejects(reloadedApi.period(tournamentId, matchId, {
+        command: "SEAL_REPORT", expectedRevision: 1,
+      }));
+    }
+    rejectSeal = 0;
+    const sealed = await reloadedApi.period(tournamentId, matchId, {
+      command: "SEAL_REPORT", expectedRevision: 1,
+    });
+    assert.equal(sealed.revision, 2);
+    assert.equal(sealRequests, 3);
+    assert.equal(preparationRequests.length, 2);
+    assert.deepEqual(await pendingRecordedCommands(accountId, matchId), beforeSeal);
+    assert.deepEqual(await readRecordingSession(accountId, matchId), frozen);
     await assert.rejects(
       enqueueRecordedCommand(accountId, matchId, {
         kind: "PERIOD",

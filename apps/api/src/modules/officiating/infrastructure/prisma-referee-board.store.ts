@@ -645,6 +645,13 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
       });
       return records.map(toEvent);
     },
+    async directoryOfficial(username) {
+      const presentation = await tx.userPresentation.findFirst({
+        where: { username, refereeDirectoryOptIn: true, user: { identities: { has: "REFEREE" } } },
+        select: { userId: true },
+      });
+      return presentation?.userId ?? null;
+    },
     async officialEligibility(userId) {
       const user = await tx.user.findUnique({ where: { id: userId }, select: { id: true } });
       if (!user) return "MISSING";

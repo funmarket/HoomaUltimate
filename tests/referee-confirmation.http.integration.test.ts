@@ -237,13 +237,34 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal((await call("POST", `${board}/appointment`, outsider.cookie, {
       mode: "APPOINT", officialUserId: official.userId, expectedRevision: state.revision,
     })).status, 403);
-    state = (
-      await call("POST", `${board}/appointment`, organizer.cookie, {
-        mode: "APPOINT",
-        officialUserId: official.userId,
-        expectedRevision: state.revision,
-      })
-    ).json;
+    const refereeProfile = await db.userPresentation.findUniqueOrThrow({
+      where: { userId: official.userId }, select: { username: true },
+    });
+    const directoryInvite = { mode: "DIRECTORY", username: refereeProfile.username, expectedRevision: state.revision };
+    assert.equal((await call("POST", `${board}/appointment`, organizer.cookie, directoryInvite)).status, 422);
+    await db.user.update({ where: { id: official.userId }, data: { identities: { set: ["REFEREE"] } } });
+    await db.userPresentation.update({
+      where: { userId: official.userId }, data: { refereeDirectoryOptIn: true },
+    });
+    assert.equal((await call("POST", `${board}/appointment`, outsider.cookie, directoryInvite)).status, 403);
+    const invited = await call("POST", `${board}/appointment`, organizer.cookie, directoryInvite);
+    assert.equal(invited.status, 200, invited.text);
+    state = invited.json;
+    assert.equal(state.assignment.status, "PENDING");
+    assert.equal((await call("POST", `${board}/appointment/response`, outsider.cookie, {
+      decision: "ACCEPT", expectedRevision: state.revision,
+    })).status, 403);
+    const declined = await call("POST", `${board}/appointment/response`, official.cookie, {
+      decision: "DECLINE", expectedRevision: state.revision,
+    });
+    assert.equal(declined.status, 200, declined.text);
+    const organizerState = await call("GET", board, organizer.cookie);
+    assert.equal(organizerState.json.assignment, null);
+    const reinvited = await call("POST", `${board}/appointment`, organizer.cookie, {
+      ...directoryInvite, expectedRevision: organizerState.json.revision,
+    });
+    assert.equal(reinvited.status, 200, reinvited.text);
+    state = reinvited.json;
     state = (
       await call("POST", `${board}/appointment/response`, official.cookie, {
         decision: "ACCEPT",
@@ -583,6 +604,12 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       idempotencyKey: `post-close-${suffix}`,
     });
     assert.equal(furtherCommand.status, 409, "closed epochs reject all later commands");
+    const unauthorizedSeal = await call("POST", `${board}/period`, outsider.cookie, {
+      command: "SEAL_REPORT", expectedRevision: reviewRevision,
+    });
+    assert.equal(unauthorizedSeal.status, 403);
+    const staleSeal = await period("SEAL_REPORT")(reviewRevision - 1);
+    assert.equal(staleSeal.status, 409);
     const [sealed, sealRetry] = await Promise.all([
       period("SEAL_REPORT")(reviewRevision),
       period("SEAL_REPORT")(reviewRevision),

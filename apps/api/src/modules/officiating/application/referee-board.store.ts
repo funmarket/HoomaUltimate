@@ -233,6 +233,8 @@ export interface FixtureTx {
   updateReport(reportId: string, patch: Partial<Omit<ReportRow, "id">>): Promise<ReportRow>;
   insertReportAction(reportId: string, action: ReportActionRow): Promise<void>;
   officialEligibility(userId: string): Promise<OfficialEligibility>;
+  /** Revalidate directory consent within the appointment transaction; never expose a private identity. */
+  directoryOfficial(username: string): Promise<string | null>;
   createDeviceRecording(
     boardId: string,
     recording: Omit<

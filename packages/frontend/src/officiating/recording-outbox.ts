@@ -375,7 +375,7 @@ function withoutExpectedRevision(value: unknown): unknown {
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>)
-      .filter(([key]) => key !== "expectedRevision")
+      .filter(([key, item]) => key !== "expectedRevision" && item !== undefined)
       .map(([key, item]) => [key, withoutExpectedRevision(item)]),
   );
 }

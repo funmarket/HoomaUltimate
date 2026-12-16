@@ -14,6 +14,7 @@ import type {
   TeamGameOfficiatingSetupState,
 } from "@hooma/contracts/officiating";
 import { HoomaApiError, request, type HoomaTransport } from "../http";
+import { createProfileApi } from "../profile-api";
 import {
   enqueueRecordedCommand,
   clearRecordingClosing,
@@ -250,6 +251,7 @@ export function createRefereeBoardApi(
     setRecordingAccount: (id: string | null) => {
       accountId = id;
     },
+    refereeDirectory: createProfileApi(transport).refereeDirectory,
     prepareRecording,
     flushRecording,
     pendingRecordingCount: async (matchId: string, owner = accountId) =>
@@ -285,14 +287,18 @@ export function createRefereeBoardApi(
         `${board(tournamentId, matchId)}/appointment/revoke`,
         json("POST", input),
       ),
-    period: (tournamentId: string, matchId: string, input: OfficiatingPeriod) =>
-      runRecorded(tournamentId, matchId, { kind: "PERIOD", payload: input }, () =>
+    period: (tournamentId: string, matchId: string, input: OfficiatingPeriod) => {
+      const send = () =>
         request<OfficiatingState>(
           transport,
           `${board(tournamentId, matchId)}/period`,
           json("POST", input),
-        ),
-      ),
+        );
+      // Sealing validates the existing closure on the server. Opening a new recording would invalidate it.
+      return input.command === "SEAL_REPORT"
+        ? send()
+        : runRecorded(tournamentId, matchId, { kind: "PERIOD", payload: input }, send);
+    },
     stoppage: (tournamentId: string, matchId: string, input: OfficiatingStoppage) =>
       runRecorded(tournamentId, matchId, { kind: "STOPPAGE", payload: input }, () =>
         request<OfficiatingState>(

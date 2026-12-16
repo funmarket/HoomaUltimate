@@ -512,8 +512,20 @@ export class RefereeBoardService {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       this.requireRevision(board, input.expectedRevision);
       this.requireEnabled(board);
-      if (input.mode === "APPOINT") {
-        const eligibility = await tx.officialEligibility(input.officialUserId);
+      const officialId =
+        input.mode === "SELF"
+          ? actorUserId
+          : input.mode === "DIRECTORY"
+            ? await tx.directoryOfficial(input.username)
+            : input.officialUserId;
+      if (!officialId) {
+        throw new OfficiatingError(
+          "OFFICIATING_OFFICIAL_NOT_ELIGIBLE",
+          "This referee is no longer available in the directory",
+        );
+      }
+      if (input.mode !== "SELF") {
+        const eligibility = await tx.officialEligibility(officialId);
         if (eligibility === "MISSING") {
           throw new OfficiatingError(
             "OFFICIATING_OFFICIAL_NOT_FOUND",
@@ -542,7 +554,7 @@ export class RefereeBoardService {
       }
       const self = input.mode === "SELF";
       await tx.createAssignment(board.id, {
-        officialUserId: self ? actorUserId : input.officialUserId,
+        officialUserId: officialId,
         appointedByUserId: actorUserId,
         // The organizer officiates their own game without a separate acceptance; an external appointee must accept.
         status: self ? "ACTIVE" : "PENDING",

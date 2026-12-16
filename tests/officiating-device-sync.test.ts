@@ -70,3 +70,33 @@ test("payload digest is independent of object key order", () => {
     devicePayloadDigest({ command: "GOAL", side: "HOME" }),
   );
 });
+
+// The device command digest must bind the JSON payload, not omitted JavaScript properties.
+test("client and server agree on optional fields in the recorded JSON command", async () => {
+  const { payloadDigest } = await import("../packages/frontend/src/officiating/recording-outbox");
+  const command = {
+    kind: "EVENT",
+    payload: {
+      kind: "GOAL",
+      side: "HOME",
+      playerUserId: null,
+      ownGoal: false,
+      voidGoal: undefined,
+      assistUserId: null,
+      expectedRevision: 9,
+    },
+  };
+  const wire = JSON.parse(JSON.stringify(command));
+  assert.equal(await payloadDigest(command), devicePayloadDigest(wire));
+  assert.equal(await payloadDigest(command), await payloadDigest(wire));
+  for (const value of [null, false, true]) {
+    assert.notEqual(
+      await payloadDigest({ kind: "EVENT", payload: { voidGoal: value } }),
+      await payloadDigest({ kind: "EVENT", payload: {} }),
+    );
+  }
+  assert.equal(
+    await payloadDigest({ nested: { absent: undefined, present: false }, items: [undefined, true] }),
+    devicePayloadDigest({ nested: { present: false }, items: [null, true] }),
+  );
+});

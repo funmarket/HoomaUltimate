@@ -54,6 +54,13 @@ export const officiatingActivationSchema = z
 export const officiatingAppointmentSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("SELF"), expectedRevision: revision }).strict(),
   z.object({ mode: z.literal("APPOINT"), officialUserId: id, expectedRevision: revision }).strict(),
+  z
+    .object({
+      mode: z.literal("DIRECTORY"),
+      username: z.string().trim().min(1).max(64),
+      expectedRevision: revision,
+    })
+    .strict(),
 ]);
 
 export const officiatingResponseSchema = z

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { refereeWinnerReasonSchema } from "@hooma/contracts/officiating";
+import type { RefereeDirectoryPage } from "@hooma/contracts/profile";
 import type {
   RefereeWinnerReason,
   OfficiatingEvent,
@@ -95,7 +96,6 @@ export function RefereeBoardPanel({
   const [winnerSide, setWinnerSide] = useState<"HOME" | "AWAY" | "">("");
   const [winnerReason, setWinnerReason] = useState<RefereeWinnerReason | "">("");
   const [winnerNote, setWinnerNote] = useState("");
-  const [officialUserId, setOfficialUserId] = useState("");
   const [winnerOpen, setWinnerOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [consoleContext, setConsoleContext] = useState<string>();
@@ -129,7 +129,6 @@ export function RefereeBoardPanel({
     setWinnerSide("");
     setWinnerReason("");
     setWinnerNote("");
-    setOfficialUserId("");
     setHomePenalties("");
     setAwayPenalties("");
     setReceiptKey(null);
@@ -393,32 +392,20 @@ export function RefereeBoardPanel({
                 </button>
               ) : null}
               {state.enabled && !assignment ? (
-                <form
-                  className="referee-board-panel__row"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (!officialUserId.trim()) return;
-                    void run((revision) =>
+                <RefereeAppointmentPicker
+                  key={contextKey}
+                  api={api}
+                  busy={busy}
+                  onInvite={(username) =>
+                    run((revision) =>
                       api.appoint(tournamentId, matchId, {
-                        mode: "APPOINT",
-                        officialUserId: officialUserId.trim(),
+                        mode: "DIRECTORY",
+                        username,
                         expectedRevision: revision,
                       }),
-                    );
-                  }}
-                >
-                  <label className="hooma-field">
-                    <span>Appoint a HOOMA referee by user ID</span>
-                    <input
-                      value={officialUserId}
-                      autoComplete="off"
-                      onChange={(event) => setOfficialUserId(event.target.value)}
-                    />
-                  </label>
-                  <button type="submit" className="referee-board-panel__action" disabled={busy || !officialUserId.trim()}>
-                    Appoint referee
-                  </button>
-                </form>
+                    )
+                  }
+                />
               ) : null}
             </div>
           ) : null}
@@ -1250,6 +1237,85 @@ export function RefereeBoardPanel({
   return renderFixture ? renderFixture(console, presentation) : console;
 }
 
+/** Fetch only when the organizer can invite, using the existing privacy-safe directory. */
+function RefereeAppointmentPicker({
+  api,
+  busy,
+  onInvite,
+}: {
+  api: RefereeBoardApi;
+  busy: boolean;
+  onInvite: (username: string) => Promise<BoardCommandOutcome>;
+}) {
+  const [page, setPage] = useState<RefereeDirectoryPage>({ items: [], nextCursor: null });
+  const [cursor, setCursor] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  const [username, setUsername] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setFailed(false);
+    void api.refereeDirectory(cursor, controller.signal).then(
+      (response) => {
+        if (controller.signal.aborted) return;
+        setPage((current) => ({
+          ...response,
+          items: cursor
+            ? [...new Map([...current.items, ...response.items].map((item) => [item.username, item])).values()]
+            : response.items,
+        }));
+        setLoading(false);
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        setFailed(true);
+        setLoading(false);
+      },
+    );
+    return () => controller.abort();
+  }, [api, cursor, attempt]);
+
+  return (
+    <form
+      className="referee-board-panel__row"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (username && !busy) void onInvite(username);
+      }}
+    >
+      <label className="hooma-field">
+        <span>Invite a referee</span>
+        <select value={username} onChange={(event) => setUsername(event.target.value)} disabled={busy}>
+          <option value="">Choose referee</option>
+          {page.items.map((item) => (
+            <option key={item.username} value={item.username}>
+              {item.displayName} (@{item.username})
+            </option>
+          ))}
+        </select>
+      </label>
+      {loading ? <p role="status">Loading referees…</p> : null}
+      {failed ? (
+        <button type="button" className="referee-board-panel__action" onClick={() => setAttempt((value) => value + 1)}>
+          Retry referee list
+        </button>
+      ) : null}
+      {!loading && !failed && page.items.length === 0 ? <p>No referees are listed yet.</p> : null}
+      {!loading && !failed && page.nextCursor ? (
+        <button type="button" className="referee-board-panel__action" onClick={() => setCursor(page.nextCursor ?? undefined)}>
+          More referees
+        </button>
+      ) : null}
+      <button type="submit" className="referee-board-panel__action" disabled={busy || !username}>
+        Send invitation
+      </button>
+    </form>
+  );
+}
+
 function eventPayload(
   input: {
     kind: RefereeEventKind;
@@ -1287,7 +1353,7 @@ function eventPayload(
       side,
       playerUserId: input.playerUserId,
       ownGoal: input.ownGoal ?? false,
-      voidGoal: input.voidGoal,
+      ...(input.voidGoal === true ? { voidGoal: true as const } : {}),
       assistUserId: input.assistUserId ?? null,
       ...(input.correctsEventId && { correctsEventId: input.correctsEventId }),
     };
