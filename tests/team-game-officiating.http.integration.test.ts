@@ -249,6 +249,76 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   const played = await fixture();
   const journey = await start(played.id, true);
   let playedBoard = journey.board;
+  await call(outsider, journey.path, undefined, 404);
+  playedBoard = await journey.command(referee, "stoppage", {
+    command: "START",
+    reason: "INJURY",
+    commandKey: randomUUID(),
+    expectedRevision: playedBoard.revision,
+  });
+  const stoppageId = playedBoard.stoppage!.id;
+  assert.equal(playedBoard.stoppage?.reason, "INJURY");
+  await call(
+    referee,
+    `${journey.path}/stoppage`,
+    {
+      command: "SET_REASON",
+      stoppageId,
+      reason: "WEATHER",
+      commandKey: randomUUID(),
+      expectedRevision: playedBoard.revision,
+    },
+    400,
+  );
+  await call(
+    homeCoach,
+    `${journey.path}/stoppage`,
+    {
+      command: "SET_REASON",
+      stoppageId,
+      reason: "DISCIPLINE",
+      commandKey: randomUUID(),
+      expectedRevision: playedBoard.revision,
+    },
+    403,
+  );
+  const lateReason = {
+    command: "SET_REASON",
+    stoppageId,
+    reason: "SUBSTITUTION",
+    commandKey: randomUUID(),
+    expectedRevision: playedBoard.revision,
+  } as const;
+  const reasoned = await journey.command(referee, "stoppage", lateReason);
+  assert.equal(reasoned.stoppage?.id, stoppageId);
+  assert.equal(reasoned.stoppage?.reason, "SUBSTITUTION");
+  const sameReasonRetry = await journey.command(referee, "stoppage", {
+    ...lateReason,
+    expectedRevision: playedBoard.revision,
+  });
+  assert.equal(sameReasonRetry.revision, reasoned.revision);
+  await call(
+    referee,
+    `${journey.path}/stoppage`,
+    { ...lateReason, reason: "OTHER", expectedRevision: reasoned.revision },
+    409,
+  );
+  playedBoard = await journey.command(referee, "stoppage", {
+    command: "END",
+    stoppageId,
+    commandKey: randomUUID(),
+    expectedRevision: reasoned.revision,
+  });
+  assert.equal(playedBoard.stoppage, null);
+  assert.equal(
+    playedBoard.stoppageHistory?.find((row) => row.id === stoppageId)?.reason,
+    "SUBSTITUTION",
+  );
+  const reasonReadback = officiatingStateSchema.parse(await call(referee, journey.path));
+  assert.equal(
+    reasonReadback.stoppageHistory?.find((row) => row.id === stoppageId)?.reason,
+    "SUBSTITUTION",
+  );
   const scorer = playedBoard.lineup.home.players[0]!.userId;
   // A late roster edit does not rewrite the officiated roster or Teams' eventual appearance facts.
   await db.teamGameParticipant.update({

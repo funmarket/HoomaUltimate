@@ -254,9 +254,45 @@ export const officiatingPeriodSchema = z
     },
   );
 
-export const officiatingStoppageSchema = z
-  .object({ command: z.enum(["START", "END"]), expectedRevision: revision })
-  .strict();
+export const officiatingStoppageReasonSchema = z.enum([
+  "INJURY",
+  "SUBSTITUTION",
+  "DISCIPLINE",
+  "TIME_WASTING",
+  "OTHER",
+]);
+export type OfficiatingStoppageReason = z.infer<typeof officiatingStoppageReasonSchema>;
+
+const stoppageId = z.string().uuid();
+export const officiatingStoppageSchema = z.discriminatedUnion("command", [
+  z
+    .object({
+      command: z.literal("START"),
+      expectedRevision: revision,
+      /** Optional metadata; starting the clock never waits for a reason. */
+      reason: officiatingStoppageReasonSchema.optional(),
+      commandKey: commandKey.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      command: z.literal("END"),
+      expectedRevision: revision,
+      /** Optional only for compatibility with older clients; revision still binds the active interval. */
+      stoppageId: stoppageId.optional(),
+      commandKey: commandKey.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      command: z.literal("SET_REASON"),
+      expectedRevision: revision,
+      stoppageId,
+      reason: officiatingStoppageReasonSchema,
+      commandKey,
+    })
+    .strict(),
+]);
 
 /** The official's announced minimum added time for the current half, in whole minutes. */
 export const officiatingAddedTimeSchema = z
@@ -489,8 +525,27 @@ export const officiatingStateSchema = z.object({
     .nullable(),
   /** The running stoppage stopwatch, or null. It never pauses the match clock. */
   stoppage: z
-    .object({ startedAt: z.string().datetime(), elapsedSeconds: z.number().int().min(0) })
+    .object({
+      id: stoppageId,
+      reason: officiatingStoppageReasonSchema.nullable(),
+      periodNumber: z.number().int().min(1).max(4),
+      startedAt: z.string().datetime(),
+      elapsedSeconds: z.number().int().min(0),
+    })
     .nullable(),
+  /** Authorized Board history of canonical stoppage intervals. */
+  stoppageHistory: z
+    .array(
+      z.object({
+        id: stoppageId,
+        reason: officiatingStoppageReasonSchema.nullable(),
+        periodNumber: z.number().int().min(1).max(4),
+        startedAt: z.string().datetime(),
+        endedAt: z.string().datetime().nullable(),
+        elapsedSeconds: z.number().int().min(0).nullable(),
+      }),
+    )
+    .optional(),
   /** Closed stoppage time per half. The running stoppage is not included until it ends. */
   stoppageTotals: z.object({
     extraTimeFirstHalfSeconds: z.number().int().min(0).optional(),

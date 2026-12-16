@@ -198,6 +198,39 @@
   font-variant-numeric: tabular-nums;
 }
 
+.referee-board-card__stoppage-reason {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: -0.35rem 0 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--rb-line);
+  border-radius: 0.7rem;
+  font-size: 0.78rem;
+}
+
+.referee-board-card__stoppage-reason label {
+  display: grid;
+  gap: 0.2rem;
+  flex: 1 1 10rem;
+}
+
+.referee-board-card__stoppage-reason select {
+  min-height: 2.5rem;
+  color: inherit;
+  background: var(--hooma-palette-background, Canvas);
+  border: 1px solid var(--rb-line);
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.55rem;
+  font: inherit;
+}
+
+.referee-board-card__stoppage-history {
+  flex: 1 1 100%;
+  color: color-mix(in srgb, currentColor 76%, transparent);
+}
+
 .referee-board-card__pill {
   min-height: 44px;
   padding: 0 12px;

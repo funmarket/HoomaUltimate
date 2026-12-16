@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
-import { officiatingPeriodSchema } from "@hooma/contracts/officiating";
+import {
+  officiatingPeriodSchema,
+  officiatingStoppageSchema,
+  type OfficiatingStoppage,
+} from "@hooma/contracts/officiating";
 import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
 import { createTournamentBoardStore } from "../apps/api/src/bootstrap/tournament-board-store.js";
 import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiration.js";
@@ -1006,6 +1010,325 @@ async function reachFullTime(
   assert.equal(state.phase, "FULL_TIME");
   return state;
 }
+
+test("stoppage reasons stay bound to one interval through revision and ordered device replay", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const service = f.board();
+    let state = await reachFullTime(f, { keepRunning: true });
+    const session = await service.prepareDeviceRecording(f.official.id, t, m, {
+      deviceId: "0d441fb9-8aed-4e41-b878-ddeedbb68771",
+      clientClockAnchor: f.clock.now().toISOString(),
+    });
+    let acceptedSequence = 0;
+
+    const buildReplay = (
+      sequence: number,
+      idempotencyKey: string,
+      payload: OfficiatingStoppage,
+    ) => {
+      const command = { kind: "STOPPAGE" as const, payload };
+      return {
+        epoch: session.epoch,
+        token: session.token,
+        sequence,
+        idempotencyKey,
+        payloadDigest: devicePayloadDigest(command),
+        recordedAt: f.clock.now().toISOString(),
+        command,
+      };
+    };
+    const replay = async (payload: OfficiatingStoppage, key: string) => {
+      const sequence = acceptedSequence + 1;
+      const request = buildReplay(sequence, key, {
+        ...payload,
+        expectedRevision: state.revision,
+      } as OfficiatingStoppage);
+      state = await service.replayDeviceCommand(f.official.id, t, m, request);
+      acceptedSequence = sequence;
+      return request;
+    };
+
+    const beforeInvalid = await service.state(f.official.id, t, m);
+    assert.equal(
+      officiatingStoppageSchema.safeParse({
+        command: "SET_REASON",
+        expectedRevision: state.revision,
+        stoppageId: "0d441fb9-8aed-4e41-b878-ddeedbb68772",
+        reason: "FIGHTING",
+        commandKey: "invalid-stoppage-reason-key",
+      }).success,
+      false,
+    );
+
+    const started = await replay(
+      { command: "START", commandKey: "stoppage-start-0001", expectedRevision: state.revision },
+      "stoppage-device-start-0001",
+    );
+    assert.ok(state.stoppage, "reasonless START immediately starts the canonical stopwatch");
+    const firstId = state.stoppage!.id;
+    assert.match(firstId, /^[0-9a-f-]{36}$/i, "the server returns the stoppage identity");
+    assert.equal(state.stoppage!.reason, null);
+    assert.equal(state.stoppage!.periodNumber, 2);
+
+    const afterStart = await service.state(f.official.id, t, m);
+    const boardId = (
+      await db.officiatingMatch.findUniqueOrThrow({
+        where: { tournamentMatchId: m },
+        select: { id: true },
+      })
+    ).id;
+    const refusalRevision = (
+      await db.officiatingMatch.findUniqueOrThrow({ where: { id: boardId } })
+    ).revision;
+    await assert.rejects(
+      service.stoppage(f.outsider.id, t, m, {
+        command: "SET_REASON",
+        stoppageId: firstId,
+        reason: "INJURY",
+        commandKey: "unauthorized-reason-0001",
+        expectedRevision: afterStart.revision,
+      }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    await assert.rejects(
+      service.stoppage(f.official.id, t, m, {
+        command: "SET_REASON",
+        stoppageId: firstId,
+        reason: "INJURY",
+        commandKey: "stale-reason-command-0001",
+        expectedRevision: afterStart.revision - 1,
+      }),
+      { code: "OFFICIATING_REVISION_CONFLICT" },
+    );
+
+    const wrongIdentity = buildReplay(acceptedSequence + 1, "stoppage-device-wrong-id-01", {
+      command: "SET_REASON",
+      stoppageId: "0d441fb9-8aed-4e41-b878-ddeedbb68772",
+      reason: "INJURY",
+      commandKey: "wrong-stoppage-reason-01",
+      expectedRevision: state.revision,
+    });
+    await assert.rejects(service.replayDeviceCommand(f.official.id, t, m, wrongIdentity), {
+      code: "OFFICIATING_STOPPAGE_CONFLICT",
+    });
+    assert.equal(
+      (await db.officiatingMatch.findUniqueOrThrow({ where: { id: boardId } })).revision,
+      refusalRevision,
+      "unauthorized, stale and wrong-identity requests make no board writes",
+    );
+    assert.equal(
+      (await db.officiatingDeviceRecording.findUniqueOrThrow({ where: { id: session.epoch } }))
+        .lastAcceptedSequence,
+      acceptedSequence,
+      "refused replay is not acknowledged as accepted",
+    );
+
+    const attachPayload: OfficiatingStoppage = {
+      command: "SET_REASON",
+      stoppageId: firstId,
+      reason: "INJURY",
+      commandKey: "stoppage-reason-command-01",
+      expectedRevision: state.revision,
+    };
+    const attachedRequest = await replay(attachPayload, "stoppage-device-reason-0001");
+    assert.equal(state.stoppage?.id, firstId);
+    assert.equal(state.stoppage?.reason, "INJURY");
+
+    const activeRow = await db.officiatingStoppage.findUniqueOrThrow({ where: { id: firstId } });
+    assert.equal(activeRow.reason, "INJURY");
+    assert.equal(activeRow.endedAt, null);
+    assert.equal(await db.officiatingStoppage.count({ where: { officiatingMatchId: boardId } }), 1);
+
+    const sameRetry = await service.replayDeviceCommand(f.official.id, t, m, attachedRequest);
+    assert.equal(sameRetry.stoppage?.reason, "INJURY");
+    assert.equal(await db.officiatingStoppage.count({ where: { officiatingMatchId: boardId } }), 1);
+    await assert.rejects(
+      service.replayDeviceCommand(f.official.id, t, m, {
+        ...attachedRequest,
+        payloadDigest: devicePayloadDigest({
+          ...attachedRequest.command,
+          payload: { ...attachedRequest.command.payload, reason: "OTHER" },
+        }),
+      }),
+      { code: "OFFICIATING_DEVICE_CONFLICT" },
+    );
+
+    const clockBeforeReasonChange = await db.officiatingMatch.findUniqueOrThrow({
+      where: { id: boardId },
+    });
+    const stateBeforeReasonChange = await service.state(f.official.id, t, m);
+    const changedReason = await replay(
+      {
+        command: "SET_REASON",
+        stoppageId: firstId,
+        reason: "TIME_WASTING",
+        commandKey: "stoppage-reason-command-02",
+        expectedRevision: state.revision,
+      },
+      "stoppage-device-reason-0002",
+    );
+    assert.equal(state.stoppage?.reason, "TIME_WASTING");
+    assert.equal(state.clockSeconds, stateBeforeReasonChange.clockSeconds);
+    assert.equal(state.stoppage?.elapsedSeconds, stateBeforeReasonChange.stoppage?.elapsedSeconds);
+    assert.deepEqual(state.stoppageTotals, stateBeforeReasonChange.stoppageTotals);
+    const clockAfterReasonChange = await db.officiatingMatch.findUniqueOrThrow({
+      where: { id: boardId },
+    });
+    assert.equal(
+      clockAfterReasonChange.stoppageStartedAt?.getTime(),
+      clockBeforeReasonChange.stoppageStartedAt?.getTime(),
+    );
+    assert.equal(
+      clockAfterReasonChange.periodStartedAt?.getTime(),
+      clockBeforeReasonChange.periodStartedAt?.getTime(),
+    );
+    assert.equal(
+      clockAfterReasonChange.elapsedBeforePeriodSeconds,
+      clockBeforeReasonChange.elapsedBeforePeriodSeconds,
+    );
+    assert.equal(
+      clockAfterReasonChange.firstHalfStoppageSeconds,
+      clockBeforeReasonChange.firstHalfStoppageSeconds,
+    );
+    assert.equal(
+      clockAfterReasonChange.secondHalfStoppageSeconds,
+      clockBeforeReasonChange.secondHalfStoppageSeconds,
+    );
+    await assert.rejects(
+      service.stoppage(f.official.id, t, m, {
+        command: "SET_REASON",
+        stoppageId: firstId,
+        reason: "OTHER",
+        commandKey: "stoppage-reason-command-01",
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_INVALID_TRANSITION" },
+      "a reused command key cannot carry changed reason content",
+    );
+    assert.equal(
+      (await db.officiatingMatch.findUniqueOrThrow({ where: { id: boardId } })).revision,
+      state.revision,
+      "a changed retry payload is refused without a board write",
+    );
+
+    f.clock.advance(12);
+    state = await service.state(f.official.id, t, m);
+    await replay(
+      {
+        command: "END",
+        stoppageId: firstId,
+        commandKey: "stoppage-end-command-001",
+        expectedRevision: state.revision,
+      },
+      "stoppage-device-end-0001",
+    );
+    assert.equal(state.stoppage, null);
+    const closed = await db.officiatingStoppage.findUniqueOrThrow({ where: { id: firstId } });
+    assert.equal(closed.reason, "TIME_WASTING");
+    assert.equal(closed.elapsedSeconds, 12);
+    assert.equal(closed.endedAt?.getTime(), f.clock.now().getTime());
+    assert.equal(
+      state.stoppageHistory?.find((item) => item.id === firstId)?.reason,
+      "TIME_WASTING",
+    );
+
+    const closedLateReason = buildReplay(acceptedSequence + 1, "stoppage-device-late-closed-01", {
+      command: "SET_REASON",
+      stoppageId: firstId,
+      reason: "DISCIPLINE",
+      commandKey: "late-closed-stoppage-reason",
+      expectedRevision: state.revision,
+    });
+    await assert.rejects(service.replayDeviceCommand(f.official.id, t, m, closedLateReason), {
+      code: "OFFICIATING_STOPPAGE_CONFLICT",
+    });
+
+    await replay(
+      {
+        command: "START",
+        reason: "SUBSTITUTION",
+        commandKey: "stoppage-start-0002",
+        expectedRevision: state.revision,
+      },
+      "stoppage-device-start-0002",
+    );
+    const secondId = state.stoppage!.id;
+    assert.notEqual(secondId, firstId);
+    const detachedReason = buildReplay(acceptedSequence + 1, "stoppage-device-detached-01", {
+      command: "SET_REASON",
+      stoppageId: firstId,
+      reason: "DISCIPLINE",
+      commandKey: "detached-stoppage-reason-01",
+      expectedRevision: state.revision,
+    });
+    await assert.rejects(service.replayDeviceCommand(f.official.id, t, m, detachedReason), {
+      code: "OFFICIATING_STOPPAGE_CONFLICT",
+    });
+    assert.equal(state.stoppage?.id, secondId);
+    assert.equal(state.stoppage?.reason, "SUBSTITUTION");
+    assert.equal(
+      (await db.officiatingStoppage.findUniqueOrThrow({ where: { id: firstId } })).reason,
+      "TIME_WASTING",
+    );
+
+    // The other allowed values also persist at START and survive END on their own server-issued interval IDs.
+    await replay(
+      {
+        command: "END",
+        stoppageId: state.stoppage!.id,
+        commandKey: "stoppage-end-second-0001",
+        expectedRevision: state.revision,
+      },
+      "stoppage-device-end-second-0001",
+    );
+    for (const [index, reason] of (["INJURY", "DISCIPLINE", "OTHER"] as const).entries()) {
+      const opened = await replay(
+        {
+          command: "START",
+          reason,
+          commandKey: `stoppage-start-reason-${index}`,
+          expectedRevision: state.revision,
+        },
+        `stoppage-device-start-reason-${index}`,
+      );
+      void opened;
+      const id = state.stoppage!.id;
+      assert.equal(state.stoppage?.reason, reason);
+      const end = await replay(
+        {
+          command: "END",
+          stoppageId: id,
+          commandKey: `stoppage-end-reason-${index}`,
+          expectedRevision: state.revision,
+        },
+        `stoppage-device-end-reason-${index}`,
+      );
+      void end;
+      assert.equal(state.stoppageHistory?.find((item) => item.id === id)?.reason, reason);
+    }
+
+    const reloaded = await service.state(f.official.id, t, m);
+    assert.equal(reloaded.stoppageHistory?.length, 5);
+    assert.deepEqual(
+      new Set(reloaded.stoppageHistory?.map((item) => item.reason).filter(Boolean)),
+      new Set(["INJURY", "TIME_WASTING", "SUBSTITUTION", "DISCIPLINE", "OTHER"]),
+    );
+    assert.equal((await service.state(f.official.id, t, m)).stoppageHistory?.length, 5);
+    assert.equal(
+      (await db.officiatingDeviceRecording.findUniqueOrThrow({ where: { id: session.epoch } }))
+        .lastAcceptedSequence,
+      acceptedSequence,
+    );
+    assert.equal(started.sequence, 1);
+    assert.equal(changedReason.sequence, 3);
+    assert.equal(beforeInvalid.stoppageHistory?.length, 0);
+  } finally {
+    await f.cleanup();
+  }
+});
 
 /** The board with report confirmation switched on, writing into the real Tournament service. */
 function confirmingBoard(f: Awaited<ReturnType<typeof setup>>, enabled = true) {

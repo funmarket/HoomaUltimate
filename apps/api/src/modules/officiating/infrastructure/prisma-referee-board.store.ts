@@ -1,7 +1,12 @@
 import { OfficiatingError } from "../domain/officiating-error.js";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { extraTimeRulesSchema, shootoutLedgerSchema } from "@hooma/contracts/officiating";
+import {
+  extraTimeRulesSchema,
+  officiatingStoppageReasonSchema,
+  shootoutLedgerSchema,
+} from "@hooma/contracts/officiating";
 import { Prisma, type PrismaClient } from "@hooma/database";
+import { z } from "zod";
 import type {
   AssignmentRow,
   AssignmentStatus,
@@ -14,6 +19,7 @@ import type {
   RefereeBoardStore,
   ReportActionRow,
   ReportRow,
+  StoppageRow,
 } from "../application/referee-board.store.js";
 
 type Db = PrismaClient;
@@ -60,6 +66,8 @@ type BoardRecord = {
   reviewDeadlineAt: Date | null;
   knockoutDecisionDeadlineAt: Date | null;
   stoppageStartedAt: Date | null;
+  activeStoppageId: string | null;
+  activeStoppageReason: "INJURY" | "SUBSTITUTION" | "DISCIPLINE" | "TIME_WASTING" | "OTHER" | null;
   firstHalfStoppageSeconds: number;
   secondHalfStoppageSeconds: number;
   announcedAddedMinutes: number;
@@ -91,6 +99,34 @@ type EventRecord = {
   revision: number;
   recordedAt: Date;
 };
+
+const stoppageCommandReceiptsSchema = z.array(
+  z.object({
+    commandKey: z.string().min(8).max(64),
+    command: z.enum(["START", "SET_REASON", "END"]),
+    payloadDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
+);
+
+function toStoppage(record: {
+  id: string;
+  periodNumber: number;
+  reason: string | null;
+  startedAt: Date;
+  endedAt: Date | null;
+  elapsedSeconds: number | null;
+  commandReceipts: Prisma.JsonValue;
+}): StoppageRow {
+  return {
+    id: record.id,
+    periodNumber: record.periodNumber,
+    reason: record.reason ? officiatingStoppageReasonSchema.parse(record.reason) : null,
+    startedAt: record.startedAt,
+    endedAt: record.endedAt,
+    elapsedSeconds: record.elapsedSeconds,
+    commandReceipts: stoppageCommandReceiptsSchema.parse(record.commandReceipts),
+  };
+}
 
 const OPEN_STATUSES: AssignmentStatus[] = ["PENDING", "ACTIVE"];
 
@@ -136,6 +172,8 @@ function toBoard(record: BoardRecord): BoardRow {
     reviewDeadlineAt: record.reviewDeadlineAt,
     knockoutDecisionDeadlineAt: record.knockoutDecisionDeadlineAt,
     stoppageStartedAt: record.stoppageStartedAt,
+    activeStoppageId: record.activeStoppageId,
+    activeStoppageReason: record.activeStoppageReason,
     firstHalfStoppageSeconds: record.firstHalfStoppageSeconds,
     secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
     announcedAddedMinutes: record.announcedAddedMinutes,
@@ -241,9 +279,10 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
         report: null,
         reportActions: [],
         deviceRecording: null,
+        stoppageHistory: [],
       };
     }
-    const [assignment, events, report, deviceRecording] = await Promise.all([
+    const [assignment, events, report, deviceRecording, stoppageHistory] = await Promise.all([
       this.db.officiatingAssignment.findFirst({
         where: { officiatingMatchId: record.id, status: { in: OPEN_STATUSES } },
         select: { id: true, officialUserId: true, appointedByUserId: true, status: true },
@@ -264,6 +303,10 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
           closedAt: true,
         },
       }),
+      this.db.officiatingStoppage.findMany({
+        where: { officiatingMatchId: record.id },
+        orderBy: [{ startedAt: "asc" }, { id: "asc" }],
+      }),
     ]);
     return {
       board: toBoard(record),
@@ -273,6 +316,7 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
       report: report ? toReport(report) : null,
       reportActions: report ? await this.reportActions(report.id) : [],
       deviceRecording,
+      stoppageHistory: stoppageHistory.map(toStoppage),
     };
   }
 
@@ -442,6 +486,46 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
       };
       const record = await tx.officiatingMatch.update({ where: { id: boardId }, data });
       return toBoard(record);
+    },
+    async createStoppage(boardId, stoppage) {
+      const saved = await tx.officiatingStoppage.create({
+        data: {
+          id: stoppage.id,
+          officiatingMatchId: boardId,
+          periodNumber: stoppage.periodNumber,
+          reason: stoppage.reason,
+          startedAt: stoppage.startedAt,
+          endedAt: stoppage.endedAt,
+          elapsedSeconds: stoppage.elapsedSeconds,
+          commandReceipts: stoppage.commandReceipts as unknown as Prisma.InputJsonValue,
+        },
+      });
+      return toStoppage(saved);
+    },
+    async findStoppage(boardId, stoppageId) {
+      const saved = await tx.officiatingStoppage.findFirst({
+        where: { id: stoppageId, officiatingMatchId: boardId },
+      });
+      return saved ? toStoppage(saved) : null;
+    },
+    async listStoppages(boardId) {
+      const records = await tx.officiatingStoppage.findMany({
+        where: { officiatingMatchId: boardId },
+        orderBy: [{ startedAt: "asc" }, { id: "asc" }],
+      });
+      return records.map(toStoppage);
+    },
+    async updateStoppage(stoppageId, patch) {
+      const saved = await tx.officiatingStoppage.update({
+        where: { id: stoppageId },
+        data: {
+          ...patch,
+          ...(patch.commandReceipts !== undefined && {
+            commandReceipts: patch.commandReceipts as unknown as Prisma.InputJsonValue,
+          }),
+        } as Prisma.OfficiatingStoppageUpdateInput,
+      });
+      return toStoppage(saved);
     },
     async openAssignment(boardId) {
       const record = await tx.officiatingAssignment.findFirst({

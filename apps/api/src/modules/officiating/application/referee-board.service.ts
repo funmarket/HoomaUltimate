@@ -60,6 +60,9 @@ import type {
   RefereeFixture,
   RefereeFixturePort,
   ReportRow,
+  StoppageCommandKind,
+  StoppageCommandReceipt,
+  StoppageRow,
 } from "./referee-board.store.js";
 import type { OfficialResultWriter } from "./official-result-writer.js";
 import { effectiveMatchEvents, officialFacts } from "../domain/official-facts.js";
@@ -852,8 +855,10 @@ export class RefereeBoardService {
           );
         }
         const stopped = board.stoppageStartedAt ? endStoppage(board, now) : board;
+        const closedStoppage = await this.closeStoppageRecord(tx, board, now);
         await tx.saveBoard(board.id, {
           ...toPatch(stopped),
+          ...closedStoppage,
           periodStartedAt: null,
           elapsedBeforePeriodSeconds: clockSecondsAt(board, now),
           pausedAt: now,
@@ -934,8 +939,13 @@ export class RefereeBoardService {
           now,
         );
       }
+      const closedStoppage =
+        input.command === "FULL_TIME" && board.stoppageStartedAt
+          ? await this.closeStoppageRecord(tx, board, now)
+          : {};
       const updated = await tx.saveBoard(board.id, {
         ...toPatch(next),
+        ...closedStoppage,
         ...(input.command === "KICKOFF" && {
           operationalDeadlineAt: new Date(now.getTime() + OPERATIONAL_LIMIT_MS),
         }),
@@ -1259,8 +1269,10 @@ export class RefereeBoardService {
       const deadline = board.operationalDeadlineAt;
       if (!deadline || deadline > cutoff || board.timedOutAt) return false;
       const stopped = board.stoppageStartedAt ? endStoppage(board, deadline) : board;
+      const closedStoppage = await this.closeStoppageRecord(tx, board, deadline);
       const atWhistle = await tx.saveBoard(board.id, {
         ...toPatch(stopped),
+        ...closedStoppage,
         phase: "FULL_TIME",
         elapsedBeforePeriodSeconds: clockSecondsAt(board, deadline),
         periodStartedAt: null,
@@ -1446,14 +1458,113 @@ export class RefereeBoardService {
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       const now = tx.deviceCommandTime?.() ?? this.now();
-      this.requireRevision(board, input.expectedRevision);
       await this.requireActiveOfficial(tx, board, actorUserId, now);
+      const commandDigest = devicePayloadDigest({ kind: "STOPPAGE", payload: input });
+      if (input.commandKey) {
+        const existing = await this.findStoppageCommand(tx, board.id, input.commandKey);
+        if (existing) {
+          if (
+            existing.receipt.command !== input.command ||
+            existing.receipt.payloadDigest !== commandDigest ||
+            (input.command === "SET_REASON" && existing.stoppage.id !== input.stoppageId)
+          ) {
+            throw new OfficiatingError(
+              "OFFICIATING_INVALID_TRANSITION",
+              "This stoppage command key was already used for different content",
+            );
+          }
+          return;
+        }
+      }
+      this.requireRevision(board, input.expectedRevision);
       await this.invalidateClosedDeviceReceipt(tx, board);
       if (board.pausedAt) {
         throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "Resume the match first");
       }
-      const next = input.command === "START" ? startStoppage(board, now) : endStoppage(board, now);
-      await tx.saveBoard(board.id, toPatch(next));
+      if (input.command === "START") {
+        const next = startStoppage(board, now);
+        const stoppageId = randomUUID();
+        const commandReceipts = input.commandKey
+          ? [stoppageCommandReceipt(input.commandKey, "START", commandDigest)]
+          : [];
+        await tx.createStoppage(board.id, {
+          id: stoppageId,
+          periodNumber: periodNumber(board.phase),
+          reason: input.reason ?? null,
+          startedAt: now,
+          endedAt: null,
+          elapsedSeconds: null,
+          commandReceipts,
+        });
+        await tx.saveBoard(board.id, {
+          ...toPatch(next),
+          activeStoppageId: stoppageId,
+          activeStoppageReason: input.reason ?? null,
+        });
+        return;
+      }
+
+      if (input.command === "SET_REASON") {
+        if (
+          !board.stoppageStartedAt ||
+          board.activeStoppageId !== input.stoppageId ||
+          board.pausedAt
+        ) {
+          throw new OfficiatingError(
+            "OFFICIATING_STOPPAGE_CONFLICT",
+            "The identified stoppage is not active",
+          );
+        }
+        const stoppage = await tx.findStoppage(board.id, input.stoppageId);
+        if (!stoppage || stoppage.endedAt) {
+          throw new OfficiatingError(
+            "OFFICIATING_STOPPAGE_CONFLICT",
+            "The identified stoppage is closed or unavailable",
+          );
+        }
+        const receipt = stoppageCommandReceipt(input.commandKey, "SET_REASON", commandDigest);
+        await tx.updateStoppage(stoppage.id, {
+          reason: input.reason,
+          commandReceipts: [...stoppage.commandReceipts, receipt],
+        });
+        await tx.saveBoard(board.id, {
+          activeStoppageReason: input.reason,
+          revision: board.revision + 1,
+        });
+        return;
+      }
+
+      if (
+        !board.stoppageStartedAt ||
+        !board.activeStoppageId ||
+        (input.stoppageId && input.stoppageId !== board.activeStoppageId)
+      ) {
+        throw new OfficiatingError(
+          "OFFICIATING_STOPPAGE_CONFLICT",
+          "The identified stoppage is not active",
+        );
+      }
+      const activeStoppage = await tx.findStoppage(board.id, board.activeStoppageId);
+      if (!activeStoppage || activeStoppage.endedAt) {
+        throw new OfficiatingError(
+          "OFFICIATING_STOPPAGE_CONFLICT",
+          "The active stoppage record is unavailable",
+        );
+      }
+      const next = endStoppage(board, now);
+      const endReceipts = input.commandKey
+        ? [stoppageCommandReceipt(input.commandKey, "END", commandDigest)]
+        : [];
+      await tx.updateStoppage(activeStoppage.id, {
+        endedAt: now,
+        elapsedSeconds: activeStoppageSeconds(board, now) ?? 0,
+        commandReceipts: [...activeStoppage.commandReceipts, ...endReceipts],
+      });
+      await tx.saveBoard(board.id, {
+        ...toPatch(next),
+        activeStoppageId: null,
+        activeStoppageReason: null,
+      });
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
@@ -1988,8 +2099,10 @@ export class RefereeBoardService {
         board.rules?.extraTime?.mode === "GOLDEN_GOAL"
       ) {
         const stopped = board.stoppageStartedAt ? endStoppage(board, now) : board;
+        const closedStoppage = await this.closeStoppageRecord(tx, board, now);
         const closed = await tx.saveBoard(board.id, {
           ...toPatch(fullTime(stopped, now, true)),
+          ...closedStoppage,
           operationalDeadlineAt: null,
           goldenGoalRemainingMs: Math.max(
             0,
@@ -2004,6 +2117,46 @@ export class RefereeBoardService {
       }
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  private async findStoppageCommand(
+    tx: FixtureTx,
+    boardId: string,
+    commandKey: string,
+  ): Promise<{ stoppage: StoppageRow; receipt: StoppageCommandReceipt } | null> {
+    for (const stoppage of await tx.listStoppages(boardId)) {
+      const receipt = stoppage.commandReceipts.find((item) => item.commandKey === commandKey);
+      if (receipt) return { stoppage, receipt };
+    }
+    return null;
+  }
+
+  /** Closes the interval record when an existing authorized flow also closes its running stopwatch. */
+  private async closeStoppageRecord(
+    tx: FixtureTx,
+    board: BoardRow,
+    endedAt: Date,
+  ): Promise<Pick<BoardRow, "activeStoppageId" | "activeStoppageReason"> | Record<string, never>> {
+    if (!board.stoppageStartedAt) return {};
+    if (!board.activeStoppageId) {
+      throw new OfficiatingError(
+        "OFFICIATING_STOPPAGE_CONFLICT",
+        "The active stoppage identity is unavailable",
+      );
+    }
+    const stoppage = await tx.findStoppage(board.id, board.activeStoppageId);
+    if (!stoppage || stoppage.endedAt) {
+      throw new OfficiatingError(
+        "OFFICIATING_STOPPAGE_CONFLICT",
+        "The active stoppage record is unavailable",
+      );
+    }
+    await tx.updateStoppage(stoppage.id, {
+      reason: board.activeStoppageReason ?? stoppage.reason,
+      endedAt,
+      elapsedSeconds: activeStoppageSeconds(board, endedAt) ?? 0,
+    });
+    return { activeStoppageId: null, activeStoppageReason: null };
   }
 
   // ----- authorization helpers --------------------------------------------------------------------------------------
@@ -2201,7 +2354,8 @@ export class RefereeBoardService {
     snapshot: Awaited<ReturnType<RefereeBoardStore["readBoard"]>>,
     now: Date,
   ): Promise<OfficiatingState> {
-    const { board, open, events, lineup, report, reportActions, deviceRecording } = snapshot;
+    const { board, open, events, lineup, report, reportActions, deviceRecording, stoppageHistory } =
+      snapshot;
     const clock: ClockState = board ?? EMPTY_CLOCK;
     const ledger = board?.shootoutLedger;
     const shootout =
@@ -2353,9 +2507,24 @@ export class RefereeBoardService {
         }),
       rules: clock.rules,
       stoppage:
-        stoppageElapsed === null || !clock.stoppageStartedAt
+        stoppageElapsed === null || !clock.stoppageStartedAt || !board?.activeStoppageId
           ? null
-          : { startedAt: clock.stoppageStartedAt.toISOString(), elapsedSeconds: stoppageElapsed },
+          : {
+              id: board.activeStoppageId,
+              reason: board.activeStoppageReason ?? null,
+              periodNumber: periodNumber(clock.phase),
+              startedAt: clock.stoppageStartedAt.toISOString(),
+              elapsedSeconds: stoppageElapsed,
+            },
+      stoppageHistory: stoppageHistory.map((item) => ({
+        id: item.id,
+        reason: item.reason,
+        periodNumber: item.periodNumber,
+        startedAt: item.startedAt.toISOString(),
+        endedAt: item.endedAt?.toISOString() ?? null,
+        elapsedSeconds:
+          item.elapsedSeconds ?? (board?.activeStoppageId === item.id ? stoppageElapsed : null),
+      })),
       stoppageTotals: {
         firstHalfSeconds: clock.firstHalfStoppageSeconds,
         secondHalfSeconds: clock.secondHalfStoppageSeconds,
@@ -2558,6 +2727,14 @@ function toPatch(state: ClockState): Partial<Omit<BoardRow, "id">> {
     announcedAddedMinutes: state.announcedAddedMinutes,
     revision: state.revision,
   };
+}
+
+function stoppageCommandReceipt(
+  commandKey: string,
+  command: StoppageCommandKind,
+  payloadDigest: string,
+): StoppageCommandReceipt {
+  return { commandKey, command, payloadDigest };
 }
 
 /** Maps Tournament's lineup rows to sides by entry. A lineup row for neither side of the fixture is ignored. */

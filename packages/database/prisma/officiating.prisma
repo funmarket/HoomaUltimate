@@ -45,6 +45,14 @@ enum OfficiatingCardKind {
   RED
 }
 
+enum OfficiatingStoppageReason {
+  INJURY
+  SUBSTITUTION
+  DISCIPLINE
+  TIME_WASTING
+  OTHER
+}
+
 model OfficiatingMatch {
   id                         String                  @id @default(cuid())
   // Exactly one owning context: a Tournament fixture or a Teams TeamGame (enforced by OfficiatingMatch_context_check).
@@ -78,6 +86,8 @@ model OfficiatingMatch {
   goldenGoalRemainingMs      Int?
   // The stoppage stopwatch runs beside the match clock; it never pauses the clock. At most one is active.
   stoppageStartedAt          DateTime?
+  activeStoppageId           String?
+  activeStoppageReason       OfficiatingStoppageReason?
   // Stoppage totals kept per period, so a half's added-time record is never mixed with the other half.
   firstHalfStoppageSeconds   Int                     @default(0)
   secondHalfStoppageSeconds  Int                     @default(0)
@@ -94,9 +104,26 @@ model OfficiatingMatch {
   events                     OfficiatingEvent[]
   report                     OfficiatingReport?
   deviceRecordings           OfficiatingDeviceRecording[]
+  stoppages                  OfficiatingStoppage[]
 
   @@index([operationalDeadlineAt])
   @@index([reviewDeadlineAt])
+}
+
+// One canonical record for each stoppage interval. OfficiatingMatch remains the sole running-clock anchor;
+// this row binds optional reason metadata and replay identities to that interval and preserves its closure facts.
+model OfficiatingStoppage {
+  id                  String                     @id @default(uuid())
+  officiatingMatchId  String
+  periodNumber        Int
+  reason              OfficiatingStoppageReason?
+  startedAt           DateTime
+  endedAt             DateTime?
+  elapsedSeconds      Int?
+  commandReceipts     Json                       @default("[]")
+  officiatingMatch    OfficiatingMatch           @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+
+  @@index([officiatingMatchId, startedAt])
 }
 
 // One row per original-device recording epoch. Credentials are stored only as a digest; command receipts are

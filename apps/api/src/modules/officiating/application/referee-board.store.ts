@@ -1,4 +1,4 @@
-import type { ShootoutLedger } from "@hooma/contracts/officiating";
+import type { OfficiatingStoppageReason, ShootoutLedger } from "@hooma/contracts/officiating";
 import type { OfficialResultWriter } from "./official-result-writer.js";
 import type { ClockState } from "../domain/match-clock.js";
 
@@ -8,6 +8,8 @@ import type { ClockState } from "../domain/match-clock.js";
 export type AssignmentStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
 
 export interface BoardRow extends ClockState {
+  readonly activeStoppageId?: string | null;
+  readonly activeStoppageReason?: OfficiatingStoppageReason | null;
   readonly extraTimePeriodStartSeconds: number | null;
   readonly shootoutLedger?: ShootoutLedger | null;
   readonly lastShootoutActivityAt: Date | null;
@@ -24,6 +26,22 @@ export interface BoardRow extends ClockState {
   readonly knockoutDecisionDeadlineAt: Date | null;
   readonly id: string;
   readonly enabled: boolean;
+}
+
+export type StoppageCommandKind = "START" | "SET_REASON" | "END";
+export interface StoppageCommandReceipt {
+  readonly commandKey: string;
+  readonly command: StoppageCommandKind;
+  readonly payloadDigest: string;
+}
+export interface StoppageRow {
+  readonly id: string;
+  readonly periodNumber: number;
+  readonly reason: OfficiatingStoppageReason | null;
+  readonly startedAt: Date;
+  readonly endedAt: Date | null;
+  readonly elapsedSeconds: number | null;
+  readonly commandReceipts: readonly StoppageCommandReceipt[];
 }
 
 export interface AssignmentRow {
@@ -183,6 +201,10 @@ export interface FixtureTx {
   assertReviewer?(matchId: string, userId: string): Promise<void>;
   releaseDeclinedAppointment?(matchId: string): Promise<void>;
   saveBoard(boardId: string, patch: Partial<Omit<BoardRow, "id">>): Promise<BoardRow>;
+  createStoppage(boardId: string, stoppage: StoppageRow): Promise<StoppageRow>;
+  findStoppage(boardId: string, stoppageId: string): Promise<StoppageRow | null>;
+  listStoppages(boardId: string): Promise<StoppageRow[]>;
+  updateStoppage(stoppageId: string, patch: Partial<Omit<StoppageRow, "id">>): Promise<StoppageRow>;
   openAssignment(boardId: string): Promise<AssignmentRow | null>;
   createAssignment(
     boardId: string,
@@ -252,6 +274,7 @@ export interface RefereeBoardStore {
     lineup: LineupRow[];
     report: ReportRow | null;
     reportActions: ReportActionRow[];
+    stoppageHistory: StoppageRow[];
     deviceRecording: Pick<
       DeviceRecordingRow,
       "state" | "lastAcceptedSequence" | "lastAcknowledgedSequence" | "closedAt"

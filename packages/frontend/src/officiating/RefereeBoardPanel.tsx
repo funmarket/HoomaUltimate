@@ -5,6 +5,7 @@ import type {
   OfficiatingEvent,
   OfficiatingPhase,
   OfficiatingState,
+  OfficiatingStoppageReason,
   OfficiatingSideLineup,
 } from "@hooma/contracts/officiating";
 import { PenaltyShootoutControls } from "./PenaltyShootoutControls";
@@ -41,6 +42,14 @@ const WINNER_REASONS: Record<RefereeWinnerReason, string> = {
   OFFICIAL_COIN_TOSS: "Referee coin toss",
 };
 
+const STOPPAGE_REASONS: Record<OfficiatingStoppageReason, string> = {
+  INJURY: "Injury",
+  SUBSTITUTION: "Substitution",
+  DISCIPLINE: "Discipline",
+  TIME_WASTING: "Time wasting",
+  OTHER: "Other",
+};
+
 type CardKind = "WARNING" | "YELLOW" | "RED";
 
 /** The Board for one Tournament fixture. Every control sends a real command; a control shows only when it is allowed. */
@@ -67,6 +76,7 @@ export function RefereeBoardPanel({
   const [cardKind, setCardKind] = useState<CardKind>("YELLOW");
   const [addedOpen, setAddedOpen] = useState(false);
   const [addedMinutes, setAddedMinutes] = useState("1");
+  const [stoppageReason, setStoppageReason] = useState<OfficiatingStoppageReason | "">("");
   const [homePenalties, setHomePenalties] = useState("");
   const [awayPenalties, setAwayPenalties] = useState("");
   const [winnerSide, setWinnerSide] = useState<"HOME" | "AWAY" | "">("");
@@ -99,6 +109,7 @@ export function RefereeBoardPanel({
     setOutgoing(null);
     setCardKind("YELLOW");
     setAddedOpen(false);
+    setStoppageReason("");
     setPeriodOpen(false);
     setWinnerOpen(false);
     setWinnerSide("");
@@ -414,6 +425,73 @@ export function RefereeBoardPanel({
         paused={paused && !timedOut}
         clockLabel={model.clockLabel}
         stoppage={model.stoppage ? { label: model.stoppage.elapsedLabel, running: true } : null}
+        stoppageReasonControl={
+          canRecord && live ? (
+            <>
+              {state.stoppageHistory?.length ? (
+                <span className="referee-board-card__stoppage-history" aria-live="polite">
+                  {state.stoppage
+                    ? state.stoppage.reason
+                      ? `Reason: ${STOPPAGE_REASONS[state.stoppage.reason]}`
+                      : "Reason is optional. The stoppage is already running."
+                    : (() => {
+                        const last = state.stoppageHistory?.at(-1);
+                        return last?.reason
+                          ? `Last stoppage: ${STOPPAGE_REASONS[last.reason]} · ${last.elapsedSeconds ?? 0}s`
+                          : "";
+                      })()}
+                </span>
+              ) : state.stoppage ? (
+                <span className="referee-board-card__stoppage-history" aria-live="polite">
+                  {state.stoppage.reason
+                    ? `Reason: ${STOPPAGE_REASONS[state.stoppage.reason]}`
+                    : "Reason is optional. The stoppage is already running."}
+                </span>
+              ) : null}
+              <label>
+                <span>{state.stoppage ? "Stoppage reason" : "Optional stoppage reason"}</span>
+                <select
+                  value={stoppageReason || state.stoppage?.reason || ""}
+                  onChange={(event) =>
+                    setStoppageReason(event.target.value as OfficiatingStoppageReason | "")
+                  }
+                  aria-label={state.stoppage ? "Stoppage reason" : "Optional stoppage reason"}
+                >
+                  <option value="">No reason</option>
+                  {Object.entries(STOPPAGE_REASONS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {state.stoppage && (stoppageReason || state.stoppage.reason) ? (
+                <button
+                  type="button"
+                  className="referee-board-card__pill"
+                  disabled={
+                    busy || (stoppageReason || state.stoppage.reason) === state.stoppage.reason
+                  }
+                  onClick={() =>
+                    run(
+                      (revision) =>
+                        api.stoppage(tournamentId, matchId, {
+                          command: "SET_REASON",
+                          stoppageId: state.stoppage!.id,
+                          reason: (stoppageReason || state.stoppage!.reason)!,
+                          commandKey: crypto.randomUUID(),
+                          expectedRevision: revision,
+                        }),
+                      () => setStoppageReason(""),
+                    )
+                  }
+                >
+                  {state.stoppage.reason ? "Update reason" : "Attach reason"}
+                </button>
+              ) : null}
+            </>
+          ) : null
+        }
         events={model.timeline.map((item): RefereeBoardCardEvent => ({
           id: item.id,
           minute: item.minute,
@@ -731,22 +809,30 @@ export function RefereeBoardPanel({
         onStartStoppage={
           canRecord && !stoppageRunning
             ? () =>
-                run((revision) =>
-                  api.stoppage(tournamentId, matchId, {
-                    command: "START",
-                    expectedRevision: revision,
-                  }),
+                run(
+                  (revision) =>
+                    api.stoppage(tournamentId, matchId, {
+                      command: "START",
+                      ...(stoppageReason && { reason: stoppageReason }),
+                      commandKey: crypto.randomUUID(),
+                      expectedRevision: revision,
+                    }),
+                  () => setStoppageReason(""),
                 )
             : undefined
         }
         onEndStoppage={
           canControl && stoppageRunning
             ? () =>
-                run((revision) =>
-                  api.stoppage(tournamentId, matchId, {
-                    command: "END",
-                    expectedRevision: revision,
-                  }),
+                run(
+                  (revision) =>
+                    api.stoppage(tournamentId, matchId, {
+                      command: "END",
+                      stoppageId: state.stoppage!.id,
+                      commandKey: crypto.randomUUID(),
+                      expectedRevision: revision,
+                    }),
+                  () => setStoppageReason(""),
                 )
             : undefined
         }
