@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
+import { constants, generateKeyPairSync, privateDecrypt } from "node:crypto";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
+import {
+  officiatingPeriodSchema,
+  officiatingStoppageSchema,
+  type OfficiatingStoppage,
+} from "@hooma/contracts/officiating";
+import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
+import { createTournamentBoardStore } from "../apps/api/src/bootstrap/tournament-board-store.js";
+import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiration.js";
 import { RefereeBoardService } from "../apps/api/src/modules/officiating/application/referee-board.service.js";
 import { PrismaRefereeBoardStore } from "../apps/api/src/modules/officiating/infrastructure/prisma-referee-board.store.js";
 import {
@@ -16,6 +25,46 @@ if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for Ref
 
 const db = getDatabaseClient();
 
+function deviceRecoveryIdentity() {
+  const pair = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: "spki", format: "der" },
+    privateKeyEncoding: { type: "pkcs8", format: "der" },
+  });
+  return {
+    recoveryPublicKey: pair.publicKey.toString("base64url"),
+    recover(credentialCiphertext: string) {
+      return privateDecrypt(
+        {
+          key: pair.privateKey,
+          format: "der",
+          type: "pkcs8",
+          padding: constants.RSA_PKCS1_OAEP_PADDING,
+          oaepHash: "sha256",
+        },
+        Buffer.from(credentialCiphertext, "base64url"),
+      ).toString("hex");
+    },
+  };
+}
+
+async function prepareTestDeviceRecording(
+  service: RefereeBoardService,
+  actorUserId: string,
+  tournamentId: string,
+  matchId: string,
+  deviceId: string,
+  clientClockAnchor: string,
+) {
+  const identity = deviceRecoveryIdentity();
+  const prepared = await service.prepareDeviceRecording(actorUserId, tournamentId, matchId, {
+    deviceId,
+    clientClockAnchor,
+    recoveryPublicKey: identity.recoveryPublicKey,
+  });
+  return { ...prepared, token: identity.recover(prepared.credentialCiphertext) };
+}
+
 /** A test clock the service reads, so elapsed match time is exact and reproducible. */
 function clockAt(start: Date) {
   let current = start.getTime();
@@ -27,7 +76,15 @@ function clockAt(start: Date) {
   };
 }
 
-async function setup() {
+async function setup(
+  competition: "KNOCKOUT" | "LEAGUE" = "KNOCKOUT",
+  extraTime?: {
+    halfDurationMinutes?: number;
+    mode?: "STANDARD" | "GOLDEN_GOAL";
+    shootoutInitialKicks?: 3 | 5;
+    substitutionLimit?: number;
+  },
+) {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const organizer = await db.user.create({ data: {} });
   const official = await db.user.create({ data: {} });
@@ -81,6 +138,8 @@ async function setup() {
   );
   const tournament = await tournaments.create(organizer.id, {
     name: `Referee cup ${suffix}`,
+    competition,
+    extraTime,
     format: "FIVE_V_FIVE",
     maxTeams: 2,
     timezone: "Africa/Tunis",
@@ -905,7 +964,13 @@ test("Flag off after tracked activation: kickoff is refused, the Board stays REA
 
 async function reachFullTime(
   f: Awaited<ReturnType<typeof setup>>,
-  options: { level?: boolean; foul?: boolean } = {},
+  options: {
+    level?: boolean;
+    foul?: boolean;
+    keepRunning?: boolean;
+    namedBench?: boolean;
+    useSubstitution?: boolean;
+  } = {},
 ) {
   const t = f.tournament.id;
   const m = f.match.id;
@@ -925,7 +990,7 @@ async function reachFullTime(
   });
   await f.tournaments.freezeLineup(f.homeManager.id, t, m, f.match.homeEntryId!, {
     starterUserIds: [f.players.home1.id],
-    benchUserIds: [],
+    benchUserIds: options.namedBench ? [f.players.home2.id] : [],
   });
   await f.tournaments.freezeLineup(f.awayManager.id, t, m, f.match.awayEntryId!, {
     starterUserIds: [f.players.away1.id],
@@ -960,6 +1025,16 @@ async function reachFullTime(
       expectedRevision: state.revision,
     });
   }
+  if (options.useSubstitution) {
+    state = await service.recordEvent(f.official.id, t, m, {
+      kind: "SUB",
+      commandKey: "use-frozen-sub-entitlement",
+      side: "HOME",
+      playerUserId: f.players.home1.id,
+      incomingUserId: f.players.home2.id,
+      expectedRevision: state.revision,
+    });
+  }
   state = await service.period(f.official.id, t, m, {
     command: "END_FIRST_PERIOD",
     expectedRevision: state.revision,
@@ -968,6 +1043,7 @@ async function reachFullTime(
     command: "START_SECOND_HALF",
     expectedRevision: state.revision,
   });
+  if (options.keepRunning) return state;
   state = await service.period(f.official.id, t, m, {
     command: "FULL_TIME",
     expectedRevision: state.revision,
@@ -975,6 +1051,329 @@ async function reachFullTime(
   assert.equal(state.phase, "FULL_TIME");
   return state;
 }
+
+test("stoppage reasons stay bound to one interval through revision and ordered device replay", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const service = f.board();
+    let state = await reachFullTime(f, { keepRunning: true });
+    const session = await prepareTestDeviceRecording(
+      service,
+      f.official.id,
+      t,
+      m,
+      "0d441fb9-8aed-4e41-b878-ddeedbb68771",
+      f.clock.now().toISOString(),
+    );
+    let acceptedSequence = 0;
+
+    const buildReplay = (
+      sequence: number,
+      idempotencyKey: string,
+      payload: OfficiatingStoppage,
+    ) => {
+      const command = { kind: "STOPPAGE" as const, payload };
+      return {
+        epoch: session.epoch,
+        token: session.token,
+        sequence,
+        idempotencyKey,
+        payloadDigest: devicePayloadDigest(command),
+        recordedAt: f.clock.now().toISOString(),
+        command,
+      };
+    };
+    const replay = async (payload: OfficiatingStoppage, key: string) => {
+      const sequence = acceptedSequence + 1;
+      const request = buildReplay(sequence, key, {
+        ...payload,
+        expectedRevision: state.revision,
+      } as OfficiatingStoppage);
+      state = await service.replayDeviceCommand(f.official.id, t, m, request);
+      acceptedSequence = sequence;
+      return request;
+    };
+
+    const beforeInvalid = await service.state(f.official.id, t, m);
+    assert.equal(
+      officiatingStoppageSchema.safeParse({
+        command: "SET_REASON",
+        expectedRevision: state.revision,
+        stoppageId: "0d441fb9-8aed-4e41-b878-ddeedbb68772",
+        reason: "FIGHTING",
+        commandKey: "invalid-stoppage-reason-key",
+      }).success,
+      false,
+    );
+
+    const started = await replay(
+      { command: "START", commandKey: "stoppage-start-0001", expectedRevision: state.revision },
+      "stoppage-device-start-0001",
+    );
+    assert.ok(state.stoppage, "reasonless START immediately starts the canonical stopwatch");
+    const firstId = state.stoppage!.id;
+    assert.match(firstId, /^[0-9a-f-]{36}$/i, "the server returns the stoppage identity");
+    assert.equal(state.stoppage!.reason, null);
+    assert.equal(state.stoppage!.periodNumber, 2);
+
+    const afterStart = await service.state(f.official.id, t, m);
+    const boardId = (
+      await db.officiatingMatch.findUniqueOrThrow({
+        where: { tournamentMatchId: m },
+        select: { id: true },
+      })
+    ).id;
+    const refusalRevision = (
+      await db.officiatingMatch.findUniqueOrThrow({ where: { id: boardId } })
+    ).revision;
+    await assert.rejects(
+      service.stoppage(f.outsider.id, t, m, {
+        command: "SET_REASON",
+        stoppageId: firstId,
+        reason: "INJURY",
+        commandKey: "unauthorized-reason-0001",
+        expectedRevision: afterStart.revision,
+      }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    await assert.rejects(
+      service.stoppage(f.official.id, t, m, {
+        command: "SET_REASON",
+        stoppageId: firstId,
+        reason: "INJURY",
+        commandKey: "stale-reason-command-0001",
+        expectedRevision: afterStart.revision - 1,
+      }),
+      { code: "OFFICIATING_REVISION_CONFLICT" },
+    );
+
+    const wrongIdentity = buildReplay(acceptedSequence + 1, "stoppage-device-wrong-id-01", {
+      command: "SET_REASON",
+      stoppageId: "0d441fb9-8aed-4e41-b878-ddeedbb68772",
+      reason: "INJURY",
+      commandKey: "wrong-stoppage-reason-01",
+      expectedRevision: state.revision,
+    });
+    await assert.rejects(service.replayDeviceCommand(f.official.id, t, m, wrongIdentity), {
+      code: "OFFICIATING_STOPPAGE_CONFLICT",
+    });
+    assert.equal(
+      (await db.officiatingMatch.findUniqueOrThrow({ where: { id: boardId } })).revision,
+      refusalRevision,
+      "unauthorized, stale and wrong-identity requests make no board writes",
+    );
+    assert.equal(
+      (await db.officiatingDeviceRecording.findUniqueOrThrow({ where: { id: session.epoch } }))
+        .lastAcceptedSequence,
+      acceptedSequence,
+      "refused replay is not acknowledged as accepted",
+    );
+
+    const attachPayload: OfficiatingStoppage = {
+      command: "SET_REASON",
+      stoppageId: firstId,
+      reason: "INJURY",
+      commandKey: "stoppage-reason-command-01",
+      expectedRevision: state.revision,
+    };
+    const attachedRequest = await replay(attachPayload, "stoppage-device-reason-0001");
+    assert.equal(state.stoppage?.id, firstId);
+    assert.equal(state.stoppage?.reason, "INJURY");
+
+    const activeRow = await db.officiatingStoppage.findUniqueOrThrow({ where: { id: firstId } });
+    assert.equal(activeRow.reason, "INJURY");
+    assert.equal(activeRow.endedAt, null);
+    assert.equal(await db.officiatingStoppage.count({ where: { officiatingMatchId: boardId } }), 1);
+
+    const sameRetry = await service.replayDeviceCommand(f.official.id, t, m, attachedRequest);
+    assert.equal(sameRetry.stoppage?.reason, "INJURY");
+    assert.equal(await db.officiatingStoppage.count({ where: { officiatingMatchId: boardId } }), 1);
+    await assert.rejects(
+      service.replayDeviceCommand(f.official.id, t, m, {
+        ...attachedRequest,
+        payloadDigest: devicePayloadDigest({
+          ...attachedRequest.command,
+          payload: { ...attachedRequest.command.payload, reason: "OTHER" },
+        }),
+      }),
+      { code: "OFFICIATING_DEVICE_CONFLICT" },
+    );
+
+    const clockBeforeReasonChange = await db.officiatingMatch.findUniqueOrThrow({
+      where: { id: boardId },
+    });
+    const stateBeforeReasonChange = await service.state(f.official.id, t, m);
+    const changedReason = await replay(
+      {
+        command: "SET_REASON",
+        stoppageId: firstId,
+        reason: "TIME_WASTING",
+        commandKey: "stoppage-reason-command-02",
+        expectedRevision: state.revision,
+      },
+      "stoppage-device-reason-0002",
+    );
+    assert.equal(state.stoppage?.reason, "TIME_WASTING");
+    assert.equal(state.clockSeconds, stateBeforeReasonChange.clockSeconds);
+    assert.equal(state.stoppage?.elapsedSeconds, stateBeforeReasonChange.stoppage?.elapsedSeconds);
+    assert.deepEqual(state.stoppageTotals, stateBeforeReasonChange.stoppageTotals);
+    const clockAfterReasonChange = await db.officiatingMatch.findUniqueOrThrow({
+      where: { id: boardId },
+    });
+    assert.equal(
+      clockAfterReasonChange.stoppageStartedAt?.getTime(),
+      clockBeforeReasonChange.stoppageStartedAt?.getTime(),
+    );
+    assert.equal(
+      clockAfterReasonChange.periodStartedAt?.getTime(),
+      clockBeforeReasonChange.periodStartedAt?.getTime(),
+    );
+    assert.equal(
+      clockAfterReasonChange.elapsedBeforePeriodSeconds,
+      clockBeforeReasonChange.elapsedBeforePeriodSeconds,
+    );
+    assert.equal(
+      clockAfterReasonChange.firstHalfStoppageSeconds,
+      clockBeforeReasonChange.firstHalfStoppageSeconds,
+    );
+    assert.equal(
+      clockAfterReasonChange.secondHalfStoppageSeconds,
+      clockBeforeReasonChange.secondHalfStoppageSeconds,
+    );
+    await assert.rejects(
+      service.stoppage(f.official.id, t, m, {
+        command: "SET_REASON",
+        stoppageId: firstId,
+        reason: "OTHER",
+        commandKey: "stoppage-reason-command-01",
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_INVALID_TRANSITION" },
+      "a reused command key cannot carry changed reason content",
+    );
+    assert.equal(
+      (await db.officiatingMatch.findUniqueOrThrow({ where: { id: boardId } })).revision,
+      state.revision,
+      "a changed retry payload is refused without a board write",
+    );
+
+    f.clock.advance(12);
+    state = await service.state(f.official.id, t, m);
+    await replay(
+      {
+        command: "END",
+        stoppageId: firstId,
+        commandKey: "stoppage-end-command-001",
+        expectedRevision: state.revision,
+      },
+      "stoppage-device-end-0001",
+    );
+    assert.equal(state.stoppage, null);
+    const closed = await db.officiatingStoppage.findUniqueOrThrow({ where: { id: firstId } });
+    assert.equal(closed.reason, "TIME_WASTING");
+    assert.equal(closed.elapsedSeconds, 12);
+    assert.equal(closed.endedAt?.getTime(), f.clock.now().getTime());
+    assert.equal(
+      state.stoppageHistory?.find((item) => item.id === firstId)?.reason,
+      "TIME_WASTING",
+    );
+
+    const closedLateReason = buildReplay(acceptedSequence + 1, "stoppage-device-late-closed-01", {
+      command: "SET_REASON",
+      stoppageId: firstId,
+      reason: "DISCIPLINE",
+      commandKey: "late-closed-stoppage-reason",
+      expectedRevision: state.revision,
+    });
+    await assert.rejects(service.replayDeviceCommand(f.official.id, t, m, closedLateReason), {
+      code: "OFFICIATING_STOPPAGE_CONFLICT",
+    });
+
+    await replay(
+      {
+        command: "START",
+        reason: "SUBSTITUTION",
+        commandKey: "stoppage-start-0002",
+        expectedRevision: state.revision,
+      },
+      "stoppage-device-start-0002",
+    );
+    const secondId = state.stoppage!.id;
+    assert.notEqual(secondId, firstId);
+    const detachedReason = buildReplay(acceptedSequence + 1, "stoppage-device-detached-01", {
+      command: "SET_REASON",
+      stoppageId: firstId,
+      reason: "DISCIPLINE",
+      commandKey: "detached-stoppage-reason-01",
+      expectedRevision: state.revision,
+    });
+    await assert.rejects(service.replayDeviceCommand(f.official.id, t, m, detachedReason), {
+      code: "OFFICIATING_STOPPAGE_CONFLICT",
+    });
+    assert.equal(state.stoppage?.id, secondId);
+    assert.equal(state.stoppage?.reason, "SUBSTITUTION");
+    assert.equal(
+      (await db.officiatingStoppage.findUniqueOrThrow({ where: { id: firstId } })).reason,
+      "TIME_WASTING",
+    );
+
+    // The other allowed values also persist at START and survive END on their own server-issued interval IDs.
+    await replay(
+      {
+        command: "END",
+        stoppageId: state.stoppage!.id,
+        commandKey: "stoppage-end-second-0001",
+        expectedRevision: state.revision,
+      },
+      "stoppage-device-end-second-0001",
+    );
+    for (const [index, reason] of (["INJURY", "DISCIPLINE", "OTHER"] as const).entries()) {
+      const opened = await replay(
+        {
+          command: "START",
+          reason,
+          commandKey: `stoppage-start-reason-${index}`,
+          expectedRevision: state.revision,
+        },
+        `stoppage-device-start-reason-${index}`,
+      );
+      void opened;
+      const id = state.stoppage!.id;
+      assert.equal(state.stoppage?.reason, reason);
+      const end = await replay(
+        {
+          command: "END",
+          stoppageId: id,
+          commandKey: `stoppage-end-reason-${index}`,
+          expectedRevision: state.revision,
+        },
+        `stoppage-device-end-reason-${index}`,
+      );
+      void end;
+      assert.equal(state.stoppageHistory?.find((item) => item.id === id)?.reason, reason);
+    }
+
+    const reloaded = await service.state(f.official.id, t, m);
+    assert.equal(reloaded.stoppageHistory?.length, 5);
+    assert.deepEqual(
+      new Set(reloaded.stoppageHistory?.map((item) => item.reason).filter(Boolean)),
+      new Set(["INJURY", "TIME_WASTING", "SUBSTITUTION", "DISCIPLINE", "OTHER"]),
+    );
+    assert.equal((await service.state(f.official.id, t, m)).stoppageHistory?.length, 5);
+    assert.equal(
+      (await db.officiatingDeviceRecording.findUniqueOrThrow({ where: { id: session.epoch } }))
+        .lastAcceptedSequence,
+      acceptedSequence,
+    );
+    assert.equal(started.sequence, 1);
+    assert.equal(changedReason.sequence, 3);
+    assert.equal(beforeInvalid.stoppageHistory?.length, 0);
+  } finally {
+    await f.cleanup();
+  }
+});
 
 /** The board with report confirmation switched on, writing into the real Tournament service. */
 function confirmingBoard(f: Awaited<ReturnType<typeof setup>>, enabled = true) {
@@ -1004,7 +1403,7 @@ test("Disabling new tracked matches keeps a started fixture's report review open
     });
     const digest = submitted.report!.factsDigest;
     const organizerView = await off.state(f.organizer.id, t, m);
-    assert.equal(organizerView.viewer.canReviewReport, true);
+    assert.equal(organizerView.viewer.canReviewReport, false);
     assert.equal(
       organizerView.viewer.canActivate,
       false,
@@ -1059,7 +1458,7 @@ test("Return, resubmit and confirm: the organizer applies the official result on
     });
     assert.equal(returned.report?.status, "RETURNED");
     assert.equal(returned.report?.returnReason, "Recheck the first goal");
-    assert.equal(returned.viewer.canReviewReport, true);
+    assert.equal(returned.viewer.canReviewReport, false);
     await assert.rejects(board.confirmReport(f.organizer.id, t, m, { factsDigest: firstDigest }), {
       code: "OFFICIATING_INVALID_TRANSITION",
     });
@@ -1133,7 +1532,7 @@ test("Return, resubmit and confirm: the organizer applies the official result on
   }
 });
 
-test("A replayed official apply adds no second result or fact set", async () => {
+test("A lost result acknowledgement leaves the report retryable and replay adds no result or facts", async () => {
   const f = await setup();
   try {
     const t = f.tournament.id;
@@ -1142,9 +1541,36 @@ test("A replayed official apply adds no second result or fact set", async () => 
     const submitted = await f
       .board()
       .submitReport(f.official.id, t, m, { expectedRevision: full.revision });
-    await confirmingBoard(f).confirmReport(f.organizer.id, t, m, {
-      factsDigest: submitted.report!.factsDigest,
+    const results = tournamentOfficialResultWriter(f.tournaments);
+    const acknowledgementLost = Object.assign(new Error("Result acknowledgement lost"), {
+      code: "TOURNAMENT_CONNECTION_LOST",
     });
+    const board = new RefereeBoardService(
+      new PrismaRefereeBoardStore(db),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+      {
+        enabled: true,
+        results: {
+          ...results,
+          async apply(input) {
+            await results.apply(input);
+            throw acknowledgementLost;
+          },
+        },
+      },
+    );
+    const confirmation = { factsDigest: submitted.report!.factsDigest };
+    await assert.rejects(board.confirmReport(f.organizer.id, t, m, confirmation), {
+      code: acknowledgementLost.code,
+    });
+    assert.equal((await board.state(f.organizer.id, t, m)).report?.status, "CONFIRMING");
+    const confirmed = await confirmingBoard(f).confirmReport(f.organizer.id, t, m, confirmation);
+    assert.equal(confirmed.report?.status, "CONFIRMED");
+    assert.equal(
+      await db.tournamentMatchResultRevision.count({ where: { matchId: m, source: "OFFICIAL" } }),
+      1,
+    );
     const reportRef = (await db.officiatingReport.findFirst({
       where: { officiatingMatch: { tournamentMatchId: m } },
       select: { id: true },
@@ -1179,6 +1605,11 @@ test("A level knockout result is refused at confirmation, returns the report to 
     const m = f.match.id;
     const full = await reachFullTime(f, { level: true });
     const board = confirmingBoard(f);
+    // Exercise a legacy full-time board that predates the persisted decision stage.
+    await db.officiatingMatch.update({
+      where: { tournamentMatchId: m },
+      data: { knockoutDecisionDeadlineAt: null },
+    });
     const submitted = await board.submitReport(f.official.id, t, m, {
       expectedRevision: full.revision,
     });
@@ -1312,4 +1743,759 @@ test("A Referee Board belongs to exactly one context, enforced by the database",
       }),
     /OfficiatingMatch_context_check|OfficiatingMatch_tournamentMatchId_fkey|OfficiatingMatch_teamGameId_fkey/,
   );
+});
+
+test("automatic Tournament final whistle resolves knockout ties with current match stats before sealing", async () => {
+  for (const [competition, level] of [
+    ["LEAGUE", true],
+    ["KNOCKOUT", false],
+    ["KNOCKOUT", true],
+  ] as const) {
+    const f = await setup(competition);
+    try {
+      await reachFullTime(f, { level, foul: true, keepRunning: true });
+      const board = await db.officiatingMatch.findUniqueOrThrow({
+        where: { tournamentMatchId: f.match.id },
+      });
+      const deadline = board.operationalDeadlineAt!;
+      assert.equal(await expireRefereeBoards(db, deadline), 1);
+      let closed = await f.board().state(f.official.id, f.tournament.id, f.match.id);
+      assert.equal(closed.phase, "FULL_TIME");
+      assert.equal(closed.clockRunning, false);
+      assert.equal(closed.timedOutAt, deadline.toISOString());
+      assert.equal(closed.score.home, 1);
+      assert.equal(closed.score.away, level ? 1 : 0);
+      if (competition === "KNOCKOUT" && level) {
+        const service = new RefereeBoardService(
+          createTournamentBoardStore(
+            db,
+            new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+          ),
+          tournamentRefereeFixturePort(f.tournaments),
+          f.clock.now,
+        );
+        await assert.rejects(
+          service.period(f.official.id, f.tournament.id, f.match.id, {
+            command: "START_EXTRA_TIME",
+            expectedRevision: closed.revision,
+          }),
+          { code: "OFFICIATING_INVALID_TRANSITION" },
+          "the automatic 180-minute whistle cannot be used to reopen live play",
+        );
+        assert.equal(closed.report, null);
+        assert.equal(closed.reviewDeadlineAt, null);
+        const decisionEnd = new Date(closed.knockoutDecisionDeadlineAt!);
+        assert.equal(decisionEnd.getTime(), deadline.getTime() + 15 * 60_000);
+        await assert.rejects(
+          f.board().submitReport(f.official.id, f.tournament.id, f.match.id, {
+            expectedRevision: closed.revision,
+          }),
+          { code: "OFFICIATING_INVALID_TRANSITION" },
+        );
+        assert.equal(await expireRefereeBoards(db, new Date(decisionEnd.getTime() - 1)), 0);
+        assert.equal(await expireRefereeBoards(db, decisionEnd), 1);
+        closed = await f.board().state(f.official.id, f.tournament.id, f.match.id);
+      }
+      assert.equal(closed.report?.status, "SUBMITTED");
+      const reviewEnd = new Date(closed.reviewDeadlineAt!);
+      const read = () => db.tournamentMatch.findUniqueOrThrow({ where: { id: f.match.id } });
+      assert.equal((await read()).completedAt, null);
+      await assert.rejects(
+        f.tournaments.recordResult(f.organizer.id, f.tournament.id, f.match.id, {
+          homeScore: 3,
+          awayScore: 0,
+        }),
+        /officiat/i,
+      );
+      assert.equal(await expireRefereeBoards(db, reviewEnd), 1);
+      const match = await read();
+      assert.ok(match.completedAt);
+      assert.equal(
+        match.winnerEntryId,
+        competition === "LEAGUE" && level ? null : f.match.homeEntryId,
+      );
+      if (competition === "KNOCKOUT" && level) {
+        assert.equal(match.advancementMethod, "ADVANCEMENT_BETTER_STATS");
+        assert.equal(closed.report?.advancement?.method, "ADVANCEMENT_BETTER_STATS");
+        const tournament = await db.tournament.findUniqueOrThrow({
+          where: { id: f.tournament.id },
+        });
+        assert.equal(tournament.championEntryId, f.match.homeEntryId);
+      }
+      assert.equal(match.homePenalties, null);
+      assert.equal(match.awayPenalties, null);
+      assert.equal(await expireRefereeBoards(db, deadline), 0);
+    } finally {
+      await f.cleanup();
+    }
+  }
+});
+
+test("manual tied knockout whistle waits for the decision deadline and coin toss seals through Tournament", async () => {
+  const f = await setup("KNOCKOUT");
+  try {
+    const state = await reachFullTime(f, { level: true });
+    assert.equal(state.report, null);
+    const decisionDeadline = new Date(state.knockoutDecisionDeadlineAt!);
+    const read = () => db.tournamentMatch.findUniqueOrThrow({ where: { id: f.match.id } });
+    const pendingBoard = await db.officiatingMatch.findUniqueOrThrow({
+      where: { tournamentMatchId: f.match.id },
+    });
+    assert.equal(pendingBoard.knockoutDecisionDeadlineAt?.getTime(), decisionDeadline.getTime());
+    assert.equal(await expireRefereeBoards(db, new Date(decisionDeadline.getTime() - 1)), 0);
+    assert.equal((await read()).completedAt, null);
+    assert.equal(await expireRefereeBoards(db, decisionDeadline), 1);
+    const decided = await f.board().state(f.official.id, f.tournament.id, f.match.id);
+    assert.equal(decided.score.home, 1);
+    assert.equal(decided.score.away, 1);
+    assert.equal(decided.report?.advancement?.method, "ADVANCEMENT_COIN_TOSS");
+    const reviewDeadline = new Date(decided.reviewDeadlineAt!);
+    assert.equal(await expireRefereeBoards(db, reviewDeadline), 1);
+    const result = await read();
+    assert.equal(result.homeScore, 1);
+    assert.equal(result.awayScore, 1);
+    assert.equal(result.homePenalties, null);
+    assert.equal(result.awayPenalties, null);
+    assert.equal(result.advancementMethod, "ADVANCEMENT_COIN_TOSS");
+    assert.ok([f.match.homeEntryId, f.match.awayEntryId].includes(result.winnerEntryId));
+    const tournament = await db.tournament.findUniqueOrThrow({ where: { id: f.tournament.id } });
+    assert.equal(tournament.championEntryId, result.winnerEntryId);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("only the assigned referee can announce a knockout winner, and sealing preserves the drawn score", async () => {
+  const f = await setup("KNOCKOUT");
+  try {
+    const pending = await reachFullTime(f, { level: true });
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const service = new RefereeBoardService(
+      createTournamentBoardStore(
+        db,
+        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+      ),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
+    const request = { command: "ANNOUNCE_WINNER", expectedRevision: pending.revision };
+    assert.equal(officiatingPeriodSchema.safeParse(request).success, false);
+    const decision = officiatingPeriodSchema.parse({
+      ...request,
+      announcement: { winnerSide: "AWAY", reason: "OFFICIAL_COIN_TOSS" },
+    });
+    await assert.rejects(service.period(f.organizer.id, t, m, decision), /active official/i);
+    const result = await service.period(f.official.id, t, m, decision);
+    assert.equal(result.report?.advancement?.method, "ADVANCEMENT_REFEREE_DECISION");
+    assert.equal(result.report?.advancement?.evidence.reason, "OFFICIAL_COIN_TOSS");
+    assert.equal(result.report?.advancement?.winnerSide, "AWAY");
+    const historyCount = result.report!.history.length;
+    const replayed = await service.period(f.official.id, t, m, decision);
+    assert.equal(replayed.revision, result.revision);
+    assert.equal(replayed.report?.history.length, historyCount);
+    const changedDecision = officiatingPeriodSchema.parse({
+      ...request,
+      announcement: { winnerSide: "HOME", reason: "FORFEIT_WALKOVER" },
+    });
+    await assert.rejects(service.period(f.official.id, t, m, changedDecision), {
+      code: "OFFICIATING_INVALID_TRANSITION",
+    });
+    assert.equal(await expireRefereeBoards(db, new Date(pending.knockoutDecisionDeadlineAt!)), 0);
+    const read = () => db.tournamentMatch.findUniqueOrThrow({ where: { id: m } });
+    assert.equal((await read()).completedAt, null);
+    await service.period(f.official.id, t, m, {
+      command: "SEAL_REPORT",
+      expectedRevision: result.revision,
+    });
+    const official = await read();
+    assert.equal(official.homeScore, 1);
+    assert.equal(official.awayScore, 1);
+    assert.equal(official.winnerEntryId, f.match.awayEntryId);
+    assert.equal(official.advancementMethod, "ADVANCEMENT_REFEREE_DECISION");
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("knockout rules are frozen at kickoff and existing knockout decisions remain available", async () => {
+  const f = await setup("KNOCKOUT", { halfDurationMinutes: 7, mode: "GOLDEN_GOAL" });
+  try {
+    const original = {
+      halfDurationMinutes: 7,
+      halfTimeMinutes: 5,
+      mode: "GOLDEN_GOAL",
+      additionalSubstitution: false,
+      shootoutInitialKicks: 5,
+    };
+    assert.deepEqual(f.tournament.extraTime, original);
+    const live = await reachFullTime(f, { level: true, keepRunning: true });
+    assert.deepEqual(live.rules?.extraTime, original);
+    await db.tournament.update({
+      where: { id: f.tournament.id },
+      data: { extraTimeRules: { ...original, halfDurationMinutes: 12 } },
+    });
+    const full = await f.board().period(f.official.id, f.tournament.id, f.match.id, {
+      command: "FULL_TIME",
+      expectedRevision: live.revision,
+    });
+    assert.deepEqual(full.rules?.extraTime, original);
+    assert.deepEqual(full.score, { home: 1, away: 1 });
+    assert.ok(full.knockoutDecisionDeadlineAt);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("standard extra time extends the deadline once and preserves the match score and period history", async () => {
+  const f = await setup("KNOCKOUT", { halfDurationMinutes: 5 });
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const service = new RefereeBoardService(
+      createTournamentBoardStore(
+        db,
+        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+      ),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
+    const pending = await reachFullTime(f, { level: true });
+    const read = () => db.officiatingMatch.findUniqueOrThrow({ where: { tournamentMatchId: m } });
+    const before = await read();
+    assert.equal(pending.viewer.canStartExtraTime, true);
+    const start = { command: "START_EXTRA_TIME", expectedRevision: pending.revision } as const;
+    await assert.rejects(service.period(f.organizer.id, t, m, start), /active official/i);
+    const live = await service.period(f.official.id, t, m, start);
+    assert.equal(live.phase, "ET_FIRST_HALF");
+    assert.equal(live.periodNumber, 3);
+    const deadline = (await read()).operationalDeadlineAt!;
+    assert.equal(deadline.getTime() - before.operationalDeadlineAt!.getTime(), 40 * 60_000);
+    await assert.rejects(service.period(f.official.id, t, m, start));
+    assert.deepEqual((await read()).operationalDeadlineAt, deadline);
+    const afterGoal = await service.recordEvent(f.official.id, t, m, {
+      kind: "GOAL",
+      commandKey: "extra-time-standard-goal",
+      side: "HOME",
+      playerUserId: f.players.home1.id,
+      expectedRevision: live.revision,
+    });
+    assert.equal(afterGoal.phase, "ET_FIRST_HALF");
+    assert.deepEqual(afterGoal.score, { home: 2, away: 1 });
+    const endFirst = { command: "END_FIRST_PERIOD", expectedRevision: afterGoal.revision } as const;
+    await assert.rejects(service.period(f.official.id, t, m, endFirst), /has not finished/i);
+    f.clock.advance(300);
+    const half = await service.period(f.official.id, t, m, endFirst);
+    assert.equal(half.phase, "ET_HALF_TIME");
+    assert.equal(half.clockRunning, false);
+    f.clock.advance(300);
+    assert.equal(await expireRefereeBoards(db, f.clock.now()), 1);
+    const intervalEnded = await service.state(f.official.id, t, m);
+    assert.equal(intervalEnded.phase, "ET_HALF_TIME", "interval expiry does not restart live play");
+    assert.equal(intervalEnded.clockRunning, false);
+    const second = await service.period(f.official.id, t, m, {
+      command: "START_SECOND_HALF",
+      expectedRevision: intervalEnded.revision,
+    });
+    assert.equal(second.phase, "ET_SECOND_HALF");
+    assert.equal(second.periodNumber, 4);
+    const equalizer = await service.recordEvent(f.official.id, t, m, {
+      kind: "GOAL",
+      commandKey: "extra-time-away-equalizer",
+      side: "AWAY",
+      playerUserId: f.players.away1.id,
+      expectedRevision: second.revision,
+    });
+    f.clock.advance(300);
+    const full = await service.period(f.official.id, t, m, {
+      command: "FULL_TIME",
+      expectedRevision: equalizer.revision,
+    });
+    assert.equal(full.phase, "FULL_TIME");
+    assert.deepEqual(full.score, { home: 2, away: 2 });
+    assert.equal(full.viewer.canRecordExtraTimeShootout, true);
+    const windowEnd = new Date(full.knockoutDecisionDeadlineAt!);
+    assert.equal(await expireRefereeBoards(db, windowEnd), 0);
+    f.clock.advance(16 * 60);
+    const review = await service.period(f.official.id, t, m, {
+      command: "FULL_TIME",
+      expectedRevision: full.revision,
+      shootout: { home: 5, away: 4 },
+    });
+    assert.equal(review.report?.status, "SUBMITTED");
+    assert.deepEqual(review.report?.shootout, { home: 5, away: 4 });
+    assert.deepEqual(review.score, { home: 2, away: 2 });
+    assert.equal(
+      full.timeline.find((event) => event.commandKey === "extra-time-standard-goal")?.periodNumber,
+      3,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("voiding a golden goal reopens the same period and preserves report history through canonical seal", async () => {
+  const f = await setup("KNOCKOUT", { halfDurationMinutes: 5, mode: "GOLDEN_GOAL" });
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const pending = await reachFullTime(f, { level: true });
+    const service = new RefereeBoardService(
+      createTournamentBoardStore(
+        db,
+        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+      ),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
+    const live = await service.period(f.official.id, t, m, {
+      command: "START_EXTRA_TIME",
+      expectedRevision: pending.revision,
+    });
+    f.clock.advance(17);
+    const goal = {
+      kind: "GOAL",
+      commandKey: "test-golden-goal",
+      side: "HOME",
+      playerUserId: f.players.home1.id,
+      expectedRevision: live.revision,
+    } as const;
+    const stopped = await service.recordEvent(f.official.id, t, m, goal);
+    assert.equal(stopped.phase, "FULL_TIME");
+    assert.equal(stopped.clockRunning, false);
+    assert.deepEqual(stopped.score, { home: 2, away: 1 });
+    assert.equal((await service.recordEvent(f.official.id, t, m, goal)).revision, stopped.revision);
+    const voided = {
+      kind: "GOAL",
+      commandKey: "void-test-golden-goal",
+      side: "HOME",
+      playerUserId: null,
+      correctsEventId: stopped.viewer.canVoidGoldenGoal!,
+      voidGoal: true,
+      expectedRevision: stopped.revision,
+    } as const;
+    assert.ok(voided.correctsEventId);
+    await assert.rejects(service.recordEvent(f.organizer.id, t, m, voided), /active official/i);
+    f.clock.advance(12);
+    const resumed = await service.recordEvent(f.official.id, t, m, voided);
+    assert.equal(resumed.phase, "ET_FIRST_HALF");
+    assert.equal(resumed.clockSeconds, stopped.clockSeconds);
+    assert.deepEqual(resumed.score, { home: 1, away: 1 });
+    assert.equal(resumed.report?.status, "RETURNED");
+    assert.ok(
+      resumed.report?.history.some((action) => action.reason?.includes(voided.correctsEventId)),
+    );
+    const final = await service.recordEvent(f.official.id, t, m, {
+      ...goal,
+      commandKey: "second-test-golden-goal",
+      side: "AWAY",
+      playerUserId: f.players.away1.id,
+      expectedRevision: resumed.revision,
+    });
+    const sealed = await service.period(f.official.id, t, m, {
+      command: "SEAL_REPORT",
+      expectedRevision: final.revision,
+    });
+    assert.deepEqual(
+      sealed.report?.history.map((action) => action.action),
+      ["SUBMITTED", "RETURNED", "RESUBMITTED", "CONFIRMED"],
+    );
+    assert.equal(await db.officiatingEvent.count({ where: { id: voided.correctsEventId } }), 1);
+    const result = await db.tournamentMatch.findUniqueOrThrow({ where: { id: m } });
+    assert.equal(result.winnerEntryId, f.match.awayEntryId);
+    assert.equal(result.homeScore, 1);
+    assert.equal(result.awayScore, 2);
+    await assert.rejects(
+      service.recordEvent(f.official.id, t, m, {
+        ...voided,
+        commandKey: "void-sealed-golden-goal",
+        correctsEventId: final.viewer.canVoidGoldenGoal!,
+        side: "AWAY",
+        expectedRevision: sealed.revision,
+      }),
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("individual kicks and a review void feed one canonical Tournament result", async () => {
+  const f = await setup("KNOCKOUT", { halfDurationMinutes: 5, shootoutInitialKicks: 3 });
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const pending = await reachFullTime(f, { level: true });
+    const service = new RefereeBoardService(
+      createTournamentBoardStore(
+        db,
+        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+      ),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+    );
+    type Input = Parameters<typeof service.period>[3];
+    const command = (
+      expectedRevision: number,
+      key: string,
+      action: NonNullable<Input["shootoutCommand"]>["action"],
+    ): Input => ({ command: "SHOOTOUT", expectedRevision, shootoutCommand: { key, action } });
+    const start = command(pending.revision, "start-shootout", { kind: "START", firstSide: "HOME" });
+    await assert.rejects(service.period(f.organizer.id, t, m, start), /active official/i);
+    let state = await service.period(f.official.id, t, m, start);
+    assert.equal(state.penaltySeries?.initialKicks, 3);
+    assert.equal((await service.period(f.official.id, t, m, start)).revision, state.revision);
+    for (let i = 0; i < 4; i++) {
+      const home = i % 2 === 0;
+      const input = command(state.revision, `test-kick-${i}`, {
+        kind: "KICK",
+        side: home ? "HOME" : "AWAY",
+        playerId: home ? f.players.home1.id : f.players.away1.id,
+        outcome: home ? "SCORED" : "MISSED",
+      });
+      state = await service.period(f.official.id, t, m, input);
+      assert.equal((await service.period(f.official.id, t, m, input)).revision, state.revision);
+    }
+    assert.deepEqual(state.report?.shootout, { home: 2, away: 0 });
+    assert.deepEqual(state.score, { home: 1, away: 1 });
+    const earlier = await service.period(
+      f.official.id,
+      t,
+      m,
+      command(state.revision, "correct-earlier-kick", {
+        kind: "CORRECT_KICK",
+        correctsId: "test-kick-0",
+        outcome: "SAVED",
+      }),
+    );
+    assert.equal(earlier.report?.status, "RETURNED");
+    assert.deepEqual(
+      earlier.penaltySeries?.kicks.map((kick) => kick.id),
+      ["test-kick-0", "test-kick-1", "test-kick-2", "test-kick-3"],
+    );
+    assert.deepEqual(earlier.penaltySeries?.goals, { HOME: 1, AWAY: 0 });
+    state = await service.period(
+      f.official.id,
+      t,
+      m,
+      command(earlier.revision, "restore-earlier-kick", {
+        kind: "CORRECT_KICK",
+        correctsId: "test-kick-0",
+        outcome: "SCORED",
+      }),
+    );
+    assert.equal(state.report?.status, "SUBMITTED");
+    const corrected = await service.period(
+      f.official.id,
+      t,
+      m,
+      command(state.revision, "void-latest-kick", {
+        kind: "CORRECT_KICK",
+        correctsId: "test-kick-3",
+        outcome: "VOID",
+      }),
+    );
+    assert.equal(corrected.report?.status, "RETURNED");
+    assert.equal(corrected.penaltySeries?.nextSide, "AWAY");
+    state = await service.period(
+      f.official.id,
+      t,
+      m,
+      command(corrected.revision, "replacement-kick", {
+        kind: "KICK",
+        side: "AWAY",
+        playerId: f.players.away1.id,
+        outcome: "SAVED",
+      }),
+    );
+    assert.equal(state.report?.status, "SUBMITTED");
+    const sealed = await service.period(f.official.id, t, m, {
+      command: "SEAL_REPORT",
+      expectedRevision: state.revision,
+    });
+    assert.deepEqual(
+      sealed.report?.history.map((row) => row.action),
+      ["SUBMITTED", "RETURNED", "RESUBMITTED", "RETURNED", "RESUBMITTED", "CONFIRMED"],
+    );
+    const ledger = (
+      await db.officiatingMatch.findUniqueOrThrow({ where: { tournamentMatchId: m } })
+    ).shootoutLedger;
+    const events = (ledger as { records: { id: string; action: { outcome?: string } }[] }).records;
+    assert.equal(events.find((event) => event.id === "test-kick-0")?.action.outcome, "SCORED");
+    assert.equal(
+      events.find((event) => event.id === "correct-earlier-kick")?.action.outcome,
+      "SAVED",
+    );
+    const result = await db.tournamentMatch.findUniqueOrThrow({ where: { id: m } });
+    assert.equal(result.winnerEntryId, f.match.homeEntryId);
+    assert.equal(result.homeScore, 1);
+    assert.equal(result.awayScore, 1);
+    assert.equal(result.homePenalties, 2);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("device replay persists acceptance separately from ACK and only closed evidence resolves interrupted shootout", async () => {
+  const f = await setup("KNOCKOUT", { halfDurationMinutes: 5, shootoutInitialKicks: 3 });
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const fullTime = await reachFullTime(f, { level: true });
+    const service = new RefereeBoardService(
+      createTournamentBoardStore(
+        db,
+        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+      ),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+      { enabled: true, results: tournamentOfficialResultWriter(f.tournaments) },
+    );
+    await assert.rejects(
+      service.prepareDeviceRecording(f.outsider.id, t, m, {
+        deviceId: "d441fb92-aeed-4e41-b878-ddeedbb68771",
+        clientClockAnchor: f.clock.now().toISOString(),
+        recoveryPublicKey: deviceRecoveryIdentity().recoveryPublicKey,
+      }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    const session = await prepareTestDeviceRecording(
+      service,
+      f.official.id,
+      t,
+      m,
+      "d441fb92-aeed-4e41-b878-ddeedbb68771",
+      f.clock.now().toISOString(),
+    );
+    const startCommand = {
+      kind: "PERIOD" as const,
+      payload: {
+        command: "SHOOTOUT" as const,
+        expectedRevision: fullTime.revision,
+        shootoutCommand: {
+          key: "device-start-shootout-0001",
+          action: { kind: "START" as const, firstSide: "HOME" as const },
+        },
+      },
+    };
+    const startReplay = {
+      epoch: session.epoch,
+      token: session.token,
+      sequence: 1,
+      idempotencyKey: "device-start-command-0001",
+      payloadDigest: devicePayloadDigest(startCommand),
+      recordedAt: f.clock.now().toISOString(),
+      command: startCommand,
+    };
+    const started = await service.replayDeviceCommand(f.official.id, t, m, startReplay);
+    const accepted = await db.officiatingDeviceRecording.findUniqueOrThrow({
+      where: { id: session.epoch },
+    });
+    assert.equal(accepted.lastAcceptedSequence, 1);
+    assert.equal(accepted.lastAcknowledgedSequence, 0, "command acceptance is not a flush ACK");
+    assert.equal(accepted.state, "DIRTY_UNCONFIRMED");
+    const retry = await service.replayDeviceCommand(f.official.id, t, m, startReplay);
+    assert.equal(
+      retry.revision,
+      started.revision,
+      "a dropped response retry does not reapply the command",
+    );
+    await assert.rejects(
+      service.replayDeviceCommand(f.official.id, t, m, {
+        ...startReplay,
+        payloadDigest: "f".repeat(64),
+      }),
+      { code: "OFFICIATING_DEVICE_CONFLICT" },
+    );
+
+    f.clock.advance(60);
+    const kickCommand = {
+      kind: "PERIOD" as const,
+      payload: {
+        command: "SHOOTOUT" as const,
+        expectedRevision: started.revision,
+        shootoutCommand: {
+          key: "device-first-kick-0001",
+          action: {
+            kind: "KICK" as const,
+            side: "HOME" as const,
+            playerId: f.players.home1.id,
+            outcome: "SCORED" as const,
+          },
+        },
+      },
+    };
+    const kickRecordedAt = new Date(new Date(session.serverClockAnchor).getTime() + 60_000);
+    const afterKick = await service.replayDeviceCommand(f.official.id, t, m, {
+      epoch: session.epoch,
+      token: session.token,
+      sequence: 2,
+      idempotencyKey: "device-kick-command-0001",
+      payloadDigest: devicePayloadDigest(kickCommand),
+      recordedAt: kickRecordedAt.toISOString(),
+      command: kickCommand,
+    });
+    assert.deepEqual(afterKick.penaltySeries?.goals, { HOME: 1, AWAY: 0 });
+    const cutoff = new Date(kickRecordedAt.getTime() + 30 * 60 * 1000);
+    assert.equal(
+      await service.expire({ type: "TOURNAMENT", tournamentId: t, matchId: m }, cutoff, "KNOCKOUT"),
+      false,
+    );
+    assert.equal((await service.state(f.organizer.id, t, m)).shootoutInterruptedAt, null);
+
+    const ack = await service.acknowledgeDeviceFlush(f.official.id, t, m, {
+      epoch: session.epoch,
+      token: session.token,
+      acknowledgedSequence: 2,
+      outboxRemainingCount: 0,
+    });
+    assert.equal(ack.syncState, "SYNCED");
+    const closed = await service.closeDeviceRecording(f.official.id, t, m, {
+      epoch: session.epoch,
+      token: session.token,
+      lastSequence: 2,
+    });
+    assert.equal(closed.syncState, "CLOSED");
+    assert.equal(closed.closureReceipt?.lastSequence, 2);
+    assert.equal(closed.closureReceipt?.boardRevision, afterKick.revision);
+    f.clock.advance(30 * 60);
+    assert.equal(
+      await service.expire({ type: "TOURNAMENT", tournamentId: t, matchId: m }, cutoff, "KNOCKOUT"),
+      true,
+    );
+    const interrupted = await service.state(f.organizer.id, t, m);
+    assert.equal(interrupted.shootoutInterruptedAt, cutoff.toISOString());
+    assert.deepEqual(interrupted.penaltySeries?.goals, { HOME: 1, AWAY: 0 });
+    const result = await db.tournamentMatch.findUniqueOrThrow({ where: { id: m } });
+    assert.equal(
+      result.completedAt,
+      null,
+      "an interrupted partial shootout does not write a canonical winner",
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("organizer override is authorized, audited and revokes the original device token", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const state = await reachFullTime(f);
+    const service = f.board();
+    const session = await prepareTestDeviceRecording(
+      service,
+      f.official.id,
+      t,
+      m,
+      "9bd252db-dbea-416d-a64e-ec4e9e68c304",
+      f.clock.now().toISOString(),
+    );
+    await assert.rejects(
+      service.overrideDeviceRecording(f.outsider.id, t, m, { reason: "Device was lost" }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    const before = await db.officiatingDeviceRecording.findUniqueOrThrow({
+      where: { id: session.epoch },
+    });
+    await service.overrideDeviceRecording(f.organizer.id, t, m, {
+      reason: "Original device was lost and cannot synchronize",
+    });
+    const after = await db.officiatingDeviceRecording.findUniqueOrThrow({
+      where: { id: session.epoch },
+    });
+    assert.equal(after.state, "OVERRIDDEN");
+    assert.equal(after.overrideByUserId, f.organizer.id);
+    assert.equal(after.overrideReason, "Original device was lost and cannot synchronize");
+    assert.notEqual(
+      after.tokenDigest,
+      before.tokenDigest,
+      "override rotates the stored device credential digest",
+    );
+    const command = {
+      kind: "PERIOD" as const,
+      payload: { command: "FULL_TIME" as const, expectedRevision: state.revision },
+    };
+    await assert.rejects(
+      service.replayDeviceCommand(f.official.id, t, m, {
+        epoch: session.epoch,
+        token: session.token,
+        sequence: 1,
+        idempotencyKey: "override-replay-device-command",
+        payloadDigest: devicePayloadDigest(command),
+        recordedAt: f.clock.now().toISOString(),
+        command,
+      }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    assert.equal(
+      await db.officiatingDeviceCommandReceipt.count({ where: { recordingId: session.epoch } }),
+      0,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("a shootout accepts a named goalkeeper substitute only with frozen unspent entitlement", async () => {
+  for (const used of [false, true]) {
+    const f = await setup("KNOCKOUT", { substitutionLimit: 1 });
+    try {
+      const t = f.tournament.id;
+      const m = f.match.id;
+      const pending = await reachFullTime(f, {
+        level: true,
+        namedBench: true,
+        useSubstitution: used,
+      });
+      const service = new RefereeBoardService(
+        createTournamentBoardStore(
+          db,
+          new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+        ),
+        tournamentRefereeFixturePort(f.tournaments),
+        f.clock.now,
+      );
+      type Input = Parameters<typeof service.period>[3];
+      const act = (
+        rev: number,
+        key: string,
+        action: NonNullable<Input["shootoutCommand"]>["action"],
+      ) =>
+        service.period(f.official.id, t, m, {
+          command: "SHOOTOUT",
+          expectedRevision: rev,
+          shootoutCommand: { key, action },
+        });
+      await db.tournament.update({
+        where: { id: t },
+        data: { extraTimeRules: { ...pending.rules!.extraTime!, substitutionLimit: 4 } },
+      });
+      const started = await act(pending.revision, "keeper-test-start", {
+        kind: "START",
+        firstSide: "HOME",
+      });
+      assert.deepEqual(started.penaltySeries?.replacements.HOME, used ? [] : [f.players.home2.id]);
+      const keeper = await act(started.revision, "record-current-keeper", {
+        kind: "KEEPER",
+        side: "HOME",
+        playerId: used ? f.players.home2.id : f.players.home1.id,
+      });
+      const replacement = act(keeper.revision, "replace-injured-keeper", {
+        kind: "REPLACE_KEEPER",
+        side: "HOME",
+        playerId: used ? f.players.home1.id : f.players.home2.id,
+      });
+      if (used) {
+        await assert.rejects(replacement, /entitled named substitute/);
+      } else {
+        const replaced = await replacement;
+        assert.equal(replaced.penaltySeries?.keepers.HOME, f.players.home2.id);
+        assert.deepEqual(replaced.penaltySeries?.eligible.HOME, [f.players.home2.id]);
+        assert.deepEqual(replaced.penaltySeries?.replacements.HOME, []);
+      }
+    } finally {
+      await f.cleanup();
+    }
+  }
 });

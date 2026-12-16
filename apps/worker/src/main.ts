@@ -88,6 +88,7 @@ import {
 } from "./notifications/pitch-booking-lifecycle-notification.js";
 import { createPitchShareTargetNotificationHandler } from "./notifications/pitch-share-target-notification.js";
 import { createPitchAvailabilityWatchNotifier } from "./notifications/pitch-availability-watch-notifier.js";
+import { expireRefereeBoards } from "./officiating/expire-referee-boards.js";
 import { completeFinishedTeamGames } from "./teams/team-game-completion.js";
 import { enqueueTeamGameCheckInReminders } from "./teams/team-game-check-in-reminder.js";
 import { createTeamGameCheckInReminderHandler } from "./notifications/team-game-check-in-reminder.js";
@@ -483,6 +484,12 @@ async function runEventReconfirmationReminders(): Promise<void> {
 
 async function runTeamGameCompletion(): Promise<void> {
   if (shuttingDown) return;
+  try {
+    const expired = await expireRefereeBoards(database);
+    if (expired > 0) console.log("Referee Cards expired", { expired });
+  } catch (error) {
+    console.error("Referee Card expiration failed", error);
+  }
   try {
     const result = await completeFinishedTeamGames(database);
     if (result.completed > 0) console.log("Team game completion finished", result);

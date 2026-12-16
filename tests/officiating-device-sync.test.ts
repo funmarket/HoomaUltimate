@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  acknowledgeDeviceFlush,
+  classifyDeviceCommand,
+  closeDeviceRecording,
+  devicePayloadDigest,
+  hasCurrentDeviceClosure,
+  type DeviceRecordingCursor,
+} from "../apps/api/src/modules/officiating/domain/device-sync.js";
+
+const cursor: DeviceRecordingCursor = {
+  epoch: "recording-epoch-1",
+  lastAcceptedSequence: 2,
+  lastAcknowledgedSequence: 0,
+  state: "DIRTY_UNCONFIRMED",
+};
+const digest = devicePayloadDigest({ command: "GOAL", side: "HOME" });
+
+test("device retry identity requires matching sequence, idempotency key and payload digest", () => {
+  const command = { sequence: 1, idempotencyKey: "command-1", payloadDigest: digest };
+  assert.equal(classifyDeviceCommand(cursor, command, command), "IDEMPOTENT_RETRY");
+  assert.throws(
+    () => classifyDeviceCommand(cursor, { ...command, payloadDigest: "f".repeat(64) }, command),
+    /Conflicting device retry/,
+  );
+  assert.throws(
+    () => classifyDeviceCommand(cursor, { ...command, idempotencyKey: "other" }, command),
+    /Conflicting device retry/,
+  );
+  assert.throws(
+    () => classifyDeviceCommand(cursor, { ...command, sequence: 4 }, null),
+    /Device sequence gap/,
+  );
+});
+
+test("partial flush stays dirty and closure requires a separate explicit close", () => {
+  const partial = acknowledgeDeviceFlush(cursor, {
+    acknowledgedSequence: 1,
+    outboxRemainingCount: 1,
+  });
+  assert.equal(partial.cursor.state, "DIRTY_UNCONFIRMED");
+
+  const complete = acknowledgeDeviceFlush(partial.cursor, {
+    acknowledgedSequence: 2,
+    outboxRemainingCount: 0,
+  });
+  assert.equal(complete.cursor.state, "SYNCED");
+  const closed = closeDeviceRecording(complete.cursor, {
+    lastSequence: 2,
+    boardRevision: 9,
+    now: new Date("2026-12-15T18:01:00.000Z"),
+  });
+  assert.equal(hasCurrentDeviceClosure(complete.cursor, closed, 9), true);
+  assert.equal(hasCurrentDeviceClosure(complete.cursor, closed, 10), false);
+  assert.throws(
+    () =>
+      closeDeviceRecording(partial.cursor, {
+        lastSequence: 2,
+        boardRevision: 9,
+        now: new Date(),
+      }),
+    /not fully synchronized/,
+  );
+});
+
+test("payload digest is independent of object key order", () => {
+  assert.equal(
+    devicePayloadDigest({ side: "HOME", command: "GOAL" }),
+    devicePayloadDigest({ command: "GOAL", side: "HOME" }),
+  );
+});

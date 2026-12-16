@@ -10,7 +10,11 @@ if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for Tou
 
 const db = getDatabaseClient();
 
-async function fixture(teamCount: number, maxTeams = 8) {
+async function fixture(
+  teamCount: number,
+  maxTeams = 8,
+  competition: "KNOCKOUT" | "LEAGUE" = "KNOCKOUT",
+) {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const organizer = await db.user.create({ data: {} });
   const outsider = await db.user.create({ data: {} });
@@ -43,6 +47,7 @@ async function fixture(teamCount: number, maxTeams = 8) {
   const tournament = await service.create(organizer.id, {
     name: `Cup ${suffix}`,
     format: "FIVE_V_FIVE",
+    competition,
     maxTeams,
     timezone: "Africa/Tunis",
   });
@@ -699,5 +704,265 @@ test("Team statistics: organizer and the fixture's coaches read confirmed facts 
     });
   } finally {
     await f.cleanup();
+  }
+});
+
+test("A League is a round robin with official draws, a derived table and a champion only when it is clear", async () => {
+  const f = await fixture(4, 4, "LEAGUE");
+  try {
+    const entryIds: string[] = [];
+    for (const [index, team] of f.teams.entries()) {
+      const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+      entryIds.push(entry.id);
+    }
+    const preview = await f.service.drawPreview(f.organizer.id, f.tournament.id, {});
+    assert.equal(preview.playedMatches, 6, "four Teams play six fixtures");
+    assert.equal(preview.rounds, 3, "over three matchdays");
+    assert.equal(preview.byes, 0, "a round robin has no byes");
+
+    await f.service.start(f.organizer.id, f.tournament.id, {});
+    let detail = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(detail.competition, "LEAGUE");
+    assert.equal(detail.matches.length, 6);
+    assert.deepEqual(
+      [...new Set(detail.matches.map((m) => m.round))].sort(),
+      [1, 2, 3],
+      "matchdays are the rounds",
+    );
+    assert.equal(detail.standings.length, 4, "every Team has a table row before any result");
+    assert.ok(detail.matches.every((m) => m.winnerEntryId === null && m.completedAt === null));
+
+    // A level score is a confirmed draw; a league has no shootout to decide it.
+    const first = detail.matches[0]!;
+    await assert.rejects(
+      f.service.recordResult(f.organizer.id, f.tournament.id, first.id, {
+        homeScore: 1,
+        awayScore: 1,
+        homePenalties: 3,
+        awayPenalties: 2,
+      }),
+      { code: "TOURNAMENT_RESULT_INVALID" },
+    );
+    const draw = await f.service.recordResult(f.organizer.id, f.tournament.id, first.id, {
+      homeScore: 1,
+      awayScore: 1,
+    });
+    assert.equal(draw.winnerEntryId, null, "the draw has no winner");
+    assert.notEqual(draw.completedAt, null, "and it is an official result");
+
+    // The leader wins every fixture it plays; every other fixture is a goalless draw.
+    const leaderEntry = entryIds[0]!;
+    for (const m of detail.matches.slice(1)) {
+      const home = m.homeEntryId === leaderEntry ? 1 : 0;
+      const away = m.awayEntryId === leaderEntry ? 1 : 0;
+      await f.service.recordResult(f.organizer.id, f.tournament.id, m.id, {
+        homeScore: home,
+        awayScore: away,
+      });
+    }
+    detail = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(detail.status, "COMPLETED", "every fixture has a result");
+
+    // Points are recomputed from the official matches, not trusted from the table.
+    const pointsOf = (matches: typeof detail.matches, entryId: string) =>
+      matches.reduce((pts, m) => {
+        if (!m.completedAt || m.homeScore === null || m.awayScore === null) return pts;
+        const home = m.homeEntryId === entryId;
+        if (!home && m.awayEntryId !== entryId) return pts;
+        const mine = home ? m.homeScore : m.awayScore;
+        const theirs = home ? m.awayScore : m.homeScore;
+        return pts + (mine > theirs ? 3 : mine === theirs ? 1 : 0);
+      }, 0);
+    for (const row of detail.standings) {
+      assert.equal(
+        row.points,
+        pointsOf(detail.matches, row.entryId),
+        "points come from official results",
+      );
+    }
+    assert.equal(detail.standings[0]!.entryId, leaderEntry, "the leader ranks first");
+    assert.equal(detail.standings[0]!.rank, 1);
+    assert.equal(detail.championEntryId, leaderEntry, "one Team stands alone at the top");
+
+    // A correction recomputes the table once, keeps the revision history, and records the reason.
+    const leaderWin = detail.matches.find(
+      (m) => m.completedAt !== null && m.winnerEntryId === leaderEntry,
+    )!;
+    const corrected = await f.service.correctResult(f.organizer.id, f.tournament.id, leaderWin.id, {
+      homeScore: 0,
+      awayScore: 0,
+      reason: "Goalless after review",
+    });
+    assert.equal(corrected.winnerEntryId, null, "the corrected fixture is a draw");
+    assert.equal(corrected.resultRevisions, 2);
+    const after = await f.service.detail(f.organizer.id, f.tournament.id);
+    const leaderRow = after.standings.find((row) => row.entryId === leaderEntry)!;
+    assert.equal(leaderRow.points, pointsOf(after.matches, leaderEntry));
+    assert.equal(after.championEntryId, leaderEntry, "the leader still stands alone");
+
+    // A knockout keeps its bracket and has no table.
+    const knockout = await fixture(2, 2);
+    try {
+      const k = await knockout.service.detail(knockout.organizer.id, knockout.tournament.id);
+      assert.deepEqual(k.standings, []);
+      assert.equal(k.competition, "KNOCKOUT");
+    } finally {
+      await knockout.cleanup();
+    }
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("An official League result settles the table without advancing anyone: draw has no winner, facts are written once, replay is idempotent", async () => {
+  const f = await fixture(4, 4, "LEAGUE");
+  try {
+    const entryIds: string[] = [];
+    for (const [index, team] of f.teams.entries()) {
+      const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+      entryIds.push(entry.id);
+    }
+    await f.service.start(f.organizer.id, f.tournament.id, {});
+    const detail = await f.service.detail(f.organizer.id, f.tournament.id);
+    const drawMatch = detail.matches[0]!;
+    const refereeFact = {
+      userId: f.organizer.id,
+      role: "REFEREE" as const,
+      teamEntryId: null,
+      appearance: false,
+      goals: 0,
+      yellowCards: 0,
+      redCards: 0,
+      fouls: 0,
+    };
+
+    // An official draw: a confirmed result with equal scores, no winner, no advancement and no champion yet.
+    const drawRecord = {
+      tournamentId: f.tournament.id,
+      matchId: drawMatch.id,
+      result: { homeScore: 2, awayScore: 2 },
+      reportRef: "report-league-draw",
+      recordedByUserId: f.organizer.id,
+      facts: [refereeFact],
+    };
+    const drawn = await f.service.applyOfficialResult(drawRecord);
+    assert.equal(drawn.winnerEntryId, null, "an official League draw has no winner");
+    assert.notEqual(drawn.completedAt, null);
+
+    // Replay of the same confirmed report returns the stored result and writes nothing new.
+    const replayed = await f.service.applyOfficialResult(drawRecord);
+    assert.equal(replayed.id, drawn.id);
+    assert.equal(
+      replayed.completedAt,
+      drawn.completedAt,
+      "the replay returns the stored completion time",
+    );
+    const factRows = await db.tournamentConfirmedFact.count({
+      where: { tournamentMatchId: drawMatch.id },
+    });
+    assert.equal(factRows, 1, "the confirmed fact is written exactly once");
+    const revisions = await db.tournamentMatchResultRevision.count({
+      where: { matchId: drawMatch.id },
+    });
+    assert.equal(revisions, 1, "the replay adds no revision");
+
+    const afterDraw = await f.service.detail(f.organizer.id, f.tournament.id);
+    assert.equal(afterDraw.championEntryId, null);
+    const drawnRows = afterDraw.standings.filter((row) => row.played === 1);
+    assert.equal(drawnRows.length, 2, "the two drawn Teams each have one played");
+    assert.ok(drawnRows.every((row) => row.points === 1 && row.drawn === 1));
+    // No bracket advancement: a League never moves a winner into a next slot or completes the tournament.
+    assert.equal(afterDraw.status, "IN_PROGRESS");
+
+    // A decided official result ranks the winner above the loser on points.
+    const decisive = afterDraw.matches.find(
+      (m) => m.id !== drawMatch.id && m.completedAt === null,
+    )!;
+    const winnerDecided = await f.service.applyOfficialResult({
+      tournamentId: f.tournament.id,
+      matchId: decisive.id,
+      result: { homeScore: 3, awayScore: 0 },
+      reportRef: "report-league-win",
+      recordedByUserId: f.organizer.id,
+      facts: [],
+    });
+    assert.equal(
+      winnerDecided.winnerEntryId,
+      decisive.homeEntryId,
+      "the higher scorer wins a League fixture",
+    );
+    const table = (await f.service.detail(f.organizer.id, f.tournament.id)).standings;
+    const home = table.find((row) => row.entryId === decisive.homeEntryId)!;
+    const away = table.find((row) => row.entryId === decisive.awayEntryId)!;
+    // Points come only from official matches: the winner has 3, plus 1 if it also drew earlier; the loser has
+    // only what it earned in the draw.
+    const drewHome =
+      drawMatch.homeEntryId === decisive.homeEntryId ||
+      drawMatch.awayEntryId === decisive.homeEntryId;
+    const drewAway =
+      drawMatch.homeEntryId === decisive.awayEntryId ||
+      drawMatch.awayEntryId === decisive.awayEntryId;
+    assert.equal(
+      home.points,
+      3 + (drewHome ? 1 : 0),
+      "the winner's points come from official results only",
+    );
+    assert.equal(
+      away.points,
+      drewAway ? 1 : 0,
+      "the loser keeps only what it earned in the official draw",
+    );
+    assert.equal(
+      (await f.service.detail(f.organizer.id, f.tournament.id)).status,
+      "IN_PROGRESS",
+      "a partly played League stays open",
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("official tied knockout results preserve the score and advance the explicit better-stats or coin-toss winner", async () => {
+  for (const [method, winnerSide] of [
+    ["ADVANCEMENT_BETTER_STATS", "HOME"],
+    ["ADVANCEMENT_COIN_TOSS", "AWAY"],
+  ] as const) {
+    const f = await fixture(4, 4);
+    try {
+      for (const [index, team] of f.teams.entries()) {
+        const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+        await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+      }
+      await f.service.start(f.organizer.id, f.tournament.id, {});
+      const firstRound = (await f.service.detail(f.organizer.id, f.tournament.id)).matches;
+      const match = firstRound.find((candidate) => candidate.homeEntryId && candidate.awayEntryId)!;
+      const winnerEntryId = winnerSide === "HOME" ? match.homeEntryId : match.awayEntryId;
+      const result = await f.service.applyOfficialResult({
+        tournamentId: f.tournament.id,
+        matchId: match.id,
+        result: { homeScore: 2, awayScore: 2 },
+        reportRef: `report-${method}-${match.id}`,
+        recordedByUserId: f.organizer.id,
+        facts: [],
+        advancement: { winnerSide, method },
+      });
+      assert.equal(result.homeScore, 2);
+      assert.equal(result.awayScore, 2);
+      assert.equal(result.homePenalties, null);
+      assert.equal(result.awayPenalties, null);
+      assert.equal(result.winnerEntryId, winnerEntryId);
+      assert.equal(result.advancementMethod, method);
+
+      const after = await f.service.detail(f.organizer.id, f.tournament.id);
+      const final = after.matches.find((candidate) => candidate.round > match.round)!;
+      assert.ok(
+        final.homeEntryId === winnerEntryId || final.awayEntryId === winnerEntryId,
+        `${method} winner must fill the next bracket slot`,
+      );
+    } finally {
+      await f.cleanup();
+    }
   }
 });

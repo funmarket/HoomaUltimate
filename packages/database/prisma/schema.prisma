@@ -150,6 +150,7 @@ enum TeamGameStatus {
   CONFIRMED
   COMPLETED
   CANCELLED
+  ABANDONED
 }
 
 enum FootballFormat {
@@ -490,6 +491,9 @@ model User {
   teamGameOfficialResultsRecorded TeamGameOfficialResult[] @relation("TeamGameOfficialResultRecorder")
   teamGameOfficialFacts           TeamGameOfficialFact[]   @relation("TeamGameOfficialFact")
   officiatingEventsRecorded     OfficiatingEvent[]             @relation("OfficiatingRecorder")
+  officiatingAssists            OfficiatingEvent[]             @relation("OfficiatingAssist")
+  officiatingDeviceRecordings   OfficiatingDeviceRecording[]    @relation("OfficiatingDeviceOfficial")
+  officiatingDeviceOverrides    OfficiatingDeviceRecording[]    @relation("OfficiatingDeviceOverride")
   officiatingEventsAsPlayer     OfficiatingEvent[]             @relation("OfficiatingEventPlayer")
   officiatingEventsAsIncoming   OfficiatingEvent[]             @relation("OfficiatingEventIncoming")
   teamGameScheduleProposed      TeamGameScheduleProposal[]     @relation("TeamGameScheduleProposer")
@@ -1215,6 +1219,7 @@ model TeamGame {
   disciplineCards TeamDisciplineCard[]
   officialResults TeamGameOfficialResult[]
   officiatingMatch OfficiatingMatch?
+  officiatingAgreement TeamGameOfficiatingAgreement?
 
   @@index([homeTeamId, scheduledAt])
   @@index([awayTeamId, scheduledAt])

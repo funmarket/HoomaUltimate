@@ -84,3 +84,60 @@
   padding-left: 18px;
   font-size: 13px;
 }
+.referee-board-panel__console-entry {
+  justify-self: center;
+}
+
+.referee-console-inline {
+  display: contents;
+}
+
+.referee-console {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  max-inline-size: none;
+  max-block-size: none;
+  inline-size: 100%;
+  block-size: min(100dvh, var(--hooma-viewport-stable-height, 100dvh));
+  padding-block-start: max(
+    0px,
+    var(--hooma-safe-area-inset-top),
+    var(--hooma-content-safe-area-inset-top)
+  );
+  padding-block-end: max(
+    12px,
+    var(--hooma-safe-area-inset-bottom),
+    var(--hooma-content-safe-area-inset-bottom)
+  );
+  padding-inline-start: max(
+    8px,
+    var(--hooma-safe-area-inset-left),
+    var(--hooma-content-safe-area-inset-left)
+  );
+  padding-inline-end: max(
+    8px,
+    var(--hooma-safe-area-inset-right),
+    var(--hooma-content-safe-area-inset-right)
+  );
+  border: 0;
+  background: var(--hooma-ui-bg, Canvas);
+  color: var(--hooma-palette-text, CanvasText);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.referee-console::backdrop {
+  background: var(--hooma-ui-bg, Canvas);
+}
+
+.referee-console > .referee-board-panel {
+  max-inline-size: 430px;
+  margin-inline: auto;
+  padding-block-start: 0;
+}
+
+.referee-console .referee-board-panel__action {
+  min-block-size: 48px;
+  min-inline-size: 48px;
+}

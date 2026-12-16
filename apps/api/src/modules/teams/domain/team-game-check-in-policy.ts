@@ -7,7 +7,7 @@ export function evaluateCheckIn(
   game: { status: string; scheduledAt: Date | null; endsAt: Date | null },
   now: Date,
 ): { opensAt: Date | null; denial: CheckInDenial | null } {
-  if (game.status === "CANCELLED" || game.status === "COMPLETED")
+  if (game.status === "CANCELLED" || game.status === "COMPLETED" || game.status === "ABANDONED")
     return { opensAt: null, denial: "CLOSED_GAME" };
   if (game.status !== "CONFIRMED" || !game.scheduledAt)
     return { opensAt: null, denial: "NO_KICKOFF" };

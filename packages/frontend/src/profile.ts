@@ -10,3 +10,5 @@ export { CarIcon, EditIcon, TicketIcon, UsersIcon, ChevronRightIcon } from "./ui
 export { createArenaEnrollmentApi } from "./arena/arena-enrollment-api";
 export { SportingHudRail } from "./ui/SportingHudRail";
 export { SportingHudPortrait } from "./ui/SportingHudPortrait";
+
+export { useVisibleSportingRead } from "./officiating/use-visible-sporting-read";

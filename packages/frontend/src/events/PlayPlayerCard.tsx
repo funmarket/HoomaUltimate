@@ -1,5 +1,7 @@
+import { createProfileApi } from "../profile-api";
+import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
 import { useHoomaTranslation } from "@hooma/ui";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { UserAvatar } from "@hooma/ui/media";
 import { YellowCardIcon } from "@hooma/ui/cards";
 import { useHoomaFrontend } from "../context";
@@ -85,6 +87,8 @@ function IntentionRow({
   );
 }
 
+const keepPlayerRecordsCurrent = () => true;
+
 export function PlayPlayerCard({
   listing,
   onInvite,
@@ -95,6 +99,11 @@ export function PlayPlayerCard({
 }: PlayPlayerCardProps) {
   const { t, language } = useHoomaTranslation("play");
   const { transport } = useHoomaFrontend();
+  const load = useMemo(
+    () => (ownership ? createProfileApi(transport).playerMatchRecords : null),
+    [Boolean(ownership), transport],
+  );
+  const playerRecords = useVisibleSportingRead(load, keepPlayerRecordsCurrent);
   const presentation = listing.presentation;
   if (!presentation) return null;
 
@@ -229,6 +238,12 @@ export function PlayPlayerCard({
         ) : null}
       </div>
 
+      {playerRecords?.trackedMatches ? (
+        <p className="play-player-card__meta">
+          {playerRecords.goals} goals · {playerRecords.assists} assists
+          {playerRecords.liveMatches ? " · live" : ""}
+        </p>
+      ) : null}
       {ownership ? (
         <div className="play-player-card__intents">
           <IntentionRow

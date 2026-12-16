@@ -1,31 +1,73 @@
-import type { PrismaClient } from "@hooma/database";
+import { OfficiatingError } from "../domain/officiating-error.js";
+import { AsyncLocalStorage } from "node:async_hooks";
+import {
+  extraTimeRulesSchema,
+  officiatingStoppageReasonSchema,
+  shootoutLedgerSchema,
+} from "@hooma/contracts/officiating";
+import { Prisma, type PrismaClient } from "@hooma/database";
+import { z } from "zod";
 import type {
   AssignmentRow,
   AssignmentStatus,
   BoardRow,
+  DeviceRecordingRow,
   EventRow,
   FixtureTx,
+  LineupRow,
   NewEvent,
   RefereeBoardStore,
   ReportActionRow,
   ReportRow,
+  StoppageRow,
 } from "../application/referee-board.store.js";
 
 type Db = PrismaClient;
-type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
+type Tx = Prisma.TransactionClient;
+type FinalizeResult = (
+  tx: Tx,
+  input: Parameters<NonNullable<FixtureTx["finalizeResult"]>>[0],
+) => Promise<void>;
+
+export interface TeamGameBoardContext {
+  lock(tx: Tx, gameId: string): Promise<void>;
+  lineup(db: Tx, gameId: string): Promise<LineupRow[]>;
+  kickoff(tx: Tx, gameId: string, officialId: string, now: Date): Promise<LineupRow[]>;
+  assertReviewer(tx: Tx, gameId: string, userId: string): Promise<void>;
+  releaseDeclinedAppointment(tx: Tx, gameId: string): Promise<void>;
+}
 
 type BoardRecord = {
   id: string;
-  /** The owning Tournament fixture; null for a TeamGame board, which this store does not read yet. */
   tournamentMatchId: string | null;
+  teamGameId: string | null;
   enabled: boolean;
   rulesRevision: number | null;
   periodSeconds: number | null;
+  extraTimeRules: Prisma.JsonValue;
   phase: BoardRow["phase"];
   periodStartedAt: Date | null;
   elapsedBeforePeriodSeconds: number;
   kickedOffAt: Date | null;
+  extraTimePeriodStartSeconds: number | null;
+  extraTimeFirstHalfStoppageSeconds: number;
+  extraTimeSecondHalfStoppageSeconds: number;
+  shootoutLedger: Prisma.JsonValue;
+  lastShootoutActivityAt: Date | null;
+  shootoutInterruptedAt: Date | null;
+  extraTimeStartedAt: Date | null;
+  extraTimeHalfTimeEndsAt: Date | null;
+  goldenGoalEventId: string | null;
+  goldenGoalRemainingMs: number | null;
+  operationalDeadlineAt: Date | null;
+  pausedAt: Date | null;
+  remainingOperationalMs: number | null;
+  timedOutAt: Date | null;
+  reviewDeadlineAt: Date | null;
+  knockoutDecisionDeadlineAt: Date | null;
   stoppageStartedAt: Date | null;
+  activeStoppageId: string | null;
+  activeStoppageReason: "INJURY" | "SUBSTITUTION" | "DISCIPLINE" | "TIME_WASTING" | "OTHER" | null;
   firstHalfStoppageSeconds: number;
   secondHalfStoppageSeconds: number;
   announcedAddedMinutes: number;
@@ -46,6 +88,10 @@ type EventRecord = {
   side: EventRow["side"];
   playerUserId: string | null;
   incomingUserId: string | null;
+  ownGoal: boolean;
+  assistUserId: string | null;
+  correctsEventId: string | null;
+  voidGoal: boolean;
   cardKind: EventRow["cardKind"];
   foulEventId: string | null;
   periodNumber: number;
@@ -54,31 +100,80 @@ type EventRecord = {
   recordedAt: Date;
 };
 
+const stoppageCommandReceiptsSchema = z.array(
+  z.object({
+    commandKey: z.string().min(8).max(64),
+    command: z.enum(["START", "SET_REASON", "END"]),
+    payloadDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
+);
+
+function toStoppage(record: {
+  id: string;
+  periodNumber: number;
+  reason: string | null;
+  startedAt: Date;
+  endedAt: Date | null;
+  elapsedSeconds: number | null;
+  commandReceipts: Prisma.JsonValue;
+}): StoppageRow {
+  return {
+    id: record.id,
+    periodNumber: record.periodNumber,
+    reason: record.reason ? officiatingStoppageReasonSchema.parse(record.reason) : null,
+    startedAt: record.startedAt,
+    endedAt: record.endedAt,
+    elapsedSeconds: record.elapsedSeconds,
+    commandReceipts: stoppageCommandReceiptsSchema.parse(record.commandReceipts),
+  };
+}
+
 const OPEN_STATUSES: AssignmentStatus[] = ["PENDING", "ACTIVE"];
 
-/**
- * The Tournament-fixture store reads only boards whose owning context is a Tournament fixture. A TeamGame board is
- * valid in the database but has no store path yet, so reaching one here is an invariant failure, not a fallback.
- */
 function toBoard(record: BoardRecord): BoardRow {
-  if (record.tournamentMatchId === null) {
-    throw new Error(
-      "Referee Board row has no Tournament match context; TeamGame boards are not wired yet",
+  if ((record.tournamentMatchId === null) === (record.teamGameId === null)) {
+    throw new OfficiatingError(
+      "OFFICIATING_MATCH_CONTEXT_INVALID",
+      "An officiating match must have exactly one owning context",
     );
   }
   return {
     id: record.id,
-    tournamentMatchId: record.tournamentMatchId,
     enabled: record.enabled,
     rules:
       record.rulesRevision !== null && record.periodSeconds !== null
-        ? { revision: record.rulesRevision, periodSeconds: record.periodSeconds }
+        ? {
+            revision: record.rulesRevision,
+            periodSeconds: record.periodSeconds,
+            ...(record.extraTimeRules !== null && {
+              extraTime: extraTimeRulesSchema.parse(record.extraTimeRules),
+            }),
+          }
         : null,
     phase: record.phase,
     periodStartedAt: record.periodStartedAt,
     elapsedBeforePeriodSeconds: record.elapsedBeforePeriodSeconds,
     kickedOffAt: record.kickedOffAt,
+    extraTimePeriodStartSeconds: record.extraTimePeriodStartSeconds,
+    extraTimeFirstHalfStoppageSeconds: record.extraTimeFirstHalfStoppageSeconds,
+    extraTimeSecondHalfStoppageSeconds: record.extraTimeSecondHalfStoppageSeconds,
+    shootoutLedger:
+      record.shootoutLedger != null ? shootoutLedgerSchema.parse(record.shootoutLedger) : null,
+    lastShootoutActivityAt: record.lastShootoutActivityAt,
+    shootoutInterruptedAt: record.shootoutInterruptedAt,
+    extraTimeStartedAt: record.extraTimeStartedAt,
+    extraTimeHalfTimeEndsAt: record.extraTimeHalfTimeEndsAt,
+    goldenGoalEventId: record.goldenGoalEventId,
+    goldenGoalRemainingMs: record.goldenGoalRemainingMs,
+    operationalDeadlineAt: record.operationalDeadlineAt,
+    pausedAt: record.pausedAt,
+    remainingOperationalMs: record.remainingOperationalMs,
+    timedOutAt: record.timedOutAt,
+    reviewDeadlineAt: record.reviewDeadlineAt,
+    knockoutDecisionDeadlineAt: record.knockoutDecisionDeadlineAt,
     stoppageStartedAt: record.stoppageStartedAt,
+    activeStoppageId: record.activeStoppageId,
+    activeStoppageReason: record.activeStoppageReason,
     firstHalfStoppageSeconds: record.firstHalfStoppageSeconds,
     secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
     announcedAddedMinutes: record.announcedAddedMinutes,
@@ -95,6 +190,10 @@ function toAssignment(record: AssignmentRecord): AssignmentRow {
   };
 }
 
+function toDeviceRecording(record: DeviceRecordingRow): DeviceRecordingRow {
+  return record;
+}
+
 function toEvent(record: EventRecord): EventRow {
   return {
     id: record.id,
@@ -103,6 +202,10 @@ function toEvent(record: EventRecord): EventRow {
     side: record.side,
     playerUserId: record.playerUserId,
     incomingUserId: record.incomingUserId,
+    ownGoal: record.ownGoal,
+    assistUserId: record.assistUserId,
+    correctsEventId: record.correctsEventId,
+    voidGoal: record.voidGoal,
     cardKind: record.cardKind,
     foulEventId: record.foulEventId,
     periodNumber: record.periodNumber,
@@ -119,6 +222,10 @@ const EVENT_SELECT = {
   side: true,
   playerUserId: true,
   incomingUserId: true,
+  ownGoal: true,
+  assistUserId: true,
+  correctsEventId: true,
+  voidGoal: true,
   cardKind: true,
   foulEventId: true,
   periodNumber: true,
@@ -128,22 +235,54 @@ const EVENT_SELECT = {
 } as const;
 
 export class PrismaRefereeBoardStore implements RefereeBoardStore {
-  constructor(private readonly db: Db) {}
+  private readonly transactionScope = new AsyncLocalStorage<FixtureTx>();
+
+  constructor(
+    private readonly db: Db,
+    private readonly teamGame?: TeamGameBoardContext,
+    private readonly finalizeResult?: FinalizeResult,
+  ) {}
 
   transaction<T>(work: (tx: FixtureTx) => Promise<T>): Promise<T> {
-    return this.db.$transaction((tx) => work(fixtureTx(tx)));
+    const current = this.transactionScope.getStore();
+    if (current) return work(current);
+    return this.db.$transaction((tx) => {
+      const resultWriter = this.finalizeResult;
+      const fixture = fixtureTx(tx, this.teamGame);
+      const context = resultWriter
+        ? {
+            ...fixture,
+            finalizeResult: (input: Parameters<NonNullable<FixtureTx["finalizeResult"]>>[0]) =>
+              resultWriter(tx, input),
+          }
+        : fixture;
+      return this.transactionScope.run(context, () => work(context));
+    });
   }
 
   async readBoard(tournamentMatchId: string) {
-    const record = await this.db.officiatingMatch.findUnique({ where: { tournamentMatchId } });
-    const lineup = await this.db.tournamentMatchLineup.findMany({
-      where: { matchId: tournamentMatchId },
-      select: { userId: true, entryId: true, role: true },
+    const record = await this.db.officiatingMatch.findUnique({
+      where: this.teamGame ? { teamGameId: tournamentMatchId } : { tournamentMatchId },
     });
+    const lineup = this.teamGame
+      ? await this.teamGame.lineup(this.db, tournamentMatchId)
+      : await this.db.tournamentMatchLineup.findMany({
+          where: { matchId: tournamentMatchId },
+          select: { userId: true, entryId: true, role: true },
+        });
     if (!record) {
-      return { board: null, open: null, events: [], lineup, report: null, reportActions: [] };
+      return {
+        board: null,
+        open: null,
+        events: [],
+        lineup,
+        report: null,
+        reportActions: [],
+        deviceRecording: null,
+        stoppageHistory: [],
+      };
     }
-    const [assignment, events, report] = await Promise.all([
+    const [assignment, events, report, deviceRecording, stoppageHistory] = await Promise.all([
       this.db.officiatingAssignment.findFirst({
         where: { officiatingMatchId: record.id, status: { in: OPEN_STATUSES } },
         select: { id: true, officialUserId: true, appointedByUserId: true, status: true },
@@ -154,6 +293,20 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
         select: EVENT_SELECT,
       }),
       this.db.officiatingReport.findUnique({ where: { officiatingMatchId: record.id } }),
+      this.db.officiatingDeviceRecording.findFirst({
+        where: { officiatingMatchId: record.id },
+        orderBy: { createdAt: "desc" },
+        select: {
+          state: true,
+          lastAcceptedSequence: true,
+          lastAcknowledgedSequence: true,
+          closedAt: true,
+        },
+      }),
+      this.db.officiatingStoppage.findMany({
+        where: { officiatingMatchId: record.id },
+        orderBy: [{ startedAt: "asc" }, { id: "asc" }],
+      }),
     ]);
     return {
       board: toBoard(record),
@@ -162,6 +315,8 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
       lineup,
       report: report ? toReport(report) : null,
       reportActions: report ? await this.reportActions(report.id) : [],
+      deviceRecording,
+      stoppageHistory: stoppageHistory.map(toStoppage),
     };
   }
 
@@ -190,7 +345,7 @@ const REPORT_ACTION_SELECT = {
 
 function toReportAction(record: {
   action: ReportActionRow["action"];
-  actorUserId: string;
+  actorUserId: string | null;
   reason: string | null;
   boardRevision: number;
   factsDigest: string;
@@ -232,10 +387,15 @@ function toReport(record: {
   boardRevision: number;
   homeScore: number;
   awayScore: number;
+  homePenalties: number | null;
+  awayPenalties: number | null;
   firstHalfStoppageSeconds: number;
   secondHalfStoppageSeconds: number;
   eventCount: number;
   factsDigest: string;
+  advancementWinnerSide?: ReportRow["advancementWinnerSide"];
+  advancementMethod?: ReportRow["advancementMethod"];
+  advancementEvidence?: Prisma.JsonValue;
 }): ReportRow {
   return {
     id: record.id,
@@ -250,46 +410,122 @@ function toReport(record: {
     boardRevision: record.boardRevision,
     homeScore: record.homeScore,
     awayScore: record.awayScore,
+    homePenalties: record.homePenalties,
+    awayPenalties: record.awayPenalties,
     firstHalfStoppageSeconds: record.firstHalfStoppageSeconds,
     secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
     eventCount: record.eventCount,
     factsDigest: record.factsDigest,
+    advancementWinnerSide: record.advancementWinnerSide ?? null,
+    advancementMethod: record.advancementMethod ?? null,
+    advancementEvidence: record.advancementEvidence as Record<string, number | string> | null,
   };
 }
 
-function fixtureTx(tx: Tx): FixtureTx {
+function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
+  let deviceCommandAt: Date | null = null;
   return {
+    setDeviceCommandTime(at) {
+      deviceCommandAt = at;
+    },
+    deviceCommandTime() {
+      return deviceCommandAt;
+    },
     async lockBoard(tournamentId, tournamentMatchId) {
-      // Tournament row first, the same order Tournament's writes use (lockTournament, then the FixtureOfficiationGuard reads), so the two domains never deadlock.
-      await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
-      const created = await tx.officiatingMatch.upsert({
-        where: { tournamentMatchId },
-        create: { tournamentMatchId },
-        update: {},
-        select: { id: true },
-      });
+      // Always lock the context owner first. TeamGame setup creates the board only after both coaches agree.
+      if (teamGame) await teamGame.lock(tx, tournamentMatchId);
+      else await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
+      const created = teamGame
+        ? await tx.officiatingMatch.findUnique({
+            where: { teamGameId: tournamentMatchId },
+            select: { id: true },
+          })
+        : await tx.officiatingMatch.upsert({
+            where: { tournamentMatchId },
+            create: { tournamentMatchId },
+            update: {},
+            select: { id: true },
+          });
+      if (!created)
+        throw new OfficiatingError(
+          "OFFICIATING_NOT_ENABLED",
+          "Both coaches must approve officiating",
+        );
       await tx.$queryRaw`SELECT id FROM "OfficiatingMatch" WHERE id = ${created.id} FOR UPDATE`;
       // Read after the locks: the row is current, so the revision check uses the committed state.
       const record = await tx.officiatingMatch.findUniqueOrThrow({ where: { id: created.id } });
       return toBoard(record);
     },
     async frozenLineup(tournamentMatchId) {
+      if (teamGame) return teamGame.lineup(tx, tournamentMatchId);
       return tx.tournamentMatchLineup.findMany({
         where: { matchId: tournamentMatchId },
         select: { userId: true, entryId: true, role: true },
       });
     },
+    ...(teamGame && {
+      prepareKickoff: (gameId: string, actor: string, now: Date) =>
+        teamGame.kickoff(tx, gameId, actor, now),
+      assertReviewer: (gameId: string, actor: string) => teamGame.assertReviewer(tx, gameId, actor),
+      releaseDeclinedAppointment: (gameId: string) =>
+        teamGame.releaseDeclinedAppointment(tx, gameId),
+    }),
     async saveBoard(boardId, patch) {
-      // The rules snapshot is stored as two columns; the rest of the patch maps one-to-one onto the row.
-      const { rules, ...rest } = patch;
+      // Persist the frozen rule snapshot alongside the clock in the same write.
+      const { rules, shootoutLedger, ...rest } = patch;
       const data = {
         ...rest,
+        ...(shootoutLedger !== undefined && { shootoutLedger: shootoutLedger ?? Prisma.DbNull }),
         ...(rules !== undefined
-          ? { rulesRevision: rules?.revision ?? null, periodSeconds: rules?.periodSeconds ?? null }
+          ? {
+              rulesRevision: rules?.revision ?? null,
+              periodSeconds: rules?.periodSeconds ?? null,
+              extraTimeRules: rules?.extraTime ?? Prisma.DbNull,
+            }
           : {}),
       };
       const record = await tx.officiatingMatch.update({ where: { id: boardId }, data });
       return toBoard(record);
+    },
+    async createStoppage(boardId, stoppage) {
+      const saved = await tx.officiatingStoppage.create({
+        data: {
+          id: stoppage.id,
+          officiatingMatchId: boardId,
+          periodNumber: stoppage.periodNumber,
+          reason: stoppage.reason,
+          startedAt: stoppage.startedAt,
+          endedAt: stoppage.endedAt,
+          elapsedSeconds: stoppage.elapsedSeconds,
+          commandReceipts: stoppage.commandReceipts as unknown as Prisma.InputJsonValue,
+        },
+      });
+      return toStoppage(saved);
+    },
+    async findStoppage(boardId, stoppageId) {
+      const saved = await tx.officiatingStoppage.findFirst({
+        where: { id: stoppageId, officiatingMatchId: boardId },
+      });
+      return saved ? toStoppage(saved) : null;
+    },
+    async listStoppages(boardId) {
+      const records = await tx.officiatingStoppage.findMany({
+        where: { officiatingMatchId: boardId },
+        orderBy: [{ startedAt: "asc" }, { id: "asc" }],
+      });
+      return records.map(toStoppage);
+    },
+    async updateStoppage(stoppageId, patch) {
+      const saved = await tx.officiatingStoppage.update({
+        where: { id: stoppageId },
+        data: {
+          ...patch,
+          ...(patch.commandReceipts !== undefined && {
+            commandReceipts: patch.commandReceipts as unknown as Prisma.InputJsonValue,
+          }),
+        } as Prisma.OfficiatingStoppageUpdateInput,
+      });
+      return toStoppage(saved);
     },
     async openAssignment(boardId) {
       const record = await tx.officiatingAssignment.findFirst({
@@ -345,6 +581,10 @@ function fixtureTx(tx: Tx): FixtureTx {
           side: event.side,
           playerUserId: event.playerUserId,
           incomingUserId: event.incomingUserId,
+          ownGoal: event.ownGoal ?? false,
+          assistUserId: event.assistUserId ?? null,
+          correctsEventId: event.correctsEventId ?? null,
+          voidGoal: event.voidGoal ?? false,
           cardKind: event.cardKind,
           foulEventId: event.foulEventId,
           periodNumber: event.periodNumber,
@@ -370,7 +610,10 @@ function fixtureTx(tx: Tx): FixtureTx {
       return toReport(record);
     },
     async updateReport(reportId, patch) {
-      const record = await tx.officiatingReport.update({ where: { id: reportId }, data: patch });
+      const record = await tx.officiatingReport.update({
+        where: { id: reportId },
+        data: patch as Prisma.OfficiatingReportUncheckedUpdateInput,
+      });
       return toReport(record);
     },
     async insertReportAction(reportId, action) {
@@ -382,6 +625,7 @@ function fixtureTx(tx: Tx): FixtureTx {
           reason: action.reason,
           boardRevision: action.boardRevision,
           factsDigest: action.factsDigest,
+          createdAt: action.createdAt,
         },
       });
     },
@@ -404,8 +648,109 @@ function fixtureTx(tx: Tx): FixtureTx {
       });
       return presentation ? "ELIGIBLE" : "INELIGIBLE";
     },
+    async createDeviceRecording(boardId, recording) {
+      const saved = await tx.officiatingDeviceRecording.create({
+        data: { officiatingMatchId: boardId, ...recording },
+      });
+      return toDeviceRecording(saved);
+    },
+    async findDeviceRecordingByDeviceId(boardId, deviceId) {
+      const saved = await tx.officiatingDeviceRecording.findFirst({
+        where: { officiatingMatchId: boardId, deviceId },
+      });
+      return saved ? toDeviceRecording(saved) : null;
+    },
+    async findDeviceRecording(boardId, epoch) {
+      const saved = await tx.officiatingDeviceRecording.findFirst({
+        where: { id: epoch, officiatingMatchId: boardId },
+      });
+      return saved ? toDeviceRecording(saved) : null;
+    },
+    async latestDeviceRecording(boardId) {
+      // An unresolved epoch always takes precedence: timestamp ties between a closed epoch and a newly
+      // prepared one must never make finalization mistake the old closure for current evidence.
+      const open = await tx.officiatingDeviceRecording.findFirst({
+        where: {
+          officiatingMatchId: boardId,
+          state: { in: ["DIRTY_UNCONFIRMED", "SYNCED"] },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      });
+      if (open) return toDeviceRecording(open);
+      const saved = await tx.officiatingDeviceRecording.findFirst({
+        where: { officiatingMatchId: boardId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      });
+      return saved ? toDeviceRecording(saved) : null;
+    },
+    async findOpenDeviceRecording(boardId) {
+      const saved = await tx.officiatingDeviceRecording.findFirst({
+        where: {
+          officiatingMatchId: boardId,
+          state: { in: ["DIRTY_UNCONFIRMED", "SYNCED"] },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      return saved ? toDeviceRecording(saved) : null;
+    },
+    async updateDeviceRecording(epoch, patch) {
+      const saved = await tx.officiatingDeviceRecording.update({
+        where: { id: epoch },
+        data: patch,
+      });
+      return toDeviceRecording(saved);
+    },
+    async findDeviceCommandReceipt(epoch, sequence) {
+      return tx.officiatingDeviceCommandReceipt.findUnique({
+        where: { recordingId_sequence: { recordingId: epoch, sequence } },
+      });
+    },
+    async insertDeviceCommandReceipt(receipt) {
+      return tx.officiatingDeviceCommandReceipt.create({ data: receipt });
+    },
+    async latestDeviceCommandReceipt(epoch) {
+      return tx.officiatingDeviceCommandReceipt.findFirst({
+        where: { recordingId: epoch },
+        orderBy: { sequence: "desc" },
+      });
+    },
     async displayNames(userIds) {
       return displayNamesWith(tx, userIds);
+    },
+  };
+}
+
+/** TeamGame setup calls this only while holding the TeamGame owner lock. */
+export function teamGameBoardCommands(tx: Tx) {
+  const boardData = fixtureTx(tx);
+  return {
+    async state(gameId: string) {
+      const record = await tx.officiatingMatch.findUnique({ where: { teamGameId: gameId } });
+      return record
+        ? { board: toBoard(record), report: await boardData.findReport(record.id) }
+        : null;
+    },
+    async updateAppointment(gameId: string, refereeId: string | null, actor: string, now: Date) {
+      const current = await tx.officiatingMatch.findUnique({ where: { teamGameId: gameId } });
+      if (!current && !refereeId) return;
+      const board = current ?? (await tx.officiatingMatch.create({ data: { teamGameId: gameId } }));
+      const open = await boardData.openAssignment(board.id);
+      if (open) await boardData.setAssignmentStatus(open.id, "REVOKED", now, null);
+      if (refereeId) {
+        await boardData.createAssignment(board.id, {
+          officialUserId: refereeId,
+          appointedByUserId: actor,
+          respondedAt: null,
+          status: "PENDING",
+        });
+      }
+      await boardData.saveBoard(board.id, {
+        enabled: refereeId !== null,
+        revision: board.revision + 1,
+      });
+    },
+    eligible(userId: string) {
+      return boardData.officialEligibility(userId);
     },
   };
 }

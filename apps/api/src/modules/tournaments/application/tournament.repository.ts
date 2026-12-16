@@ -47,6 +47,8 @@ export interface ConfirmedFactView {
   readonly teamEntryId: string | null;
   readonly appearance: boolean;
   readonly goals: number;
+  readonly assists?: number;
+  readonly playingSeconds?: number | null;
   readonly yellowCards: number;
   readonly redCards: number;
   /** Fouls attributed to this person in the confirmed log. A confirmed zero is 0; an untracked fixture has no row. */
@@ -61,6 +63,8 @@ export interface ConfirmedFactRecord {
   readonly teamEntryId: string | null;
   readonly appearance: boolean;
   readonly goals: number;
+  readonly assists?: number;
+  readonly playingSeconds?: number | null;
   readonly yellowCards: number;
   readonly redCards: number;
   readonly fouls: number;
@@ -75,6 +79,11 @@ export interface OfficialResultRecord {
   readonly reportRef: string;
   readonly recordedByUserId: string;
   readonly facts: ReadonlyArray<ConfirmedFactRecord>;
+  readonly advancement?: {
+    readonly winnerSide: "HOME" | "AWAY";
+    readonly method:
+      "ADVANCEMENT_BETTER_STATS" | "ADVANCEMENT_COIN_TOSS" | "ADVANCEMENT_REFEREE_DECISION";
+  };
 }
 
 /**

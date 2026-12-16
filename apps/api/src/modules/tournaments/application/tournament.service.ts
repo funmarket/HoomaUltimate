@@ -23,8 +23,10 @@ import type {
 import { TournamentError } from "../domain/tournament-error.js";
 import { acceptedField, drawFingerprint, validateSeedOrder } from "../domain/draw.js";
 import { bracketRounds, buildKnockoutBracket } from "../domain/knockout-bracket.js";
+import { leagueStandings, roundRobin } from "../domain/league.js";
 import type {
   ConfirmedFactView,
+  ConfirmedFactRecord,
   OfficialResultRecord,
   TournamentEntryRecord,
   TournamentRecord,
@@ -61,6 +63,8 @@ function toSummary(record: TournamentRecord): TournamentSummary {
     name: record.name,
     description: record.description,
     format: record.format,
+    competition: record.competition,
+    ...(record.extraTime && { extraTime: record.extraTime }),
     maxTeams: record.maxTeams,
     timezone: record.timezone,
     status: record.status,
@@ -74,6 +78,7 @@ export class TournamentService {
   constructor(
     private readonly repository: TournamentRepository,
     private readonly teams: TournamentTeams,
+    private readonly liveMatchFacts?: (matchId: string) => Promise<ConfirmedFactRecord[]>,
   ) {}
 
   async create(userId: string, input: TournamentCreate) {
@@ -130,11 +135,22 @@ export class TournamentService {
         canCoach: entry.status === "ACCEPTED" && manager,
       });
     }
+    // The table reads official results only; a knockout has no table.
+    const standings =
+      record.competition === "LEAGUE"
+        ? leagueStandings(
+            [
+              ...new Set(record.matches.flatMap((match) => [match.homeEntryId, match.awayEntryId])),
+            ].filter((id): id is string => id !== null),
+            record.matches,
+          )
+        : [];
     return {
       ...toSummary(record),
       isOrganizer,
       entries,
       matches: [...record.matches],
+      standings,
     };
   }
 
@@ -319,8 +335,22 @@ export class TournamentService {
         (team) => [team.id, team],
       ),
     );
-    const matches = buildKnockoutBracket(order);
+    // A league's preview is its round robin: matchdays are the rounds, and no fixture is a bye.
+    const matches =
+      record.competition === "LEAGUE"
+        ? roundRobin(order).map((fixture) => ({
+            round: fixture.matchday,
+            position: fixture.position,
+            homeEntryId: fixture.homeEntryId,
+            awayEntryId: fixture.awayEntryId,
+            winnerEntryId: null,
+          }))
+        : buildKnockoutBracket(order);
     const byes = matches.filter((match) => match.winnerEntryId !== null).length;
+    const rounds =
+      record.competition === "LEAGUE"
+        ? Math.max(1, ...matches.map((match) => match.round))
+        : bracketRounds(order.length);
     const pendingEntries = entries.filter((entry) => entry.status === "PENDING").length;
     return {
       fieldFingerprint: drawFingerprint(tournamentId, accepted, order),
@@ -333,7 +363,7 @@ export class TournamentService {
           team: team ? { id: team.id, name: team.name, badgeUrl: team.badgeUrl } : null,
         };
       }),
-      rounds: bracketRounds(order.length),
+      rounds,
       matches: matches.map((match) => ({
         round: match.round,
         position: match.position,
@@ -466,7 +496,7 @@ export class TournamentService {
   /**
    * The team statistics of one fixture. Authority is the organizer, or a current manager of a Team in the fixture
    * through Teams' capability; public visibility and any other user are refused, never answered with an empty list.
-   * The fixture is tracked only when its official report has been confirmed (a REFEREE fact exists).
+   * Before full time, project the same authorized match facts directly from the officiating log.
    */
   async teamFacts(
     userId: string,
@@ -494,11 +524,17 @@ export class TournamentService {
         "Only the organizer or a coach of a team in this fixture can read its statistics",
       );
     }
-    const facts = await this.repository.confirmedFactsForMatch(matchId);
+    const confirmed = await this.repository.confirmedFactsForMatch(matchId);
+    const live =
+      confirmed.length === 0 && !match.completedAt
+        ? ((await this.liveMatchFacts?.(matchId)) ?? [])
+        : [];
+    const facts = confirmed.length > 0 ? confirmed : live;
     return {
       tournamentId,
       tournamentMatchId: matchId,
       tracked: facts.some((fact) => fact.role === "REFEREE"),
+      live: live.length > 0,
       players: facts
         .filter((fact) => fact.role === "PLAYER")
         .map((fact) => ({
@@ -506,6 +542,8 @@ export class TournamentService {
           teamEntryId: fact.teamEntryId,
           appearance: fact.appearance,
           goals: fact.goals,
+          assists: fact.assists ?? 0,
+          playingSeconds: fact.playingSeconds ?? null,
           yellowCards: fact.yellowCards,
           redCards: fact.redCards,
           fouls: fact.fouls,

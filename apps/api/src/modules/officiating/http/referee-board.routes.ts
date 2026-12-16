@@ -3,12 +3,14 @@ import {
   officiatingActivationSchema,
   officiatingAddedTimeSchema,
   officiatingAppointmentSchema,
+  officiatingDeviceAckSchema,
+  officiatingDeviceCloseSchema,
+  officiatingDeviceOverrideSchema,
+  officiatingDevicePrepareSchema,
+  officiatingDeviceReplaySchema,
   officiatingEventSchema,
   officiatingPeriodSchema,
   officiatingResponseSchema,
-  officiatingReportConfirmSchema,
-  officiatingReportReturnSchema,
-  officiatingReportSubmitSchema,
   officiatingRevokeSchema,
   officiatingStoppageSchema,
 } from "@hooma/contracts/officiating";
@@ -17,13 +19,17 @@ import { getAuth } from "../../identity/http/auth-request.js";
 import type { RefereeBoardService } from "../application/referee-board.service.js";
 
 /** Mounted under /tournaments: the Referee Board for one existing fixture. */
-export function createRefereeBoardRouter(service: RefereeBoardService): Router {
+export function createRefereeBoardRouter(
+  service: RefereeBoardService,
+  context: "TOURNAMENT" | "TEAM_GAME" = "TOURNAMENT",
+): Router {
   const router = Router();
-  const base = "/:tournamentId/matches/:matchId/referee";
+  const teamGame = context === "TEAM_GAME";
+  const base = teamGame ? "/games/:gameId/referee" : "/:tournamentId/matches/:matchId/referee";
   const param = (value: unknown): string => String(value);
   const ids = (req: { params: Record<string, unknown> }) => ({
-    tournamentId: param(req.params.tournamentId),
-    tournamentMatchId: param(req.params.matchId),
+    tournamentId: param(teamGame ? req.params.gameId : req.params.tournamentId),
+    tournamentMatchId: param(teamGame ? req.params.gameId : req.params.matchId),
   });
 
   router.get(
@@ -34,93 +40,128 @@ export function createRefereeBoardRouter(service: RefereeBoardService): Router {
     }),
   );
 
-  router.put(
-    `${base}/activation`,
+  router.post(
+    `${base}/recording/prepare`,
     asyncHandler(async (req, res) => {
       const { tournamentId, tournamentMatchId } = ids(req);
       res.json(
-        await service.setActivation(
+        await service.prepareDeviceRecording(
           getAuth(req).userId,
           tournamentId,
           tournamentMatchId,
-          officiatingActivationSchema.parse(req.body),
+          officiatingDevicePrepareSchema.parse(req.body),
         ),
       );
     }),
   );
 
   router.post(
-    `${base}/appointment`,
+    `${base}/recording/commands`,
     asyncHandler(async (req, res) => {
       const { tournamentId, tournamentMatchId } = ids(req);
       res.json(
-        await service.appoint(
+        await service.replayDeviceCommand(
           getAuth(req).userId,
           tournamentId,
           tournamentMatchId,
-          officiatingAppointmentSchema.parse(req.body),
+          officiatingDeviceReplaySchema.parse(req.body),
         ),
       );
     }),
   );
 
   router.post(
-    `${base}/report`,
+    `${base}/recording/ack`,
     asyncHandler(async (req, res) => {
       const { tournamentId, tournamentMatchId } = ids(req);
       res.json(
-        await service.submitReport(
+        await service.acknowledgeDeviceFlush(
           getAuth(req).userId,
           tournamentId,
           tournamentMatchId,
-          officiatingReportSubmitSchema.parse(req.body),
-        ),
-      );
-    }),
-  );
-  router.post(
-    `${base}/report/return`,
-    asyncHandler(async (req, res) => {
-      const { tournamentId, tournamentMatchId } = ids(req);
-      res.json(
-        await service.returnReport(
-          getAuth(req).userId,
-          tournamentId,
-          tournamentMatchId,
-          officiatingReportReturnSchema.parse(req.body),
-        ),
-      );
-    }),
-  );
-  router.post(
-    `${base}/report/confirm`,
-    asyncHandler(async (req, res) => {
-      const { tournamentId, tournamentMatchId } = ids(req);
-      res.json(
-        await service.confirmReport(
-          getAuth(req).userId,
-          tournamentId,
-          tournamentMatchId,
-          officiatingReportConfirmSchema.parse(req.body),
+          officiatingDeviceAckSchema.parse(req.body),
         ),
       );
     }),
   );
 
   router.post(
-    `${base}/appointment/revoke`,
+    `${base}/recording/close`,
     asyncHandler(async (req, res) => {
       const { tournamentId, tournamentMatchId } = ids(req);
       res.json(
-        await service.revoke(
+        await service.closeDeviceRecording(
           getAuth(req).userId,
           tournamentId,
           tournamentMatchId,
-          officiatingRevokeSchema.parse(req.body),
+          officiatingDeviceCloseSchema.parse(req.body),
         ),
       );
     }),
   );
+
+  router.post(
+    `${base}/recording/override`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.overrideDeviceRecording(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingDeviceOverrideSchema.parse(req.body),
+        ),
+      );
+    }),
+  );
+
+  if (!teamGame)
+    router.put(
+      `${base}/activation`,
+      asyncHandler(async (req, res) => {
+        const { tournamentId, tournamentMatchId } = ids(req);
+        res.json(
+          await service.setActivation(
+            getAuth(req).userId,
+            tournamentId,
+            tournamentMatchId,
+            officiatingActivationSchema.parse(req.body),
+          ),
+        );
+      }),
+    );
+
+  if (!teamGame)
+    router.post(
+      `${base}/appointment`,
+      asyncHandler(async (req, res) => {
+        const { tournamentId, tournamentMatchId } = ids(req);
+        res.json(
+          await service.appoint(
+            getAuth(req).userId,
+            tournamentId,
+            tournamentMatchId,
+            officiatingAppointmentSchema.parse(req.body),
+          ),
+        );
+      }),
+    );
+
+  if (!teamGame)
+    router.post(
+      `${base}/appointment/revoke`,
+      asyncHandler(async (req, res) => {
+        const { tournamentId, tournamentMatchId } = ids(req);
+        res.json(
+          await service.revoke(
+            getAuth(req).userId,
+            tournamentId,
+            tournamentMatchId,
+            officiatingRevokeSchema.parse(req.body),
+          ),
+        );
+      }),
+    );
 
   router.post(
     `${base}/appointment/response`,

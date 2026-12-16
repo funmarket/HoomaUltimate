@@ -7,11 +7,32 @@ const id = z.string().min(1).max(64);
 const revision = z.number().int().min(0);
 const commandKey = z.string().trim().min(8).max(64);
 
+/** A knockout must explicitly opt into extra time. Missing rules preserve the existing resolution flow. */
+export const extraTimeRulesInputSchema = z
+  .object({
+    halfDurationMinutes: z.number().int().min(5).max(15).default(15),
+    halfTimeMinutes: z.number().int().min(0).max(5).default(5),
+    mode: z.enum(["STANDARD", "GOLDEN_GOAL"]).default("STANDARD"),
+    additionalSubstitution: z.boolean().optional(),
+    substitutionLimit: z.number().int().nonnegative().optional(),
+    shootoutInitialKicks: z.union([z.literal(5), z.literal(3)]).default(5),
+  })
+  .strict();
+
+export const extraTimeRulesSchema = extraTimeRulesInputSchema.extend({
+  additionalSubstitution: z.boolean(),
+});
+
+export type ExtraTimeRules = z.infer<typeof extraTimeRulesSchema>;
+
 export const officiatingPhaseSchema = z.enum([
   "READY",
   "FIRST_HALF",
   "HALF_TIME",
   "SECOND_HALF",
+  "ET_FIRST_HALF",
+  "ET_HALF_TIME",
+  "ET_SECOND_HALF",
   "FULL_TIME",
 ]);
 export const officiatingSideSchema = z.enum(["HOME", "AWAY"]);
@@ -47,10 +68,13 @@ const factsDigest = z.string().regex(/^[0-9a-f]{64}$/);
 export const officiatingReportReturnSchema = z
   .object({
     factsDigest,
+    expectedReportRevision: revision.optional(),
     reason: z.string().trim().min(3).max(300),
   })
   .strict();
-export const officiatingReportConfirmSchema = z.object({ factsDigest }).strict();
+export const officiatingReportConfirmSchema = z
+  .object({ factsDigest, expectedReportRevision: revision.optional() })
+  .strict();
 
 export const officiatingReportStatusSchema = z.enum([
   "SUBMITTED",
@@ -61,7 +85,14 @@ export const officiatingReportStatusSchema = z.enum([
 
 /** One step of the report workflow, in order. Shown to the people running the board only. */
 export const officiatingReportActionSchema = z.object({
-  action: z.enum(["SUBMITTED", "RETURNED", "RESUBMITTED", "CONFIRMING", "CONFIRMED"]),
+  action: z.enum([
+    "SUBMITTED",
+    "ADVANCEMENT_RESOLVED",
+    "RETURNED",
+    "RESUBMITTED",
+    "CONFIRMING",
+    "CONFIRMED",
+  ]),
   actorName: z.string().nullable(),
   reason: z.string().nullable(),
   boardRevision: z.number().int().min(1),
@@ -79,6 +110,19 @@ export const officiatingReportSchema = z.object({
   secondHalfStoppageSeconds: z.number().int().min(0),
   eventCount: z.number().int().min(0),
   factsDigest,
+  advancement: z
+    .object({
+      winnerSide: officiatingSideSchema,
+      method: z.enum([
+        "ADVANCEMENT_BETTER_STATS",
+        "ADVANCEMENT_COIN_TOSS",
+        "ADVANCEMENT_REFEREE_DECISION",
+      ]),
+      evidence: z.record(z.string(), z.union([z.number(), z.string()])),
+    })
+    .nullable()
+    .optional(),
+  shootout: z.object({ home: z.number(), away: z.number() }).nullable().optional(),
   status: officiatingReportStatusSchema,
   returnReason: z.string().nullable(),
   confirmedByName: z.string().nullable(),
@@ -86,17 +130,169 @@ export const officiatingReportSchema = z.object({
   history: z.array(officiatingReportActionSchema),
 });
 
-/** Period and whistle commands. Full time never happens automatically; the official sends it. */
+export const refereeWinnerReasonSchema = z.enum([
+  "FORFEIT_WALKOVER",
+  "INSUFFICIENT_PLAYERS",
+  "DISCIPLINARY_ABANDONMENT",
+  "OFFICIAL_COIN_TOSS",
+]);
+export type RefereeWinnerReason = z.infer<typeof refereeWinnerReasonSchema>;
+
+const kickOutcome = z.enum(["SCORED", "SAVED", "MISSED"]);
+export const shootoutActionSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("KICK"),
+      side: officiatingSideSchema,
+      playerId: id,
+      outcome: kickOutcome,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("CORRECT_KICK"),
+      correctsId: id,
+      outcome: z.union([kickOutcome, z.literal("VOID")]),
+      voidFollowingIds: z.array(commandKey).optional(),
+    })
+    .strict(),
+  z.object({ kind: z.literal("EXCLUDE"), side: officiatingSideSchema, playerId: id }).strict(),
+  z
+    .object({
+      kind: z.literal("CARD"),
+      side: officiatingSideSchema,
+      playerId: id,
+      card: z.enum(["YELLOW", "RED"]),
+    })
+    .strict(),
+  z.object({ kind: z.literal("KEEPER"), side: officiatingSideSchema, playerId: id }).strict(),
+  z
+    .object({ kind: z.literal("REPLACE_KEEPER"), side: officiatingSideSchema, playerId: id })
+    .strict(),
+]);
+
+export const shootoutLedgerSchema = z.object({
+  firstSide: officiatingSideSchema,
+  start: z.object({ id: commandKey, actorUserId: id, at: z.string().datetime(), revision }),
+  initialKicks: z.union([z.literal(3), z.literal(5)]),
+  players: z.object({ HOME: z.array(id), AWAY: z.array(id) }),
+  namedSubstitutes: z.object({ HOME: z.array(id), AWAY: z.array(id) }).optional(),
+  substitutionRemaining: z
+    .object({ HOME: z.number().int().nonnegative(), AWAY: z.number().int().nonnegative() })
+    .optional(),
+  records: z.array(
+    z.object({
+      id: commandKey,
+      actorUserId: id,
+      at: z.string().datetime(),
+      revision,
+      action: shootoutActionSchema,
+    }),
+  ),
+});
+export type ShootoutLedger = z.infer<typeof shootoutLedgerSchema>;
+
+/** Period, final whistle and official report sealing commands. */
 export const officiatingPeriodSchema = z
   .object({
-    command: z.enum(["KICKOFF", "END_FIRST_PERIOD", "START_SECOND_HALF", "FULL_TIME"]),
+    command: z.enum([
+      "KICKOFF",
+      "END_FIRST_PERIOD",
+      "START_SECOND_HALF",
+      "START_EXTRA_TIME",
+      "SHOOTOUT",
+      "PAUSE",
+      "RESUME",
+      "FULL_TIME",
+      "SEAL_REPORT",
+      "ANNOUNCE_WINNER",
+    ]),
     expectedRevision: revision,
+    shootoutCommand: z
+      .object({
+        key: commandKey,
+        action: z.union([
+          z.object({ kind: z.literal("START"), firstSide: officiatingSideSchema }).strict(),
+          shootoutActionSchema,
+        ]),
+      })
+      .strict()
+      .optional(),
+    announcement: z
+      .object({
+        winnerSide: officiatingSideSchema,
+        reason: refereeWinnerReasonSchema,
+        note: z.string().trim().min(1).max(500).optional(),
+      })
+      .strict()
+      .optional(),
+    shootout: z
+      .object({
+        home: z.number().int().min(0).max(99),
+        away: z.number().int().min(0).max(99),
+      })
+      .strict()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((input) => (input.command === "SHOOTOUT") === Boolean(input.shootoutCommand), {
+    path: ["shootoutCommand"],
+    message: "Provide an individual shootout command",
+  })
+  .refine((input) => (input.command === "ANNOUNCE_WINNER") === Boolean(input.announcement), {
+    path: ["announcement"],
+    message: "A winner announcement requires a side and a structured reason",
+  })
+  .refine(
+    (input) =>
+      !input.shootout ||
+      ((input.command === "FULL_TIME" || input.command === "SEAL_REPORT") &&
+        input.shootout.home !== input.shootout.away),
+    {
+      path: ["shootout"],
+      message: "Only the final whistle or report seal takes a shootout, with distinct scores",
+    },
+  );
 
-export const officiatingStoppageSchema = z
-  .object({ command: z.enum(["START", "END"]), expectedRevision: revision })
-  .strict();
+export const officiatingStoppageReasonSchema = z.enum([
+  "INJURY",
+  "SUBSTITUTION",
+  "DISCIPLINE",
+  "TIME_WASTING",
+  "OTHER",
+]);
+export type OfficiatingStoppageReason = z.infer<typeof officiatingStoppageReasonSchema>;
+
+const stoppageId = z.string().uuid();
+export const officiatingStoppageSchema = z.discriminatedUnion("command", [
+  z
+    .object({
+      command: z.literal("START"),
+      expectedRevision: revision,
+      /** Optional metadata; starting the clock never waits for a reason. */
+      reason: officiatingStoppageReasonSchema.optional(),
+      commandKey: commandKey.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      command: z.literal("END"),
+      expectedRevision: revision,
+      /** Optional only for compatibility with older clients; revision still binds the active interval. */
+      stoppageId: stoppageId.optional(),
+      commandKey: commandKey.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      command: z.literal("SET_REASON"),
+      expectedRevision: revision,
+      stoppageId,
+      reason: officiatingStoppageReasonSchema,
+      commandKey,
+    })
+    .strict(),
+]);
 
 /** The official's announced minimum added time for the current half, in whole minutes. */
 export const officiatingAddedTimeSchema = z
@@ -116,6 +312,10 @@ export const officiatingEventSchema = z.discriminatedUnion("kind", [
       side: officiatingSideSchema,
       /** Null when the scorer is unknown; attribution is never invented. */
       playerUserId: id.nullable(),
+      ownGoal: z.boolean().optional(),
+      assistUserId: id.nullable().optional(),
+      correctsEventId: id.optional(),
+      voidGoal: z.literal(true).optional(),
     })
     .strict(),
   z
@@ -152,12 +352,76 @@ export const officiatingEventSchema = z.discriminatedUnion("kind", [
     }),
 ]);
 
+const deviceEpoch = z.string().uuid();
+const deviceToken = z.string().regex(/^[a-f0-9]{64}$/);
+const deviceSequence = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+const deviceDigest = z.string().regex(/^[a-f0-9]{64}$/);
+
+export const officiatingDevicePrepareSchema = z
+  .object({
+    deviceId: z.string().uuid(),
+    clientClockAnchor: z.string().datetime(),
+    recoveryPublicKey: z.string().regex(/^[A-Za-z0-9_-]{300,1200}$/),
+  })
+  .strict();
+export const officiatingDeviceReplaySchema = z
+  .object({
+    epoch: deviceEpoch,
+    token: deviceToken,
+    sequence: deviceSequence,
+    idempotencyKey: commandKey,
+    payloadDigest: deviceDigest,
+    recordedAt: z.string().datetime(),
+    command: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("PERIOD"), payload: officiatingPeriodSchema }).strict(),
+      z.object({ kind: z.literal("STOPPAGE"), payload: officiatingStoppageSchema }).strict(),
+      z.object({ kind: z.literal("ADDED_TIME"), payload: officiatingAddedTimeSchema }).strict(),
+      z.object({ kind: z.literal("EVENT"), payload: officiatingEventSchema }).strict(),
+    ]),
+  })
+  .strict();
+export const officiatingDeviceAckSchema = z
+  .object({
+    epoch: deviceEpoch,
+    token: deviceToken,
+    acknowledgedSequence: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    outboxRemainingCount: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  })
+  .strict();
+export const officiatingDeviceCloseSchema = z
+  .object({ epoch: deviceEpoch, token: deviceToken, lastSequence: z.number().int().min(0) })
+  .strict();
+export const officiatingDeviceOverrideSchema = z
+  .object({ reason: z.string().trim().min(3).max(300) })
+  .strict();
+
+export const officiatingDeviceSessionSchema = z.object({
+  epoch: deviceEpoch,
+  credentialCiphertext: z.string().regex(/^[A-Za-z0-9_-]{300,1200}$/),
+  serverClockAnchor: z.string().datetime(),
+  acknowledgedSequence: z.number().int().min(0),
+});
+export const officiatingDeviceReceiptSchema = z.object({
+  epoch: deviceEpoch,
+  acceptedSequence: z.number().int().min(0),
+  acknowledgedSequence: z.number().int().min(0),
+  boardRevision: revision,
+  syncState: z.enum(["DIRTY_UNCONFIRMED", "SYNCED", "CLOSED", "OVERRIDDEN"]),
+  closureReceipt: z
+    .object({ epoch: deviceEpoch, lastSequence: z.number().int().min(0), boardRevision: revision })
+    .nullable(),
+});
+
 export const officiatingTimelineEventSchema = z.object({
+  ownGoal: z.boolean().optional(),
+  assistName: z.string().nullable().optional(),
+  corrected: z.boolean().optional(),
+  secondCaution: z.boolean().optional(),
   id: z.string(),
   kind: officiatingEventKindSchema,
   side: officiatingSideSchema.nullable(),
   cardKind: officiatingCardKindSchema.nullable(),
-  periodNumber: z.number().int().min(1).max(2),
+  periodNumber: z.number().int().min(1).max(4),
   clockSeconds: z.number().int().min(0),
   revision: z.number().int().min(1),
   playerName: z.string().nullable(),
@@ -182,6 +446,7 @@ export const officiatingLineupPlayerSchema = z.object({
   name: z.string().nullable(),
   role: z.enum(["STARTER", "BENCH"]),
   onField: z.boolean(),
+  dismissed: z.boolean().optional(),
 });
 
 export const officiatingSideLineupSchema = z.object({
@@ -190,9 +455,14 @@ export const officiatingSideLineupSchema = z.object({
 });
 
 export const officiatingStateSchema = z.object({
-  tournamentId: z.string(),
-  tournamentMatchId: z.string(),
-  tournamentStatus: z.enum(["REGISTRATION_OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"]),
+  tournamentId: z.string().nullable(),
+  tournamentMatchId: z.string().nullable(),
+  tournamentStatus: z
+    .enum(["REGISTRATION_OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"])
+    .nullable(),
+  teamGameId: z.string().optional(),
+  competition: z.enum(["KNOCKOUT", "LEAGUE"]).optional(),
+  abandoned: z.boolean().optional(),
   fixture: z.object({
     home: z.object({
       name: z.string().nullable(),
@@ -210,20 +480,77 @@ export const officiatingStateSchema = z.object({
   }),
   enabled: z.boolean(),
   phase: officiatingPhaseSchema,
-  periodNumber: z.number().int().min(1).max(2),
+  periodNumber: z.number().int().min(1).max(4),
   /** The server anchor. The client interpolates the displayed clock from these values, not from a timer. */
   clockSeconds: z.number().int().min(0),
   clockRunning: z.boolean(),
   clockAnchorAt: z.string().datetime().nullable(),
   kickedOffAt: z.string().datetime().nullable(),
+  timedOutAt: z.string().datetime().nullable().optional(),
+  reviewDeadlineAt: z.string().datetime().nullable().optional(),
+  knockoutDecisionDeadlineAt: z.string().datetime().nullable().optional(),
+  lastShootoutActivityAt: z.string().datetime().nullable().optional(),
+  shootoutInterruptedAt: z.string().datetime().nullable().optional(),
+  deviceEvidencePending: z.boolean().optional(),
+  pausedAt: z.string().datetime().nullable().optional(),
   /** The rule set frozen at kickoff; null before kickoff. Only the supported revision is ever returned. */
-  rules: z.object({ revision: z.number().int(), periodSeconds: z.number().int() }).nullable(),
+  penaltySeries: z
+    .object({
+      initialKicks: z.union([z.literal(3), z.literal(5)]),
+      goals: z.object({ HOME: z.number().int(), AWAY: z.number().int() }),
+      counts: z.object({ HOME: z.number().int(), AWAY: z.number().int() }),
+      nextSide: officiatingSideSchema.nullable(),
+      eligible: z.object({ HOME: z.array(id), AWAY: z.array(id) }),
+      nextKickers: z.array(id),
+      lastKickId: commandKey.nullable(),
+      kicks: z.array(
+        z.object({
+          id: commandKey,
+          side: officiatingSideSchema,
+          playerId: id,
+          outcome: kickOutcome,
+          attempt: z.number().int(),
+        }),
+      ),
+      keepers: z.object({ HOME: id.nullable(), AWAY: id.nullable() }),
+      replacements: z.object({ HOME: z.array(id), AWAY: z.array(id) }),
+      winningSide: officiatingSideSchema.nullable(),
+    })
+    .optional(),
+  rules: z
+    .object({
+      revision: z.number().int(),
+      periodSeconds: z.number().int(),
+      extraTime: extraTimeRulesSchema.optional(),
+    })
+    .nullable(),
   /** The running stoppage stopwatch, or null. It never pauses the match clock. */
   stoppage: z
-    .object({ startedAt: z.string().datetime(), elapsedSeconds: z.number().int().min(0) })
+    .object({
+      id: stoppageId,
+      reason: officiatingStoppageReasonSchema.nullable(),
+      periodNumber: z.number().int().min(1).max(4),
+      startedAt: z.string().datetime(),
+      elapsedSeconds: z.number().int().min(0),
+    })
     .nullable(),
+  /** Authorized Board history of canonical stoppage intervals. */
+  stoppageHistory: z
+    .array(
+      z.object({
+        id: stoppageId,
+        reason: officiatingStoppageReasonSchema.nullable(),
+        periodNumber: z.number().int().min(1).max(4),
+        startedAt: z.string().datetime(),
+        endedAt: z.string().datetime().nullable(),
+        elapsedSeconds: z.number().int().min(0).nullable(),
+      }),
+    )
+    .optional(),
   /** Closed stoppage time per half. The running stoppage is not included until it ends. */
   stoppageTotals: z.object({
+    extraTimeFirstHalfSeconds: z.number().int().min(0).optional(),
+    extraTimeSecondHalfSeconds: z.number().int().min(0).optional(),
     firstHalfSeconds: z.number().int().min(0),
     secondHalfSeconds: z.number().int().min(0),
   }),
@@ -243,6 +570,14 @@ export const officiatingStateSchema = z.object({
   viewer: z.object({
     role: officiatingViewerRoleSchema,
     canControl: z.boolean(),
+    canCorrectReview: z.boolean().optional(),
+    canRecordExtraTimeShootout: z.boolean().optional(),
+    canStartShootout: z.boolean().optional(),
+    canEditShootout: z.boolean().optional(),
+    canStartExtraTime: z.boolean().optional(),
+    canVoidGoldenGoal: id.optional(),
+    canAnnounceWinner: z.boolean().optional(),
+    canSealReport: z.boolean().optional(),
     canManage: z.boolean(),
     /** True only when the server has report confirmation enabled and this viewer organizes the fixture. */
     canReviewReport: z.boolean(),
@@ -262,8 +597,97 @@ export type OfficiatingPeriod = z.infer<typeof officiatingPeriodSchema>;
 export type OfficiatingStoppage = z.infer<typeof officiatingStoppageSchema>;
 export type OfficiatingAddedTime = z.infer<typeof officiatingAddedTimeSchema>;
 export type OfficiatingEvent = z.infer<typeof officiatingEventSchema>;
+export type OfficiatingDevicePrepare = z.infer<typeof officiatingDevicePrepareSchema>;
+export type OfficiatingDeviceReplay = z.infer<typeof officiatingDeviceReplaySchema>;
+export type OfficiatingDeviceAck = z.infer<typeof officiatingDeviceAckSchema>;
+export type OfficiatingDeviceClose = z.infer<typeof officiatingDeviceCloseSchema>;
+export type OfficiatingDeviceOverride = z.infer<typeof officiatingDeviceOverrideSchema>;
+export type OfficiatingDeviceSession = z.infer<typeof officiatingDeviceSessionSchema>;
+export type OfficiatingDeviceReceipt = z.infer<typeof officiatingDeviceReceiptSchema>;
 export type OfficiatingSideLineup = z.infer<typeof officiatingSideLineupSchema>;
 export type OfficiatingState = z.infer<typeof officiatingStateSchema>;
 export type OfficiatingTimelineEvent = z.infer<typeof officiatingTimelineEventSchema>;
 export type OfficiatingReportReturn = z.infer<typeof officiatingReportReturnSchema>;
 export type OfficiatingReportConfirm = z.infer<typeof officiatingReportConfirmSchema>;
+
+const teamGameCommand = { expectedRevision: revision };
+const officiatingReason = z.string().trim().min(3).max(300);
+
+export const teamGameOfficiatingSetupSchema = z.discriminatedUnion("command", [
+  z
+    .object({
+      ...teamGameCommand,
+      command: z.literal("PROPOSE"),
+      refereeUserId: id,
+      reviewerUserId: id,
+    })
+    .strict(),
+  z.object({ ...teamGameCommand, command: z.literal("APPROVE") }).strict(),
+  z.object({ ...teamGameCommand, command: z.literal("WITHDRAW") }).strict(),
+  z.object({ ...teamGameCommand, command: z.literal("READY") }).strict(),
+  z
+    .object({
+      ...teamGameCommand,
+      command: z.literal("PROPOSE_REVIEWER"),
+      reviewerUserId: id,
+    })
+    .strict(),
+  z.object({ ...teamGameCommand, command: z.literal("APPROVE_REVIEWER") }).strict(),
+  z
+    .object({
+      ...teamGameCommand,
+      command: z.literal("REQUEST_ABANDON"),
+      reason: officiatingReason,
+    })
+    .strict(),
+  z
+    .object({
+      ...teamGameCommand,
+      command: z.literal("CLOSE_ABANDON"),
+      reason: officiatingReason,
+    })
+    .strict(),
+]);
+
+export type TeamGameOfficiatingSetup = z.infer<typeof teamGameOfficiatingSetupSchema>;
+export interface TeamGameOfficiatingSetupState {
+  readonly revision: number;
+  readonly status: "SETUP" | "LIVE" | "ABANDONED" | "CLOSED";
+  readonly coachSide: "HOME" | "AWAY" | null;
+  readonly refereeUserId: string | null;
+  readonly reviewerUserId: string | null;
+  readonly agreed: { HOME: boolean; AWAY: boolean };
+  readonly ready: { HOME: boolean; AWAY: boolean };
+  readonly replacement: { reviewerUserId: string; side: "HOME" | "AWAY" } | null;
+  readonly abandonment: { requestReason: string; closeReason: string | null } | null;
+  readonly canRequestAbandon: boolean;
+  readonly canCloseAbandoned: boolean;
+  readonly canReplaceReviewer: boolean;
+  readonly canStartSetup: boolean;
+  readonly canReady: boolean;
+}
+
+export const playerMatchRecordsSchema = z.object({
+  trackedMatches: z.number().int().nonnegative(),
+  liveMatches: z.number().int().nonnegative(),
+  playedMatches: z.number().int().nonnegative(),
+  goals: z.number().int().nonnegative(),
+  assists: z.number().int().nonnegative(),
+  fouls: z.number().int().nonnegative(),
+  yellowCards: z.number().int().nonnegative(),
+  redCards: z.number().int().nonnegative(),
+  playingSeconds: z.number().int().nonnegative().nullable(),
+});
+
+export type PlayerMatchRecords = z.infer<typeof playerMatchRecordsSchema>;
+
+export const teamMatchRecordsSchema = playerMatchRecordsSchema
+  .omit({ trackedMatches: true, playingSeconds: true })
+  .extend({
+    wins: z.number().int().nonnegative(),
+    draws: z.number().int().nonnegative(),
+    losses: z.number().int().nonnegative(),
+    cleanSheets: z.number().int().nonnegative(),
+  });
+
+export type TeamMatchRecords = z.infer<typeof teamMatchRecordsSchema>;

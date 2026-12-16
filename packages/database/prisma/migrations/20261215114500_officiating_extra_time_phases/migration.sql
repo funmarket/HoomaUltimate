@@ -1,0 +1,3 @@
+ALTER TYPE "OfficiatingPhase" ADD VALUE 'ET_FIRST_HALF';
+ALTER TYPE "OfficiatingPhase" ADD VALUE 'ET_HALF_TIME';
+ALTER TYPE "OfficiatingPhase" ADD VALUE 'ET_SECOND_HALF';

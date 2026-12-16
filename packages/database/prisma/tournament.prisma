@@ -1,6 +1,12 @@
 // Football Tournaments: one Tournament-owned domain. Teams are referenced only by id (Teams owns the team);
 // results are authoritative here and the bracket is derived from them.
 
+/// KNOCKOUT keeps the bracket semantics; LEAGUE is a single round robin with points, shared ranks and no advancement.
+enum TournamentCompetition {
+  KNOCKOUT
+  LEAGUE
+}
+
 enum TournamentStatus {
   REGISTRATION_OPEN
   IN_PROGRESS
@@ -16,23 +22,25 @@ enum TournamentEntryStatus {
 }
 
 model Tournament {
-  id              String            @id @default(cuid())
+  id              String                @id @default(cuid())
   organizerUserId String
   name            String
   description     String?
   format          FootballFormat
+  competition     TournamentCompetition @default(KNOCKOUT)
+  extraTimeRules  Json?
   maxTeams        Int
   // Venue-local scheduling zone, chosen by the organizer; there is no implicit country default.
   timezone        String
-  status          TournamentStatus  @default(REGISTRATION_OPEN)
+  status          TournamentStatus      @default(REGISTRATION_OPEN)
   startedAt       DateTime?
   completedAt     DateTime?
-  championEntryId String?           @unique
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
-  organizer       User              @relation("TournamentOrganizer", fields: [organizerUserId], references: [id], onDelete: Restrict)
-  entries         TournamentEntry[] @relation("TournamentEntries")
-  champion        TournamentEntry?  @relation("TournamentChampion", fields: [championEntryId], references: [id], onDelete: SetNull)
+  championEntryId String?               @unique
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  organizer       User                  @relation("TournamentOrganizer", fields: [organizerUserId], references: [id], onDelete: Restrict)
+  entries         TournamentEntry[]     @relation("TournamentEntries")
+  champion        TournamentEntry?      @relation("TournamentChampion", fields: [championEntryId], references: [id], onDelete: SetNull)
   matches         TournamentMatch[]
 
   @@index([status, createdAt])
@@ -78,6 +86,7 @@ model TournamentMatch {
   homePenalties Int?
   awayPenalties Int?
   winnerEntryId String?
+  advancementMethod TournamentAdvancementMethod?
   completedAt   DateTime?
   tournament    Tournament                      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   home          TournamentEntry?                @relation("TournamentMatchHome", fields: [homeEntryId], references: [id], onDelete: Restrict)
@@ -100,6 +109,12 @@ enum TournamentResultSource {
   OFFICIAL
 }
 
+enum TournamentAdvancementMethod {
+  ADVANCEMENT_BETTER_STATS
+  ADVANCEMENT_COIN_TOSS
+  ADVANCEMENT_REFEREE_DECISION
+}
+
 model TournamentMatchResultRevision {
   id               String          @id @default(cuid())
   matchId          String
@@ -112,7 +127,9 @@ model TournamentMatchResultRevision {
   awayScore        Int
   homePenalties    Int?
   awayPenalties    Int?
-  winnerEntryId    String
+  /// Null for a confirmed league draw; a knockout result always has a winner.
+  winnerEntryId    String?
+  advancementMethod TournamentAdvancementMethod?
   // Null only for results recorded before revisions existed (no recorder was kept) or after the recorder's account was deleted.
   recordedByUserId String?
   // Null for the original record; required for every correction.
@@ -140,6 +157,8 @@ model TournamentConfirmedFact {
   teamEntryId        String?
   appearance         Boolean             @default(false)
   goals              Int                 @default(0)
+  assists Int @default(0)
+  playingSeconds Int?
   yellowCards        Int                 @default(0)
   redCards           Int                 @default(0)
   fouls              Int                 @default(0)

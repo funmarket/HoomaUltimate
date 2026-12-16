@@ -2,7 +2,7 @@
  * What a Tournament screen carries between routes, so that returning to it restores the same tab, round and
  * scroll position. It lives in router history state; nothing here is a source of tournament data.
  */
-export type TournamentTab = "bracket" | "matchday" | "fixtures" | "teams";
+export type TournamentTab = "bracket" | "table" | "matchday" | "fixtures" | "teams";
 
 export interface ReturnState {
   readonly tab?: TournamentTab;
@@ -20,7 +20,7 @@ export interface FixtureNavigation {
   readonly returnState: ReturnState;
 }
 
-const TABS: readonly TournamentTab[] = ["bracket", "matchday", "fixtures", "teams"];
+const TABS: readonly TournamentTab[] = ["bracket", "table", "matchday", "fixtures", "teams"];
 
 /** Router state is untrusted input: keep only the fields this module understands, with valid values. */
 export function readReturnState(state: unknown): ReturnState {

@@ -35,6 +35,30 @@ test("The approved live controls are present: four events, stoppage, added time,
   assert.match(card, /Match events/);
 });
 
+test("Pause and Resume sit beside Added time in the live control row", () => {
+  const controls = card.slice(card.indexOf('className="referee-board-card__controls"'));
+  assert.match(controls, /\{clockControl\}[\s\S]*Added time/);
+  assert.doesNotMatch(
+    card.slice(0, card.indexOf('className="referee-board-card__controls"')),
+    /\{clockControl\}/,
+  );
+});
+
+test("TeamGame Board mount is stable across setup revisions and refreshes", () => {
+  const page = source("packages/frontend/src/officiating/TeamGameRefereePage.tsx");
+  assert.match(page, /<RefereeBoardPanel\s+api=\{boardApi\}/);
+  assert.doesNotMatch(page, /<RefereeBoardPanel\s+key=\{/);
+  assert.match(panel, /contextKey =/);
+});
+
+test("Inline and focused views preserve one account-and-fixture Board subtree", () => {
+  assert.match(panel, /import \{ RefereeConsole \} from "\.\/RefereeConsole"/);
+  assert.match(panel, /const inConsole = consoleAvailable && consoleContext === contextKey/);
+  assert.match(panel, /<RefereeConsole key=\{contextKey\} focused=\{inConsole\}/);
+  assert.doesNotMatch(panel, /return inConsole \?/);
+  assert.match(card, /data-console-exit/);
+});
+
 test("The panel wires the Board card to the server handlers and no superseded card remains", () => {
   assert.match(panel, /<RefereeBoardCard/);
   assert.doesNotMatch(panel, /RefereeRoomCard|RefereeActivationCard/);
@@ -43,8 +67,10 @@ test("The panel wires the Board card to the server handlers and no superseded ca
   assert.match(panel, /command: "START_SECOND_HALF"/);
 });
 
-test("The official can resubmit a returned report: the FULL_TIME block is not hidden once a report exists", () => {
-  assert.match(panel, /\(!state\.report \|\| state\.report\.status === "RETURNED"\)/);
-  assert.match(panel, /Resubmit official report/);
-  assert.match(panel, /Returned by the organizer\$\{/);
+test("The whistle and the official report seal use separate controls", () => {
+  assert.match(panel, /command: "FULL_TIME"/);
+  assert.match(panel, /Final whistle/);
+  assert.match(panel, /command: "SEAL_REPORT"/);
+  assert.match(panel, /Seal Official Report/);
+  assert.doesNotMatch(panel, /submitReport|confirmReport|returnReport/);
 });

@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
+import {
+  constants,
+  createHash,
+  generateKeyPairSync,
+  privateDecrypt,
+  randomUUID,
+} from "node:crypto";
 import type { Server } from "node:http";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
+import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 
@@ -15,17 +23,39 @@ const config = loadApiConfig({
   DATABASE_URL: databaseUrl,
   WEB_ORIGIN: "http://localhost:5173",
   TELEGRAM_ORIGIN: "http://localhost:5174",
-  TELEGRAM_BOT_TOKEN: "referee-confirmation-http-token",
+  TELEGRAM_BOT_TOKEN: randomUUID(),
 });
 const db = getDatabaseClient();
-const PASSWORD = "correct horse battery staple";
+
+function recoveryIdentity() {
+  const pair = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: "spki", format: "der" },
+    privateKeyEncoding: { type: "pkcs8", format: "der" },
+  });
+  return {
+    recoveryPublicKey: pair.publicKey.toString("base64url"),
+    recover(ciphertext: string) {
+      return privateDecrypt(
+        {
+          key: pair.privateKey,
+          format: "der",
+          type: "pkcs8",
+          padding: constants.RSA_PKCS1_OAEP_PADDING,
+          oaepHash: "sha256",
+        },
+        Buffer.from(ciphertext, "base64url"),
+      ).toString("hex");
+    },
+  };
+}
 
 /**
  * The full journey over real HTTP: real registration and session cookies, the real tournament and Referee Board
  * routes, the composed container (with confirmation enabled through its environment switch) and the database.
  * Nothing is stubbed; every write is read back through the API or the database.
  */
-test("official report journey over HTTP: submit, return, resubmit, confirm, projection", async () => {
+test("The Tournament whistle opens review and sealing projects official facts exactly once", async () => {
   const previous = process.env.OFFICIATING_CONFIRMATION_ENABLED;
   process.env.OFFICIATING_CONFIRMATION_ENABLED = "true";
   const container = createContainer(config);
@@ -44,7 +74,7 @@ test("official report journey over HTTP: submit, return, resubmit, confirm, proj
         loginUsername: `${name}${suffix}`.replace(/[^a-z0-9_]/gi, "").slice(0, 40),
         displayUsername: `${name}${suffix}`.replace(/[^a-z0-9_]/gi, "").slice(0, 40),
         displayName: `${name} member`,
-        password: PASSWORD,
+        password: randomUUID(),
       }),
     });
     assert.equal(response.status, 201, `${name} registers`);
@@ -58,6 +88,8 @@ test("official report journey over HTTP: submit, return, resubmit, confirm, proj
     return { cookie, userId: credential!.userId };
   };
 
+  // The integration journey intentionally reads many endpoint-specific response shapes.
+  /* eslint-disable @typescript-eslint/no-explicit-any */
   const call = async (
     method: string,
     path: string,
@@ -77,6 +109,7 @@ test("official report journey over HTTP: submit, return, resubmit, confirm, proj
     const isJson = text.startsWith("{") || text.startsWith("[");
     return { status: response.status, json: isJson ? JSON.parse(text) : null, text };
   };
+  /* eslint-enable @typescript-eslint/no-explicit-any */
 
   const organizer = await session("orgz");
   const official = await session("offc");
@@ -180,6 +213,108 @@ test("official report journey over HTTP: submit, return, resubmit, confirm, proj
         expectedRevision: state.revision,
       })
     ).json;
+    const clientClockAnchor = new Date().toISOString();
+    const recovery = recoveryIdentity();
+    const otherRecovery = recoveryIdentity();
+    const prepareBody = {
+      deviceId: randomUUID(),
+      clientClockAnchor,
+      recoveryPublicKey: recovery.recoveryPublicKey,
+    };
+    const differentDevice = {
+      deviceId: randomUUID(),
+      clientClockAnchor,
+      recoveryPublicKey: otherRecovery.recoveryPublicKey,
+    };
+    const sendPreparation = (body: unknown) =>
+      fetch(`${origin}${board}/recording/prepare`, {
+        method: "POST",
+        headers: {
+          origin: config.WEB_ORIGIN,
+          cookie: official.cookie,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+    const [prepareA, prepareB] = await Promise.all([
+      sendPreparation(prepareBody),
+      sendPreparation(differentDevice),
+    ]);
+    assert.deepEqual(
+      [prepareA.status, prepareB.status].sort(),
+      [200, 409],
+      "fixture lock allows one simultaneous device identity to create the unresolved epoch",
+    );
+    const winningBody = prepareA.status === 200 ? prepareBody : differentDevice;
+    const winningIdentity = prepareA.status === 200 ? recovery : otherRecovery;
+    // The first successful response is deliberately discarded after the server commits the epoch.
+    // The client retains only its persisted request identity and recovers the result by retrying it.
+    await Promise.all([prepareA.body?.cancel(), prepareB.body?.cancel()]);
+    const prepared = await call("POST", `${board}/recording/prepare`, official.cookie, winningBody);
+    assert.equal(prepared.status, 200, prepared.text);
+    assert.ok(prepared.json.epoch);
+    assert.equal(typeof prepared.json.credentialCiphertext, "string");
+    assert.equal("token" in prepared.json, false, "the API never returns a plaintext token");
+    const deviceToken = winningIdentity.recover(prepared.json.credentialCiphertext);
+    assert.match(deviceToken, /^[a-f0-9]{64}$/);
+    const recordingRows = await db.officiatingDeviceRecording.findMany({
+      where: { officiatingMatch: { tournamentMatchId: m } },
+    });
+    assert.equal(recordingRows.length, 1, "retry reuses the one committed epoch");
+    assert.equal(recordingRows[0]!.deviceId, winningBody.deviceId);
+    assert.equal(
+      recordingRows[0]!.tokenDigest,
+      createHash("sha256").update(deviceToken).digest("hex"),
+    );
+    assert.equal(recordingRows[0]!.recoveryTokenCiphertext, prepared.json.credentialCiphertext);
+    assert.equal(JSON.stringify(recordingRows[0]).includes(deviceToken), false);
+    const changedKeyRetry = await call("POST", `${board}/recording/prepare`, official.cookie, {
+      ...winningBody,
+      recoveryPublicKey: recoveryIdentity().recoveryPublicKey,
+    });
+    assert.equal(changedKeyRetry.status, 409, "device identity cannot change its recovery key");
+    const differentIdentityRetry = await call(
+      "POST",
+      `${board}/recording/prepare`,
+      official.cookie,
+      { ...differentDevice, deviceId: randomUUID() },
+    );
+    assert.equal(
+      differentIdentityRetry.status,
+      409,
+      "another device cannot take over an open epoch",
+    );
+    const deviceSession = { ...prepared.json, token: deviceToken };
+    let deviceSequence = 0;
+    const replay = async (command: {
+      kind: "PERIOD" | "EVENT";
+      payload: Record<string, unknown>;
+    }) => {
+      deviceSequence++;
+      return call("POST", `${board}/recording/commands`, official.cookie, {
+        epoch: prepared.json.epoch,
+        token: deviceSession.token,
+        sequence: deviceSequence,
+        idempotencyKey: `device-command-${suffix}-${deviceSequence}`,
+        payloadDigest: devicePayloadDigest(command),
+        recordedAt: clientClockAnchor,
+        command,
+      });
+    };
+    const unauthorizedCommand = {
+      kind: "PERIOD" as const,
+      payload: { command: "KICKOFF", expectedRevision: state.revision },
+    };
+    const unauthorizedReplay = await call("POST", `${board}/recording/commands`, outsider.cookie, {
+      epoch: prepared.json.epoch,
+      token: deviceSession.token,
+      sequence: 1,
+      idempotencyKey: `unauthorized-device-${suffix}`,
+      payloadDigest: devicePayloadDigest(unauthorizedCommand),
+      recordedAt: clientClockAnchor,
+      command: unauthorizedCommand,
+    });
+    assert.equal(unauthorizedReplay.status, 403);
     const freezeHome = await call(
       "PUT",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.homeEntryId}`,
@@ -201,65 +336,172 @@ test("official report journey over HTTP: submit, return, resubmit, confirm, proj
     );
     assert.equal(freezeAway.status, 204);
 
-    // Play: kickoff, one home goal, both periods, full time.
+    // Play: authenticated original-device replay of kickoff, one home goal, both periods and full time.
     const period = (command: string) => async (expectedRevision: number) =>
       call("POST", `${board}/period`, official.cookie, { command, expectedRevision });
-    state = (await period("KICKOFF")(state.revision)).json;
-    state = (
-      await call("POST", `${board}/events`, official.cookie, {
+    const kickoff = await replay({
+      kind: "PERIOD",
+      payload: { command: "KICKOFF", expectedRevision: state.revision },
+    });
+    assert.equal(kickoff.status, 200, kickoff.text);
+    state = kickoff.json;
+    const goal = await replay({
+      kind: "EVENT",
+      payload: {
         kind: "GOAL",
         commandKey: `http-goal-${suffix}`,
         side: "HOME",
         playerUserId: home1.userId,
         expectedRevision: state.revision,
+      },
+    });
+    assert.equal(goal.status, 200, goal.text);
+    state = goal.json;
+    assert.equal(state.score.home, 1);
+    const livePlayer = await call("GET", "/api/v1/officiating/records/me", home1.cookie);
+    assert.equal(livePlayer.json.goals, 1);
+    assert.equal(livePlayer.json.liveMatches, 1);
+    assert.equal(livePlayer.json.playedMatches, 0);
+    const liveTeam = await call(
+      "GET",
+      `/api/v1/tournaments/${tournamentId}/matches/${m}/team-facts`,
+      organizer.cookie,
+    );
+    assert.equal(liveTeam.json.live, true);
+    assert.ok(liveTeam.json.players.some((player: { goals: number }) => player.goals === 1));
+    state = (
+      await replay({
+        kind: "PERIOD",
+        payload: { command: "END_FIRST_PERIOD", expectedRevision: state.revision },
       })
     ).json;
-    assert.equal(state.score.home, 1);
-    state = (await period("END_FIRST_PERIOD")(state.revision)).json;
-    state = (await period("START_SECOND_HALF")(state.revision)).json;
-    state = (await period("FULL_TIME")(state.revision)).json;
-    assert.equal(state.phase, "FULL_TIME");
-
-    // The official submits; an outsider sees no report and cannot review it.
-    const submitted = await call("POST", `${board}/report`, official.cookie, {
-      expectedRevision: state.revision,
+    state = (
+      await replay({
+        kind: "PERIOD",
+        payload: { command: "START_SECOND_HALF", expectedRevision: state.revision },
+      })
+    ).json;
+    const endRevision = state.revision;
+    const unauthorized = await call("POST", `${board}/period`, outsider.cookie, {
+      command: "FULL_TIME",
+      expectedRevision: endRevision,
     });
-    assert.equal(submitted.status, 200);
-    assert.equal(submitted.json.report.status, "SUBMITTED");
-    const digest = submitted.json.report.factsDigest as string;
-    const viewed = await call("GET", board, outsider.cookie);
-    assert.equal(viewed.json.report, null);
-    assert.equal(viewed.json.viewer.canReviewReport, false);
-    const refused = await call("POST", `${board}/report/confirm`, outsider.cookie, {
-      factsDigest: digest,
-    });
-    assert.equal(refused.status, 403);
-    assert.equal(refused.json.error?.code ?? refused.json.code, "OFFICIATING_FORBIDDEN");
-
-    // The organizer sees the review controls, returns the report with a reason, and the official resubmits.
-    const reviewer = (await call("GET", board, organizer.cookie)).json;
-    assert.equal(reviewer.viewer.canReviewReport, true);
-    const returned = await call("POST", `${board}/report/return`, organizer.cookie, {
-      factsDigest: digest,
-      reason: "Recheck the goal",
-    });
-    assert.equal(returned.status, 200);
-    assert.equal(returned.json.report.status, "RETURNED");
-    const resubmitted = await call("POST", `${board}/report`, official.cookie, {
-      expectedRevision: returned.json.revision,
-    });
-    assert.equal(resubmitted.json.report.status, "SUBMITTED");
-    assert.deepEqual(
-      resubmitted.json.report.history.map((step: { action: string }) => step.action),
-      ["SUBMITTED", "RETURNED", "RESUBMITTED"],
+    assert.equal(unauthorized.status, 403);
+    const fullTimeCommand = {
+      kind: "PERIOD" as const,
+      payload: { command: "FULL_TIME", expectedRevision: endRevision },
+    };
+    deviceSequence++;
+    const fullTimeReplay = {
+      epoch: prepared.json.epoch,
+      token: deviceSession.token,
+      sequence: deviceSequence,
+      idempotencyKey: `device-command-${suffix}-${deviceSequence}`,
+      payloadDigest: devicePayloadDigest(fullTimeCommand),
+      recordedAt: clientClockAnchor,
+      command: fullTimeCommand,
+    };
+    const [ended, retry] = await Promise.all([
+      call("POST", `${board}/recording/commands`, official.cookie, fullTimeReplay),
+      call("POST", `${board}/recording/commands`, official.cookie, fullTimeReplay),
+    ]);
+    assert.equal(ended.status, 200, ended.text);
+    assert.equal(retry.status, 200, retry.text);
+    for (const response of [ended, retry]) {
+      assert.equal(response.status, 200);
+      assert.equal(response.json.phase, "FULL_TIME");
+      assert.equal(response.json.report.status, "SUBMITTED");
+      assert.equal(response.json.score.home, 1);
+      assert.equal(response.json.clockRunning, false);
+    }
+    assert.equal((await call("GET", board, outsider.cookie)).json.report, null);
+    assert.equal(await db.tournamentConfirmedFact.count({ where: { tournamentMatchId: m } }), 0);
+    const provisional = await call("GET", "/api/v1/officiating/records/me", home1.cookie);
+    assert.equal(provisional.json.goals, 1);
+    assert.equal(provisional.json.liveMatches, 1);
+    assert.equal(provisional.json.playedMatches, 0);
+    const reviewTeam = await call(
+      "GET",
+      `/api/v1/tournaments/${tournamentId}/matches/${m}/team-facts`,
+      organizer.cookie,
     );
-
-    // Confirmation applies the official result to Tournament and projects the facts.
-    const confirmed = await call("POST", `${board}/report/confirm`, organizer.cookie, {
-      factsDigest: resubmitted.json.report.factsDigest,
+    assert.equal(reviewTeam.json.live, true);
+    assert.ok(reviewTeam.json.players.some((player: { goals: number }) => player.goals === 1));
+    const reviewRevision = ended.json.revision;
+    const blockedSeal = await period("SEAL_REPORT")(reviewRevision);
+    assert.equal(blockedSeal.status, 409);
+    const ack = await call("POST", `${board}/recording/ack`, official.cookie, {
+      epoch: prepared.json.epoch,
+      token: deviceSession.token,
+      acknowledgedSequence: deviceSequence,
+      outboxRemainingCount: 0,
     });
-    assert.equal(confirmed.status, 200);
-    assert.equal(confirmed.json.report.status, "CONFIRMED");
+    assert.equal(ack.status, 200, ack.text);
+    assert.equal(ack.json.syncState, "SYNCED");
+    const closeBody = {
+      epoch: prepared.json.epoch,
+      token: deviceSession.token,
+      lastSequence: deviceSequence,
+    };
+    const dropCommittedCloseResponse = async () => {
+      const committed = await call("POST", `${board}/recording/close`, official.cookie, closeBody);
+      assert.equal(committed.status, 200, committed.text);
+      throw new TypeError("simulated lost HTTP response after closure commit");
+    };
+    await assert.rejects(dropCommittedCloseResponse(), /simulated lost HTTP response/);
+    const closed = await call("POST", `${board}/recording/close`, official.cookie, closeBody);
+    assert.equal(closed.status, 200, closed.text);
+    assert.equal(closed.json.syncState, "CLOSED");
+    const persistedReceipt = closed.json.closureReceipt;
+    const persistedClosure = await db.officiatingDeviceRecording.findUniqueOrThrow({
+      where: { id: prepared.json.epoch },
+    });
+    assert.equal(persistedClosure.state, "CLOSED");
+    assert.equal(persistedClosure.closureSequence, deviceSequence);
+    assert.equal(persistedClosure.closureBoardRevision, persistedReceipt.boardRevision);
+    const closureCount = await db.officiatingDeviceRecording.count({
+      where: { id: prepared.json.epoch, state: "CLOSED" },
+    });
+    assert.equal(closureCount, 1);
+    const ackAfterClose = await call("POST", `${board}/recording/ack`, official.cookie, {
+      epoch: prepared.json.epoch,
+      token: deviceSession.token,
+      acknowledgedSequence: deviceSequence,
+      outboxRemainingCount: 0,
+    });
+    assert.equal(ackAfterClose.status, 200, ackAfterClose.text);
+    assert.deepEqual(ackAfterClose.json.closureReceipt, closed.json.closureReceipt);
+    const wrongTokenClose = await call("POST", `${board}/recording/close`, official.cookie, {
+      ...closeBody,
+      token: `${deviceSession.token.slice(0, -1)}${deviceSession.token.endsWith("0") ? "1" : "0"}`,
+    });
+    assert.equal(wrongTokenClose.status, 403);
+    const unauthorizedClose = await call(
+      "POST",
+      `${board}/recording/close`,
+      outsider.cookie,
+      closeBody,
+    );
+    assert.equal(unauthorizedClose.status, 403);
+    const mismatchedClose = await call("POST", `${board}/recording/close`, official.cookie, {
+      ...closeBody,
+      lastSequence: deviceSequence + 1,
+    });
+    assert.equal(mismatchedClose.status, 409);
+    const furtherCommand = await call("POST", `${board}/recording/commands`, official.cookie, {
+      ...fullTimeReplay,
+      sequence: deviceSequence + 1,
+      idempotencyKey: `post-close-${suffix}`,
+    });
+    assert.equal(furtherCommand.status, 409, "closed epochs reject all later commands");
+    const [sealed, sealRetry] = await Promise.all([
+      period("SEAL_REPORT")(reviewRevision),
+      period("SEAL_REPORT")(reviewRevision),
+    ]);
+    for (const response of [sealed, sealRetry]) {
+      assert.equal(response.status, 200, response.text);
+      assert.equal(response.json.report.status, "CONFIRMED");
+    }
 
     const after = (await call("GET", `/api/v1/tournaments/${tournamentId}`, organizer.cookie)).json;
     const played = after.matches.find((candidate: { id: string }) => candidate.id === m);
@@ -273,6 +515,10 @@ test("official report journey over HTTP: submit, return, resubmit, confirm, proj
     assert.equal(mine.json.items.length, 1);
     assert.equal(mine.json.items[0].goals, 1);
     assert.equal(mine.json.items[0].role, "PLAYER");
+    const finalPlayer = await call("GET", "/api/v1/officiating/records/me", home1.cookie);
+    assert.equal(finalPlayer.json.goals, 1);
+    assert.equal(finalPlayer.json.playedMatches, 1);
+    assert.equal(finalPlayer.json.liveMatches, 0);
     const officialFacts = await call(
       "GET",
       "/api/v1/tournaments/confirmed-facts/me",
@@ -281,11 +527,6 @@ test("official report journey over HTTP: submit, return, resubmit, confirm, proj
     assert.equal(officialFacts.json.items[0].role, "REFEREE");
     assert.equal(officialFacts.json.items[0].appearance, false);
 
-    // Replaying the confirmation over HTTP changes nothing.
-    const replay = await call("POST", `${board}/report/confirm`, organizer.cookie, {
-      factsDigest: resubmitted.json.report.factsDigest,
-    });
-    assert.equal(replay.json.report.status, "CONFIRMED");
     assert.equal(await db.tournamentConfirmedFact.count({ where: { tournamentMatchId: m } }), 3);
   } finally {
     server.closeAllConnections();

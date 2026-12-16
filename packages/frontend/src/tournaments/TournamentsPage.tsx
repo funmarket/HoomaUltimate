@@ -41,7 +41,13 @@ export function TournamentsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [format, setFormat] = useState<TournamentCreate["format"]>("FIVE_V_FIVE");
+  const [competition, setCompetition] = useState<TournamentCreate["competition"]>("KNOCKOUT");
+  const [extraTimeMode, setExtraTimeMode] = useState<"OFF" | "STANDARD" | "GOLDEN_GOAL">("OFF");
+  const [substitutionLimit, setSubstitutionLimit] = useState("");
+  const [extraTimeMinutes, setExtraTimeMinutes] = useState("15");
   const [maxTeams, setMaxTeams] = useState("8");
+  // The initial League cap (owner-approved): a single round robin of at most 16 Teams.
+  const maxTeamsCap = competition === "LEAGUE" ? 16 : 64;
   const signInHref = authenticationHref("/tournaments");
   const status = FILTERS.find((item) => item.key === filter)!.status;
   const page = useRef<AbortController | null>(null);
@@ -120,6 +126,15 @@ export function TournamentsPage() {
         name: name.trim(),
         ...(trimmed ? { description: trimmed } : {}),
         format,
+        competition,
+        ...(competition === "KNOCKOUT" &&
+          extraTimeMode !== "OFF" && {
+            extraTime: {
+              mode: extraTimeMode,
+              halfDurationMinutes: Number(extraTimeMinutes),
+              ...(substitutionLimit !== "" && { substitutionLimit: Number(substitutionLimit) }),
+            },
+          }),
         maxTeams: Number(maxTeams),
         timezone: device.timezone,
       });
@@ -212,12 +227,72 @@ export function TournamentsPage() {
               </select>
             </label>
             <label className="hooma-field">
-              <span>Teams (2-64)</span>
+              <span>Competition</span>
+              <select
+                value={competition}
+                onChange={(e) => {
+                  const next = e.target.value as TournamentCreate["competition"];
+                  setCompetition(next);
+                  // A league holds at most 16 Teams; keep the entered number inside the cap.
+                  if (next === "LEAGUE" && Number(maxTeams) > 16) setMaxTeams("16");
+                }}
+              >
+                <option value="KNOCKOUT">Knockout bracket</option>
+                <option value="LEAGUE">League (round robin, up to 16 Teams)</option>
+              </select>
+            </label>
+            {competition === "KNOCKOUT" ? (
+              <label className="hooma-field">
+                <span>Extra time</span>
+                <select
+                  value={extraTimeMode}
+                  onChange={(event) => {
+                    const mode = event.target.value;
+                    if (mode === "OFF" || mode === "STANDARD" || mode === "GOLDEN_GOAL")
+                      setExtraTimeMode(mode);
+                  }}
+                >
+                  <option value="OFF">Disabled</option>
+                  <option value="STANDARD">Two equal halves</option>
+                  <option value="GOLDEN_GOAL">Golden goal (grassroots competition rule)</option>
+                </select>
+              </label>
+            ) : null}
+            {competition === "KNOCKOUT" && extraTimeMode !== "OFF" ? (
+              <label className="hooma-field">
+                <span>Minutes per extra-time half</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={5}
+                  max={15}
+                  step={1}
+                  required
+                  value={extraTimeMinutes}
+                  onChange={(event) => setExtraTimeMinutes(event.target.value)}
+                />
+              </label>
+            ) : null}
+            {competition === "KNOCKOUT" && extraTimeMode !== "OFF" ? (
+              <label className="hooma-field">
+                <span>Substitution limit per team (optional)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  value={substitutionLimit}
+                  onChange={(event) => setSubstitutionLimit(event.target.value)}
+                />
+              </label>
+            ) : null}
+            <label className="hooma-field">
+              <span>{`Teams (2-${maxTeamsCap})`}</span>
               <input
                 type="number"
                 inputMode="numeric"
                 min={2}
-                max={64}
+                max={maxTeamsCap}
                 step={1}
                 value={maxTeams}
                 required

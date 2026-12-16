@@ -8,7 +8,7 @@ import type {
 } from "@hooma/contracts/tournaments";
 import { useHoomaFrontend } from "../context";
 import { createTournamentsApi } from "./api";
-import { formatKickoff, roundLabel, statusLabel } from "./tournament-format";
+import { fixtureRoundLabel, formatKickoff, statusLabel } from "./tournament-format";
 import "./tournaments.css";
 
 type Side = { id: string; name: string; badgeUrl: string | null };
@@ -144,7 +144,7 @@ export function TournamentCoachingBoardPage({
           <h2 id="coaching-next">Next fixture</h2>
           {next ? (
             <TeamMatchCard
-              eyebrow={`${roundLabel(next.round, board.totalRounds)} · ${next.position}`}
+              eyebrow={`${fixtureRoundLabel(next.round, board.totalRounds, board.tournament.competition)} · ${next.position}`}
               statusLabel="Scheduled"
               statusTone="accent"
               home={team}
@@ -179,8 +179,12 @@ export function TournamentCoachingBoardPage({
                     {fixture.outcome === "WON" ? "Won" : "Lost"} {scoreText(fixture)}
                   </strong>
                   <span>
-                    {roundLabel(fixture.round, board.totalRounds)} · vs{" "}
-                    {fixture.opponent?.name ?? "Opponent to be decided"}
+                    {fixtureRoundLabel(
+                      fixture.round,
+                      board.totalRounds,
+                      board.tournament.competition,
+                    )}{" "}
+                    · vs {fixture.opponent?.name ?? "Opponent to be decided"}
                   </span>
                   {fixture.scheduledAt ? <span>{formatKickoff(fixture.scheduledAt)}</span> : null}
                   <button
