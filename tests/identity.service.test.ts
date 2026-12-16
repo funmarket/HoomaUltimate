@@ -129,6 +129,10 @@ class FakeIdentityRepository implements IdentityRepository {
     return "telegram-user";
   }
 
+  async listReferees() {
+    return { items: [], nextCursor: null };
+  }
+
   async findProfile(): Promise<ProfileRecord | null> {
     return this.profileRecord;
   }
@@ -144,6 +148,9 @@ class FakeIdentityRepository implements IdentityRepository {
         bio: input.bio,
       },
       identities: input.identities,
+      refereeDirectoryOptIn:
+        input.identities.includes("REFEREE") &&
+        (input.refereeDirectoryOptIn ?? this.profileRecord?.refereeDirectoryOptIn ?? false),
       player:
         input.identities.includes("PLAYER") && input.player
           ? { ...input.player, overallRating: existingRating }

@@ -157,6 +157,8 @@ const profile = {
   athlete: "Athlete",
   referee: "Referee",
   refereeCard: "Referee Card",
+  refereeDirectoryOptIn: "List me in Play → Referees",
+  refereeDirectoryPrivacy: "Only your display name, avatar and username will be shown. This does not grant match authority.",
   refereeSelfDeclared: "Self-declared identity · not an officiating qualification",
   editRefereeIdentity: "Edit profile identity",
   beginner: "Beginner",

@@ -1374,3 +1374,17 @@
 .referee-profile-card .profile-context-link {
   min-height: 48px;
 }
+
+.referee-directory-opt-in {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 48px;
+  overflow-wrap: anywhere;
+}
+.referee-directory-opt-in input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--app-positive);
+}

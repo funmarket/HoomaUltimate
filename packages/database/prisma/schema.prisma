@@ -569,9 +569,12 @@ model UserPresentation {
   showDriverStatusOnPublicProfile Boolean @default(false)
   showDriverVehicleOnPublicProfile Boolean @default(false)
   showPitchOwnershipOnPublicProfile Boolean @default(false)
+  refereeDirectoryOptIn Boolean @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([refereeDirectoryOptIn, username])
 }
 
 model PlayerProfile {

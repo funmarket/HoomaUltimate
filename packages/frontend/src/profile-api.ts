@@ -1,6 +1,7 @@
 import type { PlayerMatchRecords } from "@hooma/contracts/officiating";
 import type {
   ProfileVisibility,
+  RefereeDirectoryPage,
   ProfileVisibilityUpdate,
   ProfileIdentity,
   ProfileResponse,
@@ -33,6 +34,12 @@ export type CanonicalPublicProfile = {
 
 export function createProfileApi(transport: HoomaTransport) {
   return {
+    refereeDirectory: (cursor?: string, signal?: AbortSignal) =>
+      request<RefereeDirectoryPage>(
+        transport,
+        `/api/public/v1/profiles/directory/referees${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+        { ...(signal ? { signal } : {}) },
+      ),
     mine: () => request<ProfileResponse>(transport, "/api/v1/me/profile"),
     playerMatchRecords: (signal: AbortSignal) =>
       request<PlayerMatchRecords>(transport, "/api/v1/officiating/records/me", { signal }),
