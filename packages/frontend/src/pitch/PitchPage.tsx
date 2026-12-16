@@ -1,4 +1,3 @@
-import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { PublicPitch } from "@hooma/contracts/pitch";
@@ -28,10 +27,17 @@ import { usePitchAvailabilitySearch } from "./usePitchAvailabilitySearch";
 
 type PitchSource = "OWNER" | "FANHUB" | "LEGACY";
 
-const SOURCE_TABS: readonly PitchSource[] = ["OWNER", "FANHUB", "LEGACY"];
+const SOURCE_TABS: readonly {
+  readonly source: PitchSource;
+  readonly label: string;
+  readonly accessibleName: string;
+}[] = [
+  { source: "OWNER", label: "By Owner", accessibleName: "By Owner" },
+  { source: "FANHUB", label: "FanHub", accessibleName: "FanHub" },
+  { source: "LEGACY", label: "Pending", accessibleName: "Source pending" },
+];
 
 export function PitchPage() {
-  const { t } = usePitchText();
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -44,7 +50,7 @@ export function PitchPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [nearbyRevision, setNearbyRevision] = useState(0);
   const [nearbyPending, setNearbyPending] = useState(false);
-  const [nearbyError, setNearbyError] = useState<Parameters<typeof t>[0] | "">("");
+  const [nearbyError, setNearbyError] = useState("");
   const nearbyRequest = useRef(0);
   const deviceSession = useRef<DeviceLocationSession | null>(null);
   const locationAbort = useRef<AbortController | null>(null);
@@ -68,8 +74,7 @@ export function PitchPage() {
     [filters, nearbyLocation, selectedBookingResourceId],
   );
   const [activeSource, setActiveSource] = useState<PitchSource>("OWNER");
-  const [loadError, setError] = useState<string | null>("");
-  const error = loadError ?? t("pitchLoadError");
+  const [error, setError] = useState("");
   const reservationFlow = usePitchReservation({
     hoomaApi,
     api,
@@ -126,15 +131,15 @@ export function PitchPage() {
       if (requestId !== nearbyRequest.current) return;
       if (!result.ok) {
         const messages = {
-          PERMISSION_DENIED: "locationDenied",
-          UNAVAILABLE: "locationUnavailable",
-          TIMEOUT: "locationTimeout",
-          UNSUPPORTED: "locationUnsupported",
+          PERMISSION_DENIED: "Location permission was denied. You can still search by area.",
+          UNAVAILABLE: "Your location is unavailable. You can still search by area.",
+          TIMEOUT: "Location took too long. Try again or search by area.",
+          UNSUPPORTED: "This device does not support location. You can still search by area.",
           CANCELLED: "",
-          INVALID_OPTIONS: "locationInvalidOptions",
-          INVALID_POSITION: "locationInvalid",
-          STALE_POSITION: "locationStale",
-          LOW_ACCURACY: "locationAccuracy",
+          INVALID_OPTIONS: "Location could not be requested. Try again.",
+          INVALID_POSITION: "Your device returned an invalid location. Try again.",
+          STALE_POSITION: "A fresh location was unavailable. Try again.",
+          LOW_ACCURACY: "Your location was not accurate enough. Try again.",
         } as const;
         setNearbyError(messages[result.reason]);
         return;
@@ -143,7 +148,8 @@ export function PitchPage() {
       setNearbyRevision((revision) => revision + 1);
       if (!searchParams.has("date")) setSearchParams(serializePitchSearchFilters(filters));
     } catch {
-      if (requestId === nearbyRequest.current) setNearbyError("locationError");
+      if (requestId === nearbyRequest.current)
+        setNearbyError("Unable to get your location. You can still search by area.");
     } finally {
       if (requestId === nearbyRequest.current) {
         setNearbyPending(false);
@@ -159,7 +165,9 @@ export function PitchPage() {
     void api
       .list()
       .then(setItems)
-      .catch((reason) => setError(reason instanceof Error ? reason.message : null));
+      .catch((reason) =>
+        setError(reason instanceof Error ? reason.message : "Unable to load Pitch"),
+      );
   }, [api]);
 
   const grouped = useMemo(
@@ -173,18 +181,12 @@ export function PitchPage() {
 
   const visibleItems = grouped[activeSource];
 
-  const total =
-    visibleItems.length === 1
-      ? t("pitchCountOne")
-      : t("pitchCount", { count: visibleItems.length });
-  const sourceSummary = t(
+  const sourceSummary =
     activeSource === "OWNER"
-      ? "ownerSummary"
+      ? `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} in By Owner`
       : activeSource === "FANHUB"
-        ? "fanSummary"
-        : "pendingSummary",
-    { total },
-  );
+        ? `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} from FanHub`
+        : `${visibleItems.length} ${visibleItems.length === 1 ? "pitch" : "pitches"} with source pending`;
 
   return (
     <section className="pitch-page">
@@ -192,9 +194,11 @@ export function PitchPage() {
       <div className="hooma-lane--content">
         <section className="pitch-availability-search" aria-labelledby="pitch-search-heading">
           <div>
-            <p className="pitch-detail-hero__eyebrow">{t("findEyebrow")}</p>
-            <h1 id="pitch-search-heading">{t("findTitle")}</h1>
-            <p className="muted">{t("liveRates")}</p>
+            <p className="pitch-detail-hero__eyebrow">FIND A FIELD</p>
+            <h1 id="pitch-search-heading">Search available pitches</h1>
+            <p className="muted">
+              Availability and prices come from each venue’s current schedule.
+            </p>
           </div>
           <PitchSearchBar
             key={filterQuery}
@@ -220,31 +224,31 @@ export function PitchPage() {
                 type="button"
                 onClick={() => void searchNearby()}
                 disabled={nearbyPending}
-                aria-label={t(nearbyPending ? "findingLocation" : "currentLocation")}
+                aria-label={nearbyPending ? "Finding your location…" : "Use my current location"}
                 aria-describedby="pitch-nearby-note"
               >
                 <CrosshairIcon size={20} />
-                <span aria-hidden="true">{t(nearbyPending ? "finding" : "nearMe")}</span>
+                <span aria-hidden="true">{nearbyPending ? "Finding…" : "Near me"}</span>
               </button>
               <Link className="pitch-action pitch-action--active" to="/pitch/bookings">
-                {t("myBookings")}
+                My bookings
               </Link>
               <a className="pitch-add-action" href="/pitch/new">
                 <span aria-hidden="true">+</span>
-                {t("addPitch")}
+                Add a Pitch
               </a>
             </div>
             <p id="pitch-nearby-note" className="pitch-search-nearby__note">
-              {t("locationPrivacy")}
+              Uses one fresh location for this search; it is not saved to your profile.
             </p>
             {nearbyLocation ? (
               <p className="muted" role="status">
-                {t("nearbyRadius")}
+                Searching within 25 km of your current location.
               </p>
             ) : null}
             {nearbyError ? (
               <p className="error" role="alert">
-                {t(nearbyError)}
+                {nearbyError}
               </p>
             ) : null}
           </div>
@@ -272,13 +276,12 @@ export function PitchPage() {
           <section className="pitch-availability" aria-live="polite">
             {rebookResourceId ? (
               <p className="muted" role="status">
-                {t("rebook")}
-                {rebookPreferredStart
-                  ? ` ${t("preferredTime", { time: rebookPreferredStart })}`
-                  : ""}
+                Rebooking defaults are prefilled. Choose an available time for the same field; the
+                current price and reservation rules will be checked again.
+                {rebookPreferredStart ? ` Preferred venue time: ${rebookPreferredStart}.` : ""}
               </p>
             ) : null}
-            {availabilityLoading ? <p className="status">{t("checkingAvailability")}</p> : null}
+            {availabilityLoading ? <p className="status">Checking real availability…</p> : null}
             {availabilityError ? <p className="error">{availabilityError}</p> : null}
             {searchParams.has("bookResource") &&
             searchParams.has("bookStartsAt") &&
@@ -290,7 +293,8 @@ export function PitchPage() {
                 slot.startsAt === searchParams.get("bookStartsAt"),
             ) ? (
               <p className="muted" role="status">
-                {t("slotNoLonger")}
+                The selected field and time are no longer available. Choose another time to
+                continue.
               </p>
             ) : null}
             {availability && !availabilityLoading && !availabilityError ? (
@@ -315,21 +319,20 @@ export function PitchPage() {
       ) : null}
 
       <div className="hooma-lane--nav">
-        <div className="pitch-source-tabs" role="tablist" aria-label={t("pitchSource")}>
-          {SOURCE_TABS.map((source) => (
+        <div className="pitch-source-tabs" role="tablist" aria-label="Pitch source">
+          {SOURCE_TABS.map(({ source, label, accessibleName }) => (
             <button
               key={source}
               type="button"
               role="tab"
               aria-selected={activeSource === source}
-              aria-label={`${source === "FANHUB" ? "FanHub" : t(source === "OWNER" ? "byOwner" : "pendingSource")}, ${grouped[source].length}`}
+              aria-label={`${accessibleName}, ${grouped[source].length}`}
               className={
                 activeSource === source ? "pitch-source-tab is-active" : "pitch-source-tab"
               }
               onClick={() => setActiveSource(source)}
             >
-              {source === "FANHUB" ? "FanHub" : t(source === "OWNER" ? "byOwner" : "pendingShort")}{" "}
-              · {grouped[source].length}
+              {label} · {grouped[source].length}
             </button>
           ))}
         </div>
@@ -355,9 +358,11 @@ export function PitchPage() {
 
           {!visibleItems.length && !error ? (
             <div className="pitch-empty panel">
-              <h2>{t("emptyPitches")}</h2>
+              <h2>No pitches in this section yet</h2>
               <p className="muted">
-                {activeSource === "LEGACY" ? t("historicalPitches") : t("approvedPitches")}
+                {activeSource === "LEGACY"
+                  ? "Approved historical pitches with unresolved source will appear here."
+                  : "Approved pitches will appear here when available."}
               </p>
             </div>
           ) : null}

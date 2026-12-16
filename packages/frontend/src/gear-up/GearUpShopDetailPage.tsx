@@ -1,6 +1,6 @@
-import { useAthletesText, type AthletesTranslate } from "../athletes/use-athletes-text";
 import { useEffect, useMemo, useState } from "react";
 import {
+  GEAR_UP_PRODUCT_CATEGORY_LABELS,
   type GearUpPaymentMethod,
   type GearUpProduct,
   type PublicGearUpShop,
@@ -14,19 +14,19 @@ import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createGearUpApi } from "./api";
 import { GearUpProductPreviewCard } from "./GearUpProductPreviewCard";
 import { useGearUpCoverUrls } from "./useGearUpCoverUrls";
+import { GEAR_UP_SPORT_LABELS } from "./presentation";
 
-const PAYMENT_LABELS = {
-  CASH: "cash",
-  CRYPTO: "crypto",
-  CARD_BY_PHONE: "cardByPhone",
-} as const satisfies Record<GearUpPaymentMethod, string>;
+const PAYMENT_LABELS: Record<GearUpPaymentMethod, string> = {
+  CASH: "Cash",
+  CRYPTO: "Crypto",
+  CARD_BY_PHONE: "Card by phone",
+};
 
-function provenanceLabel(shop: PublicGearUpShop, t: AthletesTranslate): string {
-  return shop.place.submissionOrigin === "OWNER" ? t("byOwner") : "FanHub";
+function provenanceLabel(shop: PublicGearUpShop): string {
+  return shop.place.submissionOrigin === "OWNER" ? "By Owner" : "FanHub";
 }
 
 export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) {
-  const { t, language } = useAthletesText();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createGearUpApi(transport), [transport]);
   const [shop, setShop] = useState<PublicGearUpShop | null>(null);
@@ -78,19 +78,19 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
   if (loading)
     return (
       <div className="hooma-lane--content">
-        <p className="status">{t("loadingShop")}</p>
+        <p className="status">Loading Gear Up shop…</p>
       </div>
     );
   if (error)
     return (
       <div className="hooma-lane--content">
-        <p className="error">{language === "en" ? error : t("loadShopError")}</p>
+        <p className="error">{error}</p>
       </div>
     );
   if (!shop)
     return (
       <div className="hooma-lane--content">
-        <p className="error">{t("shopNotFound")}</p>
+        <p className="error">Gear Up shop not found.</p>
       </div>
     );
 
@@ -105,7 +105,7 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
     <section className="gear-up-shop-detail">
       <div className="hooma-lane--content">
         <a className="gear-up-shop-detail__back" href="/athletes/gear-up">
-          {t("backGear")}
+          ← Back to Gear Up
         </a>
       </div>
 
@@ -118,36 +118,30 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
       <div className="hooma-lane--content">
         <header className="gear-up-shop-detail__hero">
           <div className="gear-up-shop-detail__heading">
-            <p className="gear-up-shop-detail__eyebrow">
-              {language === "en"
-                ? shop.offerTypes.join(" · ")
-                : shop.offerTypes
-                    .map((offer) => t(offer === "GEAR" ? "gear" : "sportswear"))
-                    .join(" · ")}
-            </p>
+            <p className="gear-up-shop-detail__eyebrow">{shop.offerTypes.join(" · ")}</p>
             <div className="gear-up-shop-detail__title-row">
               <h1>{shop.place.name}</h1>
-              {shop.verifiedOwner ? <span>{t("verifiedOwner")}</span> : null}
+              {shop.verifiedOwner ? <span>Verified Owner</span> : null}
             </div>
             <p className="gear-up-shop-detail__location">
               <PinIcon size={18} />
               {location || shop.place.address}
             </p>
             <p className="gear-up-shop-detail__inline-list">
-              {shop.sports.map((sport) => t(`sport${sport}`)).join(" · ")}
+              {shop.sports.map((sport) => GEAR_UP_SPORT_LABELS[sport]).join(" · ")}
             </p>
-            <p className="gear-up-shop-detail__source">{provenanceLabel(shop, t)}</p>
+            <p className="gear-up-shop-detail__source">{provenanceLabel(shop)}</p>
           </div>
 
           <div className="gear-up-shop-detail__actions">
             {shop.place.phone ? (
               <a href={`tel:${shop.place.phone}`}>
                 <PhoneIcon size={18} />
-                {t("callShop")}
+                Call Shop
               </a>
             ) : null}
             {hasMapCoordinates(shop.place) ? (
-              <a href="#gear-up-shop-directions">{t("directions")}</a>
+              <a href="#gear-up-shop-directions">Directions</a>
             ) : (
               <a href={openStreetMapHref(shop.place)} target="_blank" rel="noreferrer">
                 OpenStreetMap
@@ -155,7 +149,7 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
             )}
             {shop.place.websiteUrl ? (
               <a href={shop.place.websiteUrl} target="_blank" rel="noreferrer">
-                {t("website")}
+                Website
               </a>
             ) : null}
           </div>
@@ -173,9 +167,9 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
       {shop.paymentMethods.length ? (
         <div className="hooma-lane--content">
           <section className="gear-up-shop-detail__section">
-            <h2>{t("paymentAccepted")}</h2>
+            <h2>Payment accepted</h2>
             <p className="gear-up-shop-detail__inline-list">
-              {shop.paymentMethods.map((method) => t(PAYMENT_LABELS[method])).join(" · ")}
+              {shop.paymentMethods.map((method) => PAYMENT_LABELS[method]).join(" · ")}
             </p>
           </section>
         </div>
@@ -183,9 +177,11 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
 
       <div className="hooma-lane--content">
         <section className="gear-up-shop-detail__section">
-          <h2>{t("findInShop")}</h2>
+          <h2>What you’ll find</h2>
           <p className="gear-up-shop-detail__inline-list">
-            {shop.categories.map((category) => t(`category${category}`)).join(" · ")}
+            {shop.categories
+              .map((category) => GEAR_UP_PRODUCT_CATEGORY_LABELS[category])
+              .join(" · ")}
           </p>
         </section>
       </div>
@@ -193,13 +189,13 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
       <div className="hooma-lane--content">
         <section className="gear-up-shop-detail__section">
           <div className="gear-up-shop-detail__section-heading">
-            <h2>{featuredProducts.length && !showAll ? t("featuredProducts") : t("products")}</h2>
+            <h2>{featuredProducts.length && !showAll ? "Featured Products" : "Products"}</h2>
             {canManage ? (
               <a
                 className="gear-up-add-store-link"
                 href={`/athletes/gear-up/shops/${shop.place.id}/manage`}
               >
-                {t("manageProducts")}
+                Manage products
               </a>
             ) : null}
           </div>
@@ -225,18 +221,21 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
                   aria-expanded={showAll}
                   onClick={() => setShowAll((value) => !value)}
                 >
-                  {showAll ? t("featuredOnly") : t("seeAllProducts", { count: products.length })}
+                  {showAll ? "Show featured only" : `See all ${products.length} products`}
                 </button>
               ) : null}
             </>
           ) : (
             <div className="gear-up-shop-detail__empty-products">
-              <h3>{t("shopEmpty")}</h3>
-              <p>{t("checkBack")}</p>
+              <h3>This shop hasn’t added products yet.</h3>
+              <p>
+                Check back later for gear and sportswear, or contact the shop directly for more
+                information.
+              </p>
               <div>
-                {shop.place.phone ? <a href={`tel:${shop.place.phone}`}>{t("callShop")}</a> : null}
+                {shop.place.phone ? <a href={`tel:${shop.place.phone}`}>Call Shop</a> : null}
                 <a href={openStreetMapHref(shop.place)} target="_blank" rel="noreferrer">
-                  {t("viewOsm")}
+                  View on OpenStreetMap
                 </a>
               </div>
             </div>
@@ -246,9 +245,9 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
 
       <div className="hooma-lane--content">
         <section className="gear-up-shop-detail__section">
-          <h2>{t("aboutShop")}</h2>
+          <h2>About This Shop</h2>
           <p className="gear-up-shop-detail__description">
-            {shop.place.description || t("noShopDescription")}
+            {shop.place.description || "This Gear Up shop has not added a description yet."}
           </p>
           <p className="gear-up-shop-detail__address">{shop.place.address}</p>
         </section>

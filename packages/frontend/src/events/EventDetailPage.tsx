@@ -104,16 +104,6 @@ const confirmedPistachio = "#d7ff8a";
 
 export function EventDetailPage({ eventId }: { readonly eventId: string }) {
   const { t, language, ready } = useHoomaTranslation("play");
-  const {
-    t: watchText,
-    language: watchLanguage,
-    ready: watchReady,
-    unavailable: watchUnavailable,
-  } = useHoomaTranslation("watch");
-  const { t: commonText } = useHoomaTranslation("common");
-  const [watchStatus, setWatchStatus] = useState<
-    "addedWaitlist" | "youAreGoing" | "rsvpCancelled" | null
-  >(null);
   const eventApi = useEventApi();
   const { transport, protectedError } = useHoomaFrontend();
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
@@ -128,15 +118,11 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
 
   const participationRequest = useRef(0);
   const activePlay = event?.id === eventId && event.type === "PLAY";
-  const activeWatch = event?.id === eventId && event.type === "WATCH";
   useEffect(() => {
-    if (activePlay || activeWatch) {
-      void setInterfaceProduct(activeWatch ? "watch" : "play").catch(() => undefined);
-    }
-  }, [activePlay, activeWatch, eventId]);
+    if (activePlay) void setInterfaceProduct("play").catch(() => undefined);
+  }, [activePlay, eventId]);
 
   useEffect(() => {
-    setWatchStatus(null);
     // A previous event's management authority must never carry over to this one.
     setCanManage(false);
     setActions(null);
@@ -192,17 +178,20 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
     setActionPending(true);
     setError("");
     setStatus("");
-    setWatchStatus(null);
     try {
       const result = await eventApi.join(eventId);
-      const key = result.status === "WAITLISTED" ? "addedWaitlist" : "youAreGoing";
-      if (activeWatch) setWatchStatus(key);
-      else setStatus(playText(key));
+      setStatus(
+        result.status === "WAITLISTED"
+          ? activePlay
+            ? playText("addedWaitlist")
+            : "Added to the waitlist."
+          : activePlay
+            ? playText("youAreGoing")
+            : "You are going.",
+      );
       await Promise.all([reloadEvent(), reloadParticipation()]);
     } catch (reason) {
-      setError(
-        protectedError(reason, activeWatch ? watchText("joinError") : playText("joinError")),
-      );
+      setError(protectedError(reason, activePlay ? playText("joinError") : "Unable to join event"));
     } finally {
       setActionPending(false);
     }
@@ -212,7 +201,6 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
     setActionPending(true);
     setError("");
     setStatus("");
-    setWatchStatus(null);
     try {
       await eventApi.reconfirm(eventId);
       setStatus(activePlay ? playText("thanksReconfirm") : "Thanks, you are still coming.");
@@ -230,15 +218,13 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
     setActionPending(true);
     setError("");
     setStatus("");
-    setWatchStatus(null);
     try {
       await eventApi.cancelRsvp(eventId);
-      if (activeWatch) setWatchStatus("rsvpCancelled");
-      else setStatus(playText("rsvpCancelled"));
+      setStatus(activePlay ? playText("rsvpCancelled") : "RSVP cancelled.");
       await Promise.all([reloadEvent(), reloadParticipation()]);
     } catch (reason) {
       setError(
-        protectedError(reason, activeWatch ? watchText("leaveError") : playText("leaveGameError")),
+        protectedError(reason, activePlay ? playText("leaveGameError") : "Unable to leave event"),
       );
     } finally {
       setActionPending(false);
@@ -258,39 +244,25 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
 
   const isWatch = event.type === "WATCH";
   if (!isWatch && !ready) return <PlayCatalogPending />;
-  if (isWatch && !watchReady) {
-    return (
-      <div className="hooma-lane--content">
-        <p className="status" role="status">
-          {commonText(watchUnavailable ? "language.screenUnavailable" : "language.screenLoading")}
-        </p>
-        {watchUnavailable ? (
-          <button type="button" onClick={() => window.location.reload()}>
-            {commonText("language.reloadScreen")}
-          </button>
-        ) : null}
-      </div>
-    );
-  }
   const location = isWatch
-    ? event.place?.name || watchText("venuePending")
+    ? event.place?.name || "Place to be confirmed"
     : event.place?.name || event.venueName || event.address || t("venuePending");
   const play = event.playDetails;
   const rsvpLabel =
     rsvp === "WAITLISTED"
-      ? watchText("waitlisted")
+      ? "WAITLISTED"
       : rsvp === "CONFIRMED"
-        ? watchText("confirmed")
+        ? "CONFIRMED"
         : rsvp === "ATTENDED"
-          ? watchText("checkedIn")
+          ? "CHECKED IN"
           : null;
   const startsAt = new Date(event.startsAt);
-  const watchDate = startsAt.toLocaleDateString(watchLanguage, {
+  const watchDate = startsAt.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
-  const watchTime = startsAt.toLocaleTimeString(watchLanguage, {
+  const watchTime = startsAt.toLocaleTimeString(undefined, {
     hour: "numeric",
     minute: "2-digit",
   });
@@ -299,17 +271,15 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
     .join(" · ");
   const watchAuthority =
     event.publisherAuthority === "VERIFIED_PLACE_OWNER"
-      ? watchText("venuePublisher")
-      : watchText("communityPublisher");
+      ? "Published by venue"
+      : "Community-published";
 
   return (
     <div className="hooma-lane--content">
       <div className="play-event-page">
         {isWatch ? (
           <section className="watch-event-detail">
-            <div className="watch-event-detail__kicker">
-              <span>{watchText("eventHeading")}</span>
-            </div>
+            <div className="watch-event-detail__kicker">Watch event</div>
 
             <div className="watch-event-detail__title-row">
               <div className="watch-event-detail__title-copy">
@@ -320,7 +290,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
               </div>
             </div>
 
-            <div className="watch-event-detail__meta" aria-label={watchText("eventEssentials")}>
+            <div className="watch-event-detail__meta" aria-label="Event essentials">
               <div className="watch-event-detail__meta-item watch-event-detail__meta-item--date">
                 <CalendarIcon />
                 <span>
@@ -338,11 +308,8 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 <UsersIcon />
                 <span>
                   <strong>
-                    <bdi dir="ltr">
-                      {event._count.rsvps}
-                      {event.capacity ? ` / ${event.capacity}` : ""}
-                    </bdi>{" "}
-                    {watchText("going")}
+                    {event._count.rsvps}
+                    {event.capacity ? ` / ${event.capacity}` : ""} going
                   </strong>
                 </span>
               </div>
@@ -361,14 +328,14 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 </span>
               )}
               <div className="watch-event-detail__venue-copy">
-                <span className="watch-event-detail__venue-label">{watchText("venue")}</span>
+                <span className="watch-event-detail__venue-label">Venue</span>
                 <strong>{event.place?.name || location}</strong>
                 {watchArea ? <small>{watchArea}</small> : null}
               </div>
               <span className="watch-event-detail__authority">{watchAuthority}</span>
             </div>
 
-            <div className="watch-event-detail__actions" aria-label={watchText("eventActions")}>
+            <div className="watch-event-detail__actions" aria-label="Watch event actions">
               {actions?.canJoin ? (
                 <button
                   className="watch-event-detail__action watch-event-detail__action--primary"
@@ -377,7 +344,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                   onClick={() => void join()}
                 >
                   <UsersIcon />
-                  {actionPending ? watchText("joining") : watchText("join")}
+                  {actionPending ? "Joining…" : "Join event"}
                 </button>
               ) : null}
               {event.place ? (
@@ -386,7 +353,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                   to={`/places/${event.place.id}?eventId=${encodeURIComponent(event.id)}`}
                 >
                   <PinIcon />
-                  {watchText("viewPlace")}
+                  View place
                 </Link>
               ) : null}
               {canManage ? (
@@ -394,7 +361,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                   className="watch-event-detail__action watch-event-detail__action--edit"
                   href={`/events/${event.id}/edit`}
                 >
-                  {watchText("editEvent")}
+                  Edit event
                 </a>
               ) : null}
             </div>
@@ -410,16 +377,16 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                     onClick={() => void leave()}
                   >
                     {actionPending
-                      ? watchText("updating")
+                      ? "Updating…"
                       : rsvp === "WAITLISTED"
-                        ? watchText("leaveWaitlist")
-                        : watchText("cancelRsvp")}
+                        ? "Leave waitlist"
+                        : "Cancel RSVP"}
                   </button>
                 ) : null}
               </div>
             ) : null}
 
-            {watchStatus ? <p className="success">{watchText(watchStatus)}</p> : null}
+            {status ? <p className="success">{status}</p> : null}
             {error ? <p className="error">{error}</p> : null}
           </section>
         ) : (

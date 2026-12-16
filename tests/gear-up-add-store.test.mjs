@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import athletesEnglish from "../packages/ui/src/i18n/catalogs/en/athletes.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -77,8 +76,7 @@ test("Gear Up discovery exposes the real Add Store path and removes the generic 
   const page = source("packages/frontend/src/gear-up/GearUpPage.tsx");
 
   assert.match(page, /href="\/athletes\/gear-up\/add-store"/);
-  assert.match(page, /href="\/athletes\/gear-up\/add-store">\{t\("addStore"\)\}/);
-  assert.equal(athletesEnglish.addStore, "Add Store");
+  assert.match(page, />\s*Add Store\s*</);
   assert.doesNotMatch(page, /href="\/places\/new"/);
 });
 

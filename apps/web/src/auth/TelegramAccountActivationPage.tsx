@@ -1,4 +1,3 @@
-import { useProfileText } from "../profile/use-profile-text";
 import { useEffect, useMemo, useState } from "react";
 import { DeviceLocationPermissionControl } from "@hooma/frontend/maps";
 import { useHoomaFrontend } from "@hooma/frontend/shell";
@@ -16,14 +15,13 @@ function safeReturnTo(): string {
 }
 
 export function TelegramAccountActivationPage() {
-  const { t } = useProfileText();
   const { api, transport, createAccountFromDeliveryIdentity } = useHoomaFrontend();
   const returnTo = useMemo(safeReturnTo, []);
   const gamerOnboarding = useGamerSignupSelection();
   const [checking, setChecking] = useState(true);
   const [creating, setCreating] = useState(false);
   const [accountCreated, setAccountCreated] = useState(false);
-  const [error, setError] = useState<string | true>("");
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -35,7 +33,7 @@ export function TelegramAccountActivationPage() {
       })
       .catch((reason) => {
         if (active) {
-          setError(reason instanceof Error ? reason.message : true);
+          setError(reason instanceof Error ? reason.message : "Unable to check your HOOMA account");
         }
       })
       .finally(() => {
@@ -47,7 +45,7 @@ export function TelegramAccountActivationPage() {
   }, [api, returnTo]);
 
   async function createAccount() {
-    const validationError = validateGamerSignupSelection(gamerOnboarding.selection, t);
+    const validationError = validateGamerSignupSelection(gamerOnboarding.selection);
     if (validationError) {
       setError(validationError);
       return;
@@ -67,8 +65,12 @@ export function TelegramAccountActivationPage() {
       );
     } catch (reason) {
       const message =
-        reason instanceof Error ? reason.message : t("unableToCreateYourHoomaAccount");
-      setError(created ? t("accountReadyGamerSetupIncomplete", { message }) : message);
+        reason instanceof Error ? reason.message : "Unable to create your HOOMA account";
+      setError(
+        created
+          ? `Your HOOMA account was created, but Gamer setup did not finish: ${message}`
+          : message,
+      );
     } finally {
       setCreating(false);
     }
@@ -77,12 +79,15 @@ export function TelegramAccountActivationPage() {
   return (
     <div className="hooma-lane--content">
       <section className="auth-card">
-        <p className="eyebrow">{t("hoomaAccount")}</p>
-        <h2>{t("createYourHoomaProfile")}</h2>
-        <p>{t("guestBrowsingHelp")}</p>
+        <p className="eyebrow">HOOMA ACCOUNT</p>
+        <h2>Create your HOOMA profile</h2>
+        <p>
+          Browsing stays open without an account. Create your HOOMA profile only when you want to
+          join, create, play, contribute, challenge or use member-only features.
+        </p>
         {!accountCreated ? <GamerSignupFields onboarding={gamerOnboarding} /> : null}
         {!checking && !accountCreated ? <DeviceLocationPermissionControl /> : null}
-        {checking ? <p className="status">{t("checkingYourHoomaAccount")}</p> : null}
+        {checking ? <p className="status">Checking your HOOMA account…</p> : null}
         {!checking && !accountCreated ? (
           <button
             type="button"
@@ -92,17 +97,15 @@ export function TelegramAccountActivationPage() {
             }
             onClick={() => void createAccount()}
           >
-            {creating ? t("creating") : t("createHoomaAccount")}
+            {creating ? "Creating…" : "Create HOOMA account"}
           </button>
         ) : null}
         {accountCreated ? (
-          <a href="/gamers">{t("continueToGamers")}</a>
+          <a href="/gamers">Continue to Gamers</a>
         ) : (
-          <a href={returnTo}>{t("keepBrowsing")}</a>
+          <a href={returnTo}>Keep browsing</a>
         )}
-        {error ? (
-          <p className="error">{error === true ? t("unableToCheckYourHoomaAccount") : error}</p>
-        ) : null}
+        {error ? <p className="error">{error}</p> : null}
       </section>
     </div>
   );

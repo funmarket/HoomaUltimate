@@ -1,4 +1,3 @@
-import { usePitchText } from "./use-pitch-text";
 import type { FormEvent } from "react";
 import { ChevronDownIcon, FilterIcon } from "../ui/HoomaIcons";
 import {
@@ -12,19 +11,12 @@ import {
 import type { PitchSearchFilters } from "./pitch-search-state";
 
 /** Compact description of the optional filters in force; empty when only the date applies. */
-export function pitchSearchSummary(
-  filters: PitchSearchFilters,
-  t?: ReturnType<typeof usePitchText>["t"],
-): string {
+export function pitchSearchSummary(filters: PitchSearchFilters): string {
   const optional = [
     filters.q,
     filters.format ? pitchFormatLabel(filters.format) : undefined,
-    filters.surfaceType
-      ? (t?.(filters.surfaceType) ?? pitchSurfaceLabel(filters.surfaceType))
-      : undefined,
-    filters.environment
-      ? (t?.(filters.environment) ?? pitchEnvironmentLabel(filters.environment))
-      : undefined,
+    filters.surfaceType ? pitchSurfaceLabel(filters.surfaceType) : undefined,
+    filters.environment ? pitchEnvironmentLabel(filters.environment) : undefined,
     filters.fromTime && filters.toTime ? `${filters.fromTime}–${filters.toTime}` : undefined,
   ].filter((part): part is string => Boolean(part));
   return optional.length ? [filters.date, ...optional].join(" · ") : "";
@@ -42,8 +34,7 @@ export function PitchSearchBar({
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {
-  const { t } = usePitchText();
-  const summary = pitchSearchSummary(filters, t);
+  const summary = pitchSearchSummary(filters);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -76,8 +67,8 @@ export function PitchSearchBar({
       >
         <FilterIcon size={22} className="pitch-search-toggle__icon" />
         <span className="pitch-search-toggle__text">
-          <strong>{t("searchFilters")}</strong>
-          <span>{summary || t("searchHint")}</span>
+          <strong>Search &amp; filters</strong>
+          <span>{summary || "Location, date, format and availability"}</span>
         </span>
         <ChevronDownIcon size={20} className="pitch-search-toggle__chevron" />
       </button>
@@ -85,10 +76,10 @@ export function PitchSearchBar({
         id="pitch-search-form"
         className="pitch-search hooma-canvas-fields"
         onSubmit={submit}
-        aria-label={t("searchForm")}
+        aria-label="Search pitch availability"
       >
         <label>
-          {t("location")}
+          Location or Houma
           <input
             name="q"
             type="search"
@@ -97,9 +88,9 @@ export function PitchSearchBar({
           />
         </label>
         <label>
-          {t("format")}
+          Format
           <select name="format" defaultValue={filters.format ?? ""}>
-            <option value="">{t("anyFormat")}</option>
+            <option value="">Any format</option>
             {PITCH_FORMAT_OPTIONS.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -108,41 +99,41 @@ export function PitchSearchBar({
           </select>
         </label>
         <label>
-          {t("date")}
+          Date
           <input name="date" type="date" required defaultValue={filters.date} />
         </label>
         <label>
-          {t("from")}
+          From
           <input name="fromTime" type="time" defaultValue={filters.fromTime ?? ""} />
         </label>
         <label>
-          {t("to")}
+          To
           <input name="toTime" type="time" defaultValue={filters.toTime ?? ""} />
         </label>
         <label>
-          {t("surface")}
+          Surface
           <select name="surfaceType" defaultValue={filters.surfaceType ?? ""}>
-            <option value="">{t("anySurface")}</option>
-            {PITCH_SURFACE_OPTIONS.map(([value]) => (
+            <option value="">Any surface</option>
+            {PITCH_SURFACE_OPTIONS.map(([value, label]) => (
               <option key={value} value={value}>
-                {t(value)}
+                {label}
               </option>
             ))}
           </select>
         </label>
         <label>
-          {t("environment")}
+          Environment
           <select name="environment" defaultValue={filters.environment ?? ""}>
-            <option value="">{t("anyEnvironment")}</option>
-            {PITCH_ENVIRONMENT_OPTIONS.map(([value]) => (
+            <option value="">Any environment</option>
+            {PITCH_ENVIRONMENT_OPTIONS.map(([value, label]) => (
               <option key={value} value={value}>
-                {t(value)}
+                {label}
               </option>
             ))}
           </select>
         </label>
         <button type="submit" className="pitch-search__submit">
-          {t("findFields")}
+          Find available fields
         </button>
       </form>
     </div>

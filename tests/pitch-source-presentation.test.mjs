@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import pitchEnglish from "../packages/ui/src/i18n/catalogs/en/pitch.ts";
 import { readPitchCss } from "./helpers/read-pitch-css.ts";
 
 function source(path) {
@@ -12,34 +11,21 @@ test("Pitch discovery exposes current ownership-derived source states with hones
   const page = source("packages/frontend/src/pitch/PitchPage.tsx");
   const ticket = source("packages/frontend/src/pitch/PitchTicket.tsx");
 
-  assert.match(
-    page,
-    /source === "FANHUB" \? "FanHub" : t\(source === "OWNER" \? "byOwner" : "pendingShort"\)/,
-  );
-  assert.equal(pitchEnglish.byOwner, "By Owner");
+  assert.match(page, /By Owner/);
   assert.match(page, /FanHub/);
-  assert.match(page, /aria-label=\{[^;\n]*t\(source === "OWNER" \? "byOwner" : "pendingSource"\)/);
-  assert.equal(pitchEnglish.pendingSource, "Source pending");
+  assert.match(page, /accessibleName: "Source pending"/);
   assert.match(page, /directorySource === "OWNER"/);
   assert.match(page, /directorySource === "FANHUB"/);
   assert.match(page, /directorySource == null/);
-  assert.match(
-    ticket,
-    /item\.directorySource !== "OWNER"\s*\? null\s*: item\.hasActiveVerifiedOwnership\s*\? t\("verifiedOwner"\)\s*: t\("unverifiedOwner"\)/,
-  );
-  assert.equal(pitchEnglish.unverifiedOwner, "Owner submission · not verified");
-  assert.equal(pitchEnglish.verifiedOwner, "Verified owner");
+  assert.match(ticket, /Owner submission · not verified/);
+  assert.match(ticket, /Verified owner/);
   assert.match(page, /setActiveSource/);
 });
 
 test("Pitch discovery uses Add a Pitch wording and keeps navigation ownership outside the page", () => {
   const page = source("packages/frontend/src/pitch/PitchPage.tsx");
 
-  assert.match(
-    page,
-    /href="\/pitch\/new">\s*<span aria-hidden="true">\+<\/span>\s*\{t\("addPitch"\)\}\s*<\/a>/,
-  );
-  assert.equal(pitchEnglish.addPitch, "Add a Pitch");
+  assert.match(page, /Add a Pitch/);
   assert.doesNotMatch(page, /Suggest a Pitch/);
   assert.doesNotMatch(page, /Home|Play|Events|Teams|Requests|More/);
 });

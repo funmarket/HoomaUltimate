@@ -293,19 +293,6 @@ test("shared public Place gallery renders canonical order for Place and Watch de
     assert.equal(view.getByRole("img").getAttribute("src"), place.images[1]!.imageUrl);
     fireEvent.click(view.getByRole("button", { name: "Next photo" }));
     assert.equal(view.getByRole("img").getAttribute("src"), place.images[0]!.imageUrl);
-    const arabic = (await import("../packages/ui/src/i18n/catalogs/ar/places.js")).default;
-    view.rerender(
-      React.createElement(PlaceGallery, {
-        place: { ...place, images: [place.images[1]!, place.images[0]!] },
-        translateLabel: (key, options) =>
-          arabic[key].replace(/\{\{(\w+)\}\}/g, (_, variable: string) =>
-            String(options?.[variable] ?? ""),
-          ),
-      }),
-    );
-    assert.equal(view.getByRole("img").getAttribute("alt"), `صورة 2 لـ ${place.name}`);
-    fireEvent.click(view.getByRole("button", { name: "الصورة السابقة" }));
-    assert.equal(view.getByRole("img").getAttribute("src"), place.images[1]!.imageUrl);
   } finally {
     cleanup();
     hooks.deregister();

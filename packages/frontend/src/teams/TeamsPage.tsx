@@ -9,7 +9,6 @@ import { useManagedTeamImages } from "./use-managed-team-images";
 import { PlusIcon, SearchIcon } from "../help/HelpIcons";
 import { PageBanner } from "../page-banner/PageBanner";
 import { friendlyDate } from "./team-format";
-import { useTeamsText } from "./use-teams-text";
 import { TeamsMenuArtwork, type TeamsTab } from "./TeamsMenuArtwork";
 
 // SVG dividers define the five columns. Only the trophy extends above the side rails.
@@ -56,7 +55,6 @@ function report(reason: unknown): string {
 }
 
 export function TeamsPage() {
-  const t = useTeamsText();
   const { api, authenticationHref } = useHoomaFrontend();
   const [tab, setTab] = useState<TeamsTab>("discover");
   const [teams, setTeams] = useState<PublicTeamSummary[]>([]);
@@ -83,7 +81,7 @@ export function TeamsPage() {
   const [loading, setLoading] = useState(true);
   const [memberLoading, setMemberLoading] = useState(false);
   const [actingChallengeId, setActingChallengeId] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const [memberError, setMemberError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -122,7 +120,7 @@ export function TeamsPage() {
     const generation = discoveryGeneration.current;
     setNextCursor(null);
     setLoading(true);
-    setError(null);
+    setError("");
     void api.teams
       .publicList({ search, city, houma, limit: 30 })
       .then((response) => {
@@ -131,8 +129,7 @@ export function TeamsPage() {
         setNextCursor(response.nextCursor);
       })
       .catch((reason) => {
-        if (generation === discoveryGeneration.current)
-          setError(reason instanceof Error ? reason.message : "");
+        if (generation === discoveryGeneration.current) setError(report(reason));
       })
       .finally(() => {
         if (generation === discoveryGeneration.current) setLoading(false);
@@ -187,7 +184,7 @@ export function TeamsPage() {
     if (!nextCursor || loading) return;
     const generation = discoveryGeneration.current;
     setLoading(true);
-    setError(null);
+    setError("");
     try {
       const response = await api.teams.publicList({
         search,
@@ -200,8 +197,7 @@ export function TeamsPage() {
       setTeams((current) => [...current, ...response.items]);
       setNextCursor(response.nextCursor);
     } catch (reason) {
-      if (generation === discoveryGeneration.current)
-        setError(reason instanceof Error ? reason.message : "");
+      if (generation === discoveryGeneration.current) setError(report(reason));
     } finally {
       if (generation === discoveryGeneration.current) setLoading(false);
     }
@@ -250,12 +246,12 @@ export function TeamsPage() {
       <div className="teams-navigation">
         <PageBanner placementId="TEAMS_TOP" className="page-banner--teams" />
         <div className="hooma-lane--nav">
-          <nav className="teams-menu" aria-label={t("sections")}>
+          <nav className="teams-menu" aria-label="Teams sections">
             <TeamsMenuArtwork selected={tab} />
             <button
               className="teams-menu__hit"
               style={teamsMenuHotspotStyle("discover")}
-              aria-label={t("discover")}
+              aria-label="Discover"
               aria-pressed={tab === "discover"}
               type="button"
               onClick={() => setTab("discover")}
@@ -263,7 +259,7 @@ export function TeamsPage() {
             <button
               className="teams-menu__hit"
               style={teamsMenuHotspotStyle("mine")}
-              aria-label={t("mine")}
+              aria-label="My Teams"
               aria-pressed={tab === "mine"}
               type="button"
               onClick={() => setTab("mine")}
@@ -271,13 +267,13 @@ export function TeamsPage() {
             <Link
               className="teams-menu__hit"
               style={teamsMenuHotspotStyle("tournaments")}
-              aria-label={t("tournaments")}
+              aria-label="Tournaments"
               to="/tournaments"
             />
             <button
               className="teams-menu__hit"
               style={teamsMenuHotspotStyle("games")}
-              aria-label={t("games")}
+              aria-label="Games"
               aria-pressed={tab === "games"}
               type="button"
               onClick={() => setTab("games")}
@@ -305,9 +301,9 @@ export function TeamsPage() {
           <div className="success-box">{notice}</div>
         </div>
       ) : null}
-      {error !== null ? (
+      {error ? (
         <div className="hooma-lane--content">
-          <div className="error-box">{error || t("teamsError")}</div>
+          <div className="error-box">{error}</div>
         </div>
       ) : null}
 
@@ -320,18 +316,18 @@ export function TeamsPage() {
                   <SearchIcon width="20" height="20" />
                   <input
                     type="search"
-                    aria-label={t("search")}
+                    aria-label="Search teams"
                     enterKeyHint="search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder={t("searchHint")}
+                    placeholder="Find your next team..."
                   />
                 </label>
                 <button
                   type="button"
                   className="teams-filter-toggle"
                   aria-label={
-                    activeFilters ? t("activeFilters", { count: activeFilters }) : t("filters")
+                    activeFilters ? `Team filters, ${activeFilters} active` : "Team filters"
                   }
                   aria-expanded={filtersOpen}
                   aria-controls="teams-filter-fields"
@@ -354,19 +350,19 @@ export function TeamsPage() {
               </div>
               <div className="teams-filter-fields" id="teams-filter-fields" hidden={!filtersOpen}>
                 <label className="field">
-                  <span>{t("city")}</span>
+                  <span>City</span>
                   <input
                     value={city}
                     onChange={(event) => setCity(event.target.value)}
-                    placeholder={t("anyCity")}
+                    placeholder="Any city"
                   />
                 </label>
                 <label className="field">
-                  <span>{t("houma")}</span>
+                  <span>Houma</span>
                   <input
                     value={houma}
                     onChange={(event) => setHouma(event.target.value)}
-                    placeholder={t("anyHouma")}
+                    placeholder="Any houma"
                   />
                 </label>
 
@@ -378,14 +374,14 @@ export function TeamsPage() {
                     setHouma("");
                   }}
                 >
-                  {t("clearFilters")}
+                  Clear filters
                 </button>
               </div>
               <div className="teams-section-heading">
-                <h2>{t("discoverTitle")}</h2>
+                <h2>Discover Teams</h2>
                 <a href="/teams/new">
                   <PlusIcon width="18" height="18" />
-                  {t("create")}
+                  Create team
                 </a>
               </div>
             </div>
@@ -394,15 +390,15 @@ export function TeamsPage() {
           {loading && !teams.length ? (
             <div className="hooma-lane--content">
               <div className="state-card">
-                <strong>{t("loadingTeams")}</strong>
+                <strong>Loading Teams…</strong>
               </div>
             </div>
           ) : null}
-          {!loading && !teams.length && error === null ? (
+          {!loading && !teams.length && !error ? (
             <div className="hooma-lane--content">
               <div className="state-card">
-                <strong>{t("empty")}</strong>
-                <p className="muted">{t("searchAgain")}</p>
+                <strong>No Teams found.</strong>
+                <p className="muted">Try a different search, city or houma.</p>
               </div>
             </div>
           ) : null}
@@ -421,13 +417,6 @@ export function TeamsPage() {
                     motto={team.motto}
                     playerCount={team._count.players}
                     memberPreview={team.memberPreview}
-                    labels={{
-                      visibility: t("publicTeam"),
-                      defaultMotto: t("motto"),
-                      playerCountLabel: t(team._count.players === 1 ? "player" : "players"),
-                      view: t("view"),
-                      challenge: t("challenge"),
-                    }}
                     challengeHref={
                       me && managedTeams.some((managed) => managed.id !== team.id)
                         ? `/teams/control?challengedTeamId=${encodeURIComponent(team.id)}`
@@ -446,7 +435,7 @@ export function TeamsPage() {
                 disabled={loading}
                 onClick={() => void loadMore()}
               >
-                {loading ? t("loading") : t("more")}
+                {loading ? "Loading…" : "Load more Teams"}
               </button>
             </div>
           ) : null}

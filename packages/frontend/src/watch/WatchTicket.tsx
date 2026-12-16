@@ -1,4 +1,3 @@
-import { useHoomaTranslation } from "@hooma/ui";
 import { Link } from "react-router-dom";
 import type { PublicEvent } from "../events/api";
 import { FitSingleLineText } from "../ui/FitSingleLineText";
@@ -11,24 +10,9 @@ type EventDateParts = {
   readonly time: string;
 };
 
-function eventDateParts(event: PublicEvent, locale?: string): EventDateParts {
+function eventDateParts(event: PublicEvent): EventDateParts {
   const startsAt = new Date(event.startsAt);
   const options = { timeZone: event.timezone } as const;
-  if (locale && locale !== "en") {
-    const dateOptions = { weekday: "short", month: "short", day: "2-digit" } as const;
-    const timeOptions = { hour: "2-digit", minute: "2-digit" } as const;
-    try {
-      return {
-        date: startsAt.toLocaleDateString(locale, { ...dateOptions, ...options }),
-        time: startsAt.toLocaleTimeString(locale, { ...timeOptions, ...options }),
-      };
-    } catch {
-      return {
-        date: startsAt.toLocaleDateString(locale, dateOptions),
-        time: startsAt.toLocaleTimeString(locale, timeOptions),
-      };
-    }
-  }
   try {
     const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", ...options }).format(
       startsAt,
@@ -62,19 +46,11 @@ function eventDateParts(event: PublicEvent, locale?: string): EventDateParts {
   }
 }
 
-function TeamMark({
-  name,
-  logoUrl,
-  alt,
-}: {
-  readonly name: string;
-  readonly logoUrl: string | null;
-  readonly alt: string;
-}) {
+function TeamMark({ name, logoUrl }: { readonly name: string; readonly logoUrl: string | null }) {
   return (
     <span className="watch-ticket__team-mark">
       {logoUrl ? (
-        <img className="watch-ticket__team-logo" src={logoUrl} alt={alt} />
+        <img className="watch-ticket__team-logo" src={logoUrl} alt={`${name} logo`} />
       ) : (
         <span className="watch-ticket__team-placeholder" aria-hidden="true">
           {name.slice(0, 1).toUpperCase()}
@@ -91,29 +67,17 @@ export function WatchTicket({
   readonly event: PublicEvent;
   readonly variant?: WatchTicketVariant;
 }) {
-  const { t, language, ready } = useHoomaTranslation("watch");
-  // Places also consumes this component. It must not activate or depend on Watch catalogs.
-  const copy: typeof t = (key, options) =>
-    variant === "feed" && ready && language !== "en"
-      ? t(key, options)
-      : (options?.defaultValue ?? "");
-  const { date, time } = eventDateParts(event, variant === "feed" && ready ? language : undefined);
+  const { date, time } = eventDateParts(event);
   const place = event.place;
   if (!place) return null;
 
   const location =
-    [
-      place.city,
-      place.houma
-        ? copy("ticketLocation", { area: place.houma, defaultValue: `Houma: ${place.houma}` })
-        : null,
-    ]
-      .filter(Boolean)
-      .join(", ") || place.address;
+    [place.city, place.houma ? `Houma: ${place.houma}` : null].filter(Boolean).join(", ") ||
+    place.address;
   const status =
     event.publisherAuthority === "VERIFIED_PLACE_OWNER"
-      ? copy("venuePublisher", { defaultValue: "PUBLISHED BY VENUE" })
-      : copy("communityPublisher", { defaultValue: "COMMUNITY-PUBLISHED" });
+      ? "PUBLISHED BY VENUE"
+      : "COMMUNITY-PUBLISHED";
   const placeHref = `/places/${place.id}?eventId=${encodeURIComponent(event.id)}`;
   const matchup = event.watchDetails?.kind === "MATCH" ? event.watchDetails : null;
   const feedVariant = variant === "feed";
@@ -121,36 +85,20 @@ export function WatchTicket({
   return (
     <article
       className={`watch-ticket watch-ticket--${variant}`}
-      aria-label={copy("ticketLabel", {
-        event: event.title,
-        place: place.name,
-        date,
-        time,
-        defaultValue: `${event.title}, ${place.name}, ${date} at ${time}`,
-      })}
+      aria-label={`${event.title}, ${place.name}, ${date} at ${time}`}
     >
       <section className="watch-ticket__upper">
         <div className="watch-ticket__paper">
-          <header
-            className="watch-ticket__series"
-            aria-label={copy("collectorSeries", { defaultValue: "Collector Series" })}
-          >
+          <header className="watch-ticket__series" aria-label="Collector Series">
             <span aria-hidden="true">★ ★</span>
-            <strong>{copy("collectorSeries", { defaultValue: "COLLECTOR SERIES" })}</strong>
+            <strong>COLLECTOR SERIES</strong>
             <span aria-hidden="true">★ ★</span>
           </header>
 
           <Link className="watch-ticket__matchup" to={`/events/${event.id}`} title={event.title}>
             {matchup ? (
               <>
-                <TeamMark
-                  name={matchup.teamOneName}
-                  logoUrl={matchup.teamOneLogoUrl}
-                  alt={copy("teamLogo", {
-                    team: matchup.teamOneName,
-                    defaultValue: `${matchup.teamOneName} logo`,
-                  })}
-                />
+                <TeamMark name={matchup.teamOneName} logoUrl={matchup.teamOneLogoUrl} />
                 <span className="watch-ticket__matchup-title">
                   <FitSingleLineText
                     className="watch-ticket__team-name watch-ticket__team-name--one"
@@ -158,7 +106,7 @@ export function WatchTicket({
                     minFontSize={11}
                     maxFontSize={38}
                   />
-                  <small>{copy("versus", { defaultValue: "VS" })}</small>
+                  <small>VS</small>
                   <FitSingleLineText
                     className="watch-ticket__team-name watch-ticket__team-name--two"
                     text={matchup.teamTwoName}
@@ -166,14 +114,7 @@ export function WatchTicket({
                     maxFontSize={38}
                   />
                 </span>
-                <TeamMark
-                  name={matchup.teamTwoName}
-                  logoUrl={matchup.teamTwoLogoUrl}
-                  alt={copy("teamLogo", {
-                    team: matchup.teamTwoName,
-                    defaultValue: `${matchup.teamTwoName} logo`,
-                  })}
-                />
+                <TeamMark name={matchup.teamTwoName} logoUrl={matchup.teamTwoLogoUrl} />
               </>
             ) : (
               <span className="watch-ticket__matchup-title watch-ticket__matchup-title--legacy">
@@ -218,7 +159,7 @@ export function WatchTicket({
               <UsersIcon className="watch-ticket__detail-icon" />
               <span className="watch-ticket__detail-copy">
                 <strong>
-                  {event._count.rsvps} <small>{copy("going", { defaultValue: "going" })}</small>
+                  {event._count.rsvps} <small>going</small>
                 </strong>
                 <span className="watch-ticket__status">{status}</span>
               </span>
@@ -229,12 +170,7 @@ export function WatchTicket({
         <Link
           className="watch-ticket__stub"
           to={`/events/${event.id}`}
-          aria-label={copy("openTicket", {
-            event: event.title,
-            date,
-            time,
-            defaultValue: `Open ${event.title}, ${date} at ${time}`,
-          })}
+          aria-label={`Open ${event.title}, ${date} at ${time}`}
         >
           <img className="watch-ticket__stub-logo" src="/brand/hooma-watch-stub.webp" alt="" />
         </Link>
@@ -244,7 +180,7 @@ export function WatchTicket({
         <Link
           className="watch-ticket__photo-panel"
           to={placeHref}
-          aria-label={copy("openPlace", { place: place.name, defaultValue: `Open ${place.name}` })}
+          aria-label={`Open ${place.name}`}
         >
           {place.imageUrl ? (
             <img src={place.imageUrl} alt={place.name} />

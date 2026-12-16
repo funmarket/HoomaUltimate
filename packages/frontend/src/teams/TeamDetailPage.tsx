@@ -11,27 +11,28 @@ import type { ManagedTeam, TeamControlDetail } from "../api";
 import { TeamLineupPitch } from "./TeamLineupPitch";
 import { TeamJoinRequestButton } from "./TeamJoinRequestButton";
 
-import { useTeamsText } from "./use-teams-text";
+function report(reason: unknown): string {
+  return reason instanceof Error ? reason.message : "Unexpected Team error";
+}
 
 export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
-  const t = useTeamsText();
   const { api } = useHoomaFrontend();
   const [team, setTeam] = useState<TeamControlDetail | null>(null);
   const [managedTeams, setManagedTeams] = useState<ManagedTeam[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setError(null);
+    setError("");
     void api.teams
       .publicDetail(teamId)
       .then((response) => {
         if (active) setTeam(response);
       })
       .catch((reason) => {
-        if (active) setError(reason instanceof Error ? reason.message : "");
+        if (active) setError(report(reason));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -56,17 +57,17 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
   const canManage = managedTeams.some((candidate) => candidate.id === teamId);
   const publishedLineup = team?.lineups?.[0] ?? null;
 
-  if (error !== null)
+  if (error)
     return (
       <div className="hooma-lane--content">
-        <div className="error-box">{error || t("teamError")}</div>
+        <div className="error-box">{error}</div>
       </div>
     );
   if (loading || !team)
     return (
       <div className="hooma-lane--content">
         <div className="state-card">
-          <strong>{t("loadingTeam")}</strong>
+          <strong>Loading Team…</strong>
         </div>
       </div>
     );
@@ -78,9 +79,9 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
           <TeamBanner name={team.name} src={team.bannerUrl} className="team-profile-hero-media" />
           <TeamBadge name={team.name} src={team.badgeUrl} className="team-profile-badge" />
           <div className="team-profile-copy">
-            <span className="eyebrow">{t("teamProfile")}</span>
+            <span className="eyebrow">TEAM PROFILE</span>
             <h1>{team.name}</h1>
-            <p>{team.motto || t("motto")}</p>
+            <p>{team.motto || "Ready for the next challenge."}</p>
             {team.city || team.houma ? (
               <ul className="team-profile-places">
                 {team.city ? (
@@ -106,7 +107,7 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
             ) : null}
             {canManage ? null : <TeamJoinRequestButton teamId={team.id} />}
             <a className="team-profile-action" href="/teams">
-              {t("back")}
+              Back to Teams
             </a>
           </div>
         </section>
@@ -114,14 +115,9 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
 
       <div className="hooma-lane--content">
         <section className="team-profile-lineup-section">
-          <span className="eyebrow">{t("matchday")}</span>
-          <h2>{t("lineup")}</h2>
-          <TeamLineupPitch
-            teamName={team.name}
-            lineup={publishedLineup}
-            roster={team.players}
-            t={t}
-          />
+          <span className="eyebrow">MATCHDAY XI</span>
+          <h2>Published lineup</h2>
+          <TeamLineupPitch teamName={team.name} lineup={publishedLineup} roster={team.players} />
         </section>
       </div>
 
@@ -131,8 +127,8 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
         <TeamRoomWhistleBoard teamId={team.id} />
         <div className="two-col team-profile-grid">
           <section className="panel">
-            <span className="eyebrow">{t("squad")}</span>
-            <h2>{t("activePlayers")}</h2>
+            <span className="eyebrow">SQUAD</span>
+            <h2>Active players</h2>
             <div className="list">
               {team.players.length ? (
                 team.players.map((player) => {
@@ -141,9 +137,9 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
                   return (
                     <div className="list-row" key={player.userId}>
                       <div className="team-player-identity">
-                        <strong>{presentation?.displayName ?? t("player")}</strong>
+                        <strong>{presentation?.displayName ?? "Player"}</strong>
                         <small>
-                          {presentation?.username ? `@${presentation.username}` : t("hoomaPlayer")}
+                          {presentation?.username ? `@${presentation.username}` : "HOOMA player"}
                         </small>
                       </div>
                       <span
@@ -155,53 +151,47 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
                               : "chip"
                         }
                       >
-                        {t(
-                          role === "COACH"
-                            ? "coach"
-                            : role === "ASSISTANT"
-                              ? "assistant"
-                              : "player",
-                        )}
+                        {role}
                       </span>
                     </div>
                   );
                 })
               ) : (
-                <p className="muted">{t("noPlayers")}</p>
+                <p className="muted">No active players yet.</p>
               )}
             </div>
           </section>
           <section className="panel">
-            <span className="eyebrow">{t("leadership")}</span>
-            <h2>{t("responsibilities")}</h2>
+            <span className="eyebrow">LEADERSHIP</span>
+            <h2>Responsibilities</h2>
             <div className="list">
               {team.responsibilities.length ? (
                 team.responsibilities.map((responsibility) => (
                   <div className="list-row" key={`${responsibility.userId}-${responsibility.role}`}>
                     <div className="team-player-identity">
                       <strong>
-                        {responsibility.user.presentation?.displayName ?? t("leader")}
+                        {responsibility.user.presentation?.displayName ?? "Team leader"}
                       </strong>
                       <small>
                         {responsibility.user.presentation?.username
                           ? `@${responsibility.user.presentation.username}`
-                          : t("member")}
+                          : "HOOMA member"}
                       </small>
                     </div>
                     <span
                       className={responsibility.role === "COACH" ? "chip gold" : "chip selected"}
                     >
-                      {t(responsibility.role === "COACH" ? "coach" : "assistant")}
+                      {responsibility.role}
                     </span>
                   </div>
                 ))
               ) : (
-                <p className="muted">{t("noResponsibilities")}</p>
+                <p className="muted">No active Team responsibilities are published.</p>
               )}
             </div>
             {team.community ? (
               <div className="team-community-note">
-                <span>{t("community")}</span>
+                <span>HOOMA Community</span>
                 <strong>{team.community.name}</strong>
               </div>
             ) : null}
@@ -213,11 +203,14 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
 
       <div className="hooma-lane--content">
         <section className="panel team-public-boundary">
-          <span className="eyebrow">{t("publicTeam")}</span>
-          <h2>{t("challengeTitle")}</h2>
-          <p className="muted">{t("challengeInfo")}</p>
+          <span className="eyebrow">PUBLIC TEAM</span>
+          <h2>Challenge this side</h2>
+          <p className="muted">
+            Challenge creation and Team management remain protected member actions. Server-side Team
+            capability rules decide who can act.
+          </p>
           <a className="button secondary" href={canManage ? "/teams/control" : "/teams"}>
-            {canManage ? t("controls") : t("opponents")}
+            {canManage ? "Open Team controls" : "Browse opponents"}
           </a>
         </section>
       </div>

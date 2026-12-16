@@ -1,4 +1,3 @@
-import { useRideText } from "./use-ride-text";
 import { useEffect, useMemo, useState } from "react";
 import type { PublicRideOffer, PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
@@ -16,7 +15,6 @@ export function RidesPage({ context }: { readonly context?: "MATCHDAY" | "GENERA
 }
 
 export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "GENERAL" }) {
-  const { t } = useRideText();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [offers, setOffers] = useState<PublicRideOffer[]>([]);
@@ -101,12 +99,12 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
 
       {loading ? (
         <div className="hooma-lane--content">
-          <p className="ride-state panel">{t("loadingActivity")}</p>
+          <p className="ride-state panel">Loading Ride activity...</p>
         </div>
       ) : null}
       {error ? (
         <div className="hooma-lane--content">
-          <p className="ride-state panel error">{t("activityUnavailable")}</p>
+          <p className="ride-state panel error">Ride activity unavailable. Try again shortly.</p>
         </div>
       ) : null}
 
@@ -126,15 +124,14 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
 }
 
 function RidePageBannerActions({ copy }: { readonly copy: ReturnType<typeof heroCopy> }) {
-  const { t } = useRideText();
   const scopedQuery = contextQuery(copy.context);
   return (
-    <nav className="page-banner__actions page-banner__actions--ride" aria-label={t("actions")}>
+    <nav className="page-banner__actions page-banner__actions--ride" aria-label="Ride actions">
       <a className="hooma-outline-control ride-banner-action" href={`/rides/offers${scopedQuery}`}>
-        {t("browseOffers")}
+        Browse Offers
       </a>
       <a className="hooma-outline-control ride-banner-action" href="/rides/mine">
-        {t("myRides")}
+        My Rides
       </a>
     </nav>
   );
@@ -151,42 +148,39 @@ function RideRecentOffers({
   readonly loading: boolean;
   readonly photoUrl: (offerId: string) => string;
 }) {
-  const { t, language } = useRideText();
   const scopedQuery = contextQuery(context);
   return (
     <section className="ride-home-panel panel">
       <RidePanelHeading
-        eyebrow={t("offers")}
+        eyebrow="RIDE OFFERS"
         actionHref={`/rides/offers${scopedQuery}`}
-        actionLabel={t("viewAll")}
+        actionLabel="View all"
       />
       <div className="ride-recent-list">
         {offers.map((offer) => (
           <a className="ride-recent-card" href={`/rides/offers/${offer.id}`} key={offer.id}>
-            <span className="ride-recent-card__media" aria-label={t("vehiclePhoto")}>
+            <span className="ride-recent-card__media" aria-label="Vehicle photo">
               {offer.hasVehiclePhoto ? (
-                <img src={photoUrl(offer.id)} alt={t("vehicle")} />
+                <img src={photoUrl(offer.id)} alt="Ride vehicle" />
               ) : (
                 <RideCarPlusIcon />
               )}
             </span>
             <span className="ride-recent-card__body">
               <strong>{destinationLabel(offer.destination)}</strong>
-              <span dir="auto">{t("from", { area: offer.originAreaLabel })}</span>
-              <span>{formatRideTime(offer.departureAt, language)}</span>
+              <span>From {offer.originAreaLabel}</span>
+              <span>{formatRideTime(offer.departureAt)}</span>
               <span className="ride-recent-card__meta">
-                <span>
-                  {t(offer.availableSeats === 1 ? "seatOne" : "seats", {
-                    count: offer.availableSeats,
-                  })}
-                </span>
-                <RideCompensationBadge terms={offer.compensationTerms} translate={t} />
+                <span>{offer.availableSeats} seats</span>
+                <RideCompensationBadge terms={offer.compensationTerms} />
               </span>
             </span>
           </a>
         ))}
       </div>
-      {!loading && !offers.length ? <p className="ride-empty-state">{t("noOffers")}</p> : null}
+      {!loading && !offers.length ? (
+        <p className="ride-empty-state">No public Ride offers are available yet.</p>
+      ) : null}
     </section>
   );
 }
@@ -200,14 +194,13 @@ function RideRecentRequests({
   readonly requests: readonly PublicRideRequest[];
   readonly loading: boolean;
 }) {
-  const { t, language } = useRideText();
   const scopedQuery = contextQuery(context);
   return (
     <section className="ride-home-panel panel">
       <RidePanelHeading
-        eyebrow={t("requests")}
+        eyebrow="RIDE REQUESTS"
         actionHref={`/rides/requests${scopedQuery}`}
-        actionLabel={t("viewAll")}
+        actionLabel="View all"
       />
       <div className="ride-recent-list">
         {requests.map((requestItem) => (
@@ -221,25 +214,22 @@ function RideRecentRequests({
             </span>
             <span className="ride-recent-card__body">
               <strong>{destinationLabel(requestItem.destination)}</strong>
-              <span dir="auto">{t("pickup", { area: requestItem.pickupAreaLabel })}</span>
-              <span>{formatRideTime(requestItem.desiredDepartureAt, language)}</span>
+              <span>Pickup: {requestItem.pickupAreaLabel}</span>
+              <span>{formatRideTime(requestItem.desiredDepartureAt)}</span>
               <span className="ride-recent-card__meta">
                 <span>
-                  {t(requestItem.passengerCount === 1 ? "passengerOne" : "passengers", {
-                    count: requestItem.passengerCount,
-                  })}
+                  {requestItem.passengerCount} passenger
+                  {requestItem.passengerCount === 1 ? "" : "s"}
                 </span>
-                <RideCompensationBadge
-                  terms={requestItem.compensationTerms}
-                  mode="request"
-                  translate={t}
-                />
+                <RideCompensationBadge terms={requestItem.compensationTerms} mode="request" />
               </span>
             </span>
           </a>
         ))}
       </div>
-      {!loading && !requests.length ? <p className="ride-empty-state">{t("noRequests")}</p> : null}
+      {!loading && !requests.length ? (
+        <p className="ride-empty-state">No public Ride requests yet.</p>
+      ) : null}
     </section>
   );
 }

@@ -11,12 +11,6 @@ type WhistleRoomProps = {
   readonly hasOlder?: boolean;
   readonly loadingOlder?: boolean;
   readonly onLoadOlder?: () => void;
-  readonly text?: {
-    readonly loadingOlder: string;
-    readonly loadOlder: string;
-    readonly loading: string;
-    readonly latest: string;
-  };
 };
 
 function authorName(whistle: WhistleListItem): string {
@@ -43,7 +37,6 @@ export function WhistleRoom({
   hasOlder = false,
   loadingOlder = false,
   onLoadOlder,
-  text,
 }: WhistleRoomProps) {
   const { transport } = useHoomaFrontend();
   const roomRef = useRef<HTMLDivElement>(null);
@@ -131,14 +124,10 @@ export function WhistleRoom({
             disabled={loadingOlder}
             onClick={onLoadOlder}
           >
-            {loadingOlder
-              ? (text?.loadingOlder ?? "Loading older…")
-              : (text?.loadOlder ?? "↑ Load older")}
+            {loadingOlder ? "Loading older…" : "↑ Load older"}
           </button>
         ) : null}
-        {loading ? (
-          <div className="whistle-room-state">{text?.loading ?? "Listening for Whistles…"}</div>
-        ) : null}
+        {loading ? <div className="whistle-room-state">Listening for Whistles…</div> : null}
         {!loading && !chronologicalItems.length ? (
           <div className="whistle-room-state">{emptyText}</div>
         ) : null}
@@ -175,7 +164,7 @@ export function WhistleRoom({
       </div>
       {showLatest ? (
         <button className="whistle-room__latest" type="button" onClick={() => scrollToLatest()}>
-          {text?.latest ?? "↓ Latest"}
+          ↓ Latest
         </button>
       ) : null}
     </div>

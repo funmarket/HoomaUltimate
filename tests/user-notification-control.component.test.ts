@@ -1366,34 +1366,3 @@ for (const contextType of ["RIDE", "RIDE_REQUEST_RESPONSE"] as const) {
     }
   });
 }
-
-test("the open notification bell changes language without replacing its anchored panel", async () => {
-  const dom = installDom();
-  const { view, act, cleanup, fireEvent, waitFor, originalFetch } = await renderBell(dom);
-  const { changeInterfaceLanguage, setInterfaceProduct } = await import("@hooma/ui");
-
-  try {
-    await act(async () => setInterfaceProduct("play"));
-    const trigger = await view.findByRole("button", { name: "Notifications, 1 unread" });
-    fireEvent.click(trigger);
-    await view.findByRole("button", { name: "Yellow card warning, unread" });
-    const openPanel = bellPopover();
-    assert.ok(openPanel);
-
-    await act(async () => {
-      await changeInterfaceLanguage("fr", { explicit: false });
-    });
-
-    await view.findByRole("button", { name: "Avertissement : carton jaune, non lu" });
-    assert.ok(view.getByRole("group", { name: "Filtres des notifications" }));
-    assert.ok(view.getByText("Premier avertissement"));
-    assert.equal(bellPopover(), openPanel);
-    assert.equal(trigger.getAttribute("aria-expanded"), "true");
-  } finally {
-    cleanup();
-    await changeInterfaceLanguage("en", { explicit: false });
-    await setInterfaceProduct("home");
-    globalThis.fetch = originalFetch;
-    dom.window.close();
-  }
-});

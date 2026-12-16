@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import athletesEnglish from "../packages/ui/src/i18n/catalogs/en/athletes.ts";
 
 test("Athletes exposes canonical non-football Requests without owning Request persistence", async () => {
   const [page, tabs, pane, createPage, requestRepo, taxonomyService, filters] = await Promise.all([
@@ -15,8 +14,7 @@ test("Athletes exposes canonical non-football Requests without owning Request pe
   ]);
 
   assert.match(page, /searchParams\.get\("tab"\) === "requests"/);
-  assert.match(tabs, /\{t\("communities"\)\}/);
-  assert.equal(athletesEnglish.communities, "Communities");
+  assert.match(tabs, />\s*Communities\s*</);
   assert.match(tabs, />\s*Gear Up\s*</);
   assert.match(tabs, />\s*Requests\s*</);
   assert.match(tabs, /to="\/athletes\?tab=requests"/);

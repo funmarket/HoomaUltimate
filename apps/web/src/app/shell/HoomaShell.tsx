@@ -20,7 +20,6 @@ import { DRIVER_REGISTRATION_PATH } from "../../profile/driver-registration-path
 import { UserNotificationControl } from "../../notifications/UserNotificationControl";
 import type { TelegramRuntime } from "../../telegram/runtime";
 import { useTelegramBackButton } from "../../telegram/useTelegramBackButton";
-import { interfaceProductForRoute } from "./interface-product-for-route";
 import { buildAccountMenuSections } from "./account-menu-model";
 import { shellPresentationForPath } from "./page-presentation";
 import {
@@ -53,7 +52,18 @@ export function HoomaShell({
   const [chromeHidden, setChromeHidden] = useState(false);
   const { t } = useHoomaTranslation("common");
   const pathname = location.pathname.replace(/\/$/, "") || "/";
-  const languageProduct = interfaceProductForRoute(pathname, location.search);
+  const play =
+    pathname === "/play" ||
+    /^\/events\/[^/]+\/(?:formation|chat|check-in)$/.test(pathname) ||
+    /^\/events\/shared\/[^/]+$/.test(pathname) ||
+    (pathname === "/events/new" && new URLSearchParams(location.search).get("type") !== "WATCH");
+  const languageProduct = play
+    ? "play"
+    : pathname === "/" || pathname === "/telegram"
+      ? "home"
+      : pathname === "/watch"
+        ? "watch"
+        : null;
   useLayoutEffect(() => {
     void setInterfaceProduct(languageProduct).catch(() => undefined);
   }, [languageProduct, pathname]);

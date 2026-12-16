@@ -4,8 +4,6 @@ import test from "node:test";
 
 const source = await readFile("packages/frontend/src/communities/HoomaPage.tsx", "utf8");
 
-const communityEnglish = await readFile("packages/ui/src/i18n/catalogs/en/community.ts", "utf8");
-
 test("HOOMA creates only HOOMA Communities from the Communities-owned page", () => {
   assert.doesNotMatch(source, /type CreationType/);
   assert.doesNotMatch(source, /type CreationOption/);
@@ -18,8 +16,7 @@ test("HOOMA creates only HOOMA Communities from the Communities-owned page", () 
   assert.doesNotMatch(source, /What are you starting\?/);
   assert.doesNotMatch(source, /One gateway\. Separate owning domains\./);
   assert.doesNotMatch(source, /Continue with/);
-  assert.match(source, /t\("createCommunity"\)/);
-  assert.match(communityEnglish, /createCommunity: "Create a HOOMA Community"/);
+  assert.match(source, /Create a HOOMA Community/);
   assert.match(source, /navigate\("\/hooma\/new"\)/);
 });
 

@@ -1,4 +1,3 @@
-import { usePitchText } from "./use-pitch-text";
 import type { PitchAvailableSlot } from "@hooma/contracts/pitch";
 import { formatPitchHourlyRate } from "./pricing";
 
@@ -10,7 +9,7 @@ export function PitchAvailabilityResults({
   slots,
   bookingIntent,
   onBook,
-  emptyMessage,
+  emptyMessage = "Try another date, time range, or location.",
   pending,
 }: {
   readonly slots: readonly PitchAvailableSlot[];
@@ -19,18 +18,17 @@ export function PitchAvailabilityResults({
   readonly emptyMessage?: string;
   readonly pending?: string | null;
 }) {
-  const { t } = usePitchText();
   if (!slots.length) {
     return (
       <div className="panel pitch-availability-empty">
-        <h2>{t("noSlots")}</h2>
-        <p>{emptyMessage ?? t("tryAnother")}</p>
+        <h2>No available fields found</h2>
+        <p>{emptyMessage}</p>
       </div>
     );
   }
 
   return (
-    <div className="pitch-availability-list" aria-label={t("availableSlots")}>
+    <div className="pitch-availability-list" aria-label="Available pitch slots">
       {slots.map((slot) => {
         const key = `${slot.resourceId}:${slot.startsAt}`;
         const hasBookingIntent =
@@ -38,7 +36,7 @@ export function PitchAvailabilityResults({
         return (
           <article className="panel pitch-availability-card" key={key}>
             <div>
-              <p className="pitch-availability-card__eyebrow">{t("availableField")}</p>
+              <p className="pitch-availability-card__eyebrow">AVAILABLE FIELD</p>
               <h2>{slot.place.name}</h2>
               <p>
                 {slot.resourceName} · {locationLabel(slot)}
@@ -50,16 +48,15 @@ export function PitchAvailabilityResults({
             </div>
             <div className="pitch-availability-card__action">
               <strong>
-                {formatPitchHourlyRate(slot.hourlyRateMinor, slot.currency)} {slot.currency}{" "}
-                {t("perHour")}
+                {formatPitchHourlyRate(slot.hourlyRateMinor, slot.currency)} {slot.currency} / hour
               </strong>
               {onBook ? (
                 <button type="button" onClick={() => onBook(slot)} disabled={pending === key}>
                   {pending === key
-                    ? t("checking")
+                    ? "Checking…"
                     : hasBookingIntent
-                      ? t("continueBooking")
-                      : t("reserveTime")}
+                      ? "Continue booking"
+                      : "Reserve this time"}
                 </button>
               ) : null}
             </div>

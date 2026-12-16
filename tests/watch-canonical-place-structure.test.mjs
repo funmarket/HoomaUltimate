@@ -65,7 +65,7 @@ test("Watch Spots reuse canonical Places and exclude canonical Pitch capabilitie
   assert.match(places, /pitchApi\.list\(\)/);
   assert.match(places, /pitchPlaceIds/);
   assert.match(places, /!pitchPlaceIds\.has\(place\.id\)/);
-  assert.match(places, /<WatchSectionNavigation active="spots" translateLabel=\{t\} \/>/);
+  assert.match(places, /<WatchSectionNavigation active="spots" \/>/);
   assert.match(navigation, /translateLabel\?\.\("events"\) \?\? "Events"/);
   assert.match(navigation, /translateLabel\?\.\("spots"\) \?\? "Spots"/);
   assert.match(navigation, /\/events\/new\?type=WATCH&kind=MATCH/);
@@ -193,14 +193,8 @@ test("Watch collector ticket is shared, information-first and adaptively readabl
   assert.match(ticket, /PinIcon/);
   assert.doesNotMatch(ticket, /CalendarIcon/);
   assert.match(ticket, /UsersIcon/);
-  assert.match(
-    ticket,
-    /<TeamMark\s+name=\{matchup\.teamOneName\}\s+logoUrl=\{matchup\.teamOneLogoUrl\}/,
-  );
-  assert.match(
-    ticket,
-    /<TeamMark\s+name=\{matchup\.teamTwoName\}\s+logoUrl=\{matchup\.teamTwoLogoUrl\}/,
-  );
+  assert.match(ticket, /TeamMark name=\{matchup\.teamOneName\}/);
+  assert.match(ticket, /TeamMark name=\{matchup\.teamTwoName\}/);
   assert.match(ticket, /FitSingleLineText/);
   assert.match(fitter, /ResizeObserver/);
   assert.match(ticket, /\/brand\/hooma-watch-stub\.webp/);
