@@ -6,7 +6,6 @@ import type {
   AssignmentRow,
   AssignmentStatus,
   BoardRow,
-  DeviceCommandReceiptRow,
   DeviceRecordingRow,
   EventRow,
   FixtureTx,

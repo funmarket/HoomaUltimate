@@ -154,7 +154,7 @@ export class RefereeBoardService {
     tournamentMatchId: string,
     input: OfficiatingDeviceReplay,
   ): Promise<OfficiatingState> {
-    const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       const recording = await this.requireDeviceRecording(
