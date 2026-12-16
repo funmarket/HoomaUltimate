@@ -21,6 +21,8 @@ export interface RecordingBlock {
   readonly payloadDigest: string;
   readonly status: number;
   readonly code?: string;
+  /** A proven legacy digest was retried canonically and refused again. */
+  readonly legacyDigestRecoveryAttempted?: true;
 }
 
 export class RecordingBlockedError extends Error {
@@ -356,6 +358,7 @@ export async function blockRecordedCommand(
   row: StoredRecordedCommand,
   status: number,
   code?: string,
+  legacyDigestRecoveryAttempted = false,
 ): Promise<RecordingBlock> {
   const db = await openDb();
   try {
@@ -377,6 +380,7 @@ export async function blockRecordedCommand(
       payloadDigest: row.payloadDigest,
       status,
       ...(code === undefined ? {} : { code }),
+      ...(legacyDigestRecoveryAttempted ? { legacyDigestRecoveryAttempted: true as const } : {}),
     };
     sessions.put({ ...prior, blocked: block });
     await transactionDone(tx);
@@ -495,6 +499,72 @@ export async function replayPayloadDigest(row: StoredRecordedCommand): Promise<s
   if (legacy !== row.payloadDigest)
     throw new Error("Stored recording integrity check failed; the original command was preserved");
   return canonical;
+}
+
+/**
+ * Reconcile a persisted 409 from the pre-fix optional-field digest before classifying it as permanent.
+ * The original row remains immutable. A caller removes it only after the server confirms its receipt,
+ * or clears the local block after a deterministic digest refusal so canonical replay can proceed.
+ */
+export async function resolveLegacyDigestBlock(
+  row: StoredRecordedCommand,
+  block: RecordingBlock,
+  removeCommand: boolean,
+): Promise<boolean> {
+  if (
+    block.status !== 409 ||
+    block.code !== "OFFICIATING_DEVICE_CONFLICT" ||
+    block.epoch !== row.epoch ||
+    block.sequence !== row.sequence ||
+    block.idempotencyKey !== row.idempotencyKey ||
+    block.payloadDigest !== row.payloadDigest ||
+    block.legacyDigestRecoveryAttempted
+  ) return false;
+
+  const canonical = await payloadDigest(row.command);
+  const legacy = await hashCanonical(withoutExpectedRevision(row.command, true));
+  if (canonical === row.payloadDigest || legacy !== row.payloadDigest) return false;
+
+  const db = await openDb();
+  try {
+    const tx = db.transaction(["sessions", "commands"], "readwrite");
+    const sessions = tx.objectStore("sessions");
+    const session = await requestResult<StoredRecordingSession | undefined>(sessions.get(row.sessionKey));
+    const current = await requestResult<StoredRecordedCommand | undefined>(
+      tx.objectStore("commands").get(row.id),
+    );
+    const savedBlock = session?.blocked;
+    if (
+      !session ||
+      session.session.epoch !== row.epoch ||
+      session.frozen ||
+      !savedBlock ||
+      savedBlock.epoch !== block.epoch ||
+      savedBlock.sequence !== block.sequence ||
+      savedBlock.idempotencyKey !== block.idempotencyKey ||
+      savedBlock.payloadDigest !== block.payloadDigest ||
+      savedBlock.status !== block.status ||
+      savedBlock.code !== block.code ||
+      !current ||
+      current.epoch !== row.epoch ||
+      current.sequence !== row.sequence ||
+      current.idempotencyKey !== row.idempotencyKey ||
+      current.payloadDigest !== row.payloadDigest ||
+      stableJson(current.command) !== stableJson(row.command) ||
+      await hashCanonical(withoutExpectedRevision(current.command, true)) !== current.payloadDigest ||
+      await payloadDigest(current.command) === current.payloadDigest
+    ) {
+      await transactionDone(tx);
+      return false;
+    }
+
+    sessions.put({ ...session, blocked: undefined });
+    if (removeCommand) tx.objectStore("commands").delete(row.id);
+    await transactionDone(tx);
+    return true;
+  } finally {
+    db.close();
+  }
 }
 
 async function hashCanonical(value: unknown): Promise<string> {

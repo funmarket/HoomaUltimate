@@ -330,6 +330,8 @@ export interface RefereeFixture {
   readonly scheduledAt: Date | null;
   readonly venueLabel: string | null;
   readonly completed: boolean;
+  /** Only redacted display labels; never participant IDs or names in the anonymous teaser. */
+  readonly redactedParticipantLabels?: readonly string[];
 }
 
 export interface RefereeFixturePort {
@@ -338,5 +340,10 @@ export interface RefereeFixturePort {
     viewerUserId: string,
     tournamentId: string,
     tournamentMatchId: string,
+  ): Promise<RefereeFixture | null>;
+  /** Shared private-fixture reads are separate from the owner-only write/Board lookup. */
+  loadShared?(
+    viewerUserId: string | null,
+    fixtureId: string,
   ): Promise<RefereeFixture | null>;
 }

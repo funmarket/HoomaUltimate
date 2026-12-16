@@ -99,6 +99,7 @@ export function RefereeBoardPanel({
   const [winnerOpen, setWinnerOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [consoleContext, setConsoleContext] = useState<string>();
+  const [shareNotice, setShareNotice] = useState("");
   const openConsole = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   const exitConsole = useCallback(() => {
@@ -375,6 +376,24 @@ export function RefereeBoardPanel({
   }
   const boardContent = (
     <section className="referee-board-panel" aria-label="Referee Board">
+      {state.privateFixtureId ? (
+        <div className="referee-board-panel__row">
+          <button
+            type="button"
+            className="referee-board-panel__action"
+            onClick={() => {
+              const link = `${window.location.origin}/referee/private/${encodeURIComponent(state.privateFixtureId!)}`;
+              void navigator.clipboard.writeText(link).then(
+                () => setShareNotice("Match link copied."),
+                () => setShareNotice("Unable to copy the match link."),
+              );
+            }}
+          >
+            Share
+          </button>
+          {shareNotice ? <span role="status">{shareNotice}</span> : null}
+        </div>
+      ) : null}
       {state.privateFixtureId ? (
         <details className="referee-board-panel__sheet">
           <summary>Private players and label privacy</summary>

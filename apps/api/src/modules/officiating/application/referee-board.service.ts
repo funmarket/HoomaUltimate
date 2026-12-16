@@ -30,6 +30,7 @@ import type {
   OfficiatingDeviceReplay,
   OfficiatingDeviceReceipt,
   OfficiatingDeviceSession,
+  PrivateRefereeShare,
 } from "@hooma/contracts/officiating";
 import {
   EMPTY_CLOCK,
@@ -156,6 +157,85 @@ export class RefereeBoardService {
     const fixture = await this.requireFixture(viewerUserId, tournamentId, tournamentMatchId);
     const snapshot = await this.store.readBoard(tournamentMatchId);
     return this.build(viewerUserId, fixture, snapshot, this.now());
+  }
+
+  /**
+   * Shared reads are deliberately separate from the owner-only Board state route.
+   * Anonymous callers receive only a match teaser; authenticated callers receive
+   * team totals and the label-only event timeline. No command or participant ID
+   * leaves this projection.
+   */
+  async privateFixtureShare(
+    viewerUserId: string | null,
+    fixtureId: string,
+  ): Promise<PrivateRefereeShare> {
+    const fixture = await this.fixtures.loadShared?.(viewerUserId, fixtureId);
+    if (!fixture?.privateFixtureId || fixture.privateFixtureId !== fixtureId) {
+      throw new OfficiatingError("OFFICIATING_FIXTURE_NOT_FOUND", "Fixture not found");
+    }
+    const snapshot = await this.store.readBoard(fixtureId);
+    const state = await this.build(viewerUserId ?? "", fixture, snapshot, this.now());
+    const tracked = Boolean(snapshot.board?.kickedOffAt);
+    const events = effectiveMatchEvents(snapshot.events);
+    const score = tracked ? goalsFor(events) : null;
+    const base = {
+      fixtureId,
+      homeName: fixture.homeName ?? "Home",
+      awayName: fixture.awayName ?? "Away",
+      scheduledAt: fixture.scheduledAt?.toISOString() ?? null,
+      completed: fixture.completed,
+      score,
+      redactedLabels: [...(fixture.redactedParticipantLabels ?? [])],
+    };
+    if (viewerUserId === null) {
+      return {
+        access: "TEASER",
+        ...base,
+      };
+    }
+    const count = (side: "HOME" | "AWAY") => ({
+      goals: score ? (side === "HOME" ? score.home : score.away) : 0,
+      assists: events.filter(
+        (event) => event.kind === "GOAL" && event.side === side && Boolean(event.assistUserId),
+      ).length,
+      fouls: events.filter((event) => event.kind === "FOUL" && event.side === side).length,
+      yellowCards: events.filter(
+        (event) => event.kind === "CARD" && event.side === side && event.cardKind === "YELLOW",
+      ).length,
+      redCards: events.filter(
+        (event) => event.kind === "CARD" && event.side === side && event.cardKind === "RED",
+      ).length,
+      substitutions: events.filter((event) => event.kind === "SUB" && event.side === side).length,
+    });
+    return {
+      access: "FULL",
+      ...base,
+      viewerIsOwner: fixture.isOrganizer,
+      phase: state.phase,
+      stats: tracked ? { home: count("HOME"), away: count("AWAY") } : null,
+      events: tracked
+        ? state.timeline.map((event) => ({
+            kind: event.kind,
+            side: event.side,
+            cardKind: event.cardKind,
+            periodNumber: event.periodNumber,
+            clockSeconds: event.clockSeconds,
+            playerName: event.playerName,
+            incomingName: event.incomingName,
+            assistName: event.assistName,
+            ownGoal: event.ownGoal,
+          }))
+        : [],
+      report: snapshot.report
+        ? {
+            status: snapshot.report.status,
+            homeScore: snapshot.report.homeScore,
+            awayScore: snapshot.report.awayScore,
+            submittedAt: snapshot.report.submittedAt.toISOString(),
+            confirmedAt: snapshot.report.confirmedAt?.toISOString() ?? null,
+          }
+        : null,
+    };
   }
 
   async prepareDeviceRecording(
@@ -2575,7 +2655,7 @@ export class RefereeBoardService {
     // Assignment identities and disciplinary facts are for the people running the board, not every viewer.
     const privileged = role !== "VIEWER";
     // Tournament spectators use the authorized team-level projection, not individual roster/attribution data.
-    const teamOnly = !privileged && !fixture.teamGameId;
+    const teamOnly = !privileged && !fixture.teamGameId && !fixture.privateFixtureId;
 
     const names = await this.store.displayNames(
       [
@@ -2616,7 +2696,7 @@ export class RefereeBoardService {
       if (cautions.has(event.playerUserId)) secondCautions.add(event.id);
       cautions.add(event.playerUserId);
     }
-    const visibleEvents = privileged
+    const visibleEvents = privileged || fixture.privateFixtureId
       ? effective
       : effective.filter((event) => event.kind === "GOAL" || event.kind === "SUB");
     const timeline = [...visibleEvents]

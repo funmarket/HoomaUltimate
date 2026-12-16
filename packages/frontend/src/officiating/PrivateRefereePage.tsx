@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { PrivateRefereeFixtureCreate } from "@hooma/contracts/officiating";
+import type { PrivateRefereeFixtureCreate, PrivateRefereeShare } from "@hooma/contracts/officiating";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { createRefereeBoardApi } from "./api";
@@ -17,11 +17,10 @@ type DraftPlayer = {
 
 export function PrivateRefereePage({ fixtureId }: { fixtureId: string }) {
   const account = useIdentityScope();
-  if (!account) return null;
-  return <PrivateRefereeWorkspace key={`${account}:${fixtureId}`} fixtureId={fixtureId} />;
+  return <PrivateRefereeWorkspace key={`${account ?? "anonymous"}:${fixtureId}`} fixtureId={fixtureId} account={account} />;
 }
 
-function PrivateRefereeWorkspace({ fixtureId }: { fixtureId: string }) {
+function PrivateRefereeWorkspace({ fixtureId, account }: { fixtureId: string; account: string | null }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRefereeBoardApi(transport, "PRIVATE"), [transport]);
   const navigate = useNavigate();
@@ -37,6 +36,9 @@ function PrivateRefereeWorkspace({ fixtureId }: { fixtureId: string }) {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [share, setShare] = useState<PrivateRefereeShare | null>(null);
+  const [shareLoading, setShareLoading] = useState(fixtureId !== "new");
+  const [shareMessage, setShareMessage] = useState("");
   const mounted = useRef(true);
   const pending = useRef(false);
   useEffect(() => {
@@ -45,6 +47,34 @@ function PrivateRefereeWorkspace({ fixtureId }: { fixtureId: string }) {
       mounted.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (fixtureId === "new") return;
+    let active = true;
+    setShareLoading(true);
+    api.readPrivateFixtureShare(fixtureId, account !== null)
+      .then((result) => { if (active) setShare(result); })
+      .catch((cause) => {
+        if (active) setError(protectedError(cause, "Unable to load this match"));
+      })
+      .finally(() => { if (active) setShareLoading(false); });
+    return () => { active = false; };
+  }, [account, api, fixtureId, protectedError]);
+
+  async function shareFixture() {
+    const url = `${window.location.origin}/referee/private/${encodeURIComponent(fixtureId)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "HOOMA match report", url });
+        setShareMessage("Match link shared.");
+      } else {
+        await navigator.clipboard.writeText(url);
+        setShareMessage("Match link copied.");
+      }
+    } catch {
+      setShareMessage("Unable to share this link from this device.");
+    }
+  }
 
   function inputPlayers(players: DraftPlayer[]): PrivateRefereeFixtureCreate["home"] {
     return players.map((player) => ({
@@ -164,13 +194,68 @@ function PrivateRefereeWorkspace({ fixtureId }: { fixtureId: string }) {
     <main className="hooma-lane--content private-referee">
       <Link to="/profile?refereeCenter=1">Back to Referee Center</Link>
       {fixtureId !== "new" ? (
-        <RefereeBoardPanel api={api} tournamentId={fixtureId} matchId={fixtureId} />
-      ) : (
+        <section className="panel private-referee__share" aria-labelledby="shared-match-title">
+          {shareLoading ? <p>Loading match…</p> : null}
+          {share ? (
+            <>
+              <div className="private-referee__share-heading">
+                <div>
+                  <h1 id="shared-match-title">{share.homeName} <span aria-hidden="true">vs</span> {share.awayName}</h1>
+                  {share.scheduledAt ? <p>{new Date(share.scheduledAt).toLocaleString()}</p> : null}
+                </div>
+                <button type="button" className="referee-board-panel__action" onClick={() => void shareFixture()}>Share</button>
+              </div>
+              {share.score ? (
+                <p className="private-referee__score" aria-label={`Score ${share.score.home} to ${share.score.away}`}>
+                  {share.score.home} : {share.score.away}
+                </p>
+              ) : <p>Match not started</p>}
+              {share.access === "TEASER" ? (
+                <div className="private-referee__account-gate">
+                  {share.redactedLabels.length ? <p>Participant labels: {share.redactedLabels.join(", ")}</p> : null}
+                  <p>Sign in or create a free HOOMA account to view full match stats</p>
+                  <Link to={`/profile?returnTo=${encodeURIComponent(`/referee/private/${fixtureId}`)}`}>Sign in or create a free account</Link>
+                </div>
+              ) : (
+                <>
+                  {share.redactedLabels.length ? <p>Redacted participant labels: {share.redactedLabels.join(", ")}</p> : null}
+                  {share.stats ? (
+                    <div className="private-referee__stats">
+                      <h2>Match stats</h2>
+                      {([
+                        ["Goals", "goals"], ["Assists", "assists"], ["Yellow cards", "yellowCards"],
+                        ["Red cards", "redCards"], ["Fouls", "fouls"], ["Substitutions", "substitutions"],
+                      ] as const).map(([label, key]) => (
+                        <div className="private-referee__stat-row" key={key}>
+                          <span>{label}</span><span>{share.stats!.home[key]}</span><span>{share.stats!.away[key]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <p>Match stats will appear after kickoff.</p>}
+                  <div className="private-referee__events">
+                    <h2>Match events</h2>
+                    {share.events.map((event, index) => (
+                      <p key={`${event.periodNumber}:${event.clockSeconds}:${index}`}>
+                        <time>{Math.floor(event.clockSeconds / 60)}′</time>
+                        <span>{event.kind === "SUB" ? "Substitution" : event.kind === "CARD" ? `${event.cardKind === "YELLOW" ? "Yellow" : "Red"} card` : event.kind === "FOUL" ? "Foul" : "Goal"}</span>
+                        <span>{event.playerName ?? ""}{event.incomingName ? ` → ${event.incomingName}` : ""}{event.assistName ? ` · Assist: ${event.assistName}` : ""}</span>
+                        <span>{event.side === "HOME" ? share.homeName : share.awayName}</span>
+                      </p>
+                    ))}
+                    {!share.events.length ? <p>No match events recorded.</p> : null}
+                  </div>
+                  {share.viewerIsOwner ? <RefereeBoardPanel api={api} tournamentId={fixtureId} matchId={fixtureId} /> : null}
+                </>
+              )}
+              {shareMessage ? <p role="status">{shareMessage}</p> : null}
+            </>
+          ) : !shareLoading ? <p role="alert">{error || "This match could not be found."}</p> : null}
+        </section>
+      ) : account ? (
         <form className="panel private-referee__form" onSubmit={(event) => void create(event)}>
           <h1>Create private match</h1>
           <p>
-            Only you can view this fixture and its report. Leave player labels or shirt numbers
-            blank to use fixture-local numbers.
+            Share a direct match link with anyone. Signed-in HOOMA users can view the match stats and timeline; only you can officiate, edit, or redact participant labels.
           </p>
           <label className="hooma-field">
             Home team name
@@ -209,6 +294,12 @@ function PrivateRefereeWorkspace({ fixtureId }: { fixtureId: string }) {
             {busy ? "Creating…" : "Create private match"}
           </button>
         </form>
+      ) : (
+        <section className="panel private-referee__form">
+          <h1>Create a private match</h1>
+          <p>Sign in to create and officiate a fixture.</p>
+          <Link to="/profile">Sign in or create a free HOOMA account</Link>
+        </section>
       )}
     </main>
   );

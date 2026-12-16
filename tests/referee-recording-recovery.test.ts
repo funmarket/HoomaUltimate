@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { createRefereeBoardApi } from "../packages/frontend/src/officiating/api";
 import {
   enqueueRecordedCommand,
+  blockRecordedCommand,
   pendingRecordingPreparation,
   readRecordingSession,
   pendingRecordedCommands,
@@ -188,7 +189,7 @@ test("recording preparation and closure recover after committed responses are lo
 
 
 for (const refuseSecond of [false, true]) {
-  test(`legacy persisted digest recovers after reload and lost response (${refuseSecond ? "permanent refusal blocks" : "acknowledgment recovery"})`, async () => {
+  test(`previously refused legacy digest recovers after reload and lost response (${refuseSecond ? "later permanent refusal blocks" : "acknowledgment recovery"})`, async () => {
     const originalFetch = globalThis.fetch;
     const match = randomUUID();
     const recording = randomUUID();
@@ -229,6 +230,7 @@ for (const refuseSecond of [false, true]) {
         tx.onerror = () => { db.close(); reject(tx.error); };
       };
     });
+    await blockRecordedCommand(legacy, 409, "OFFICIATING_DEVICE_CONFLICT");
     const cursor = { epoch: recording, lastAcceptedSequence: 0, lastAcknowledgedSequence: 0,
       state: "DIRTY_UNCONFIRMED" as const };
     const receipts = new Map<number, { sequence: number; idempotencyKey: string; payloadDigest: string }>();
@@ -259,6 +261,11 @@ for (const refuseSecond of [false, true]) {
         assert.equal(body.token, token);
         assert.equal(body.idempotencyKey, expected.idempotencyKey);
         assert.equal(body.recordedAt, expected.recordedAt);
+        if (body.payloadDigest !== devicePayloadDigest(body.command)) {
+          assert.equal(body.sequence, 1);
+          assert.equal(body.payloadDigest, legacy.payloadDigest);
+          return response({ error: { code: "OFFICIATING_DEVICE_CONFLICT", message: "Legacy payload digest mismatch" } }, 409);
+        }
         assert.equal(body.payloadDigest, devicePayloadDigest(body.command));
         const decision = classifyDeviceCommand(cursor, body, receipts.get(body.sequence) ?? null);
         if (decision === "NEW") {

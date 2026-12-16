@@ -13,7 +13,7 @@ if (!process.env.DATABASE_URL)
   throw new Error("DATABASE_URL is required for private fixture integration");
 const db = getDatabaseClient();
 
-test("private fixture: consent, external attribution, durable replay, sealed report, outsider refusal and anonymization", async () => {
+test("private fixture: canonical report, shared read projections, owner-only writes and anonymization", async () => {
   const owner = await db.user.create({ data: { identities: ["REFEREE"] } });
   const outsider = await db.user.create({ data: {} });
   await db.userPresentation.create({
@@ -247,6 +247,35 @@ test("private fixture: consent, external attribution, durable replay, sealed rep
     );
     assert.deepEqual(reloaded.report, sealed.report);
     assert.deepEqual(reloaded.score, { home: 1, away: 0 });
+    const teaser = await service.privateFixtureShare(null, id);
+    assert.equal(teaser.access, "TEASER");
+    if (teaser.access !== "TEASER") throw new Error("Expected anonymous teaser");
+    assert.deepEqual(teaser.score, { home: 1, away: 0 });
+    assert.ok(teaser.redactedLabels.includes("#10"));
+    assert.equal("events" in teaser, false);
+    assert.equal("stats" in teaser, false);
+    assert.equal("lineup" in teaser, false);
+    const shared = await service.privateFixtureShare(outsider.id, id);
+    assert.equal(shared.access, "FULL");
+    if (shared.access !== "FULL") throw new Error("Expected signed-in full projection");
+    assert.equal(shared.viewerIsOwner, false);
+    assert.ok(shared.redactedLabels.includes("#10"));
+    assert.deepEqual(shared.score, { home: 1, away: 0 });
+    assert.deepEqual(shared.stats?.home, {
+      goals: 1, assists: 1, fouls: 0, yellowCards: 0, redCards: 0, substitutions: 1,
+    });
+    assert.deepEqual(shared.stats?.away, {
+      goals: 0, assists: 0, fouls: 2, yellowCards: 1, redCards: 1, substitutions: 0,
+    });
+    assert.ok(shared.events.some((event) => event.playerName === "#10"));
+    assert.equal(shared.events.filter((event) => event.kind === "FOUL").length, 2);
+    await assert.rejects(
+      service.period(outsider.id, id, id, { command: "KICKOFF", expectedRevision: reloaded.revision }),
+      { code: "OFFICIATING_FIXTURE_NOT_FOUND" },
+    );
+    await assert.rejects(fixtures.anonymize(outsider.id, id, named.userId), {
+      code: "OFFICIATING_FIXTURE_NOT_FOUND",
+    });
     assert.equal(await db.user.count(), usersBefore);
     assert.equal(await db.userPresentation.count(), presentationsBefore);
     assert.equal(await db.teamPlayer.count(), teamPlayersBefore);
@@ -348,6 +377,40 @@ test("private fixture HTTP endpoints enforce authenticated owner and consent", a
       revision: number;
       lineup: { home: { players: { externalPlayerId: string }[] } };
     };
+    const outsiderRedact = await call(
+      "PATCH",
+      `${endpoint}/${fixtureId}/participants/${state.lineup.home.players[0]!.externalPlayerId}/anonymize`,
+      outsider.cookie,
+    );
+    assert.equal(outsiderRedact.status, 404);
+    const ownerRedact = await call(
+      "PATCH",
+      `${endpoint}/${fixtureId}/participants/${state.lineup.home.players[0]!.externalPlayerId}/anonymize`,
+      owner.cookie,
+    );
+    assert.equal(ownerRedact.status, 200);
+    const publicShare = await call("GET", `/api/public/v1/officiating/private/${fixtureId}/share`);
+    assert.equal(publicShare.status, 200);
+    const teaser = (await publicShare.json()) as Record<string, unknown>;
+    assert.equal(teaser.access, "TEASER");
+    assert.deepEqual(teaser.redactedLabels, ["#1"]);
+    assert.deepEqual(Object.keys(teaser).sort(), ["access", "fixtureId", "homeName", "awayName", "scheduledAt", "completed", "score", "redactedLabels"].sort());
+    assert.equal("events" in teaser, false);
+    assert.equal("stats" in teaser, false);
+    assert.equal("lineup" in teaser, false);
+    const signedShare = await call("GET", `${base}/share`, outsider.cookie);
+    assert.equal(signedShare.status, 200);
+    const full = (await signedShare.json()) as Record<string, unknown>;
+    assert.equal(full.access, "FULL");
+    assert.equal(full.viewerIsOwner, false);
+    assert.equal(full.stats, null);
+    assert.deepEqual(full.events, []);
+    assert.equal("events" in full, true);
+    assert.equal("stats" in full, true);
+    const forbiddenOfficiating = await call("POST", `${base}/events`, outsider.cookie, {
+      kind: "GOAL", side: "HOME", playerUserId: null, commandKey: randomUUID(), expectedRevision: state.revision,
+    });
+    assert.equal(forbiddenOfficiating.status, 404);
     assert.ok(state.lineup.home.players[0]?.externalPlayerId);
     const refused = await call("GET", base, outsider.cookie);
     assert.equal(refused.status, 404);

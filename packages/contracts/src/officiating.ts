@@ -843,3 +843,62 @@ export const privateRefereeFixtureCreateSchema = z
 export type PrivateRefereeFixtureCreate = z.infer<typeof privateRefereeFixtureCreateSchema>;
 export const privateRefereeFixtureCreatedSchema = z.object({ id });
 export type PrivateRefereeFixtureCreated = z.infer<typeof privateRefereeFixtureCreatedSchema>;
+
+const privateRefereeSideStatsSchema = z.object({
+  goals: z.number().int().nonnegative(),
+  assists: z.number().int().nonnegative(),
+  fouls: z.number().int().nonnegative(),
+  yellowCards: z.number().int().nonnegative(),
+  redCards: z.number().int().nonnegative(),
+  substitutions: z.number().int().nonnegative(),
+});
+const privateRefereeShareEventSchema = z.object({
+  kind: officiatingEventKindSchema,
+  side: officiatingSideSchema,
+  cardKind: officiatingCardKindSchema.nullable(),
+  periodNumber: z.number().int().min(1),
+  clockSeconds: z.number().int().nonnegative(),
+  playerName: z.string().nullable(),
+  incomingName: z.string().nullable(),
+  assistName: z.string().nullable(),
+  ownGoal: z.boolean(),
+});
+const privateRefereeShareReportSchema = z.object({
+  status: z.enum(["SUBMITTED", "RETURNED", "CONFIRMING", "CONFIRMED"]),
+  homeScore: z.number().int().nonnegative(),
+  awayScore: z.number().int().nonnegative(),
+  submittedAt: z.string().datetime(),
+  confirmedAt: z.string().datetime().nullable(),
+});
+
+const privateRefereeShareBase = {
+  fixtureId: id,
+  homeName: z.string(),
+  awayName: z.string(),
+  scheduledAt: z.string().datetime().nullable(),
+  completed: z.boolean(),
+  score: z.object({
+    home: z.number().int().nonnegative(),
+    away: z.number().int().nonnegative(),
+  }).nullable(),
+  redactedLabels: z.array(z.string().regex(/^#[1-9][0-9]{0,2}$/)),
+};
+export const privateRefereeShareSchema = z.discriminatedUnion("access", [
+  z.object({
+    access: z.literal("TEASER"),
+    ...privateRefereeShareBase,
+  }).strict(),
+  z.object({
+    access: z.literal("FULL"),
+    ...privateRefereeShareBase,
+    viewerIsOwner: z.boolean(),
+    phase: officiatingPhaseSchema,
+    stats: z.object({
+      home: privateRefereeSideStatsSchema,
+      away: privateRefereeSideStatsSchema,
+    }).nullable(),
+    events: z.array(privateRefereeShareEventSchema),
+    report: privateRefereeShareReportSchema.nullable(),
+  }).strict(),
+]);
+export type PrivateRefereeShare = z.infer<typeof privateRefereeShareSchema>;

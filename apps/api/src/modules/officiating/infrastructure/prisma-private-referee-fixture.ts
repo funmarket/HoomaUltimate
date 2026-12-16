@@ -117,6 +117,48 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
     };
   }
 
+  /** Read-only share lookup; the write-side load above remains owner-only. */
+  async loadShared(viewerUserId: string | null, fixtureId: string) {
+    const fixture = await this.db.officiatingPrivateFixture.findUnique({
+      where: { id: fixtureId },
+      select: {
+        id: true,
+        ownerUserId: true,
+        homeName: true,
+        awayName: true,
+        scheduledAt: true,
+        completedAt: true,
+        consentedAt: true,
+        participants: {
+          where: { nickname: null },
+          orderBy: [{ side: "asc" }, { number: "asc" }],
+          select: { number: true },
+        },
+      },
+    });
+    if (!fixture) return null;
+    return {
+      tournamentId: null,
+      tournamentMatchId: null,
+      tournamentStatus: null,
+      privateFixtureId: fixture.id,
+      privateConsentAttested: Boolean(fixture.consentedAt),
+      isOrganizer: viewerUserId === fixture.ownerUserId,
+      homeEntryId: "HOME",
+      awayEntryId: "AWAY",
+      homeName: fixture.homeName,
+      awayName: fixture.awayName,
+      homeTeamId: null,
+      awayTeamId: null,
+      homeBadgeUrl: null,
+      awayBadgeUrl: null,
+      scheduledAt: fixture.scheduledAt,
+      venueLabel: null,
+      completed: fixture.completedAt !== null,
+      redactedParticipantLabels: fixture.participants.map((player) => `#${player.number}`),
+    };
+  }
+
   /** Redact only the mutable display label; the identifier, shirt number, timeline and report never change. */
   async anonymize(ownerUserId: string, fixtureId: string, participantId: string) {
     return this.db.$transaction(async (tx) => {

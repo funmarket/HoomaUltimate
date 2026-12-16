@@ -14,6 +14,7 @@ import type {
   TeamGameOfficiatingSetupState,
   PrivateRefereeFixtureCreate,
   PrivateRefereeFixtureCreated,
+  PrivateRefereeShare,
 } from "@hooma/contracts/officiating";
 import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { createProfileApi } from "../profile-api";
@@ -30,6 +31,7 @@ import {
   readRecordingSession,
   removeRecordedCommand,
   replayPayloadDigest,
+  resolveLegacyDigestBlock,
   saveRecordingSession,
   type RecordedCommand,
   type StoredRecordingSession,
@@ -121,16 +123,73 @@ export function createRefereeBoardApi(
     owner = accountId,
   ): Promise<OfficiatingState | null> => {
     if (!owner) return null;
-    const stored = await readRecordingSession(owner, matchId);
+    let stored = await readRecordingSession(owner, matchId);
+    let queued = await pendingRecordedCommands(owner, matchId);
+    let current: OfficiatingState | null = null;
+    const legacyDigestRetry = new Set<string>();
+    if (stored?.blocked) {
+      const block = stored.blocked;
+      const row = queued.find(
+        (candidate) =>
+          candidate.epoch === block.epoch &&
+          candidate.sequence === block.sequence &&
+          candidate.idempotencyKey === block.idempotencyKey &&
+          candidate.payloadDigest === block.payloadDigest,
+      );
+      let recovered = false;
+      if (row && (await replayPayloadDigest(row)) !== row.payloadDigest) {
+        const token = await recordingToken(stored);
+        const authoritative = await request<OfficiatingState>(transport, board(tournamentId, matchId));
+        try {
+          // First send the exact persisted digest and identity. This only reconciles an existing
+          // server receipt; it cannot create a second event because sequence/key/digest are fixed.
+          current = await request<OfficiatingState>(
+            transport,
+            `${board(tournamentId, matchId)}/recording/commands`,
+            json("POST", {
+              epoch: stored.session.epoch,
+              token,
+              sequence: row.sequence,
+              idempotencyKey: row.idempotencyKey,
+              payloadDigest: row.payloadDigest,
+              recordedAt: row.recordedAt,
+              command: {
+                kind: row.command.kind,
+                payload: { ...row.command.payload, expectedRevision: authoritative.revision },
+              },
+            }),
+          );
+          recovered = await resolveLegacyDigestBlock(row, block, true);
+          if (!recovered) throw new Error("The original recording changed during receipt reconciliation");
+        } catch (cause) {
+          if (
+            cause instanceof HoomaApiError &&
+            cause.status === 409 &&
+            cause.code === "OFFICIATING_DEVICE_CONFLICT"
+          ) {
+            // A deterministic digest refusal proves no command was committed. Clear only this
+            // cryptographically verified legacy block, then replay with the current wire digest.
+            recovered = await resolveLegacyDigestBlock(row, block, false);
+            if (!recovered) throw new RecordingBlockedError(block);
+            legacyDigestRetry.add(row.id);
+            current = authoritative;
+          } else if (!recovered) {
+            throw new RecordingBlockedError(block);
+          }
+        }
+        stored = await readRecordingSession(owner, matchId);
+        queued = await pendingRecordedCommands(owner, matchId);
+      }
+      if (!recovered || stored?.blocked) throw new RecordingBlockedError(block);
+    }
     if (stored?.blocked) throw new RecordingBlockedError(stored.blocked);
-    const queued = await pendingRecordedCommands(owner, matchId);
     if (!stored || stored.frozen) {
       if (queued.length)
         throw new Error("Pending commands belong to an unavailable recording; they were preserved");
       return null;
     }
     const token = await recordingToken(stored);
-    let current = await request<OfficiatingState>(transport, board(tournamentId, matchId));
+    current ??= await request<OfficiatingState>(transport, board(tournamentId, matchId));
     for (const row of queued) {
       const latest = await readRecordingSession(owner, matchId);
       if (latest?.blocked) throw new RecordingBlockedError(latest.blocked);
@@ -170,7 +229,12 @@ export function createRefereeBoardApi(
           cause.status < 500 &&
           ![401, 408, 425, 429].includes(cause.status)
         ) {
-          const block = await blockRecordedCommand(row, cause.status, cause.code);
+          const block = await blockRecordedCommand(
+            row,
+            cause.status,
+            cause.code,
+            legacyDigestRetry.has(row.id),
+          );
           throw new RecordingBlockedError(block);
         }
         throw cause;
@@ -360,6 +424,13 @@ export function createRefereeBoardApi(
       accountId = id;
     },
     refereeDirectory: createProfileApi(transport).refereeDirectory,
+    readPrivateFixtureShare: (fixtureId: string, authenticated: boolean) =>
+      request<PrivateRefereeShare>(
+        transport,
+        authenticated
+          ? `/api/v1/officiating/private/${encodeURIComponent(fixtureId)}/referee/share`
+          : `/api/public/v1/officiating/private/${encodeURIComponent(fixtureId)}/share`,
+      ),
     createPrivateFixture: (input: PrivateRefereeFixtureCreate) =>
       request<PrivateRefereeFixtureCreated>(
         transport,
