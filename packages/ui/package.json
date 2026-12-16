@@ -61,10 +61,42 @@
     "./bottom-nav.css": "./src/navigation/bottom-nav.css",
     "./palettes.css": "./src/appearance/palettes.css",
     "./controls.css": "./src/appearance/controls.css",
+    "./teams-english": {
+      "types": "./src/i18n/catalogs/en/teams.ts",
+      "default": "./dist/i18n/catalogs/en/teams.js"
+    },
+    "./pitch-english": {
+      "types": "./src/i18n/catalogs/en/pitch.ts",
+      "default": "./dist/i18n/catalogs/en/pitch.js"
+    },
+    "./text-direction.css": "./src/i18n/text-direction.css",
+    "./ride-english": {
+      "types": "./src/i18n/catalogs/en/ride.ts",
+      "default": "./dist/i18n/catalogs/en/ride.js"
+    },
     "./watch-english": {
       "types": "./src/i18n/catalogs/en/watch.ts",
       "default": "./dist/i18n/catalogs/en/watch.js"
     },
-    "./text-direction.css": "./src/i18n/text-direction.css"
+    "./places-english": {
+      "types": "./src/i18n/catalogs/en/places.ts",
+      "default": "./dist/i18n/catalogs/en/places.js"
+    },
+    "./community-english": {
+      "types": "./src/i18n/catalogs/en/community.ts",
+      "default": "./dist/i18n/catalogs/en/community.js"
+    },
+    "./athletes-english": {
+      "types": "./src/i18n/catalogs/en/athletes.ts",
+      "default": "./dist/i18n/catalogs/en/athletes.js"
+    },
+    "./profile-english": {
+      "types": "./src/i18n/catalogs/en/profile.ts",
+      "default": "./dist/i18n/catalogs/en/profile.js"
+    },
+    "./inbox-english": {
+      "types": "./src/i18n/catalogs/en/inbox.ts",
+      "default": "./dist/i18n/catalogs/en/inbox.js"
+    }
   }
 }

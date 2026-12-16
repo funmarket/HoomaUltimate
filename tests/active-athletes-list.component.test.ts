@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+const english = readFileSync("packages/ui/src/i18n/catalogs/en/athletes.ts", "utf8");
 const component = readFileSync("packages/frontend/src/athletes/ActiveAthletesList.tsx", "utf8");
 const pages = readFileSync("packages/frontend/src/athletes/AthletesPages.tsx", "utf8");
 const css = readFileSync("packages/frontend/src/athletes/active-athletes.css", "utf8");
@@ -19,9 +20,11 @@ test("Active Athletes keeps canonical profile navigation and identity presentati
 });
 
 test("Active Athletes exposes only WebSession-derived last-seen text, not invented presence", () => {
-  assert.match(component, /lastSeenLabel\(member\.lastSeenAt\)/);
-  assert.match(component, /No recent web activity/);
-  assert.match(component, /Last seen just now/);
+  assert.match(component, /lastSeenLabel\(member\.lastSeenAt, t\)/);
+  assert.match(component, /t\("noActivity"\)/);
+  assert.match(english, /noActivity: "No recent web activity"/);
+  assert.match(component, /t\("lastJustNow"\)/);
+  assert.match(english, /lastJustNow: "Last seen just now"/);
   assert.doesNotMatch(component, /online|offline|green dot|red dot/i);
   assert.doesNotMatch(component, /telegram|redis/i);
 });

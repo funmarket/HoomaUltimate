@@ -38,13 +38,21 @@ const ENGLISH: Partial<Record<InterfaceNamespace, CatalogTree>> = {
 const ENGLISH_PRODUCT_LOADERS = {
   play: () => import("./catalogs/en/play.js"),
   watch: () => import("./catalogs/en/watch.js"),
+  teams: () => import("./catalogs/en/teams.js"),
+  pitch: () => import("./catalogs/en/pitch.js"),
+  ride: () => import("./catalogs/en/ride.js"),
+  places: () => import("./catalogs/en/places.js"),
+  community: () => import("./catalogs/en/community.js"),
+  athletes: () => import("./catalogs/en/athletes.js"),
+  profile: () => import("./catalogs/en/profile.js"),
+  inbox: () => import("./catalogs/en/inbox.js"),
 };
 type LazyEnglishProduct = keyof typeof ENGLISH_PRODUCT_LOADERS;
 
 function isLazyEnglishProduct(
   product: InterfaceProductNamespace | null,
 ): product is LazyEnglishProduct {
-  return product === "play" || product === "watch";
+  return product !== null && Object.hasOwn(ENGLISH_PRODUCT_LOADERS, product);
 }
 
 let language: InterfaceLanguage = INTERFACE_FALLBACK_LANGUAGE;
@@ -106,6 +114,24 @@ export async function setInterfaceProduct(
   }
 }
 
+/** Prepares a visible overlay without changing the active route or language preference. */
+export async function prepareInterfaceOverlay(
+  namespace: InterfaceProductNamespace,
+  requestedLanguage: InterfaceLanguage,
+): Promise<void> {
+  if (requestedLanguage !== language) return;
+  try {
+    await Promise.all([
+      prepareEnglish(namespace),
+      requestedLanguage === INTERFACE_FALLBACK_LANGUAGE
+        ? undefined
+        : engine?.activate(requestedLanguage, [namespace]),
+    ]);
+  } finally {
+    if (requestedLanguage === language) notify();
+  }
+}
+
 function englishLine(namespace: InterfaceNamespace, key: string): string | undefined {
   let node: string | CatalogTree | undefined = ENGLISH[namespace];
   for (const part of key.split(".")) {
@@ -131,7 +157,9 @@ export function translate(
   const line =
     englishLine(namespace, key) ??
     options.defaultValue ??
-    (namespace === "play" || namespace === "watch" ? commonEn.language.screenUnavailable : key);
+    (isLazyEnglishProduct(namespace === "common" ? null : namespace)
+      ? commonEn.language.screenUnavailable
+      : key);
   if (engine && language !== "en") {
     return engine.translate(namespace, key, { ...options, defaultValue: line }, language);
   }

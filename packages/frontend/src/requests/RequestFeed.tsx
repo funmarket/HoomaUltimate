@@ -1,3 +1,4 @@
+import type { CommunityTranslator } from "../communities/use-community-text";
 import type { HelpRequest } from "@hooma/contracts/requests";
 import { RequestIcon } from "../help/HelpIcons";
 import { RequestCard } from "./RequestCard";
@@ -11,7 +12,11 @@ export function RequestFeed({
   filtered = false,
   loadImage,
   onLoadMore,
+  translate,
+  dateLocale,
 }: {
+  readonly dateLocale?: string | undefined;
+  readonly translate?: CommunityTranslator | undefined;
   readonly items: readonly HelpRequest[];
   readonly loading: boolean;
   readonly error: string;
@@ -22,14 +27,22 @@ export function RequestFeed({
   readonly onLoadMore: () => void;
 }) {
   if (error) return <p className="status request-error">{error}</p>;
-  if (loading) return <p className="status">Loading Requests…</p>;
+  if (loading)
+    return <p className="status">{translate?.("loadingRequests") ?? "Loading Requests…"}</p>;
 
   if (items.length === 0) {
     return (
       <section className="requests-empty panel">
         <RequestIcon className="requests-empty__icon" />
-        <h2>{filtered ? "No Requests match these filters." : "No Requests are listed yet."}</h2>
-        <p className="muted">Create one if there is something your sports community needs.</p>
+        <h2>
+          {filtered
+            ? (translate?.("noFilteredRequests") ?? "No Requests match these filters.")
+            : (translate?.("noRequests") ?? "No Requests are listed yet.")}
+        </h2>
+        <p className="muted">
+          {translate?.("createRequestHint") ??
+            "Create one if there is something your sports community needs."}
+        </p>
       </section>
     );
   }
@@ -38,7 +51,13 @@ export function RequestFeed({
     <>
       <section className="request-list" aria-label="Requests">
         {items.map((item) => (
-          <RequestCard key={item.id} item={item} loadImage={loadImage} />
+          <RequestCard
+            key={item.id}
+            item={item}
+            loadImage={loadImage}
+            translate={translate}
+            dateLocale={dateLocale}
+          />
         ))}
       </section>
       {nextCursor ? (
@@ -48,7 +67,9 @@ export function RequestFeed({
           disabled={loadingMore}
           onClick={onLoadMore}
         >
-          {loadingMore ? "Loading…" : "Load more"}
+          {loadingMore
+            ? (translate?.("loading") ?? "Loading…")
+            : (translate?.("loadMore") ?? "Load more")}
         </button>
       ) : null}
     </>

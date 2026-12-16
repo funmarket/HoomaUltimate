@@ -1,19 +1,13 @@
+import { usePitchText } from "./use-pitch-text";
 import type { PitchPublicCalendarDay } from "@hooma/contracts/pitch";
 import { shiftPitchCalendarDate } from "./pitch-calendar-time";
 
 export const PITCH_DATE_STRIP_DAYS = 7;
 
-const DAY_STATUS_LABEL = {
-  AVAILABLE: (count: number) => (count === 1 ? "1 time" : `${count} times`),
-  FULL: () => "Full",
-  UNAVAILABLE: () => "Unavailable",
-  CLOSED: () => "Closed",
-} as const;
-
-function chipParts(date: string) {
+function chipParts(date: string, language: string) {
   const instant = new Date(`${date}T12:00:00.000Z`);
   const format = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(undefined, { ...options, timeZone: "UTC" }).format(instant);
+    new Intl.DateTimeFormat(language, { ...options, timeZone: "UTC" }).format(instant);
   return {
     weekday: format({ weekday: "short" }),
     day: format({ day: "numeric" }),
@@ -43,6 +37,7 @@ export function PitchDateStrip({
   readonly onToday: () => void;
   readonly onWindowChange: (windowStart: string) => void;
 }) {
+  const { t, language } = usePitchText();
   const dates = Array.from({ length: PITCH_DATE_STRIP_DAYS }, (_, index) =>
     shiftPitchCalendarDate(windowStart, index),
   );
@@ -53,7 +48,7 @@ export function PitchDateStrip({
         <button
           type="button"
           className="pitch-date-strip__nav"
-          aria-label="Previous days"
+          aria-label={t("previousDays")}
           disabled={windowStart <= today}
           onClick={() => onWindowChange(previousStart < today ? today : previousStart)}
         >
@@ -64,10 +59,10 @@ export function PitchDateStrip({
           className="pitch-date-strip__nav pitch-date-strip__today"
           onClick={onToday}
         >
-          Today
+          {t("today")}
         </button>
         <label className="pitch-date-strip__picker">
-          <span>Other date</span>
+          <span>{t("otherDate")}</span>
           <input
             type="date"
             min={today}
@@ -81,21 +76,31 @@ export function PitchDateStrip({
         <button
           type="button"
           className="pitch-date-strip__nav"
-          aria-label="Next days"
+          aria-label={t("nextDays")}
           onClick={() => onWindowChange(shiftPitchCalendarDate(windowStart, PITCH_DATE_STRIP_DAYS))}
         >
           ›
         </button>
       </div>
-      <ul className="pitch-date-strip__days" aria-label="Choose a date">
+      <ul className="pitch-date-strip__days" aria-label={t("chooseDate")}>
         {dates.map((date) => {
           const summary = days.get(date);
-          const parts = chipParts(date);
+          const parts = chipParts(date, language);
           const selected = date === selectedDate;
           const label = summary
-            ? DAY_STATUS_LABEL[summary.status](summary.availableCount)
+            ? summary.status === "AVAILABLE"
+              ? summary.availableCount === 1
+                ? t("oneTime")
+                : t("times", { count: summary.availableCount })
+              : t(
+                  summary.status === "FULL"
+                    ? "full"
+                    : summary.status === "CLOSED"
+                      ? "closed"
+                      : "unavailable",
+                )
             : date < today
-              ? "Past"
+              ? t("past")
               : "";
           return (
             <li key={date}>
@@ -108,7 +113,7 @@ export function PitchDateStrip({
                 onClick={() => onSelect(date)}
               >
                 <span className="pitch-date-strip__weekday">
-                  {date === today ? "Today" : parts.weekday}
+                  {date === today ? t("today") : parts.weekday}
                 </span>
                 <strong>{parts.day}</strong>
                 <span className="pitch-date-strip__count">{label || parts.month}</span>

@@ -1,6 +1,8 @@
+import { useCommunityText, type CommunityTranslator } from "./use-community-text";
 import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { MeResponse } from "@hooma/contracts";
+import type { CommunityRole } from "@hooma/contracts/communities";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import type {
@@ -28,6 +30,10 @@ function report(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Unexpected HOOMA error";
 }
 
+function roleLabel(t: CommunityTranslator, role: CommunityRole) {
+  return t(role === "FOUNDER" ? "founderRole" : role === "COACH" ? "coachRole" : "memberRole");
+}
+
 function initials(name: string): string {
   return (
     name
@@ -44,8 +50,9 @@ function CommunityVisibilityIndicator({
 }: {
   readonly visibility: CommunityVisibility;
 }) {
+  const { t } = useCommunityText();
   const isPrivate = visibility === "PRIVATE";
-  const label = isPrivate ? "Private HOOMA" : "Public HOOMA";
+  const label = isPrivate ? t("privateHooma") : t("publicHooma");
 
   return (
     <span
@@ -89,6 +96,7 @@ function CommunityVisibilityIndicator({
 }
 
 export function HoomaPage() {
+  const { t, language } = useCommunityText();
   const { api, authenticationHref } = useHoomaFrontend();
   const navigate = useNavigate();
   const [communities, setCommunities] = useState<PublicCommunitySummary[]>([]);
@@ -127,26 +135,23 @@ export function HoomaPage() {
         <section className="hooma-create-section">
           <div className="hooma-section-heading">
             <div>
-              <span className="eyebrow">CREATE</span>
-              <h2>Create a HOOMA Community</h2>
+              <span className="eyebrow">{t("createEyebrow")}</span>
+              <h2>{t("createCommunity")}</h2>
             </div>
-            <p className="muted">Start one neighborhood community from the Communities domain.</p>
+            <p className="muted">{t("communityStart")}</p>
           </div>
           <div className="panel hooma-create-callout">
             <div>
-              <strong>Build your neighborhood HOOMA</strong>
-              <span>
-                Create the canonical HOOMA record for membership, local identity and community
-                tools.
-              </span>
-              <small>Teams and future supporter groups keep their own creation flows.</small>
+              <strong>{t("buildCommunity")}</strong>
+              <span>{t("buildDescription")}</span>
+              <small>{t("teamCreation")}</small>
             </div>
             <button
               className="button hooma-create-action"
               type="button"
               onClick={() => navigate("/hooma/new")}
             >
-              Create a HOOMA Community
+              {t("createCommunity")}
             </button>
           </div>
         </section>
@@ -155,8 +160,8 @@ export function HoomaPage() {
       {me ? (
         <div className="hooma-lane--content">
           <section className="panel hooma-memberships">
-            <span className="eyebrow">MY HOOMAS</span>
-            <h2>Your neighborhood communities</h2>
+            <span className="eyebrow">{t("myHoomas")}</span>
+            <h2>{t("yourNeighborhoods")}</h2>
             {me.communities.length ? (
               <div className="hooma-community-list">
                 {me.communities.map((community) => (
@@ -170,16 +175,16 @@ export function HoomaPage() {
                       <strong>{community.name}</strong>
                       <span>@{community.slug}</span>
                     </div>
-                    <span className="hooma-role-chip">{community.role}</span>
+                    <span className="hooma-role-chip">{roleLabel(t, community.role)}</span>
                   </button>
                 ))}
               </div>
             ) : (
               <div className="state-card">
-                <strong>No HOOMA yet.</strong>
-                <p className="muted">Create your neighborhood community to become its Founder.</p>
+                <strong>{t("noMemberships")}</strong>
+                <p className="muted">{t("foundCommunity")}</p>
                 <button className="button" type="button" onClick={() => navigate("/hooma/new")}>
-                  Create HOOMA
+                  {t("shortCreate")}
                 </button>
               </div>
             )}
@@ -188,31 +193,29 @@ export function HoomaPage() {
       ) : (
         <div className="hooma-lane--content">
           <section className="member-gate">
-            <strong>Want to create a community?</strong>
-            <span className="muted">
-              Discovery stays public. Authentication starts only when you create.
-            </span>
+            <strong>{t("wantCreate")}</strong>
+            <span className="muted">{t("publicDiscovery")}</span>
             {signInHref ? (
               <a className="button secondary" href={signInHref}>
-                Sign in
+                {t("signIn")}
               </a>
             ) : (
-              <span className="muted">Open HOOMA through Telegram to authenticate.</span>
+              <span className="muted">{t("telegramSignIn")}</span>
             )}
           </section>
         </div>
       )}
 
       <div className="hooma-lane--nav">
-        <section className="panel hooma-domain-links" aria-label="More in HOOMA">
-          <span className="eyebrow">MORE IN HOOMA</span>
+        <section className="panel hooma-domain-links" aria-label={t("moreHooma")}>
+          <span className="eyebrow">{t("moreHoomaUpper")}</span>
           <button className="hooma-domain-card" type="button" onClick={() => navigate("/teams")}>
             <strong>Teams</strong>
-            <span>Football teams connected to HOOMA.</span>
+            <span>{t("teamsDescription")}</span>
           </button>
           <button className="hooma-domain-card" type="button" onClick={() => navigate("/athletes")}>
             <strong>Athletes</strong>
-            <span>Sports communities for cycling, running, swimming and more.</span>
+            <span>{t("athletesDescription")}</span>
           </button>
         </section>
       </div>
@@ -221,20 +224,22 @@ export function HoomaPage() {
         <section className="hooma-discovery">
           <div className="hooma-section-heading">
             <div>
-              <span className="eyebrow">DISCOVER</span>
-              <h2>Neighborhood HOOMAs</h2>
+              <span className="eyebrow">{t("discover")}</span>
+              <h2>{t("neighborhoods")}</h2>
             </div>
           </div>
-          {error ? <div className="error-box">{error}</div> : null}
+          {error ? (
+            <div className="error-box">{language === "en" ? error : t("loadCommunitiesError")}</div>
+          ) : null}
           {loading ? (
             <div className="state-card">
-              <strong>Loading HOOMAs…</strong>
+              <strong>{t("loadingHoomas")}</strong>
             </div>
           ) : null}
           {!loading && !communities.length && !error ? (
             <div className="state-card">
-              <strong>No HOOMAs yet.</strong>
-              <p className="muted">The first neighborhood community can start here.</p>
+              <strong>{t("noHoomas")}</strong>
+              <p className="muted">{t("firstHooma")}</p>
             </div>
           ) : null}
           {communities.length ? (
@@ -260,7 +265,7 @@ export function HoomaPage() {
                   <div className="hooma-card-copy">
                     <span className="eyebrow">{community.houma || community.city || "HOOMA"}</span>
                     <h3>{community.name}</h3>
-                    <p>{community.description || "A local HOOMA community."}</p>
+                    <p>{community.description || t("localCommunity")}</p>
                     <small>
                       {[community.city, community.houma].filter(Boolean).join(" · ") ||
                         `@${community.slug}`}
@@ -521,6 +526,7 @@ export function CreateHoomaPage() {
 }
 
 export function HoomaDetailPage({ communityId }: { readonly communityId: string }) {
+  const { t, language } = useCommunityText();
   const { api, authenticationHref, protectedError, transport } = useHoomaFrontend();
   const [community, setCommunity] = useState<PublicCommunityDetail | null>(null);
   const [me, setMe] = useState<MeResponse | null>(null);
@@ -612,7 +618,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
     return (
       <div className="page hooma-detail-page">
         <div className="hooma-lane--content">
-          <div className="state-card">Loading HOOMA…</div>
+          <div className="state-card">{t("loadingHooma")}</div>
         </div>
       </div>
     );
@@ -620,7 +626,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
     return (
       <div className="page hooma-detail-page">
         <div className="hooma-lane--content">
-          <div className="error-box">{error}</div>
+          <div className="error-box">{language === "en" ? error : t("loadCommunityError")}</div>
         </div>
       </div>
     );
@@ -628,7 +634,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
     return (
       <div className="page hooma-detail-page">
         <div className="hooma-lane--content">
-          <div className="error-box">HOOMA not found</div>
+          <div className="error-box">{t("hoomaNotFound")}</div>
         </div>
       </div>
     );
@@ -650,27 +656,26 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
             className="hooma-hq-logo"
             logoUrl={community.logoUrl}
             name={community.name}
-            alt={`${community.name} logo`}
+            alt={t("communityLogo", { name: community.name })}
           />
           <div className="hooma-hq-copy">
             <span className="eyebrow">
-              {community.houma || community.city || "NEIGHBORHOOD HOOMA"}
+              {community.houma || community.city || t("neighborhoodHooma")}
             </span>
             <h1>{community.name}</h1>
-            <p>
-              {community.description ||
-                "A neighborhood built around football, people and local identity."}
-            </p>
+            <p>{community.description || t("aboutCommunity")}</p>
             <div className="hooma-hq-meta">
-              <span>{community._count.memberships} members</span>
-              <span>{community._count.teams} teams</span>
+              <span>{t("membersCount", { count: community._count.memberships })}</span>
+              <span>{t("teamsCount", { count: community._count.teams })}</span>
               <CommunityVisibilityIndicator visibility={community.visibility} />
-              {membership ? <span className="hooma-role-chip">{membership.role}</span> : null}
+              {membership ? (
+                <span className="hooma-role-chip">{roleLabel(t, membership.role)}</span>
+              ) : null}
             </div>
             <div className="hooma-hq-actions">
               {!me && signInHref ? (
                 <a className="button" href={signInHref}>
-                  Sign in to {community.visibility === "PRIVATE" ? "request access" : "join"}
+                  {community.visibility === "PRIVATE" ? t("signInToRequest") : t("signInToJoin")}
                 </a>
               ) : null}
               {me && !membership && !joinRequest ? (
@@ -682,16 +687,16 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
                 >
                   {busy === "join"
                     ? community.visibility === "PRIVATE"
-                      ? "Requesting…"
-                      : "Joining…"
+                      ? t("requesting")
+                      : t("joining")
                     : community.visibility === "PRIVATE"
-                      ? "Request to join"
-                      : "Join HOOMA"}
+                      ? t("requestToJoin")
+                      : t("joinHooma")}
                 </button>
               ) : null}
               {me && !membership && joinRequest ? (
                 <div className="hooma-pending-membership">
-                  <span>Membership request pending</span>
+                  <span>{t("membershipPending")}</span>
                   <button
                     className="button secondary"
                     type="button"
@@ -702,7 +707,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
                       )
                     }
                   >
-                    {busy === "cancel-request" ? "Cancelling…" : "Cancel request"}
+                    {busy === "cancel-request" ? t("cancelling") : t("cancelMembershipRequest")}
                   </button>
                 </div>
               ) : null}
@@ -713,7 +718,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
                   disabled={Boolean(busy)}
                   onClick={() => void perform("leave", () => api.communities.leave(community.id))}
                 >
-                  {busy === "leave" ? "Leaving…" : "Leave HOOMA"}
+                  {busy === "leave" ? t("leaving") : t("leaveHooma")}
                 </button>
               ) : null}
             </div>
@@ -723,7 +728,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
 
       {error ? (
         <div className="hooma-lane--content">
-          <div className="error-box">{error}</div>
+          <div className="error-box">{language === "en" ? error : t("membershipError")}</div>
         </div>
       ) : null}
 
@@ -743,19 +748,18 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
           >
             <header className="hooma-now__header">
               <div>
-                <p className="hooma-now__eyebrow">MEMBERS LIVE FEED</p>
+                <p className="hooma-now__eyebrow">{t("membersLive")}</p>
                 <h2 id="community-hooma-now-title" className="hooma-now__title">
                   HOOMA NOW
                 </h2>
-                <p className="hooma-now__intro">
-                  Join this HOOMA to see member-only live Ride requests and activity.
-                </p>
+                <p className="hooma-now__intro">{t("membersLiveHint")}</p>
               </div>
-              <span className="hooma-now__live" aria-label="Locked community live feed">
-                <span aria-hidden="true" /> MEMBERS
+              <span className="hooma-now__live" aria-label={t("membersLiveLocked")}>
+                <span aria-hidden="true" />
+                {t("membersUpper")}
               </span>
             </header>
-            <p className="hooma-now__state">HOOMA NOW Ride requests are private to members.</p>
+            <p className="hooma-now__state">{t("privateRides")}</p>
           </section>
         </div>
       )}
@@ -763,25 +767,22 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
       <div className="hooma-lane--content">
         <section className="hooma-hq-grid">
           <article className="panel hooma-hq-module">
-            <span className="eyebrow">COMMUNITY</span>
-            <h2>Neighborhood HQ</h2>
-            <p>
-              Teams, local match activity and community tools gather here instead of being scattered
-              around the app.
-            </p>
+            <span className="eyebrow">{t("communityUpper")}</span>
+            <h2>{t("neighborhoodHq")}</h2>
+            <p>{t("neighborhoodHqHint")}</p>
             <div className="hooma-module-links">
               <a href="/teams">Teams</a>
-              <a href="/play">Play nearby</a>
+              <a href="/play">{t("playNearby")}</a>
             </div>
           </article>
           {membership ? (
             <HoomaWhistleBoard communityId={community.id} />
           ) : (
             <article className="panel hooma-hq-module whistle-module is-locked">
-              <span className="eyebrow">PRIVATE</span>
+              <span className="eyebrow">{t("privateUpper")}</span>
               <h2>Whistle Board</h2>
-              <p>Join this HOOMA to access its private neighborhood Whistle Board.</p>
-              <span className="whistle-status">MEMBERS ONLY</span>
+              <p>{t("privateBoardHint")}</p>
+              <span className="whistle-status">{t("membersOnly")}</span>
             </article>
           )}
         </section>
@@ -792,17 +793,17 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
           <section className="panel hooma-member-directory">
             <div className="hooma-section-heading">
               <div>
-                <span className="eyebrow">MEMBERS</span>
-                <h2>People in this HOOMA</h2>
+                <span className="eyebrow">{t("membersUpper")}</span>
+                <h2>{t("peopleInHooma")}</h2>
               </div>
-              <span className="muted">Private to current members</span>
+              <span className="muted">{t("privateToMembers")}</span>
             </div>
             <div className="hooma-member-list">
               {members.map((member) => {
                 const name =
                   member.presentation?.displayName ||
                   member.presentation?.username ||
-                  "HOOMA member";
+                  t("communityMember");
                 const canRemove =
                   canManage &&
                   member.role !== "FOUNDER" &&
@@ -832,7 +833,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
                       </div>
                     </div>
                     <div className="hooma-member-controls">
-                      <span className="hooma-role-chip">{member.role}</span>
+                      <span className="hooma-role-chip">{roleLabel(t, member.role)}</span>
                       {membership.role === "FOUNDER" && member.role === "MEMBER" ? (
                         <button
                           type="button"
@@ -843,7 +844,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
                             )
                           }
                         >
-                          Make Coach
+                          {t("makeCoach")}
                         </button>
                       ) : null}
                       {membership.role === "FOUNDER" && member.role === "COACH" ? (
@@ -856,7 +857,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
                             )
                           }
                         >
-                          Make Member
+                          {t("makeMember")}
                         </button>
                       ) : null}
                       {canRemove ? (
@@ -870,7 +871,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
                             )
                           }
                         >
-                          Remove
+                          {t("removeMember")}
                         </button>
                       ) : null}
                     </div>
@@ -891,12 +892,9 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
       {canManage ? (
         <div className="hooma-lane--content">
           <section className="panel hooma-hq-manage">
-            <span className="eyebrow">COMMUNITY OFFICE</span>
-            <h2>{membership?.role === "FOUNDER" ? "Founder controls" : "Coach controls"}</h2>
-            <p className="muted">
-              Membership actions above use scoped HOOMA authority. Global App Admin remains
-              completely separate.
-            </p>
+            <span className="eyebrow">{t("communityOffice")}</span>
+            <h2>{membership?.role === "FOUNDER" ? t("founderControls") : t("coachControls")}</h2>
+            <p className="muted">{t("membershipAuthority")}</p>
           </section>
         </div>
       ) : null}

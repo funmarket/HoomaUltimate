@@ -6,9 +6,17 @@ export const NEARBY_RADIUS_KM = 25;
 export function NearbyLocationControl({
   nearby,
   noun,
+  labels,
 }: {
   readonly nearby: ReturnType<typeof useNearbyDevicePosition>;
   readonly noun: string;
+  readonly labels?: {
+    readonly finding: string;
+    readonly clear: string;
+    readonly locate: string;
+    readonly showing: string;
+    readonly error: string;
+  };
 }) {
   return (
     <>
@@ -22,17 +30,21 @@ export function NearbyLocationControl({
         }}
       >
         {nearby.pending
-          ? "Finding your location…"
+          ? (labels?.finding ?? "Finding your location…")
           : nearby.point
-            ? "Clear nearby filter"
-            : "Use my current location"}
+            ? (labels?.clear ?? "Clear nearby filter")
+            : (labels?.locate ?? "Use my current location")}
       </button>
       {nearby.point ? (
         <p role="status">
-          Showing {noun} within {NEARBY_RADIUS_KM} km, closest first.
+          {labels?.showing ?? (
+            <>
+              Showing {noun} within {NEARBY_RADIUS_KM} km, closest first.
+            </>
+          )}
         </p>
       ) : null}
-      {nearby.error ? <p role="alert">{nearby.error}</p> : null}
+      {nearby.error ? <p role="alert">{labels?.error ?? nearby.error}</p> : null}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
+import teamsEnglish from "../packages/ui/src/i18n/catalogs/en/teams.ts";
 
 const foundationMigration =
   "packages/database/prisma/migrations/20260823003000_initial_foundation/migration.sql";
@@ -58,8 +59,11 @@ test("Team creation uses a dedicated page instead of an inline discovery form", 
     readFile("packages/frontend/src/index.ts", "utf8"),
   ]);
 
-  assert.ok(teamsPage.includes('href="/teams/new"'));
-  assert.ok(teamsPage.includes("Create team"));
+  assert.match(
+    teamsPage,
+    /<a href="\/teams\/new">\s*<PlusIcon[^>]*\/>\s*\{t\("create"\)\}\s*<\/a>/,
+  );
+  assert.equal(teamsEnglish.create, "Create team");
   assert.ok(!teamsPage.includes("team-create-panel"));
   assert.ok(!teamsPage.includes("async function createTeam"));
   assert.ok(createTeamPage.includes("api.teams.create"));

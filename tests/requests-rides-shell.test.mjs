@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import rideEnglish from "../packages/ui/src/i18n/catalogs/en/ride.ts";
 
 const requestsPage = await readFile("packages/frontend/src/requests/RequestsPage.tsx", "utf8");
 const fundraisingPage = await readFile(
@@ -69,8 +70,10 @@ test("Ride surface uses real Ride APIs and no longer ships the old fake shell", 
   );
   assert.match(rideGatewayPage, /api\.listOffers\(query, signal\)/);
   assert.match(rideGatewayPage, /api\.listRequests\(query, signal\)/);
-  assert.match(rideGatewayPage, /RIDE OFFERS/);
-  assert.match(rideGatewayPage, /RIDE REQUESTS/);
+  assert.match(rideGatewayPage, /eyebrow=\{t\("offers"\)\}/);
+  assert.match(rideGatewayPage, /eyebrow=\{t\("requests"\)\}/);
+  assert.equal(rideEnglish.offers, "RIDE OFFERS");
+  assert.equal(rideEnglish.requests, "RIDE REQUESTS");
   assert.match(rideOfferDetailPage, /readOfferDetail/);
   assert.match(ridePrivate, /getMyParticipation/);
   assert.match(rideOfferDetailPage, /getMeetingPoint/);
