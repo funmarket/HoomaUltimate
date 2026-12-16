@@ -16,6 +16,7 @@ import type {
   TournamentStart,
   TournamentSummary,
 } from "@hooma/contracts/tournaments";
+import type { TeamControlDetail } from "../api";
 import { request, type HoomaTransport } from "../http";
 
 const base = "/api/v1/tournaments";
@@ -97,10 +98,19 @@ export function createTournamentsApi(transport: HoomaTransport) {
         { method: "PUT", body: JSON.stringify(input) },
       ),
     /** The Team's own roster, the canonical source for lineup choices (read from the Team owner). */
-    teamRoster: (teamId: string, signal?: AbortSignal) =>
-      request<{
-        players: { userId: string; user: { presentation: { displayName: string } | null } }[];
-      }>(transport, `/api/v1/teams/${encodeURIComponent(teamId)}`, signal ? { signal } : undefined),
+    teamRoster: async (teamId: string, signal?: AbortSignal) => {
+      const { players } = await request<Pick<TeamControlDetail, "players">>(
+        transport,
+        `/api/v1/teams/${encodeURIComponent(teamId)}/control`,
+        signal ? { signal } : undefined,
+      );
+      return {
+        players: players.map(({ userId, user: { presentation } }) => ({
+          userId,
+          user: { presentation: presentation ? { displayName: presentation.displayName } : null },
+        })),
+      };
+    },
     teamHistory: (teamId: string, signal?: AbortSignal) =>
       request<TournamentTeamHistory>(
         transport,

@@ -13,6 +13,7 @@ import { getDatabaseClient } from "@hooma/database";
 import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { createTournamentsApi } from "../packages/frontend/src/tournaments/api.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for the official report HTTP journey");
@@ -55,7 +56,7 @@ function recoveryIdentity() {
  * routes, the composed container (with confirmation enabled through its environment switch) and the database.
  * Nothing is stubbed; every write is read back through the API or the database.
  */
-test("The Tournament whistle opens review and sealing projects official facts exactly once", async () => {
+test("The Tournament whistle opens review and sealing projects official facts exactly once", async (t) => {
   const previous = process.env.OFFICIATING_CONFIRMATION_ENABLED;
   process.env.OFFICIATING_CONFIRMATION_ENABLED = "true";
   const container = createContainer(config);
@@ -192,6 +193,39 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     const match = detail.matches[0];
     const m = match.id as string;
     const board = `/api/v1/tournaments/${tournamentId}/matches/${m}/referee`;
+
+    await t.test(
+      "a signed-in team manager loads their tournament fixture lineup roster",
+      async () => {
+        assert.ok(tournamentId);
+        const apiFor = (cookie: string) =>
+          createTournamentsApi({
+            baseUrl: origin,
+            getHeaders: () => ({ cookie, origin: config.WEB_ORIGIN }),
+          });
+        const managerApi = apiFor(homeManager.cookie);
+        const fixture = await managerApi.detail(tournamentId);
+        const managedEntry = fixture.entries.find(
+          (entry) =>
+            (entry.id === match.homeEntryId || entry.id === match.awayEntryId) &&
+            entry.canManageLineup &&
+            entry.team?.id === teams[0]!.id,
+        );
+        assert.ok(managedEntry?.team);
+        assert.deepEqual(await managerApi.teamRoster(managedEntry.team.id), {
+          players: [
+            {
+              userId: home1.userId,
+              user: { presentation: { displayName: "home1 member" } },
+            },
+          ],
+        });
+        await assert.rejects(apiFor(outsider.cookie).teamRoster(managedEntry.team.id), {
+          status: 404,
+          code: "TEAM_NOT_FOUND",
+        });
+      },
+    );
 
     // Board: enable, appoint the official, the official accepts, lineups are frozen by each team's manager.
     let state = (
