@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import rideEnglish from "../packages/ui/src/i18n/catalogs/en/ride.ts";
 
 const placements = [
   {
@@ -99,16 +98,14 @@ test("Ride retains its exact actions outside the optional RIDE_TOP PageBanner", 
   assert.ok(banner >= 0 && actions > banner);
   assert.match(source.slice(banner, actions), /<div className="hooma-lane--content">/);
   // Top quick actions: Browse Offers, My Rides. Request a Ride is the grid card, not a banner action.
-  assert.match(source, /t\("browseOffers"\)/);
-  assert.match(source, /t\("myRides"\)/);
-  assert.equal(rideEnglish.browseOffers, "Browse Offers");
-  assert.equal(rideEnglish.myRides, "My Rides");
+  for (const label of ["Browse Offers", "My Rides"]) {
+    assert.ok(source.includes(label));
+  }
   assert.ok(!source.includes("href={`/rides/request${scopedQuery}`}"));
   assert.ok(source.includes("href={`/rides/offers${scopedQuery}`}"));
   assert.ok(source.includes('href="/rides/mine"'));
   // Share a Seat and Request a Ride sit in the Share a Ride panel and keep the context-scoped links.
-  assert.match(grid, /t\("shareRide"\)/);
-  assert.equal(rideEnglish.shareRide, "Share a Ride");
+  assert.ok(grid.includes("Share a Ride"));
   assert.ok(grid.includes("href={`/rides/offers/new${scopedQuery}`}"));
   assert.ok(grid.includes("href={`/rides/request${scopedQuery}`}"));
 });

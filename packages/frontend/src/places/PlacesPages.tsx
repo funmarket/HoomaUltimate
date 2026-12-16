@@ -15,7 +15,6 @@ import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition"
 import { matchesPlaceQuery } from "./place-discovery";
 import { createPlacesApi } from "./api";
 import { PlaceForm } from "./PlaceForm";
-import { usePlacesText, type PlacesText } from "./use-places-text";
 
 export { PlaceDetailPage } from "./PlaceDetailPage";
 
@@ -25,17 +24,17 @@ function locationLabel(place: PublicPlaceSummary): string {
   return [place.houma, place.city].filter(Boolean).join(" · ") || place.address;
 }
 
-function nextEventTime(event: PublicEvent, locale?: string): string {
+function nextEventTime(event: PublicEvent): string {
   const startsAt = new Date(event.startsAt);
   try {
-    return new Intl.DateTimeFormat(locale, {
+    return new Intl.DateTimeFormat(undefined, {
       weekday: "short",
       hour: "2-digit",
       minute: "2-digit",
       timeZone: event.timezone,
     }).format(startsAt);
   } catch {
-    return startsAt.toLocaleString(locale, {
+    return startsAt.toLocaleString(undefined, {
       weekday: "short",
       hour: "2-digit",
       minute: "2-digit",
@@ -46,13 +45,9 @@ function nextEventTime(event: PublicEvent, locale?: string): string {
 function PlaceDirectoryCard({
   place,
   nextEvent,
-  t,
-  locale,
 }: {
   readonly place: PublicPlaceSummary;
   readonly nextEvent?: PublicEvent | undefined;
-  readonly t: PlacesText;
-  readonly locale: string | undefined;
 }) {
   return (
     <a className="place-card place-card--directory" href={`/places/${place.id}`}>
@@ -63,11 +58,7 @@ function PlaceDirectoryCard({
         <small>{place.address}</small>
         {nextEvent ? (
           <div>
-            <p className="eyebrow">
-              {t("next", {
-                time: nextEventTime(nextEvent, locale),
-              })}
-            </p>
+            <p className="eyebrow">NEXT · {nextEventTime(nextEvent)}</p>
             <strong>{nextEvent.title}</strong>
           </div>
         ) : null}
@@ -94,8 +85,6 @@ function duplicateMatchLabel(result: PlaceSuggestionResult): string {
 }
 
 export function PlacesPage() {
-  const { t, language } = usePlacesText();
-  const locale = language === "en" ? undefined : language;
   const { transport } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
@@ -167,11 +156,11 @@ export function PlacesPage() {
       <PageBanner placementId="PLACES_TOP" className="page-banner--places" />
 
       <div className="hooma-lane--nav">
-        <WatchSectionNavigation active="spots" translateLabel={t} />
+        <WatchSectionNavigation active="spots" />
       </div>
 
       <div className="hooma-lane--nav">
-        <div className="place-source-tabs" role="tablist" aria-label={t("source")}>
+        <div className="place-source-tabs" role="tablist" aria-label="Spot source">
           <button
             type="button"
             role="tab"
@@ -179,7 +168,7 @@ export function PlacesPage() {
             className={spotOrigin === "OWNER" ? "place-source-tab is-active" : "place-source-tab"}
             onClick={() => setSpotOrigin("OWNER")}
           >
-            {t("byOwner")}
+            By Owner
           </button>
           <button
             type="button"
@@ -195,25 +184,15 @@ export function PlacesPage() {
 
       <div className="hooma-lane--content">
         <label className="hooma-field">
-          <span>{t("search")}</span>
+          <span>Search Spots</span>
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
         </label>
-        <NearbyLocationControl
-          nearby={nearby}
-          noun="Spots"
-          labels={{
-            finding: t("findingLocation"),
-            clear: t("clearNearby"),
-            locate: t("useLocation"),
-            showing: t("nearby", { radius: NEARBY_RADIUS_KM }),
-            error: t("locationError"),
-          }}
-        />
+        <NearbyLocationControl nearby={nearby} noun="Spots" />
       </div>
 
       {error ? (
         <div className="hooma-lane--content">
-          <p className="error">{language === "en" ? error : t("loadSpots")}</p>
+          <p className="error">{error}</p>
         </div>
       ) : null}
       <div className="hooma-lane--content">
@@ -222,18 +201,16 @@ export function PlacesPage() {
             <PlaceDirectoryCard
               key={place.id}
               place={place}
-              t={t}
-              locale={locale}
               nextEvent={nextEventByPlace.get(place.id)}
             />
           ))}
           {!visiblePlaces.length && !error ? (
             <p className="muted">
               {query.trim() || nearbyPoint
-                ? t("noMatches")
+                ? "No matching Spots."
                 : spotOrigin === "OWNER"
-                  ? t("emptyOwner")
-                  : t("emptyFans")}
+                  ? "No owner-submitted Spots yet."
+                  : "No FanHub Spots yet."}
             </p>
           ) : null}
         </div>
@@ -242,15 +219,16 @@ export function PlacesPage() {
       {unclassifiedPlaces.length ? (
         <div className="hooma-lane--content">
           <section className="panel">
-            <p className="eyebrow">{t("pendingSource")}</p>
-            <p className="muted">{t("pendingSourceNote")}</p>
+            <p className="eyebrow">SOURCE PENDING VERIFICATION</p>
+            <p className="muted">
+              These existing Places predate durable source tracking. HOOMA keeps them visible
+              without inventing whether they were added by an owner or FanHub.
+            </p>
             <div className="place-directory">
               {unclassifiedPlaces.map((place) => (
                 <PlaceDirectoryCard
                   key={place.id}
                   place={place}
-                  t={t}
-                  locale={locale}
                   nextEvent={nextEventByPlace.get(place.id)}
                 />
               ))}

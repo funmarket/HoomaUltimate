@@ -1,4 +1,3 @@
-import { usePitchText } from "./use-pitch-text";
 import { useMemo, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
@@ -36,7 +35,6 @@ function imageCandidates(item: PublicPitch): string[] {
 }
 
 export function PitchTicket({ item }: { readonly item: PublicPitch }) {
-  const { t } = usePitchText();
   const images = useMemo(() => imageCandidates(item), [item]);
   const [imageIndex, setImageIndex] = useState(0);
   const cover = images[imageIndex] ?? null;
@@ -45,16 +43,16 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
   const rate = resourceStartingRate
     ? formatPitchHourlyRate(resourceStartingRate.amountMinor, resourceStartingRate.currency)
     : item.resourcePricing?.rates.length
-      ? t("fieldSpecificRates")
-      : t("ratesPending");
+      ? "Field-specific rates"
+      : "Rates being set";
   const rateCurrency = resourceStartingRate?.currency ?? "";
-  const contact = item.place.phone || item.place.email || t("contactVenue");
+  const contact = item.place.phone || item.place.email || "Contact venue";
   const ownershipLabel =
     item.directorySource !== "OWNER"
       ? null
       : item.hasActiveVerifiedOwnership
-        ? t("verifiedOwner")
-        : t("unverifiedOwner");
+        ? "Verified owner"
+        : "Owner submission · not verified";
 
   function showNextImage() {
     setImageIndex((current) => (current + 1 < images.length ? current + 1 : images.length));
@@ -65,13 +63,13 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
       <a
         className="pitch-ticket__link"
         href={`/pitch/${item.place.id}`}
-        aria-label={t("viewVenue", { name: item.place.name })}
+        aria-label={`View ${item.place.name}`}
       >
         <div className="pitch-ticket__paper">
           <div className="pitch-ticket__information">
             <div className="pitch-ticket__main">
               <div className="pitch-ticket__identity">
-                <p className="pitch-ticket__eyebrow">{t("rental")}</p>
+                <p className="pitch-ticket__eyebrow">PITCH RENTAL</p>
                 <div className="pitch-ticket__name-wrap">
                   <h2 className="pitch-ticket__name" dir="auto">
                     {item.place.name}
@@ -83,7 +81,7 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
                 {ownershipLabel ? (
                   <p
                     className={`pitch-ticket__ownership${item.hasActiveVerifiedOwnership ? "" : " pitch-ticket__ownership--pending"}`}
-                    aria-label={t("ownership")}
+                    aria-label="Ownership status"
                   >
                     {item.hasActiveVerifiedOwnership ? (
                       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -96,7 +94,7 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
               </div>
 
               <div className="pitch-ticket__rate">
-                <span className="pitch-ticket__rate-label">{t("startingRate")}</span>
+                <span className="pitch-ticket__rate-label">FROM RATE</span>
                 <div
                   className={`pitch-ticket__rate-value${resourceStartingRate ? "" : " pitch-ticket__rate-value--pending"}`}
                 >
@@ -104,9 +102,9 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
                   {rateCurrency ? <span>{rateCurrency}</span> : null}
                 </div>
                 <span className="pitch-ticket__rate-period">
-                  {resourceStartingRate ? t("perHour") : ""}
+                  {resourceStartingRate ? "/ hour" : ""}
                 </span>
-                <span className="pitch-ticket__book">{t("bookPitch")}</span>
+                <span className="pitch-ticket__book">BOOK PITCH</span>
               </div>
             </div>
 
@@ -114,21 +112,21 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
               <div>
                 <dt>
                   <PinIcon size={20} />
-                  {t("address")}
+                  Address
                 </dt>
                 <dd dir="auto">{item.place.address}</dd>
               </div>
               <div>
                 <dt>
                   <MoneyIcon />
-                  {t("houma")}
+                  Houma
                 </dt>
                 <dd dir="auto">{item.place.houma || item.place.city || item.place.name}</dd>
               </div>
               <div>
                 <dt>
                   <PhoneIcon size={20} />
-                  {t("contact")}
+                  Contact
                 </dt>
                 <dd dir="auto">{contact}</dd>
               </div>
@@ -148,14 +146,14 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
           {cover ? (
             <img
               src={cover}
-              alt={t("venuePhoto", { name: item.place.name })}
+              alt={`${item.place.name} pitch`}
               referrerPolicy="no-referrer"
               onError={showNextImage}
             />
           ) : (
             <div className="pitch-ticket__photo-empty">
               <img src="/brand/hooma-wordmark.webp" alt="" />
-              <span>{t("noPhoto")}</span>
+              <span>Pitch photo unavailable</span>
             </div>
           )}
         </div>

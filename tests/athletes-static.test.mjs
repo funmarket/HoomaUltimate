@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import communityEnglish from "../packages/ui/src/i18n/catalogs/en/community.ts";
 
 const router = readFileSync("apps/web/src/app/router/HoomaRouter.tsx", "utf8");
 const hoomaPage = readFileSync("packages/frontend/src/communities/HoomaPage.tsx", "utf8");
@@ -65,8 +64,7 @@ test("direct Athletes creation route requires a resolved signed-in HOOMA account
 });
 
 test("HOOMA page links Athletes separately from HOOMA Community creation", () => {
-  assert.match(hoomaPage, /t\("moreHoomaUpper"\)/);
-  assert.equal(communityEnglish.moreHoomaUpper, "MORE IN HOOMA");
+  assert.match(hoomaPage, /MORE IN HOOMA/);
   assert.match(hoomaPage, /navigate\("\/athletes"\)/);
   const createSection = hoomaPage.slice(
     hoomaPage.indexOf("hooma-create-section"),

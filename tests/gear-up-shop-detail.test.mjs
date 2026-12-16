@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import athletesEnglish from "../packages/ui/src/i18n/catalogs/en/athletes.ts";
 
 function source(path) {
   return readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -38,27 +37,22 @@ test("shop discovery cards now enter the dedicated Gear Up shop detail", () => {
 
 test("Gear Up shop detail renders only canonical fields supported by live contracts", () => {
   const page = source("packages/frontend/src/gear-up/GearUpShopDetailPage.tsx");
-  for (const [key, text] of [
-    ["verifiedOwner", "Verified Owner"],
-    ["byOwner", "By Owner"],
-    ["paymentAccepted", "Payment accepted"],
-    ["callShop", "Call Shop"],
-    ["viewOsm", "View on OpenStreetMap"],
-    ["website", "Website"],
-    ["findInShop", "What you’ll find"],
-    ["aboutShop", "About This Shop"],
+  for (const term of [
+    "Verified Owner",
+    "By Owner",
+    "FanHub",
+    "Payment accepted",
+    "Cash",
+    "Crypto",
+    "Card by phone",
+    "Call Shop",
+    "View on OpenStreetMap",
+    "Website",
+    "What you’ll find",
+    "About This Shop",
   ]) {
-    assert.ok(page.includes(`t("${key}")`), key);
-    assert.equal(athletesEnglish[key], text);
+    assert.match(page, new RegExp(term));
   }
-  assert.match(page, /"FanHub"/);
-  assert.match(page, /CASH: "cash"/);
-  assert.match(page, /CRYPTO: "crypto"/);
-  assert.match(page, /CARD_BY_PHONE: "cardByPhone"/);
-  assert.match(page, /t\(PAYMENT_LABELS\[method\]\)/);
-  assert.equal(athletesEnglish.cash, "Cash");
-  assert.equal(athletesEnglish.crypto, "Crypto");
-  assert.equal(athletesEnglish.cardByPhone, "Card by phone");
   assert.match(page, /PlaceGallery/);
   assert.match(page, /<GearUpShopVenueDirections placeId=\{shop\.place\.id\}/);
   assert.match(page, /<PlaceLocationMap place=\{shop\.place\} onDemand/);
@@ -77,20 +71,15 @@ test("shop detail previews canonical products without inventing the later produc
   assert.match(page, /listShopProducts/);
   assert.match(page, /featuredAt/);
   // See all reuses the already-loaded eligible list and the shared product grid; no second catalogue.
-  assert.match(page, /t\("seeAllProducts", \{ count: products\.length \}\)/);
-  assert.equal(athletesEnglish.seeAllProducts, "See all {{count}} products");
+  assert.match(page, /See all \$\{products\.length\} products/);
   assert.match(page, /gear-up-product-grid/);
-  assert.match(page, /t\("shopEmpty"\)/);
-  assert.equal(athletesEnglish.shopEmpty, "This shop hasn’t added products yet.");
-  assert.match(page, /t\("callShop"\)|t\("directions"\)/);
-  assert.equal(athletesEnglish.callShop, "Call Shop");
-  assert.equal(athletesEnglish.directions, "Directions");
+  assert.match(page, /This shop hasn’t added products yet\./);
+  assert.match(page, /Call Shop|Directions/);
 
   assert.match(card, /product\.title/);
   assert.match(card, /product\.brand/);
   assert.match(card, /product\.category/);
-  assert.match(card, /product\.price == null \? t\("priceOnRequest"\) : priceLabel\(product\)/);
-  assert.equal(athletesEnglish.priceOnRequest, "Ask shop for current price");
+  assert.match(card, /priceLabel\(product\)/);
   assert.match(
     source("packages/frontend/src/gear-up/presentation.ts"),
     /product\.price[\s\S]*Ask shop for current price/,

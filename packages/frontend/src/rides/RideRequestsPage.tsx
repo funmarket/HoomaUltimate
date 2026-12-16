@@ -1,4 +1,3 @@
-import { useRideText } from "./use-ride-text";
 import { useCallback, useMemo } from "react";
 import type { PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
@@ -11,7 +10,6 @@ import { useRideDiscoveryList } from "./useRideDiscoveryList";
 const cutoffOf = (item: PublicRideRequest) => item.expiresAt;
 
 export function RideRequestsPage() {
-  const { t, language } = useRideText();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const context = rideContextFromQuery();
@@ -36,18 +34,14 @@ export function RideRequestsPage() {
     <div className="hooma-lane--content">
       <section className="ride-page">
         <RideSectionHeader
-          eyebrow={t("requests")}
-          title={t("riders")}
-          body={t("requestsBody")}
+          eyebrow="RIDE REQUESTS"
+          title="People looking for a Ride"
+          body="Browse active public requests. Exact pickup locations remain private."
           actionHref={`/rides/request${contextQuery(context)}`}
-          actionLabel={t("requestRide")}
+          actionLabel="Request a Ride"
         />
-        {loading ? <p className="ride-state panel">{t("loadingRequests")}</p> : null}
-        {error ? (
-          <p className="ride-state panel error">
-            {language === "en" ? error : t("activityUnavailable")}
-          </p>
-        ) : null}
+        {loading ? <p className="ride-state panel">Loading Ride requests…</p> : null}
+        {error ? <p className="ride-state panel error">{error}</p> : null}
         <div className="ride-recent-list">
           {items.map((item) => (
             <a
@@ -57,19 +51,17 @@ export function RideRequestsPage() {
             >
               <span className="ride-recent-card__body">
                 <strong>{destinationLabel(item.destination)}</strong>
-                <span dir="auto">{t("pickup", { area: item.pickupAreaLabel })}</span>
-                <span>{formatRideTime(item.desiredDepartureAt, language)}</span>
+                <span>Pickup: {item.pickupAreaLabel}</span>
+                <span>{formatRideTime(item.desiredDepartureAt)}</span>
                 <span>
-                  {t(item.passengerCount === 1 ? "passengerOne" : "passengers", {
-                    count: item.passengerCount,
-                  })}
+                  {item.passengerCount} passenger{item.passengerCount === 1 ? "" : "s"}
                 </span>
               </span>
             </a>
           ))}
         </div>
         {!loading && !items.length ? (
-          <p className="ride-state panel">{t("noPublicRequests")}</p>
+          <p className="ride-state panel">No public Ride requests are available.</p>
         ) : null}
         {cursor ? (
           <button
@@ -78,7 +70,7 @@ export function RideRequestsPage() {
             disabled={busy || refreshing}
             onClick={() => void more()}
           >
-            {busy ? t("loading") : t("moreRequests")}
+            {busy ? "Loading…" : "Load more requests"}
           </button>
         ) : null}
       </section>

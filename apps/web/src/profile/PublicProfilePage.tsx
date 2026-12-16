@@ -1,4 +1,3 @@
-import { useProfileText } from "./use-profile-text";
 import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -19,14 +18,13 @@ export function PublicProfilePage({ username }: { username: string }) {
 }
 
 function PublicProfile({ username }: { username: string }) {
-  const { t } = useProfileText();
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
   const rideApi = useMemo(() => createRideApi(transport), [transport]);
   const [profile, setProfile] = useState<CanonicalPublicProfile | null>(null);
   const [rideProfile, setRideProfile] = useState<RideDriverPublicProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | true>("");
+  const [error, setError] = useState("");
   const normalizedUsername = useMemo(() => username.trim().toLowerCase(), [username]);
 
   useEffect(() => {
@@ -41,7 +39,7 @@ function PublicProfile({ username }: { username: string }) {
       .catch((reason) => {
         if (active) {
           setProfile(null);
-          setError(reason instanceof Error ? reason.message : true);
+          setError(reason instanceof Error ? reason.message : "Unable to load HOOMA profile");
         }
       })
       .finally(() => {
@@ -70,20 +68,16 @@ function PublicProfile({ username }: { username: string }) {
   if (loading)
     return (
       <div className="hooma-lane--content">
-        <p className="status">{t("loadingHoomaProfile")}</p>
+        <p className="status">Loading HOOMA profile…</p>
       </div>
     );
   if (!profile) {
     return (
       <div className="hooma-lane--content">
         <section className="panel public-profile-state">
-          <strong>{t("hoomaProfileUnavailable")}</strong>
-          <span>
-            {error === true
-              ? t("unableToLoadHoomaProfile")
-              : error || t("thisHoomaProfileCouldNotBeFound")}
-          </span>
-          <a href="/">{t("backToHooma")}</a>
+          <strong>HOOMA profile unavailable.</strong>
+          <span>{error || "This HOOMA profile could not be found."}</span>
+          <a href="/">Back to HOOMA</a>
         </section>
       </div>
     );
@@ -103,11 +97,11 @@ function PublicProfile({ username }: { username: string }) {
         {presentation.bio ? <p className="public-profile-bio">{presentation.bio}</p> : null}
 
         {rideProfile && (rideProfile.driverStatus || rideProfile.vehicle) ? (
-          <section className="panel public-profile-ride" aria-label={t("rideProfile")}>
-            <h2>{t("driveWithHooma")}</h2>
+          <section className="panel public-profile-ride" aria-label="Ride profile">
+            <h2>Drive With HOOMA</h2>
             {rideProfile.driverStatus ? (
               <p>
-                {t("rideDriver")} <span className="muted">{t("basedOnPastRideActivity")}</span>
+                Ride Driver <span className="muted">· based on past Ride activity</span>
               </p>
             ) : null}
             {rideProfile.vehicle ? (
@@ -118,7 +112,7 @@ function PublicProfile({ username }: { username: string }) {
                       resolveApiPathUrl(rideProfile.vehicle.photoUrl, transport.baseUrl) ??
                       undefined
                     }
-                    alt={t("vehicle")}
+                    alt="Vehicle"
                     loading="lazy"
                   />
                 ) : null}
@@ -137,7 +131,7 @@ function PublicProfile({ username }: { username: string }) {
 
         {profile.teams.length ? (
           <section className="panel public-profile-teams">
-            <h2>{t("teamMemberships")}</h2>
+            <h2>Team memberships</h2>
             <div className="public-profile-team-list">
               {profile.teams.map((team) => (
                 <a href={`/teams/${encodeURIComponent(team.id)}`} key={team.id}>

@@ -19,7 +19,6 @@ export function WhistleComposer({
   remaining,
   variant = "context",
   compact = false,
-  text,
 }: {
   readonly label: string;
   readonly placeholder: string;
@@ -30,12 +29,6 @@ export function WhistleComposer({
   readonly remaining: number;
   readonly variant?: "context" | "gamer" | "direct";
   readonly compact?: boolean;
-  readonly text?: {
-    readonly sending: string;
-    readonly send: string;
-    readonly count: (count: number, limit: number) => string;
-    readonly remaining: (count: number) => string;
-  };
 }) {
   const countId = useId();
   const labelId = useId();
@@ -58,18 +51,16 @@ export function WhistleComposer({
   const submit = (
     <WhistleAction
       type="submit"
-      label={sending ? (text?.sending ?? "Sending…") : (text?.send ?? "Whistle")}
+      label={sending ? "Sending…" : "Whistle"}
       trailing={`${remaining}/11`}
       disabled={!value.trim() || overLimit || sending || remaining <= 0}
     />
   );
   const quota = (
     <small id={countId} className={overLimit ? "is-over" : ""}>
-      {variant !== "gamer"
-        ? (text?.count(count, MAX_WHISTLE_GRAPHEMES) ??
-          `${count}/${MAX_WHISTLE_GRAPHEMES} graphemes`)
-        : `${count}/${MAX_WHISTLE_GRAPHEMES}`}
-      {variant !== "context" ? (text?.remaining(remaining) ?? ` · ${remaining}/11 left today`) : ""}
+      {count}/{MAX_WHISTLE_GRAPHEMES}
+      {variant !== "gamer" ? " graphemes" : ""}
+      {variant !== "context" ? ` · ${remaining}/11 left today` : ""}
     </small>
   );
 

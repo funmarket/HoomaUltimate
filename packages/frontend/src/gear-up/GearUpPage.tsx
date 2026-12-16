@@ -1,4 +1,3 @@
-import { useAthletesText } from "../athletes/use-athletes-text";
 import { useEffect, useMemo, useState } from "react";
 import type { GearUpLocationOptions, PublicGearUpShop } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
@@ -18,7 +17,6 @@ import { nearbyPositionKey } from "./presentation";
 import { GearUpShopCard } from "./GearUpShopCard";
 
 export function GearUpPage() {
-  const { t, language } = useAthletesText();
   const { transport } = useHoomaFrontend();
   const [mode, setMode] = useState<"stores" | "products">("stores");
   const api = useMemo(() => createGearUpApi(transport), [transport]);
@@ -105,7 +103,7 @@ export function GearUpPage() {
         <header className="gear-up-header">
           <h1 className="gear-up-page__title">Gear Up</h1>
           <a className="gear-up-add-store-link" href="/athletes/gear-up/add-store">
-            {t("addStoreAction")}
+            + Add store
           </a>
         </header>
       </div>
@@ -114,14 +112,14 @@ export function GearUpPage() {
       </div>
 
       <div className="hooma-lane--nav">
-        <div className="gear-up-discovery-mode" role="group" aria-label={t("discoveryMode")}>
+        <div className="gear-up-discovery-mode" role="group" aria-label="Gear Up discovery mode">
           <button
             type="button"
             className={`gear-up-discovery-mode__option${mode === "stores" ? " is-active" : ""}`}
             aria-pressed={mode === "stores"}
             onClick={() => setMode("stores")}
           >
-            {t("stores")}
+            Stores
           </button>
           <button
             type="button"
@@ -129,7 +127,7 @@ export function GearUpPage() {
             aria-pressed={mode === "products"}
             onClick={() => setMode("products")}
           >
-            {t("products")}
+            Products
           </button>
         </div>
       </div>
@@ -150,17 +148,19 @@ export function GearUpPage() {
         />
         {locationsFailed ? (
           <p role="alert" className="gear-up-nearby-note">
-            {t("locationsFailed")}{" "}
+            City and area filters could not load.{" "}
             <button
               type="button"
               className="gear-up-text-action"
               onClick={() => setLocationReloads((n) => n + 1)}
             >
-              {t("retry")}
+              Retry
             </button>
           </p>
         ) : locations.truncated ? (
-          <p className="gear-up-nearby-note">{t("locationsLimited")}</p>
+          <p className="gear-up-nearby-note">
+            Only the first cities and areas are listed. Search to narrow the results.
+          </p>
         ) : null}
         {nearby.error ? (
           <p role="alert" className="gear-up-nearby-note">
@@ -174,32 +174,30 @@ export function GearUpPage() {
           {error ? (
             <div className="hooma-lane--content">
               <p className="error" role="alert">
-                {language === "en" ? error : t("loadShopsError")}
-                {shops.length ? ` ${t("previousResults")} ` : " "}
+                {error}
+                {shops.length ? " Showing the previous results. " : " "}
                 <button
                   type="button"
                   className="gear-up-retry"
                   onClick={() => setReloads((n) => n + 1)}
                 >
-                  {t("retry")}
+                  Retry
                 </button>
               </p>
             </div>
           ) : null}
           {loading && !shops.length ? (
             <div className="hooma-lane--content">
-              <p className="status">{t("loadingStores")}</p>
+              <p className="status">Loading Gear Up shops…</p>
             </div>
           ) : null}
 
           {shops.length ? (
             <div className="hooma-lane--content">
-              <section className="gear-up-results" aria-label={t("shops")} aria-busy={loading}>
+              <section className="gear-up-results" aria-label="Gear Up shops" aria-busy={loading}>
                 <div className="gear-up-results__heading">
-                  <h2>{t("discoverStores")}</h2>
-                  <span>
-                    {nearbyPoint ? t("closest") : t("foundCount", { count: shops.length })}
-                  </span>
+                  <h2>Discover stores</h2>
+                  <span>{nearbyPoint ? "Closest first" : `${shops.length} found`}</span>
                 </div>
                 <div className="gear-up-shop-list">
                   {shops.map((shop) => (
@@ -226,13 +224,15 @@ export function GearUpPage() {
                 <div className="gear-up-empty-state__mark" aria-hidden="true">
                   GU
                 </div>
-                <h2>{t("noShops")}</h2>
-                <p>{t("adjustStores")}</p>
+                <h2>No shops match these filters yet.</h2>
+                <p>
+                  Try adjusting your search or filters, or help the community by adding a Store.
+                </p>
                 <div className="gear-up-empty-state__actions">
                   <button type="button" onClick={() => setFilters(NO_GEAR_UP_FILTERS)}>
-                    {t("clearFilters")}
+                    Clear filters
                   </button>
-                  <a href="/athletes/gear-up/add-store">{t("addStore")}</a>
+                  <a href="/athletes/gear-up/add-store">Add Store</a>
                 </div>
               </section>
             </div>

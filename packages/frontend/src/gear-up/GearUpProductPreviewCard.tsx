@@ -1,13 +1,13 @@
-import { useAthletesText } from "../athletes/use-athletes-text";
 import { useEffect, useRef } from "react";
 import {
+  GEAR_UP_PRODUCT_CATEGORY_LABELS,
   type GearUpProduct,
   type GearUpProductCategory,
   type GearUpProductShopContext,
 } from "@hooma/contracts/gear-up";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { AthletesSport } from "@hooma/contracts/athletes";
-import { distanceLabel, priceLabel } from "./presentation";
+import { GEAR_UP_SPORT_LABELS, distanceLabel, priceLabel } from "./presentation";
 import { GearUpTagText } from "./GearUpTagText";
 
 /**
@@ -41,7 +41,6 @@ export function GearUpProductPreviewCard({
   readonly onSelectSport?: (sport: AthletesSport) => void;
   readonly onSelectCategory?: (category: GearUpProductCategory) => void;
 }) {
-  const { t } = useAthletesText();
   const tileRef = useRef<HTMLElement | null>(null);
   const nearViewport = useRef(onNearViewport);
   nearViewport.current = onNearViewport;
@@ -68,12 +67,12 @@ export function GearUpProductPreviewCard({
   const tags = [
     ...sports.map((sport) => ({
       key: sport,
-      label: t(`sport${sport}`),
+      label: GEAR_UP_SPORT_LABELS[sport],
       select: onSelectSport ? () => onSelectSport(sport) : undefined,
     })),
     {
       key: product.category,
-      label: t(`category${product.category}`),
+      label: GEAR_UP_PRODUCT_CATEGORY_LABELS[product.category],
       select: onSelectCategory ? () => onSelectCategory(product.category) : undefined,
     },
   ];
@@ -88,12 +87,8 @@ export function GearUpProductPreviewCard({
         )}
       </div>
       <div className="gear-up-product-card__body">
-        {product.featuredAt ? (
-          <p className="gear-up-product-card__featured">{t("featured")}</p>
-        ) : null}
-        <p className="gear-up-product-card__price">
-          {product.price == null ? t("priceOnRequest") : priceLabel(product)}
-        </p>
+        {product.featuredAt ? <p className="gear-up-product-card__featured">Featured</p> : null}
+        <p className="gear-up-product-card__price">{priceLabel(product)}</p>
         <h3 className="gear-up-product-card__title">
           {productHref ? <a href={productHref}>{product.title}</a> : product.title}
         </h3>

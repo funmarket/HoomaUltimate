@@ -1,14 +1,16 @@
-import { useAthletesText } from "../athletes/use-athletes-text";
 import { useEffect, useMemo, useState } from "react";
-import { type GearUpProduct, type PublicGearUpShop } from "@hooma/contracts/gear-up";
+import {
+  GEAR_UP_PRODUCT_CATEGORY_LABELS,
+  type GearUpProduct,
+  type PublicGearUpShop,
+} from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
 import { hasMapCoordinates } from "../places/place-map-location";
 import { PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createGearUpApi } from "./api";
-import { priceLabel } from "./presentation";
+import { GEAR_UP_SPORT_LABELS, priceLabel } from "./presentation";
 
 export function GearUpProductDetailPage({ productId }: { readonly productId: string }) {
-  const { t, language } = useAthletesText();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createGearUpApi(transport), [transport]);
   const [product, setProduct] = useState<GearUpProduct | null>(null);
@@ -62,19 +64,19 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
   if (loading)
     return (
       <div className="hooma-lane--content">
-        <p className="status">{t("loadingProduct")}</p>
+        <p className="status">Loading product…</p>
       </div>
     );
   if (error)
     return (
       <div className="hooma-lane--content">
-        <p className="error">{language === "en" ? error : t("loadProductError")}</p>
+        <p className="error">{error}</p>
       </div>
     );
   if (!product || !shop)
     return (
       <div className="hooma-lane--content">
-        <p className="error">{t("productNotFound")}</p>
+        <p className="error">Gear Up product not found.</p>
       </div>
     );
 
@@ -84,14 +86,11 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
     <div className="hooma-lane--content">
       <section className="gear-up-product-detail">
         <a className="gear-up-shop-detail__back" href="/athletes/gear-up">
-          {t("backProducts")}
+          ← Back to Products
         </a>
 
         <div className="gear-up-product-detail__layout">
-          <section
-            className="gear-up-product-detail__media"
-            aria-label={t("productPhotos", { title: product.title })}
-          >
+          <section className="gear-up-product-detail__media" aria-label={`${product.title} photos`}>
             <div className="gear-up-product-detail__image">
               {imageUrls[activeImage] ? (
                 <img
@@ -105,7 +104,7 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
               ) : (
                 <span>HOOMA</span>
               )}
-              {product.featuredAt ? <strong>{t("featured")}</strong> : null}
+              {product.featuredAt ? <strong>Featured</strong> : null}
               {imageUrls.length > 1 ? (
                 <span className="gear-up-product-detail__counter">
                   {activeImage + 1} / {imageUrls.length}
@@ -119,7 +118,7 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
                     type="button"
                     key={url}
                     className={index === activeImage ? "is-active" : ""}
-                    aria-label={t("showPhoto", { number: index + 1 })}
+                    aria-label={`Show product photo ${index + 1}`}
                     onClick={() => setActiveImage(index)}
                   >
                     <img src={url} alt="" />
@@ -137,15 +136,13 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
                 ) : null}
                 <h1>{product.title}</h1>
               </div>
-              <strong className="gear-up-product-detail__price">
-                {product.price == null ? t("priceOnRequest") : priceLabel(product)}
-              </strong>
+              <strong className="gear-up-product-detail__price">{priceLabel(product)}</strong>
             </div>
 
             <p className="gear-up-product-detail__inline-list">
               {[
-                ...product.sports.map((sport) => t(`sport${sport}`)),
-                t(`category${product.category}`),
+                ...product.sports.map((sport) => GEAR_UP_SPORT_LABELS[sport]),
+                GEAR_UP_PRODUCT_CATEGORY_LABELS[product.category],
               ].join(" · ")}
             </p>
 
@@ -157,29 +154,29 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
             >
               {shop.place.imageUrl ? <img src={shop.place.imageUrl} alt="" /> : null}
               <span>
-                <small>{t("availableAt")}</small>
+                <small>Available at</small>
                 <strong>{shop.place.name}</strong>
                 <em>
                   <PinIcon size={16} />
                   {location || shop.place.address}
                 </em>
               </span>
-              {shop.verifiedOwner ? <b>{t("verifiedOwner")}</b> : null}
+              {shop.verifiedOwner ? <b>Verified Owner</b> : null}
             </a>
 
             <div className="gear-up-product-detail__actions">
               {shop.place.phone ? (
                 <a href={`tel:${shop.place.phone}`}>
                   <PhoneIcon size={18} />
-                  {t("callShop")}
+                  Call Shop
                 </a>
               ) : null}
               {hasMapCoordinates(shop.place) ? (
                 <a href={`/athletes/gear-up/shops/${shop.place.id}#gear-up-shop-directions`}>
-                  {t("directions")}
+                  Directions
                 </a>
               ) : null}
-              <a href={`/athletes/gear-up/shops/${shop.place.id}`}>{t("viewShop")}</a>
+              <a href={`/athletes/gear-up/shops/${shop.place.id}`}>View Shop</a>
             </div>
           </section>
         </div>

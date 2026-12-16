@@ -1,48 +1,42 @@
 import type { TeamLineupView, TeamRosterPlayer } from "../api";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
-import type { useTeamsText } from "./use-teams-text";
 import "./TeamLineupPitch.css";
 
 type TeamLineupPitchProps = {
   readonly teamName: string;
   readonly lineup: TeamLineupView | null;
   readonly roster?: readonly TeamRosterPlayer[];
-  readonly t?: ReturnType<typeof useTeamsText>;
 };
 
-export function TeamLineupPitch({ teamName, lineup, roster = [], t }: TeamLineupPitchProps) {
+export function TeamLineupPitch({ teamName, lineup, roster = [] }: TeamLineupPitchProps) {
   const { transport } = useHoomaFrontend();
   const rosterByTeamPlayerId = new Map(roster.map((player) => [player.id, player]));
   const slots = lineup?.slots ?? [];
   const starterCount = slots.filter((slot) => slot.teamPlayerId && slot.isStarter).length;
   const statusLabel = lineup?.published
-    ? (t?.("published") ?? "Published")
+    ? "Published"
     : lineup
       ? starterCount > 0
-        ? (t?.("starters", { count: starterCount }) ?? `${starterCount} starters`)
-        : (t?.("draft") ?? "Draft")
-      : (t?.("awaitingLineup") ?? "Awaiting lineup");
+        ? `${starterCount} starters`
+        : "Draft"
+      : "Awaiting lineup";
 
   return (
-    <section
-      className="team-lineup-pitch"
-      aria-label={t?.("lineupName", { team: teamName }) ?? `${teamName} lineup`}
-    >
+    <section className="team-lineup-pitch" aria-label={`${teamName} lineup`}>
       <header className="team-lineup-header">
         <div className="team-lineup-identity">
-          <span className="team-lineup-kicker">{t?.("matchday") ?? "Matchday XI"}</span>
+          <span className="team-lineup-kicker">Matchday XI</span>
           <strong>{teamName}</strong>
         </div>
         <div className="team-lineup-status">
           <span className={lineup?.published ? "is-published" : "is-pending"}>{statusLabel}</span>
-          <b>{lineup?.formation ?? t?.("unpublished") ?? "Unpublished"}</b>
+          <b>{lineup?.formation ?? "Unpublished"}</b>
         </div>
       </header>
 
       <div className="team-lineup-field">
         {slots.map((slot) => {
-          const unavailable = t?.("unavailablePlayer") ?? "Unavailable player";
           const isEmptySlot = slot.teamPlayerId === null;
           const rosterPlayer = slot.teamPlayerId
             ? rosterByTeamPlayerId.get(slot.teamPlayerId)
@@ -59,10 +53,10 @@ export function TeamLineupPitch({ teamName, lineup, roster = [], t }: TeamLineup
               ? " team-lineup-player--empty"
               : " team-lineup-player--assigned";
           const title = isUnresolvedSlot
-            ? `${unavailable} - ${slot.position}`
+            ? `Unavailable player - ${slot.position}`
             : displayName
               ? `${displayName} - ${slot.position}`
-              : (t?.("openSlot", { position: slot.position }) ?? `Open ${slot.position} slot`);
+              : `Open ${slot.position} slot`;
 
           return (
             <span
@@ -84,7 +78,7 @@ export function TeamLineupPitch({ teamName, lineup, roster = [], t }: TeamLineup
                 )}
               </span>
               <span className="team-lineup-nameplate">
-                {isUnresolvedSlot ? <small>{unavailable}</small> : null}
+                {isUnresolvedSlot ? <small>Unavailable player</small> : null}
                 {!isEmptySlot && !isUnresolvedSlot && displayName ? (
                   <small>{displayName}</small>
                 ) : null}
@@ -97,11 +91,8 @@ export function TeamLineupPitch({ teamName, lineup, roster = [], t }: TeamLineup
         {!slots.length ? (
           <div className="team-lineup-empty">
             <span className="team-lineup-empty-mark">XI</span>
-            <strong>{t?.("lineupEmpty") ?? "Lineup not published."}</strong>
-            <small>
-              {t?.("lineupStaff") ??
-                "Authorized Team staff can publish starters from the Coach Control Room."}
-            </small>
+            <strong>Lineup not published.</strong>
+            <small>Authorized Team staff can publish starters from the Coach Control Room.</small>
           </div>
         ) : null}
       </div>

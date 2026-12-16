@@ -1,8 +1,3 @@
-import {
-  useInboxText,
-  whistleRoomCopy,
-  whistleComposerCopy,
-} from "../notifications/use-inbox-text";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { WhistleBoardCategory, WhistleBoardPage } from "@hooma/contracts/whistle";
 import { useWhistleConversation, WhistleComposer, WhistleRoom } from "@hooma/frontend/whistle";
@@ -23,7 +18,6 @@ const categories = {
 type Row = WhistleBoardPage["items"][number];
 
 function BoardConversation({ row, onClose }: { readonly row: Row; readonly onClose: () => void }) {
-  const { t } = useInboxText();
   const { api } = useHoomaFrontend();
   const list = useCallback(
     (cursor?: string) => api.whistles.boardConversation(row.activityId, cursor),
@@ -51,24 +45,22 @@ function BoardConversation({ row, onClose }: { readonly row: Row; readonly onClo
       <header>
         <h2>{row.label}</h2>
         <button className="hooma-notification-refresh" type="button" onClick={onClose}>
-          {t("close", "Close conversation")}
+          Close conversation
         </button>
       </header>
       {controller.error ? <p role="alert">{controller.error}</p> : null}
       <WhistleRoom
-        text={whistleRoomCopy(t)}
         items={controller.feed.items}
         loading={controller.loading}
-        emptyText={t("emptyBoardConversation", "No Whistles available.")}
+        emptyText="No Whistles available."
         hasOlder={Boolean(controller.feed.nextCursor)}
         loadingOlder={controller.loadingOlder}
         onLoadOlder={() => void controller.loadOlder()}
       />
       {row.canReply && controller.authorized ? (
         <WhistleComposer
-          text={whistleComposerCopy(t)}
-          label={t("replyLabel", "Reply to this conversation")}
-          placeholder={t("writeReply", "Write your reply")}
+          label="Reply to this conversation"
+          placeholder="Write your reply"
           value={controller.body}
           onChange={controller.setBody}
           onSubmit={controller.submit}
@@ -82,7 +74,6 @@ function BoardConversation({ row, onClose }: { readonly row: Row; readonly onClo
 }
 
 function MyWhistleBoard() {
-  const { t } = useInboxText();
   const { api } = useHoomaFrontend();
   const [category, setCategory] = useState<WhistleBoardCategory>();
   const [draftSearch, setDraftSearch] = useState("");
@@ -161,11 +152,11 @@ function MyWhistleBoard() {
 
   return (
     <div className="hooma-lane--content hooma-my-whistle-board">
-      <h1>{t("board", "My Whistle Board")}</h1>
-      <p>{t("boardIntro", "Your available conversations from today.")}</p>
+      <h1>My Whistle Board</h1>
+      <p>Your available conversations from today.</p>
       <form role="search" onSubmit={searchBoard}>
         <label>
-          {t("searchConversations", "Search conversations")}
+          Search conversations
           <input
             maxLength={100}
             value={draftSearch}
@@ -173,21 +164,17 @@ function MyWhistleBoard() {
           />
         </label>
         <button className="hooma-notification-refresh" type="submit">
-          {t("search", "Search")}
+          Search
         </button>
       </form>
-      <div
-        className="hooma-notification-filters"
-        role="group"
-        aria-label={t("conversationFilters", "Conversation filters")}
-      >
+      <div className="hooma-notification-filters" role="group" aria-label="Conversation filters">
         <button
           className="hooma-notification-refresh"
           type="button"
           aria-pressed={!category}
           onClick={() => setCategory(undefined)}
         >
-          {t("all", "All")}
+          All
         </button>
         {(Object.keys(categories) as WhistleBoardCategory[]).map((kind) => (
           <button
@@ -197,7 +184,7 @@ function MyWhistleBoard() {
             aria-pressed={category === kind}
             onClick={() => setCategory(kind)}
           >
-            {t(kind, categories[kind])}
+            {categories[kind]}
           </button>
         ))}
       </div>
@@ -206,15 +193,15 @@ function MyWhistleBoard() {
       ) : null}
       {error ? (
         <p role="alert">
-          {t("boardError", "Conversations could not be loaded.")}{" "}
+          Conversations could not be loaded.{" "}
           <button type="button" onClick={() => void load()}>
-            {t("retry", "Retry")}
+            Retry
           </button>
         </p>
       ) : null}
-      {loading ? <p role="status">{t("boardLoading", "Loading conversations…")}</p> : null}
+      {loading ? <p role="status">Loading conversations…</p> : null}
       {!loading && !error && !activeItems.length && !page.nextCursor ? (
-        <p>{t("boardEmpty", "No available conversations.")}</p>
+        <p>No available conversations.</p>
       ) : null}
       <ul>
         {activeItems.map((row) => (
@@ -225,13 +212,11 @@ function MyWhistleBoard() {
               onClick={() => setSelected(row)}
             >
               <strong>{row.label}</strong>
-              <span>{t(row.category, categories[row.category])}</span>
+              <span>{categories[row.category]}</span>
               <ActivityTime dateTime={row.latestAt} />
               {row.unreadNotices ? (
                 <span>
-                  {row.unreadNotices === 1
-                    ? t("boardNotice", "{{count}} unread notice", { count: row.unreadNotices })
-                    : t("boardNotices", "{{count}} unread notices", { count: row.unreadNotices })}
+                  {row.unreadNotices} unread {row.unreadNotices === 1 ? "notice" : "notices"}
                 </span>
               ) : null}
             </button>
@@ -245,7 +230,7 @@ function MyWhistleBoard() {
           disabled={loading}
           onClick={() => void load(page.nextCursor ?? undefined)}
         >
-          {t("loadMore", "Load more")}
+          Load more
         </button>
       ) : null}
     </div>
@@ -253,15 +238,14 @@ function MyWhistleBoard() {
 }
 
 export function MyWhistleBoardPage() {
-  const { t } = useInboxText();
   const { me, loading } = useAccount();
   if (loading || !me) {
     return (
       <div className="hooma-lane--content">
         {loading ? (
-          <p role="status">{t("loadingBoard", "Loading My Whistle Board…")}</p>
+          <p role="status">Loading My Whistle Board…</p>
         ) : (
-          <p>{t("signInBoard", "Sign in to open My Whistle Board.")}</p>
+          <p>Sign in to open My Whistle Board.</p>
         )}
       </div>
     );

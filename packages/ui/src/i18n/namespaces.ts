@@ -1,17 +1,4 @@
-export const INTERFACE_NAMESPACES = [
-  "common",
-  "home",
-  "play",
-  "watch",
-  "teams",
-  "pitch",
-  "ride",
-  "places",
-  "community",
-  "athletes",
-  "profile",
-  "inbox",
-] as const;
+export const INTERFACE_NAMESPACES = ["common", "home", "play", "watch"] as const;
 export type InterfaceNamespace = (typeof INTERFACE_NAMESPACES)[number];
 export type InterfaceProductNamespace = Exclude<InterfaceNamespace, "common">;
 

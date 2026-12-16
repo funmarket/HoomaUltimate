@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import athletesEnglish from "../packages/ui/src/i18n/catalogs/en/athletes.ts";
 import {
   SHELL_PRESENTATION,
   shellPresentationForPath,
@@ -71,8 +70,7 @@ test("Athletes managed image uses shared full-frame geometry, with independent C
   const createRule = athletesCss.slice(createStart, createEnd + 1);
   assert.equal(createRule.includes("margin-top: -"), false);
   assert.equal(createRule.includes("z-index"), false);
-  assert.match(athletesTabs, /\{t\("communities"\)\}/);
-  assert.equal(athletesEnglish.communities, "Communities");
+  assert.match(athletesTabs, />\s*Communities\s*</);
   assert.match(athletesTabs, />\s*Gear Up\s*</);
   assert.match(athletesTabs, />\s*Requests\s*</);
 });

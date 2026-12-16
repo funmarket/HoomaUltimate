@@ -131,7 +131,7 @@ async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
     if (matchingRideReads(url)) {
       const count = (calls.get(url) ?? 0) + 1;
       calls.set(url, count);
-      if (count === 1) return (await initial.promise).clone();
+      if (count === 1) return initial.promise;
       if (failNextRead) {
         failNextRead = false;
         return json({ error: { message: "Ride refresh failed" } }, 500);
@@ -269,40 +269,5 @@ test("My Rides keeps existing history visible when driver responses fail on load
     );
   } finally {
     context.close();
-  }
-});
-
-test("Ride discovery switches live to Arabic without refetching rides or changing scoped links", async () => {
-  const context = await renderWithDeferredInitial("gateway");
-  const { changeInterfaceLanguage, setInterfaceProduct } = await import("@hooma/ui");
-  try {
-    context.initial.resolve(
-      json({ items: [{ ...offer("La Marsa"), ...rideRequest("La Marsa") }], nextCursor: null }),
-    );
-    await context.waitFor(() => assert.equal(context.view.getAllByText("La Marsa").length, 2));
-    const reads = context.readCount;
-    assert.ok(context.view.getByRole("heading", { name: "Share a Ride" }));
-    await setInterfaceProduct("ride");
-    await changeInterfaceLanguage("ar", { explicit: false });
-    await context.waitFor(() =>
-      assert.ok(context.view.getByRole("heading", { name: "نمشيوا مع بعضنا" })),
-    );
-    assert.equal(context.readCount, reads);
-    assert.equal(context.view.getAllByText("La Marsa").length, 2);
-    assert.ok(context.view.getByText("من Tunis"));
-    assert.ok(context.view.getByText("الركوب من: Tunis"));
-    assert.equal(context.view.getAllByText("بلاش").length, 2);
-    assert.equal(
-      context.view.getByRole("link", { name: /Match Day Ride/ }).getAttribute("href"),
-      "/rides/request?context=MATCHDAY&shortcut=match-day",
-    );
-    assert.equal(
-      context.view.getByRole("link", { name: "شوف العروض" }).getAttribute("href"),
-      "/rides/offers",
-    );
-  } finally {
-    context.close();
-    await changeInterfaceLanguage("en", { explicit: false });
-    await setInterfaceProduct("home");
   }
 });

@@ -38,12 +38,7 @@ test("Athletes owns Gear Up presentation navigation while Watch remains Events a
   const watch = source("packages/frontend/src/watch/WatchPage.tsx");
   const places = source("packages/frontend/src/places/PlacesPages.tsx");
 
-  assert.match(athletesTabs, /t\("communities"\)/);
-  assert.match(
-    source("packages/ui/src/i18n/catalogs/en/athletes.ts"),
-    /communities: "Communities"/,
-  );
-  for (const label of ["Gear Up", "Requests"]) {
+  for (const label of ["Communities", "Gear Up", "Requests"]) {
     assert.match(athletesTabs, new RegExp(`>\\s*${label}\\s*<`));
   }
   assert.match(athletesTabs, /to="\/athletes"/);
@@ -90,45 +85,28 @@ test("Gear Up discovery presents the approved filters and truthful canonical sho
   const page = source("packages/frontend/src/gear-up/GearUpPage.tsx");
   const filters = source("packages/frontend/src/gear-up/GearUpFilters.tsx");
   const card = source("packages/frontend/src/gear-up/GearUpShopCard.tsx");
-  const english = source("packages/ui/src/i18n/catalogs/en/athletes.ts");
 
   assert.match(page, /placementId="GEAR_UP_TOP"/);
   assert.doesNotMatch(page, /Discover shops offering gear and sportswear\./);
   assert.match(page, /gear-up-discovery-mode/);
-  assert.match(page, /onClick=\{\(\) => setMode\("stores"\)\}[\s\S]*?t\("stores"\)/);
-  assert.match(page, /onClick=\{\(\) => setMode\("products"\)\}[\s\S]*?t\("products"\)/);
+  assert.match(page, />\s*Stores\s*</);
+  assert.match(page, />\s*Products\s*</);
   assert.doesNotMatch(page, /aria-disabled="true"/);
-  assert.match(page, /t\("noShops"\)/);
-  assert.match(english, /noShops: "No shops match these filters yet\."/);
-  assert.match(page, /t\("clearFilters"\)/);
-  assert.match(english, /clearFilters: "Clear filters"/);
+  assert.match(page, /No shops match these filters yet\./);
+  assert.match(page, /Clear filters/);
   assert.match(page, /href="\/athletes\/gear-up\/add-store"/);
   assert.doesNotMatch(page, /href="\/places\/new"/);
 
-  for (const [key, label] of [
-    ["stores", "Stores"],
-    ["products", "Products"],
-    ["sportswear", "Sportswear"],
-    ["gear", "Gear"],
-    ["byOwner", "By Owner"],
-    ["city", "City"],
-    ["houma", "Houma"],
-  ]) {
-    assert.ok(english.includes(`${key}: "${label}"`));
-    if (key !== "stores" && key !== "products") assert.ok(filters.includes(`t("${key}")`));
+  for (const label of ["Sportswear", "Gear", "By Owner", "FanHub", "City", "Houma"]) {
+    assert.match(filters, new RegExp(label));
   }
-  assert.match(filters, /"FanHub"/);
-  assert.match(filters, /t\(`category\$\{category\}`\)/);
+  assert.match(filters, /GEAR_UP_PRODUCT_CATEGORY_LABELS/);
   assert.match(filters, /ATHLETES_SPORTS/);
   assert.match(filters, /aria-expanded=\{open\}/);
-  assert.match(filters, /t\("allGear"\)/);
-  assert.match(english, /allGear: "All gear"/);
-  assert.match(filters, /t\("allSports"\)/);
-  assert.match(english, /allSports: "All sports"/);
-  assert.match(filters, /t\("nearby"\)/);
-  assert.match(english, /nearby: "Nearby"/);
-  assert.match(page, /t\("addStoreAction"\)/);
-  assert.match(english, /addStoreAction: "\+ Add store"/);
+  assert.match(filters, /All gear/);
+  assert.match(filters, /All sports/);
+  assert.match(filters, /Nearby/);
+  assert.match(page, /\+ Add store/);
   assert.match(page, /NO_GEAR_UP_FILTERS/);
   assert.doesNotMatch(page, /source: "OWNER"|offer: "SPORTSWEAR"/);
   assert.equal(

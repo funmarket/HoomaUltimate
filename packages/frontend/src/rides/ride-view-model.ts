@@ -88,8 +88,8 @@ export function destinationLabel(destination: RideDestinationSummary): string {
   }
 }
 
-export function formatRideTime(value: string, locale?: string): string {
-  return new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
+export function formatRideTime(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
     weekday: "short",
     month: "short",
     day: "numeric",

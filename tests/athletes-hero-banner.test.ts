@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import athletesEnglish from "../packages/ui/src/i18n/catalogs/en/athletes.ts";
 import type {
   ObjectStorage,
   ObjectStorageReadUrlSigner,
@@ -90,8 +89,7 @@ test("Athletes hub retains Create community without legacy hero presentation or 
     athletesPage.indexOf("export function CreateAthletesPage"),
   );
   assert.ok(hub.includes("onClick={onCreateCommunity}"));
-  assert.ok(hub.includes('{t("createCommunity")}'));
-  assert.equal(athletesEnglish.createCommunity, "Create community");
+  assert.ok(hub.includes("Create community"));
   assert.ok(hub.includes('placementId="ATHLETES_TOP"'));
   assert.equal(hub.includes("page-banner__fallback"), false);
   assert.equal(hub.includes("Move together. Train together."), false);
@@ -117,8 +115,7 @@ test("Athletes hero uses a public signed-delivery endpoint and no local Git-host
 });
 
 test("Athletes section navigation remains Communities, Gear Up, Requests", () => {
-  assert.match(athletesTabs, /\{t\("communities"\)\}/);
-  assert.equal(athletesEnglish.communities, "Communities");
+  assert.match(athletesTabs, />\s*Communities\s*</);
   assert.match(athletesTabs, />\s*Gear Up\s*</);
   assert.match(athletesTabs, />\s*Requests\s*</);
 });

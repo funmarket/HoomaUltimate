@@ -1,4 +1,3 @@
-import { useAthletesText } from "./use-athletes-text";
 import { Link } from "react-router-dom";
 
 export type AthletesHubDestination = "communities" | "gear-up" | "requests";
@@ -8,15 +7,14 @@ function destinationClass(active: boolean): string {
 }
 
 export function AthletesHubTabs({ active }: { readonly active: AthletesHubDestination }) {
-  const { t } = useAthletesText();
   return (
-    <nav className="athletes-view-tabs" aria-label={t("sections")}>
+    <nav className="athletes-view-tabs" aria-label="Athletes sections">
       <Link
         className={destinationClass(active === "communities")}
         to="/athletes"
         aria-current={active === "communities" ? "page" : undefined}
       >
-        {t("communities")}
+        Communities
       </Link>
       <Link
         className={destinationClass(active === "gear-up")}

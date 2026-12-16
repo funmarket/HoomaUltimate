@@ -1,4 +1,3 @@
-import { usePitchText } from "./use-pitch-text";
 import { useState } from "react";
 import type {
   PitchPublicCalendarSchedule,
@@ -6,32 +5,29 @@ import type {
 } from "@hooma/contracts/pitch";
 import { formatPitchHourlyRate } from "./pricing";
 
-function statusKey(slot: PitchPublicCalendarTimedSlot) {
+function statusLabel(slot: PitchPublicCalendarTimedSlot): string {
   switch (slot.status) {
     case "AVAILABLE":
-      return "available" as const;
+      return "Available";
     case "OCCUPIED":
-      return "reserved" as const;
+      return "Reserved";
     case "BLOCKED":
-      return "blocked" as const;
+      return "Blocked";
     case "ELAPSED":
-      return "pastTime" as const;
+      return "Past time";
     case "UNAVAILABLE":
-      return "unavailable" as const;
+      return "Unavailable";
     case "CLOSED":
-      return "closed" as const;
+      return "Closed";
   }
 }
 
 type SlotCategory = "AVAILABLE" | "RESERVED" | "UNAVAILABLE";
 
-const CATEGORIES: readonly {
-  readonly id: SlotCategory;
-  readonly label: "available" | "reserved" | "unavailable";
-}[] = [
-  { id: "AVAILABLE", label: "available" },
-  { id: "RESERVED", label: "reserved" },
-  { id: "UNAVAILABLE", label: "unavailable" },
+const CATEGORIES: readonly { readonly id: SlotCategory; readonly label: string }[] = [
+  { id: "AVAILABLE", label: "Available" },
+  { id: "RESERVED", label: "Reserved" },
+  { id: "UNAVAILABLE", label: "Unavailable" },
 ];
 
 /**
@@ -55,29 +51,25 @@ export function PitchPublicCalendarDaySchedule({
     slot: Extract<PitchPublicCalendarTimedSlot, { readonly status: "AVAILABLE" }>,
   ) => void;
 }) {
-  const { t } = usePitchText();
   const [category, setCategory] = useState<SlotCategory>("AVAILABLE");
   if (loading) {
     return (
       <p className="muted" role="status">
-        {t("loadingSchedule")}
+        Loading the field schedule…
       </p>
     );
   }
-  if (!schedule) return <p className="muted">{t("noSchedule")}</p>;
+  if (!schedule) return <p className="muted">No field schedule is available for this date.</p>;
   if (!schedule.slots.length) {
-    return <p className="muted">{t("noScheduledTimes")}</p>;
+    return <p className="muted">No scheduled times for this field on this date.</p>;
   }
   const visibleSlots = schedule.slots.filter((slot) => slotCategory(slot) === category);
   return (
-    <div
-      className="pitch-public-day-schedule"
-      aria-label={t("fieldSchedule", { field: schedule.resourceName })}
-    >
+    <div className="pitch-public-day-schedule" aria-label={`${schedule.resourceName} schedule`}>
       {schedule.timeZone ? (
-        <p className="muted">{t("venueTime", { zone: schedule.timeZone })}</p>
+        <p className="muted">Times shown in venue time · {schedule.timeZone}</p>
       ) : null}
-      <div className="pitch-public-day-categories" role="tablist" aria-label={t("slotCategory")}>
+      <div className="pitch-public-day-categories" role="tablist" aria-label="Time slot category">
         {CATEGORIES.map((item) => (
           <button
             type="button"
@@ -86,19 +78,14 @@ export function PitchPublicCalendarDaySchedule({
             aria-selected={category === item.id}
             onClick={() => setCategory(item.id)}
           >
-            {t(item.label)}
+            {item.label}
           </button>
         ))}
       </div>
       {visibleSlots.length === 0 ? (
         <p className="muted pitch-public-day-empty">
-          {t(
-            category === "AVAILABLE"
-              ? "noAvailable"
-              : category === "RESERVED"
-                ? "noReserved"
-                : "noUnavailable",
-          )}
+          No {CATEGORIES.find((item) => item.id === category)?.label.toLowerCase()} times for this
+          date.
         </p>
       ) : null}
       {visibleSlots.map((slot, index) => {
@@ -112,21 +99,17 @@ export function PitchPublicCalendarDaySchedule({
           >
             <div className="pitch-public-day-slot__heading">
               <strong>{hasTime ? `${slot.localStart}–${slot.localEnd}` : ""}</strong>
-              <span>{t(statusKey(slot))}</span>
+              <span>{statusLabel(slot)}</span>
             </div>
             {slot.status === "AVAILABLE" ? (
               <div className="pitch-public-day-slot__pricing">
                 <span>
-                  {t("hourlyRate", {
-                    amount: formatPitchHourlyRate(slot.hourlyRateMinor, slot.currency),
-                    currency: slot.currency,
-                  })}
+                  Hourly rate: {formatPitchHourlyRate(slot.hourlyRateMinor, slot.currency)}{" "}
+                  {slot.currency} / hour
                 </span>
                 <strong>
-                  {t("slotTotal", {
-                    amount: formatPitchHourlyRate(slot.slotPriceMinor, slot.currency),
-                    currency: slot.currency,
-                  })}
+                  Slot total: {formatPitchHourlyRate(slot.slotPriceMinor, slot.currency)}{" "}
+                  {slot.currency}
                 </strong>
               </div>
             ) : null}
@@ -136,7 +119,7 @@ export function PitchPublicCalendarDaySchedule({
                 className="pitch-public-day-slot__reserve"
                 onClick={() => onReserve(slot)}
               >
-                {t("scoreSpot")} →
+                SCORE UR SPOT →
               </button>
             ) : null}
           </article>
