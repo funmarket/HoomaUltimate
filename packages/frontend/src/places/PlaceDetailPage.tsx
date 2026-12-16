@@ -29,6 +29,9 @@ import { PlaceGallery } from "./PlaceGallery";
 import { PlaceLocationMap } from "./PlaceLocationMap";
 import { hasMapCoordinates, openStreetMapHref } from "./place-map-location";
 import { PlaceVenueDirections } from "./PlaceVenueDirections";
+import { usePlacesText, type PlacesText } from "./use-places-text";
+
+type PlaceFeedback = { readonly text: string; readonly key: Parameters<PlacesText>[0] };
 
 type ActiveRsvpState = "CONFIRMED" | "WAITLISTED" | "ATTENDED" | null;
 
@@ -38,7 +41,10 @@ function activeRsvp(status: EventRsvpState | undefined): ActiveRsvpState {
   return status === "CONFIRMED" || status === "WAITLISTED" || status === "ATTENDED" ? status : null;
 }
 
-function eventDateParts(event: PublicEvent): {
+function eventDateParts(
+  event: PublicEvent,
+  locale?: string,
+): {
   date: string;
   time: string;
   day: string;
@@ -48,33 +54,34 @@ function eventDateParts(event: PublicEvent): {
   const options = { timeZone: event.timezone } as const;
   try {
     return {
-      date: new Intl.DateTimeFormat(undefined, {
+      date: new Intl.DateTimeFormat(locale, {
         weekday: "short",
         day: "2-digit",
         month: "short",
         ...options,
       }).format(startsAt),
-      time: new Intl.DateTimeFormat(undefined, {
+      time: new Intl.DateTimeFormat(locale, {
         hour: "2-digit",
         minute: "2-digit",
         ...options,
       }).format(startsAt),
-      day: new Intl.DateTimeFormat(undefined, { day: "2-digit", ...options }).format(startsAt),
-      month: new Intl.DateTimeFormat("en-US", { month: "short", ...options })
+      day: new Intl.DateTimeFormat(locale, { day: "2-digit", ...options }).format(startsAt),
+      month: new Intl.DateTimeFormat(locale ?? "en-US", { month: "short", ...options })
         .format(startsAt)
-        .slice(0, 3)
-        .toUpperCase(),
+        .toLocaleUpperCase(locale),
     };
   } catch {
     return {
-      date: startsAt.toLocaleDateString(undefined, {
+      date: startsAt.toLocaleDateString(locale, {
         weekday: "short",
         day: "2-digit",
         month: "short",
       }),
-      time: startsAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
+      time: startsAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }),
       day: String(startsAt.getDate()).padStart(2, "0"),
-      month: startsAt.toLocaleDateString("en-US", { month: "short" }).slice(0, 3).toUpperCase(),
+      month: startsAt
+        .toLocaleDateString(locale ?? "en-US", { month: "short" })
+        .toLocaleUpperCase(locale),
     };
   }
 }
@@ -99,6 +106,8 @@ function EventTeamMarks({ event }: { readonly event: PublicEvent }) {
 }
 
 export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
+  const { t, language } = usePlacesText();
+  const locale = language === "en" ? undefined : language;
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const eventsApi = useMemo(() => createEventApi(transport), [transport]);
@@ -119,8 +128,8 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
     useState<EventParticipationActions | null>(null);
   const [participationLoading, setParticipationLoading] = useState(false);
   const [actionPending, setActionPending] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState<Parameters<PlacesText>[0] | null>(null);
+  const [error, setError] = useState<PlaceFeedback | null>(null);
   const [deleting, setDeleting] = useState(false);
   const selectedEventId = query.get("eventId");
 
@@ -152,7 +161,10 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
       setSelectedEvent(row.type === "WATCH" && row.placeId === placeId ? row : null);
     } catch (reason) {
       setSelectedEvent(null);
-      setError(reason instanceof Error ? reason.message : "Unable to load Watch event");
+      setError({
+        text: reason instanceof Error ? reason.message : "Unable to load Watch event",
+        key: "loadEvent",
+      });
     }
   }
 
@@ -166,7 +178,11 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
       if (reason instanceof HoomaApiError && reason.status === 401) {
         setRsvp(null);
         setParticipationActions(null);
-      } else setError(reason instanceof Error ? reason.message : "Unable to load RSVP state");
+      } else
+        setError({
+          text: reason instanceof Error ? reason.message : "Unable to load RSVP state",
+          key: "loadRsvp",
+        });
     } finally {
       setParticipationLoading(false);
     }
@@ -216,15 +232,15 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
   async function joinSelectedEvent() {
     if (!selectedEventId || actionPending || !participationActions?.canJoin) return;
     setActionPending(true);
-    setError("");
-    setMessage("");
+    setError(null);
+    setMessage(null);
     try {
       const result = await eventsApi.join(selectedEventId);
       setRsvp(result.status);
-      setMessage(result.status === "WAITLISTED" ? "Added to the waitlist." : "You are going.");
+      setMessage(result.status === "WAITLISTED" ? "waitlisted" : "confirmed");
       await refreshSelectedWatchContext();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to join event"));
+      setError({ text: protectedError(reason, "Unable to join event"), key: "unableJoin" });
     } finally {
       setActionPending(false);
     }
@@ -233,15 +249,15 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
   async function leaveSelectedEvent() {
     if (!selectedEventId || actionPending || !participationActions?.canCancelRsvp) return;
     setActionPending(true);
-    setError("");
-    setMessage("");
+    setError(null);
+    setMessage(null);
     try {
       await eventsApi.cancelRsvp(selectedEventId);
       setRsvp(null);
-      setMessage("RSVP cancelled.");
+      setMessage("cancelled");
       await refreshSelectedWatchContext();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to leave event"));
+      setError({ text: protectedError(reason, "Unable to leave event"), key: "unableLeave" });
     } finally {
       setActionPending(false);
     }
@@ -252,48 +268,49 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
     const url = new URL(`/events/${selectedEventId}`, window.location.origin).toString();
     try {
       if (navigator.share) {
-        await navigator.share({ title: selectedEvent?.title ?? "HOOMA Watch event", url });
+        await navigator.share({ title: selectedEvent?.title ?? t("shareTitle"), url });
       } else {
         await navigator.clipboard.writeText(url);
-        setMessage("Event link copied.");
+        setMessage("copied");
       }
     } catch (reason) {
       if (reason instanceof DOMException && reason.name === "AbortError") return;
-      setError(reason instanceof Error ? reason.message : "Unable to share event");
+      setError({
+        text: reason instanceof Error ? reason.message : "Unable to share event",
+        key: "unableShare",
+      });
     }
   }
 
   async function claim(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    setError("");
-    setMessage("");
+    setError(null);
+    setMessage(null);
     try {
       await placesApi.claimOwnership(placeId, {
         evidence: String(data.get("evidence") ?? ""),
       });
-      setMessage("Ownership claim submitted to the App Admin.");
+      setMessage("claimSent");
       setClaimOpen(false);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to submit ownership claim"));
+      setError({
+        text: protectedError(reason, "Unable to submit ownership claim"),
+        key: "unableClaim",
+      });
     }
   }
 
   async function deletePlace() {
     if (deleting || !place) return;
-    if (
-      !window.confirm(
-        `Delete ${place.name}? It will disappear from active Places and Watch surfaces while historical records are preserved.`,
-      )
-    )
-      return;
+    if (!window.confirm(t("confirmDelete", { name: place.name }))) return;
     setDeleting(true);
-    setError("");
+    setError(null);
     try {
       await placesApi.archive(placeId);
       window.location.href = "/places";
     } catch (reason) {
-      setError(protectedError(reason, "Unable to delete Place"));
+      setError({ text: protectedError(reason, "Unable to delete Place"), key: "unableDelete" });
       setDeleting(false);
     }
   }
@@ -301,15 +318,15 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
   if (!place)
     return placeError ? (
       <div className="hooma-lane--content">
-        <p className="error">{placeError}</p>
+        <p className="error">{language === "en" ? placeError : t("loadPlace")}</p>
       </div>
     ) : (
       <div className="hooma-lane--content">
-        <p className="status">Loading Place…</p>
+        <p className="status">{t("loadingPlace")}</p>
       </div>
     );
 
-  const selectedDate = selectedEvent ? eventDateParts(selectedEvent) : null;
+  const selectedDate = selectedEvent ? eventDateParts(selectedEvent, locale) : null;
   const visibleMenuItems = menuExpanded ? place.menuItems : place.menuItems.slice(0, 5);
   const visibleEvents = eventsExpanded ? events : events.slice(0, 2);
   const hasContact = Boolean(place.phone || place.email || place.websiteUrl);
@@ -318,13 +335,13 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
     <section className="place-detail-page">
       <div className="hooma-lane--content">
         <div className="place-detail-toolbar">
-          <Link className="place-back-link" to="/watch" aria-label="Back to Watch">
+          <Link className="place-back-link" to="/watch" aria-label={t("backWatch")}>
             ← Watch
           </Link>
           {canManage ? (
             <a className="place-owner-edit" href={`/places/${place.id}/edit`}>
               <EditIcon size={17} />
-              Edit Place
+              {t("editPlace")}
             </a>
           ) : null}
         </div>
@@ -345,14 +362,12 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
           <div className="place-detail-hero__copy">
             {place.category ? <p className="place-detail-category">{place.category}</p> : null}
             <h1>{place.name}</h1>
-            <p className="place-detail-description">
-              {place.description || "Watch together at this HOOMA Place."}
-            </p>
+            <p className="place-detail-description">{place.description || t("watchTogether")}</p>
 
             {selectedEvent && selectedDate ? (
               <div className="place-event-summary">
                 <span>
-                  <UsersIcon /> <strong>{selectedEvent._count.rsvps}</strong> going
+                  <UsersIcon /> <strong>{selectedEvent._count.rsvps}</strong> {t("going")}
                 </span>
                 <span className="place-event-summary__divider" aria-hidden="true" />
                 <span>
@@ -361,8 +376,8 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
                 <span className="place-event-summary__divider" aria-hidden="true" />
                 <span>
                   {selectedEvent.publisherAuthority === "VERIFIED_PLACE_OWNER"
-                    ? "Published by venue"
-                    : "Community-published"}
+                    ? t("publisherVenue")
+                    : t("publisherCommunity")}
                 </span>
               </div>
             ) : null}
@@ -370,7 +385,9 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
             {selectedEvent ? (
               <div className="place-watch-actions">
                 {rsvp === "ATTENDED" ? (
-                  <div className="place-watch-action place-watch-action--joined">Checked in</div>
+                  <div className="place-watch-action place-watch-action--joined">
+                    {t("checkedIn")}
+                  </div>
                 ) : participationActions?.canCancelRsvp ? (
                   <button
                     type="button"
@@ -380,10 +397,10 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
                   >
                     <UserPlusIcon />
                     {actionPending
-                      ? "Updating…"
+                      ? t("updating")
                       : rsvp === "WAITLISTED"
-                        ? "Leave waitlist"
-                        : "Cancel RSVP"}
+                        ? t("leaveWaitlist")
+                        : t("cancelRsvp")}
                   </button>
                 ) : participationActions?.canJoin ? (
                   <button
@@ -393,7 +410,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
                     onClick={() => void joinSelectedEvent()}
                   >
                     <UserPlusIcon />
-                    {actionPending ? "Joining…" : "Join event"}
+                    {actionPending ? t("joining") : t("joinEvent")}
                   </button>
                 ) : null}
                 <button
@@ -402,19 +419,19 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
                   onClick={() => void shareSelectedEvent()}
                 >
                   <ShareIcon />
-                  Share event
+                  {t("shareEvent")}
                 </button>
               </div>
             ) : (
               <div className="place-detail-secondary-links">
                 {place.phone ? (
                   <a href={`tel:${place.phone}`}>
-                    <PhoneIcon size={18} /> Call
+                    <PhoneIcon size={18} /> {t("call")}
                   </a>
                 ) : null}
                 {place.websiteUrl ? (
                   <a href={place.websiteUrl} target="_blank" rel="noreferrer">
-                    Website
+                    {t("website")}
                   </a>
                 ) : null}
               </div>
@@ -428,7 +445,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
           <article>
             <div className="place-info-card__heading">
               <PinIcon />
-              <span>Address</span>
+              <span>{t("address")}</span>
             </div>
             <strong>{place.address}</strong>
             {place.city ? <span className="place-info-card__secondary">{place.city}</span> : null}
@@ -436,7 +453,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
           <article>
             <div className="place-info-card__heading">
               <PinIcon />
-              <span>Houma</span>
+              <span>{t("neighborhood")}</span>
             </div>
             <strong>{place.houma || "—"}</strong>
             <a
@@ -445,13 +462,13 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
               target="_blank"
               rel="noreferrer"
             >
-              View on map
+              {t("viewMap")}
             </a>
           </article>
           <article>
             <div className="place-info-card__heading">
               <PhoneIcon />
-              <span>Contact</span>
+              <span>{t("contact")}</span>
             </div>
             {hasContact ? (
               <div className="place-info-values">
@@ -459,7 +476,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
                 {place.email ? <a href={`mailto:${place.email}`}>{place.email}</a> : null}
                 {place.websiteUrl ? (
                   <a href={place.websiteUrl} target="_blank" rel="noreferrer">
-                    Website
+                    {t("website")}
                   </a>
                 ) : null}
               </div>
@@ -468,14 +485,14 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
             )}
             {place.phone ? (
               <a className="place-info-card__action" href={`tel:${place.phone}`}>
-                <PhoneIcon size={16} /> Call
+                <PhoneIcon size={16} /> {t("call")}
               </a>
             ) : null}
           </article>
           <article>
             <div className="place-info-card__heading">
               <InfoIcon />
-              <span>About</span>
+              <span>{t("about")}</span>
             </div>
             <strong>{place.description || "—"}</strong>
           </article>
@@ -484,7 +501,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
 
       {place.images.length || place.imageUrl ? (
         <div className="hooma-lane--media">
-          <PlaceGallery place={place} />
+          <PlaceGallery place={place} translateLabel={t} />
         </div>
       ) : null}
 
@@ -493,11 +510,11 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
           <section className="place-menu-section" id="place-menu">
             <div className="place-section-heading">
               <h2>
-                <MenuIcon /> Menu
+                <MenuIcon /> {t("menu")}
               </h2>
               {place.menuItems.length > 5 ? (
                 <button type="button" onClick={() => setMenuExpanded((value) => !value)}>
-                  {menuExpanded ? "Show less" : "View full menu"}
+                  {menuExpanded ? t("less") : t("fullMenu")}
                   <ChevronRightIcon size={18} />
                 </button>
               ) : null}
@@ -523,11 +540,11 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
         <section className="place-events-section">
           <div className="place-section-heading">
             <h2>
-              <CalendarIcon /> Upcoming Watch events at this place
+              <CalendarIcon /> {t("upcoming")}
             </h2>
             {events.length > 2 || eventsNextCursor ? (
               <button type="button" onClick={() => setEventsExpanded((value) => !value)}>
-                {eventsExpanded ? "Show less" : "View all"}
+                {eventsExpanded ? t("less") : t("all")}
                 <ChevronRightIcon size={18} />
               </button>
             ) : null}
@@ -537,13 +554,13 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
                 disabled={eventsLoading}
                 onClick={() => void loadPlaceEvents(eventsNextCursor)}
               >
-                {eventsLoading ? "Loading…" : "Load more events"}
+                {t(eventsLoading ? "loading" : "moreEvents")}
               </button>
             ) : null}
           </div>
           <div className="place-event-list">
             {visibleEvents.map((event) => {
-              const date = eventDateParts(event);
+              const date = eventDateParts(event, locale);
               const details = event.watchDetails;
               const match = details?.kind === "MATCH" ? details : null;
               return (
@@ -581,7 +598,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
                   </span>
                   <span className="place-event-row__attendance">
                     <UsersIcon size={18} />
-                    <strong>{event._count.rsvps}</strong> going
+                    <strong>{event._count.rsvps}</strong> {t("going")}
                   </span>
                   <span className="place-event-row__time">{date.time}</span>
                   <ChevronRightIcon className="place-event-row__chevron" />
@@ -589,9 +606,11 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
               );
             })}
             {!events.length && !eventsLoading && !eventsError ? (
-              <p className="muted">No upcoming Watch events yet.</p>
+              <p className="muted">{t("emptyEvents")}</p>
             ) : null}
-            {eventsError ? <p className="error">{eventsError}</p> : null}
+            {eventsError ? (
+              <p className="error">{language === "en" ? eventsError : t("loadEvents")}</p>
+            ) : null}
           </div>
         </section>
       </div>
@@ -607,18 +626,18 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
       {canManage ? (
         <div className="hooma-lane--content">
           <details className="place-owner-tools">
-            <summary>Place management</summary>
+            <summary>{t("management")}</summary>
             <div>
               <a href={`/places/${place.id}/edit`}>
-                <EditIcon size={16} /> Edit Place
+                <EditIcon size={16} /> {t("editPlace")}
               </a>
               <a
                 href={`/events/new?type=WATCH&kind=CULTURAL&placeId=${encodeURIComponent(place.id)}`}
               >
-                Create Cultural Event
+                {t("culturalEvent")}
               </a>
               <button type="button" disabled={deleting} onClick={() => void deletePlace()}>
-                {deleting ? "Deleting…" : "Delete Place"}
+                {deleting ? t("deleting") : t("deletePlace")}
               </button>
             </div>
           </details>
@@ -631,15 +650,15 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
               className="place-claim-toggle"
               onClick={() => setClaimOpen((value) => !value)}
             >
-              Own/manage this place?
+              {t("claimHeading")}
             </button>
             {claimOpen ? (
               <form className="panel place-claim-form" onSubmit={(event) => void claim(event)}>
                 <label>
-                  Ownership or management evidence
+                  {t("ownershipEvidence")}
                   <textarea name="evidence" minLength={10} required />
                 </label>
-                <button type="submit">Submit ownership claim</button>
+                <button type="submit">{t("submitClaim")}</button>
               </form>
             ) : null}
           </section>
@@ -648,12 +667,12 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
 
       {message ? (
         <div className="hooma-lane--content">
-          <p className="status">{message}</p>
+          <p className="status">{t(message)}</p>
         </div>
       ) : null}
       {error ? (
         <div className="hooma-lane--content">
-          <p className="error">{error}</p>
+          <p className="error">{language === "en" ? error.text : t(error.key)}</p>
         </div>
       ) : null}
     </section>

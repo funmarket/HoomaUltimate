@@ -21,4 +21,4 @@ export { useAnchoredPopover } from "./overlay/anchored-popover.js";
 export { useHoomaTranslation } from "./i18n/instance.js";
 export { translate } from "./i18n/index.js";
 
-export { setInterfaceProduct } from "./i18n/instance.js";
+export { prepareInterfaceOverlay, setInterfaceProduct } from "./i18n/instance.js";

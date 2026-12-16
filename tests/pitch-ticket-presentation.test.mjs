@@ -15,7 +15,7 @@ test("Pitch discovery renders every approved item through one reusable collector
 
   assert.match(page, /<PitchTicket item=\{item\}/);
   assert.doesNotMatch(page, /pitch-rental-card/);
-  assert.match(ticket, /PITCH RENTAL/);
+  assert.match(ticket, /t\("rental"\)/);
   assert.match(ticket, /<h2 className="pitch-ticket__name" dir="auto">/);
   assert.doesNotMatch(ticket, /FitSingleLineText/);
   assert.match(
@@ -52,11 +52,11 @@ test("Pitch ticket presents the canonical hourly rental rate without fallback pr
   // Field pricing is the only public price; the legacy venue-wide rate is never presented.
   assert.doesNotMatch(ticket, /item\.hourlyRateMinor/);
   assert.doesNotMatch(ticket, /HOURLY RATE/);
-  assert.match(ticket, /"\/ hour"/);
+  assert.match(ticket, /resourceStartingRate \? t\("perHour"\) : ""/);
   assert.match(ticket, /resourcePricing\?\.startingRate/);
-  assert.match(ticket, /FROM RATE/);
-  assert.match(ticket, /"Rates being set"/);
-  assert.match(ticket, /BOOK PITCH/);
+  assert.match(ticket, /t\("startingRate"\)/);
+  assert.match(ticket, /t\("ratesPending"\)/);
+  assert.match(ticket, /t\("bookPitch"\)/);
   assert.doesNotMatch(ticket, /FULL PITCH RENTAL/);
   assert.doesNotMatch(ticket, /hasHourlyRate/);
   assert.doesNotMatch(ticket, /45\s*TND|45 TND/);

@@ -68,7 +68,11 @@ test("cross-store product cards retain originating shop identity and both naviga
   const card = source("packages/frontend/src/gear-up/GearUpProductPreviewCard.tsx");
 
   assert.match(pane, /listProducts/);
-  assert.match(pane, /No products match these filters yet\./);
+  assert.match(pane, /t\("noProducts"\)/);
+  assert.match(
+    source("packages/ui/src/i18n/catalogs/en/athletes.ts"),
+    /noProducts: "No products match these filters yet\."/,
+  );
   assert.match(card, /shop/);
   // The product tile opens the product through one stretched link; the store is its own link.
   assert.match(card, /productHref/);
@@ -93,7 +97,8 @@ test("Product Detail uses the existing canonical product shop and image APIs", (
   assert.match(page, /getShop/);
   assert.match(page, /listProductImages/);
   assert.match(page, /productImageDelivery/);
-  assert.match(page, /View Shop/);
+  assert.match(page, /t\("viewShop"\)/);
+  assert.match(source("packages/ui/src/i18n/catalogs/en/athletes.ts"), /viewShop: "View Shop"/);
   assert.match(page, /priceLabel\(product\)/);
   assert.match(api, /listProducts/);
   assert.match(api, /getProduct/);

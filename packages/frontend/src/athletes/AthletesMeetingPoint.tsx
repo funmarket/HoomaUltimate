@@ -1,3 +1,4 @@
+import { useAthletesText } from "./use-athletes-text";
 import { Suspense, useCallback, useState } from "react";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import type { LabeledGeographicPoint } from "@hooma/contracts/geolocation";
@@ -19,11 +20,16 @@ export function MeetingPointEditor({
   readonly disabled: boolean;
   readonly onChange: (point: LabeledGeographicPoint | null) => void;
 }) {
+  const { t } = useAthletesText();
   const { transport, protectedError } = useHoomaFrontend();
   const [open, setOpen] = useState(false);
   return (
     <div>
-      {point ? <p>Meeting point: {point.label}</p> : null}
+      {point ? (
+        <p>
+          {t("meetingPoint")} {point.label}
+        </p>
+      ) : null}
       <button
         type="button"
         className="hooma-outline-control hooma-action"
@@ -31,7 +37,7 @@ export function MeetingPointEditor({
         disabled={disabled}
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? "Close meeting point picker" : point ? "Change meeting point" : "Add meeting point"}
+        {open ? t("closeMeetingPicker") : point ? t("changeMeetingPoint") : t("addMeetingPoint")}
       </button>
       {point ? (
         <button
@@ -43,11 +49,11 @@ export function MeetingPointEditor({
             onChange(null);
           }}
         >
-          Remove meeting point
+          {t("removeMeetingPoint")}
         </button>
       ) : null}
       {open && !disabled ? (
-        <Suspense fallback={<p role="status">Loading location picker…</p>}>
+        <Suspense fallback={<p role="status">{t("loadingPicker")}</p>}>
           <OsmLocationPicker
             initial={point}
             initialLabel={point?.label ?? null}

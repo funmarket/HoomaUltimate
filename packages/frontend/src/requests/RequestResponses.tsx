@@ -1,14 +1,8 @@
+import { requestStatusLabel } from "./request-status-label";
+import { useCommunityText } from "../communities/use-community-text";
 import type { MeResponse } from "@hooma/contracts";
 import type { HelpRequestResponse } from "@hooma/contracts/requests";
 import { RequestProfileLink } from "./RequestRequester";
-
-function titleCase(value: string): string {
-  return value
-    .toLowerCase()
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
 
 /**
  * One-shot coordination responses: compose, list, and the manager or responder
@@ -31,18 +25,17 @@ export function RequestResponses({
   readonly onDecline: (responseId: string) => void;
   readonly onWithdraw: (responseId: string) => void;
 }) {
+  const { t } = useCommunityText();
   if (responses.length === 0) return null;
 
   return (
     <section className="request-responses panel">
       <div className="request-responses__heading">
-        <h2>{manager ? "Responses" : "Your response"}</h2>
+        <h2>{manager ? t("responses") : t("yourResponse")}</h2>
         {manager ? <span className="request-responses__count">{responses.length}</span> : null}
       </div>
       <p className="request-responses__privacy">
-        {manager
-          ? "Private responses visible to the authorized Request manager."
-          : "Your private coordination response and its current status."}
+        {manager ? t("responseManagerPrivacy") : t("responseOwnPrivacy")}
       </p>
       <div className="request-responses__list">
         {responses.map((response) => {
@@ -54,12 +47,12 @@ export function RequestResponses({
                   {response.responder ? (
                     <RequestProfileLink presentation={response.responder} />
                   ) : own ? null : (
-                    <span>Player response</span>
+                    <span>{t("playerResponse")}</span>
                   )}
                 </span>
                 <span className={`request-status request-status--${response.status.toLowerCase()}`}>
                   <span className="request-status__dot" aria-hidden="true" />
-                  {titleCase(response.status)}
+                  {requestStatusLabel(t, response.status)}
                 </span>
               </div>
               <p>{response.message}</p>
@@ -71,7 +64,7 @@ export function RequestResponses({
                     disabled={Boolean(pendingAction)}
                     onClick={() => onAccept(response.id)}
                   >
-                    {pendingAction === `accept:${response.id}` ? "Accepting…" : "Accept"}
+                    {pendingAction === `accept:${response.id}` ? t("accepting") : t("accept")}
                   </button>
                   <button
                     type="button"
@@ -79,7 +72,7 @@ export function RequestResponses({
                     disabled={Boolean(pendingAction)}
                     onClick={() => onDecline(response.id)}
                   >
-                    {pendingAction === `decline:${response.id}` ? "Declining…" : "Decline"}
+                    {pendingAction === `decline:${response.id}` ? t("declining") : t("decline")}
                   </button>
                 </div>
               ) : null}
@@ -92,8 +85,8 @@ export function RequestResponses({
                     onClick={() => onWithdraw(response.id)}
                   >
                     {pendingAction === `withdraw:${response.id}`
-                      ? "Withdrawing…"
-                      : "Withdraw response"}
+                      ? t("withdrawing")
+                      : t("withdrawResponse")}
                   </button>
                 </div>
               ) : null}

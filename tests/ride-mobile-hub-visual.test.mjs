@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import rideEnglish from "../packages/ui/src/i18n/catalogs/en/ride.ts";
 
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const rideSources = () =>
@@ -47,8 +48,10 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
   const webPackage = source("apps/web/package.json");
 
   assert.doesNotMatch(gateway, /ride-banner-action--wide/);
-  assert.match(gateway, /Browse Offers/);
-  assert.match(gateway, /My Rides/);
+  assert.match(gateway, /t\("browseOffers"\)/);
+  assert.equal(rideEnglish.browseOffers, "Browse Offers");
+  assert.match(gateway, /t\("myRides"\)/);
+  assert.equal(rideEnglish.myRides, "My Rides");
   assert.match(gateway, /href="\/rides\/mine"/);
   const actionsSource = gateway.slice(
     gateway.indexOf("function RidePageBannerActions"),
@@ -115,9 +118,12 @@ test("Ride hub shows Match Day, Places, Pick Me Up, the Share a Ride panel and O
     "panel sits above On My Way",
   );
   assert.doesNotMatch(grid, /Offer Seats/, "no Offer Seats card remains");
-  assert.match(grid, /title: "Share a Ride"/);
-  assert.match(grid, /title: "Share a Seat"/);
-  assert.match(grid, /title: "Request a Ride"/);
+  assert.match(grid, /t\("shareRide"\)/);
+  assert.equal(rideEnglish.shareRide, "Share a Ride");
+  assert.match(grid, /t\("shareSeat"\)/);
+  assert.equal(rideEnglish.shareSeat, "Share a Seat");
+  assert.match(grid, /t\("requestRide"\)/);
+  assert.equal(rideEnglish.requestRide, "Request a Ride");
   assert.deepEqual(
     positions,
     [...positions].sort((a, b) => a - b),
@@ -144,7 +150,8 @@ test("Ride hub shows Match Day, Places, Pick Me Up, the Share a Ride panel and O
 
   // Pick Me Up links into the existing Ride request form with its current-location shortcut.
   assert.match(grid, /shortcut=pick-me-up/);
-  assert.match(grid, /Coming soon/);
+  assert.match(grid, /t\("comingSoon"\)/);
+  assert.equal(rideEnglish.comingSoon, "Coming soon");
 
   // Every shortcut uses one compact shared SVG icon; no raster artwork on the grid.
   for (const icon of [
@@ -161,19 +168,29 @@ test("Ride hub shows Match Day, Places, Pick Me Up, the Share a Ride panel and O
   assert.doesNotMatch(gateway, /⌂|▰|🔒/);
   assert.match(gateway, /RideCompensationBadge/);
   assert.match(gateway, /photoUrl\(offer\.id\)/);
-  assert.match(gateway, /Ride activity unavailable\. Try again shortly\./);
-  assert.match(gateway, /No public Ride offers are available yet\./);
-  assert.match(gateway, /No public Ride requests yet\./);
+  assert.match(gateway, /t\("activityUnavailable"\)/);
+  assert.equal(rideEnglish.activityUnavailable, "Ride activity unavailable. Try again shortly.");
+  assert.match(gateway, /t\("noOffers"\)/);
+  assert.equal(rideEnglish.noOffers, "No public Ride offers are available yet.");
+  assert.match(gateway, /t\("noRequests"\)/);
+  assert.equal(rideEnglish.noRequests, "No public Ride requests yet.");
 
-  for (const subtitle of ["To the Game", "Your local spots", "I need a lift", "Going that way?"]) {
-    assert.ok(grid.includes(`copy: "${subtitle}"`), `approved card copy: ${subtitle}`);
+  for (const [key, copy] of Object.entries({
+    toGame: "To the Game",
+    localSpots: "Your local spots",
+    needLift: "I need a lift",
+    goingThatWay: "Going that way?",
+  })) {
+    assert.ok(grid.includes(`copy: "${key}"`), `approved card binding: ${key}`);
+    assert.equal(rideEnglish[key], copy);
   }
-  for (const copy of [
-    "Travel together. Share the journey.",
-    "I'm driving and have space for others.",
-    "I'm looking for someone to travel with.",
-  ]) {
-    assert.ok(grid.includes(copy), `approved panel copy: ${copy}`);
+  for (const [key, copy] of Object.entries({
+    shareTagline: "Travel together. Share the journey.",
+    shareSeatCopy: "I'm driving and have space for others.",
+    requestRideCopy: "I'm looking for someone to travel with.",
+  })) {
+    assert.ok(grid.includes(`t("${key}")`), `approved panel binding: ${key}`);
+    assert.equal(rideEnglish[key], copy);
   }
   assert.match(
     grid,

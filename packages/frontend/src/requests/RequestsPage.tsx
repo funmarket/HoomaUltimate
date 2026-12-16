@@ -1,3 +1,4 @@
+import { useCommunityText } from "../communities/use-community-text";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
 import type { HelpRequest } from "@hooma/contracts/requests";
@@ -28,6 +29,7 @@ export function RequestsPage({ tab = "requests" }: { readonly tab?: RequestsPage
 }
 
 function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPageTab }) {
+  const { t, language } = useCommunityText();
   const { api, transport, protectedError } = useHoomaFrontend();
   const requestsApi = useMemo(() => createRequestsApi(transport), [transport]);
   const [items, setItems] = useState<HelpRequest[]>([]);
@@ -40,7 +42,10 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(tab === "requests");
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{
+    message: string;
+    key: "loadRequestsError" | "loadRequestCategoriesError" | "loadMoreRequestsError";
+  } | null>(null);
   const listGeneration = useRef(0);
 
   const effectiveFilters = useMemo<RequestsListQuery>(
@@ -87,7 +92,11 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
         if (active) setTaxonomy(result);
       })
       .catch((reason) => {
-        if (active) setError(protectedError(reason, "Unable to load Request categories"));
+        if (active)
+          setError({
+            message: protectedError(reason, "Unable to load Request categories"),
+            key: "loadRequestCategoriesError",
+          });
       });
     return () => {
       active = false;
@@ -97,7 +106,7 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
   useEffect(() => {
     if (tab !== "requests") return;
     let active = true;
-    setError("");
+    setError(null);
     void api.identity
       .meOptional()
       .then((me) => {
@@ -105,7 +114,10 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
       })
       .catch((reason) => {
         if (active) {
-          setError(protectedError(reason, "Unable to load Requests"));
+          setError({
+            message: protectedError(reason, "Unable to load Requests"),
+            key: "loadRequestsError",
+          });
           setMemberViewer(null);
           setLoading(false);
         }
@@ -121,7 +133,7 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
     listGeneration.current += 1;
     setLoading(true);
     setLoadingMore(false);
-    setError("");
+    setError(null);
     setNextCursor(null);
     void (async () => {
       try {
@@ -133,7 +145,11 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
           setNextCursor(result.nextCursor);
         }
       } catch (reason) {
-        if (active) setError(protectedError(reason, "Unable to load Requests"));
+        if (active)
+          setError({
+            message: protectedError(reason, "Unable to load Requests"),
+            key: "loadRequestsError",
+          });
       } finally {
         if (active) setLoading(false);
       }
@@ -148,7 +164,7 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
     if (!nextCursor || memberViewer === null || loadingMore) return;
     const generation = listGeneration.current;
     setLoadingMore(true);
-    setError("");
+    setError(null);
     try {
       const input = { ...effectiveFilters, cursor: nextCursor };
       const result = memberViewer
@@ -162,7 +178,10 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
       setNextCursor(result.nextCursor);
     } catch (reason) {
       if (generation === listGeneration.current)
-        setError(protectedError(reason, "Unable to load more Requests"));
+        setError({
+          message: protectedError(reason, "Unable to load more Requests"),
+          key: "loadMoreRequestsError",
+        });
     } finally {
       if (generation === listGeneration.current) setLoadingMore(false);
     }
@@ -199,7 +218,7 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
             href="/requests/new"
           >
             <PlusIcon />
-            <span>New Request</span>
+            <span>{t("newRequest")}</span>
           </a>
         </div>
       ) : null}
@@ -226,6 +245,7 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
           {taxonomy ? (
             <div className="hooma-lane--content">
               <RequestTaxonomyFilters
+                translate={t}
                 taxonomy={taxonomy}
                 value={filters}
                 onChange={setFilters}
@@ -235,9 +255,11 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
           ) : null}
           <div className="hooma-lane--content">
             <RequestFeed
+              translate={t}
+              dateLocale={language === "en" ? undefined : language}
               items={items}
               loading={loading || !taxonomy}
-              error={error}
+              error={error ? (language === "en" ? error.message : t(error.key)) : ""}
               nextCursor={nextCursor}
               loadingMore={loadingMore}
               filtered={hasActiveDiscoveryFilters}
