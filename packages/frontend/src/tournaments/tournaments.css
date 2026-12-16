@@ -23,6 +23,11 @@
   padding: 0;
   list-style: none;
 }
+.tournaments-matches > li {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
 .tournament-card :is(h1, h3, a) {
   color: inherit; /* the artwork is dark in every theme, so headings follow the card's on-artwork ink */
 }

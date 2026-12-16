@@ -10,6 +10,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import type {
+  RefereeAssignmentPage,
   OfficiatingActivation,
   OfficiatingAddedTime,
   OfficiatingAppointment,
@@ -112,6 +113,27 @@ export class RefereeBoardService {
     private readonly now: Clock = () => new Date(),
     private readonly confirmation: ReportConfirmation = { enabled: false, results: null },
   ) {}
+
+  async myAssignments(viewerUserId: string, cursor?: string): Promise<RefereeAssignmentPage> {
+    const page = await this.store.listAssignments(viewerUserId, cursor);
+    const items: RefereeAssignmentPage["items"] = [];
+    for (const assignment of page.items) {
+      const context = assignment.context;
+      const ownerId = context.type === "TOURNAMENT" ? context.tournamentId : context.gameId;
+      const matchId = context.type === "TOURNAMENT" ? context.matchId : context.gameId;
+      const fixture = await this.fixtures.load(viewerUserId, ownerId, matchId);
+      if (!fixture) continue;
+      items.push({
+        ...assignment,
+        homeName: fixture.homeName,
+        awayName: fixture.awayName,
+        scheduledAt: fixture.scheduledAt?.toISOString() ?? null,
+        venueLabel: fixture.venueLabel,
+        completed: fixture.completed,
+      });
+    }
+    return { items, nextCursor: page.nextCursor };
+  }
 
   async state(
     viewerUserId: string,

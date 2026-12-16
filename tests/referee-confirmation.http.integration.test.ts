@@ -251,6 +251,14 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(invited.status, 200, invited.text);
     state = invited.json;
     assert.equal(state.assignment.status, "PENDING");
+    const incoming = await call("GET", "/api/v1/tournaments/referee/assignments", official.cookie);
+    assert.equal(incoming.status, 200, incoming.text);
+    assert.ok(incoming.json.items.some((item: { context: { matchId?: string }; status: string }) =>
+      item.context.matchId === m && item.status === "PENDING",
+    ));
+    const privateList = await call("GET", "/api/v1/tournaments/referee/assignments", outsider.cookie);
+    assert.equal(privateList.status, 200, privateList.text);
+    assert.ok(!privateList.json.items.some((item: { context: { matchId?: string } }) => item.context.matchId === m));
     assert.equal((await call("POST", `${board}/appointment/response`, outsider.cookie, {
       decision: "ACCEPT", expectedRevision: state.revision,
     })).status, 403);
@@ -258,6 +266,8 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       decision: "DECLINE", expectedRevision: state.revision,
     });
     assert.equal(declined.status, 200, declined.text);
+    const afterDecline = await call("GET", "/api/v1/tournaments/referee/assignments", official.cookie);
+    assert.ok(!afterDecline.json.items.some((item: { context: { matchId?: string } }) => item.context.matchId === m));
     const organizerState = await call("GET", board, organizer.cookie);
     assert.equal(organizerState.json.assignment, null);
     const reinvited = await call("POST", `${board}/appointment`, organizer.cookie, {
@@ -537,6 +547,12 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     );
     assert.equal(reviewTeam.json.live, true);
     assert.ok(reviewTeam.json.players.some((player: { goals: number }) => player.goals === 1));
+    const viewerTotals = await call("GET", `/api/v1/tournaments/${tournamentId}/matches/${m}/viewer-stats`, outsider.cookie);
+    assert.equal(viewerTotals.status, 200, viewerTotals.text);
+    assert.equal(viewerTotals.json.home.goals, 1);
+    assert.equal(viewerTotals.json.away.goals, 0);
+    assert.equal(typeof viewerTotals.json.home.substitutions, "number");
+    assert.equal("players" in viewerTotals.json, false);
     const reviewRevision = ended.json.revision;
     const blockedSeal = await period("SEAL_REPORT")(reviewRevision);
     assert.equal(blockedSeal.status, 409);

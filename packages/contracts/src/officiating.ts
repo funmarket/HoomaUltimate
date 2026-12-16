@@ -63,6 +63,25 @@ export const officiatingAppointmentSchema = z.discriminatedUnion("mode", [
     .strict(),
 ]);
 
+/** Private list of the authenticated official's current assignments, without other users' records. */
+export const refereeAssignmentPageSchema = z.object({
+  items: z.array(z.object({
+    id,
+    context: z.discriminatedUnion("type", [
+      z.object({ type: z.literal("TOURNAMENT"), tournamentId: id, matchId: id }),
+      z.object({ type: z.literal("TEAM_GAME"), gameId: id }),
+    ]),
+    status: z.enum(["PENDING", "ACTIVE"]),
+    homeName: z.string().nullable(),
+    awayName: z.string().nullable(),
+    scheduledAt: z.string().datetime().nullable(),
+    venueLabel: z.string().nullable(),
+    completed: z.boolean(),
+  })),
+  nextCursor: id.nullable(),
+});
+export type RefereeAssignmentPage = z.infer<typeof refereeAssignmentPageSchema>;
+
 export const officiatingResponseSchema = z
   .object({ decision: z.enum(["ACCEPT", "DECLINE"]), expectedRevision: revision })
   .strict();

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import { UserAvatar } from "@hooma/ui/media";
-import type { PlayerMatchRecords } from "@hooma/contracts/officiating";
+import type { PlayerMatchRecords, RefereeAssignmentPage } from "@hooma/contracts/officiating";
 import { PROFILE_IDENTITIES, type ProfileResponse } from "@hooma/contracts/profile";
 import {
   PitchStandingNotice,
@@ -79,6 +79,90 @@ function FootballRecords({
         )}
       </dl>
     </section>
+  );
+}
+
+function RefereeAssignments({
+  api,
+  context,
+}: {
+  api: ReturnType<typeof createProfileApi>;
+  context: "TOURNAMENT" | "TEAM_GAME";
+}) {
+  const [page, setPage] = useState<RefereeAssignmentPage>({ items: [], nextCursor: null });
+  const [cursor, setCursor] = useState<string>();
+  const [retry, setRetry] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setFailed(false);
+    void api.refereeAssignments(context, cursor, controller.signal).then(
+      (response) => {
+        if (controller.signal.aborted) return;
+        setPage((previous) => ({
+          ...response,
+          items: cursor ? [...previous.items, ...response.items] : response.items,
+        }));
+        setLoading(false);
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        setFailed(true);
+        setLoading(false);
+      },
+    );
+    return () => controller.abort();
+  }, [api, context, cursor, retry]);
+
+  const ordered = [...page.items].sort((a, b) =>
+    (a.scheduledAt ?? "9999").localeCompare(b.scheduledAt ?? "9999"),
+  );
+  return (
+    <section className="referee-profile-assignments" aria-busy={loading}>
+      <h3>{context === "TOURNAMENT" ? "Tournament fixtures" : "Team games"}</h3>
+      {ordered.length > 0 ? (
+        <ul>
+          {ordered.map((item) => {
+            const target = item.context.type === "TOURNAMENT"
+              ? `/tournaments/${encodeURIComponent(item.context.tournamentId)}/matches/${encodeURIComponent(item.context.matchId)}`
+              : `/teams/games/${encodeURIComponent(item.context.gameId)}/referee`;
+            return (
+              <li key={item.id}>
+                <Link className="profile-context-link" to={target}>
+                  <strong dir="auto">{item.homeName ?? "Home"} · {item.awayName ?? "Away"}</strong>
+                  <span>{item.completed ? "Completed" : item.status === "PENDING" ? "Invitation pending" : "Accepted"}</span>
+                </Link>
+                <small>{item.scheduledAt ? new Date(item.scheduledAt).toLocaleString() : "Kickoff not set"}</small>
+                {item.venueLabel ? <small dir="auto">{item.venueLabel}</small> : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {loading ? <p role="status">Loading fixtures…</p> : null}
+      {failed ? <button type="button" className="profile-context-link" onClick={() => setRetry((n) => n + 1)}>Retry fixtures</button> : null}
+      {!loading && !failed && page.items.length === 0 ? <p>No assigned fixtures.</p> : null}
+      {!loading && !failed && page.nextCursor ? (
+        <button type="button" className="profile-context-link" onClick={() => setCursor(page.nextCursor ?? undefined)}>More fixtures</button>
+      ) : null}
+    </section>
+  );
+}
+
+function RefereeCenter({ api }: { api: ReturnType<typeof createProfileApi> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="referee-profile-center" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="profile-context-link">Referee Center</summary>
+      {open ? (
+        <>
+          <RefereeAssignments api={api} context="TOURNAMENT" />
+          <RefereeAssignments api={api} context="TEAM_GAME" />
+        </>
+      ) : null}
+    </details>
   );
 }
 
@@ -406,6 +490,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                 <Link className="profile-context-link" to="?edit=1" state={{ fromProfile: true }}>
                   {t("editRefereeIdentity")} <span aria-hidden="true">›</span>
                 </Link>
+                <RefereeCenter api={profileApi} />
               </section>
             ) : null}
             <ProfileDrivePanel />

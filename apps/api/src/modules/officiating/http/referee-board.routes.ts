@@ -33,6 +33,15 @@ export function createRefereeBoardRouter(
   });
 
   router.get(
+    "/referee/assignments",
+    asyncHandler(async (req, res) => {
+      res.setHeader("Cache-Control", "private, no-store");
+      const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
+      res.json(await service.myAssignments(getAuth(req).userId, cursor));
+    }),
+  );
+
+  router.get(
     base,
     asyncHandler(async (req, res) => {
       const { tournamentId, tournamentMatchId } = ids(req);

@@ -268,6 +268,50 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
     });
   }
 
+  async listAssignments(officialUserId: string, cursor?: string) {
+    const rows = await this.db.officiatingAssignment.findMany({
+      where: {
+        officialUserId,
+        status: { in: OPEN_STATUSES },
+        officiatingMatch: this.teamGame
+          ? { teamGameId: { not: null } }
+          : { tournamentMatchId: { not: null } },
+        ...(cursor ? { id: { gt: cursor } } : {}),
+      },
+      orderBy: { id: "asc" },
+      take: 21,
+      select: {
+        id: true,
+        status: true,
+        officiatingMatch: {
+          select: {
+            teamGameId: true,
+            match: { select: { id: true, tournamentId: true } },
+          },
+        },
+      },
+    });
+    const items: import("../application/referee-board.store.js").RefereeAssignmentRef[] = [];
+    for (const row of rows.slice(0, 20)) {
+      if (row.status !== "PENDING" && row.status !== "ACTIVE") continue;
+      const board = row.officiatingMatch;
+      if (board.match) {
+        items.push({
+          id: row.id,
+          status: row.status,
+          context: { type: "TOURNAMENT", tournamentId: board.match.tournamentId, matchId: board.match.id },
+        });
+      } else if (board.teamGameId) {
+        items.push({
+          id: row.id,
+          status: row.status,
+          context: { type: "TEAM_GAME", gameId: board.teamGameId },
+        });
+      }
+    }
+    return { items, nextCursor: rows.length > 20 ? rows[19]!.id : null };
+  }
+
   async readBoard(tournamentMatchId: string) {
     const record = await this.db.officiatingMatch.findUnique({
       where: this.teamGame ? { teamGameId: tournamentMatchId } : { tournamentMatchId },

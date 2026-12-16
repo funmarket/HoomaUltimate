@@ -1,4 +1,4 @@
-import type { PlayerMatchRecords } from "@hooma/contracts/officiating";
+import type { PlayerMatchRecords, RefereeAssignmentPage } from "@hooma/contracts/officiating";
 import type {
   ProfileVisibility,
   RefereeDirectoryPage,
@@ -39,6 +39,12 @@ export function createProfileApi(transport: HoomaTransport) {
         transport,
         `/api/public/v1/profiles/directory/referees${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
         { ...(signal ? { signal } : {}) },
+      ),
+    refereeAssignments: (context: "TOURNAMENT" | "TEAM_GAME", cursor?: string, signal?: AbortSignal) =>
+      request<RefereeAssignmentPage>(
+        transport,
+        `/api/v1/${context === "TOURNAMENT" ? "tournaments" : "teams"}/referee/assignments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+        signal ? { signal } : undefined,
       ),
     mine: () => request<ProfileResponse>(transport, "/api/v1/me/profile"),
     playerMatchRecords: (signal: AbortSignal) =>

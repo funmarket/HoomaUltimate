@@ -81,6 +81,10 @@ export class TournamentService {
     private readonly repository: TournamentRepository,
     private readonly teams: TournamentTeams,
     private readonly liveMatchFacts?: (matchId: string) => Promise<ConfirmedFactRecord[]>,
+    private readonly viewerMatchStats?: (
+      matchId: string,
+      entries: { home: string | null; away: string | null },
+    ) => Promise<Pick<TournamentViewerTeamStats, "home" | "away" | "tracked" | "live"> | null>,
   ) {}
 
   async create(userId: string, input: TournamentCreate) {
@@ -584,6 +588,11 @@ export class TournamentService {
     const detail = await this.detail(userId, tournamentId);
     const match = detail.matches.find((candidate) => candidate.id === matchId);
     if (!match) throw new TournamentError("TOURNAMENT_MATCH_NOT_FOUND", "Match not found");
+    const viewerStats = await this.viewerMatchStats?.(matchId, {
+      home: match.homeEntryId,
+      away: match.awayEntryId,
+    });
+    if (viewerStats) return { tournamentId, tournamentMatchId: matchId, ...viewerStats };
     const confirmed = await this.repository.confirmedFactsForMatch(matchId);
     const live = confirmed.length === 0 && !match.completedAt
       ? ((await this.liveMatchFacts?.(matchId)) ?? [])

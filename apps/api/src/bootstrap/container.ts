@@ -1,4 +1,4 @@
-import { readLiveMatchFacts } from "../modules/officiating/application/player-match-records.js";
+import { readLiveMatchFacts, readViewerMatchStats } from "../modules/officiating/application/player-match-records.js";
 import { createSportingRecords } from "./sporting-records.js";
 import { teamGameRefereeBoard } from "./team-game-referee-board.js";
 import { PrismaVerifiedOwnedPlacesReader } from "../modules/places/infrastructure/prisma-verified-owned-places.reader.js";
@@ -599,6 +599,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     tournamentRepository,
     tournamentTeamsPort(teamService, database),
     async (matchId) => (await readLiveMatchFacts(tournamentBoardStore, matchId))?.facts ?? [],
+    (matchId, entries) => readViewerMatchStats(tournamentBoardStore, matchId, entries),
   );
   // Official report confirmation is off until the Product Owner enables it for an environment.
   const refereeBoardService = new RefereeBoardService(

@@ -266,7 +266,7 @@ export function TournamentFixture({
   /** Why the last save on this fixture failed; shown beside the editor that caused it. */
   error: string;
   loadHistory: (signal: AbortSignal) => Promise<TournamentResultRevision[]>;
-  /** Team totals of this fixture; the server answers only the organizer and the fixture's coaches. */
+  /** Viewer-safe aggregate only; the server never returns individual fact rows here. */
   loadTeamFacts?: (signal: AbortSignal) => Promise<TournamentViewerTeamStats>;
   /** Resolves true once saved, so the editor can close; false keeps it open for another attempt. */
   onSchedule: (localTime: string, venue: string) => Promise<boolean>;
@@ -436,6 +436,7 @@ export function TournamentFixture({
     </TeamMatchCard>
     {loadTeamFacts && (match.completedAt || Boolean(referee)) ? (
       <TournamentTeamTotals
+        key={`${match.id}:${Boolean(presentation?.live)}:${Boolean(match.completedAt)}`}
         load={loadTeamFacts}
         completed={Boolean(match.completedAt)}
         homeName={home?.name ?? "Home"}

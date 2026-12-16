@@ -273,7 +273,19 @@ export interface FixtureTx {
   displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
 }
 
+export interface RefereeAssignmentRef {
+  readonly id: string;
+  readonly status: "PENDING" | "ACTIVE";
+  readonly context:
+    | { type: "TOURNAMENT"; tournamentId: string; matchId: string }
+    | { type: "TEAM_GAME"; gameId: string };
+}
+
 export interface RefereeBoardStore {
+  listAssignments(officialUserId: string, cursor?: string): Promise<{
+    items: RefereeAssignmentRef[];
+    nextCursor: string | null;
+  }>;
   transaction<T>(work: (tx: FixtureTx) => Promise<T>): Promise<T>;
   /** Read without locking, for state reads. */
   readBoard(tournamentMatchId: string): Promise<{
