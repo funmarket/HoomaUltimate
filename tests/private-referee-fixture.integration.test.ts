@@ -1,0 +1,269 @@
+import assert from "node:assert/strict";
+import { constants, generateKeyPairSync, privateDecrypt, randomUUID } from "node:crypto";
+import test from "node:test";
+import { getDatabaseClient } from "@hooma/database";
+import type { OfficiatingDeviceReplay } from "@hooma/contracts/officiating";
+import { privateRefereeBoard } from "../apps/api/src/bootstrap/private-referee-board.js";
+import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
+
+if (!process.env.DATABASE_URL)
+  throw new Error("DATABASE_URL is required for private fixture integration");
+const db = getDatabaseClient();
+
+test("private fixture: consent, external attribution, durable replay, sealed report, outsider refusal and anonymization", async () => {
+  const owner = await db.user.create({ data: { identities: ["REFEREE"] } });
+  const outsider = await db.user.create({ data: {} });
+  await db.userPresentation.create({
+    data: {
+      userId: owner.id,
+      username: `private-${randomUUID().slice(0, 12)}`,
+      displayName: "Test referee",
+    },
+  });
+  let now = new Date("2026-12-16T18:00:00Z");
+  const advance = (seconds: number) => {
+    now = new Date(now.getTime() + seconds * 1000);
+  };
+  const { fixtures, service } = privateRefereeBoard(db, () => now);
+  const input = {
+    homeName: "Home external",
+    awayName: "Away external",
+    consentAttested: true as const,
+    home: [
+      { nickname: "Player Name", number: 10, role: "STARTER" as const },
+      { role: "STARTER" as const },
+      { role: "BENCH" as const },
+    ],
+    away: [{ role: "STARTER" as const }, { role: "STARTER" as const }],
+  };
+  const usersBefore = await db.user.count();
+  const presentationsBefore = await db.userPresentation.count();
+  const teamPlayersBefore = await db.teamPlayer.count();
+  await assert.rejects(fixtures.create(outsider.id, input), {
+    code: "OFFICIATING_FORBIDDEN",
+  });
+  const { id } = await fixtures.create(owner.id, input);
+  try {
+    const read = () => service.state(owner.id, id, id);
+    let state = await read();
+    assert.equal(state.privateFixtureId, id);
+    assert.equal(state.tournamentMatchId, null);
+    assert.equal(state.teamGameId, undefined);
+    assert.equal(state.viewer.canKickoff, true);
+    await assert.rejects(service.state(outsider.id, id, id), {
+      code: "OFFICIATING_FIXTURE_NOT_FOUND",
+    });
+    await assert.rejects(
+      service.period(outsider.id, id, id, {
+        command: "KICKOFF",
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_FIXTURE_NOT_FOUND" },
+    );
+    assert.equal((await service.myAssignments(outsider.id)).items.length, 0);
+    assert.ok(
+      (await service.myAssignments(owner.id)).items.some(
+        (item) => item.context.type === "PRIVATE" && item.context.fixtureId === id,
+      ),
+    );
+    const named = state.lineup.home.players.find((player) => player.name === "Player Name · #10")!;
+    const assist = state.lineup.home.players.find((player) => player.name === "#1")!;
+    const bench = state.lineup.home.players.find((player) => player.role === "BENCH")!;
+    const away = state.lineup.away.players;
+    assert.ok(named.externalPlayerId && assist.externalPlayerId && bench.externalPlayerId);
+    const pair = generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: "spki", format: "der" },
+      privateKeyEncoding: { type: "pkcs8", format: "der" },
+    });
+    const prepared = await service.prepareDeviceRecording(owner.id, id, id, {
+      deviceId: randomUUID(),
+      clientClockAnchor: now.toISOString(),
+      recoveryPublicKey: pair.publicKey.toString("base64url"),
+    });
+    const token = privateDecrypt(
+      {
+        key: pair.privateKey,
+        format: "der",
+        type: "pkcs8",
+        padding: constants.RSA_PKCS1_OAEP_PADDING,
+        oaepHash: "sha256",
+      },
+      Buffer.from(prepared.credentialCiphertext, "base64url"),
+    ).toString("hex");
+    let sequence = 0;
+    async function send(command: OfficiatingDeviceReplay["command"]) {
+      const request = {
+        epoch: prepared.epoch,
+        token,
+        sequence: ++sequence,
+        idempotencyKey: randomUUID(),
+        payloadDigest: devicePayloadDigest(command),
+        recordedAt: now.toISOString(),
+        command,
+      };
+      state = await service.replayDeviceCommand(owner.id, id, id, request);
+      return request;
+    }
+    await send({
+      kind: "PERIOD",
+      payload: { command: "KICKOFF", expectedRevision: state.revision },
+    });
+    advance(3);
+    const goal = await send({
+      kind: "EVENT",
+      payload: {
+        kind: "GOAL",
+        side: "HOME",
+        playerUserId: named.userId,
+        assistUserId: assist.userId,
+        commandKey: randomUUID(),
+        expectedRevision: state.revision,
+      },
+    });
+    const retry = await service.replayDeviceCommand(owner.id, id, id, goal);
+    assert.equal(retry.revision, state.revision);
+    assert.equal(state.timeline.filter((event) => event.kind === "GOAL").length, 1);
+    assert.equal(
+      state.timeline.find((event) => event.kind === "GOAL")?.externalAssistId,
+      assist.userId,
+    );
+    assert.equal(state.fixture.completed, false);
+    assert.deepEqual(state.score, { home: 1, away: 0 });
+    for (const [index, cardKind] of (["YELLOW", "RED"] as const).entries()) {
+      const player = away[index]!;
+      await send({
+        kind: "EVENT",
+        payload: {
+          kind: "FOUL",
+          side: "AWAY",
+          playerUserId: player.userId,
+          commandKey: randomUUID(),
+          expectedRevision: state.revision,
+        },
+      });
+      const foul = state.timeline.find((event) => event.kind === "FOUL")!;
+      await send({
+        kind: "EVENT",
+        payload: {
+          kind: "CARD",
+          side: "AWAY",
+          playerUserId: player.userId,
+          cardKind,
+          foulEventId: foul.id,
+          commandKey: randomUUID(),
+          expectedRevision: state.revision,
+        },
+      });
+    }
+    await send({
+      kind: "EVENT",
+      payload: {
+        kind: "SUB",
+        side: "HOME",
+        playerUserId: named.userId,
+        incomingUserId: bench.userId,
+        commandKey: randomUUID(),
+        expectedRevision: state.revision,
+      },
+    });
+    assert.equal(state.lineup.home.players.find((p) => p.userId === bench.userId)?.onField, true);
+    advance(45 * 60);
+    await send({
+      kind: "PERIOD",
+      payload: {
+        command: "END_FIRST_PERIOD",
+        expectedRevision: state.revision,
+      },
+    });
+    await send({
+      kind: "PERIOD",
+      payload: {
+        command: "START_SECOND_HALF",
+        expectedRevision: state.revision,
+      },
+    });
+    advance(45 * 60);
+    await send({
+      kind: "PERIOD",
+      payload: { command: "FULL_TIME", expectedRevision: state.revision },
+    });
+    assert.equal(state.report?.status, "SUBMITTED");
+    await assert.rejects(
+      service.period(owner.id, id, id, {
+        command: "SEAL_REPORT",
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_DEVICE_CONFLICT" },
+    );
+    await service.acknowledgeDeviceFlush(owner.id, id, id, {
+      epoch: prepared.epoch,
+      token,
+      acknowledgedSequence: sequence,
+      outboxRemainingCount: 0,
+    });
+    const closed = await service.closeDeviceRecording(owner.id, id, id, {
+      epoch: prepared.epoch,
+      token,
+      lastSequence: sequence,
+    });
+    assert.equal(closed.closureReceipt?.lastSequence, sequence);
+    state = await read();
+    const sealed = await service.period(owner.id, id, id, {
+      command: "SEAL_REPORT",
+      expectedRevision: state.revision,
+    });
+    assert.equal(sealed.report?.status, "CONFIRMED");
+    assert.equal(sealed.fixture.completed, true);
+    assert.equal(sealed.viewer.canControl, false);
+    const board = await db.officiatingMatch.findUniqueOrThrow({
+      where: { privateFixtureId: id },
+    });
+    const rows = await db.officiatingEvent.findMany({
+      where: { officiatingMatchId: board.id },
+    });
+    const goalRow = rows.find((event) => event.kind === "GOAL")!;
+    assert.equal(goalRow.externalPlayerId, named.userId);
+    assert.equal(goalRow.externalAssistId, assist.userId);
+    assert.equal(rows.find((event) => event.kind === "SUB")?.externalIncomingId, bench.userId);
+    assert.ok(
+      rows.every(
+        (row) =>
+          row.playerUserId === null && row.incomingUserId === null && row.assistUserId === null,
+      ),
+    );
+    await assert.rejects(fixtures.anonymize(outsider.id, id, named.userId), {
+      code: "OFFICIATING_FIXTURE_NOT_FOUND",
+    });
+    await fixtures.anonymize(owner.id, id, named.userId);
+    const reloaded = await privateRefereeBoard(db, () => now).service.state(owner.id, id, id);
+    assert.equal(reloaded.timeline.find((event) => event.id === goalRow.id)?.playerName, "#10");
+    assert.deepEqual(
+      reloaded.timeline.map((event) => event.id),
+      sealed.timeline.map((event) => event.id),
+    );
+    assert.deepEqual(reloaded.report, sealed.report);
+    assert.deepEqual(reloaded.score, { home: 1, away: 0 });
+    assert.equal(await db.user.count(), usersBefore);
+    assert.equal(await db.userPresentation.count(), presentationsBefore);
+    assert.equal(await db.teamPlayer.count(), teamPlayersBefore);
+  } finally {
+    // Local integration fixtures only; never delete unrelated records or hosted data.
+    const board = await db.officiatingMatch.findUnique({
+      where: { privateFixtureId: id },
+    });
+    if (board) {
+      await db.officiatingEvent.deleteMany({
+        where: { officiatingMatchId: board.id, kind: "CARD" },
+      });
+      await db.officiatingMatch.delete({ where: { id: board.id } });
+    }
+    await db.officiatingPrivateParticipant.deleteMany({
+      where: { fixtureId: id },
+    });
+    await db.officiatingPrivateFixture.delete({ where: { id } });
+    await db.user.deleteMany({
+      where: { id: { in: [owner.id, outsider.id] } },
+    });
+  }
+});

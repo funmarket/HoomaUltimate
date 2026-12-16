@@ -111,7 +111,10 @@ export class RefereeBoardService {
     private readonly store: RefereeBoardStore,
     private readonly fixtures: RefereeFixturePort,
     private readonly now: Clock = () => new Date(),
-    private readonly confirmation: ReportConfirmation = { enabled: false, results: null },
+    private readonly confirmation: ReportConfirmation = {
+      enabled: false,
+      results: null,
+    },
   ) {}
 
   async myAssignments(viewerUserId: string, cursor?: string): Promise<RefereeAssignmentPage> {
@@ -119,8 +122,18 @@ export class RefereeBoardService {
     const items: RefereeAssignmentPage["items"] = [];
     for (const assignment of page.items) {
       const context = assignment.context;
-      const ownerId = context.type === "TOURNAMENT" ? context.tournamentId : context.gameId;
-      const matchId = context.type === "TOURNAMENT" ? context.matchId : context.gameId;
+      const ownerId =
+        context.type === "TOURNAMENT"
+          ? context.tournamentId
+          : context.type === "PRIVATE"
+            ? context.fixtureId
+            : context.gameId;
+      const matchId =
+        context.type === "TOURNAMENT"
+          ? context.matchId
+          : context.type === "PRIVATE"
+            ? context.fixtureId
+            : context.gameId;
       const fixture = await this.fixtures.load(viewerUserId, ownerId, matchId);
       if (!fixture) continue;
       items.push({
@@ -151,11 +164,16 @@ export class RefereeBoardService {
     tournamentMatchId: string,
     input: OfficiatingDevicePrepare,
   ): Promise<OfficiatingDeviceSession> {
-    await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
     const now = this.now();
     const session = await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       await this.requireActiveOfficial(tx, board, actorUserId, now, true);
+      if (fixture.privateFixtureId && (await tx.findReport(board.id))?.status === "CONFIRMED")
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "The private report is sealed",
+        );
       const recoveryKey = parseDeviceRecoveryPublicKey(input.recoveryPublicKey);
       const recoveryPublicKeyDigest = createHash("sha256")
         .update(recoveryKey.encoded)
@@ -254,7 +272,11 @@ export class RefereeBoardService {
             lastAcknowledgedSequence: recording.lastAcknowledgedSequence,
             state: recording.state === "SYNCED" ? "SYNCED" : "DIRTY_UNCONFIRMED",
           },
-          { sequence: input.sequence, idempotencyKey: input.idempotencyKey, payloadDigest },
+          {
+            sequence: input.sequence,
+            idempotencyKey: input.idempotencyKey,
+            payloadDigest,
+          },
           prior,
         );
       } catch {
@@ -439,7 +461,11 @@ export class RefereeBoardService {
           lastAcknowledgedSequence: recording.lastAcknowledgedSequence,
           state: recording.state,
         },
-        { lastSequence: input.lastSequence, boardRevision: board.revision, now: this.now() },
+        {
+          lastSequence: input.lastSequence,
+          boardRevision: board.revision,
+          now: this.now(),
+        },
       );
       const updated = await tx.updateDeviceRecording(recording.id, {
         state: "CLOSED",
@@ -522,7 +548,10 @@ export class RefereeBoardService {
         const open = await tx.openAssignment(board.id);
         if (open) await tx.setAssignmentStatus(open.id, "REVOKED", now, null);
       }
-      await tx.saveBoard(board.id, { enabled: input.enabled, revision: board.revision + 1 });
+      await tx.saveBoard(board.id, {
+        enabled: input.enabled,
+        revision: board.revision + 1,
+      });
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
@@ -676,6 +705,15 @@ export class RefereeBoardService {
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       const now = tx.deviceCommandTime?.() ?? this.now();
+      if (
+        fixture.privateFixtureId &&
+        input.command !== "SEAL_REPORT" &&
+        (await tx.findReport(board.id))?.status === "CONFIRMED"
+      )
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "The private report is sealed",
+        );
       if (input.command === "SHOOTOUT" && input.shootoutCommand) {
         await this.editShootout(
           tx,
@@ -1190,9 +1228,18 @@ export class RefereeBoardService {
       const setup = {
         firstSide: action.firstSide,
         initialKicks: board.rules?.extraTime?.shootoutInitialKicks ?? 5,
-        players: { HOME: [...field.onField.HOME], AWAY: [...field.onField.AWAY] },
-        namedSubstitutes: { HOME: eligibility("HOME"), AWAY: eligibility("AWAY") },
-        substitutionRemaining: { HOME: remaining("HOME"), AWAY: remaining("AWAY") },
+        players: {
+          HOME: [...field.onField.HOME],
+          AWAY: [...field.onField.AWAY],
+        },
+        namedSubstitutes: {
+          HOME: eligibility("HOME"),
+          AWAY: eligibility("AWAY"),
+        },
+        substitutionRemaining: {
+          HOME: remaining("HOME"),
+          AWAY: remaining("AWAY"),
+        },
       };
       deriveShootout(setup, []);
       await tx.saveBoard(board.id, {
@@ -1281,8 +1328,18 @@ export class RefereeBoardService {
     cutoff: Date,
     competition?: RefereeFixture["competition"],
   ): Promise<boolean> {
-    const ownerId = context.type === "TEAM_GAME" ? context.gameId : context.tournamentId;
-    const matchId = context.type === "TEAM_GAME" ? context.gameId : context.matchId;
+    const ownerId =
+      context.type === "PRIVATE"
+        ? context.fixtureId
+        : context.type === "TEAM_GAME"
+          ? context.gameId
+          : context.tournamentId;
+    const matchId =
+      context.type === "PRIVATE"
+        ? context.fixtureId
+        : context.type === "TEAM_GAME"
+          ? context.gameId
+          : context.matchId;
     return this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(ownerId, matchId);
       if (!tx.finalizeResult || !board.kickedOffAt) return false;
@@ -1296,7 +1353,10 @@ export class RefereeBoardService {
       ) {
         const shootout = deriveShootout(
           board.shootoutLedger,
-          board.shootoutLedger.records.map((record) => ({ id: record.id, ...record.action })),
+          board.shootoutLedger.records.map((record) => ({
+            id: record.id,
+            ...record.action,
+          })),
         );
         const recording = await tx.latestDeviceRecording(board.id);
         if (
@@ -1363,6 +1423,9 @@ export class RefereeBoardService {
           return false;
         const fixture = {
           ...(context.type === "TEAM_GAME" && { teamGameId: context.gameId }),
+          ...(context.type === "PRIVATE" && {
+            privateFixtureId: context.fixtureId,
+          }),
           ...(competition && { competition }),
         };
         await this.sealReview(
@@ -1452,7 +1515,11 @@ export class RefereeBoardService {
     };
     const report =
       prior?.status === "RETURNED"
-        ? await tx.updateReport(prior.id, { ...data, status: "SUBMITTED", returnReason: null })
+        ? await tx.updateReport(prior.id, {
+            ...data,
+            status: "SUBMITTED",
+            returnReason: null,
+          })
         : await tx.insertReport(board.id, data);
     const automatic = board.timedOutAt !== null;
     await tx.insertReportAction(report.id, {
@@ -1472,7 +1539,7 @@ export class RefereeBoardService {
     tx: FixtureTx,
     board: BoardRow,
     report: ReportRow,
-    fixture: Pick<RefereeFixture, "teamGameId" | "competition">,
+    fixture: Pick<RefereeFixture, "teamGameId" | "privateFixtureId" | "competition">,
     tournamentId: string,
     matchId: string,
     officialUserId: string,
@@ -1521,21 +1588,26 @@ export class RefereeBoardService {
     const revision = board.revision + 1;
     const factsDigest = eventLogDigest(events);
     await tx.finalizeResult!({
-      context: fixture.teamGameId
-        ? { type: "TEAM_GAME", gameId: fixture.teamGameId }
-        : { type: "TOURNAMENT", tournamentId, matchId },
+      context: fixture.privateFixtureId
+        ? { type: "PRIVATE", fixtureId: fixture.privateFixtureId }
+        : fixture.teamGameId
+          ? { type: "TEAM_GAME", gameId: fixture.teamGameId }
+          : { type: "TOURNAMENT", tournamentId, matchId },
       homeScore: score.home,
       awayScore: score.away,
       reportRef: report.id,
       ...(penalties && { shootout: penalties }),
       ...(advancement && { advancement }),
       recordedByUserId: officialUserId,
-      facts: officialFacts({
-        lineup: await tx.frozenLineup(matchId),
-        events: effective,
-        refereeUserId: officialUserId,
-        matchClockSeconds: board.elapsedBeforePeriodSeconds,
-      }),
+      // Private fixture-local participants are never input to a registered career/result projection.
+      facts: fixture.privateFixtureId
+        ? []
+        : officialFacts({
+            lineup: await tx.frozenLineup(matchId),
+            events: effective,
+            refereeUserId: officialUserId,
+            matchClockSeconds: board.elapsedBeforePeriodSeconds,
+          }),
     });
     await tx.updateReport(report.id, {
       status: "CONFIRMED",
@@ -1571,7 +1643,10 @@ export class RefereeBoardService {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       const now = tx.deviceCommandTime?.() ?? this.now();
       await this.requireActiveOfficial(tx, board, actorUserId, now);
-      const commandDigest = devicePayloadDigest({ kind: "STOPPAGE", payload: input });
+      const commandDigest = devicePayloadDigest({
+        kind: "STOPPAGE",
+        payload: input,
+      });
       if (input.commandKey) {
         const existing = await this.findStoppageCommand(tx, board.id, input.commandKey);
         if (existing) {
@@ -1750,7 +1825,11 @@ export class RefereeBoardService {
       };
       if (existing) {
         // The return reason is cleared on resubmission; the return's actor and time stay as the last return record.
-        await tx.updateReport(existing.id, { ...facts, status: "SUBMITTED", returnReason: null });
+        await tx.updateReport(existing.id, {
+          ...facts,
+          status: "SUBMITTED",
+          returnReason: null,
+        });
         await tx.insertReportAction(existing.id, {
           ...action,
           action: "RESUBMITTED",
@@ -2235,7 +2314,10 @@ export class RefereeBoardService {
     tx: FixtureTx,
     boardId: string,
     commandKey: string,
-  ): Promise<{ stoppage: StoppageRow; receipt: StoppageCommandReceipt } | null> {
+  ): Promise<{
+    stoppage: StoppageRow;
+    receipt: StoppageCommandReceipt;
+  } | null> {
     for (const stoppage of await tx.listStoppages(boardId)) {
       const receipt = stoppage.commandReceipts.find((item) => item.commandKey === commandKey);
       if (receipt) return { stoppage, receipt };
@@ -2499,7 +2581,11 @@ export class RefereeBoardService {
       [
         ...(privileged && open ? [open.officialUserId] : []),
         ...(!teamOnly
-          ? events.flatMap((event) => [event.playerUserId, event.incomingUserId, event.assistUserId])
+          ? events.flatMap((event) => [
+              event.playerUserId,
+              event.incomingUserId,
+              event.assistUserId,
+            ])
           : []),
         ...(!teamOnly ? lineup.map((row) => row.userId) : []),
         ...(privileged && report
@@ -2511,6 +2597,7 @@ export class RefereeBoardService {
             ]
           : []),
       ].filter((value): value is string => Boolean(value)),
+      fixture.privateFixtureId,
     );
 
     const deadline = board?.operationalDeadlineAt;
@@ -2550,6 +2637,11 @@ export class RefereeBoardService {
         incomingName: event.incomingUserId ? (names.get(event.incomingUserId) ?? null) : null,
         playerUserId: privileged ? event.playerUserId : null,
         incomingUserId: privileged ? event.incomingUserId : null,
+        ...(fixture.privateFixtureId && {
+          externalPlayerId: event.playerUserId,
+          externalIncomingId: event.incomingUserId,
+          externalAssistId: event.assistUserId ?? null,
+        }),
         commandKey: privileged ? event.commandKey : null,
         foulEventId: privileged ? event.foulEventId : null,
         recordedAt: event.recordedAt.toISOString(),
@@ -2560,6 +2652,9 @@ export class RefereeBoardService {
       tournamentMatchId: fixture.tournamentMatchId,
       tournamentStatus: fixture.tournamentStatus,
       ...(fixture.competition && { competition: fixture.competition }),
+      ...(fixture.privateFixtureId && {
+        privateFixtureId: fixture.privateFixtureId,
+      }),
       ...(fixture.teamGameId && {
         teamGameId: fixture.teamGameId,
         abandoned: Boolean(fixture.abandonedAt),
@@ -2656,16 +2751,34 @@ export class RefereeBoardService {
       lineup: {
         home: teamOnly
           ? {
-              frozen: fixture.homeEntryId !== null && lineup.some((row) => row.entryId === fixture.homeEntryId),
+              frozen:
+                fixture.homeEntryId !== null &&
+                lineup.some((row) => row.entryId === fixture.homeEntryId),
               players: [],
             }
-          : sideLineup("HOME", fixture.homeEntryId, lineup, field, names),
+          : sideLineup(
+              "HOME",
+              fixture.homeEntryId,
+              lineup,
+              field,
+              names,
+              Boolean(fixture.privateFixtureId),
+            ),
         away: teamOnly
           ? {
-              frozen: fixture.awayEntryId !== null && lineup.some((row) => row.entryId === fixture.awayEntryId),
+              frozen:
+                fixture.awayEntryId !== null &&
+                lineup.some((row) => row.entryId === fixture.awayEntryId),
               players: [],
             }
-          : sideLineup("AWAY", fixture.awayEntryId, lineup, field, names),
+          : sideLineup(
+              "AWAY",
+              fixture.awayEntryId,
+              lineup,
+              field,
+              names,
+              Boolean(fixture.privateFixtureId),
+            ),
       },
       revision: board?.revision ?? 0,
       assignment:
@@ -2695,10 +2808,14 @@ export class RefereeBoardService {
             !fixture.completed &&
             !fixture.abandonedAt &&
             !board?.timedOutAt &&
-            fixture.tournamentStatus === "IN_PROGRESS" &&
+            (fixture.privateFixtureId
+              ? fixture.privateConsentAttested === true
+              : fixture.tournamentStatus === "IN_PROGRESS") &&
             clock.phase === "READY" &&
-            [fixture.homeEntryId, fixture.awayEntryId].every((entryId) =>
-              entryId !== null && lineup.some((row) => row.entryId === entryId && row.role === "STARTER"),
+            [fixture.homeEntryId, fixture.awayEntryId].every(
+              (entryId) =>
+                entryId !== null &&
+                lineup.some((row) => row.entryId === entryId && row.role === "STARTER"),
             ),
         }),
         canCorrectReview:
@@ -2772,7 +2889,10 @@ export class RefereeBoardService {
         canManage: fixture.isOrganizer && !fixture.teamGameId && !fixture.completed,
         canReviewReport: false,
         canActivate:
-          fixture.isOrganizer && !fixture.teamGameId && !fixture.completed && this.confirmation.enabled,
+          fixture.isOrganizer &&
+          !fixture.teamGameId &&
+          !fixture.completed &&
+          this.confirmation.enabled,
       },
       // The report is an official record: only the people running the board see it.
       report:
@@ -2874,7 +2994,8 @@ function toPatch(state: ClockState): Partial<Omit<BoardRow, "id">> {
     firstHalfAnnouncedAddedMinutes: state.firstHalfAnnouncedAddedMinutes ?? null,
     secondHalfAnnouncedAddedMinutes: state.secondHalfAnnouncedAddedMinutes ?? null,
     extraTimeFirstHalfAnnouncedAddedMinutes: state.extraTimeFirstHalfAnnouncedAddedMinutes ?? null,
-    extraTimeSecondHalfAnnouncedAddedMinutes: state.extraTimeSecondHalfAnnouncedAddedMinutes ?? null,
+    extraTimeSecondHalfAnnouncedAddedMinutes:
+      state.extraTimeSecondHalfAnnouncedAddedMinutes ?? null,
     revision: state.revision,
   };
 }
@@ -2929,11 +3050,13 @@ function sideLineup(
   rows: readonly LineupRow[],
   field: ReturnType<typeof replayField>,
   names: ReadonlyMap<string, string>,
+  privateFixture = false,
 ) {
   const players = rows
     .filter((row) => entryId !== null && row.entryId === entryId)
     .map((row) => ({
       userId: row.userId,
+      ...(privateFixture && { externalPlayerId: row.userId }),
       name: names.get(row.userId) ?? null,
       role: row.role,
       onField: field.onField[side].has(row.userId),

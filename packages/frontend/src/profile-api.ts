@@ -40,15 +40,21 @@ export function createProfileApi(transport: HoomaTransport) {
         `/api/public/v1/profiles/directory/referees${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
         { ...(signal ? { signal } : {}) },
       ),
-    refereeAssignments: (context: "TOURNAMENT" | "TEAM_GAME", cursor?: string, signal?: AbortSignal) =>
+    refereeAssignments: (
+      context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE",
+      cursor?: string,
+      signal?: AbortSignal,
+    ) =>
       request<RefereeAssignmentPage>(
         transport,
-        `/api/v1/${context === "TOURNAMENT" ? "tournaments" : "teams"}/referee/assignments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+        `/api/v1/${context === "TOURNAMENT" ? "tournaments" : context === "PRIVATE" ? "officiating" : "teams"}/referee/assignments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
         signal ? { signal } : undefined,
       ),
     mine: () => request<ProfileResponse>(transport, "/api/v1/me/profile"),
     playerMatchRecords: (signal: AbortSignal) =>
-      request<PlayerMatchRecords>(transport, "/api/v1/officiating/records/me", { signal }),
+      request<PlayerMatchRecords>(transport, "/api/v1/officiating/records/me", {
+        signal,
+      }),
     visibility: () => request<ProfileVisibility>(transport, "/api/v1/me/profile/visibility"),
     updateVisibility: (input: ProfileVisibilityUpdate) =>
       request<ProfileVisibility>(transport, "/api/v1/me/profile/visibility", {

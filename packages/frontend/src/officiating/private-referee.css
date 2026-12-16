@@ -1,0 +1,36 @@
+.private-referee {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.private-referee__form,
+.private-referee__side,
+.private-referee__player {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.private-referee__side,
+.private-referee__player {
+  border: 1px solid currentColor;
+  padding: 12px;
+  border-radius: 12px;
+}
+.private-referee__form :is(input:not([type="checkbox"]), select, button) {
+  min-height: 48px;
+  max-width: 100%;
+}
+.private-referee__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-block: 12px;
+}
+.private-referee__consent input {
+  min-width: 24px;
+  min-height: 24px;
+}
+.private-referee__form button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

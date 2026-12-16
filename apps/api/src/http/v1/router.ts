@@ -34,6 +34,7 @@ import { createEventShareMemberRouter } from "../../modules/events/http/event-sh
 import { createEventMemberRouter } from "../../modules/events/http/event.routes.js";
 import { createTournamentMemberRouter } from "../../modules/tournaments/http/tournament.routes.js";
 import { createRefereeBoardRouter } from "../../modules/officiating/http/referee-board.routes.js";
+import { createPrivateRefereeFixtureRouter } from "../../modules/officiating/http/private-referee-fixture.routes.js";
 import { createGamerMemberRouter } from "../../modules/gamers/http/gamer.routes.js";
 import { createArenaEnrollmentRouter } from "../../modules/arena/http/arena-enrollment.routes.js";
 import { createPlayMemberRouter } from "../../modules/play/http/play.routes.js";
@@ -219,9 +220,12 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       );
       res.setHeader("Cache-Control", "private, no-store");
       if (!records) {
-        res
-          .status(404)
-          .json({ error: { code: "TEAM_NOT_FOUND", message: "Team records unavailable" } });
+        res.status(404).json({
+          error: {
+            code: "TEAM_NOT_FOUND",
+            message: "Team records unavailable",
+          },
+        });
         return;
       }
       res.json(records);
@@ -235,6 +239,14 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     }),
   );
   router.use("/tournaments", createRefereeBoardRouter(container.refereeBoardService));
+  router.use(
+    "/officiating",
+    createPrivateRefereeFixtureRouter(container.privateOfficiating.fixtures),
+  );
+  router.use(
+    "/officiating",
+    createRefereeBoardRouter(container.privateOfficiating.service, "PRIVATE"),
+  );
   router.use(
     "/arena",
     createArenaEnrollmentRouter(container.arenaEnrollmentService, container.arenaChallengeService),

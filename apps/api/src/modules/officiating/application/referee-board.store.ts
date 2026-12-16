@@ -278,11 +278,15 @@ export interface RefereeAssignmentRef {
   readonly status: "PENDING" | "ACTIVE";
   readonly context:
     | { type: "TOURNAMENT"; tournamentId: string; matchId: string }
-    | { type: "TEAM_GAME"; gameId: string };
+    | { type: "TEAM_GAME"; gameId: string }
+    | { type: "PRIVATE"; fixtureId: string };
 }
 
 export interface RefereeBoardStore {
-  listAssignments(officialUserId: string, cursor?: string): Promise<{
+  listAssignments(
+    officialUserId: string,
+    cursor?: string,
+  ): Promise<{
     items: RefereeAssignmentRef[];
     nextCursor: string | null;
   }>;
@@ -301,7 +305,7 @@ export interface RefereeBoardStore {
       "state" | "lastAcceptedSequence" | "lastAcknowledgedSequence" | "closedAt"
     > | null;
   }>;
-  displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
+  displayNames(userIds: readonly string[], privateFixtureId?: string): Promise<Map<string, string>>;
 }
 
 export interface RefereeFixture {
@@ -311,6 +315,8 @@ export interface RefereeFixture {
   readonly competition?: "KNOCKOUT" | "LEAGUE";
   readonly tournamentStatus: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
   readonly teamGameId?: string;
+  readonly privateFixtureId?: string;
+  readonly privateConsentAttested?: boolean;
   readonly abandonedAt?: Date | null;
   readonly isOrganizer: boolean;
   readonly homeEntryId: string | null;

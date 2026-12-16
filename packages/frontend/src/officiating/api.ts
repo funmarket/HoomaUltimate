@@ -12,6 +12,8 @@ import type {
   OfficiatingDeviceSession,
   TeamGameOfficiatingSetup,
   TeamGameOfficiatingSetupState,
+  PrivateRefereeFixtureCreate,
+  PrivateRefereeFixtureCreated,
 } from "@hooma/contracts/officiating";
 import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { createProfileApi } from "../profile-api";
@@ -43,13 +45,16 @@ export class RecordedOfflineError extends Error {
 const base = "/api/v1/tournaments";
 
 function json(method: string, body?: unknown): RequestInit {
-  return { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
+  return {
+    method,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  };
 }
 
 /** The Referee Board for one Tournament fixture. Every call is a real server command; nothing is simulated here. */
 export function createRefereeBoardApi(
   transport: HoomaTransport,
-  context: "TOURNAMENT" | "TEAM_GAME" = "TOURNAMENT",
+  context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE" = "TOURNAMENT",
 ) {
   let accountId: string | null = null;
   const preparations = new Map<string, Promise<StoredRecordingSession>>();
@@ -57,9 +62,11 @@ export function createRefereeBoardApi(
   const sessionKey = (owner: string, matchId: string) =>
     `${encodeURIComponent(owner)}:${encodeURIComponent(matchId)}`;
   const board = (tournamentId: string, matchId: string) =>
-    context === "TEAM_GAME"
-      ? `/api/v1/teams/games/${encodeURIComponent(matchId)}/referee`
-      : `${base}/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/referee`;
+    context === "PRIVATE"
+      ? `/api/v1/officiating/private/${encodeURIComponent(matchId)}/referee`
+      : context === "TEAM_GAME"
+        ? `/api/v1/teams/games/${encodeURIComponent(matchId)}/referee`
+        : `${base}/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/referee`;
   const prepareRecording = async (tournamentId: string, matchId: string, owner = accountId) => {
     if (!owner) return null;
     const existing = await readRecordingSession(owner, matchId);
@@ -68,7 +75,9 @@ export function createRefereeBoardApi(
     if (existing?.closing)
       throw new Error("Recover the previous recording closure before preparing another epoch");
     if ((await pendingRecordedCommands(owner, matchId)).length)
-      throw new Error("An earlier recording still has pending commands; recover it before preparing another epoch");
+      throw new Error(
+        "An earlier recording still has pending commands; recover it before preparing another epoch",
+      );
     const key = sessionKey(owner, matchId);
     const inFlight = preparations.get(key);
     if (inFlight) return (await inFlight).session;
@@ -116,7 +125,8 @@ export function createRefereeBoardApi(
     if (stored?.blocked) throw new RecordingBlockedError(stored.blocked);
     const queued = await pendingRecordedCommands(owner, matchId);
     if (!stored || stored.frozen) {
-      if (queued.length) throw new Error("Pending commands belong to an unavailable recording; they were preserved");
+      if (queued.length)
+        throw new Error("Pending commands belong to an unavailable recording; they were preserved");
       return null;
     }
     const token = await recordingToken(stored);
@@ -127,7 +137,10 @@ export function createRefereeBoardApi(
       if (row.epoch !== stored.session.epoch) {
         throw new Error("An earlier referee recording still has unsent commands");
       }
-      const payload = { ...row.command.payload, expectedRevision: current.revision };
+      const payload = {
+        ...row.command.payload,
+        expectedRevision: current.revision,
+      };
       const command = { kind: row.command.kind, payload } as RecordedCommand;
       const payloadDigest = await replayPayloadDigest(row);
       // The server either commits this exact next sequence or verifies its existing
@@ -153,7 +166,8 @@ export function createRefereeBoardApi(
         // A deterministic refusal must survive reload and cannot be replayed automatically.
         if (
           cause instanceof HoomaApiError &&
-          cause.status >= 400 && cause.status < 500 &&
+          cause.status >= 400 &&
+          cause.status < 500 &&
           ![401, 408, 425, 429].includes(cause.status)
         ) {
           const block = await blockRecordedCommand(row, cause.status, cause.code);
@@ -189,10 +203,14 @@ export function createRefereeBoardApi(
       // Another tab can enqueue during the network request; do not display a
       // success for a now-nonempty outbox, even after a valid earlier receipt.
       if ((await pendingRecordedCommands(owner, matchId)).length)
-        throw new RecordedOfflineError("More commands are saved on this device; synchronization is pending.");
+        throw new RecordedOfflineError(
+          "More commands are saved on this device; synchronization is pending.",
+        );
     }
     if (remaining.length > 0)
-      throw new RecordedOfflineError("More commands are saved on this device; synchronization is pending.");
+      throw new RecordedOfflineError(
+        "More commands are saved on this device; synchronization is pending.",
+      );
     return current;
   };
   const flushRecording = async (tournamentId: string, matchId: string, owner = accountId) => {
@@ -228,8 +246,11 @@ export function createRefereeBoardApi(
     // Block new local commands before taking the final flush snapshot.
     await flushRecording(tournamentId, matchId, owner);
     const stored = await readRecordingSession(owner, matchId);
-    if (!stored || stored.session.epoch !== before.session.epoch ||
-        (await pendingRecordedCommands(owner, matchId)).length)
+    if (
+      !stored ||
+      stored.session.epoch !== before.session.epoch ||
+      (await pendingRecordedCommands(owner, matchId)).length
+    )
       throw new Error("Pending commands prevent recording closure");
     const body = {
       epoch: stored.session.epoch,
@@ -289,14 +310,17 @@ export function createRefereeBoardApi(
     const owner = accountId;
     if (!owner) return normal();
     let stored = await readRecordingSession(owner, matchId);
-    if (stored?.blocked) throw new Error("Synchronization is blocked; this new command was not recorded.");
+    if (stored?.blocked)
+      throw new Error("Synchronization is blocked; this new command was not recorded.");
     if (stored?.closing) {
       await closeRecording(tournamentId, matchId);
       stored = await readRecordingSession(owner, matchId);
     }
     if (!stored || stored.frozen) {
       if ((await pendingRecordedCommands(owner, matchId)).length)
-        throw new Error("An earlier recording still has pending commands; this new command was not recorded.");
+        throw new Error(
+          "An earlier recording still has pending commands; this new command was not recorded.",
+        );
       const current = await request<OfficiatingState>(transport, board(tournamentId, matchId));
       if (current.viewer.role !== "OFFICIAL") return normal();
       await prepareRecording(tournamentId, matchId, owner);
@@ -310,7 +334,8 @@ export function createRefereeBoardApi(
       if (!state) throw new Error("The original referee recording is unavailable");
       return state;
     } catch (cause) {
-      if (cause instanceof RecordedOfflineError || cause instanceof RecordingBlockedError) throw cause;
+      if (cause instanceof RecordedOfflineError || cause instanceof RecordingBlockedError)
+        throw cause;
       throw new RecordedOfflineError(
         cause instanceof Error && !(cause instanceof TypeError)
           ? `Recording preserved; synchronization pending: ${cause.message}`
@@ -335,6 +360,18 @@ export function createRefereeBoardApi(
       accountId = id;
     },
     refereeDirectory: createProfileApi(transport).refereeDirectory,
+    createPrivateFixture: (input: PrivateRefereeFixtureCreate) =>
+      request<PrivateRefereeFixtureCreated>(
+        transport,
+        "/api/v1/officiating/private",
+        json("POST", input),
+      ),
+    anonymizeExternalParticipant: (fixtureId: string, participantId: string) =>
+      request<{ anonymized: boolean }>(
+        transport,
+        `/api/v1/officiating/private/${encodeURIComponent(fixtureId)}/participants/${encodeURIComponent(participantId)}/anonymize`,
+        json("PATCH"),
+      ),
     prepareRecording,
     flushRecording,
     pendingRecordingCount: async (matchId: string, owner = accountId) =>

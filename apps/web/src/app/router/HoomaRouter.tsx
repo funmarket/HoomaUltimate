@@ -23,53 +23,90 @@ const MyWhistleBoardPage = lazyWithReload(() =>
   ]).then(([, module]) => ({ default: module.MyWhistleBoardPage })),
 );
 const PlayRoute = lazyWithReload(() =>
-  import("../../pages/PlayRoute").then((module) => ({ default: module.PlayRoute })),
+  import("../../pages/PlayRoute").then((module) => ({
+    default: module.PlayRoute,
+  })),
 );
 
 const HoomaPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/communities").then((m) => ({ default: m.HoomaPage })),
+  import("@hooma/frontend/entries/communities").then((m) => ({
+    default: m.HoomaPage,
+  })),
 );
 const HoomaDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/communities").then((m) => ({ default: m.HoomaDetailPage })),
+  import("@hooma/frontend/entries/communities").then((m) => ({
+    default: m.HoomaDetailPage,
+  })),
 );
 const HoomaEditPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/communities").then((m) => ({ default: m.HoomaEditPage })),
+  import("@hooma/frontend/entries/communities").then((m) => ({
+    default: m.HoomaEditPage,
+  })),
 );
 const CreateHoomaPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/communities").then((m) => ({ default: m.CreateHoomaPage })),
+  import("@hooma/frontend/entries/communities").then((m) => ({
+    default: m.CreateHoomaPage,
+  })),
 );
 const TeamsPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamsPage })),
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamsPage,
+  })),
 );
 const CreateTeamPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.CreateTeamPage })),
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.CreateTeamPage,
+  })),
 );
 const TeamDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamDetailPage })),
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamDetailPage,
+  })),
 );
 const CoachControlRoomPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.CoachControlRoomPage })),
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.CoachControlRoomPage,
+  })),
 );
 const TeamEditPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamEditPage })),
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamEditPage,
+  })),
 );
 const TeamLineupPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamLineupPage })),
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamLineupPage,
+  })),
 );
 const TeamGamePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamGamePage })),
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamGamePage,
+  })),
+);
+const PrivateRefereePage = lazyWithReload(() =>
+  import("@hooma/frontend/private-referee").then((m) => ({
+    default: m.PrivateRefereePage,
+  })),
 );
 const TeamGameRefereePage = lazyWithReload(() =>
-  import("@hooma/frontend/team-game-referee").then((m) => ({ default: m.TeamGameRefereePage })),
+  import("@hooma/frontend/team-game-referee").then((m) => ({
+    default: m.TeamGameRefereePage,
+  })),
 );
 const TeamChallengePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/teams").then((m) => ({ default: m.TeamChallengePage })),
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamChallengePage,
+  })),
 );
 const TournamentsPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/tournaments").then((m) => ({ default: m.TournamentsPage })),
+  import("@hooma/frontend/entries/tournaments").then((m) => ({
+    default: m.TournamentsPage,
+  })),
 );
 const TournamentDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/tournaments").then((m) => ({ default: m.TournamentDetailPage })),
+  import("@hooma/frontend/entries/tournaments").then((m) => ({
+    default: m.TournamentDetailPage,
+  })),
 );
 const TournamentFullBracketPage = lazyWithReload(() =>
   import("@hooma/frontend/entries/tournaments").then((m) => ({
@@ -82,139 +119,229 @@ const TournamentCoachingBoardPage = lazyWithReload(() =>
   })),
 );
 const RidesPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RidesPage })),
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RidesPage,
+  })),
 );
 const RideMinePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideMinePage })),
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideMinePage,
+  })),
 );
 const RideOfferCreatePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideOfferCreatePage })),
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideOfferCreatePage,
+  })),
 );
 const RideOfferDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideOfferDetailPage })),
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideOfferDetailPage,
+  })),
 );
 const RideOffersPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideOffersPage })),
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideOffersPage,
+  })),
 );
 const RideRequestCreatePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideRequestCreatePage })),
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideRequestCreatePage,
+  })),
 );
 const RideRequestDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideRequestDetailPage })),
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideRequestDetailPage,
+  })),
 );
 const RideRequestsPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/rides").then((m) => ({ default: m.RideRequestsPage })),
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideRequestsPage,
+  })),
 );
 const PitchPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchPage })),
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchPage,
+  })),
 );
 const PitchDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchDetailPage })),
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchDetailPage,
+  })),
 );
 const PitchListingEditPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchListingEditPage })),
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchListingEditPage,
+  })),
 );
 const PitchBookingDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchBookingDetailPage })),
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchBookingDetailPage,
+  })),
 );
 const PitchSharedBookingPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchSharedBookingPage })),
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchSharedBookingPage,
+  })),
 );
 const PitchMyBookingsPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchMyBookingsPage })),
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchMyBookingsPage,
+  })),
 );
 const PitchAddPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchAddPage })),
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchAddPage,
+  })),
 );
 const PitchManagePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/pitch").then((m) => ({ default: m.PitchManagePage })),
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchManagePage,
+  })),
 );
 const RequestCreatePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.RequestCreatePage })),
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.RequestCreatePage,
+  })),
 );
 const RequestDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.RequestDetailPage })),
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.RequestDetailPage,
+  })),
 );
 const RequestsPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.RequestsPage })),
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.RequestsPage,
+  })),
 );
 const DonationsPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.DonationsPage })),
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.DonationsPage,
+  })),
 );
 const DonationDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.DonationDetailPage })),
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.DonationDetailPage,
+  })),
 );
 const FundraisingPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.FundraisingPage })),
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.FundraisingPage,
+  })),
 );
 const FundraiserDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/requests").then((m) => ({ default: m.FundraiserDetailPage })),
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.FundraiserDetailPage,
+  })),
 );
 const PlacesPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/places").then((m) => ({ default: m.PlacesPage })),
+  import("@hooma/frontend/entries/places").then((m) => ({
+    default: m.PlacesPage,
+  })),
 );
 const PlaceDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/places").then((m) => ({ default: m.PlaceDetailPage })),
+  import("@hooma/frontend/entries/places").then((m) => ({
+    default: m.PlaceDetailPage,
+  })),
 );
 const AddPlacePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/places").then((m) => ({ default: m.AddPlacePage })),
+  import("@hooma/frontend/entries/places").then((m) => ({
+    default: m.AddPlacePage,
+  })),
 );
 const PlaceEditPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/places").then((m) => ({ default: m.PlaceEditPage })),
+  import("@hooma/frontend/entries/places").then((m) => ({
+    default: m.PlaceEditPage,
+  })),
 );
 const AthletesPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/athletes").then((m) => ({ default: m.AthletesPage })),
+  import("@hooma/frontend/entries/athletes").then((m) => ({
+    default: m.AthletesPage,
+  })),
 );
 const AthletesDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/athletes").then((m) => ({ default: m.AthletesDetailPage })),
+  import("@hooma/frontend/entries/athletes").then((m) => ({
+    default: m.AthletesDetailPage,
+  })),
 );
 const CreateAthletesPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/athletes").then((m) => ({ default: m.CreateAthletesPage })),
+  import("@hooma/frontend/entries/athletes").then((m) => ({
+    default: m.CreateAthletesPage,
+  })),
 );
 const GearUpPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/gear-up").then((m) => ({ default: m.GearUpPage })),
+  import("@hooma/frontend/entries/gear-up").then((m) => ({
+    default: m.GearUpPage,
+  })),
 );
 const AddGearUpShopPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/gear-up").then((m) => ({ default: m.AddGearUpShopPage })),
+  import("@hooma/frontend/entries/gear-up").then((m) => ({
+    default: m.AddGearUpShopPage,
+  })),
 );
 const GearUpShopDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/gear-up").then((m) => ({ default: m.GearUpShopDetailPage })),
+  import("@hooma/frontend/entries/gear-up").then((m) => ({
+    default: m.GearUpShopDetailPage,
+  })),
 );
 const GearUpProductDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/gear-up").then((m) => ({ default: m.GearUpProductDetailPage })),
+  import("@hooma/frontend/entries/gear-up").then((m) => ({
+    default: m.GearUpProductDetailPage,
+  })),
 );
 const GearUpProductManagePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/gear-up").then((m) => ({ default: m.GearUpProductManagePage })),
+  import("@hooma/frontend/entries/gear-up").then((m) => ({
+    default: m.GearUpProductManagePage,
+  })),
 );
 const CreateEventPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({ default: m.CreateEventPage })),
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.CreateEventPage,
+  })),
 );
 const EditEventPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({ default: m.EditEventPage })),
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.EditEventPage,
+  })),
 );
 const EventDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({ default: m.EventDetailPage })),
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.EventDetailPage,
+  })),
 );
 const EventSharedGamePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({ default: m.EventSharedGamePage })),
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.EventSharedGamePage,
+  })),
 );
 const FormationBuilderPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({ default: m.FormationBuilderPage })),
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.FormationBuilderPage,
+  })),
 );
 const EventChatPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({ default: m.EventChatPage })),
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.EventChatPage,
+  })),
 );
 const CheckInPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({ default: m.CheckInPage })),
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.CheckInPage,
+  })),
 );
 const WatchPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({ default: m.WatchPage })),
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.WatchPage,
+  })),
 );
 const GamersPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/gamers").then((m) => ({ default: m.GamersPage })),
+  import("@hooma/frontend/entries/gamers").then((m) => ({
+    default: m.GamersPage,
+  })),
 );
 const GamerGamePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/gamers").then((m) => ({ default: m.GamerGamePage })),
+  import("@hooma/frontend/entries/gamers").then((m) => ({
+    default: m.GamerGamePage,
+  })),
 );
 
 const AuthApp = lazyWithReload(() =>
@@ -226,10 +353,14 @@ const TelegramAccountActivationPage = lazyWithReload(() =>
   })),
 );
 const AdminApp = lazyWithReload(() =>
-  import("../../admin/AdminApp").then((module) => ({ default: module.AdminApp })),
+  import("../../admin/AdminApp").then((module) => ({
+    default: module.AdminApp,
+  })),
 );
 const ProfilePage = lazyWithReload(() =>
-  import("../../profile/ProfilePage").then((module) => ({ default: module.ProfilePage })),
+  import("../../profile/ProfilePage").then((module) => ({
+    default: module.ProfilePage,
+  })),
 );
 const DriverRegistrationPage = lazyWithReload(() =>
   import("../../profile/DriverRegistrationPage").then((module) => ({
@@ -242,10 +373,14 @@ const PublicProfilePage = lazyWithReload(() =>
   })),
 );
 const SettingsPage = lazyWithReload(() =>
-  import("../../settings/SettingsPage").then((module) => ({ default: module.SettingsPage })),
+  import("../../settings/SettingsPage").then((module) => ({
+    default: module.SettingsPage,
+  })),
 );
 const NotFoundPage = lazyWithReload(() =>
-  import("../../pages/NotFoundPage").then((module) => ({ default: module.NotFoundPage })),
+  import("../../pages/NotFoundPage").then((module) => ({
+    default: module.NotFoundPage,
+  })),
 );
 
 function requiredParam(name: string, value: string | undefined): string {
@@ -371,6 +506,17 @@ function TeamLineupRoute() {
 function TeamGameRoute() {
   const { gameId } = useParams();
   return <TeamGamePage gameId={requiredParam("gameId", gameId)} />;
+}
+
+function PrivateRefereeRoute() {
+  const { fixtureId } = useParams();
+  const { me } = useAccount();
+  const id = requiredParam("fixtureId", fixtureId);
+  return (
+    <Suspense fallback={<p className="status">Loading the Referee Board…</p>}>
+      <PrivateRefereePage key={`${me?.id ?? "signed-out"}|${id}`} fixtureId={id} />
+    </Suspense>
+  );
 }
 
 function TeamGameRefereeRoute() {
@@ -570,6 +716,7 @@ function HoomaRoutes() {
               <Route path="/register" element={accountEntry} />
               <Route path="/account/create" element={<TelegramAccountActivationPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/referee/private/:fixtureId" element={<PrivateRefereeRoute />} />
               <Route path={DRIVER_REGISTRATION_PATH} element={<DriverRegistrationPage />} />
               <Route path="/whistle" element={<MyWhistleBoardPage />} />
               <Route path="/profile/:username" element={<PublicProfileRoute />} />
