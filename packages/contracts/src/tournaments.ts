@@ -384,6 +384,15 @@ export const tournamentViewerTeamStatsSchema = z.object({
   tournamentMatchId: z.string(),
   tracked: z.boolean(),
   live: z.boolean(),
+  // Null/absent is untracked, an empty list is a tracked fixture without recorded events.
+  events: z.array(z.object({
+    id: z.string(),
+    kind: z.enum(["GOAL", "FOUL", "CARD", "SUB"]),
+    side: z.enum(["HOME", "AWAY"]).nullable(),
+    cardKind: z.enum(["WARNING", "YELLOW", "RED"]).nullable(),
+    clockSeconds: z.number().int().nonnegative(),
+    periodNumber: z.number().int().nonnegative(),
+  }).strict()).nullable().optional(),
   home: z.object({
     appearances: z.number().int().nonnegative(),
     goals: z.number().int().nonnegative(),

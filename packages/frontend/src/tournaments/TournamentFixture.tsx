@@ -438,6 +438,7 @@ export function TournamentFixture({
       <TournamentTeamTotals
         key={`${match.id}:${Boolean(presentation?.live)}:${Boolean(match.completedAt)}`}
         load={loadTeamFacts}
+        showEvents={!presentation?.viewerRole || presentation.viewerRole === "VIEWER"}
         completed={Boolean(match.completedAt)}
         homeName={home?.name ?? "Home"}
         awayName={away?.name ?? "Away"}
@@ -452,6 +453,7 @@ export function TournamentFixture({
       tournamentId={tournament.id}
       matchId={match.id}
       renderFixture={renderFixture}
+      viewerEventsInFixture={Boolean(loadTeamFacts)}
     />
   ) : renderFixture(null);
 }

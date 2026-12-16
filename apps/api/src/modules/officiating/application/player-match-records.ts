@@ -44,7 +44,7 @@ export async function readViewerMatchStats(
   store: Pick<RefereeBoardStore, "readBoard">,
   matchId: string,
   entries: { home: string | null; away: string | null },
-): Promise<Pick<TournamentViewerTeamStats, "home" | "away" | "tracked" | "live"> | null> {
+): Promise<Pick<TournamentViewerTeamStats, "home" | "away" | "tracked" | "live" | "events"> | null> {
   const { board, open, events, lineup, report } = await store.readBoard(matchId);
   if (!board?.kickedOffAt || open?.status !== "ACTIVE") return null;
   const confirmed = report?.status === "CONFIRMED";
@@ -80,6 +80,14 @@ export async function readViewerMatchStats(
   return {
     tracked: true,
     live: !confirmed,
+    events: [...current].sort((a, b) => b.revision - a.revision).map((event) => ({
+      id: event.id,
+      kind: event.kind,
+      side: event.side,
+      cardKind: event.cardKind,
+      clockSeconds: event.clockSeconds,
+      periodNumber: event.periodNumber,
+    })),
     home: aggregate("HOME", entries.home),
     away: aggregate("AWAY", entries.away),
   };

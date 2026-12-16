@@ -9,11 +9,13 @@ export function TournamentTeamTotals({
   homeName,
   awayName,
   completed,
+  showEvents = true,
 }: {
   load: (signal: AbortSignal) => Promise<TournamentViewerTeamStats>;
   homeName: string;
   awayName: string;
   completed: boolean;
+  showEvents?: boolean;
 }) {
   const stats = useVisibleSportingRead(load, trackMatch);
   if (!stats) return null;
@@ -59,6 +61,38 @@ export function TournamentTeamTotals({
           ))}
         </tbody>
       </table>
+      {showEvents ? (
+        <section aria-label="Match events" className="tournaments-team-events">
+        <h3>Match events</h3>
+        {stats.events == null ? (
+          <p className="muted">Match events are not tracked for this fixture.</p>
+        ) : stats.events.length === 0 ? (
+          <p className="muted">No events recorded yet.</p>
+        ) : (
+          <ol>
+            {stats.events.map((event) => (
+              <li key={event.id}>
+                <span>{Math.floor(event.clockSeconds / 60)}′</span>
+                <span>
+                  {event.kind === "GOAL"
+                    ? "Goal"
+                    : event.kind === "FOUL"
+                      ? "Foul"
+                      : event.kind === "SUB"
+                        ? "Substitution"
+                        : event.cardKind === "YELLOW"
+                          ? "Yellow card"
+                          : event.cardKind === "RED"
+                            ? "Red card"
+                            : "Warning"}
+                </span>
+                <bdi>{event.side === "HOME" ? homeName : event.side === "AWAY" ? awayName : "Side not recorded"}</bdi>
+              </li>
+            ))}
+          </ol>
+        )}
+        </section>
+      ) : null}
     </section>
   );
 }

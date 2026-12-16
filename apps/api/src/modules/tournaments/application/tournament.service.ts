@@ -84,7 +84,7 @@ export class TournamentService {
     private readonly viewerMatchStats?: (
       matchId: string,
       entries: { home: string | null; away: string | null },
-    ) => Promise<Pick<TournamentViewerTeamStats, "home" | "away" | "tracked" | "live"> | null>,
+    ) => Promise<Pick<TournamentViewerTeamStats, "home" | "away" | "tracked" | "live" | "events"> | null>,
   ) {}
 
   async create(userId: string, input: TournamentCreate) {
@@ -621,6 +621,7 @@ export class TournamentService {
       tournamentMatchId: matchId,
       tracked: facts.some((fact) => fact.role === "REFEREE"),
       live: live.length > 0,
+      events: null,
       home: aggregate(match.homeEntryId),
       away: aggregate(match.awayEntryId),
     };

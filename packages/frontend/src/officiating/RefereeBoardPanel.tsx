@@ -24,6 +24,7 @@ export interface FixturePresentation {
   readonly clockLabel: string;
   readonly live: boolean;
   readonly paused: boolean;
+  readonly viewerRole?: OfficiatingState["viewer"]["role"];
 }
 
 export interface RefereeBoardPanelProps {
@@ -34,6 +35,7 @@ export interface RefereeBoardPanelProps {
   readonly teamGameKickoffReady?: boolean | undefined;
   /** Inline Tournament fixture uses the same server read and clock as this Board. */
   readonly renderFixture?: (board: ReactNode, presentation?: FixturePresentation) => ReactNode;
+  readonly viewerEventsInFixture?: boolean;
 }
 
 const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
@@ -72,6 +74,7 @@ export function RefereeBoardPanel({
   onSetupChanged,
   teamGameKickoffReady,
   renderFixture,
+  viewerEventsInFixture,
 }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
@@ -200,7 +203,11 @@ export function RefereeBoardPanel({
     Number(homePenalties) !== Number(awayPenalties);
   const canRecord = canControl && live;
   const canCorrectReview = Boolean(state.viewer.canCorrectReview);
-  const canSeal = Boolean(state.viewer.canSealReport);
+  const canSeal =
+    Boolean(state.viewer.canSealReport) &&
+    !state.deviceEvidencePending &&
+    !syncBlocked &&
+    queuedCount === 0;
   const canRecordShootout = Boolean(state.viewer.canRecordExtraTimeShootout);
   const awaitingKnockoutDecision = Boolean(
     state.knockoutDecisionDeadlineAt && (!state.report || state.report.status === "RETURNED"),
@@ -303,6 +310,7 @@ export function RefereeBoardPanel({
         clockLabel: model.clockLabel,
         live,
         paused,
+        viewerRole: state.viewer.role,
       }
     : undefined;
 
@@ -330,7 +338,7 @@ export function RefereeBoardPanel({
     return renderFixture(
       <>
         {blockedNotice}
-        {presentation ? (
+        {presentation && !viewerEventsInFixture ? (
           <section className="referee-board-card__timeline tournament-match-events" aria-label="Match events">
             <h3>Match events</h3>
             {model.timeline.length ? (

@@ -2492,16 +2492,16 @@ export class RefereeBoardService {
           : "VIEWER";
     // Assignment identities and disciplinary facts are for the people running the board, not every viewer.
     const privileged = role !== "VIEWER";
+    // Tournament spectators use the authorized team-level projection, not individual roster/attribution data.
+    const teamOnly = !privileged && !fixture.teamGameId;
 
     const names = await this.store.displayNames(
       [
         ...(privileged && open ? [open.officialUserId] : []),
-        ...events.flatMap((event) => [
-          event.playerUserId,
-          event.incomingUserId,
-          event.assistUserId,
-        ]),
-        ...lineup.map((row) => row.userId),
+        ...(!teamOnly
+          ? events.flatMap((event) => [event.playerUserId, event.incomingUserId, event.assistUserId])
+          : []),
+        ...(!teamOnly ? lineup.map((row) => row.userId) : []),
         ...(privileged && report
           ? [
               report.submittedByUserId,
@@ -2654,8 +2654,18 @@ export class RefereeBoardService {
       },
       score,
       lineup: {
-        home: sideLineup("HOME", fixture.homeEntryId, lineup, field, names),
-        away: sideLineup("AWAY", fixture.awayEntryId, lineup, field, names),
+        home: teamOnly
+          ? {
+              frozen: fixture.homeEntryId !== null && lineup.some((row) => row.entryId === fixture.homeEntryId),
+              players: [],
+            }
+          : sideLineup("HOME", fixture.homeEntryId, lineup, field, names),
+        away: teamOnly
+          ? {
+              frozen: fixture.awayEntryId !== null && lineup.some((row) => row.entryId === fixture.awayEntryId),
+              players: [],
+            }
+          : sideLineup("AWAY", fixture.awayEntryId, lineup, field, names),
       },
       revision: board?.revision ?? 0,
       assignment:

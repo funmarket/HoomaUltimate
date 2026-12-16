@@ -11,6 +11,7 @@ import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
+import { payloadDigest as clientPayloadDigest } from "../packages/frontend/src/officiating/recording-outbox.js";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { createTournamentsApi } from "../packages/frontend/src/tournaments/api.js";
@@ -355,7 +356,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     const deviceSession = { ...prepared.json, token: deviceToken };
     let deviceSequence = 0;
     const replay = async (command: {
-      kind: "PERIOD" | "EVENT";
+      kind: "PERIOD" | "EVENT" | "ADDED_TIME";
       payload: Record<string, unknown>;
     }) => {
       deviceSequence++;
@@ -364,7 +365,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
         token: deviceSession.token,
         sequence: deviceSequence,
         idempotencyKey: `device-command-${suffix}-${deviceSequence}`,
-        payloadDigest: devicePayloadDigest(command),
+        payloadDigest: await clientPayloadDigest(command),
         recordedAt: clientClockAnchor,
         command,
       });
@@ -456,6 +457,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
         commandKey: `http-goal-${suffix}`,
         side: "HOME",
         playerUserId: home1.userId,
+        voidGoal: undefined,
         expectedRevision: state.revision,
       },
     };
@@ -567,6 +569,11 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(viewerTotals.json.away.goals, 0);
     assert.equal(typeof viewerTotals.json.home.substitutions, "number");
     assert.equal("players" in viewerTotals.json, false);
+    assert.equal(viewerTotals.json.live, true);
+    assert.equal(viewerTotals.json.events.filter((event: { kind: string }) => event.kind === "GOAL").length, 1);
+    for (const event of viewerTotals.json.events) {
+      assert.deepEqual(Object.keys(event).sort(), ["cardKind", "clockSeconds", "id", "kind", "periodNumber", "side"]);
+    }
     const reviewRevision = ended.json.revision;
     const blockedSeal = await period("SEAL_REPORT")(reviewRevision);
     assert.equal(blockedSeal.status, 409);
@@ -670,6 +677,10 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(played.homeScore, 1);
     assert.equal(played.awayScore, 0);
     assert.equal(played.winnerEntryId, match.homeEntryId);
+    const finalViewerTotals = await call("GET", `/api/v1/tournaments/${tournamentId}/matches/${m}/viewer-stats`, outsider.cookie);
+    assert.equal(finalViewerTotals.status, 200, finalViewerTotals.text);
+    assert.equal(finalViewerTotals.json.live, false);
+    assert.deepEqual(finalViewerTotals.json.events, viewerTotals.json.events);
 
     // Projection: each person reads only their own facts. The scorer sees one goal.
     const mine = await call("GET", "/api/v1/tournaments/confirmed-facts/me", home1.cookie);

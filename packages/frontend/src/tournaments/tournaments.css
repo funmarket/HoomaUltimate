@@ -1086,3 +1086,23 @@
 .tournaments-page .team-match-card__clock[data-paused] {
   color: var(--teams-gold);
 }
+
+.tournaments-team-events {
+  margin-top: 16px;
+}
+.tournaments-team-events ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tournaments-team-events li {
+  display: grid;
+  grid-template-columns: minmax(36px, auto) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 4px;
+  border-top: 1px solid var(--teams-outline, currentColor);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}

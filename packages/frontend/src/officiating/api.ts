@@ -265,12 +265,18 @@ export function createRefereeBoardApi(
     }
     if (
       receipt.syncState !== "CLOSED" ||
+      receipt.epoch !== stored.session.epoch ||
+      receipt.acceptedSequence !== stored.lastSequence ||
+      receipt.acknowledgedSequence !== stored.lastSequence ||
       receipt.closureReceipt?.epoch !== stored.session.epoch ||
-      receipt.closureReceipt.lastSequence !== stored.lastSequence
+      receipt.closureReceipt.lastSequence !== stored.lastSequence ||
+      !Number.isSafeInteger(receipt.boardRevision) ||
+      !Number.isSafeInteger(receipt.closureReceipt.boardRevision) ||
+      receipt.closureReceipt.boardRevision < receipt.boardRevision
     ) {
       throw new Error("The server did not confirm closure of this recording epoch");
     }
-    const frozen = await freezeRecordingSession(owner, matchId, stored.session.epoch);
+    const frozen = await freezeRecordingSession(owner, matchId, receipt.closureReceipt);
     if (!frozen) throw new Error("The local recording changed before its closure was saved");
     return receipt;
   };
@@ -380,6 +386,8 @@ export function createRefereeBoardApi(
         if (stored?.blocked) throw new RecordingBlockedError(stored.blocked);
         if (owner && (await pendingRecordedCommands(owner, matchId)).length)
           throw new RecordedOfflineError("Pending recordings must be synchronized before sealing.");
+        if (stored && !stored.frozen)
+          throw new Error("Synchronize and close the original recording before sealing.");
         return send();
       })();
     },

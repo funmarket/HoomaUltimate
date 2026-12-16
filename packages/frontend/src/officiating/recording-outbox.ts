@@ -1,6 +1,7 @@
 import type {
   OfficiatingAddedTime,
   OfficiatingDeviceSession,
+  OfficiatingDeviceReceipt,
   OfficiatingEvent,
   OfficiatingPeriod,
   OfficiatingStoppage,
@@ -40,6 +41,7 @@ export interface StoredRecordingSession {
   readonly frozen: boolean;
   readonly closing: boolean;
   readonly blocked?: RecordingBlock;
+  readonly closureReceipt?: NonNullable<OfficiatingDeviceReceipt["closureReceipt"]>;
 }
 
 export interface ClientRecordingSession {
@@ -145,6 +147,11 @@ export async function saveRecordingSession(
     if (prior?.blocked) {
       await transactionDone(tx);
       throw new RecordingBlockedError(prior.blocked);
+    }
+    // A delayed prepare response for the same epoch cannot reopen a recording that another tab closed.
+    if (prior?.session.epoch === session.epoch && (prior.frozen || prior.closing)) {
+      await transactionDone(tx);
+      return prior;
     }
     if (prior?.session.epoch !== session.epoch) {
       const pending = await requestResult<StoredRecordedCommand[]>(
@@ -400,19 +407,30 @@ export async function removeRecordedCommand(row: StoredRecordedCommand): Promise
 export async function freezeRecordingSession(
   accountId: string,
   matchId: string,
-  expectedEpoch: string,
+  receipt: NonNullable<OfficiatingDeviceReceipt["closureReceipt"]>,
 ): Promise<boolean> {
   const db = await openDb();
   try {
-    const tx = db.transaction("sessions", "readwrite");
+    const tx = db.transaction(["sessions", "commands"], "readwrite");
     const store = tx.objectStore("sessions");
     const key = scopeKey(accountId, matchId);
     const prior = await requestResult<StoredRecordingSession | undefined>(store.get(key));
-    if (prior && prior.session.epoch === expectedEpoch && !prior.blocked) {
+    const pending = await requestResult<StoredRecordedCommand[]>(
+      tx.objectStore("commands").index("sessionKey").getAll(key),
+    );
+    if (
+      prior &&
+      prior.session.epoch === receipt.epoch &&
+      prior.lastSequence === receipt.lastSequence &&
+      !prior.blocked &&
+      pending.length === 0 &&
+      (prior.closing || prior.frozen)
+    ) {
       store.put({
         ...prior,
         frozen: true,
         closing: false,
+        closureReceipt: receipt,
         recoveryPrivateKey: null,
         session: { ...prior.session, credentialCiphertext: "", token: undefined },
       });

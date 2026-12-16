@@ -23,6 +23,7 @@ test("recording preparation and closure recover after committed responses are lo
   const originalFetch = globalThis.fetch;
   let prepResponseDropped = false;
   let closeResponseDropped = false;
+  let invalidClosure = true;
   let prepared: {
     epoch: string;
     credentialCiphertext: string;
@@ -93,6 +94,7 @@ test("recording preparation and closure recover after committed responses are lo
         closeResponseDropped = true;
         throw new TypeError("simulated lost closure response after server commit");
       }
+      if (invalidClosure) return response({ ...savedCloseReceipt, acknowledgedSequence: 1 });
       return response(savedCloseReceipt);
     }
     if (url.endsWith("/period")) {
@@ -132,6 +134,17 @@ test("recording preparation and closure recover after committed responses are lo
     assert.equal(storedBeforeClose?.session.token, undefined);
     assert.equal(storedBeforeClose?.session.credentialCiphertext, prepared?.credentialCiphertext);
 
+    await assert.rejects(reloadedApi.period(tournamentId, matchId, {
+      command: "SEAL_REPORT", expectedRevision: 1,
+    }), /close the original recording/);
+    assert.equal(sealRequests, 0);
+    assert.deepEqual(await readRecordingSession(accountId, matchId), storedBeforeClose);
+    await assert.rejects(reloadedApi.closeRecording(tournamentId, matchId), /did not confirm closure/);
+    const afterInvalidReceipt = await readRecordingSession(accountId, matchId);
+    assert.equal(afterInvalidReceipt?.frozen, false);
+    assert.equal(afterInvalidReceipt?.closing, true);
+    assert.ok(afterInvalidReceipt?.recoveryPrivateKey);
+    invalidClosure = false;
     const receipt = await reloadedApi.closeRecording(tournamentId, matchId);
     assert.deepEqual(receipt, savedCloseReceipt);
     assert.equal(closeCommits, 1);
@@ -139,6 +152,8 @@ test("recording preparation and closure recover after committed responses are lo
     assert.equal(frozen?.frozen, true);
     assert.equal(frozen?.closing, false);
     assert.equal(frozen?.session.epoch, epoch);
+    assert.deepEqual(frozen?.closureReceipt, receipt?.closureReceipt);
+    assert.deepEqual(await saveRecordingSession(accountId, matchId, persistedIdentity.deviceId, recovered!, persistedIdentity.recoveryPrivateKey), frozen);
     assert.equal(frozen?.session.token, undefined);
     assert.equal(frozen?.session.credentialCiphertext, "");
     assert.equal(frozen?.recoveryPrivateKey, null);
