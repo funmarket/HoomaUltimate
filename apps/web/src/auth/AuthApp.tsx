@@ -1,3 +1,4 @@
+import { useProfileText } from "../profile/use-profile-text";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { DeviceLocationPermissionControl } from "@hooma/frontend/maps";
@@ -21,6 +22,7 @@ function initialMode(): "login" | "register" | "recover" {
 }
 
 export function AuthApp() {
+  const { t } = useProfileText();
   const { api } = useHoomaFrontend();
   const { me, loading, error: accountError, refresh, endSession } = useAccount();
   const [error, setError] = useState("");
@@ -52,7 +54,7 @@ export function AuthApp() {
   function completePasswordRecovery() {
     setMode("login");
     setError("");
-    setNotice("Password reset. Sign in with your new password.");
+    setNotice(t("passwordResetSignInWithYourNewPassword"));
   }
 
   async function signOut() {
@@ -62,7 +64,7 @@ export function AuthApp() {
       endSession();
       await refresh();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to sign out");
+      setError(reason instanceof Error ? reason.message : t("unableToSignOut"));
     }
   }
 
@@ -70,7 +72,7 @@ export function AuthApp() {
     return (
       <div className="hooma-lane--content">
         <section className="auth-card" aria-busy="true">
-          <p className="status">Loading account…</p>
+          <p className="status">{t("loadingAccount")}</p>
         </section>
       </div>
     );
@@ -82,7 +84,7 @@ export function AuthApp() {
     return (
       <div className="hooma-lane--content">
         <section className="auth-card">
-          <p className="eyebrow">SIGNED IN</p>
+          <p className="eyebrow">{t("signedIn")}</p>
           <h2>{me.presentation.displayName}</h2>
           <p>@{me.presentation.username}</p>
           <button
@@ -90,7 +92,7 @@ export function AuthApp() {
             type="button"
             onClick={() => void signOut()}
           >
-            Sign out
+            {t("signOut")}
           </button>
           {visibleError ? <p className="error">{visibleError}</p> : null}
         </section>
@@ -108,7 +110,7 @@ export function AuthApp() {
             aria-pressed={mode === "login"}
             onClick={() => selectMode("login")}
           >
-            Sign in
+            {t("signIn")}
           </button>
           <button
             className="hooma-outline-control hooma-action"
@@ -116,7 +118,7 @@ export function AuthApp() {
             aria-pressed={mode === "register"}
             onClick={() => selectMode("register")}
           >
-            Create account
+            {t("createAccount")}
           </button>
         </div>
         {mode === "login" ? (
@@ -146,6 +148,7 @@ export function AuthApp() {
 }
 
 function LoginForm({ onSuccess, onError, onRecover }: LoginFormCallbacks) {
+  const { t } = useProfileText();
   const { api } = useHoomaFrontend();
   return (
     <form
@@ -162,21 +165,21 @@ function LoginForm({ onSuccess, onError, onRecover }: LoginFormCallbacks) {
       }}
     >
       <label>
-        Login username
+        {t("loginUsername")}
         <input name="loginUsername" autoComplete="username" required />
       </label>
       <label>
-        Password
+        {t("password")}
         <input name="password" type="password" autoComplete="current-password" required />
       </label>
       <button
         className="hooma-outline-control hooma-action hooma-outline-control--primary"
         type="submit"
       >
-        Sign in
+        {t("signIn")}
       </button>
       <button className="hooma-outline-control hooma-action" type="button" onClick={onRecover}>
-        Forgot password?
+        {t("forgotPassword")}
       </button>
     </form>
   );
@@ -191,6 +194,7 @@ function PasswordRecoveryForm({
   readonly onCancel: () => void;
   readonly onError: (message: string) => void;
 }) {
+  const { t } = useProfileText();
   const { api } = useHoomaFrontend();
   const [loginUsername, setLoginUsername] = useState("");
   const [requested, setRequested] = useState(false);
@@ -208,11 +212,9 @@ function PasswordRecoveryForm({
       await api.identity.requestPasswordRecovery({ loginUsername: username });
       setLoginUsername(username);
       setRequested(true);
-      setMessage(
-        "If this Web login has a linked Telegram account, HOOMA sent a notification there. Open it in Telegram to view your one-time recovery code.",
-      );
+      setMessage(t("recoveryNotificationSent"));
     } catch (reason) {
-      onError(reason instanceof Error ? reason.message : "Unable to request password recovery");
+      onError(reason instanceof Error ? reason.message : t("unableToRequestPasswordRecovery"));
     } finally {
       setBusy(false);
     }
@@ -225,7 +227,7 @@ function PasswordRecoveryForm({
     const newPassword = String(data.get("newPassword"));
     const confirmPassword = String(data.get("confirmPassword"));
     if (newPassword !== confirmPassword) {
-      onError("The new passwords do not match.");
+      onError(t("theNewPasswordsDoNotMatch"));
       return;
     }
     setBusy(true);
@@ -237,7 +239,7 @@ function PasswordRecoveryForm({
       });
       onRecovered();
     } catch (reason) {
-      onError(reason instanceof Error ? reason.message : "Unable to reset password");
+      onError(reason instanceof Error ? reason.message : t("unableToResetPassword"));
     } finally {
       setBusy(false);
     }
@@ -245,17 +247,13 @@ function PasswordRecoveryForm({
 
   return (
     <>
-      <p className="eyebrow">ACCOUNT RECOVERY</p>
-      <h2>Reset Web password</h2>
+      <p className="eyebrow">{t("accountRecovery")}</p>
+      <h2>{t("resetWebPassword")}</h2>
       {!requested ? (
         <form onSubmit={(event) => void requestCode(event)}>
-          <p>
-            Enter your Web login username. If that account is linked to Telegram, HOOMA will send a
-            notification to the linked Telegram account. Open it there to view your short-lived
-            recovery code.
-          </p>
+          <p>{t("recoveryNotificationHelp")}</p>
           <label>
-            Login username
+            {t("loginUsername")}
             <input name="loginUsername" autoComplete="username" required />
           </label>
           <button
@@ -263,15 +261,17 @@ function PasswordRecoveryForm({
             type="submit"
             disabled={busy}
           >
-            {busy ? "Sending…" : "Send recovery code"}
+            {busy ? t("sending") : t("sendRecoveryCode")}
           </button>
         </form>
       ) : (
         <form onSubmit={(event) => void resetPassword(event)}>
           <p>{message}</p>
-          <p>Web login: {loginUsername}</p>
+          <p>
+            {t("webLogin")} {loginUsername}
+          </p>
           <label>
-            Recovery code
+            {t("recoveryCode")}
             <input
               name="code"
               autoComplete="one-time-code"
@@ -281,7 +281,7 @@ function PasswordRecoveryForm({
             />
           </label>
           <label>
-            New password
+            {t("newPassword")}
             <input
               name="newPassword"
               type="password"
@@ -291,7 +291,7 @@ function PasswordRecoveryForm({
             />
           </label>
           <label>
-            Confirm new password
+            {t("confirmNewPassword")}
             <input
               name="confirmPassword"
               type="password"
@@ -305,7 +305,7 @@ function PasswordRecoveryForm({
             type="submit"
             disabled={busy}
           >
-            {busy ? "Resetting…" : "Reset password"}
+            {busy ? t("resetting") : t("resetPassword")}
           </button>
         </form>
       )}
@@ -315,13 +315,14 @@ function PasswordRecoveryForm({
         onClick={onCancel}
         disabled={busy}
       >
-        Back to sign in
+        {t("backToSignIn")}
       </button>
     </>
   );
 }
 
 function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterFormCallbacks) {
+  const { t } = useProfileText();
   const { api, transport } = useHoomaFrontend();
   const gamerOnboarding = useGamerSignupSelection();
   const [submitting, setSubmitting] = useState(false);
@@ -329,7 +330,7 @@ function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterForm
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onError("");
-    const validationError = validateGamerSignupSelection(gamerOnboarding.selection);
+    const validationError = validateGamerSignupSelection(gamerOnboarding.selection, t);
     if (validationError) {
       onError(validationError);
       return;
@@ -350,11 +351,9 @@ function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterForm
       await completeGamerSignupOnboarding(gamerOnboarding.selection, transport);
       await onSuccess(gamerOnboarding.selection.enabled ? "/gamers" : undefined);
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : "Unable to create account";
+      const message = reason instanceof Error ? reason.message : t("unableToCreateAccount");
       if (accountCreated) {
-        await onCreatedWithWarning(
-          `Your HOOMA account was created, but Gamer setup did not finish: ${message}`,
-        );
+        await onCreatedWithWarning(t("accountReadyGamerSetupIncomplete", { message }));
       } else {
         onError(message);
       }
@@ -366,11 +365,11 @@ function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterForm
   return (
     <form onSubmit={submit}>
       <label>
-        Login username
+        {t("loginUsername")}
         <input name="loginUsername" autoComplete="username" required />
       </label>
       <label>
-        Password
+        {t("password")}
         <input
           name="password"
           type="password"
@@ -380,15 +379,15 @@ function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterForm
         />
       </label>
       <label>
-        Display username
+        {t("displayUsername")}
         <input name="displayUsername" required />
       </label>
       <label>
-        Display name
+        {t("displayName")}
         <input name="displayName" />
       </label>
       <label>
-        Email (optional)
+        {t("emailOptional")}
         <input name="email" type="email" autoComplete="email" />
       </label>
       <GamerSignupFields onboarding={gamerOnboarding} />
@@ -401,7 +400,7 @@ function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterForm
           (gamerOnboarding.selection.enabled && gamerOnboarding.selection.gamesLoading)
         }
       >
-        {submitting ? "Creating account…" : "Create account"}
+        {submitting ? t("creatingAccount") : t("createAccount")}
       </button>
     </form>
   );

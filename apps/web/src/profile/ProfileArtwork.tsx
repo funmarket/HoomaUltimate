@@ -1,3 +1,4 @@
+import { useProfileText } from "./use-profile-text";
 import type { ReactNode } from "react";
 import type { ProfileIdentity } from "@hooma/contracts/profile";
 import { passportIdentityLabel } from "./PassportHeader";
@@ -127,10 +128,11 @@ export function ProfileIdentityLabel({
   identity: ProfileIdentity;
   selected: boolean;
 }) {
+  const { t } = useProfileText();
   return (
     <>
       <ProfileIcon name={identity} />
-      <span>{passportIdentityLabel(identity)}</span>
+      <span>{passportIdentityLabel(identity, t)}</span>
       {selected ? (
         <span aria-hidden="true" className="profile-identity-check">
           ✓
@@ -140,17 +142,18 @@ export function ProfileIdentityLabel({
   );
 }
 
-const profileInterestLabels: Record<ProfileIdentity, string> = {
-  PLAYER: "Football",
-  FAN: "Fan",
-  GAMER: "Gaming",
-  ATHLETE: "Athlete",
-};
+const profileInterestKeys = {
+  PLAYER: "football",
+  FAN: "fan",
+  GAMER: "gaming",
+  ATHLETE: "athlete",
+} as const satisfies Record<ProfileIdentity, string>;
 
 export function ProfileInterests({ identities }: { identities: readonly ProfileIdentity[] }) {
+  const { t } = useProfileText();
   return identities.length ? (
     <p className="profile-portrait__interests">
-      {identities.map((identity) => profileInterestLabels[identity]).join(" • ")}
+      {identities.map((identity) => t(profileInterestKeys[identity])).join(" • ")}
     </p>
   ) : null;
 }

@@ -40,6 +40,12 @@ const ENGLISH_PRODUCT_LOADERS = {
   watch: () => import("./catalogs/en/watch.js"),
   teams: () => import("./catalogs/en/teams.js"),
   pitch: () => import("./catalogs/en/pitch.js"),
+  ride: () => import("./catalogs/en/ride.js"),
+  places: () => import("./catalogs/en/places.js"),
+  community: () => import("./catalogs/en/community.js"),
+  athletes: () => import("./catalogs/en/athletes.js"),
+  profile: () => import("./catalogs/en/profile.js"),
+  inbox: () => import("./catalogs/en/inbox.js"),
 };
 type LazyEnglishProduct = keyof typeof ENGLISH_PRODUCT_LOADERS;
 
@@ -105,6 +111,24 @@ export async function setInterfaceProduct(
       language === current
     )
       notify();
+  }
+}
+
+/** Prepares a visible overlay without changing the active route or language preference. */
+export async function prepareInterfaceOverlay(
+  namespace: InterfaceProductNamespace,
+  requestedLanguage: InterfaceLanguage,
+): Promise<void> {
+  if (requestedLanguage !== language) return;
+  try {
+    await Promise.all([
+      prepareEnglish(namespace),
+      requestedLanguage === INTERFACE_FALLBACK_LANGUAGE
+        ? undefined
+        : engine?.activate(requestedLanguage, [namespace]),
+    ]);
+  } finally {
+    if (requestedLanguage === language) notify();
   }
 }
 

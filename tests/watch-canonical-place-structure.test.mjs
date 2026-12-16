@@ -65,7 +65,7 @@ test("Watch Spots reuse canonical Places and exclude canonical Pitch capabilitie
   assert.match(places, /pitchApi\.list\(\)/);
   assert.match(places, /pitchPlaceIds/);
   assert.match(places, /!pitchPlaceIds\.has\(place\.id\)/);
-  assert.match(places, /<WatchSectionNavigation active="spots" \/>/);
+  assert.match(places, /<WatchSectionNavigation active="spots" translateLabel=\{t\} \/>/);
   assert.match(navigation, /translateLabel\?\.\("events"\) \?\? "Events"/);
   assert.match(navigation, /translateLabel\?\.\("spots"\) \?\? "Spots"/);
   assert.match(navigation, /\/events\/new\?type=WATCH&kind=MATCH/);

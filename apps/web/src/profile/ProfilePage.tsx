@@ -1,3 +1,4 @@
+import { useProfileText } from "./use-profile-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
@@ -31,13 +32,14 @@ import {
 } from "./ProfileArtwork";
 
 export function ProfilePage() {
+  const { t } = useProfileText();
   const { authenticationHref } = useHoomaFrontend();
   const { me, loading, error, refresh } = useAccount();
 
   if (loading && !me) {
     return (
       <div className="hooma-lane--content">
-        <p className="status">Loading profile…</p>
+        <p className="status">{t("loadingProfile")}</p>
       </div>
     );
   }
@@ -48,17 +50,17 @@ export function ProfilePage() {
       <div className="hooma-lane--content">
         <section className="panel">
           <p className="error">
-            {error ? "Unable to load your HOOMA profile." : "Sign in to view your HOOMA Profile."}
+            {error ? t("unableToLoadYourHoomaProfile") : t("signInToViewYourHoomaProfile")}
           </p>
           {error ? (
             <>
               <p className="muted">{error}</p>
               <button type="button" onClick={() => void refresh()}>
-                Try again
+                {t("tryAgain")}
               </button>
             </>
           ) : signInHref ? (
-            <a href={signInHref}>Sign in</a>
+            <a href={signInHref}>{t("signIn")}</a>
           ) : null}
         </section>
       </div>
@@ -69,6 +71,7 @@ export function ProfilePage() {
 }
 
 function ProfileWorkspace({ me }: { me: MeResponse }) {
+  const { t } = useProfileText();
   const { transport } = useHoomaFrontend();
   const { refresh } = useAccount();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
@@ -79,7 +82,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
   const passport = !editing && query.get("view") === "passport";
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState<string | true>("");
   const [revision, setRevision] = useState(0);
   const [avatarSyncNeeded, setAvatarSyncNeeded] = useState(false);
   const editLink = useRef<HTMLAnchorElement>(null);
@@ -97,9 +100,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
       },
       (reason: unknown) => {
         if (!active) return;
-        setLoadError(
-          reason instanceof Error ? reason.message : "Unable to load canonical profile details",
-        );
+        setLoadError(reason instanceof Error ? reason.message : true);
         setLoading(false);
       },
     );
@@ -132,16 +133,18 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
   }
 
   const profileStatus = loading ? (
-    <p className="status">Loading Passport details…</p>
+    <p className="status">{t("loadingPassportDetails")}</p>
   ) : loadError ? (
     <div className="panel profile-inline-state">
-      <p className="error">{loadError}</p>
+      <p className="error">
+        {loadError === true ? t("unableToLoadCanonicalProfileDetails") : loadError}
+      </p>
       <button
         className="hooma-outline-control"
         type="button"
         onClick={() => setRevision((value) => value + 1)}
       >
-        Try again
+        {t("tryAgain")}
       </button>
     </div>
   ) : null;
@@ -151,7 +154,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
     <div className="hooma-lane--content">
       <section
         className={`profile-page${!editing && !passport ? " profile-page--home" : ""}`}
-        aria-label={editing ? "Edit Profile" : passport ? "My Passport" : "My Profile"}
+        aria-label={editing ? t("editProfile") : passport ? t("myPassport") : t("myProfile")}
       >
         {editing ? (
           profile ? (
@@ -168,10 +171,10 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             />
           ) : (
             <>
-              <h1>Edit Profile</h1>
+              <h1>{t("editProfile")}</h1>
               {profileStatus}
               <button className="hooma-outline-control" type="button" onClick={closeEditor}>
-                Cancel
+                {t("cancel")}
               </button>
             </>
           )
@@ -180,12 +183,12 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             {passport ? (
               <>
                 <header className="profile-passport-intro profile-field-stage">
-                  <Link to="/profile" aria-label="Back to My Profile">
+                  <Link to="/profile" aria-label={t("backToMyProfile")}>
                     ‹
                   </Link>
                   <div>
-                    <h2>My Passport</h2>
-                    <p>Your identities, football and affiliations.</p>
+                    <h2>{t("myPassport")}</h2>
+                    <p>{t("yourIdentitiesFootballAndAffiliations")}</p>
                   </div>
                 </header>
                 <PassportHeader
@@ -197,8 +200,8 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             ) : (
               <>
                 <div className="profile-home-identity">
-                  <ProfileStadiumHeading title={<h1>My Profile</h1>}>
-                    Your game, your ride, your community.
+                  <ProfileStadiumHeading title={<h1>{t("myProfile")}</h1>}>
+                    {t("yourGameYourRideYourCommunity")}
                   </ProfileStadiumHeading>
                   <ProfilePortrait
                     avatar={
@@ -216,7 +219,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                           className="profile-portrait-camera"
                           to="?edit=1#profile-photo"
                           state={{ fromProfile: true }}
-                          aria-label="Change profile photo"
+                          aria-label={t("changeProfilePhoto")}
                         >
                           <ProfileIcon name="camera" />
                         </Link>
@@ -228,7 +231,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                       <Link
                         to="?edit=1#profile-name"
                         state={{ fromProfile: true }}
-                        aria-label="Edit display name"
+                        aria-label={t("editDisplayName")}
                       >
                         <EditIcon aria-hidden="true" />
                       </Link>
@@ -238,12 +241,12 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                   </ProfilePortrait>
                 </div>
                 {profile ? (
-                  <section className="profile-identities-panel" aria-label="HOOMA Identities">
+                  <section className="profile-identities-panel" aria-label={t("hoomaIdentities")}>
                     <header className="profile-panel-heading">
                       <ProfileIcon name="identity" />
                       <div>
-                        <h2>HOOMA Identities</h2>
-                        <p>Your roles and passions on HOOMA.</p>
+                        <h2>{t("hoomaIdentities")}</h2>
+                        <p>{t("yourRolesAndPassionsOnHooma")}</p>
                       </div>
                     </header>
                     <ul className="profile-identity-chips">
@@ -258,11 +261,11 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                     </ul>
                   </section>
                 ) : null}
-                <dl className="profile-home-stats" aria-label="Profile statistics">
+                <dl className="profile-home-stats" aria-label={t("profileStatistics")}>
                   <div>
                     <ProfileIcon name="PLAYER" />
-                    <dt>Matches</dt>
-                    <dd aria-label="Unavailable">—</dd>
+                    <dt>{t("matches")}</dt>
+                    <dd aria-label={t("unavailable")}>—</dd>
                   </div>
                   <div>
                     <UsersIcon aria-hidden="true" />
@@ -271,24 +274,24 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                   </div>
                   <div>
                     <ProfileIcon name="rating" />
-                    <dt>Ride Rating</dt>
-                    <dd aria-label="Unavailable">—</dd>
+                    <dt>{t("rideRating")}</dt>
+                    <dd aria-label={t("unavailable")}>—</dd>
                   </div>
                   <div>
                     <UsersIcon aria-hidden="true" />
-                    <dt>Community Score</dt>
-                    <dd aria-label="Unavailable">—</dd>
+                    <dt>{t("communityScore")}</dt>
+                    <dd aria-label={t("unavailable")}>—</dd>
                   </div>
                 </dl>
               </>
             )}
             <nav
               className={`profile-command-rail${passport ? " profile-command-rail--passport" : ""}`}
-              aria-label="Profile shortcuts"
+              aria-label={t("profileShortcuts")}
             >
               <Link ref={editLink} to="?edit=1" state={{ fromProfile: true }}>
                 <EditIcon aria-hidden="true" />
-                <span>Edit Profile</span>
+                <span>{t("editProfile")}</span>
                 <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
               </Link>
               <Link to={passport ? "/profile" : "?view=passport"}>
@@ -297,29 +300,29 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                 ) : (
                   <ProfileIcon name="passport" />
                 )}
-                <span>{passport ? "My Profile" : "Passport"}</span>
+                <span>{passport ? t("myProfile") : t("passport")}</span>
                 <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
               </Link>
               <Link to={DRIVER_REGISTRATION_PATH}>
                 <ProfileIcon name="card" />
-                <span>Driver Card</span>
+                <span>{t("driverCard")}</span>
                 <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
               </Link>
               {passport ? (
                 <Link to={`/profile/${encodeURIComponent(savedPresentation.username)}`}>
                   <UsersIcon aria-hidden="true" />
-                  <span>Public Preview</span>
+                  <span>{t("publicPreview")}</span>
                 </Link>
               ) : (
                 <>
                   <Link to={`${DRIVER_REGISTRATION_PATH}#vehicle-details`}>
                     <CarIcon aria-hidden="true" />
-                    <span>My Vehicle</span>
+                    <span>{t("myVehicle")}</span>
                     <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
                   </Link>
                   <Link to="?edit=1#profile-privacy" state={{ fromProfile: true }}>
                     <ProfileIcon name="shield" />
-                    <span>Privacy</span>
+                    <span>{t("privacy")}</span>
                     <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
                   </Link>
                 </>
@@ -335,7 +338,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                 className="profile-text-link"
                 to={`/profile/${encodeURIComponent(savedPresentation.username)}`}
               >
-                Public Preview
+                {t("publicPreview")}
               </Link>
             ) : null}
             <ProfileContent me={me} profile={profile} featured={!passport} />
@@ -367,6 +370,7 @@ export function ProfileContent({
   profile?: ProfileResponse | null;
   featured: boolean;
 }) {
+  const { t } = useProfileText();
   const presentation = profile?.presentation ?? me.presentation;
   const canEnterPlatformControlRoom =
     me.platformRoles.includes("PLATFORM_ADMIN") || me.managerCapabilities.length > 0;
@@ -383,7 +387,10 @@ export function ProfileContent({
       ) : null}
 
       <section className={affiliationClass}>
-        <h3>{featured ? <UsersIcon aria-hidden="true" /> : null}My Teams</h3>
+        <h3>
+          {featured ? <UsersIcon aria-hidden="true" /> : null}
+          {t("myTeams")}
+        </h3>
         {me.teams.length ? (
           <div className={memberClass}>
             {me.teams.map((team) => (
@@ -391,9 +398,9 @@ export function ProfileContent({
                 <strong>{team.name}</strong>
                 <span>
                   {[
-                    team.isPlayer ? "Player" : null,
+                    team.isPlayer ? t("player") : null,
                     ...team.responsibilities.map((role) =>
-                      role === "COACH" ? "Coach" : "Assistant",
+                      role === "COACH" ? t("coach") : t("assistant"),
                     ),
                   ]
                     .filter(Boolean)
@@ -403,11 +410,14 @@ export function ProfileContent({
             ))}
           </div>
         ) : (
-          <p>No Team memberships yet.</p>
+          <p>{t("noTeamMembershipsYet")}</p>
         )}
       </section>
       <section className={affiliationClass}>
-        <h3>{featured ? <UsersIcon aria-hidden="true" /> : null}My HOOMA</h3>
+        <h3>
+          {featured ? <UsersIcon aria-hidden="true" /> : null}
+          {t("myHooma")}
+        </h3>
         {me.communities.length ? (
           <div className={memberClass}>
             {me.communities.map((community) => (
@@ -416,31 +426,34 @@ export function ProfileContent({
                   <strong>{community.name}</strong>
                   <span>
                     {community.role === "FOUNDER"
-                      ? "Founder"
+                      ? t("founder")
                       : community.role === "COACH"
-                        ? "Coach"
-                        : "Member"}
+                        ? t("coach")
+                        : t("member")}
                   </span>
                 </a>
                 {community.role === "FOUNDER" ? (
                   <a
                     className={featured ? "profile-text-link" : "hooma-outline-control"}
                     href={`/hooma/${community.id}/edit`}
-                    aria-label={`Manage ${community.name}`}
+                    aria-label={t("manageName", { name: community.name })}
                   >
-                    Manage
+                    {t("manage")}
                   </a>
                 ) : null}
               </div>
             ))}
           </div>
         ) : (
-          <p>No community memberships yet.</p>
+          <p>{t("noCommunityMembershipsYet")}</p>
         )}
       </section>
       {me.athletesCommunities?.length ? (
         <section className={affiliationClass}>
-          <h3>{featured ? <UsersIcon aria-hidden="true" /> : null}Athletes Communities</h3>
+          <h3>
+            {featured ? <UsersIcon aria-hidden="true" /> : null}
+            {t("athletesCommunities")}
+          </h3>
           <div className={memberClass}>
             {me.athletesCommunities.map((community) => (
               <div key={community.id} className="profile-responsibility-row">
@@ -459,12 +472,12 @@ export function ProfileContent({
             }
             to="/gamers?view=gaming"
           >
-            Manage game profiles
+            {t("manageGameProfiles")}
           </Link>
         ) : null}
         {canEnterPlatformControlRoom ? (
           <a className={featured ? "profile-text-link" : "admin-link"} href="/admin">
-            Open Platform Control Room
+            {t("openPlatformControlRoom")}
           </a>
         ) : null}
       </div>

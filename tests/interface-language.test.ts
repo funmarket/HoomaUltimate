@@ -217,3 +217,123 @@ test("Public Pitch catalogs preserve quote values and lazy product isolation", a
   assert.equal(engine.translate("play", "createMatch", fallback, "de"), "fallback");
   assert.equal(engine.translate("home", "hero.title", fallback, "de"), "fallback");
 });
+
+test("Ride discovery catalogs preserve payment variables and product isolation", async () => {
+  const base = await catalog("en", "ride");
+  const variables = (line: string) => (line.match(/\{\{\w+\}\}/g) ?? []).sort();
+  for (const language of INTERFACE_LANGUAGES) {
+    const localized = await catalog(language, "ride");
+    assert.deepEqual([...localized.keys()].sort(), [...base.keys()].sort(), language);
+    for (const [key, english] of base) {
+      const text = localized.get(key)!;
+      assert.ok(text.trim(), `${language}:${key}`);
+      assert.deepEqual(variables(text), variables(english), `${language}:${key}`);
+    }
+    assert.notEqual(localized.get("perSeat"), localized.get("total"), language);
+  }
+  const engine = await import("../packages/ui/src/i18n/engine.ts");
+  const { requiredInterfaceNamespaces } = await import("../packages/ui/src/i18n/namespaces.ts");
+  await engine.activate("fr", requiredInterfaceNamespaces("ride"));
+  const fallback = { defaultValue: "fallback" };
+  assert.equal(engine.translate("ride", "perSeat", { amount: "5 TND" }, "fr"), "5 TND / PLACE");
+  assert.equal(engine.translate("ride", "pickup", { area: "La Marsa" }, "fr"), "Départ : La Marsa");
+  assert.equal(engine.translate("watch", "match", fallback, "fr"), "fallback");
+  assert.equal(engine.translate("play", "createMatch", fallback, "fr"), "fallback");
+  assert.equal(engine.translate("home", "hero.title", fallback, "fr"), "fallback");
+});
+
+test("route activation respects the translated reader surfaces and excludes untouched editors", async () => {
+  const { interfaceProductForRoute } =
+    await import("../apps/web/src/app/shell/interface-product-for-route.ts");
+  const routes = {
+    "/": "home",
+    "/telegram": "home",
+    "/play": "play",
+    "/watch": "watch",
+    "/teams/club-id": "teams",
+    "/pitch/venue-id": "pitch",
+    "/rides/offers": "ride",
+    "/places": "places",
+    "/places/venue-id": "places",
+    "/hooma": "community",
+    "/hooma/community-id": "community",
+    "/requests": "community",
+    "/requests/request-id": "community",
+    "/athletes": "athletes",
+    "/athletes/community-id": "athletes",
+    "/athletes/gear-up": "athletes",
+    "/athletes/gear-up/shops/place-id": "athletes",
+    "/athletes/gear-up/products/product-id": "athletes",
+    "/login": "profile",
+    "/register": "profile",
+    "/account/create": "profile",
+    "/profile": "profile",
+    "/profile/athlete": "profile",
+    "/whistle": "inbox",
+  } as const;
+  for (const [path, product] of Object.entries(routes)) {
+    assert.equal(interfaceProductForRoute(path, ""), product, path);
+  }
+  for (const path of [
+    "/places/new",
+    "/places/venue-id/edit",
+    "/hooma/new",
+    "/hooma/community-id/edit",
+    "/requests/new",
+    "/requests/donations",
+    "/requests/fundme",
+    "/athletes/new",
+    "/athletes/gear-up/add-store",
+    "/athletes/gear-up/shops/shop-id/manage",
+    "/rides/mine",
+    "/rides/offers/new",
+    "/profile/driver-card/register",
+    "/admin",
+  ]) {
+    assert.equal(interfaceProductForRoute(path, ""), null, path);
+  }
+});
+
+for (const namespace of ["places", "community", "athletes", "profile", "inbox"] as const) {
+  test(`${namespace} has seven catalogs and preserves typed interpolation without loading Home`, async () => {
+    const base = await catalog("en", namespace);
+    assert.ok(base.size > 0);
+    const variables = (line: string) => (line.match(/\{\{\s*[\w.]+\s*\}\}/g) ?? []).sort();
+    for (const language of INTERFACE_LANGUAGES) {
+      const localized = await catalog(language, namespace);
+      assert.deepEqual([...localized.keys()].sort(), [...base.keys()].sort(), language);
+      for (const [key, english] of base) {
+        const text = localized.get(key)!;
+        assert.ok(text.trim(), `${language}:${key}`);
+        assert.deepEqual(variables(text), variables(english), `${language}:${key}`);
+      }
+    }
+    const engine = await import("../packages/ui/src/i18n/engine.ts");
+    const fallback = { defaultValue: "not loaded" };
+    const lang = "es";
+    await engine.activate(lang, [namespace]);
+    const localized = await catalog(lang, namespace);
+    const key = [...base.keys()].find((name) => base.get(name) !== localized.get(name));
+    assert.ok(key, `${namespace} must carry localized copy`);
+    assert.equal(engine.translate(namespace, key, fallback, lang), localized.get(key));
+    assert.equal(engine.translate("home", "hero.title", fallback, lang), "not loaded");
+  });
+}
+
+test("preparing the notification overlay keeps the route active across a language pick", async () => {
+  const runtime = await import("../packages/ui/src/i18n/instance.ts");
+  const english = await catalog("en", "places");
+  const localized = await catalog("it", "places");
+  const key = [...english.keys()].find((name) => english.get(name) !== localized.get(name));
+  assert.ok(key);
+  try {
+    await runtime.setInterfaceProduct("places");
+    await runtime.prepareInterfaceOverlay("inbox", runtime.currentInterfaceLanguage());
+    await runtime.changeInterfaceLanguage("it", { explicit: false });
+    assert.equal(runtime.currentInterfaceLanguage(), "it");
+    assert.equal(runtime.translate("places", key), localized.get(key));
+  } finally {
+    await runtime.changeInterfaceLanguage("en", { explicit: false });
+    await runtime.setInterfaceProduct("home");
+  }
+});

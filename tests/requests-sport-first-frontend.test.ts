@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import communityEnglish from "../packages/ui/src/i18n/catalogs/en/community.ts";
 
 test("standalone Requests truthfully defaults to all canonical Request roots", async () => {
   const page = await readFile("packages/frontend/src/requests/RequestsPage.tsx", "utf8");
@@ -35,7 +36,8 @@ test("standalone Requests truthfully defaults to all canonical Request roots", a
   assert.doesNotMatch(create, />Item kind</);
 
   assert.match(filters, /request-root-switch/);
-  assert.match(filters, />\s*All Requests\s*</);
+  assert.match(filters, /\{translate\?\.\("allRequests"\) \?\? "All Requests"\}/);
+  assert.equal(communityEnglish.allRequests, "All Requests");
   assert.match(
     styles,
     /\.request-root-switch\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/,

@@ -1,3 +1,5 @@
+import type { RideTextKey } from "./use-ride-text";
+import { useRideText } from "./use-ride-text";
 import * as React from "react";
 import type { ReactNode } from "react";
 import type { RideContext } from "@hooma/contracts/rides";
@@ -14,7 +16,7 @@ import { contextQuery } from "./RideContextSelector";
 type Feature = {
   readonly id: string;
   readonly title: string;
-  readonly copy: string;
+  readonly copy: RideTextKey;
   readonly icon: ReactNode;
   /** Absent while the shortcut's distinctive rule has no supported implementation yet. */
   readonly href?: string;
@@ -34,43 +36,36 @@ const FEATURES: readonly Feature[] = (() => {
     {
       id: "matchday",
       title: "Match Day Ride",
-      copy: "To the Game",
+      copy: "toGame",
       href: "/rides/request?context=MATCHDAY&shortcut=match-day",
       icon: <FootballIcon />,
     },
     {
       id: "places",
       title: "HOOMA Places",
-      copy: "Your local spots",
+      copy: "localSpots",
       href: "/rides/request?context=GENERAL&shortcut=hooma-places",
       icon: <PinIcon />,
     },
     {
       id: "pickmeup",
       title: "Pick Me Up",
-      copy: "I need a lift",
+      copy: "needLift",
       href: "/rides/request?context=GENERAL&shortcut=pick-me-up",
       icon: <CrosshairIcon />,
     },
     {
       id: "onmyway",
       title: "On My Way",
-      copy: "Going that way?",
+      copy: "goingThatWay",
       href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way",
       icon: <NavigationIcon />,
     },
   ];
 })();
 
-/** Terms for the Share a Ride panel, kept together for the pending Ride localization namespace. */
-const SHARE_A_RIDE = {
-  title: "Share a Ride",
-  tagline: "Travel together. Share the journey.",
-  seat: { title: "Share a Seat", copy: "I'm driving and have space for others." },
-  request: { title: "Request a Ride", copy: "I'm looking for someone to travel with." },
-} as const;
-
 function FeatureCard({ feature }: { readonly feature: Feature }) {
+  const { t } = useRideText();
   const className = `ride-feature-card ride-feature-card--${feature.id}`;
   const body = (
     <>
@@ -79,7 +74,7 @@ function FeatureCard({ feature }: { readonly feature: Feature }) {
       </span>
       <span className="ride-feature-card__text">
         <span className="ride-feature-card__title">{feature.title}</span>
-        <span className="ride-feature-card__copy">{feature.copy}</span>
+        <span className="ride-feature-card__copy">{t(feature.copy)}</span>
       </span>
     </>
   );
@@ -90,21 +85,22 @@ function FeatureCard({ feature }: { readonly feature: Feature }) {
   ) : (
     <div className={`${className} ride-feature-card--unavailable`} aria-disabled="true">
       {body}
-      <span className="ride-feature-card__status">Coming soon</span>
+      <span className="ride-feature-card__status">{t("comingSoon")}</span>
     </div>
   );
 }
 
 /** Share a Seat and Request a Ride enter the ordinary Offer and Request forms in the scoped context. */
 function ShareARidePanel({ context }: { readonly context?: RideContext }) {
+  const { t } = useRideText();
   const scopedQuery = contextQuery(context);
   return (
     <section className="ride-share-panel" aria-labelledby="ride-share-title">
       <header className="ride-share-panel__header">
         <h2 className="ride-share-panel__title" id="ride-share-title">
-          {SHARE_A_RIDE.title}
+          {t("shareRide")}
         </h2>
-        <p className="ride-share-panel__tagline">{SHARE_A_RIDE.tagline}</p>
+        <p className="ride-share-panel__tagline">{t("shareTagline")}</p>
       </header>
       <div className="ride-share-panel__options">
         <a
@@ -115,8 +111,8 @@ function ShareARidePanel({ context }: { readonly context?: RideContext }) {
             <CarIcon />
           </span>
           <span className="ride-share-option__text">
-            <span className="ride-share-option__title">{SHARE_A_RIDE.seat.title}</span>
-            <span className="ride-share-option__copy">{SHARE_A_RIDE.seat.copy}</span>
+            <span className="ride-share-option__title">{t("shareSeat")}</span>
+            <span className="ride-share-option__copy">{t("shareSeatCopy")}</span>
           </span>
         </a>
         <a
@@ -127,8 +123,8 @@ function ShareARidePanel({ context }: { readonly context?: RideContext }) {
             <HandRaiseIcon />
           </span>
           <span className="ride-share-option__text">
-            <span className="ride-share-option__title">{SHARE_A_RIDE.request.title}</span>
-            <span className="ride-share-option__copy">{SHARE_A_RIDE.request.copy}</span>
+            <span className="ride-share-option__title">{t("requestRide")}</span>
+            <span className="ride-share-option__copy">{t("requestRideCopy")}</span>
           </span>
         </a>
       </div>
@@ -137,9 +133,10 @@ function ShareARidePanel({ context }: { readonly context?: RideContext }) {
 }
 
 export function RideFeatureGrid({ context }: { readonly context?: RideContext }) {
+  const { t } = useRideText();
   const [matchday, places, pickmeup, onmyway] = FEATURES;
   return (
-    <section className="ride-feature-grid" aria-label="Ride shortcuts">
+    <section className="ride-feature-grid" aria-label={t("shortcuts")}>
       {[matchday, places, pickmeup].map((feature) => (
         <FeatureCard feature={feature!} key={feature!.id} />
       ))}
