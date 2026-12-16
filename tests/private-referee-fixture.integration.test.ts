@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { constants, generateKeyPairSync, privateDecrypt, randomUUID } from "node:crypto";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
+import { loadApiConfig } from "@hooma/config";
+import { createApp } from "../apps/api/src/bootstrap/app.js";
+import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import type { OfficiatingDeviceReplay } from "@hooma/contracts/officiating";
 import { privateRefereeBoard } from "../apps/api/src/bootstrap/private-referee-board.js";
 import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
@@ -265,5 +268,110 @@ test("private fixture: consent, external attribution, durable replay, sealed rep
     await db.user.deleteMany({
       where: { id: { in: [owner.id, outsider.id] } },
     });
+  }
+});
+
+test("private fixture HTTP endpoints enforce authenticated owner and consent", async () => {
+  const config = loadApiConfig({
+    ...process.env,
+    NODE_ENV: "test",
+    DATABASE_URL: process.env.DATABASE_URL!,
+    WEB_ORIGIN: "http://localhost:5173",
+    TELEGRAM_ORIGIN: "http://localhost:5174",
+    TELEGRAM_BOT_TOKEN: randomUUID(),
+  });
+  const container = createContainer(config);
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("HTTP test server did not bind");
+  const origin = `http://127.0.0.1:${address.port}`;
+  const registered: string[] = [];
+  let fixtureId: string | undefined;
+  const call = (method: string, path: string, cookie?: string, body?: unknown) =>
+    fetch(`${origin}${path}`, {
+      method,
+      headers: {
+        origin: config.WEB_ORIGIN,
+        ...(cookie && { cookie }),
+        ...(body !== undefined && { "content-type": "application/json" }),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  async function register() {
+    const username = `prv_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+    const result = await call("POST", "/api/public/v1/auth/register", undefined, {
+      loginUsername: username,
+      displayUsername: username,
+      displayName: "Private match test",
+      password: randomUUID(),
+    });
+    assert.equal(result.status, 201);
+    const cookie = result.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(cookie);
+    const credential = await db.webCredential.findFirstOrThrow({
+      where: { loginUsername: username },
+      select: { userId: true },
+    });
+    registered.push(credential.userId);
+    return { id: credential.userId, cookie };
+  }
+  try {
+    const owner = await register();
+    const outsider = await register();
+    await db.user.update({ where: { id: owner.id }, data: { identities: ["REFEREE"] } });
+    const input = {
+      homeName: "External home",
+      awayName: "External away",
+      home: [{ role: "STARTER" }],
+      away: [{ role: "STARTER" }],
+      consentAttested: true,
+    };
+    const endpoint = "/api/v1/officiating/private";
+    const withoutConsent = await call("POST", endpoint, owner.cookie, {
+      ...input,
+      consentAttested: false,
+    });
+    assert.equal(withoutConsent.status, 400);
+    const notReferee = await call("POST", endpoint, outsider.cookie, input);
+    assert.equal(notReferee.status, 403);
+    const created = await call("POST", endpoint, owner.cookie, input);
+    assert.equal(created.status, 201);
+    const createdBody = (await created.json()) as { id: string };
+    fixtureId = createdBody.id;
+    assert.ok(fixtureId);
+    const base = `${endpoint}/${fixtureId}/referee`;
+    const visible = await call("GET", base, owner.cookie);
+    assert.equal(visible.status, 200);
+    assert.equal(visible.headers.get("cache-control"), "private, no-store");
+    const state = (await visible.json()) as {
+      revision: number;
+      lineup: { home: { players: { externalPlayerId: string }[] } };
+    };
+    assert.ok(state.lineup.home.players[0]?.externalPlayerId);
+    const refused = await call("GET", base, outsider.cookie);
+    assert.equal(refused.status, 404);
+    const refusedKickoff = await call("POST", `${base}/period`, outsider.cookie, {
+      command: "KICKOFF",
+      expectedRevision: state.revision,
+    });
+    assert.equal(refusedKickoff.status, 404);
+    const redact = await call(
+      "PATCH",
+      `${endpoint}/${fixtureId}/participants/${state.lineup.home.players[0]!.externalPlayerId}/anonymize`,
+      outsider.cookie,
+    );
+    assert.equal(redact.status, 404);
+    const anonymous = await call("GET", base);
+    assert.equal(anonymous.status, 401);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (fixtureId) {
+      await db.officiatingMatch.deleteMany({ where: { privateFixtureId: fixtureId } });
+      await db.officiatingPrivateParticipant.deleteMany({ where: { fixtureId } });
+      await db.officiatingPrivateFixture.delete({ where: { id: fixtureId } });
+    }
+    await db.user.deleteMany({ where: { id: { in: registered } } });
   }
 });
