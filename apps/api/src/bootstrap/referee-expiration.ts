@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@hooma/database";
+import { Prisma, type PrismaClient } from "@hooma/database";
 import { RefereeBoardService } from "../modules/officiating/application/referee-board.service.js";
 import { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
 import { fixtureOfficiationGuard } from "./referee-board-ports.js";
@@ -55,6 +55,14 @@ export async function expireRefereeBoards(
                 reviewDeadlineAt: null,
                 phase: "FULL_TIME",
                 match: { tournament: { competition: "KNOCKOUT" } },
+              },
+              {
+                phase: "FULL_TIME",
+                shootoutLedger: { not: Prisma.DbNull },
+                lastShootoutActivityAt: {
+                  lte: new Date(cutoff.getTime() - 30 * 60 * 1000),
+                },
+                shootoutInterruptedAt: null,
               },
             ],
           },

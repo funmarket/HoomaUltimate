@@ -51,7 +51,11 @@ export function RefereeBoardPanel({
 }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
-  const { state, error, busy, act, reload } = useRefereeBoard(api, tournamentId, matchId);
+  const { state, error, busy, queuedCount, act, reload, closeRecording } = useRefereeBoard(
+    api,
+    tournamentId,
+    matchId,
+  );
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
   const [sheetSide, setSheetSide] = useState<"HOME" | "AWAY">("HOME");
   const [scorer, setScorer] = useState("");
@@ -347,9 +351,17 @@ export function RefereeBoardPanel({
         <p className="referee-board-panel__status" role="status">
           {receipt
             ? `Recorded: ${receipt.kind.toLowerCase()}${receipt.playerName ? ` ${receipt.playerName}` : ""} at ${Math.floor(receipt.clockSeconds / 60)}′, revision ${receipt.revision}.`
-            : busy
-              ? "Recording…"
-              : "Not confirmed by the server yet. Choose the same event again to retry it."}
+            : queuedCount > 0
+              ? "Saved on this device; waiting to synchronize."
+              : busy
+                ? "Recording…"
+                : "Not confirmed by the server yet. Choose the same event again to retry it."}
+        </p>
+      ) : null}
+      {queuedCount > 0 ? (
+        <p className="referee-board-panel__status" role="status">
+          {queuedCount} recorded command{queuedCount === 1 ? "" : "s"} waiting to synchronize in
+          order.
         </p>
       ) : null}
 
@@ -440,14 +452,28 @@ export function RefereeBoardPanel({
                 <p className="referee-board-panel__status" role="status">
                   {state.fixture.completed
                     ? "Official result recorded"
-                    : canRecordShootout
-                      ? "Extra time ended level. Record the penalty shootout result."
-                      : awaitingKnockoutDecision
-                        ? `Knockout decision window ends ${new Date(state.knockoutDecisionDeadlineAt!).toLocaleTimeString()}. The recorded score remains provisional.`
-                        : missingShootout
-                          ? "Provisional result. A recorded shootout is required to seal this knockout."
-                          : "Provisional result. Official records update when the report seals."}
+                    : state.shootoutInterruptedAt
+                      ? "Shootout interrupted after 30 minutes without a recorded action. The genuine score and partial kick log are held for organizer resolution."
+                      : state.deviceEvidencePending
+                        ? "Original referee device evidence is still awaiting synchronization and closure. The recorded score remains provisional."
+                        : canRecordShootout
+                          ? "Extra time ended level. Record the penalty shootout result."
+                          : awaitingKnockoutDecision
+                            ? `Knockout decision window ends ${new Date(state.knockoutDecisionDeadlineAt!).toLocaleTimeString()}. The recorded score remains provisional.`
+                            : missingShootout
+                              ? "Provisional result. A recorded shootout is required to seal this knockout."
+                              : "Provisional result. Official records update when the report seals."}
                 </p>
+                {state.deviceEvidencePending && state.viewer.role === "OFFICIAL" ? (
+                  <button
+                    type="button"
+                    className="referee-board-panel__action"
+                    disabled={busy}
+                    onClick={() => void closeRecording()}
+                  >
+                    Synchronize and close original device recording
+                  </button>
+                ) : null}
                 <PenaltyShootoutControls
                   key={contextKey}
                   state={state}

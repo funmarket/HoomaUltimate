@@ -10,6 +10,8 @@ export type AssignmentStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
 export interface BoardRow extends ClockState {
   readonly extraTimePeriodStartSeconds: number | null;
   readonly shootoutLedger?: ShootoutLedger | null;
+  readonly lastShootoutActivityAt: Date | null;
+  readonly shootoutInterruptedAt: Date | null;
   readonly extraTimeStartedAt: Date | null;
   readonly extraTimeHalfTimeEndsAt: Date | null;
   readonly goldenGoalEventId: string | null;
@@ -107,6 +109,38 @@ export interface ReportActionRow {
   readonly createdAt: Date;
 }
 
+export type DeviceRecordingState = "DIRTY_UNCONFIRMED" | "SYNCED" | "CLOSED" | "OVERRIDDEN";
+export interface DeviceRecordingRow {
+  readonly id: string;
+  readonly officialUserId: string;
+  readonly tokenDigest: string;
+  readonly state: DeviceRecordingState;
+  readonly clientClockAnchor: Date;
+  readonly serverClockAnchor: Date;
+  readonly lastDeviceRecordedAt: Date | null;
+  readonly lastAcceptedSequence: number;
+  readonly lastAcknowledgedSequence: number;
+  readonly lastCommandBoardRevision: number;
+  readonly closedAt: Date | null;
+  readonly closureSequence: number | null;
+  readonly closureBoardRevision: number | null;
+  readonly overrideAt: Date | null;
+  readonly overrideByUserId: string | null;
+  readonly overrideReason: string | null;
+  readonly lastShootoutActivityAt: Date | null;
+}
+
+export interface DeviceCommandReceiptRow {
+  readonly id: string;
+  readonly recordingId: string;
+  readonly sequence: number;
+  readonly idempotencyKey: string;
+  readonly payloadDigest: string;
+  readonly commandKind: string;
+  readonly recordedAt: Date;
+  readonly boardRevision: number;
+}
+
 export interface NewEvent {
   readonly commandKey: string;
   readonly kind: EventRow["kind"];
@@ -137,6 +171,8 @@ export type OfficialEligibility = "ELIGIBLE" | "MISSING" | "INELIGIBLE";
 
 export interface FixtureTx {
   finalizeResult?: OfficialResultWriter["apply"];
+  setDeviceCommandTime?(at: Date | null): void;
+  deviceCommandTime?(): Date | null;
   /**
    * Serialises every command on the fixture: locks the owning Tournament row first (the same lock Tournament's own
    * result and participant writes take), then the board row, then returns the board read after those locks.
@@ -172,6 +208,37 @@ export interface FixtureTx {
   updateReport(reportId: string, patch: Partial<Omit<ReportRow, "id">>): Promise<ReportRow>;
   insertReportAction(reportId: string, action: ReportActionRow): Promise<void>;
   officialEligibility(userId: string): Promise<OfficialEligibility>;
+  createDeviceRecording(
+    boardId: string,
+    recording: Omit<
+      DeviceRecordingRow,
+      | "lastAcceptedSequence"
+      | "lastAcknowledgedSequence"
+      | "lastDeviceRecordedAt"
+      | "closedAt"
+      | "closureSequence"
+      | "closureBoardRevision"
+      | "overrideAt"
+      | "overrideByUserId"
+      | "overrideReason"
+      | "lastShootoutActivityAt"
+    >,
+  ): Promise<DeviceRecordingRow>;
+  findDeviceRecording(boardId: string, epoch: string): Promise<DeviceRecordingRow | null>;
+  latestDeviceRecording(boardId: string): Promise<DeviceRecordingRow | null>;
+  findOpenDeviceRecording(boardId: string): Promise<DeviceRecordingRow | null>;
+  updateDeviceRecording(
+    epoch: string,
+    patch: Partial<Omit<DeviceRecordingRow, "id" | "officialUserId">>,
+  ): Promise<DeviceRecordingRow>;
+  findDeviceCommandReceipt(
+    epoch: string,
+    sequence: number,
+  ): Promise<DeviceCommandReceiptRow | null>;
+  insertDeviceCommandReceipt(
+    receipt: Omit<DeviceCommandReceiptRow, "id">,
+  ): Promise<DeviceCommandReceiptRow>;
+  latestDeviceCommandReceipt(epoch: string): Promise<DeviceCommandReceiptRow | null>;
   displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
 }
 
@@ -185,6 +252,10 @@ export interface RefereeBoardStore {
     lineup: LineupRow[];
     report: ReportRow | null;
     reportActions: ReportActionRow[];
+    deviceRecording: Pick<
+      DeviceRecordingRow,
+      "state" | "lastAcceptedSequence" | "lastAcknowledgedSequence" | "closedAt"
+    > | null;
   }>;
   displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
 }

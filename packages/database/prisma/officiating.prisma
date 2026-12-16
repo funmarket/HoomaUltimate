@@ -32,6 +32,13 @@ enum OfficiatingEventKind {
   SUB
 }
 
+enum OfficiatingDeviceState {
+  DIRTY_UNCONFIRMED
+  SYNCED
+  CLOSED
+  OVERRIDDEN
+}
+
 enum OfficiatingCardKind {
   WARNING
   YELLOW
@@ -59,6 +66,8 @@ model OfficiatingMatch {
   rulesRevision              Int?
   periodSeconds              Int?
   shootoutLedger             Json?
+  lastShootoutActivityAt     DateTime?
+  shootoutInterruptedAt      DateTime?
   extraTimeRules             Json?
   extraTimeStartedAt         DateTime?
   extraTimePeriodStartSeconds Int?
@@ -84,9 +93,58 @@ model OfficiatingMatch {
   assignments                OfficiatingAssignment[]
   events                     OfficiatingEvent[]
   report                     OfficiatingReport?
+  deviceRecordings           OfficiatingDeviceRecording[]
 
   @@index([operationalDeadlineAt])
   @@index([reviewDeadlineAt])
+}
+
+// One row per original-device recording epoch. Credentials are stored only as a digest; command receipts are
+// append-only and committed in the same owner-first transaction as their sporting command.
+model OfficiatingDeviceRecording {
+  id                         String                      @id
+  officiatingMatchId         String
+  officialUserId             String
+  tokenDigest                String                      @unique
+  state                      OfficiatingDeviceState      @default(DIRTY_UNCONFIRMED)
+  clientClockAnchor          DateTime
+  serverClockAnchor          DateTime
+  lastDeviceRecordedAt       DateTime?
+  lastAcceptedSequence       Int                         @default(0)
+  lastAcknowledgedSequence   Int                         @default(0)
+  lastCommandBoardRevision   Int                         @default(0)
+  closedAt                   DateTime?
+  closureSequence            Int?
+  closureBoardRevision       Int?
+  overrideAt                 DateTime?
+  overrideByUserId           String?
+  overrideReason             String?
+  lastShootoutActivityAt     DateTime?
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
+  officiatingMatch           OfficiatingMatch            @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  official                   User                        @relation("OfficiatingDeviceOfficial", fields: [officialUserId], references: [id], onDelete: Restrict)
+  overrideBy                 User?                       @relation("OfficiatingDeviceOverride", fields: [overrideByUserId], references: [id], onDelete: Restrict)
+  receipts                   OfficiatingDeviceCommandReceipt[]
+
+  @@index([officiatingMatchId, state, createdAt])
+}
+
+model OfficiatingDeviceCommandReceipt {
+  id                 String                       @id @default(cuid())
+  recordingId        String
+  sequence           Int
+  idempotencyKey     String
+  payloadDigest      String
+  commandKind        String
+  recordedAt         DateTime
+  boardRevision      Int
+  createdAt          DateTime                     @default(now())
+  recording          OfficiatingDeviceRecording  @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+
+  @@unique([recordingId, sequence])
+  @@unique([recordingId, idempotencyKey])
+  @@index([recordingId, boardRevision])
 }
 
 // The official report: one submitted record per fixture, taken at full time from the Board's own event log. It stores

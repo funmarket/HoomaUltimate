@@ -3,6 +3,11 @@ import {
   officiatingActivationSchema,
   officiatingAddedTimeSchema,
   officiatingAppointmentSchema,
+  officiatingDeviceAckSchema,
+  officiatingDeviceCloseSchema,
+  officiatingDeviceOverrideSchema,
+  officiatingDevicePrepareSchema,
+  officiatingDeviceReplaySchema,
   officiatingEventSchema,
   officiatingPeriodSchema,
   officiatingResponseSchema,
@@ -32,6 +37,81 @@ export function createRefereeBoardRouter(
     asyncHandler(async (req, res) => {
       const { tournamentId, tournamentMatchId } = ids(req);
       res.json(await service.state(getAuth(req).userId, tournamentId, tournamentMatchId));
+    }),
+  );
+
+  router.post(
+    `${base}/recording/prepare`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.prepareDeviceRecording(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingDevicePrepareSchema.parse(req.body),
+        ),
+      );
+    }),
+  );
+
+  router.post(
+    `${base}/recording/commands`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.replayDeviceCommand(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingDeviceReplaySchema.parse(req.body),
+        ),
+      );
+    }),
+  );
+
+  router.post(
+    `${base}/recording/ack`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.acknowledgeDeviceFlush(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingDeviceAckSchema.parse(req.body),
+        ),
+      );
+    }),
+  );
+
+  router.post(
+    `${base}/recording/close`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.closeDeviceRecording(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingDeviceCloseSchema.parse(req.body),
+        ),
+      );
+    }),
+  );
+
+  router.post(
+    `${base}/recording/override`,
+    asyncHandler(async (req, res) => {
+      const { tournamentId, tournamentMatchId } = ids(req);
+      res.json(
+        await service.overrideDeviceRecording(
+          getAuth(req).userId,
+          tournamentId,
+          tournamentMatchId,
+          officiatingDeviceOverrideSchema.parse(req.body),
+        ),
+      );
     }),
   );
 

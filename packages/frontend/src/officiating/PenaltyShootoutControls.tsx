@@ -11,7 +11,7 @@ export function PenaltyShootoutControls({
 }: {
   state: OfficiatingState;
   busy: boolean;
-  send: (command: Command) => Promise<"applied" | "refused" | "ambiguous" | "stale">;
+  send: (command: Command) => Promise<"applied" | "queued" | "refused" | "ambiguous" | "stale">;
 }) {
   const [firstSide, setFirstSide] = useState<Side>("HOME");
   const [playerId, setPlayerId] = useState("");

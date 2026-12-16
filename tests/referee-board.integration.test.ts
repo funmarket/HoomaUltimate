@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { officiatingPeriodSchema } from "@hooma/contracts/officiating";
+import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
 import { createTournamentBoardStore } from "../apps/api/src/bootstrap/tournament-board-store.js";
 import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiration.js";
 import { RefereeBoardService } from "../apps/api/src/modules/officiating/application/referee-board.service.js";
@@ -1397,6 +1398,22 @@ test("automatic Tournament final whistle resolves knockout ties with current mat
       assert.equal(closed.score.home, 1);
       assert.equal(closed.score.away, level ? 1 : 0);
       if (competition === "KNOCKOUT" && level) {
+        const service = new RefereeBoardService(
+          createTournamentBoardStore(
+            db,
+            new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+          ),
+          tournamentRefereeFixturePort(f.tournaments),
+          f.clock.now,
+        );
+        await assert.rejects(
+          service.period(f.official.id, f.tournament.id, f.match.id, {
+            command: "START_EXTRA_TIME",
+            expectedRevision: closed.revision,
+          }),
+          { code: "OFFICIATING_INVALID_TRANSITION" },
+          "the automatic 180-minute whistle cannot be used to reopen live play",
+        );
         assert.equal(closed.report, null);
         assert.equal(closed.reviewDeadlineAt, null);
         const decisionEnd = new Date(closed.knockoutDecisionDeadlineAt!);
@@ -1605,7 +1622,13 @@ test("standard extra time extends the deadline once and preserves the match scor
     assert.equal(half.clockRunning, false);
     f.clock.advance(300);
     assert.equal(await expireRefereeBoards(db, f.clock.now()), 1);
-    const second = await service.state(f.official.id, t, m);
+    const intervalEnded = await service.state(f.official.id, t, m);
+    assert.equal(intervalEnded.phase, "ET_HALF_TIME", "interval expiry does not restart live play");
+    assert.equal(intervalEnded.clockRunning, false);
+    const second = await service.period(f.official.id, t, m, {
+      command: "START_SECOND_HALF",
+      expectedRevision: intervalEnded.revision,
+    });
     assert.equal(second.phase, "ET_SECOND_HALF");
     assert.equal(second.periodNumber, 4);
     const equalizer = await service.recordEvent(f.official.id, t, m, {
@@ -1839,6 +1862,199 @@ test("individual kicks and a review void feed one canonical Tournament result", 
     assert.equal(result.homeScore, 1);
     assert.equal(result.awayScore, 1);
     assert.equal(result.homePenalties, 2);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("device replay persists acceptance separately from ACK and only closed evidence resolves interrupted shootout", async () => {
+  const f = await setup("KNOCKOUT", { halfDurationMinutes: 5, shootoutInitialKicks: 3 });
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const fullTime = await reachFullTime(f, { level: true });
+    const service = new RefereeBoardService(
+      createTournamentBoardStore(
+        db,
+        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+      ),
+      tournamentRefereeFixturePort(f.tournaments),
+      f.clock.now,
+      { enabled: true, results: tournamentOfficialResultWriter(f.tournaments) },
+    );
+    await assert.rejects(
+      service.prepareDeviceRecording(f.outsider.id, t, m, {
+        deviceId: "d441fb92-aeed-4e41-b878-ddeedbb68771",
+        clientClockAnchor: f.clock.now().toISOString(),
+      }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    const session = await service.prepareDeviceRecording(f.official.id, t, m, {
+      deviceId: "d441fb92-aeed-4e41-b878-ddeedbb68771",
+      clientClockAnchor: f.clock.now().toISOString(),
+    });
+    const startCommand = {
+      kind: "PERIOD" as const,
+      payload: {
+        command: "SHOOTOUT" as const,
+        expectedRevision: fullTime.revision,
+        shootoutCommand: {
+          key: "device-start-shootout-0001",
+          action: { kind: "START" as const, firstSide: "HOME" as const },
+        },
+      },
+    };
+    const startReplay = {
+      epoch: session.epoch,
+      token: session.token,
+      sequence: 1,
+      idempotencyKey: "device-start-command-0001",
+      payloadDigest: devicePayloadDigest(startCommand),
+      recordedAt: f.clock.now().toISOString(),
+      command: startCommand,
+    };
+    const started = await service.replayDeviceCommand(f.official.id, t, m, startReplay);
+    const accepted = await db.officiatingDeviceRecording.findUniqueOrThrow({
+      where: { id: session.epoch },
+    });
+    assert.equal(accepted.lastAcceptedSequence, 1);
+    assert.equal(accepted.lastAcknowledgedSequence, 0, "command acceptance is not a flush ACK");
+    assert.equal(accepted.state, "DIRTY_UNCONFIRMED");
+    const retry = await service.replayDeviceCommand(f.official.id, t, m, startReplay);
+    assert.equal(
+      retry.revision,
+      started.revision,
+      "a dropped response retry does not reapply the command",
+    );
+    await assert.rejects(
+      service.replayDeviceCommand(f.official.id, t, m, {
+        ...startReplay,
+        payloadDigest: "f".repeat(64),
+      }),
+      { code: "OFFICIATING_DEVICE_CONFLICT" },
+    );
+
+    f.clock.advance(60);
+    const kickCommand = {
+      kind: "PERIOD" as const,
+      payload: {
+        command: "SHOOTOUT" as const,
+        expectedRevision: started.revision,
+        shootoutCommand: {
+          key: "device-first-kick-0001",
+          action: {
+            kind: "KICK" as const,
+            side: "HOME" as const,
+            playerId: f.players.home1.id,
+            outcome: "SCORED" as const,
+          },
+        },
+      },
+    };
+    const kickRecordedAt = new Date(new Date(session.serverClockAnchor).getTime() + 60_000);
+    const afterKick = await service.replayDeviceCommand(f.official.id, t, m, {
+      epoch: session.epoch,
+      token: session.token,
+      sequence: 2,
+      idempotencyKey: "device-kick-command-0001",
+      payloadDigest: devicePayloadDigest(kickCommand),
+      recordedAt: kickRecordedAt.toISOString(),
+      command: kickCommand,
+    });
+    assert.deepEqual(afterKick.penaltySeries?.goals, { HOME: 1, AWAY: 0 });
+    const cutoff = new Date(kickRecordedAt.getTime() + 30 * 60 * 1000);
+    assert.equal(
+      await service.expire({ type: "TOURNAMENT", tournamentId: t, matchId: m }, cutoff, "KNOCKOUT"),
+      false,
+    );
+    assert.equal((await service.state(f.organizer.id, t, m)).shootoutInterruptedAt, null);
+
+    const ack = await service.acknowledgeDeviceFlush(f.official.id, t, m, {
+      epoch: session.epoch,
+      token: session.token,
+      acknowledgedSequence: 2,
+      outboxRemainingCount: 0,
+    });
+    assert.equal(ack.syncState, "SYNCED");
+    const closed = await service.closeDeviceRecording(f.official.id, t, m, {
+      epoch: session.epoch,
+      token: session.token,
+      lastSequence: 2,
+    });
+    assert.equal(closed.syncState, "CLOSED");
+    assert.equal(closed.closureReceipt?.lastSequence, 2);
+    assert.equal(closed.closureReceipt?.boardRevision, afterKick.revision);
+    f.clock.advance(30 * 60);
+    assert.equal(
+      await service.expire({ type: "TOURNAMENT", tournamentId: t, matchId: m }, cutoff, "KNOCKOUT"),
+      true,
+    );
+    const interrupted = await service.state(f.organizer.id, t, m);
+    assert.equal(interrupted.shootoutInterruptedAt, cutoff.toISOString());
+    assert.deepEqual(interrupted.penaltySeries?.goals, { HOME: 1, AWAY: 0 });
+    const result = await db.tournamentMatch.findUniqueOrThrow({ where: { id: m } });
+    assert.equal(
+      result.completedAt,
+      null,
+      "an interrupted partial shootout does not write a canonical winner",
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("organizer override is authorized, audited and revokes the original device token", async () => {
+  const f = await setup();
+  try {
+    const t = f.tournament.id;
+    const m = f.match.id;
+    const state = await reachFullTime(f);
+    const service = f.board();
+    const session = await service.prepareDeviceRecording(f.official.id, t, m, {
+      deviceId: "9bd252db-dbea-416d-a64e-ec4e9e68c304",
+      clientClockAnchor: f.clock.now().toISOString(),
+    });
+    await assert.rejects(
+      service.overrideDeviceRecording(f.outsider.id, t, m, { reason: "Device was lost" }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    const before = await db.officiatingDeviceRecording.findUniqueOrThrow({
+      where: { id: session.epoch },
+    });
+    await service.overrideDeviceRecording(f.organizer.id, t, m, {
+      reason: "Original device was lost and cannot synchronize",
+    });
+    const after = await db.officiatingDeviceRecording.findUniqueOrThrow({
+      where: { id: session.epoch },
+    });
+    assert.equal(after.state, "OVERRIDDEN");
+    assert.equal(after.overrideByUserId, f.organizer.id);
+    assert.equal(after.overrideReason, "Original device was lost and cannot synchronize");
+    assert.notEqual(
+      after.tokenDigest,
+      before.tokenDigest,
+      "override rotates the stored device credential digest",
+    );
+    const command = {
+      kind: "PERIOD" as const,
+      payload: { command: "FULL_TIME" as const, expectedRevision: state.revision },
+    };
+    await assert.rejects(
+      service.replayDeviceCommand(f.official.id, t, m, {
+        epoch: session.epoch,
+        token: session.token,
+        sequence: 1,
+        idempotencyKey: "override-replay-device-command",
+        payloadDigest: devicePayloadDigest(command),
+        recordedAt: f.clock.now().toISOString(),
+        command,
+      }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    assert.equal(
+      await db.officiatingDeviceCommandReceipt.count({ where: { recordingId: session.epoch } }),
+      0,
+    );
   } finally {
     await f.cleanup();
   }

@@ -4,6 +4,7 @@ import type { Server } from "node:http";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
+import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 
@@ -180,6 +181,42 @@ test("The Tournament whistle opens review and sealing projects official facts ex
         expectedRevision: state.revision,
       })
     ).json;
+    const clientClockAnchor = new Date().toISOString();
+    const prepared = await call("POST", `${board}/recording/prepare`, official.cookie, {
+      deviceId: randomUUID(),
+      clientClockAnchor,
+    });
+    assert.equal(prepared.status, 200, prepared.text);
+    let deviceSequence = 0;
+    const replay = async (command: {
+      kind: "PERIOD" | "EVENT";
+      payload: Record<string, unknown>;
+    }) => {
+      deviceSequence++;
+      return call("POST", `${board}/recording/commands`, official.cookie, {
+        epoch: prepared.json.epoch,
+        token: prepared.json.token,
+        sequence: deviceSequence,
+        idempotencyKey: `device-command-${suffix}-${deviceSequence}`,
+        payloadDigest: devicePayloadDigest(command),
+        recordedAt: clientClockAnchor,
+        command,
+      });
+    };
+    const unauthorizedCommand = {
+      kind: "PERIOD" as const,
+      payload: { command: "KICKOFF", expectedRevision: state.revision },
+    };
+    const unauthorizedReplay = await call("POST", `${board}/recording/commands`, outsider.cookie, {
+      epoch: prepared.json.epoch,
+      token: prepared.json.token,
+      sequence: 1,
+      idempotencyKey: `unauthorized-device-${suffix}`,
+      payloadDigest: devicePayloadDigest(unauthorizedCommand),
+      recordedAt: clientClockAnchor,
+      command: unauthorizedCommand,
+    });
+    assert.equal(unauthorizedReplay.status, 403);
     const freezeHome = await call(
       "PUT",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.homeEntryId}`,
@@ -201,19 +238,27 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     );
     assert.equal(freezeAway.status, 204);
 
-    // Play: kickoff, one home goal, both periods, full time.
+    // Play: authenticated original-device replay of kickoff, one home goal, both periods and full time.
     const period = (command: string) => async (expectedRevision: number) =>
       call("POST", `${board}/period`, official.cookie, { command, expectedRevision });
-    state = (await period("KICKOFF")(state.revision)).json;
-    state = (
-      await call("POST", `${board}/events`, official.cookie, {
+    const kickoff = await replay({
+      kind: "PERIOD",
+      payload: { command: "KICKOFF", expectedRevision: state.revision },
+    });
+    assert.equal(kickoff.status, 200, kickoff.text);
+    state = kickoff.json;
+    const goal = await replay({
+      kind: "EVENT",
+      payload: {
         kind: "GOAL",
         commandKey: `http-goal-${suffix}`,
         side: "HOME",
         playerUserId: home1.userId,
         expectedRevision: state.revision,
-      })
-    ).json;
+      },
+    });
+    assert.equal(goal.status, 200, goal.text);
+    state = goal.json;
     assert.equal(state.score.home, 1);
     const livePlayer = await call("GET", "/api/v1/officiating/records/me", home1.cookie);
     assert.equal(livePlayer.json.goals, 1);
@@ -226,18 +271,44 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     );
     assert.equal(liveTeam.json.live, true);
     assert.ok(liveTeam.json.players.some((player: { goals: number }) => player.goals === 1));
-    state = (await period("END_FIRST_PERIOD")(state.revision)).json;
-    state = (await period("START_SECOND_HALF")(state.revision)).json;
+    state = (
+      await replay({
+        kind: "PERIOD",
+        payload: { command: "END_FIRST_PERIOD", expectedRevision: state.revision },
+      })
+    ).json;
+    state = (
+      await replay({
+        kind: "PERIOD",
+        payload: { command: "START_SECOND_HALF", expectedRevision: state.revision },
+      })
+    ).json;
     const endRevision = state.revision;
     const unauthorized = await call("POST", `${board}/period`, outsider.cookie, {
       command: "FULL_TIME",
       expectedRevision: endRevision,
     });
     assert.equal(unauthorized.status, 403);
+    const fullTimeCommand = {
+      kind: "PERIOD" as const,
+      payload: { command: "FULL_TIME", expectedRevision: endRevision },
+    };
+    deviceSequence++;
+    const fullTimeReplay = {
+      epoch: prepared.json.epoch,
+      token: prepared.json.token,
+      sequence: deviceSequence,
+      idempotencyKey: `device-command-${suffix}-${deviceSequence}`,
+      payloadDigest: devicePayloadDigest(fullTimeCommand),
+      recordedAt: clientClockAnchor,
+      command: fullTimeCommand,
+    };
     const [ended, retry] = await Promise.all([
-      period("FULL_TIME")(endRevision),
-      period("FULL_TIME")(endRevision),
+      call("POST", `${board}/recording/commands`, official.cookie, fullTimeReplay),
+      call("POST", `${board}/recording/commands`, official.cookie, fullTimeReplay),
     ]);
+    assert.equal(ended.status, 200, ended.text);
+    assert.equal(retry.status, 200, retry.text);
     for (const response of [ended, retry]) {
       assert.equal(response.status, 200);
       assert.equal(response.json.phase, "FULL_TIME");
@@ -259,6 +330,23 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(reviewTeam.json.live, true);
     assert.ok(reviewTeam.json.players.some((player: { goals: number }) => player.goals === 1));
     const reviewRevision = ended.json.revision;
+    const blockedSeal = await period("SEAL_REPORT")(reviewRevision);
+    assert.equal(blockedSeal.status, 409);
+    const ack = await call("POST", `${board}/recording/ack`, official.cookie, {
+      epoch: prepared.json.epoch,
+      token: prepared.json.token,
+      acknowledgedSequence: deviceSequence,
+      outboxRemainingCount: 0,
+    });
+    assert.equal(ack.status, 200, ack.text);
+    assert.equal(ack.json.syncState, "SYNCED");
+    const closed = await call("POST", `${board}/recording/close`, official.cookie, {
+      epoch: prepared.json.epoch,
+      token: prepared.json.token,
+      lastSequence: deviceSequence,
+    });
+    assert.equal(closed.status, 200, closed.text);
+    assert.equal(closed.json.syncState, "CLOSED");
     const [sealed, sealRetry] = await Promise.all([
       period("SEAL_REPORT")(reviewRevision),
       period("SEAL_REPORT")(reviewRevision),

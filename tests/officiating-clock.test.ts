@@ -79,11 +79,13 @@ test("stoppages cannot overlap and an end needs a running stoppage", () => {
 });
 
 test("half-time freezes the first half and the second half resumes from it", () => {
-  const live = kickoff(EMPTY_CLOCK, at(0), true);
+  const live = announceAddedTime(kickoff(EMPTY_CLOCK, at(0), true), 4);
   const half = endFirstPeriod(live, at(45 * 60));
   assert.equal(half.phase, "HALF_TIME");
+  assert.equal(half.announcedAddedMinutes, 4, "the announced minimum remains visible at half-time");
   assert.equal(clockSecondsAt(half, at(99999)), 45 * 60, "the clock is frozen at half-time");
   const second = startSecondHalf(half, at(60000));
+  assert.equal(second.announcedAddedMinutes, 0, "the minimum resets only at explicit restart");
   assert.equal(clockSecondsAt(second, at(60060)), 45 * 60 + 60);
 });
 
@@ -124,6 +126,11 @@ test("events are only allowed while play is live", () => {
 test("added time is announced by the official during a running period", () => {
   const live = kickoff(EMPTY_CLOCK, at(0), true);
   assert.equal(announceAddedTime(live, 4).announcedAddedMinutes, 4);
+  assert.equal(announceAddedTime(announceAddedTime(live, 4), 6).announcedAddedMinutes, 6);
+  assert.equal(
+    code(() => announceAddedTime(announceAddedTime(live, 4), 3)),
+    "OFFICIATING_INVALID_TRANSITION",
+  );
   assert.equal(
     code(() => announceAddedTime(EMPTY_CLOCK, 4)),
     "OFFICIATING_INVALID_TRANSITION",

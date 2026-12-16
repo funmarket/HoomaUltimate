@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { createHash, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type {
   OfficiatingActivation,
   OfficiatingAddedTime,
@@ -13,6 +13,13 @@ import type {
   OfficiatingRevoke,
   OfficiatingState,
   OfficiatingStoppage,
+  OfficiatingDeviceAck,
+  OfficiatingDeviceClose,
+  OfficiatingDeviceOverride,
+  OfficiatingDevicePrepare,
+  OfficiatingDeviceReplay,
+  OfficiatingDeviceReceipt,
+  OfficiatingDeviceSession,
 } from "@hooma/contracts/officiating";
 import {
   EMPTY_CLOCK,
@@ -58,10 +65,18 @@ import type { OfficialResultWriter } from "./official-result-writer.js";
 import { effectiveMatchEvents, officialFacts } from "../domain/official-facts.js";
 import { deriveShootout } from "../domain/penalty-shootout.js";
 import { resolveKnockoutAdvancement } from "../domain/knockout-advancement.js";
+import {
+  acknowledgeDeviceFlush,
+  classifyDeviceCommand,
+  closeDeviceRecording,
+  devicePayloadDigest,
+  hasCurrentDeviceClosure,
+} from "../domain/device-sync.js";
 
 type Clock = () => Date;
 const REVIEW_WINDOW_MS = 2 * 60 * 60 * 1000;
 const KNOCKOUT_DECISION_WINDOW_MS = 15 * 60 * 1000;
+const SHOOTOUT_INACTIVITY_MS = 30 * 60 * 1000;
 
 /** Report confirmation is off unless the bootstrap enables it; `results` is Tournament's writer for confirmed results. */
 export interface ReportConfirmation {
@@ -93,6 +108,272 @@ export class RefereeBoardService {
     const fixture = await this.requireFixture(viewerUserId, tournamentId, tournamentMatchId);
     const snapshot = await this.store.readBoard(tournamentMatchId);
     return this.build(viewerUserId, fixture, snapshot, this.now());
+  }
+
+  async prepareDeviceRecording(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingDevicePrepare,
+  ): Promise<OfficiatingDeviceSession> {
+    await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    const epoch = randomUUID();
+    const token = randomBytes(32).toString("hex");
+    const now = this.now();
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      await this.requireActiveOfficial(tx, board, actorUserId, now, true);
+      if (await tx.findOpenDeviceRecording(board.id)) {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "Close or resolve the existing device recording before preparing another device",
+        );
+      }
+      await tx.createDeviceRecording(board.id, {
+        id: epoch,
+        officialUserId: actorUserId,
+        tokenDigest: createHash("sha256").update(token).digest("hex"),
+        state: "DIRTY_UNCONFIRMED",
+        clientClockAnchor: new Date(input.clientClockAnchor),
+        serverClockAnchor: now,
+        lastCommandBoardRevision: board.revision,
+      });
+    });
+    return {
+      epoch,
+      token,
+      serverClockAnchor: now.toISOString(),
+      acknowledgedSequence: 0,
+    };
+  }
+
+  /** Replays one queued command inside the same owner-first transaction as its sporting write and durable receipt. */
+  async replayDeviceCommand(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingDeviceReplay,
+  ): Promise<OfficiatingState> {
+    const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const recording = await this.requireDeviceRecording(
+        tx,
+        board,
+        actorUserId,
+        input.epoch,
+        input.token,
+      );
+      await this.requireActiveOfficial(tx, board, actorUserId, this.now(), true);
+      if (recording.state === "CLOSED" || recording.state === "OVERRIDDEN") {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "This device recording is closed",
+        );
+      }
+      const payloadDigest = devicePayloadDigest(input.command);
+      if (payloadDigest !== input.payloadDigest) {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "The command payload digest is invalid",
+        );
+      }
+      const prior = await tx.findDeviceCommandReceipt(recording.id, input.sequence);
+      const retry = classifyDeviceCommand(
+        {
+          epoch: recording.id,
+          lastAcceptedSequence: recording.lastAcceptedSequence,
+          lastAcknowledgedSequence: recording.lastAcknowledgedSequence,
+          state: recording.state === "SYNCED" ? "SYNCED" : "DIRTY_UNCONFIRMED",
+        },
+        {
+          sequence: input.sequence,
+          idempotencyKey: input.idempotencyKey,
+          payloadDigest,
+        },
+        prior,
+      );
+      if (retry === "IDEMPOTENT_RETRY") return;
+
+      const recordedAt = this.mapDeviceTime(recording, new Date(input.recordedAt));
+      if (
+        (recording.lastDeviceRecordedAt && recordedAt < recording.lastDeviceRecordedAt) ||
+        recordedAt > this.now()
+      ) {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "The device command timestamp is outside the recording timeline",
+        );
+      }
+      await this.requireActiveOfficial(tx, board, actorUserId, recordedAt, true);
+      tx.setDeviceCommandTime?.(recordedAt);
+      switch (input.command.kind) {
+        case "PERIOD":
+          await this.period(actorUserId, tournamentId, tournamentMatchId, input.command.payload);
+          break;
+        case "STOPPAGE":
+          await this.stoppage(actorUserId, tournamentId, tournamentMatchId, input.command.payload);
+          break;
+        case "ADDED_TIME":
+          await this.addedTime(actorUserId, tournamentId, tournamentMatchId, input.command.payload);
+          break;
+        case "EVENT":
+          await this.recordEvent(
+            actorUserId,
+            tournamentId,
+            tournamentMatchId,
+            input.command.payload,
+          );
+          break;
+      }
+      const updated = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const shootoutAction =
+        input.command.kind === "PERIOD" &&
+        input.command.payload.command === "SHOOTOUT" &&
+        input.command.payload.shootoutCommand?.action.kind !== "START";
+      if (shootoutAction) {
+        await tx.saveBoard(updated.id, { lastShootoutActivityAt: recordedAt });
+      }
+      await tx.insertDeviceCommandReceipt({
+        recordingId: recording.id,
+        sequence: input.sequence,
+        idempotencyKey: input.idempotencyKey,
+        payloadDigest,
+        commandKind: input.command.kind,
+        recordedAt,
+        boardRevision: updated.revision,
+      });
+      await tx.updateDeviceRecording(recording.id, {
+        state: "DIRTY_UNCONFIRMED",
+        lastDeviceRecordedAt: recordedAt,
+        lastAcceptedSequence: input.sequence,
+        lastCommandBoardRevision: updated.revision,
+        lastShootoutActivityAt: shootoutAction ? recordedAt : recording.lastShootoutActivityAt,
+      });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
+  }
+
+  async acknowledgeDeviceFlush(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingDeviceAck,
+  ): Promise<OfficiatingDeviceReceipt> {
+    await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    return this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const recording = await this.requireDeviceRecording(
+        tx,
+        board,
+        actorUserId,
+        input.epoch,
+        input.token,
+      );
+      await this.requireActiveOfficial(tx, board, actorUserId, this.now(), true);
+      if (recording.state === "CLOSED" || recording.state === "OVERRIDDEN") {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "This device recording is closed",
+        );
+      }
+      const ack = acknowledgeDeviceFlush(
+        {
+          epoch: recording.id,
+          lastAcceptedSequence: recording.lastAcceptedSequence,
+          lastAcknowledgedSequence: recording.lastAcknowledgedSequence,
+          state: recording.state === "SYNCED" ? "SYNCED" : "DIRTY_UNCONFIRMED",
+        },
+        {
+          acknowledgedSequence: input.acknowledgedSequence,
+          outboxRemainingCount: input.outboxRemainingCount,
+        },
+      );
+      if (
+        input.outboxRemainingCount === 0 &&
+        input.acknowledgedSequence !== recording.lastAcceptedSequence
+      ) {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "The device outbox is not fully acknowledged",
+        );
+      }
+      const updated = await tx.updateDeviceRecording(recording.id, {
+        state: ack.cursor.state === "SYNCED" ? "SYNCED" : "DIRTY_UNCONFIRMED",
+        lastAcknowledgedSequence: ack.cursor.lastAcknowledgedSequence,
+      });
+      return this.deviceReceipt(updated);
+    });
+  }
+
+  async closeDeviceRecording(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingDeviceClose,
+  ): Promise<OfficiatingDeviceReceipt> {
+    await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
+    return this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const recording = await this.requireDeviceRecording(
+        tx,
+        board,
+        actorUserId,
+        input.epoch,
+        input.token,
+      );
+      await this.requireActiveOfficial(tx, board, actorUserId, this.now(), true);
+      if (recording.state !== "SYNCED") {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "Only a fully synchronized recording can close",
+        );
+      }
+      const receipt = closeDeviceRecording(
+        {
+          epoch: recording.id,
+          lastAcceptedSequence: recording.lastAcceptedSequence,
+          lastAcknowledgedSequence: recording.lastAcknowledgedSequence,
+          state: recording.state,
+        },
+        { lastSequence: input.lastSequence, boardRevision: board.revision, now: this.now() },
+      );
+      const updated = await tx.updateDeviceRecording(recording.id, {
+        state: "CLOSED",
+        closedAt: receipt.closedAt,
+        closureSequence: receipt.lastSequence,
+        closureBoardRevision: receipt.boardRevision,
+      });
+      return this.deviceReceipt(updated);
+    });
+  }
+
+  async overrideDeviceRecording(
+    actorUserId: string,
+    tournamentId: string,
+    tournamentMatchId: string,
+    input: OfficiatingDeviceOverride,
+  ): Promise<OfficiatingState> {
+    await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
+    await this.store.transaction(async (tx) => {
+      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      await tx.assertReviewer?.(tournamentMatchId, actorUserId);
+      const recording = await tx.findOpenDeviceRecording(board.id);
+      if (!recording) {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "There is no unresolved device recording",
+        );
+      }
+      await tx.updateDeviceRecording(recording.id, {
+        state: "OVERRIDDEN",
+        tokenDigest: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        overrideAt: this.now(),
+        overrideByUserId: actorUserId,
+        overrideReason: input.reason,
+      });
+    });
+    return this.state(actorUserId, tournamentId, tournamentMatchId);
   }
 
   // ----- organizer: optional referee mode -------------------------------------------------------------------------
@@ -279,7 +560,7 @@ export class RefereeBoardService {
     }
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
-      const now = this.now();
+      const now = tx.deviceCommandTime?.() ?? this.now();
       if (input.command === "SHOOTOUT" && input.shootoutCommand) {
         await this.editShootout(
           tx,
@@ -347,6 +628,12 @@ export class RefereeBoardService {
       }
       if (input.command === "ANNOUNCE_WINNER") {
         await this.requireActiveOfficial(tx, board, actorUserId, now, true);
+        if (!(await this.hasResolvedDeviceEvidence(tx, board))) {
+          throw new OfficiatingError(
+            "OFFICIATING_DEVICE_CONFLICT",
+            "The original recording must be synchronized and closed before advancement",
+          );
+        }
         const announcement = input.announcement;
         const existingReport = await tx.findReport(board.id);
         if (
@@ -501,12 +788,14 @@ export class RefereeBoardService {
         now,
         input.command === "START_EXTRA_TIME" || Boolean(extraTimeShootout),
       );
+      if (input.command !== "SEAL_REPORT") await this.invalidateClosedDeviceReceipt(tx, board);
       if (input.command === "START_EXTRA_TIME") {
         this.requireRevision(board, input.expectedRevision);
         const rules = board.rules?.extraTime;
         if (
           fixture.competition !== "KNOCKOUT" ||
           !rules ||
+          board.timedOutAt ||
           board.extraTimeStartedAt ||
           !board.knockoutDecisionDeadlineAt ||
           board.knockoutDecisionDeadlineAt <= now ||
@@ -521,7 +810,6 @@ export class RefereeBoardService {
           extraTimeStartedAt: now,
           extraTimePeriodStartSeconds: board.elapsedBeforePeriodSeconds,
           knockoutDecisionDeadlineAt: null,
-          timedOutAt: null,
           operationalDeadlineAt: new Date(base + (2 * rules.halfDurationMinutes + 30) * 60_000),
         });
         return;
@@ -627,12 +915,17 @@ export class RefereeBoardService {
       } else if (input.command === "END_FIRST_PERIOD") {
         next = endFirstPeriod(board, now);
       } else if (input.command === "START_SECOND_HALF") {
-        next = startSecondHalf(
-          board,
-          board.extraTimeHalfTimeEndsAt && board.extraTimeHalfTimeEndsAt < now
-            ? board.extraTimeHalfTimeEndsAt
-            : now,
-        );
+        if (
+          board.phase === "ET_HALF_TIME" &&
+          board.extraTimeHalfTimeEndsAt &&
+          board.extraTimeHalfTimeEndsAt > now
+        ) {
+          throw new OfficiatingError(
+            "OFFICIATING_INVALID_TRANSITION",
+            "Extra-time interval has not finished",
+          );
+        }
+        next = startSecondHalf(board, now);
       } else {
         next = fullTime(
           board.stoppageStartedAt
@@ -695,6 +988,7 @@ export class RefereeBoardService {
     command: NonNullable<OfficiatingPeriod["shootoutCommand"]>,
   ) {
     await this.requireActiveOfficial(tx, board, actorUserId, now, true);
+    await this.invalidateClosedDeviceReceipt(tx, board);
     const ledger = board.shootoutLedger;
     const report = await tx.findReport(board.id);
     const { action, key } = command;
@@ -787,6 +1081,8 @@ export class RefereeBoardService {
         },
         knockoutDecisionDeadlineAt: null,
         operationalDeadlineAt: null,
+        lastShootoutActivityAt: now,
+        shootoutInterruptedAt: null,
         revision,
       });
       return;
@@ -835,6 +1131,8 @@ export class RefereeBoardService {
     }
     const updated = await tx.saveBoard(board.id, {
       shootoutLedger: { ...ledger, records },
+      lastShootoutActivityAt: now,
+      shootoutInterruptedAt: null,
       reviewDeadlineAt: null,
       revision,
     });
@@ -869,23 +1167,47 @@ export class RefereeBoardService {
       const official = await tx.openAssignment(board.id);
       if (official?.status !== "ACTIVE") return false;
       if (
+        board.shootoutLedger &&
+        board.lastShootoutActivityAt &&
+        !board.shootoutInterruptedAt &&
+        board.lastShootoutActivityAt.getTime() + SHOOTOUT_INACTIVITY_MS <= cutoff.getTime()
+      ) {
+        const shootout = deriveShootout(
+          board.shootoutLedger,
+          board.shootoutLedger.records.map((record) => ({ id: record.id, ...record.action })),
+        );
+        const recording = await tx.latestDeviceRecording(board.id);
+        if (
+          !shootout.winningSide &&
+          recording &&
+          (await this.hasResolvedDeviceEvidence(tx, board))
+        ) {
+          const interruptedAt = new Date(
+            board.lastShootoutActivityAt.getTime() + SHOOTOUT_INACTIVITY_MS,
+          );
+          await tx.saveBoard(board.id, {
+            shootoutInterruptedAt: interruptedAt,
+            revision: board.revision + 1,
+          });
+          return true;
+        }
+        if (!shootout.winningSide) return false;
+      }
+      if (
         board.phase === "ET_HALF_TIME" &&
         board.extraTimeHalfTimeEndsAt &&
         board.extraTimeHalfTimeEndsAt <= cutoff &&
         board.operationalDeadlineAt &&
         board.extraTimeHalfTimeEndsAt < board.operationalDeadlineAt
       ) {
-        await tx.saveBoard(board.id, {
-          ...toPatch(startSecondHalf(board, board.extraTimeHalfTimeEndsAt)),
-          extraTimeHalfTimeEndsAt: null,
-          extraTimePeriodStartSeconds: board.elapsedBeforePeriodSeconds,
-        });
+        await tx.saveBoard(board.id, { extraTimeHalfTimeEndsAt: null });
         return true;
       }
       if (board.phase === "FULL_TIME") {
         if (board.knockoutDecisionDeadlineAt) {
           if (board.knockoutDecisionDeadlineAt > cutoff || board.extraTimeStartedAt) return false;
           if (competition !== "KNOCKOUT") return false;
+          if (!(await this.hasResolvedDeviceEvidence(tx, board))) return false;
           const report = await tx.findReport(board.id);
           if (report && report.status !== "RETURNED") return false;
           const events = await tx.listEvents(board.id);
@@ -1034,6 +1356,12 @@ export class RefereeBoardService {
     now: Date,
     shootout?: { home: number; away: number },
   ): Promise<void> {
+    if (!(await this.hasResolvedDeviceEvidence(tx, board))) {
+      throw new OfficiatingError(
+        "OFFICIATING_DEVICE_CONFLICT",
+        "The original recording must be synchronized and closed before sealing",
+      );
+    }
     const events = await tx.listEvents(board.id);
     const effective = effectiveMatchEvents(events);
     const score = goalsFor(effective);
@@ -1115,11 +1443,12 @@ export class RefereeBoardService {
     input: OfficiatingStoppage,
   ): Promise<OfficiatingState> {
     await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
-    const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const now = tx.deviceCommandTime?.() ?? this.now();
       this.requireRevision(board, input.expectedRevision);
-      await this.requireActiveOfficial(tx, board, actorUserId);
+      await this.requireActiveOfficial(tx, board, actorUserId, now);
+      await this.invalidateClosedDeviceReceipt(tx, board);
       if (board.pausedAt) {
         throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "Resume the match first");
       }
@@ -1138,8 +1467,10 @@ export class RefereeBoardService {
     await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const now = tx.deviceCommandTime?.() ?? this.now();
       this.requireRevision(board, input.expectedRevision);
-      await this.requireActiveOfficial(tx, board, actorUserId);
+      await this.requireActiveOfficial(tx, board, actorUserId, now);
+      await this.invalidateClosedDeviceReceipt(tx, board);
       if (board.pausedAt) {
         throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "Resume the match first");
       }
@@ -1283,6 +1614,12 @@ export class RefereeBoardService {
     let results: OfficialResultWriter | null = null;
     const reserved = await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      if (!(await this.hasResolvedDeviceEvidence(tx, board))) {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "The original recording must be synchronized and closed before report confirmation",
+        );
+      }
       if (board.reviewDeadlineAt) {
         throw new OfficiatingError(
           "OFFICIATING_INVALID_TRANSITION",
@@ -1431,7 +1768,7 @@ export class RefereeBoardService {
     const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
-      const now = this.now();
+      const now = tx.deviceCommandTime?.() ?? this.now();
       const reviewCorrection = Boolean(
         board.phase === "FULL_TIME" &&
         board.reviewDeadlineAt &&
@@ -1440,6 +1777,7 @@ export class RefereeBoardService {
         input.correctsEventId,
       );
       await this.requireActiveOfficial(tx, board, actorUserId, now, reviewCorrection);
+      await this.invalidateClosedDeviceReceipt(tx, board);
 
       // A retry of a recorded command returns that record. It must come from the current official and repeat the
       // same command; a reused key with different content is a conflict, never a silent overwrite.
@@ -1697,6 +2035,121 @@ export class RefereeBoardService {
     return fixture;
   }
 
+  private async requireDeviceRecording(
+    tx: FixtureTx,
+    board: BoardRow,
+    actorUserId: string,
+    epoch: string,
+    token: string,
+  ) {
+    const recording = await tx.findDeviceRecording(board.id, epoch);
+    const expected = recording ? Buffer.from(recording.tokenDigest, "hex") : Buffer.alloc(32);
+    const received = Buffer.from(createHash("sha256").update(token).digest("hex"), "hex");
+    if (
+      !recording ||
+      recording.officialUserId !== actorUserId ||
+      expected.length !== received.length ||
+      !timingSafeEqual(expected, received)
+    ) {
+      throw new OfficiatingError(
+        "OFFICIATING_FORBIDDEN",
+        "This device is not authorized for the recording",
+      );
+    }
+    return recording;
+  }
+
+  private mapDeviceTime(
+    recording: { clientClockAnchor: Date; serverClockAnchor: Date },
+    clientRecordedAt: Date,
+  ): Date {
+    const mapped = new Date(
+      recording.serverClockAnchor.getTime() +
+        (clientRecordedAt.getTime() - recording.clientClockAnchor.getTime()),
+    );
+    if (mapped < recording.serverClockAnchor) {
+      throw new OfficiatingError(
+        "OFFICIATING_DEVICE_CONFLICT",
+        "The device command predates its authenticated recording epoch",
+      );
+    }
+    return mapped;
+  }
+
+  private deviceReceipt(recording: {
+    id: string;
+    lastAcceptedSequence: number;
+    lastAcknowledgedSequence: number;
+    lastCommandBoardRevision: number;
+    state: "DIRTY_UNCONFIRMED" | "SYNCED" | "CLOSED" | "OVERRIDDEN";
+    closureSequence: number | null;
+    closureBoardRevision: number | null;
+  }): OfficiatingDeviceReceipt {
+    return {
+      epoch: recording.id,
+      acceptedSequence: recording.lastAcceptedSequence,
+      acknowledgedSequence: recording.lastAcknowledgedSequence,
+      boardRevision: recording.lastCommandBoardRevision,
+      syncState: recording.state,
+      closureReceipt:
+        recording.state === "CLOSED" &&
+        recording.closureSequence !== null &&
+        recording.closureBoardRevision !== null
+          ? {
+              epoch: recording.id,
+              lastSequence: recording.closureSequence,
+              boardRevision: recording.closureBoardRevision,
+            }
+          : null,
+    };
+  }
+
+  private async hasResolvedDeviceEvidence(tx: FixtureTx, board: BoardRow): Promise<boolean> {
+    const recording = await tx.latestDeviceRecording(board.id);
+    if (!recording || recording.state === "OVERRIDDEN") return true;
+    if (
+      recording.state !== "CLOSED" ||
+      recording.closureSequence === null ||
+      recording.closureBoardRevision === null ||
+      recording.closedAt === null ||
+      board.revision < recording.closureBoardRevision
+    ) {
+      return false;
+    }
+    return hasCurrentDeviceClosure(
+      {
+        epoch: recording.id,
+        lastAcceptedSequence: recording.lastAcceptedSequence,
+        lastAcknowledgedSequence: recording.lastAcknowledgedSequence,
+        state: "SYNCED",
+      },
+      {
+        epoch: recording.id,
+        lastSequence: recording.closureSequence,
+        boardRevision: recording.closureBoardRevision,
+        closedAt: recording.closedAt!,
+      },
+      recording.closureBoardRevision,
+    );
+  }
+
+  private async invalidateClosedDeviceReceipt(tx: FixtureTx, board: BoardRow): Promise<void> {
+    if (tx.deviceCommandTime?.()) return;
+    const recording = await tx.latestDeviceRecording(board.id);
+    if (recording?.state === "DIRTY_UNCONFIRMED" || recording?.state === "SYNCED") {
+      throw new OfficiatingError(
+        "OFFICIATING_DEVICE_CONFLICT",
+        "This fixture must be controlled through its original device recording",
+      );
+    }
+    if (recording?.state === "CLOSED") {
+      throw new OfficiatingError(
+        "OFFICIATING_DEVICE_CONFLICT",
+        "Prepare a new original-device recording epoch before recording another command",
+      );
+    }
+  }
+
   private requireEnabled(board: BoardRow): void {
     if (!board.enabled) {
       throw new OfficiatingError(
@@ -1748,7 +2201,7 @@ export class RefereeBoardService {
     snapshot: Awaited<ReturnType<RefereeBoardStore["readBoard"]>>,
     now: Date,
   ): Promise<OfficiatingState> {
-    const { board, open, events, lineup, report, reportActions } = snapshot;
+    const { board, open, events, lineup, report, reportActions, deviceRecording } = snapshot;
     const clock: ClockState = board ?? EMPTY_CLOCK;
     const ledger = board?.shootoutLedger;
     const shootout =
@@ -1871,6 +2324,15 @@ export class RefereeBoardService {
       timedOutAt: expiredAt?.toISOString() ?? null,
       reviewDeadlineAt: board?.reviewDeadlineAt?.toISOString() ?? null,
       knockoutDecisionDeadlineAt: board?.knockoutDecisionDeadlineAt?.toISOString() ?? null,
+      lastShootoutActivityAt: board?.lastShootoutActivityAt?.toISOString() ?? null,
+      shootoutInterruptedAt: board?.shootoutInterruptedAt?.toISOString() ?? null,
+      ...(privileged && {
+        deviceEvidencePending: Boolean(
+          deviceRecording &&
+          deviceRecording.state !== "CLOSED" &&
+          deviceRecording.state !== "OVERRIDDEN",
+        ),
+      }),
       pausedAt: board?.pausedAt?.toISOString() ?? null,
       ...(shootout &&
         ledger &&

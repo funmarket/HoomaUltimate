@@ -316,6 +316,65 @@ export const officiatingEventSchema = z.discriminatedUnion("kind", [
     }),
 ]);
 
+const deviceEpoch = z.string().uuid();
+const deviceToken = z.string().regex(/^[a-f0-9]{64}$/);
+const deviceSequence = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+const deviceDigest = z.string().regex(/^[a-f0-9]{64}$/);
+
+export const officiatingDevicePrepareSchema = z
+  .object({
+    deviceId: z.string().uuid(),
+    clientClockAnchor: z.string().datetime(),
+  })
+  .strict();
+export const officiatingDeviceReplaySchema = z
+  .object({
+    epoch: deviceEpoch,
+    token: deviceToken,
+    sequence: deviceSequence,
+    idempotencyKey: commandKey,
+    payloadDigest: deviceDigest,
+    recordedAt: z.string().datetime(),
+    command: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("PERIOD"), payload: officiatingPeriodSchema }).strict(),
+      z.object({ kind: z.literal("STOPPAGE"), payload: officiatingStoppageSchema }).strict(),
+      z.object({ kind: z.literal("ADDED_TIME"), payload: officiatingAddedTimeSchema }).strict(),
+      z.object({ kind: z.literal("EVENT"), payload: officiatingEventSchema }).strict(),
+    ]),
+  })
+  .strict();
+export const officiatingDeviceAckSchema = z
+  .object({
+    epoch: deviceEpoch,
+    token: deviceToken,
+    acknowledgedSequence: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    outboxRemainingCount: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  })
+  .strict();
+export const officiatingDeviceCloseSchema = z
+  .object({ epoch: deviceEpoch, token: deviceToken, lastSequence: z.number().int().min(0) })
+  .strict();
+export const officiatingDeviceOverrideSchema = z
+  .object({ reason: z.string().trim().min(3).max(300) })
+  .strict();
+
+export const officiatingDeviceSessionSchema = z.object({
+  epoch: deviceEpoch,
+  token: deviceToken,
+  serverClockAnchor: z.string().datetime(),
+  acknowledgedSequence: z.number().int().min(0),
+});
+export const officiatingDeviceReceiptSchema = z.object({
+  epoch: deviceEpoch,
+  acceptedSequence: z.number().int().min(0),
+  acknowledgedSequence: z.number().int().min(0),
+  boardRevision: revision,
+  syncState: z.enum(["DIRTY_UNCONFIRMED", "SYNCED", "CLOSED", "OVERRIDDEN"]),
+  closureReceipt: z
+    .object({ epoch: deviceEpoch, lastSequence: z.number().int().min(0), boardRevision: revision })
+    .nullable(),
+});
+
 export const officiatingTimelineEventSchema = z.object({
   ownGoal: z.boolean().optional(),
   assistName: z.string().nullable().optional(),
@@ -393,6 +452,9 @@ export const officiatingStateSchema = z.object({
   timedOutAt: z.string().datetime().nullable().optional(),
   reviewDeadlineAt: z.string().datetime().nullable().optional(),
   knockoutDecisionDeadlineAt: z.string().datetime().nullable().optional(),
+  lastShootoutActivityAt: z.string().datetime().nullable().optional(),
+  shootoutInterruptedAt: z.string().datetime().nullable().optional(),
+  deviceEvidencePending: z.boolean().optional(),
   pausedAt: z.string().datetime().nullable().optional(),
   /** The rule set frozen at kickoff; null before kickoff. Only the supported revision is ever returned. */
   penaltySeries: z
@@ -479,6 +541,13 @@ export type OfficiatingPeriod = z.infer<typeof officiatingPeriodSchema>;
 export type OfficiatingStoppage = z.infer<typeof officiatingStoppageSchema>;
 export type OfficiatingAddedTime = z.infer<typeof officiatingAddedTimeSchema>;
 export type OfficiatingEvent = z.infer<typeof officiatingEventSchema>;
+export type OfficiatingDevicePrepare = z.infer<typeof officiatingDevicePrepareSchema>;
+export type OfficiatingDeviceReplay = z.infer<typeof officiatingDeviceReplaySchema>;
+export type OfficiatingDeviceAck = z.infer<typeof officiatingDeviceAckSchema>;
+export type OfficiatingDeviceClose = z.infer<typeof officiatingDeviceCloseSchema>;
+export type OfficiatingDeviceOverride = z.infer<typeof officiatingDeviceOverrideSchema>;
+export type OfficiatingDeviceSession = z.infer<typeof officiatingDeviceSessionSchema>;
+export type OfficiatingDeviceReceipt = z.infer<typeof officiatingDeviceReceiptSchema>;
 export type OfficiatingSideLineup = z.infer<typeof officiatingSideLineupSchema>;
 export type OfficiatingState = z.infer<typeof officiatingStateSchema>;
 export type OfficiatingTimelineEvent = z.infer<typeof officiatingTimelineEventSchema>;

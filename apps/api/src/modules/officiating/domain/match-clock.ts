@@ -139,7 +139,6 @@ export function endFirstPeriod(state: ClockState, now: Date): ClockState {
     phase: state.phase === "ET_FIRST_HALF" ? "ET_HALF_TIME" : "HALF_TIME",
     periodStartedAt: null,
     elapsedBeforePeriodSeconds: clockSecondsAt(state, now),
-    announcedAddedMinutes: 0,
     revision: state.revision + 1,
   };
 }
@@ -225,6 +224,12 @@ export function announceAddedTime(state: ClockState, minutes: number): ClockStat
     throw new OfficiatingError(
       "OFFICIATING_INVALID_TRANSITION",
       "Added time is announced during a running period",
+    );
+  }
+  if (minutes < state.announcedAddedMinutes) {
+    throw new OfficiatingError(
+      "OFFICIATING_INVALID_TRANSITION",
+      "Announced added time cannot be reduced",
     );
   }
   return { ...state, announcedAddedMinutes: minutes, revision: state.revision + 1 };
