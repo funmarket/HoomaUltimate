@@ -56,3 +56,15 @@ test("a starter who left the Team after publication makes the Team not ready", (
   });
   assert.deepEqual(result.reasons, ["LINEUP_PLAYER_INACTIVE"]);
 });
+
+test("guest and fixture-local identities cannot fill registered TeamPlayer readiness slots", () => {
+  for (const nonMember of ["registered-guest-user", "fixture-local-player"]) {
+    const result = evaluateTeamReadiness("FIVE_V_FIVE", {
+      activePlayerIds: ids(4),
+      publishedStarters: [...ids(4), nonMember],
+    });
+    assert.equal(result.ready, false);
+    assert.ok(result.reasons.includes("ROSTER_BELOW_MINIMUM"));
+    assert.ok(result.reasons.includes("LINEUP_PLAYER_INACTIVE"));
+  }
+});
