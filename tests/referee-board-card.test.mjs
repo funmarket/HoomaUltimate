@@ -51,6 +51,14 @@ test("TeamGame Board mount is stable across setup revisions and refreshes", () =
   assert.match(panel, /contextKey =/);
 });
 
+test("Inline and focused views preserve one account-and-fixture Board subtree", () => {
+  assert.match(panel, /import \{ RefereeConsole \} from "\.\/RefereeConsole"/);
+  assert.match(panel, /const inConsole = consoleAvailable && consoleContext === contextKey/);
+  assert.match(panel, /<RefereeConsole key=\{contextKey\} focused=\{inConsole\}/);
+  assert.doesNotMatch(panel, /return inConsole \?/);
+  assert.match(card, /data-console-exit/);
+});
+
 test("The panel wires the Board card to the server handlers and no superseded card remains", () => {
   assert.match(panel, /<RefereeBoardCard/);
   assert.doesNotMatch(panel, /RefereeRoomCard|RefereeActivationCard/);

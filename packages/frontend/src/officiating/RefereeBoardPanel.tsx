@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { refereeWinnerReasonSchema } from "@hooma/contracts/officiating";
 import type {
   RefereeWinnerReason,
@@ -9,6 +9,7 @@ import type {
 } from "@hooma/contracts/officiating";
 import { PenaltyShootoutControls } from "./PenaltyShootoutControls";
 import { RefereeBoardCard, type RefereeBoardCardEvent } from "./RefereeBoardCard";
+import { RefereeConsole } from "./RefereeConsole";
 import type { RefereeEventKind } from "../referee/RefereeEventIcons";
 import type { RefereeBoardApi } from "./api";
 import { useIdentityScope } from "../identity-scope";
@@ -73,6 +74,13 @@ export function RefereeBoardPanel({
   const [winnerNote, setWinnerNote] = useState("");
   const [winnerOpen, setWinnerOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
+  const [consoleContext, setConsoleContext] = useState<string>();
+  const openConsole = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  const exitConsole = useCallback(() => {
+    returnFocus.current = true;
+    setConsoleContext(undefined);
+  }, []);
   // The command key of the last command this viewer sent; the receipt is read back from the server timeline by key.
   const [receiptKey, setReceiptKey] = useState<string | null>(null);
   // The pending event whose command key is reused until the server confirms or refuses it. It belongs to one context.
@@ -81,6 +89,7 @@ export function RefereeBoardPanel({
   // A different fixture or viewer discards every selection, sheet and pending command key from the previous context.
   useEffect(() => {
     pendingEvent.current = null;
+    setConsoleContext(undefined);
     setSheet(null);
     setSheetSide("HOME");
     setScorer("");
@@ -99,6 +108,12 @@ export function RefereeBoardPanel({
     setAwayPenalties("");
     setReceiptKey(null);
   }, [contextKey]);
+
+  useEffect(() => {
+    if (!returnFocus.current || consoleContext !== undefined) return;
+    returnFocus.current = false;
+    openConsole.current?.focus();
+  }, [consoleContext]);
 
   // The clock is the server's reading plus the time since that reading was received: no API call per second.
   const receivedAt = useMemo(() => Date.now(), [state]);
@@ -142,6 +157,12 @@ export function RefereeBoardPanel({
     phase === "SECOND_HALF" ||
     phase === "ET_FIRST_HALF" ||
     phase === "ET_SECOND_HALF";
+  const consoleAvailable =
+    canControl &&
+    (playingPeriod || phase === "HALF_TIME" || phase === "ET_HALF_TIME") &&
+    typeof HTMLDialogElement !== "undefined" &&
+    typeof HTMLDialogElement.prototype.showModal === "function";
+  const inConsole = consoleAvailable && consoleContext === contextKey;
   const voidableGoal = state.timeline.find((event) => event.id === state.viewer.canVoidGoldenGoal);
   const live = playingPeriod && !paused && !timedOut;
   const needsShootout = state.competition === "KNOCKOUT" && state.score.home === state.score.away;
@@ -256,7 +277,7 @@ export function RefereeBoardPanel({
     !state.abandoned
   )
     return null;
-  return (
+  const boardContent = (
     <section className="referee-board-panel" aria-label="Referee Board">
       {isOrganizer ? (
         <section className="referee-board-panel__appointment" aria-label="Appointment">
@@ -365,7 +386,19 @@ export function RefereeBoardPanel({
         </p>
       ) : null}
 
+      {!inConsole && consoleAvailable ? (
+        <button
+          type="button"
+          ref={openConsole}
+          className="referee-board-panel__action referee-board-panel__console-entry"
+          onClick={() => setConsoleContext(contextKey)}
+        >
+          Open match console
+        </button>
+      ) : null}
+
       <RefereeBoardCard
+        onExitConsole={inConsole ? exitConsole : undefined}
         home={model.home}
         away={model.away}
         phaseLabel={
@@ -1015,6 +1048,11 @@ export function RefereeBoardPanel({
         </p>
       ) : null}
     </section>
+  );
+  return (
+    <RefereeConsole key={contextKey} focused={inConsole} onExit={exitConsole}>
+      {boardContent}
+    </RefereeConsole>
   );
 }
 

@@ -35,6 +35,7 @@ export interface RefereeBoardCardProps {
   readonly stoppage: { readonly label: string; readonly running: boolean } | null;
   readonly events: ReadonlyArray<RefereeBoardCardEvent>;
   readonly pending?: boolean;
+  readonly onExitConsole?: (() => void) | undefined;
   /** Shown in place of the live controls before kickoff and after full time (kickoff, report). */
   readonly clockControl?: ReactNode | undefined;
   readonly outOfPlay?: ReactNode | undefined;
@@ -60,6 +61,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
     stoppage,
     events,
     pending = false,
+    onExitConsole,
     clockControl,
     outOfPlay,
     onRecordEvent,
@@ -73,6 +75,29 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
   return (
     <section className="referee-board-card" aria-label="Referee Board">
       <header className="referee-board-card__header">
+        {onExitConsole ? (
+          <button
+            type="button"
+            className="referee-board-card__exit"
+            onClick={onExitConsole}
+            aria-label="Back to fixture"
+            data-console-exit
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M19 12H5m7-7-7 7 7 7" />
+            </svg>
+          </button>
+        ) : null}
         <div className="referee-board-card__title">
           <WhistleMark />
           <h2>
