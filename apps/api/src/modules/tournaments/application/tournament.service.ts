@@ -581,10 +581,8 @@ export class TournamentService {
     tournamentId: string,
     matchId: string,
   ): Promise<TournamentViewerTeamStats> {
-    await this.detail(userId, tournamentId);
-    const record = await this.repository.getDetail(tournamentId);
-    if (!record) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
-    const match = record.matches.find((candidate) => candidate.id === matchId);
+    const detail = await this.detail(userId, tournamentId);
+    const match = detail.matches.find((candidate) => candidate.id === matchId);
     if (!match) throw new TournamentError("TOURNAMENT_MATCH_NOT_FOUND", "Match not found");
     const confirmed = await this.repository.confirmedFactsForMatch(matchId);
     const live = confirmed.length === 0 && !match.completedAt
