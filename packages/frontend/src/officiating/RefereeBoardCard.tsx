@@ -99,7 +99,6 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         <div className="referee-board-card__clock" aria-label="Match clock">
           {clockLabel}
         </div>
-        {clockControl}
       </div>
 
       {live || stoppage ? (
@@ -187,6 +186,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
 
       {live && (onOpenAddedTime || onOpenPeriodControls) ? (
         <div className="referee-board-card__controls">
+          {clockControl}
           {onOpenAddedTime ? (
             <button type="button" disabled={pending} onClick={onOpenAddedTime}>
               Added time

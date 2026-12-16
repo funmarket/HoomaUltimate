@@ -35,6 +35,22 @@ test("The approved live controls are present: four events, stoppage, added time,
   assert.match(card, /Match events/);
 });
 
+test("Pause and Resume sit beside Added time in the live control row", () => {
+  const controls = card.slice(card.indexOf('className="referee-board-card__controls"'));
+  assert.match(controls, /\{clockControl\}[\s\S]*Added time/);
+  assert.doesNotMatch(
+    card.slice(0, card.indexOf('className="referee-board-card__controls"')),
+    /\{clockControl\}/,
+  );
+});
+
+test("TeamGame Board mount is stable across setup revisions and refreshes", () => {
+  const page = source("packages/frontend/src/officiating/TeamGameRefereePage.tsx");
+  assert.match(page, /<RefereeBoardPanel\s+api=\{boardApi\}/);
+  assert.doesNotMatch(page, /<RefereeBoardPanel\s+key=\{/);
+  assert.match(panel, /contextKey =/);
+});
+
 test("The panel wires the Board card to the server handlers and no superseded card remains", () => {
   assert.match(panel, /<RefereeBoardCard/);
   assert.doesNotMatch(panel, /RefereeRoomCard|RefereeActivationCard/);

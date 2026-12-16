@@ -249,7 +249,6 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
             ) : null}
             {canShowBoard ? (
               <RefereeBoardPanel
-                key={`${state.revision}|${refresh}`}
                 api={boardApi}
                 onSetupChanged={() => setRefresh((value) => value + 1)}
                 tournamentId={gameId}
