@@ -234,6 +234,9 @@ test("The Tournament whistle opens review and sealing projects official facts ex
         expectedRevision: 0,
       })
     ).json;
+    assert.equal((await call("POST", `${board}/appointment`, outsider.cookie, {
+      mode: "APPOINT", officialUserId: official.userId, expectedRevision: state.revision,
+    })).status, 403);
     state = (
       await call("POST", `${board}/appointment`, organizer.cookie, {
         mode: "APPOINT",
@@ -349,6 +352,13 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       command: unauthorizedCommand,
     });
     assert.equal(unauthorizedReplay.status, 403);
+    const homeLineup = `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.homeEntryId}`;
+    const beforeLineup = await call("GET", homeLineup, homeManager.cookie);
+    assert.equal(beforeLineup.status, 200);
+    assert.equal(beforeLineup.json, null);
+    assert.equal((await call("GET", homeLineup, outsider.cookie)).status, 403);
+    assert.equal((await call("GET", homeLineup, awayManager.cookie)).status, 403);
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
     const freezeHome = await call(
       "PUT",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.homeEntryId}`,
@@ -359,6 +369,10 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       },
     );
     assert.equal(freezeHome.status, 204, freezeHome.text.slice(0, 200));
+    const savedLineup = await call("GET", homeLineup, homeManager.cookie);
+    assert.equal(savedLineup.status, 200);
+    assert.deepEqual(savedLineup.json, { starterUserIds: [home1.userId], benchUserIds: [] });
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
     const freezeAway = await call(
       "PUT",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.awayEntryId}`,
@@ -369,6 +383,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       },
     );
     assert.equal(freezeAway.status, 204);
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, true);
 
     // Play: authenticated original-device replay of kickoff, one home goal, both periods and full time.
     const period = (command: string) => async (expectedRevision: number) =>
@@ -537,6 +552,14 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       assert.equal(response.json.report.status, "CONFIRMED");
     }
 
+    for (const viewer of [official, organizer]) {
+      const closed = await call("GET", board, viewer.cookie);
+      assert.equal(closed.status, 200);
+      assert.equal(closed.json.report.status, "CONFIRMED");
+      assert.equal(closed.json.viewer.canControl, false);
+      assert.equal(closed.json.viewer.canKickoff, false);
+    }
+    assert.equal((await call("GET", board, outsider.cookie)).json.report, null);
     const after = (await call("GET", `/api/v1/tournaments/${tournamentId}`, organizer.cookie)).json;
     const played = after.matches.find((candidate: { id: string }) => candidate.id === m);
     assert.equal(played.homeScore, 1);

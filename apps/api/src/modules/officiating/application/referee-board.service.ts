@@ -2625,12 +2625,28 @@ export class RefereeBoardService {
           role === "OFFICIAL" &&
           enabled &&
           !fixture.abandonedAt &&
+          !fixture.completed &&
           clock.phase !== "FULL_TIME" &&
           !board?.timedOutAt &&
           (!board?.operationalDeadlineAt || board.operationalDeadlineAt > now),
+        ...(!fixture.teamGameId && {
+          canKickoff:
+            role === "OFFICIAL" &&
+            enabled &&
+            this.confirmation.enabled &&
+            !fixture.completed &&
+            !fixture.abandonedAt &&
+            !board?.timedOutAt &&
+            fixture.tournamentStatus === "IN_PROGRESS" &&
+            clock.phase === "READY" &&
+            [fixture.homeEntryId, fixture.awayEntryId].every((entryId) =>
+              entryId !== null && lineup.some((row) => row.entryId === entryId && row.role === "STARTER"),
+            ),
+        }),
         canCorrectReview:
           role === "OFFICIAL" &&
           !fixture.abandonedAt &&
+          !fixture.completed &&
           Boolean(board?.reviewDeadlineAt && board.reviewDeadlineAt > now),
         canRecordExtraTimeShootout:
           role === "OFFICIAL" &&
@@ -2692,11 +2708,13 @@ export class RefereeBoardService {
         canSealReport:
           role === "OFFICIAL" &&
           !fixture.abandonedAt &&
+          !fixture.completed &&
           report?.status === "SUBMITTED" &&
           Boolean(board?.reviewDeadlineAt || board?.timedOutAt),
-        canManage: fixture.isOrganizer && !fixture.teamGameId,
+        canManage: fixture.isOrganizer && !fixture.teamGameId && !fixture.completed,
         canReviewReport: false,
-        canActivate: fixture.isOrganizer && !fixture.teamGameId && this.confirmation.enabled,
+        canActivate:
+          fixture.isOrganizer && !fixture.teamGameId && !fixture.completed && this.confirmation.enabled,
       },
       // The report is an official record: only the people running the board see it.
       report:

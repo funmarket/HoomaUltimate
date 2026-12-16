@@ -1018,3 +1018,27 @@
 .tournaments-entry-crest-link:focus-visible,
 .tournaments-entry-name a:focus-visible { outline: 2px solid var(--teams-accent); outline-offset: 3px; }
 .tournaments-entry-name a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* Fixture presentation uses the existing card artwork and Board's canonical clock. */
+.team-match-card__phase,
+.team-match-card__clock {
+  margin: 0;
+  text-align: center;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.team-match-card__clock {
+  font-variant-numeric: tabular-nums;
+  color: var(--teams-accent);
+  font-size: 1.2rem;
+}
+.team-match-card__actions > :is(.lineup-freeze, .referee-board-panel, .tournament-match-events, .tournaments-team-totals) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.tournament-match-events li {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.lineup-freeze__pick[aria-pressed="true"]:disabled {
+  opacity: 1;
+}

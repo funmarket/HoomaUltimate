@@ -88,7 +88,7 @@ export function TournamentEntries({
             {entry.team ? (
               <Link
                 to={`/teams/${encodeURIComponent(entry.team.id)}`}
-                state={{ returnTo }}
+                state={{ returnTo, returnState: { tab: "teams" } }}
                 aria-label={`Open ${entry.team.name} team`}
                 className="tournaments-entry-crest-link"
               >
@@ -103,7 +103,7 @@ export function TournamentEntries({
             )}
             <span className="tournaments-entry-name">
               {entry.team ? (
-                <Link to={`/teams/${encodeURIComponent(entry.team.id)}`} state={{ returnTo }}>
+                <Link to={`/teams/${encodeURIComponent(entry.team.id)}`} state={{ returnTo, returnState: { tab: "teams" } }}>
                   {entry.seed ? `${entry.seed}. ` : ""}{entry.team.name}
                 </Link>
               ) : (

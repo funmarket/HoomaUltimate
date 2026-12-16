@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import { TeamCalendarIcon, TeamPinIcon } from "./TeamCardIcons.js";
 import { UserAvatar } from "../media/UserAvatar.js";
 import { TeamBadge } from "./TeamMedia.js";
@@ -23,8 +23,11 @@ export interface TeamMatchCardProps {
   readonly home: TeamMatchCardSide | null;
   readonly away: TeamMatchCardSide | null;
   /** Optional canonical Team destinations; external and unresolved sides remain unlinked. */
-  readonly homeHref?: string;
-  readonly awayHref?: string;
+  readonly homeHref?: string | undefined;
+  readonly awayHref?: string | undefined;
+  readonly onTeamClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
+  readonly phaseLabel?: string | undefined;
+  readonly clockLabel?: string | undefined;
   /** Text for a `null` side, e.g. "To be decided" or "Bye". */
   readonly openLabel?: string;
   /** Per-side text for a `null` side, e.g. "Winner of Semi-final 2"; falls back to `openLabel`. */
@@ -46,10 +49,12 @@ function Side({
   team,
   openLabel,
   href,
+  onClick,
 }: {
   readonly team: TeamMatchCardSide | null;
   readonly openLabel: string;
-  readonly href?: string;
+  readonly href?: string | undefined;
+  readonly onClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
 }) {
   if (!team) {
     return (
@@ -72,7 +77,7 @@ function Side({
   return (
     <div className="team-match-card__side">
       {href ? (
-        <a className="team-match-card__identity-link" href={href}>
+        <a className="team-match-card__identity-link" href={href} onClick={onClick}>
           {identity}
         </a>
       ) : identity}
@@ -110,10 +115,13 @@ export function TeamMatchCard({
   away,
   homeHref,
   awayHref,
+  onTeamClick,
   openLabel = "To be decided",
   homeOpenLabel = openLabel,
   awayOpenLabel = openLabel,
   centerLabel = "VS",
+  phaseLabel,
+  clockLabel,
   dateLabel,
   formatLabel,
   venue,
@@ -136,11 +144,13 @@ export function TeamMatchCard({
           {statusLabel}
         </span>
       </div>
+      {phaseLabel ? <p className="team-match-card__phase">{phaseLabel}</p> : null}
       <div className="team-match-card__teams">
-        <Side team={home} openLabel={homeOpenLabel} href={homeHref} />
+        <Side team={home} openLabel={homeOpenLabel} href={homeHref} onClick={onTeamClick} />
         <span className="team-match-card__vs">{centerLabel}</span>
-        <Side team={away} openLabel={awayOpenLabel} href={awayHref} />
+        <Side team={away} openLabel={awayOpenLabel} href={awayHref} onClick={onTeamClick} />
       </div>
+      {clockLabel ? <p className="team-match-card__clock">{clockLabel}</p> : null}
       <ul className="team-match-card__meta">
         <li>
           <TeamCalendarIcon />

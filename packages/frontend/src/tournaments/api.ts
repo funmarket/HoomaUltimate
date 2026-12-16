@@ -1,5 +1,6 @@
 import type {
   TournamentCreate,
+  TournamentFrozenLineup,
   TournamentDetail,
   TournamentDrawPreview,
   TournamentDrawPreviewInput,
@@ -84,6 +85,17 @@ export function createTournamentsApi(transport: HoomaTransport) {
         transport,
         `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/result`,
         json("POST", input),
+      ),
+    readFrozenLineup: (
+      tournamentId: string,
+      matchId: string,
+      entryId: string,
+      signal?: AbortSignal,
+    ) =>
+      request<TournamentFrozenLineup>(
+        transport,
+        `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/lineup/${encodeURIComponent(entryId)}`,
+        signal ? { signal } : undefined,
       ),
     /** A Team manager freezes one side's lineup before kickoff; the server checks authority and membership. */
     freezeLineup: (

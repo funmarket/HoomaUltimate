@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type MouseEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { TeamMatchCard } from "@hooma/ui/team";
 import type {
   TournamentDetail,
@@ -6,12 +7,14 @@ import type {
   TournamentResultRevision,
   TournamentTeamFacts,
 } from "@hooma/contracts/tournaments";
+import { useIdentityScope } from "../identity-scope";
 import { instantToZonedInput } from "../time/zoned-wall-time";
 import { fixtureRoundLabel, formatKickoff, viewerTimeZone } from "./tournament-format";
-import { RefereeBoardPanel } from "../officiating/RefereeBoardPanel";
+import { RefereeBoardPanel, type FixturePresentation } from "../officiating/RefereeBoardPanel";
 import type { RefereeBoardApi } from "../officiating/api";
 import { TournamentLineupFreeze, type LineupFreezeApi } from "./TournamentLineupFreeze";
 import { TournamentTeamTotals } from "./TournamentTeamTotals";
+import { readFixtureReturn, readReturnState } from "./tournament-navigation";
 import { matchKind, matchStatus } from "./tournament-bracket";
 
 type Tool = "fixture" | "result" | "history" | null;
@@ -275,6 +278,22 @@ export function TournamentFixture({
   lineup?: LineupFreezeApi | undefined;
 }) {
   const [tool, setTool] = useState<Tool>(null);
+  const account = useIdentityScope();
+  const location = useLocation();
+  const navigate = useNavigate();
+  function openTeam(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const destination = event.currentTarget.getAttribute("href");
+    if (!destination) return;
+    navigate(destination, {
+      state: {
+        returnTo: location.pathname + location.search + location.hash,
+        returnState: { ...readReturnState(location.state), scrollY: window.scrollY },
+        fixtureReturn: readFixtureReturn(location.state),
+      },
+    });
+  }
   const side = (entryId: string | null): Side => {
     const entry = entryId ? entries.get(entryId) : undefined;
     if (!entry) return null;
@@ -316,17 +335,20 @@ export function TournamentFixture({
       return ok;
     });
 
-  return (
+  const renderFixture = (board: ReactNode, presentation?: FixturePresentation) => (
     <TeamMatchCard
       eyebrow={`${fixtureRoundLabel(match.round, totalRounds, tournament.competition)} · ${match.position}`}
-      statusLabel={status.label}
-      statusTone={status.tone}
+      statusLabel={played ? status.label : presentation?.live ? "Live" : presentation?.phaseLabel ?? status.label}
+      statusTone={!played && presentation?.live ? "accent" : status.tone}
+      phaseLabel={presentation?.phaseLabel}
+      clockLabel={presentation?.clockLabel}
       home={home}
       away={away}
-      homeHref={home ? `/teams/${encodeURIComponent(home.id)}` : undefined}
-      awayHref={away ? `/teams/${encodeURIComponent(away.id)}` : undefined}
+      homeHref={home && match.homeEntryId && entries.get(match.homeEntryId)?.team ? `/teams/${encodeURIComponent(home.id)}` : undefined}
+      awayHref={away && match.awayEntryId && entries.get(match.awayEntryId)?.team ? `/teams/${encodeURIComponent(away.id)}` : undefined}
+      onTeamClick={openTeam}
       openLabel={bye ? "Bye" : "To be decided"}
-      centerLabel={played ? `${match.homeScore}-${match.awayScore}` : bye ? "—" : "VS"}
+      centerLabel={played ? `${match.homeScore}-${match.awayScore}` : presentation ? `${presentation.score.home}:${presentation.score.away}` : bye ? "—" : "VS"}
       dateLabel={
         bye
           ? "Advances to the next round"
@@ -407,7 +429,7 @@ export function TournamentFixture({
             if (!entryId || !entry?.canManageLineup || !entry.team) return null;
             return (
               <TournamentLineupFreeze
-                key={entryId}
+                key={`${account ?? "none"}:${entryId}`}
                 api={lineup}
                 tournamentId={tournament.id}
                 matchId={match.id}
@@ -418,10 +440,15 @@ export function TournamentFixture({
             );
           })
         : null}
-      {/* The Board decides its own visibility from server roles; this mounts it for running fixtures only. */}
-      {referee && tournament.status === "IN_PROGRESS" && match.homeEntryId && match.awayEntryId ? (
-        <RefereeBoardPanel api={referee} tournamentId={tournament.id} matchId={match.id} />
-      ) : null}
+      {board}
     </TeamMatchCard>
   );
+  return referee && (running || tournament.status === "COMPLETED") && ready && !bye ? (
+    <RefereeBoardPanel
+      api={referee}
+      tournamentId={tournament.id}
+      matchId={match.id}
+      renderFixture={renderFixture}
+    />
+  ) : renderFixture(null);
 }

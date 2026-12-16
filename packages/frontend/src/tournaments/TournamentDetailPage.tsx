@@ -377,7 +377,9 @@ function TournamentDetail({
             <p className="muted">
               {pending.length > 0
                 ? `Decide ${pending.length} pending ${pending.length === 1 ? "entry" : "entries"} before starting.`
-                : "Teams are seeded in the order they entered; top seeds get byes when the field is not a power of two."}
+                : isLeague
+                  ? "Every accepted team plays the other teams in the round robin."
+                  : "Teams are seeded in the order they entered; top seeds get byes when the field is not a power of two."}
             </p>
             <TournamentDrawPreview
               detail={detail}

@@ -18,6 +18,7 @@ import type {
   TournamentStart,
   TournamentSummary,
   TournamentLineupFreeze,
+  TournamentFrozenLineup,
   TournamentTeamFacts,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
@@ -437,6 +438,25 @@ export class TournamentService {
   async resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]> {
     await this.requireTournament(tournamentId);
     return this.repository.resultHistory(tournamentId, matchId);
+  }
+
+  /** A current manager may read only their own fixture side's frozen lineup. */
+  async readFrozenLineup(
+    userId: string,
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+  ): Promise<TournamentFrozenLineup> {
+    await this.requireTournament(tournamentId);
+    const entry = await this.repository.findEntry(tournamentId, entryId);
+    if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+    if (!(await this.teams.canManageTeamEvents(entry.teamId, userId))) {
+      throw new TournamentError(
+        "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+        "Only a manager of this Team can read its frozen lineup",
+      );
+    }
+    return this.repository.readFrozenLineup(tournamentId, matchId, entryId);
   }
 
   /** A Team manager freezes their side's lineup for one fixture before kickoff. */

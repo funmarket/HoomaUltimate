@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { refereeWinnerReasonSchema } from "@hooma/contracts/officiating";
 import type {
   RefereeWinnerReason,
@@ -17,11 +17,21 @@ import { useIdentityScope } from "../identity-scope";
 import { useRefereeBoard, type BoardCommandOutcome } from "./use-referee-board";
 import "./referee-board-panel.css";
 
+export interface FixturePresentation {
+  readonly score: OfficiatingState["score"];
+  readonly phaseLabel: string;
+  readonly clockLabel: string;
+  readonly live: boolean;
+  readonly paused: boolean;
+}
+
 export interface RefereeBoardPanelProps {
   readonly api: RefereeBoardApi;
   readonly tournamentId: string;
   readonly matchId: string;
   readonly onSetupChanged?: () => void;
+  /** Inline Tournament fixture uses the same server read and clock as this Board. */
+  readonly renderFixture?: (board: ReactNode, presentation?: FixturePresentation) => ReactNode;
 }
 
 const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
@@ -58,6 +68,7 @@ export function RefereeBoardPanel({
   tournamentId,
   matchId,
   onSetupChanged,
+  renderFixture,
 }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
@@ -142,9 +153,9 @@ export function RefereeBoardPanel({
   const model = useMemo(() => (state ? toCardModel(state, liveExtra) : null), [state, liveExtra]);
 
   // Signed out: no account-private Board state is requested or shown.
-  if (account === null) return null;
+  if (account === null) return renderFixture?.(null) ?? null;
   if (!state || !model) {
-    return (
+    const loading = (
       <section className="referee-board-panel" aria-live="polite">
         <p className="referee-board-panel__status">{error || "Loading the Referee Board…"}</p>
         {error ? (
@@ -158,9 +169,11 @@ export function RefereeBoardPanel({
         ) : null}
       </section>
     );
+    return renderFixture ? renderFixture(loading) : loading;
   }
 
-  const canControl = state.viewer.canControl;
+  const canControl = state.viewer.canControl && !state.fixture.completed;
+  const canKickoff = canControl && (state.viewer.canKickoff ?? Boolean(state.teamGameId));
   const assignment = state.assignment;
   const phase = state.phase;
   const paused = Boolean(state.pausedAt);
@@ -177,7 +190,7 @@ export function RefereeBoardPanel({
     typeof HTMLDialogElement.prototype.showModal === "function";
   const inConsole = consoleAvailable && consoleContext === contextKey;
   const voidableGoal = state.timeline.find((event) => event.id === state.viewer.canVoidGoldenGoal);
-  const live = playingPeriod && !paused && !timedOut;
+  const live = playingPeriod && !paused && !timedOut && !state.fixture.completed;
   const needsShootout = state.competition === "KNOCKOUT" && state.score.home === state.score.away;
   const validShootout =
     [homePenalties, awayPenalties].every((value) => /^\d{1,2}$/.test(value)) &&
@@ -280,16 +293,53 @@ export function RefereeBoardPanel({
     });
   };
 
-  // Ordinary viewers get no Board surface; the server decides who may see the Board (organizer, active or pending official).
+  const presentation: FixturePresentation | undefined = state.kickedOffAt && !state.abandoned
+    ? {
+        score: state.score,
+        phaseLabel: paused ? "Paused" : phase === "FULL_TIME" && !state.fixture.completed ? "Full time · Provisional" : PERIOD_LABEL[phase],
+        clockLabel: model.clockLabel,
+        live,
+        paused,
+      }
+    : undefined;
+
+  // Manually completed fixtures without an officiated report have no Board to display.
+  if (state.fixture.completed && !state.kickedOffAt && !state.report) {
+    return renderFixture?.(null) ?? null;
+  }
+
+  // Ordinary viewers receive only the authorized timeline projection, never Board controls.
   if (
     !canControl &&
     !isOrganizer &&
     !isPending &&
     state.viewer.role !== "ORGANIZER" &&
     state.viewer.role !== "OFFICIAL" &&
-    !state.abandoned
-  )
-    return null;
+    (!state.abandoned || Boolean(renderFixture))
+  ) {
+    if (!renderFixture) return null;
+    return renderFixture(
+      presentation ? (
+        <section className="referee-board-card__timeline tournament-match-events" aria-label="Match events">
+          <h3>Match events</h3>
+          {model.timeline.length ? (
+            <ol>
+              {model.timeline.map((event) => (
+                <li key={event.id}>
+                  <span className="referee-board-card__minute">{event.minute}</span>
+                  <span className="referee-board-card__event-copy">
+                    <strong>{event.label}</strong>
+                    <span>{event.detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : <p>No visible events recorded.</p>}
+        </section>
+      ) : null,
+      presentation,
+    );
+  }
   const boardContent = (
     <section className="referee-board-panel" aria-label="Referee Board">
       {isOrganizer ? (
@@ -440,6 +490,7 @@ export function RefereeBoardPanel({
 
       <RefereeBoardCard
         onExitConsole={inConsole ? exitConsole : undefined}
+        hideHero={Boolean(renderFixture && presentation && !inConsole)}
         home={model.home}
         away={model.away}
         phaseLabel={
@@ -554,7 +605,19 @@ export function RefereeBoardPanel({
             {phase === "READY" && canControl ? (
               <div className="referee-board-panel__row">
                 <p className="referee-board-panel__status">{model.kickoffLabel}</p>
-                <button
+                {!canKickoff ? (
+                  <>
+                    <p className="referee-board-panel__status">
+                      Kickoff is not ready. Both sides need frozen starting lineups and official
+                      confirmation must be enabled.
+                    </p>
+                    <button type="button" className="referee-board-panel__action" onClick={() => void reload()}>
+                      Refresh readiness
+                    </button>
+                  </>
+                ) : null}
+                {canKickoff ? (
+                  <button
                   type="button"
                   className="referee-board-panel__action"
                   disabled={busy}
@@ -570,7 +633,8 @@ export function RefereeBoardPanel({
                   }
                 >
                   Kick off
-                </button>
+                  </button>
+                ) : null}
               </div>
             ) : (phase === "HALF_TIME" || phase === "ET_HALF_TIME") && canControl ? (
               <button
@@ -1165,11 +1229,12 @@ export function RefereeBoardPanel({
       ) : null}
     </section>
   );
-  return (
+  const console = (
     <RefereeConsole key={contextKey} focused={inConsole} onExit={exitConsole}>
       {boardContent}
     </RefereeConsole>
   );
+  return renderFixture ? renderFixture(console, presentation) : console;
 }
 
 function eventPayload(

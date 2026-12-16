@@ -4,6 +4,8 @@ import { request } from "../http";
 import { TeamGamesPanel } from "./TeamGamesPanel";
 import { TeamRoomWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
+import { Link, useLocation } from "react-router-dom";
+import { readFixtureReturn } from "../tournaments/tournament-navigation";
 import { useEffect, useMemo, useState } from "react";
 import { TeamBadge, TeamBanner, TeamPeopleIcon, TeamPinIcon } from "@hooma/ui/team";
 import { useHoomaFrontend } from "../context";
@@ -17,6 +19,9 @@ function report(reason: unknown): string {
 
 export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
   const { api } = useHoomaFrontend();
+  const location = useLocation();
+  const tournamentReturn = readFixtureReturn(location.state);
+  const fixtureReturn = readFixtureReturn(location.state?.fixtureReturn);
   const [team, setTeam] = useState<TeamControlDetail | null>(null);
   const [managedTeams, setManagedTeams] = useState<ManagedTeam[]>([]);
   const [error, setError] = useState("");
@@ -106,9 +111,19 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
               </a>
             ) : null}
             {canManage ? null : <TeamJoinRequestButton teamId={team.id} />}
-            <a className="team-profile-action" href="/teams">
-              Back to Teams
-            </a>
+            {tournamentReturn ? (
+              <Link
+                className="team-profile-action"
+                to={tournamentReturn.returnTo}
+                state={fixtureReturn ?? tournamentReturn.returnState}
+              >
+                Back to Tournament
+              </Link>
+            ) : (
+              <a className="team-profile-action" href="/teams">
+                Back to Teams
+              </a>
+            )}
           </div>
         </section>
       </div>

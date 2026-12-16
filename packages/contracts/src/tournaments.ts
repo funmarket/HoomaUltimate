@@ -325,6 +325,10 @@ export const tournamentLineupFreezeSchema = z
 
 export type TournamentLineupFreeze = z.infer<typeof tournamentLineupFreezeSchema>;
 
+/** Null means no lineup has been frozen for this fixture side. */
+export const tournamentFrozenLineupSchema = tournamentLineupFreezeSchema.nullable();
+export type TournamentFrozenLineup = z.infer<typeof tournamentFrozenLineupSchema>;
+
 /** A fact confirmed from an official report, projected to the person it belongs to (T08). */
 export const confirmedFactSchema = z.object({
   tournamentId: z.string(),

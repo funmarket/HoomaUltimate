@@ -89,3 +89,19 @@ test("Organizer can appoint another HOOMA official through the canonical revisio
   assert.ok(panel.includes("expectedRevision: revision"));
   assert.ok(panel.includes('decision: "ACCEPT"'));
 });
+
+
+test("Tournament fixture uses the Board's single clock and retains completed report access", () => {
+  const fixture = source("packages/frontend/src/tournaments/TournamentFixture.tsx");
+  assert.match(fixture, /running \|\| tournament.status === "COMPLETED"/);
+  assert.match(fixture, /renderFixture=\{renderFixture\}/);
+  assert.match(panel, /hideHero=\{Boolean\(renderFixture && presentation && !inConsole\)\}/);
+  assert.match(panel, /state.viewer.canControl && !state.fixture.completed/);
+});
+
+test("Real Tournament team destinations require a resolved Team", () => {
+  const fixture = source("packages/frontend/src/tournaments/TournamentFixture.tsx");
+  assert.match(fixture, /entries.get\(match.homeEntryId\)\?\.team/);
+  assert.match(fixture, /entries.get\(match.awayEntryId\)\?\.team/);
+  assert.match(fixture, /onTeamClick=\{openTeam\}/);
+});

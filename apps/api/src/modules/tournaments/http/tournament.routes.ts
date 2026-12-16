@@ -149,6 +149,19 @@ export function createTournamentMemberRouter(service: TournamentService): Router
       ),
     ),
   );
+  router.get(
+    "/:tournamentId/matches/:matchId/lineup/:entryId",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.readFrozenLineup(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+          param(req.params.entryId),
+        ),
+      ),
+    ),
+  );
   router.put(
     "/:tournamentId/matches/:matchId/lineup/:entryId",
     asyncHandler(async (req, res) => {
