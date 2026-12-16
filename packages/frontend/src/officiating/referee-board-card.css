@@ -152,7 +152,7 @@
 }
 
 .referee-board-card__score {
-  font-size: clamp(2.2rem, 12vw, 3.2rem);
+  font-size: clamp(36px, 10vw, 42px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -165,7 +165,7 @@
   border: 2px solid var(--rb-accent);
   border-radius: 999px;
   color: var(--rb-accent);
-  font-size: 1.5rem;
+  font-size: clamp(24px, 6vw, 28px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -188,7 +188,7 @@
 }
 
 .referee-board-card__stoppage-copy span {
-  font-size: 0.8rem;
+  font-size: 14px;
   opacity: 0.75;
 }
 
@@ -207,7 +207,7 @@
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--rb-line);
   border-radius: 0.7rem;
-  font-size: 0.78rem;
+  font-size: 14px;
 }
 
 .referee-board-card__stoppage-reason label {
@@ -217,7 +217,7 @@
 }
 
 .referee-board-card__stoppage-reason select {
-  min-height: 2.5rem;
+  min-height: 48px;
   color: inherit;
   background: var(--hooma-palette-background, Canvas);
   border: 1px solid var(--rb-line);
@@ -232,7 +232,7 @@
 }
 
 .referee-board-card__pill {
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 12px;
   border: 2px solid var(--rb-accent);
   border-radius: 12px;
@@ -323,7 +323,7 @@
 
 .referee-board-card__event-copy span,
 .referee-board-card__empty {
-  font-size: 0.85rem;
+  font-size: 14px;
   opacity: 0.8;
   overflow-wrap: anywhere;
 }
@@ -376,4 +376,21 @@
 }
 .referee-board-card[data-paused] .referee-board-card__dot {
   background: var(--rb-amber);
+}
+
+.referee-board-card__timing {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+}
+.referee-board-card__timing div {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.referee-board-card__timing dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }

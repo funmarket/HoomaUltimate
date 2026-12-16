@@ -71,6 +71,10 @@ type BoardRecord = {
   firstHalfStoppageSeconds: number;
   secondHalfStoppageSeconds: number;
   announcedAddedMinutes: number;
+  firstHalfAnnouncedAddedMinutes: number | null;
+  secondHalfAnnouncedAddedMinutes: number | null;
+  extraTimeFirstHalfAnnouncedAddedMinutes: number | null;
+  extraTimeSecondHalfAnnouncedAddedMinutes: number | null;
   revision: number;
 };
 
@@ -177,6 +181,10 @@ function toBoard(record: BoardRecord): BoardRow {
     firstHalfStoppageSeconds: record.firstHalfStoppageSeconds,
     secondHalfStoppageSeconds: record.secondHalfStoppageSeconds,
     announcedAddedMinutes: record.announcedAddedMinutes,
+    firstHalfAnnouncedAddedMinutes: record.firstHalfAnnouncedAddedMinutes,
+    secondHalfAnnouncedAddedMinutes: record.secondHalfAnnouncedAddedMinutes,
+    extraTimeFirstHalfAnnouncedAddedMinutes: record.extraTimeFirstHalfAnnouncedAddedMinutes,
+    extraTimeSecondHalfAnnouncedAddedMinutes: record.extraTimeSecondHalfAnnouncedAddedMinutes,
     revision: record.revision,
   };
 }

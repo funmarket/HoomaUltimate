@@ -555,6 +555,13 @@ export const officiatingStateSchema = z.object({
     secondHalfSeconds: z.number().int().min(0),
   }),
   announcedAddedMinutes: z.number().int().min(0),
+  /** Retained period minimums; unknown legacy history is null, not zero. */
+  announcedAddedMinutesByPeriod: z.object({
+    firstHalf: z.number().int().min(0).nullable(),
+    secondHalf: z.number().int().min(0).nullable(),
+    extraTimeFirstHalf: z.number().int().min(0).nullable(),
+    extraTimeSecondHalf: z.number().int().min(0).nullable(),
+  }).optional(),
   score: z.object({ home: z.number().int().min(0), away: z.number().int().min(0) }),
   /** Frozen lineup per side, with each player's role and current field state. Empty until Tournament freezes it. */
   lineup: z.object({ home: officiatingSideLineupSchema, away: officiatingSideLineupSchema }),
@@ -667,6 +674,8 @@ export interface TeamGameOfficiatingSetupState {
   readonly canReplaceReviewer: boolean;
   readonly canStartSetup: boolean;
   readonly canReady: boolean;
+  /** Team-owned read-side readiness; the Board must still revalidate under lock. */
+  readonly canKickoff?: boolean;
 }
 
 export const playerMatchRecordsSchema = z.object({

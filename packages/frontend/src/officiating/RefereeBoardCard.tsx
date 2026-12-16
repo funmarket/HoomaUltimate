@@ -41,6 +41,7 @@ export interface RefereeBoardCardProps {
   readonly clockControl?: ReactNode | undefined;
   readonly outOfPlay?: ReactNode | undefined;
   readonly stoppageReasonControl?: ReactNode | undefined;
+  readonly timingSummary?: ReactNode | undefined;
   readonly onRecordEvent?: ((kind: RefereeEventKind) => unknown) | undefined;
   readonly onStartStoppage?: (() => unknown) | undefined;
   readonly onEndStoppage?: (() => unknown) | undefined;
@@ -68,6 +69,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
     clockControl,
     outOfPlay,
     stoppageReasonControl,
+    timingSummary,
     onRecordEvent,
     onStartStoppage,
     onEndStoppage,
@@ -164,6 +166,8 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         <div className="referee-board-card__stoppage-reason">{stoppageReasonControl}</div>
       ) : null}
 
+      {timingSummary}
+
       {live && onRecordEvent ? (
         <>
           <div
@@ -232,7 +236,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         </div>
       ) : null}
 
-      <footer className="referee-board-card__footer">Referee Board / Live match</footer>
+
     </section>
   );
 }

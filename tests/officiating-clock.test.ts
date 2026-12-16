@@ -12,6 +12,7 @@ import {
   goalsFor,
   kickoff,
   startSecondHalf,
+  startExtraTime,
   startStoppage,
 } from "../apps/api/src/modules/officiating/domain/match-clock.js";
 import { OfficiatingError } from "../apps/api/src/modules/officiating/domain/officiating-error.js";
@@ -148,4 +149,47 @@ test("provisional score counts goals only, by side", () => {
     ]),
     { home: 2, away: 1 },
   );
+});
+
+test("announced time is retained per period through restart, reload and full time", () => {
+  const first = announceAddedTime(kickoff(EMPTY_CLOCK, at(0), true), 4);
+  const longer = announceAddedTime(endStoppage(startStoppage(first, at(2700)), at(2820)), 6);
+  assert.equal(longer.firstHalfStoppageSeconds, 120);
+  const halftime = endFirstPeriod(longer, at(3060));
+  const second = startSecondHalf({ ...halftime }, at(3300));
+  assert.equal(second.announcedAddedMinutes, 0);
+  assert.equal(second.firstHalfAnnouncedAddedMinutes, 6);
+  const final = fullTime(announceAddedTime(second, 3), at(6200));
+  assert.equal(final.firstHalfAnnouncedAddedMinutes, 6);
+  assert.equal(final.secondHalfAnnouncedAddedMinutes, 3);
+  assert.equal(final.extraTimeFirstHalfAnnouncedAddedMinutes, null);
+});
+
+test("a legacy known active minimum can be retained without inventing other history", () => {
+  const legacy = { ...kickoff(EMPTY_CLOCK, at(0), true), announcedAddedMinutes: 5 };
+  const final = endFirstPeriod(legacy, at(2800));
+  assert.equal(final.firstHalfAnnouncedAddedMinutes, 5);
+  assert.equal(final.secondHalfAnnouncedAddedMinutes, null);
+});
+
+test("extra time preserves regulation and both extra-time announcements", () => {
+  const rules = {
+    halfDurationMinutes: 15,
+    halfTimeMinutes: 5,
+    mode: "STANDARD" as const,
+    additionalSubstitution: false,
+    shootoutInitialKicks: 5 as const,
+  };
+  const first = announceAddedTime(kickoff(EMPTY_CLOCK, at(0), true, rules), 2);
+  const second = startSecondHalf(endFirstPeriod(first, at(2800)), at(3000));
+  const regulation = fullTime(announceAddedTime(second, 3), at(5900));
+  const extraFirst = announceAddedTime(startExtraTime(regulation, at(6000)), 1);
+  const extraSecond = startSecondHalf(endFirstPeriod(extraFirst, at(6960)), at(7260));
+  const finished = fullTime(announceAddedTime(extraSecond, 2), at(8280));
+  assert.deepEqual([
+    finished.firstHalfAnnouncedAddedMinutes,
+    finished.secondHalfAnnouncedAddedMinutes,
+    finished.extraTimeFirstHalfAnnouncedAddedMinutes,
+    finished.extraTimeSecondHalfAnnouncedAddedMinutes,
+  ], [2, 3, 1, 2]);
 });

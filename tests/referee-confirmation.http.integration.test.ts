@@ -358,6 +358,8 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(beforeLineup.json, null);
     assert.equal((await call("GET", homeLineup, outsider.cookie)).status, 403);
     assert.equal((await call("GET", homeLineup, awayManager.cookie)).status, 403);
+    const wrongFixture = `/api/v1/tournaments/${tournamentId}/matches/${randomUUID()}/lineup/${match.homeEntryId}`;
+    assert.equal((await call("GET", wrongFixture, homeManager.cookie)).status, 404);
     assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
     const freezeHome = await call(
       "PUT",
@@ -409,6 +411,13 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(resume.json.clockRunning, true);
     assert.equal(resume.json.pausedAt, null);
     state = resume.json;
+    const addedFirst = await replay({
+      kind: "ADDED_TIME",
+      payload: { minutes: 4, expectedRevision: state.revision },
+    });
+    assert.equal(addedFirst.status, 200, addedFirst.text);
+    assert.equal(addedFirst.json.announcedAddedMinutesByPeriod.firstHalf, 4);
+    state = addedFirst.json;
     const goal = await replay({
       kind: "EVENT",
       payload: {
@@ -445,6 +454,22 @@ test("The Tournament whistle opens review and sealing projects official facts ex
         payload: { command: "START_SECOND_HALF", expectedRevision: state.revision },
       })
     ).json;
+    assert.equal(state.announcedAddedMinutes, 0);
+    assert.equal(state.announcedAddedMinutesByPeriod.firstHalf, 4);
+    const addedSecond = await replay({
+      kind: "ADDED_TIME",
+      payload: { minutes: 2, expectedRevision: state.revision },
+    });
+    assert.equal(addedSecond.status, 200, addedSecond.text);
+    state = addedSecond.json;
+    const reloadedTiming = await call("GET", board, official.cookie);
+    assert.equal(reloadedTiming.status, 200);
+    assert.deepEqual(reloadedTiming.json.announcedAddedMinutesByPeriod, {
+      firstHalf: 4,
+      secondHalf: 2,
+      extraTimeFirstHalf: null,
+      extraTimeSecondHalf: null,
+    });
     const endRevision = state.revision;
     const unauthorized = await call("POST", `${board}/period`, outsider.cookie, {
       command: "FULL_TIME",

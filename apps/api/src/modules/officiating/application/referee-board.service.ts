@@ -44,6 +44,7 @@ import {
   isRunningPhase,
   isExtraTimeRunning,
   periodNumber,
+  retainCurrentAnnouncement,
   startExtraTime,
   kickoff,
   startSecondHalf,
@@ -1341,7 +1342,7 @@ export class RefereeBoardService {
       const stopped = board.stoppageStartedAt ? endStoppage(board, deadline) : board;
       const closedStoppage = await this.closeStoppageRecord(tx, board, deadline);
       const atWhistle = await tx.saveBoard(board.id, {
-        ...toPatch(stopped),
+        ...toPatch(retainCurrentAnnouncement(stopped)),
         ...closedStoppage,
         phase: "FULL_TIME",
         elapsedBeforePeriodSeconds: clockSecondsAt(board, deadline),
@@ -2604,6 +2605,12 @@ export class RefereeBoardService {
         }),
       },
       announcedAddedMinutes: clock.announcedAddedMinutes,
+      announcedAddedMinutesByPeriod: {
+        firstHalf: clock.firstHalfAnnouncedAddedMinutes ?? null,
+        secondHalf: clock.secondHalfAnnouncedAddedMinutes ?? null,
+        extraTimeFirstHalf: clock.extraTimeFirstHalfAnnouncedAddedMinutes ?? null,
+        extraTimeSecondHalf: clock.extraTimeSecondHalfAnnouncedAddedMinutes ?? null,
+      },
       score,
       lineup: {
         home: sideLineup("HOME", fixture.homeEntryId, lineup, field, names),
@@ -2813,6 +2820,10 @@ function toPatch(state: ClockState): Partial<Omit<BoardRow, "id">> {
     extraTimeFirstHalfStoppageSeconds: state.extraTimeFirstHalfStoppageSeconds ?? 0,
     extraTimeSecondHalfStoppageSeconds: state.extraTimeSecondHalfStoppageSeconds ?? 0,
     announcedAddedMinutes: state.announcedAddedMinutes,
+    firstHalfAnnouncedAddedMinutes: state.firstHalfAnnouncedAddedMinutes ?? null,
+    secondHalfAnnouncedAddedMinutes: state.secondHalfAnnouncedAddedMinutes ?? null,
+    extraTimeFirstHalfAnnouncedAddedMinutes: state.extraTimeFirstHalfAnnouncedAddedMinutes ?? null,
+    extraTimeSecondHalfAnnouncedAddedMinutes: state.extraTimeSecondHalfAnnouncedAddedMinutes ?? null,
     revision: state.revision,
   };
 }

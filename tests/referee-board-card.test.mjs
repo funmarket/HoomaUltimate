@@ -105,3 +105,10 @@ test("Real Tournament team destinations require a resolved Team", () => {
   assert.match(fixture, /entries.get\(match.awayEntryId\)\?\.team/);
   assert.match(fixture, /onTeamClick=\{openTeam\}/);
 });
+
+test("TeamGame kickoff uses owner readiness and completed tracked fixtures retain the Board", () => {
+  const page = source("packages/frontend/src/officiating/TeamGameRefereePage.tsx");
+  assert.match(page, /teamGameKickoffReady=\{state.canKickoff\}/);
+  assert.match(page, /state.status !== "CLOSED" \|\| \(state.ready.HOME && state.ready.AWAY\)/);
+  assert.match(panel, /state.teamGameId \? teamGameKickoffReady === true : state.viewer.canKickoff === true/);
+});

@@ -30,6 +30,7 @@ export interface RefereeBoardPanelProps {
   readonly tournamentId: string;
   readonly matchId: string;
   readonly onSetupChanged?: () => void;
+  readonly teamGameKickoffReady?: boolean | undefined;
   /** Inline Tournament fixture uses the same server read and clock as this Board. */
   readonly renderFixture?: (board: ReactNode, presentation?: FixturePresentation) => ReactNode;
 }
@@ -68,6 +69,7 @@ export function RefereeBoardPanel({
   tournamentId,
   matchId,
   onSetupChanged,
+  teamGameKickoffReady,
   renderFixture,
 }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
@@ -173,7 +175,9 @@ export function RefereeBoardPanel({
   }
 
   const canControl = state.viewer.canControl && !state.fixture.completed;
-  const canKickoff = canControl && (state.viewer.canKickoff ?? Boolean(state.teamGameId));
+  const canKickoff =
+    canControl &&
+    (state.teamGameId ? teamGameKickoffReady === true : state.viewer.canKickoff === true);
   const assignment = state.assignment;
   const phase = state.phase;
   const paused = Boolean(state.pausedAt);
@@ -506,6 +510,7 @@ export function RefereeBoardPanel({
         paused={paused && !timedOut}
         clockLabel={model.clockLabel}
         stoppage={model.stoppage ? { label: model.stoppage.elapsedLabel, running: true } : null}
+        timingSummary={<PeriodTimingSummary state={state} />}
         stoppageReasonControl={
           canRecord && live ? (
             <>
@@ -596,7 +601,7 @@ export function RefereeBoardPanel({
                 )
               }
             >
-              {paused ? "Resume match" : "Pause match"}
+              {paused ? "Resume match" : "Emergency Pause"}
             </button>
           ) : null
         }
@@ -608,10 +613,18 @@ export function RefereeBoardPanel({
                 {!canKickoff ? (
                   <>
                     <p className="referee-board-panel__status">
-                      Kickoff is not ready. Both sides need frozen starting lineups and official
-                      confirmation must be enabled.
+                      {state.teamGameId
+                        ? "Kickoff is not ready. Both coaches must confirm their current eligible lineups, officials and scheduled start."
+                        : "Kickoff is not ready. Both sides need frozen starting lineups and official confirmation must be enabled."}
                     </p>
-                    <button type="button" className="referee-board-panel__action" onClick={() => void reload()}>
+                    <button
+                      type="button"
+                      className="referee-board-panel__action"
+                      onClick={() => {
+                        onSetupChanged?.();
+                        void reload();
+                      }}
+                    >
                       Refresh readiness
                     </button>
                   </>
@@ -942,7 +955,7 @@ export function RefereeBoardPanel({
           onSubmit={(event) => {
             event.preventDefault();
             const minutes = Number(addedMinutes);
-            if (!Number.isInteger(minutes) || minutes < 0 || minutes > 30) return;
+            if (!Number.isInteger(minutes) || minutes < state.announcedAddedMinutes || minutes > 30) return;
             void run(
               (revision) =>
                 api.addedTime(tournamentId, matchId, { minutes, expectedRevision: revision }),
@@ -954,7 +967,7 @@ export function RefereeBoardPanel({
             Added time (minutes)
             <input
               type="number"
-              min={0}
+              min={state.announcedAddedMinutes}
               max={30}
               value={addedMinutes}
               onChange={(event) => setAddedMinutes(event.target.value)}
@@ -1343,4 +1356,39 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
       kind: event.kind,
     })),
   };
+}
+
+/** Show only periods with authoritative timing facts; an old missing minimum is not zero. */
+function PeriodTimingSummary({ state }: { state: OfficiatingState }) {
+  const history = state.announcedAddedMinutesByPeriod;
+  const currentPeriod = state.phase === "FIRST_HALF" || state.phase === "HALF_TIME" ? 1
+    : state.phase === "SECOND_HALF" ? 2
+      : state.phase === "ET_FIRST_HALF" || state.phase === "ET_HALF_TIME" ? 3
+        : state.phase === "ET_SECOND_HALF" ? 4 : null;
+  const periods = [
+    { number: 1, label: "First half", loss: state.stoppageTotals.firstHalfSeconds, announced: history?.firstHalf },
+    { number: 2, label: "Second half", loss: state.stoppageTotals.secondHalfSeconds, announced: history?.secondHalf },
+    { number: 3, label: "Extra time · first half", loss: state.stoppageTotals.extraTimeFirstHalfSeconds, announced: history?.extraTimeFirstHalf },
+    { number: 4, label: "Extra time · second half", loss: state.stoppageTotals.extraTimeSecondHalfSeconds, announced: history?.extraTimeSecondHalf },
+  ].filter((period) =>
+    period.number === currentPeriod || period.announced != null || (period.loss ?? 0) > 0
+  );
+  if (!periods.length) return null;
+  return (
+    <dl className="referee-board-card__timing" aria-label="Period timing">
+      {periods.map((period) => {
+        const announced = period.number === currentPeriod && state.announcedAddedMinutes > 0
+          ? state.announcedAddedMinutes : period.announced;
+        return (
+          <div key={period.number}>
+            <dt>{period.label}</dt>
+            <dd>
+              {period.loss != null ? `Measured loss: ${Math.floor(period.loss / 60)}m ${period.loss % 60}s` : null}
+              {announced != null ? <span> · Announced: +{announced}′</span> : null}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
 }

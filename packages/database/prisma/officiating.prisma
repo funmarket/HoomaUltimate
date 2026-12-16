@@ -93,6 +93,11 @@ model OfficiatingMatch {
   secondHalfStoppageSeconds  Int                     @default(0)
   // Minimum added time the official announced for the current half, in whole minutes.
   announcedAddedMinutes      Int                     @default(0)
+  // Retained minimum per period; null preserves unknown historical announcements.
+  firstHalfAnnouncedAddedMinutes          Int?
+  secondHalfAnnouncedAddedMinutes         Int?
+  extraTimeFirstHalfAnnouncedAddedMinutes Int?
+  extraTimeSecondHalfAnnouncedAddedMinutes Int?
   // Incremented by every accepted command; commands carry the revision they were based on.
   revision                   Int                     @default(0)
   createdAt                  DateTime                @default(now())
