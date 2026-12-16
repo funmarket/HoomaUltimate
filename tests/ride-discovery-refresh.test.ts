@@ -6,6 +6,7 @@ import {
   isCurrentRideOperation,
   nextRideDiscoveryRefreshDelay,
   startRideDiscoveryRefresh,
+  startRideLifecycleRefresh,
 } from "../packages/frontend/src/rides/ride-discovery-refresh.ts";
 
 test("refreshes discovery at the earliest future lifecycle cutoff", () => {
@@ -199,6 +200,120 @@ test("discovery pauses hidden polling and coalesces expiry and pagination on one
     assert.equal(timer, undefined);
   } finally {
     scheduler.dispose();
+    for (const [index, key] of ["window", "document"].entries()) {
+      const descriptor = descriptors[index];
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+});
+
+test("detail and history lifecycle refresh pauses while hidden and refreshes on return", async () => {
+  const document = Object.assign(new EventTarget(), { visibilityState: "hidden" });
+  let nextTimer = 1;
+  const timers = new Map<number, () => void>();
+  const window = {
+    setTimeout(callback: () => void) {
+      const id = nextTimer++;
+      timers.set(id, callback);
+      return id;
+    },
+    clearTimeout(id: number) {
+      timers.delete(id);
+    },
+  };
+  const descriptors = ["window", "document"].map((key) =>
+    Object.getOwnPropertyDescriptor(globalThis, key),
+  );
+  Object.defineProperty(globalThis, "window", { value: window, configurable: true });
+  Object.defineProperty(globalThis, "document", { value: document, configurable: true });
+  let reads = 0;
+  const stop = startRideLifecycleRefresh(() => {
+    reads++;
+  });
+  const visibility = (state: string) => {
+    document.visibilityState = state;
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  try {
+    assert.equal(timers.size, 0);
+    visibility("visible");
+    await Promise.resolve();
+    assert.equal(reads, 1);
+    assert.equal(timers.size, 1);
+
+    visibility("hidden");
+    assert.equal(timers.size, 0);
+    const elapsedWhileHidden = [...timers.values()];
+    for (const callback of elapsedWhileHidden) callback();
+    await Promise.resolve();
+    assert.equal(reads, 1);
+
+    visibility("visible");
+    await Promise.resolve();
+    assert.equal(reads, 2);
+    stop();
+    assert.equal(timers.size, 0);
+  } finally {
+    stop();
+    for (const [index, key] of ["window", "document"].entries()) {
+      const descriptor = descriptors[index];
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+});
+
+test("an intervening hidden state clears a queued lifecycle refresh", async () => {
+  const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  let nextTimer = 1;
+  const timers = new Map<number, () => void>();
+  const window = {
+    setTimeout(callback: () => void) {
+      const id = nextTimer++;
+      timers.set(id, callback);
+      return id;
+    },
+    clearTimeout(id: number) {
+      timers.delete(id);
+    },
+  };
+  const descriptors = ["window", "document"].map((key) =>
+    Object.getOwnPropertyDescriptor(globalThis, key),
+  );
+  Object.defineProperty(globalThis, "window", { value: window, configurable: true });
+  Object.defineProperty(globalThis, "document", { value: document, configurable: true });
+  const pending: (() => void)[] = [];
+  let reads = 0;
+  const stop = startRideLifecycleRefresh(() => {
+    reads++;
+    return new Promise<void>((resolve) => pending.push(resolve));
+  });
+  const visibility = (state: string) => {
+    document.visibilityState = state;
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  try {
+    visibility("visible");
+    assert.equal(reads, 1);
+    visibility("hidden");
+    visibility("visible");
+    visibility("hidden");
+    pending.shift()?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(reads, 1);
+    assert.equal(timers.size, 0);
+
+    visibility("visible");
+    assert.equal(reads, 2);
+    pending.shift()?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(reads, 2);
+    assert.equal(timers.size, 1);
+  } finally {
+    stop();
     for (const [index, key] of ["window", "document"].entries()) {
       const descriptor = descriptors[index];
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

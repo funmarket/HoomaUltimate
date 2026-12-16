@@ -109,6 +109,7 @@ async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
   const initial = deferred<Response>();
   const calls = new Map<string, number>();
   let failNextRead = false;
+  let failNextCollection: "offers" | "requests" | null = null;
   const matchingRideReads = (url: string) =>
     url.includes("/api/public/v1/rides/offers?") ||
     url.includes("/api/public/v1/rides/requests?") ||
@@ -132,6 +133,13 @@ async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
       const count = (calls.get(url) ?? 0) + 1;
       calls.set(url, count);
       if (count === 1) return (await initial.promise).clone();
+      if (
+        (failNextCollection === "offers" && url.includes("/api/public/v1/rides/offers?")) ||
+        (failNextCollection === "requests" && url.includes("/api/public/v1/rides/requests?"))
+      ) {
+        failNextCollection = null;
+        return json({ error: { message: "Scoped Ride read failed" } }, 503);
+      }
       if (failNextRead) {
         failNextRead = false;
         return json({ error: { message: "Ride refresh failed" } }, 500);
@@ -170,11 +178,19 @@ async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
     get readCount() {
       return [...calls.values()].reduce((sum, count) => sum + count, 0);
     },
+    get aggregateMyRidesCount() {
+      return [...calls]
+        .filter(([url]) => url.includes("/api/v1/rides/mine?") && !url.includes("selection=active"))
+        .reduce((sum, [, count]) => sum + count, 0);
+    },
     refresh() {
       dom.window.document.dispatchEvent(new dom.window.Event("visibilitychange"));
     },
     failNextRefresh() {
       failNextRead = true;
+    },
+    failNextCollectionRead(collection: "offers" | "requests") {
+      failNextCollection = collection;
     },
     close() {
       globalThis.fetch = originalFetch;
@@ -219,7 +235,7 @@ for (const kind of ["gateway", "offers", "requests", "mine", "request-create"] a
     try {
       await context.waitFor(() => assert.ok(context.readCount >= (kind === "mine" ? 1 : 1)));
       context.refresh();
-      await context.waitFor(() => assert.ok(context.readCount >= (kind === "mine" ? 4 : 2)));
+      await context.waitFor(() => assert.ok(context.readCount >= (kind === "mine" ? 2 : 2)));
       await context.waitFor(() => assert.ok(context.view.getAllByText(/Fresh Airport/).length));
       context.initial.resolve(
         json(
@@ -267,6 +283,49 @@ test("My Rides keeps existing history visible when driver responses fail on load
       Boolean(context.view.queryByText(/My Rides could not be (loaded|refreshed)/)),
       false,
     );
+  } finally {
+    context.close();
+  }
+});
+
+test("Ride home preserves the healthy feed and offers a scoped retry for a failed feed", async () => {
+  const context = await renderWithDeferredInitial("gateway");
+  try {
+    context.initial.resolve(
+      json({
+        items: [{ ...offer("Initial Airport"), ...rideRequest("Initial Airport") }],
+        nextCursor: null,
+      }),
+    );
+    await context.waitFor(() =>
+      assert.equal(context.view.getAllByText("Initial Airport").length, 2),
+    );
+
+    context.failNextCollectionRead("offers");
+    context.refresh();
+    await context.waitFor(() => assert.ok(context.view.getByText(/Scoped Ride read failed/)));
+    await context.waitFor(() => assert.ok(context.view.getByText("Fresh Airport")));
+    assert.equal(context.view.getByText("Initial Airport").textContent, "Initial Airport");
+    assert.ok(context.view.getByRole("button", { name: "Retry offers" }));
+
+    context.view.getByRole("button", { name: "Retry offers" }).click();
+    await context.waitFor(() => assert.equal(context.view.getAllByText("Fresh Airport").length, 2));
+    assert.equal(context.view.queryByText(/Scoped Ride read failed/), null);
+  } finally {
+    context.close();
+  }
+});
+
+test("My Rides refresh uses one aggregate request for one page of each collection", async () => {
+  const context = await renderWithDeferredInitial("mine");
+  try {
+    context.initial.resolve(json(mine("Initial Airport")));
+    await context.waitFor(() => assert.ok(context.view.getAllByText("Initial Airport").length));
+    assert.equal(context.aggregateMyRidesCount, 1);
+
+    context.refresh();
+    await context.waitFor(() => assert.ok(context.view.getAllByText("Fresh Airport").length));
+    assert.equal(context.aggregateMyRidesCount, 2);
   } finally {
     context.close();
   }

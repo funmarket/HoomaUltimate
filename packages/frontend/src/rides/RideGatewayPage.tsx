@@ -22,7 +22,8 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
   const [offers, setOffers] = useState<PublicRideOffer[]>([]);
   const [requests, setRequests] = useState<PublicRideRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [offerError, setOfferError] = useState("");
+  const [requestError, setRequestError] = useState("");
   const copy = heroCopy(context);
 
   useEffect(() => {
@@ -32,33 +33,48 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
     setOffers([]);
     setRequests([]);
     setLoading(true);
-    setError("");
+    setOfferError("");
+    setRequestError("");
 
     async function load(signal: AbortSignal, initialRead: boolean) {
-      try {
-        const [offerPage, requestPage] = await Promise.all([
-          api.listOffers(query, signal),
-          api.listRequests(query, signal),
-        ]);
-        if (signal.aborted) return;
-        setOffers(offerPage.items);
-        setRequests(requestPage.items);
-        setError("");
-        refresh.updateCutoffs([
-          ...offerPage.items.map((offer) => offer.departureAt),
-          ...requestPage.items.map((request) => request.expiresAt),
-        ]);
-      } catch (reason) {
-        if (!signal.aborted)
-          setError(
-            errorMessage(
-              reason,
-              initialRead
-                ? "Ride home could not be loaded"
-                : "Ride activity could not be refreshed",
-            ),
-          );
-      } finally {
+      const [offerResult, requestResult] = await Promise.allSettled([
+        api.listOffers(query, signal),
+        api.listRequests(query, signal),
+      ]);
+      if (signal.aborted) return;
+      if (offerResult.status === "fulfilled") {
+        setOffers(offerResult.value.items);
+        setOfferError("");
+      } else {
+        setOfferError(
+          errorMessage(
+            offerResult.reason,
+            initialRead ? "Ride offers could not be loaded" : "Ride offers could not be refreshed",
+          ),
+        );
+      }
+      if (requestResult.status === "fulfilled") {
+        setRequests(requestResult.value.items);
+        setRequestError("");
+      } else {
+        setRequestError(
+          errorMessage(
+            requestResult.reason,
+            initialRead
+              ? "Ride requests could not be loaded"
+              : "Ride requests could not be refreshed",
+          ),
+        );
+      }
+      refresh.updateCutoffs([
+        ...(offerResult.status === "fulfilled"
+          ? offerResult.value.items.map((offer) => offer.departureAt)
+          : offers.map((offer) => offer.departureAt)),
+        ...(requestResult.status === "fulfilled"
+          ? requestResult.value.items.map((request) => request.expiresAt)
+          : requests.map((request) => request.expiresAt)),
+      ]);
+      {
         if (!signal.aborted) setLoading(false);
       }
     }
@@ -104,13 +120,29 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
           <p className="ride-state panel">{t("loadingActivity")}</p>
         </div>
       ) : null}
-      {error ? (
-        <div className="hooma-lane--content">
-          <p className="ride-state panel error">{t("activityUnavailable")}</p>
-        </div>
-      ) : null}
-
       <div className="hooma-lane--content">
+        {offerError ? (
+          <p className="ride-state panel error" role="alert">
+            {offerError}{" "}
+            <button
+              className="ride-button"
+              type="button"
+              onClick={() =>
+                void api
+                  .listOffers({ limit: 3, ...(context ? { context } : {}) })
+                  .then((page) => {
+                    setOffers(page.items);
+                    setOfferError("");
+                  })
+                  .catch((reason) =>
+                    setOfferError(errorMessage(reason, "Ride offers could not be refreshed")),
+                  )
+              }
+            >
+              {t("retryOffers")}
+            </button>
+          </p>
+        ) : null}
         <RideRecentOffers
           context={context}
           offers={offers}
@@ -119,6 +151,28 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
         />
       </div>
       <div className="hooma-lane--content">
+        {requestError ? (
+          <p className="ride-state panel error" role="alert">
+            {requestError}{" "}
+            <button
+              className="ride-button"
+              type="button"
+              onClick={() =>
+                void api
+                  .listRequests({ limit: 3, ...(context ? { context } : {}) })
+                  .then((page) => {
+                    setRequests(page.items);
+                    setRequestError("");
+                  })
+                  .catch((reason) =>
+                    setRequestError(errorMessage(reason, "Ride requests could not be refreshed")),
+                  )
+              }
+            >
+              {t("retryRequests")}
+            </button>
+          </p>
+        ) : null}
         <RideRecentRequests context={context} requests={requests} loading={loading} />
       </div>
     </section>

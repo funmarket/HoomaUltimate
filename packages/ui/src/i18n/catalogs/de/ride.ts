@@ -17,6 +17,8 @@ const ride = {
   requestRide: "Mitfahrt anfragen",
   requestRideCopy: "Ich suche jemanden zum Mitfahren.",
   loadingActivity: "Fahrten werden geladen…",
+  retryOffers: "Angebote erneut versuchen",
+  retryRequests: "Anfragen erneut versuchen",
   activityUnavailable: "Fahrten nicht verfügbar. Versuch es gleich noch mal.",
   offers: "FAHRTANGEBOTE",
   requests: "MITFAHRANFRAGEN",

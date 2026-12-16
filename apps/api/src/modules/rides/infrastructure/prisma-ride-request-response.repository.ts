@@ -293,6 +293,16 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         throw new RideError("RIDE_REQUEST_RESPONSE_NOT_FOUND", "Ride request response not found");
       }
 
+      // A retry after a lost acceptance response reports the already committed result.
+      // It must not write again or enqueue another lifecycle notice.
+      if (
+        input.decision === "ACCEPTED" &&
+        request.status === "MATCHED" &&
+        response.status === "ACCEPTED"
+      ) {
+        return serializeResponse(response);
+      }
+
       // Fresh time after the lock wait, so a selection cannot land after expiry.
       const now = new Date();
       if (request.status !== "OPEN" || request.expiresAt <= now) {

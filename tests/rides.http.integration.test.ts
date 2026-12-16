@@ -1335,6 +1335,13 @@ test("the saved pickup reaches the selected driver only through the owner's live
     // Nothing is shared before acceptance, and sharing needs a live selection.
     assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "PUT")).status, 409);
     await accept(requestId, chosen.id);
+    const outboxAfterAcceptance = await db.outboxEvent.count({ where: { aggregateId: requestId } });
+    await accept(requestId, chosen.id);
+    assert.equal(
+      await db.outboxEvent.count({ where: { aggregateId: requestId } }),
+      outboxAfterAcceptance,
+      "a lost-response retry does not enqueue another notification",
+    );
     // Accepting never constitutes consent: the driver sees no pickup.
     const afterAccept = await driverState(requestId);
     assert.equal(afterAccept.selectionLive, true);

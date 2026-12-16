@@ -5,7 +5,7 @@ import type {
   RideRequestForOwner,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
-import { createRideApi, type RideMineResponseList } from "./api";
+import { createRideApi, type RideMineQuery, type RideMineResponseList } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { RideHistoryIcon } from "./RideIcons";
 import {
@@ -82,15 +82,84 @@ function appendPage<T extends { readonly id: string }>(
   };
 }
 
-function fetchMineCollection<K extends keyof RideMine>(
-  collection: K,
-  pageDepth: number,
-  fetchPage: (cursor?: string) => Promise<RideMine>,
-): Promise<RideMine[K]> {
-  return loadRideDiscoveryPages<RideMine[K]["items"][number]>(
-    async (cursor) => (await fetchPage(cursor))[collection],
-    pageDepth,
-  ) as Promise<RideMine[K]>;
+export async function fetchMineCollections(
+  fetchPage: (query: RideMineQuery) => Promise<RideMine>,
+  pageDepth: {
+    readonly offers: number;
+    readonly requests: number;
+    readonly participations: number;
+  },
+): Promise<RideMine> {
+  const items: {
+    offers: RideMine["offers"]["items"][number][];
+    requests: RideMine["requests"]["items"][number][];
+    participations: RideMine["participations"]["items"][number][];
+  } = { offers: [], requests: [], participations: [] };
+  const nextCursor: {
+    offers: string | null;
+    requests: string | null;
+    participations: string | null;
+  } = {
+    offers: null,
+    requests: null,
+    participations: null,
+  };
+  const cursor: { offers?: string; requests?: string; participations?: string } = {};
+  const canContinue = { offers: true, requests: true, participations: true };
+  const cursorKey = {
+    offers: "offerCursor",
+    requests: "requestCursor",
+    participations: "participationCursor",
+  } as const;
+  const maxDepth = Math.max(pageDepth.offers, pageDepth.requests, pageDepth.participations, 1);
+
+  for (let index = 0; index < maxDepth; index++) {
+    const query: RideMineQuery = {
+      limit: 20,
+      ...(index > 0 && pageDepth.offers > index && canContinue.offers && cursor.offers
+        ? { offerCursor: cursor.offers }
+        : {}),
+      ...(index > 0 && pageDepth.requests > index && canContinue.requests && cursor.requests
+        ? { requestCursor: cursor.requests }
+        : {}),
+      ...(index > 0 &&
+      pageDepth.participations > index &&
+      canContinue.participations &&
+      cursor.participations
+        ? { participationCursor: cursor.participations }
+        : {}),
+    };
+    const page = await fetchPage(query);
+    for (const collection of ["offers", "requests", "participations"] as const) {
+      if (index >= pageDepth[collection] || (index > 0 && !query[cursorKey[collection]])) continue;
+      if (collection === "offers") {
+        const seen = new Set(items.offers.map((row) => row.id));
+        items.offers.push(...page.offers.items.filter((row) => !seen.has(row.id)));
+      } else if (collection === "requests") {
+        const seen = new Set(items.requests.map((row) => row.id));
+        items.requests.push(...page.requests.items.filter((row) => !seen.has(row.id)));
+      } else {
+        const seen = new Set(items.participations.map((row) => row.id));
+        items.participations.push(...page.participations.items.filter((row) => !seen.has(row.id)));
+      }
+      nextCursor[collection] = page[collection].nextCursor;
+      canContinue[collection] = page[collection].nextCursor !== null;
+      if (page[collection].nextCursor) cursor[collection] = page[collection].nextCursor;
+      else delete cursor[collection];
+    }
+    if (
+      !(["offers", "requests", "participations"] as const).some(
+        (collection) => index + 1 < pageDepth[collection] && canContinue[collection],
+      )
+    )
+      break;
+  }
+
+  return {
+    offers: { items: items.offers, nextCursor: nextCursor.offers },
+    requests: { items: items.requests, nextCursor: nextCursor.requests },
+    participations: { items: items.participations, nextCursor: nextCursor.participations },
+  };
 }
 
 const fetchResponsePages = (api: ReturnType<typeof createRideApi>, pageDepth: number) =>
@@ -205,19 +274,9 @@ function RideMineContent() {
         const responseRead = readResponseHistory(generation, requestedPages.responses);
         const activeRead = refreshActiveRides();
         try {
-          const [offers, requests, participations] = await Promise.all([
-            fetchMineCollection("offers", requestedPages.offers, (cursor) =>
-              api.getMyRides({ limit: 20, ...(cursor ? { offerCursor: cursor } : {}) }),
-            ),
-            fetchMineCollection("requests", requestedPages.requests, (cursor) =>
-              api.getMyRides({ limit: 20, ...(cursor ? { requestCursor: cursor } : {}) }),
-            ),
-            fetchMineCollection("participations", requestedPages.participations, (cursor) =>
-              api.getMyRides({ limit: 20, ...(cursor ? { participationCursor: cursor } : {}) }),
-            ),
-          ]);
+          const mine = await fetchMineCollections((query) => api.getMyRides(query), requestedPages);
           if (generation !== pageGeneration.current) return;
-          setMine({ offers, requests, participations });
+          setMine(mine);
           loadedPages.current = { ...requestedPages, responses: loadedPages.current.responses };
           setError("");
           setLoading(false);

@@ -91,6 +91,40 @@ test("a driver offers a lift and reads the saved pending response back", async (
   }
 });
 
+test("a driver reconciles a saved response when the create response is lost", async () => {
+  const t = await setup();
+  let saved = false;
+  let posts = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (init?.method === "POST") {
+      posts++;
+      saved = true;
+      throw new TypeError("connection closed after server commit");
+    }
+    if (url.includes("/responses/me"))
+      return json(
+        saved
+          ? { response: response("OFFERED"), canRespond: false }
+          : { response: null, canRespond: true },
+      );
+    throw new Error(`Unexpected request after lost driver response: ${url}`);
+  };
+  try {
+    const view = t.render(
+      withParentRefresh(t, { requestId: "request-1", owner: false, canDecide: false }),
+    );
+    t.fireEvent.click(await view.findByText("Offer a lift"));
+    await view.findByText("Pending");
+    assert.equal(view.queryByText("Unable to offer a lift"), null);
+    assert.equal(posts, 1);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
 test("the Request owner accepts a responding driver through the existing Request owner endpoint", async () => {
   const t = await setup();
   const calls: string[] = [];
@@ -121,6 +155,43 @@ test("the Request owner accepts a responding driver through the existing Request
     await view.findByText("Selected driver");
     assert.equal(Boolean(view.queryByText("Accept")), false);
     assert.deepEqual(calls, ["/requests/request-1/responses/response-1/accept"]);
+  } finally {
+    t.cleanup();
+    globalThis.fetch = original;
+  }
+});
+
+test("the owner reconciles an accepted driver when the acceptance response is lost", async () => {
+  const t = await setup();
+  let accepted = false;
+  let posts = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (init?.method === "POST") {
+      posts++;
+      accepted = true;
+      throw new TypeError("connection closed after server commit");
+    }
+    return json({
+      items: [
+        {
+          ...response(accepted ? "ACCEPTED" : "OFFERED"),
+          driver: { displayName: "Sami", username: "sami", photoUrl: null },
+        },
+      ],
+    });
+  };
+  try {
+    const view = t.render(
+      withParentRefresh(t, { requestId: "request-1", owner: true, canDecide: true }),
+    );
+    await view.findByText("Sami (@sami)");
+    t.fireEvent.click(view.getByText("Accept"));
+    await view.findByText("Selected driver");
+    assert.equal(view.queryByText("Unable to accept this driver"), null);
+    assert.equal(view.queryByText("Accept"), null);
+    assert.equal(posts, 1);
   } finally {
     t.cleanup();
     globalThis.fetch = original;

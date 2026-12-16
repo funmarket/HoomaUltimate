@@ -150,6 +150,84 @@ test("selecting a saved reply takes the Request lock and never rechecks Communit
   assert.equal(outboxWrites.length, 1);
 });
 
+test("repeating the same accepted selection is idempotent and does not enqueue another notice", async () => {
+  const steps: string[] = [];
+  const notices: unknown[] = [];
+  let requestStatus = "OPEN";
+  let responseStatus = "OFFERED";
+  const responseRow = () => ({
+    id: "response-1",
+    rideRequestId: "request-1",
+    driverUserId: "driver-1",
+    status: responseStatus,
+    createdAt: savedAt,
+    respondedAt: responseStatus === "OFFERED" ? null : savedAt,
+    meetingPointSharedAt: null,
+    driverConfirmedPickupAt: null,
+    passengerConfirmedPickupAt: null,
+  });
+  const tx = {
+    $queryRaw: async () => {
+      steps.push("lock-request");
+      return [
+        {
+          id: "request-1",
+          requesterUserId: "requester-1",
+          status: requestStatus,
+          expiresAt: new Date(Date.now() + 60_000),
+          audienceScope: "GLOBAL",
+          matchDayLeg: "TO_GAME",
+          endpointPolicy: null,
+        },
+      ];
+    },
+    rideRequest: {
+      update: async ({ data }: { data: { status: string } }) => {
+        steps.push("match-request");
+        requestStatus = data.status;
+      },
+    },
+    rideRequestDriverResponse: {
+      findFirst: async () => responseRow(),
+      update: async ({ data }: { data: { status: string } }) => {
+        steps.push("select-driver");
+        responseStatus = data.status;
+        return responseRow();
+      },
+      updateManyAndReturn: async () => [],
+    },
+    outboxEvent: {
+      createMany: async (args: unknown) => {
+        notices.push(args);
+        return { count: 1 };
+      },
+    },
+  };
+  const db = { $transaction: async (run: (client: unknown) => unknown) => run(tx) };
+  const repository = new PrismaRideRequestResponseRepository(db as unknown as PrismaClient);
+
+  const first = await repository.decide({
+    rideRequestId: "request-1",
+    responseId: "response-1",
+    requesterUserId: "requester-1",
+    decision: "ACCEPTED",
+  });
+  assert.equal(first.status, "ACCEPTED");
+  assert.equal(notices.length, 1);
+  assert.deepEqual(steps, ["lock-request", "select-driver", "match-request"]);
+
+  steps.length = 0;
+  const retry = await repository.decide({
+    rideRequestId: "request-1",
+    responseId: "response-1",
+    requesterUserId: "requester-1",
+    decision: "ACCEPTED",
+  });
+  assert.equal(retry.status, "ACCEPTED");
+  assert.deepEqual(steps, ["lock-request"]);
+  assert.equal(notices.length, 1);
+});
+
 const savedAt = new Date("2026-12-01T10:00:00.000Z");
 const responseRow = (id: string) => ({
   id,

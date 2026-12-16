@@ -15,6 +15,8 @@ const ride = {
   requestRide: "Request a Ride",
   requestRideCopy: "I'm looking for someone to travel with.",
   loadingActivity: "Loading Ride activity...",
+  retryOffers: "Retry offers",
+  retryRequests: "Retry requests",
   activityUnavailable: "Ride activity unavailable. Try again shortly.",
   offers: "RIDE OFFERS",
   requests: "RIDE REQUESTS",

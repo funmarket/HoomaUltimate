@@ -168,7 +168,9 @@ test("Ride hub shows Match Day, Places, Pick Me Up, the Share a Ride panel and O
   assert.doesNotMatch(gateway, /⌂|▰|🔒/);
   assert.match(gateway, /RideCompensationBadge/);
   assert.match(gateway, /photoUrl\(offer\.id\)/);
-  assert.match(gateway, /t\("activityUnavailable"\)/);
+  assert.match(gateway, /t\("retryOffers"\)/);
+  assert.match(gateway, /t\("retryRequests"\)/);
+  assert.match(gateway, /Promise\.allSettled/);
   assert.equal(rideEnglish.activityUnavailable, "Ride activity unavailable. Try again shortly.");
   assert.match(gateway, /t\("noOffers"\)/);
   assert.equal(rideEnglish.noOffers, "No public Ride offers are available yet.");
