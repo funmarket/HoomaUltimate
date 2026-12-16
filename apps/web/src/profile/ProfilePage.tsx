@@ -85,9 +85,11 @@ function FootballRecords({
 function RefereeAssignments({
   api,
   context,
+  month,
 }: {
   api: ReturnType<typeof createProfileApi>;
   context: "TOURNAMENT" | "TEAM_GAME";
+  month: Date;
 }) {
   const [page, setPage] = useState<RefereeAssignmentPage>({ items: [], nextCursor: null });
   const [cursor, setCursor] = useState<string>();
@@ -116,36 +118,55 @@ function RefereeAssignments({
     return () => controller.abort();
   }, [api, context, cursor, retry]);
 
-  const ordered = [...page.items].sort((a, b) =>
-    (a.scheduledAt ?? "9999").localeCompare(b.scheduledAt ?? "9999"),
-  );
+  // Dates use the device's local calendar, not the UTC date portion of an instant.
+  const ordered = [...page.items]
+    .filter((item) => {
+      if (!item.scheduledAt) return true;
+      const date = new Date(item.scheduledAt);
+      return date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth();
+    })
+    .sort((a, b) => (a.scheduledAt ?? "9999").localeCompare(b.scheduledAt ?? "9999"));
+  const days = new Map<string, typeof ordered>();
+  for (const item of ordered) {
+    const label = item.scheduledAt
+      ? new Date(item.scheduledAt).toLocaleDateString(undefined, { dateStyle: "full" })
+      : "Kickoff not set";
+    const items = days.get(label) ?? [];
+    items.push(item);
+    days.set(label, items);
+  }
   return (
     <section className="referee-profile-assignments" aria-busy={loading}>
       <h3>{context === "TOURNAMENT" ? "Tournament fixtures" : "Team games"}</h3>
-      {ordered.length > 0 ? (
-        <ul>
-          {ordered.map((item) => {
-            const target = item.context.type === "TOURNAMENT"
-              ? `/tournaments/${encodeURIComponent(item.context.tournamentId)}/matches/${encodeURIComponent(item.context.matchId)}`
-              : `/teams/games/${encodeURIComponent(item.context.gameId)}/referee`;
-            return (
-              <li key={item.id}>
-                <Link className="profile-context-link" to={target}>
-                  <strong dir="auto">{item.homeName ?? "Home"} · {item.awayName ?? "Away"}</strong>
-                  <span>{item.completed ? "Completed" : item.status === "PENDING" ? "Invitation pending" : "Accepted"}</span>
-                </Link>
-                <small>{item.scheduledAt ? new Date(item.scheduledAt).toLocaleString() : "Kickoff not set"}</small>
-                {item.venueLabel ? <small dir="auto">{item.venueLabel}</small> : null}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      {[...days].map(([day, items]) => (
+        <section className="referee-profile-calendar-day" key={day}>
+          <h4>{day}</h4>
+          <ul>
+            {items.map((item) => {
+              const target = item.context.type === "TOURNAMENT"
+                ? `/tournaments/${encodeURIComponent(item.context.tournamentId)}/matches/${encodeURIComponent(item.context.matchId)}`
+                : `/teams/games/${encodeURIComponent(item.context.gameId)}/referee`;
+              return (
+                <li key={item.id}>
+                  <Link className="profile-context-link" to={target}>
+                    <strong dir="auto">{item.homeName ?? "Home"} · {item.awayName ?? "Away"}</strong>
+                    <span>{item.completed ? "Completed" : item.status === "PENDING" ? "Invitation pending" : "Accepted"}</span>
+                  </Link>
+                  {item.scheduledAt ? <time dateTime={item.scheduledAt}>{new Date(item.scheduledAt).toLocaleTimeString(undefined, { timeStyle: "short" })}</time> : null}
+                  {item.venueLabel ? <small dir="auto">{item.venueLabel}</small> : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
       {loading ? <p role="status">Loading fixtures…</p> : null}
       {failed ? <button type="button" className="profile-context-link" onClick={() => setRetry((n) => n + 1)}>Retry fixtures</button> : null}
-      {!loading && !failed && page.items.length === 0 ? <p>No assigned fixtures.</p> : null}
+      {!loading && !failed && ordered.length === 0 ? (
+        <p>{page.nextCursor ? "No fixtures in this month among the loaded assignments." : "No assigned fixtures this month."}</p>
+      ) : null}
       {!loading && !failed && page.nextCursor ? (
-        <button type="button" className="profile-context-link" onClick={() => setCursor(page.nextCursor ?? undefined)}>More fixtures</button>
+        <button type="button" className="profile-context-link" onClick={() => setCursor(page.nextCursor ?? undefined)}>Load more assignments</button>
       ) : null}
     </section>
   );
@@ -153,13 +174,25 @@ function RefereeAssignments({
 
 function RefereeCenter({ api }: { api: ReturnType<typeof createProfileApi> }) {
   const [open, setOpen] = useState(false);
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const moveMonth = (offset: number) =>
+    setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
   return (
     <details className="referee-profile-center" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="profile-context-link">Referee Center</summary>
       {open ? (
         <>
-          <RefereeAssignments api={api} context="TOURNAMENT" />
-          <RefereeAssignments api={api} context="TEAM_GAME" />
+          <div className="referee-profile-calendar-nav">
+            <button type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}>‹</button>
+            <h3 aria-live="polite">{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h3>
+            <button type="button" aria-label="Next month" onClick={() => moveMonth(1)}>›</button>
+          </div>
+          <Link className="profile-context-link" to="/events/new?type=PLAY">Create Play game</Link>
+          <RefereeAssignments api={api} context="TOURNAMENT" month={month} />
+          <RefereeAssignments api={api} context="TEAM_GAME" month={month} />
         </>
       ) : null}
     </details>

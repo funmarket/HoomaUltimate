@@ -237,13 +237,6 @@ export class RefereeBoardService {
         input.epoch,
         input.token,
       );
-      await this.requireActiveOfficial(tx, board, actorUserId, this.now(), true);
-      if (recording.state === "CLOSED" || recording.state === "OVERRIDDEN") {
-        throw new OfficiatingError(
-          "OFFICIATING_DEVICE_CONFLICT",
-          "This device recording is closed",
-        );
-      }
       const payloadDigest = devicePayloadDigest(input.command);
       if (payloadDigest !== input.payloadDigest) {
         throw new OfficiatingError(
@@ -252,21 +245,35 @@ export class RefereeBoardService {
         );
       }
       const prior = await tx.findDeviceCommandReceipt(recording.id, input.sequence);
-      const retry = classifyDeviceCommand(
-        {
-          epoch: recording.id,
-          lastAcceptedSequence: recording.lastAcceptedSequence,
-          lastAcknowledgedSequence: recording.lastAcknowledgedSequence,
-          state: recording.state === "SYNCED" ? "SYNCED" : "DIRTY_UNCONFIRMED",
-        },
-        {
-          sequence: input.sequence,
-          idempotencyKey: input.idempotencyKey,
-          payloadDigest,
-        },
-        prior,
-      );
+      let retry: ReturnType<typeof classifyDeviceCommand>;
+      try {
+        retry = classifyDeviceCommand(
+          {
+            epoch: recording.id,
+            lastAcceptedSequence: recording.lastAcceptedSequence,
+            lastAcknowledgedSequence: recording.lastAcknowledgedSequence,
+            state: recording.state === "SYNCED" ? "SYNCED" : "DIRTY_UNCONFIRMED",
+          },
+          { sequence: input.sequence, idempotencyKey: input.idempotencyKey, payloadDigest },
+          prior,
+        );
+      } catch {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "The command sequence or receipt identity conflicts with the original recording",
+        );
+      }
+      // An exact receipt is a read-only reconciliation, even after the epoch
+      // closes. Fixture visibility and original-device credentials were checked
+      // above. New commands still require the active-official and closure guards.
       if (retry === "IDEMPOTENT_RETRY") return;
+      if (recording.state === "CLOSED" || recording.state === "OVERRIDDEN") {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "This device recording is closed",
+        );
+      }
+      await this.requireActiveOfficial(tx, board, actorUserId, this.now(), true);
 
       const recordedAt = this.mapDeviceTime(recording, new Date(input.recordedAt));
       if (

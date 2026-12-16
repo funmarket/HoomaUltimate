@@ -1424,3 +1424,35 @@
   outline: 2px solid var(--app-positive);
   outline-offset: 3px;
 }
+
+.referee-profile-calendar-nav {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  gap: 8px;
+  align-items: center;
+  margin-block: 12px;
+}
+.referee-profile-calendar-nav h3 {
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.referee-profile-calendar-nav button {
+  min-height: 48px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  color: var(--hooma-palette-text);
+  background: var(--hooma-palette-surface);
+  font-size: 24px;
+  cursor: pointer;
+}
+.referee-profile-calendar-day {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+}
+.referee-profile-calendar-day h4,
+.referee-profile-calendar-day time {
+  color: var(--app-text-secondary);
+  margin: 0;
+}

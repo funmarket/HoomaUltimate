@@ -449,8 +449,8 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(addedFirst.status, 200, addedFirst.text);
     assert.equal(addedFirst.json.announcedAddedMinutesByPeriod.firstHalf, 4);
     state = addedFirst.json;
-    const goal = await replay({
-      kind: "EVENT",
+    const goalCommand = {
+      kind: "EVENT" as const,
       payload: {
         kind: "GOAL",
         commandKey: `http-goal-${suffix}`,
@@ -458,7 +458,21 @@ test("The Tournament whistle opens review and sealing projects official facts ex
         playerUserId: home1.userId,
         expectedRevision: state.revision,
       },
-    });
+    };
+    const legacyGoal = { ...goalCommand, payload: { ...goalCommand.payload, voidGoal: undefined } };
+    const legacyRequest = {
+      epoch: prepared.json.epoch,
+      token: deviceSession.token,
+      sequence: deviceSequence + 1,
+      idempotencyKey: `device-command-${suffix}-${deviceSequence + 1}`,
+      payloadDigest: devicePayloadDigest(legacyGoal),
+      recordedAt: clientClockAnchor,
+      command: legacyGoal,
+    };
+    const legacyRefusal = await call("POST", `${board}/recording/commands`, official.cookie, legacyRequest);
+    assert.equal(legacyRefusal.status, 409);
+    assert.equal((await call("GET", board, official.cookie)).json.score.home, 0);
+    const goal = await replay(goalCommand);
     assert.equal(goal.status, 200, goal.text);
     state = goal.json;
     assert.equal(state.score.home, 1);
@@ -614,6 +628,14 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       lastSequence: deviceSequence + 1,
     });
     assert.equal(mismatchedClose.status, 409);
+    const readClosedReceipt = await call("POST", `${board}/recording/commands`, official.cookie, fullTimeReplay);
+    assert.equal(readClosedReceipt.status, 200, readClosedReceipt.text);
+    assert.equal(readClosedReceipt.json.score.home, 1);
+    const conflictingClosedReceipt = await call("POST", `${board}/recording/commands`, official.cookie, {
+      ...fullTimeReplay,
+      idempotencyKey: `different-receipt-${suffix}`,
+    });
+    assert.equal(conflictingClosedReceipt.status, 409);
     const furtherCommand = await call("POST", `${board}/recording/commands`, official.cookie, {
       ...fullTimeReplay,
       sequence: deviceSequence + 1,
