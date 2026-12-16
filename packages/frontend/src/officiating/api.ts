@@ -16,7 +16,11 @@ import type {
 import { HoomaApiError, request, type HoomaTransport } from "../http";
 import {
   enqueueRecordedCommand,
+  clearRecordingClosing,
+  decryptPreparedCredential,
   freezeRecordingSession,
+  markRecordingClosing,
+  pendingRecordingPreparation,
   pendingRecordedCommands,
   readRecordingSession,
   removeRecordedCommand,
@@ -55,20 +59,37 @@ export function createRefereeBoardApi(
   const prepareRecording = async (tournamentId: string, matchId: string, owner = accountId) => {
     if (!owner) return null;
     const existing = await readRecordingSession(owner, matchId);
-    if (existing && !existing.frozen) return existing.session;
+    if (existing && !existing.frozen && !existing.closing) return existing.session;
+    if (existing?.closing)
+      throw new Error("Recover the previous recording closure before preparing another epoch");
     const key = sessionKey(owner, matchId);
     const inFlight = preparations.get(key);
     if (inFlight) return (await inFlight).session;
     const preparation = (async () => {
-      const session = await request<OfficiatingDeviceSession>(
+      const identity = await pendingRecordingPreparation(owner, matchId);
+      const prepared = await request<OfficiatingDeviceSession>(
         transport,
         `${board(tournamentId, matchId)}/recording/prepare`,
         json("POST", {
-          deviceId: crypto.randomUUID(),
-          clientClockAnchor: new Date().toISOString(),
+          deviceId: identity.deviceId,
+          clientClockAnchor: identity.clientClockAnchor,
+          recoveryPublicKey: identity.recoveryPublicKey,
         }),
       );
-      const stored = await saveRecordingSession(owner, matchId, session);
+      await decryptPreparedCredential(identity.recoveryPrivateKey, prepared);
+      const session = {
+        epoch: prepared.epoch,
+        credentialCiphertext: prepared.credentialCiphertext,
+        serverClockAnchor: prepared.serverClockAnchor,
+        acknowledgedSequence: prepared.acknowledgedSequence,
+      };
+      const stored = await saveRecordingSession(
+        owner,
+        matchId,
+        identity.deviceId,
+        session,
+        identity.recoveryPrivateKey,
+      );
       preparedSessions.set(key, stored);
       return stored;
     })();
@@ -90,6 +111,7 @@ export function createRefereeBoardApi(
       preparedSessions.get(sessionKey(owner, matchId)) ??
       null;
     if (!stored || stored.frozen) return null;
+    const token = await recordingToken(stored);
     let current = await request<OfficiatingState>(transport, board(tournamentId, matchId));
     const queued = await pendingRecordedCommands(owner, matchId);
     for (const row of queued) {
@@ -103,7 +125,7 @@ export function createRefereeBoardApi(
         `${board(tournamentId, matchId)}/recording/commands`,
         json("POST", {
           epoch: stored.session.epoch,
-          token: stored.session.token,
+          token,
           sequence: row.sequence,
           idempotencyKey: row.idempotencyKey,
           payloadDigest: row.payloadDigest,
@@ -121,13 +143,65 @@ export function createRefereeBoardApi(
         `${board(tournamentId, matchId)}/recording/ack`,
         json("POST", {
           epoch: latest.session.epoch,
-          token: latest.session.token,
+          token: await recordingToken(latest),
           acknowledgedSequence: latest.lastSequence,
           outboxRemainingCount: 0,
         }),
       );
     }
     return current;
+  };
+  const closeRecording = async (tournamentId: string, matchId: string) => {
+    const owner = accountId;
+    if (!owner) return null;
+    await flushRecording(tournamentId, matchId, owner);
+    const stored = await readRecordingSession(owner, matchId);
+    if (!stored || stored.frozen) return null;
+    if (!(await markRecordingClosing(owner, matchId, stored.session.epoch))) {
+      throw new Error("The local recording changed before closure could be requested");
+    }
+    const body = {
+      epoch: stored.session.epoch,
+      token: await recordingToken(stored),
+      lastSequence: stored.lastSequence,
+    };
+    let receipt: OfficiatingDeviceReceipt;
+    try {
+      receipt = await request<OfficiatingDeviceReceipt>(
+        transport,
+        `${board(tournamentId, matchId)}/recording/close`,
+        json("POST", body),
+      );
+    } catch (firstFailure) {
+      if (firstFailure instanceof HoomaApiError && firstFailure.status < 500) {
+        await clearRecordingClosing(owner, matchId, stored.session.epoch);
+        throw firstFailure;
+      }
+      try {
+        // Closure is idempotent for this exact epoch/token/sequence, so a retry recovers the committed receipt.
+        receipt = await request<OfficiatingDeviceReceipt>(
+          transport,
+          `${board(tournamentId, matchId)}/recording/close`,
+          json("POST", body),
+        );
+      } catch (retryFailure) {
+        if (retryFailure instanceof HoomaApiError && retryFailure.status < 500) {
+          await clearRecordingClosing(owner, matchId, stored.session.epoch);
+          throw retryFailure;
+        }
+        throw firstFailure;
+      }
+    }
+    if (
+      receipt.syncState !== "CLOSED" ||
+      receipt.closureReceipt?.epoch !== stored.session.epoch ||
+      receipt.closureReceipt.lastSequence !== stored.lastSequence
+    ) {
+      throw new Error("The server did not confirm closure of this recording epoch");
+    }
+    const frozen = await freezeRecordingSession(owner, matchId, stored.session.epoch);
+    if (!frozen) throw new Error("The local recording changed before its closure was saved");
+    return receipt;
   };
   const runRecorded = async (
     tournamentId: string,
@@ -138,6 +212,10 @@ export function createRefereeBoardApi(
     const owner = accountId;
     if (!owner) return normal();
     let stored = await readRecordingSession(owner, matchId);
+    if (stored?.closing) {
+      await closeRecording(tournamentId, matchId);
+      stored = await readRecordingSession(owner, matchId);
+    }
     if (!stored || stored.frozen) {
       const current = await request<OfficiatingState>(transport, board(tournamentId, matchId));
       if (current.viewer.role !== "OFFICIAL") return normal();
@@ -156,6 +234,18 @@ export function createRefereeBoardApi(
       throw new RecordedOfflineError();
     }
   };
+  const recordingToken = async (stored: StoredRecordingSession): Promise<string> => {
+    if (stored.recoveryPrivateKey && stored.session.credentialCiphertext) {
+      return decryptPreparedCredential(stored.recoveryPrivateKey, {
+        epoch: stored.session.epoch,
+        credentialCiphertext: stored.session.credentialCiphertext,
+        serverClockAnchor: stored.session.serverClockAnchor,
+        acknowledgedSequence: stored.session.acknowledgedSequence,
+      });
+    }
+    if (stored.session.token) return stored.session.token;
+    throw new Error("The device recovery credential is unavailable");
+  };
   return {
     setRecordingAccount: (id: string | null) => {
       accountId = id;
@@ -164,24 +254,7 @@ export function createRefereeBoardApi(
     flushRecording,
     pendingRecordingCount: async (matchId: string, owner = accountId) =>
       owner ? (await pendingRecordedCommands(owner, matchId)).length : 0,
-    closeRecording: async (tournamentId: string, matchId: string) => {
-      const owner = accountId;
-      if (!owner) return null;
-      await flushRecording(tournamentId, matchId, owner);
-      const stored = await readRecordingSession(owner, matchId);
-      if (!stored || stored.frozen) return null;
-      const receipt = await request<OfficiatingDeviceReceipt>(
-        transport,
-        `${board(tournamentId, matchId)}/recording/close`,
-        json("POST", {
-          epoch: stored.session.epoch,
-          token: stored.session.token,
-          lastSequence: stored.lastSequence,
-        }),
-      );
-      await freezeRecordingSession(owner, matchId);
-      return receipt;
-    },
+    closeRecording,
     state: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
       request<OfficiatingState>(
         transport,

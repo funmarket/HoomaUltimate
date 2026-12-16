@@ -16,9 +16,31 @@ export interface StoredRecordingSession {
   readonly key: string;
   readonly accountId: string;
   readonly matchId: string;
-  readonly session: OfficiatingDeviceSession;
+  readonly deviceId: string;
+  readonly session: ClientRecordingSession;
+  readonly recoveryPrivateKey?: CryptoKey | null;
   readonly lastSequence: number;
   readonly frozen: boolean;
+  readonly closing: boolean;
+}
+
+export interface ClientRecordingSession {
+  readonly epoch: string;
+  readonly credentialCiphertext?: string;
+  /** Present only on sessions saved by the pre-recovery client. */
+  readonly token?: string;
+  readonly serverClockAnchor: string;
+  readonly acknowledgedSequence: number;
+}
+
+export interface PendingRecordingPreparation {
+  readonly key: string;
+  readonly accountId: string;
+  readonly matchId: string;
+  readonly deviceId: string;
+  readonly clientClockAnchor: string;
+  readonly recoveryPublicKey: string;
+  readonly recoveryPrivateKey: CryptoKey;
 }
 
 export interface StoredRecordedCommand {
@@ -33,7 +55,7 @@ export interface StoredRecordedCommand {
 }
 
 const DB_NAME = "hooma-referee-recording";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 function scopeKey(accountId: string, matchId: string): string {
   return `${encodeURIComponent(accountId)}:${encodeURIComponent(matchId)}`;
@@ -52,6 +74,8 @@ function openDb(): Promise<IDBDatabase> {
         const commands = db.createObjectStore("commands", { keyPath: "id" });
         commands.createIndex("sessionKey", "sessionKey", { unique: false });
       }
+      if (!db.objectStoreNames.contains("preparations"))
+        db.createObjectStore("preparations", { keyPath: "key" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Unable to open the referee outbox"));
@@ -90,27 +114,123 @@ export async function readRecordingSession(
 export async function saveRecordingSession(
   accountId: string,
   matchId: string,
-  session: OfficiatingDeviceSession,
+  deviceId: string,
+  session: ClientRecordingSession,
+  recoveryPrivateKey: CryptoKey,
 ): Promise<StoredRecordingSession> {
   const key = scopeKey(accountId, matchId);
   const db = await openDb();
   try {
-    const tx = db.transaction("sessions", "readwrite");
-    const prior = await requestResult<StoredRecordingSession | undefined>(
-      tx.objectStore("sessions").get(key),
-    );
+    const tx = db.transaction(["sessions", "preparations"], "readwrite");
+    const sessionStore = tx.objectStore("sessions");
+    const prior = await requestResult<StoredRecordingSession | undefined>(sessionStore.get(key));
     const stored: StoredRecordingSession = {
       key,
       accountId,
       matchId,
+      deviceId,
       session,
+      recoveryPrivateKey,
       lastSequence:
         prior?.session.epoch === session.epoch ? prior.lastSequence : session.acknowledgedSequence,
       frozen: false,
+      closing: false,
     };
-    tx.objectStore("sessions").put(stored);
+    sessionStore.put(stored);
+    tx.objectStore("preparations").delete(key);
     await transactionDone(tx);
     return stored;
+  } finally {
+    db.close();
+  }
+}
+
+/** Persist a device identity and non-exportable private key before making the prepare request. */
+export async function pendingRecordingPreparation(
+  accountId: string,
+  matchId: string,
+): Promise<PendingRecordingPreparation> {
+  const key = scopeKey(accountId, matchId);
+  const db = await openDb();
+  try {
+    const read = db.transaction("preparations", "readonly");
+    const existing = await requestResult<PendingRecordingPreparation | undefined>(
+      read.objectStore("preparations").get(key),
+    );
+    await transactionDone(read);
+    if (existing) return existing;
+
+    const pair = (await crypto.subtle.generateKey(
+      {
+        name: "RSA-OAEP",
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      false,
+      ["encrypt", "decrypt"],
+    )) as CryptoKeyPair;
+    const publicBytes = new Uint8Array(await crypto.subtle.exportKey("spki", pair.publicKey));
+    const candidate: PendingRecordingPreparation = {
+      key,
+      accountId,
+      matchId,
+      deviceId: crypto.randomUUID(),
+      clientClockAnchor: new Date().toISOString(),
+      recoveryPublicKey: bytesToBase64Url(publicBytes),
+      recoveryPrivateKey: pair.privateKey,
+    };
+    const write = db.transaction("preparations", "readwrite");
+    const store = write.objectStore("preparations");
+    const raced = await requestResult<PendingRecordingPreparation | undefined>(store.get(key));
+    if (raced) {
+      await transactionDone(write);
+      return raced;
+    }
+    store.add(candidate);
+    await transactionDone(write);
+    return candidate;
+  } finally {
+    db.close();
+  }
+}
+
+export async function markRecordingClosing(
+  accountId: string,
+  matchId: string,
+  epoch: string,
+): Promise<boolean> {
+  const db = await openDb();
+  try {
+    const tx = db.transaction("sessions", "readwrite");
+    const store = tx.objectStore("sessions");
+    const key = scopeKey(accountId, matchId);
+    const prior = await requestResult<StoredRecordingSession | undefined>(store.get(key));
+    if (!prior || prior.session.epoch !== epoch || prior.frozen) {
+      await transactionDone(tx);
+      return false;
+    }
+    store.put({ ...prior, closing: true });
+    await transactionDone(tx);
+    return true;
+  } finally {
+    db.close();
+  }
+}
+
+export async function clearRecordingClosing(
+  accountId: string,
+  matchId: string,
+  epoch: string,
+): Promise<void> {
+  const db = await openDb();
+  try {
+    const tx = db.transaction("sessions", "readwrite");
+    const store = tx.objectStore("sessions");
+    const key = scopeKey(accountId, matchId);
+    const prior = await requestResult<StoredRecordingSession | undefined>(store.get(key));
+    if (prior?.session.epoch === epoch && !prior.frozen) store.put({ ...prior, closing: false });
+    await transactionDone(tx);
   } finally {
     db.close();
   }
@@ -130,7 +250,7 @@ export async function enqueueRecordedCommand(
     const tx = db.transaction(["sessions", "commands"], "readwrite");
     const sessions = tx.objectStore("sessions");
     const prior = await requestResult<StoredRecordingSession | undefined>(sessions.get(key));
-    if (!prior || prior.frozen) {
+    if (!prior || prior.frozen || prior.closing) {
       tx.abort();
       throw new Error("The original referee recording is not open on this account and device");
     }
@@ -182,23 +302,66 @@ export async function removeRecordedCommand(row: StoredRecordedCommand): Promise
   }
 }
 
-export async function freezeRecordingSession(accountId: string, matchId: string): Promise<void> {
+export async function freezeRecordingSession(
+  accountId: string,
+  matchId: string,
+  expectedEpoch: string,
+): Promise<boolean> {
   const db = await openDb();
   try {
     const tx = db.transaction("sessions", "readwrite");
     const store = tx.objectStore("sessions");
     const key = scopeKey(accountId, matchId);
     const prior = await requestResult<StoredRecordingSession | undefined>(store.get(key));
-    if (prior)
+    if (prior && prior.session.epoch === expectedEpoch) {
       store.put({
         ...prior,
         frozen: true,
-        session: { ...prior.session, token: "" },
+        closing: false,
+        recoveryPrivateKey: null,
+        session: { ...prior.session, credentialCiphertext: "", token: undefined },
       });
+      await transactionDone(tx);
+      return true;
+    }
     await transactionDone(tx);
+    return false;
   } finally {
     db.close();
   }
+}
+
+export async function decryptPreparedCredential(
+  privateKey: CryptoKey,
+  session: OfficiatingDeviceSession,
+): Promise<string> {
+  const plaintext = await crypto.subtle.decrypt(
+    { name: "RSA-OAEP" },
+    privateKey,
+    base64UrlToArrayBuffer(session.credentialCiphertext),
+  );
+  const token = [...new Uint8Array(plaintext)]
+    .map((value) => value.toString(16).padStart(2, "0"))
+    .join("");
+  if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("Invalid recovered recording credential");
+  return token;
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
+}
+
+function base64UrlToArrayBuffer(value: string): ArrayBuffer {
+  const base64 = value.replaceAll("-", "+").replaceAll("_", "/");
+  const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
+  const buffer = new ArrayBuffer(binary.length);
+  const bytes = new Uint8Array(buffer);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return buffer;
 }
 
 export async function payloadDigest(value: unknown): Promise<string> {

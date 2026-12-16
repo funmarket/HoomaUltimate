@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import {
+  constants,
+  createHash,
+  generateKeyPairSync,
+  privateDecrypt,
+  randomUUID,
+} from "node:crypto";
 import type { Server } from "node:http";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
@@ -20,6 +26,29 @@ const config = loadApiConfig({
   TELEGRAM_BOT_TOKEN: randomUUID(),
 });
 const db = getDatabaseClient();
+
+function recoveryIdentity() {
+  const pair = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: "spki", format: "der" },
+    privateKeyEncoding: { type: "pkcs8", format: "der" },
+  });
+  return {
+    recoveryPublicKey: pair.publicKey.toString("base64url"),
+    recover(ciphertext: string) {
+      return privateDecrypt(
+        {
+          key: pair.privateKey,
+          format: "der",
+          type: "pkcs8",
+          padding: constants.RSA_PKCS1_OAEP_PADDING,
+          oaepHash: "sha256",
+        },
+        Buffer.from(ciphertext, "base64url"),
+      ).toString("hex");
+    },
+  };
+}
 
 /**
  * The full journey over real HTTP: real registration and session cookies, the real tournament and Referee Board
@@ -59,6 +88,8 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     return { cookie, userId: credential!.userId };
   };
 
+  // The integration journey intentionally reads many endpoint-specific response shapes.
+  /* eslint-disable @typescript-eslint/no-explicit-any */
   const call = async (
     method: string,
     path: string,
@@ -78,6 +109,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     const isJson = text.startsWith("{") || text.startsWith("[");
     return { status: response.status, json: isJson ? JSON.parse(text) : null, text };
   };
+  /* eslint-enable @typescript-eslint/no-explicit-any */
 
   const organizer = await session("orgz");
   const official = await session("offc");
@@ -182,11 +214,68 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       })
     ).json;
     const clientClockAnchor = new Date().toISOString();
-    const prepared = await call("POST", `${board}/recording/prepare`, official.cookie, {
+    const recovery = recoveryIdentity();
+    const otherRecovery = recoveryIdentity();
+    const prepareBody = {
       deviceId: randomUUID(),
       clientClockAnchor,
-    });
+      recoveryPublicKey: recovery.recoveryPublicKey,
+    };
+    const differentDevice = {
+      deviceId: randomUUID(),
+      clientClockAnchor,
+      recoveryPublicKey: otherRecovery.recoveryPublicKey,
+    };
+    const [prepareA, prepareB] = await Promise.all([
+      call("POST", `${board}/recording/prepare`, official.cookie, prepareBody),
+      call("POST", `${board}/recording/prepare`, official.cookie, differentDevice),
+    ]);
+    assert.deepEqual(
+      [prepareA.status, prepareB.status].sort(),
+      [200, 409],
+      `fixture lock allows one simultaneous device identity to create the unresolved epoch: ${prepareA.text} | ${prepareB.text}`,
+    );
+    const firstPrepare = prepareA.status === 200 ? prepareA : prepareB;
+    const winningBody = prepareA.status === 200 ? prepareBody : differentDevice;
+    const winningIdentity = prepareA.status === 200 ? recovery : otherRecovery;
+    assert.ok(firstPrepare.json.epoch);
+    assert.equal(typeof firstPrepare.json.credentialCiphertext, "string");
+    assert.equal("token" in firstPrepare.json, false, "the API never returns a plaintext token");
+    // Simulate a committed preparation whose HTTP response is lost: discard it and retry the exact persisted request.
+    const prepared = await call("POST", `${board}/recording/prepare`, official.cookie, winningBody);
     assert.equal(prepared.status, 200, prepared.text);
+    assert.equal(prepared.json.epoch, firstPrepare.json.epoch);
+    assert.equal(prepared.json.credentialCiphertext, firstPrepare.json.credentialCiphertext);
+    const deviceToken = winningIdentity.recover(prepared.json.credentialCiphertext);
+    assert.match(deviceToken, /^[a-f0-9]{64}$/);
+    const recordingRows = await db.officiatingDeviceRecording.findMany({
+      where: { officiatingMatch: { tournamentMatchId: m } },
+    });
+    assert.equal(recordingRows.length, 1, "retry reuses the one committed epoch");
+    assert.equal(recordingRows[0]!.deviceId, winningBody.deviceId);
+    assert.equal(
+      recordingRows[0]!.tokenDigest,
+      createHash("sha256").update(deviceToken).digest("hex"),
+    );
+    assert.equal(recordingRows[0]!.recoveryTokenCiphertext, prepared.json.credentialCiphertext);
+    assert.equal(JSON.stringify(recordingRows[0]).includes(deviceToken), false);
+    const changedKeyRetry = await call("POST", `${board}/recording/prepare`, official.cookie, {
+      ...winningBody,
+      recoveryPublicKey: recoveryIdentity().recoveryPublicKey,
+    });
+    assert.equal(changedKeyRetry.status, 409, "device identity cannot change its recovery key");
+    const differentIdentityRetry = await call(
+      "POST",
+      `${board}/recording/prepare`,
+      official.cookie,
+      { ...differentDevice, deviceId: randomUUID() },
+    );
+    assert.equal(
+      differentIdentityRetry.status,
+      409,
+      "another device cannot take over an open epoch",
+    );
+    const deviceSession = { ...prepared.json, token: deviceToken };
     let deviceSequence = 0;
     const replay = async (command: {
       kind: "PERIOD" | "EVENT";
@@ -195,7 +284,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       deviceSequence++;
       return call("POST", `${board}/recording/commands`, official.cookie, {
         epoch: prepared.json.epoch,
-        token: prepared.json.token,
+        token: deviceSession.token,
         sequence: deviceSequence,
         idempotencyKey: `device-command-${suffix}-${deviceSequence}`,
         payloadDigest: devicePayloadDigest(command),
@@ -209,7 +298,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     };
     const unauthorizedReplay = await call("POST", `${board}/recording/commands`, outsider.cookie, {
       epoch: prepared.json.epoch,
-      token: prepared.json.token,
+      token: deviceSession.token,
       sequence: 1,
       idempotencyKey: `unauthorized-device-${suffix}`,
       payloadDigest: devicePayloadDigest(unauthorizedCommand),
@@ -296,7 +385,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     deviceSequence++;
     const fullTimeReplay = {
       epoch: prepared.json.epoch,
-      token: prepared.json.token,
+      token: deviceSession.token,
       sequence: deviceSequence,
       idempotencyKey: `device-command-${suffix}-${deviceSequence}`,
       payloadDigest: devicePayloadDigest(fullTimeCommand),
@@ -334,19 +423,68 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(blockedSeal.status, 409);
     const ack = await call("POST", `${board}/recording/ack`, official.cookie, {
       epoch: prepared.json.epoch,
-      token: prepared.json.token,
+      token: deviceSession.token,
       acknowledgedSequence: deviceSequence,
       outboxRemainingCount: 0,
     });
     assert.equal(ack.status, 200, ack.text);
     assert.equal(ack.json.syncState, "SYNCED");
-    const closed = await call("POST", `${board}/recording/close`, official.cookie, {
+    const closeBody = {
       epoch: prepared.json.epoch,
-      token: prepared.json.token,
+      token: deviceSession.token,
       lastSequence: deviceSequence,
-    });
+    };
+    const dropCommittedCloseResponse = async () => {
+      const committed = await call("POST", `${board}/recording/close`, official.cookie, closeBody);
+      assert.equal(committed.status, 200, committed.text);
+      throw new TypeError("simulated lost HTTP response after closure commit");
+    };
+    await assert.rejects(dropCommittedCloseResponse(), /simulated lost HTTP response/);
+    const closed = await call("POST", `${board}/recording/close`, official.cookie, closeBody);
     assert.equal(closed.status, 200, closed.text);
     assert.equal(closed.json.syncState, "CLOSED");
+    const persistedReceipt = closed.json.closureReceipt;
+    const persistedClosure = await db.officiatingDeviceRecording.findUniqueOrThrow({
+      where: { id: prepared.json.epoch },
+    });
+    assert.equal(persistedClosure.state, "CLOSED");
+    assert.equal(persistedClosure.closureSequence, deviceSequence);
+    assert.equal(persistedClosure.closureBoardRevision, persistedReceipt.boardRevision);
+    const closureCount = await db.officiatingDeviceRecording.count({
+      where: { id: prepared.json.epoch, state: "CLOSED" },
+    });
+    assert.equal(closureCount, 1);
+    const ackAfterClose = await call("POST", `${board}/recording/ack`, official.cookie, {
+      epoch: prepared.json.epoch,
+      token: deviceSession.token,
+      acknowledgedSequence: deviceSequence,
+      outboxRemainingCount: 0,
+    });
+    assert.equal(ackAfterClose.status, 200, ackAfterClose.text);
+    assert.deepEqual(ackAfterClose.json.closureReceipt, closed.json.closureReceipt);
+    const wrongTokenClose = await call("POST", `${board}/recording/close`, official.cookie, {
+      ...closeBody,
+      token: `${deviceSession.token.slice(0, -1)}${deviceSession.token.endsWith("0") ? "1" : "0"}`,
+    });
+    assert.equal(wrongTokenClose.status, 403);
+    const unauthorizedClose = await call(
+      "POST",
+      `${board}/recording/close`,
+      outsider.cookie,
+      closeBody,
+    );
+    assert.equal(unauthorizedClose.status, 403);
+    const mismatchedClose = await call("POST", `${board}/recording/close`, official.cookie, {
+      ...closeBody,
+      lastSequence: deviceSequence + 1,
+    });
+    assert.equal(mismatchedClose.status, 409);
+    const furtherCommand = await call("POST", `${board}/recording/commands`, official.cookie, {
+      ...fullTimeReplay,
+      sequence: deviceSequence + 1,
+      idempotencyKey: `post-close-${suffix}`,
+    });
+    assert.equal(furtherCommand.status, 409, "closed epochs reject all later commands");
     const [sealed, sealRetry] = await Promise.all([
       period("SEAL_REPORT")(reviewRevision),
       period("SEAL_REPORT")(reviewRevision),

@@ -1,5 +1,14 @@
 import { isDeepStrictEqual } from "node:util";
-import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import {
+  constants,
+  createHash,
+  createPublicKey,
+  publicEncrypt,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
 import type {
   OfficiatingActivation,
   OfficiatingAddedTime,
@@ -120,34 +129,72 @@ export class RefereeBoardService {
     input: OfficiatingDevicePrepare,
   ): Promise<OfficiatingDeviceSession> {
     await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
-    const epoch = randomUUID();
-    const token = randomBytes(32).toString("hex");
     const now = this.now();
-    await this.store.transaction(async (tx) => {
+    const session = await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       await this.requireActiveOfficial(tx, board, actorUserId, now, true);
+      const recoveryKey = parseDeviceRecoveryPublicKey(input.recoveryPublicKey);
+      const recoveryPublicKeyDigest = createHash("sha256")
+        .update(recoveryKey.encoded)
+        .digest("hex");
+      const sameDevice = await tx.findDeviceRecordingByDeviceId(board.id, input.deviceId);
+      if (sameDevice) {
+        if (
+          sameDevice.officialUserId !== actorUserId ||
+          sameDevice.recoveryPublicKeyDigest !== recoveryPublicKeyDigest ||
+          sameDevice.clientClockAnchor.getTime() !== new Date(input.clientClockAnchor).getTime() ||
+          !sameDevice.recoveryTokenCiphertext ||
+          sameDevice.state === "CLOSED" ||
+          sameDevice.state === "OVERRIDDEN"
+        ) {
+          throw new OfficiatingError(
+            "OFFICIATING_DEVICE_CONFLICT",
+            "This device preparation identity cannot recover the recording",
+          );
+        }
+        return {
+          epoch: sameDevice.id,
+          credentialCiphertext: sameDevice.recoveryTokenCiphertext,
+          serverClockAnchor: sameDevice.serverClockAnchor.toISOString(),
+          acknowledgedSequence: sameDevice.lastAcknowledgedSequence,
+        };
+      }
       if (await tx.findOpenDeviceRecording(board.id)) {
         throw new OfficiatingError(
           "OFFICIATING_DEVICE_CONFLICT",
           "Close or resolve the existing device recording before preparing another device",
         );
       }
+      const epoch = randomUUID();
+      const token = randomBytes(32).toString("hex");
+      const credentialCiphertext = publicEncrypt(
+        {
+          key: recoveryKey.key,
+          padding: constants.RSA_PKCS1_OAEP_PADDING,
+          oaepHash: "sha256",
+        },
+        Buffer.from(token, "hex"),
+      ).toString("base64url");
       await tx.createDeviceRecording(board.id, {
         id: epoch,
         officialUserId: actorUserId,
+        deviceId: input.deviceId,
+        recoveryPublicKeyDigest,
+        recoveryTokenCiphertext: credentialCiphertext,
         tokenDigest: createHash("sha256").update(token).digest("hex"),
         state: "DIRTY_UNCONFIRMED",
         clientClockAnchor: new Date(input.clientClockAnchor),
         serverClockAnchor: now,
         lastCommandBoardRevision: board.revision,
       });
+      return {
+        epoch,
+        credentialCiphertext,
+        serverClockAnchor: now.toISOString(),
+        acknowledgedSequence: 0,
+      };
     });
-    return {
-      epoch,
-      token,
-      serverClockAnchor: now.toISOString(),
-      acknowledgedSequence: 0,
-    };
+    return session;
   }
 
   /** Replays one queued command inside the same owner-first transaction as its sporting write and durable receipt. */
@@ -275,6 +322,14 @@ export class RefereeBoardService {
       );
       await this.requireActiveOfficial(tx, board, actorUserId, this.now(), true);
       if (recording.state === "CLOSED" || recording.state === "OVERRIDDEN") {
+        if (
+          recording.state === "CLOSED" &&
+          input.outboxRemainingCount === 0 &&
+          input.acknowledgedSequence === recording.closureSequence &&
+          input.acknowledgedSequence === recording.lastAcceptedSequence
+        ) {
+          return this.deviceReceipt(recording);
+        }
         throw new OfficiatingError(
           "OFFICIATING_DEVICE_CONFLICT",
           "This device recording is closed",
@@ -326,6 +381,21 @@ export class RefereeBoardService {
         input.token,
       );
       await this.requireActiveOfficial(tx, board, actorUserId, this.now(), true);
+      if (recording.state === "CLOSED") {
+        if (
+          input.lastSequence !== recording.closureSequence ||
+          recording.closureSequence !== recording.lastAcceptedSequence ||
+          recording.lastAcknowledgedSequence !== recording.lastAcceptedSequence ||
+          recording.closedAt === null ||
+          recording.closureBoardRevision === null
+        ) {
+          throw new OfficiatingError(
+            "OFFICIATING_DEVICE_CONFLICT",
+            "The closed recording does not match this closure retry",
+          );
+        }
+        return this.deviceReceipt(recording);
+      }
       if (recording.state !== "SYNCED") {
         throw new OfficiatingError(
           "OFFICIATING_DEVICE_CONFLICT",
@@ -2735,6 +2805,27 @@ function stoppageCommandReceipt(
   payloadDigest: string,
 ): StoppageCommandReceipt {
   return { commandKey, command, payloadDigest };
+}
+
+function parseDeviceRecoveryPublicKey(encoded: string) {
+  try {
+    const key = createPublicKey({
+      key: Buffer.from(encoded, "base64url"),
+      format: "der",
+      type: "spki",
+    });
+    const canonical = (key.export({ format: "der", type: "spki" }) as Buffer).toString("base64url");
+    if (
+      key.asymmetricKeyType !== "rsa" ||
+      (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048 ||
+      canonical !== encoded
+    ) {
+      throw new Error("Unsupported recovery key");
+    }
+    return { key, encoded: canonical };
+  } catch {
+    throw new OfficiatingError("OFFICIATING_DEVICE_CONFLICT", "The device recovery key is invalid");
+  }
 }
 
 /** Maps Tournament's lineup rows to sides by entry. A lineup row for neither side of the fixture is ignored. */

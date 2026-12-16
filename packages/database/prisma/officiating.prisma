@@ -132,6 +132,9 @@ model OfficiatingDeviceRecording {
   id                         String                      @id
   officiatingMatchId         String
   officialUserId             String
+  deviceId                   String?
+  recoveryPublicKeyDigest    String?
+  recoveryTokenCiphertext    String?
   tokenDigest                String                      @unique
   state                      OfficiatingDeviceState      @default(DIRTY_UNCONFIRMED)
   clientClockAnchor          DateTime
@@ -154,6 +157,7 @@ model OfficiatingDeviceRecording {
   overrideBy                 User?                       @relation("OfficiatingDeviceOverride", fields: [overrideByUserId], references: [id], onDelete: Restrict)
   receipts                   OfficiatingDeviceCommandReceipt[]
 
+  @@unique([officiatingMatchId, deviceId])
   @@index([officiatingMatchId, state, createdAt])
 }
 

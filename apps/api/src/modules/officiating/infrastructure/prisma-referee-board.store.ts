@@ -654,6 +654,12 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext): FixtureTx {
       });
       return toDeviceRecording(saved);
     },
+    async findDeviceRecordingByDeviceId(boardId, deviceId) {
+      const saved = await tx.officiatingDeviceRecording.findFirst({
+        where: { officiatingMatchId: boardId, deviceId },
+      });
+      return saved ? toDeviceRecording(saved) : null;
+    },
     async findDeviceRecording(boardId, epoch) {
       const saved = await tx.officiatingDeviceRecording.findFirst({
         where: { id: epoch, officiatingMatchId: boardId },

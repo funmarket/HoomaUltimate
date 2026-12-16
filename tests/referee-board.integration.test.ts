@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { constants, generateKeyPairSync, privateDecrypt } from "node:crypto";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import {
@@ -23,6 +24,46 @@ import { PrismaTournamentRepository } from "../apps/api/src/modules/tournaments/
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for Referee Board tests");
 
 const db = getDatabaseClient();
+
+function deviceRecoveryIdentity() {
+  const pair = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: "spki", format: "der" },
+    privateKeyEncoding: { type: "pkcs8", format: "der" },
+  });
+  return {
+    recoveryPublicKey: pair.publicKey.toString("base64url"),
+    recover(credentialCiphertext: string) {
+      return privateDecrypt(
+        {
+          key: pair.privateKey,
+          format: "der",
+          type: "pkcs8",
+          padding: constants.RSA_PKCS1_OAEP_PADDING,
+          oaepHash: "sha256",
+        },
+        Buffer.from(credentialCiphertext, "base64url"),
+      ).toString("hex");
+    },
+  };
+}
+
+async function prepareTestDeviceRecording(
+  service: RefereeBoardService,
+  actorUserId: string,
+  tournamentId: string,
+  matchId: string,
+  deviceId: string,
+  clientClockAnchor: string,
+) {
+  const identity = deviceRecoveryIdentity();
+  const prepared = await service.prepareDeviceRecording(actorUserId, tournamentId, matchId, {
+    deviceId,
+    clientClockAnchor,
+    recoveryPublicKey: identity.recoveryPublicKey,
+  });
+  return { ...prepared, token: identity.recover(prepared.credentialCiphertext) };
+}
 
 /** A test clock the service reads, so elapsed match time is exact and reproducible. */
 function clockAt(start: Date) {
@@ -1018,10 +1059,14 @@ test("stoppage reasons stay bound to one interval through revision and ordered d
     const m = f.match.id;
     const service = f.board();
     let state = await reachFullTime(f, { keepRunning: true });
-    const session = await service.prepareDeviceRecording(f.official.id, t, m, {
-      deviceId: "0d441fb9-8aed-4e41-b878-ddeedbb68771",
-      clientClockAnchor: f.clock.now().toISOString(),
-    });
+    const session = await prepareTestDeviceRecording(
+      service,
+      f.official.id,
+      t,
+      m,
+      "0d441fb9-8aed-4e41-b878-ddeedbb68771",
+      f.clock.now().toISOString(),
+    );
     let acceptedSequence = 0;
 
     const buildReplay = (
@@ -2209,13 +2254,18 @@ test("device replay persists acceptance separately from ACK and only closed evid
       service.prepareDeviceRecording(f.outsider.id, t, m, {
         deviceId: "d441fb92-aeed-4e41-b878-ddeedbb68771",
         clientClockAnchor: f.clock.now().toISOString(),
+        recoveryPublicKey: deviceRecoveryIdentity().recoveryPublicKey,
       }),
       { code: "OFFICIATING_FORBIDDEN" },
     );
-    const session = await service.prepareDeviceRecording(f.official.id, t, m, {
-      deviceId: "d441fb92-aeed-4e41-b878-ddeedbb68771",
-      clientClockAnchor: f.clock.now().toISOString(),
-    });
+    const session = await prepareTestDeviceRecording(
+      service,
+      f.official.id,
+      t,
+      m,
+      "d441fb92-aeed-4e41-b878-ddeedbb68771",
+      f.clock.now().toISOString(),
+    );
     const startCommand = {
       kind: "PERIOD" as const,
       payload: {
@@ -2333,10 +2383,14 @@ test("organizer override is authorized, audited and revokes the original device 
     const m = f.match.id;
     const state = await reachFullTime(f);
     const service = f.board();
-    const session = await service.prepareDeviceRecording(f.official.id, t, m, {
-      deviceId: "9bd252db-dbea-416d-a64e-ec4e9e68c304",
-      clientClockAnchor: f.clock.now().toISOString(),
-    });
+    const session = await prepareTestDeviceRecording(
+      service,
+      f.official.id,
+      t,
+      m,
+      "9bd252db-dbea-416d-a64e-ec4e9e68c304",
+      f.clock.now().toISOString(),
+    );
     await assert.rejects(
       service.overrideDeviceRecording(f.outsider.id, t, m, { reason: "Device was lost" }),
       { code: "OFFICIATING_FORBIDDEN" },

@@ -361,6 +361,7 @@ export const officiatingDevicePrepareSchema = z
   .object({
     deviceId: z.string().uuid(),
     clientClockAnchor: z.string().datetime(),
+    recoveryPublicKey: z.string().regex(/^[A-Za-z0-9_-]{300,1200}$/),
   })
   .strict();
 export const officiatingDeviceReplaySchema = z
@@ -396,7 +397,7 @@ export const officiatingDeviceOverrideSchema = z
 
 export const officiatingDeviceSessionSchema = z.object({
   epoch: deviceEpoch,
-  token: deviceToken,
+  credentialCiphertext: z.string().regex(/^[A-Za-z0-9_-]{300,1200}$/),
   serverClockAnchor: z.string().datetime(),
   acknowledgedSequence: z.number().int().min(0),
 });

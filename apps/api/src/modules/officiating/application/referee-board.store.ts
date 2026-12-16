@@ -131,6 +131,9 @@ export type DeviceRecordingState = "DIRTY_UNCONFIRMED" | "SYNCED" | "CLOSED" | "
 export interface DeviceRecordingRow {
   readonly id: string;
   readonly officialUserId: string;
+  readonly deviceId: string | null;
+  readonly recoveryPublicKeyDigest: string | null;
+  readonly recoveryTokenCiphertext: string | null;
   readonly tokenDigest: string;
   readonly state: DeviceRecordingState;
   readonly clientClockAnchor: Date;
@@ -246,6 +249,10 @@ export interface FixtureTx {
       | "lastShootoutActivityAt"
     >,
   ): Promise<DeviceRecordingRow>;
+  findDeviceRecordingByDeviceId(
+    boardId: string,
+    deviceId: string,
+  ): Promise<DeviceRecordingRow | null>;
   findDeviceRecording(boardId: string, epoch: string): Promise<DeviceRecordingRow | null>;
   latestDeviceRecording(boardId: string): Promise<DeviceRecordingRow | null>;
   findOpenDeviceRecording(boardId: string): Promise<DeviceRecordingRow | null>;
