@@ -193,8 +193,14 @@ test("Watch collector ticket is shared, information-first and adaptively readabl
   assert.match(ticket, /PinIcon/);
   assert.doesNotMatch(ticket, /CalendarIcon/);
   assert.match(ticket, /UsersIcon/);
-  assert.match(ticket, /TeamMark name=\{matchup\.teamOneName\}/);
-  assert.match(ticket, /TeamMark name=\{matchup\.teamTwoName\}/);
+  assert.match(
+    ticket,
+    /<TeamMark\s+name=\{matchup\.teamOneName\}\s+logoUrl=\{matchup\.teamOneLogoUrl\}/,
+  );
+  assert.match(
+    ticket,
+    /<TeamMark\s+name=\{matchup\.teamTwoName\}\s+logoUrl=\{matchup\.teamTwoLogoUrl\}/,
+  );
   assert.match(ticket, /FitSingleLineText/);
   assert.match(fitter, /ResizeObserver/);
   assert.match(ticket, /\/brand\/hooma-watch-stub\.webp/);
