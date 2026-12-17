@@ -26,9 +26,13 @@ const config = loadApiConfig({
 test("TeamGame officiating over HTTP: dual consent, frozen lineup, official result and abandoned closure", async (t) => {
   const previous = process.env.OFFICIATING_CONFIRMATION_ENABLED;
   process.env.OFFICIATING_CONFIRMATION_ENABLED = "true";
-  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  const server = createApp(config, createContainer(config)).listen(
+    0,
+    "127.0.0.1",
+  );
   t.after(async () => {
-    if (previous === undefined) delete process.env.OFFICIATING_CONFIRMATION_ENABLED;
+    if (previous === undefined)
+      delete process.env.OFFICIATING_CONFIRMATION_ENABLED;
     else process.env.OFFICIATING_CONFIRMATION_ENABLED = previous;
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
@@ -43,7 +47,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     const username = `tg_${role}_${suffix}`;
     const response = await fetch(`${origin}/api/public/v1/auth/register`, {
       method: "POST",
-      headers: { origin: config.WEB_ORIGIN, "content-type": "application/json" },
+      headers: {
+        origin: config.WEB_ORIGIN,
+        "content-type": "application/json",
+      },
       body: JSON.stringify({
         loginUsername: username,
         displayUsername: username,
@@ -62,6 +69,14 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   const homeCoach = await session("home");
   const awayCoach = await session("away");
   const referee = await session("referee");
+  await db.user.update({
+    where: { id: referee.userId },
+    data: { identities: ["REFEREE"] },
+  });
+  await db.userPresentation.update({
+    where: { userId: referee.userId },
+    data: { refereeDirectoryOptIn: true },
+  });
   const reviewer = await session("reviewer");
   const replacement = await session("replacement");
   const outsider = await session("outsider");
@@ -87,10 +102,18 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   const gameIds: string[] = [];
   t.after(async () => {
     await db.$transaction([
-      db.teamGameOfficialResult.deleteMany({ where: { gameId: { in: gameIds } } }),
-      db.officiatingMatch.deleteMany({ where: { teamGameId: { in: gameIds } } }),
-      db.teamGameOfficiatingAgreement.deleteMany({ where: { gameId: { in: gameIds } } }),
-      db.team.deleteMany({ where: { id: { in: teams.map((team) => team.id) } } }),
+      db.teamGameOfficialResult.deleteMany({
+        where: { gameId: { in: gameIds } },
+      }),
+      db.officiatingMatch.deleteMany({
+        where: { teamGameId: { in: gameIds } },
+      }),
+      db.teamGameOfficiatingAgreement.deleteMany({
+        where: { gameId: { in: gameIds } },
+      }),
+      db.team.deleteMany({
+        where: { id: { in: teams.map((team) => team.id) } },
+      }),
     ]);
   });
 
@@ -103,8 +126,13 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
         format: "FIVE_V_FIVE",
       },
     });
-    await new PrismaTeamChallengeAcceptanceRepository(db).accept(challenge.id, homeCoach.userId);
-    const initial = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
+    await new PrismaTeamChallengeAcceptanceRepository(db).accept(
+      challenge.id,
+      homeCoach.userId,
+    );
+    const initial = await db.teamGame.findFirstOrThrow({
+      where: { challengeId: challenge.id },
+    });
     gameIds.push(initial.id);
     return db.teamGame.update({
       where: { id: initial.id },
@@ -142,10 +170,25 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
 
   async function start(gameId: string, testLateEdit: boolean) {
     const path = `/games/${gameId}/referee`;
-    const setup = async (actor: typeof homeCoach, input: object, status = 200) =>
-      (await call(actor, `${path}/setup`, input, status)) as TeamGameOfficiatingSetupState;
-    const command = async (actor: typeof homeCoach, endpoint: string, input: object) =>
-      officiatingStateSchema.parse(await call(actor, `${path}/${endpoint}`, input));
+    const setup = async (
+      actor: typeof homeCoach,
+      input: object,
+      status = 200,
+    ) =>
+      (await call(
+        actor,
+        `${path}/setup`,
+        input,
+        status,
+      )) as TeamGameOfficiatingSetupState;
+    const command = async (
+      actor: typeof homeCoach,
+      endpoint: string,
+      input: object,
+    ) =>
+      officiatingStateSchema.parse(
+        await call(actor, `${path}/${endpoint}`, input),
+      );
     const readBoard = async (actor: typeof homeCoach) =>
       officiatingStateSchema.parse(await call(actor, path));
 
@@ -169,8 +212,15 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     });
     assert.deepEqual(state.agreed, { HOME: true, AWAY: false });
     assert.equal((await readBoard(referee)).assignment, null);
-    await setup(homeCoach, { command: "APPROVE", expectedRevision: state.revision }, 409);
-    state = await setup(awayCoach, { command: "APPROVE", expectedRevision: state.revision });
+    await setup(
+      homeCoach,
+      { command: "APPROVE", expectedRevision: state.revision },
+      409,
+    );
+    state = await setup(awayCoach, {
+      command: "APPROVE",
+      expectedRevision: state.revision,
+    });
     let board = await readBoard(referee);
     assert.equal(board.assignment?.status, "PENDING");
     if (testLateEdit) {
@@ -179,7 +229,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
         expectedRevision: board.revision,
       });
       assert.equal(board.enabled, false);
-      state = (await call(homeCoach, `${path}/setup`)) as TeamGameOfficiatingSetupState;
+      state = (await call(
+        homeCoach,
+        `${path}/setup`,
+      )) as TeamGameOfficiatingSetupState;
       assert.deepEqual(state.agreed, { HOME: false, AWAY: false });
       state = await setup(homeCoach, {
         command: "PROPOSE",
@@ -187,7 +240,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
         refereeUserId: referee.userId,
         reviewerUserId: reviewer.userId,
       });
-      state = await setup(awayCoach, { command: "APPROVE", expectedRevision: state.revision });
+      state = await setup(awayCoach, {
+        command: "APPROVE",
+        expectedRevision: state.revision,
+      });
       board = await readBoard(referee);
     }
     board = await command(referee, "appointment/response", {
@@ -201,15 +257,27 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       409,
     );
     assert.equal(
-      ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState).canKickoff,
+      ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState)
+        .canKickoff,
       false,
     );
-    state = await setup(homeCoach, { command: "READY", expectedRevision: state.revision });
-    state = await setup(awayCoach, { command: "READY", expectedRevision: state.revision });
+    state = await setup(homeCoach, {
+      command: "READY",
+      expectedRevision: state.revision,
+    });
+    state = await setup(awayCoach, {
+      command: "READY",
+      expectedRevision: state.revision,
+    });
     assert.deepEqual(state.ready, { HOME: true, AWAY: true });
-    assert.equal(state.canKickoff, false, "a coach is not the assigned referee");
     assert.equal(
-      ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState).canKickoff,
+      state.canKickoff,
+      false,
+      "a coach is not the assigned referee",
+    );
+    assert.equal(
+      ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState)
+        .canKickoff,
       true,
     );
     if (testLateEdit) {
@@ -243,10 +311,18 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
         409,
       );
       assert.equal(
-        ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState).canKickoff,
+        (
+          (await call(
+            referee,
+            `${path}/setup`,
+          )) as TeamGameOfficiatingSetupState
+        ).canKickoff,
         false,
       );
-      state = await setup(homeCoach, { command: "READY", expectedRevision: state.revision });
+      state = await setup(homeCoach, {
+        command: "READY",
+        expectedRevision: state.revision,
+      });
     }
     board = await command(referee, "period", {
       command: "KICKOFF",
@@ -258,6 +334,82 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     assert.equal(board.tournamentId, null);
     return { path, setup, command, board };
   }
+
+  const pickerGame = await fixture();
+  const pickerPath = `/games/${pickerGame.id}/referee/setup`;
+  const proposalBody = {
+    command: "PROPOSE",
+    expectedRevision: 0,
+    refereeUsername: `tg_referee_${suffix}`,
+    reviewerUserId: reviewer.userId,
+  };
+  await call(outsider, pickerPath, proposalBody, 403);
+  assert.equal(
+    await db.teamGameOfficiatingAgreement.findUnique({
+      where: { gameId: pickerGame.id },
+    }),
+    null,
+    "an unauthorized non-coach cannot create the proposal",
+  );
+  await db.userPresentation.update({
+    where: { userId: referee.userId },
+    data: { refereeDirectoryOptIn: false },
+  });
+  await call(homeCoach, pickerPath, proposalBody, 409);
+  assert.equal(
+    await db.teamGameOfficiatingAgreement.findUnique({
+      where: { gameId: pickerGame.id },
+    }),
+    null,
+    "a stale opt-out selection is rejected without saving",
+  );
+  await db.userPresentation.update({
+    where: { userId: referee.userId },
+    data: { refereeDirectoryOptIn: true },
+  });
+  const selected = (await call(
+    homeCoach,
+    pickerPath,
+    proposalBody,
+  )) as TeamGameOfficiatingSetupState;
+  assert.equal(selected.refereeUserId, referee.userId);
+  assert.equal(selected.reviewerUserId, reviewer.userId);
+  assert.deepEqual(selected.agreed, { HOME: true, AWAY: false });
+  const reloaded = (await call(
+    homeCoach,
+    pickerPath,
+    undefined,
+  )) as TeamGameOfficiatingSetupState;
+  assert.equal(
+    reloaded.refereeUserId,
+    referee.userId,
+    "the selected canonical referee survives reload",
+  );
+  assert.equal(reloaded.reviewerUserId, reviewer.userId);
+  assert.deepEqual(reloaded.agreed, { HOME: true, AWAY: false });
+  const staleGame = await fixture();
+  const stalePath = `/games/${staleGame.id}/referee/setup`;
+  await db.userPresentation.update({
+    where: { userId: referee.userId },
+    data: { refereeDirectoryOptIn: false },
+  });
+  await call(
+    homeCoach,
+    stalePath,
+    { ...proposalBody, expectedRevision: 0 },
+    409,
+  );
+  assert.equal(
+    await db.teamGameOfficiatingAgreement.findUnique({
+      where: { gameId: staleGame.id },
+    }),
+    null,
+    "opt-out between directory read and proposal prevents persistence",
+  );
+  await db.userPresentation.update({
+    where: { userId: referee.userId },
+    data: { refereeDirectoryOptIn: true },
+  });
 
   const played = await fixture();
   const journey = await start(played.id, true);
@@ -327,9 +479,12 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     playedBoard.stoppageHistory?.find((row) => row.id === stoppageId)?.reason,
     "SUBSTITUTION",
   );
-  const reasonReadback = officiatingStateSchema.parse(await call(referee, journey.path));
+  const reasonReadback = officiatingStateSchema.parse(
+    await call(referee, journey.path),
+  );
   assert.equal(
-    reasonReadback.stoppageHistory?.find((row) => row.id === stoppageId)?.reason,
+    reasonReadback.stoppageHistory?.find((row) => row.id === stoppageId)
+      ?.reason,
     "SUBSTITUTION",
   );
   const scorer = playedBoard.lineup.home.players[0]!.userId;
@@ -370,21 +525,41 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   };
   await call(homeCoach, `${journey.path}/events`, correction, 403);
   playedBoard = await journey.command(referee, "events", correction);
-  const corrected = playedBoard.timeline.find((event) => event.id === original.id)!;
+  const corrected = playedBoard.timeline.find(
+    (event) => event.id === original.id,
+  )!;
   assert.equal(corrected.playerUserId, scorer);
   assert.equal(corrected.corrected, true);
-  assert.equal(playedBoard.timeline.filter((event) => event.kind === "GOAL").length, 1);
-  assert.equal(await db.officiatingEvent.count({ where: { correctsEventId: original.id } }), 1);
+  assert.equal(
+    playedBoard.timeline.filter((event) => event.kind === "GOAL").length,
+    1,
+  );
+  assert.equal(
+    await db.officiatingEvent.count({
+      where: { correctsEventId: original.id },
+    }),
+    1,
+  );
   await journey.command(referee, "events", correction);
-  assert.equal(await db.officiatingEvent.count({ where: { correctsEventId: original.id } }), 1);
-  const liveTeam = (await call(homeCoach, `/officiating/records/teams/${teams[0]!.id}`)) as Record<
-    string,
-    number
-  >;
+  assert.equal(
+    await db.officiatingEvent.count({
+      where: { correctsEventId: original.id },
+    }),
+    1,
+  );
+  const liveTeam = (await call(
+    homeCoach,
+    `/officiating/records/teams/${teams[0]!.id}`,
+  )) as Record<string, number>;
   assert.equal(liveTeam.goals, 1);
   assert.equal(liveTeam.assists, 1);
   assert.equal(liveTeam.playedMatches, 0);
-  await call(outsider, `/officiating/records/teams/${teams[0]!.id}`, undefined, 404);
+  await call(
+    outsider,
+    `/officiating/records/teams/${teams[0]!.id}`,
+    undefined,
+    404,
+  );
   playedBoard = await journey.command(referee, "period", {
     command: "PAUSE",
     expectedRevision: playedBoard.revision,
@@ -392,7 +567,9 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.ok(playedBoard.pausedAt);
   assert.equal(playedBoard.clockRunning, false);
   assert.equal(playedBoard.score.home, 1);
-  const reloaded = officiatingStateSchema.parse(await call(referee, journey.path));
+  const reloaded = officiatingStateSchema.parse(
+    await call(referee, journey.path),
+  );
   assert.equal(reloaded.clockSeconds, playedBoard.clockSeconds);
   assert.equal(reloaded.pausedAt, playedBoard.pausedAt);
   playedBoard = await journey.command(referee, "period", {
@@ -419,16 +596,22 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.equal(review.clockRunning, false);
   assert.equal(review.viewer.canControl, false);
   assert.equal(review.viewer.canCorrectReview, true);
-  assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: played.id } }), 0);
+  assert.equal(
+    await db.teamGameOfficialResult.count({ where: { gameId: played.id } }),
+    0,
+  );
   await completeFinishedTeamGames(db);
   assert.equal(
     (await db.teamGame.findUniqueOrThrow({ where: { id: played.id } })).status,
     "CONFIRMED",
   );
-  assert.deepEqual(await call(homeCoach, `/officiating/records/games/${played.id}`), {
-    status: "REVIEW",
-    score: { home: 1, away: 0 },
-  });
+  assert.deepEqual(
+    await call(homeCoach, `/officiating/records/games/${played.id}`),
+    {
+      status: "REVIEW",
+      score: { home: 1, away: 0 },
+    },
+  );
   assert.partialDeepStrictEqual(
     await call(homeCoach, `/officiating/records/teams/${teams[0]!.id}`),
     {
@@ -459,7 +642,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   await call(homeCoach, `${journey.path}/events`, reviewCorrection, 403);
   const revised = await journey.command(referee, "events", reviewCorrection);
   assert.equal(revised.score.home, 1);
-  assert.equal(revised.timeline.find((event) => event.id === original.id)?.assistName, null);
+  assert.equal(
+    revised.timeline.find((event) => event.id === original.id)?.assistName,
+    null,
+  );
   const seal = { command: "SEAL_REPORT", expectedRevision: revised.revision };
   await call(homeCoach, `${journey.path}/period`, seal, 403);
   await call(
@@ -482,7 +668,9 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.equal(completedSetup.status, "CLOSED");
   assert.equal(completedSetup.canKickoff, false);
   assert.deepEqual(completedSetup.ready, { HOME: true, AWAY: true });
-  const closedBoard = officiatingStateSchema.parse(await call(referee, journey.path));
+  const closedBoard = officiatingStateSchema.parse(
+    await call(referee, journey.path),
+  );
   assert.equal(closedBoard.report?.status, "CONFIRMED");
   assert.equal(closedBoard.viewer.canControl, false);
   await call(
@@ -504,25 +692,36 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     where: { gameId: played.id },
     include: { facts: true },
   });
-  const report = await db.officiatingReport.findUniqueOrThrow({ where: { id: result.reportRef } });
+  const report = await db.officiatingReport.findUniqueOrThrow({
+    where: { id: result.reportRef },
+  });
   assert.equal(report.confirmedByUserId, referee.userId);
   assert.equal(report.status, "CONFIRMED");
   assert.equal(result.homeScore, 1);
-  assert.ok(result.facts.some((fact) => fact.userId === assister && fact.assists === 0));
-  const finalTeam = (await call(homeCoach, `/officiating/records/teams/${teams[0]!.id}`)) as Record<
-    string,
-    number
-  >;
+  assert.ok(
+    result.facts.some((fact) => fact.userId === assister && fact.assists === 0),
+  );
+  const finalTeam = (await call(
+    homeCoach,
+    `/officiating/records/teams/${teams[0]!.id}`,
+  )) as Record<string, number>;
   assert.equal(finalTeam.goals, 1);
   assert.equal(finalTeam.assists, 0);
   assert.equal(finalTeam.wins, 1);
   assert.equal(finalTeam.liveMatches, 0);
-  assert.ok(result.facts.some((fact) => fact.userId === scorer && fact.goals === 1));
-  assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: played.id } }), 1);
+  assert.ok(
+    result.facts.some((fact) => fact.userId === scorer && fact.goals === 1),
+  );
+  assert.equal(
+    await db.teamGameOfficialResult.count({ where: { gameId: played.id } }),
+    1,
+  );
 
   const resumableGame = await fixture();
   const resumable = await start(resumableGame.id, false);
-  let resumableState = officiatingStateSchema.parse(await call(referee, resumable.path));
+  let resumableState = officiatingStateSchema.parse(
+    await call(referee, resumable.path),
+  );
   resumableState = await resumable.command(referee, "period", {
     command: "PAUSE",
     expectedRevision: resumableState.revision,
@@ -539,19 +738,23 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     where: { teamGameId: resumableGame.id },
   });
   assert.equal(
-    resumedBoard.operationalDeadlineAt!.getTime() - resumedBoard.periodStartedAt!.getTime(),
+    resumedBoard.operationalDeadlineAt!.getTime() -
+      resumedBoard.periodStartedAt!.getTime(),
     pausedBoard.remainingOperationalMs,
   );
   assert.equal(resumableState.pausedAt, null);
   assert.equal(
-    (await db.teamGame.findUniqueOrThrow({ where: { id: resumableGame.id } })).status,
+    (await db.teamGame.findUniqueOrThrow({ where: { id: resumableGame.id } }))
+      .status,
     "CONFIRMED",
   );
 
   for (const pause of [false, true]) {
     const expiringGame = await fixture();
     const expiring = await start(expiringGame.id, false);
-    let state = officiatingStateSchema.parse(await call(referee, expiring.path));
+    let state = officiatingStateSchema.parse(
+      await call(referee, expiring.path),
+    );
     const expiringScorer = state.lineup.home.players[0]!.userId;
     const expiringAssister = state.lineup.home.players[1]!.userId;
     state = await expiring.command(referee, "events", {
@@ -577,21 +780,43 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     assert.equal(deadline.getTime() - anchor.getTime(), 180 * 60 * 1000);
     await expireRefereeBoards(db, new Date(deadline.getTime() - 1));
     assert.equal(
-      (await db.officiatingMatch.findUniqueOrThrow({ where: { id: boardRow.id } })).timedOutAt,
+      (
+        await db.officiatingMatch.findUniqueOrThrow({
+          where: { id: boardRow.id },
+        })
+      ).timedOutAt,
       null,
     );
-    await Promise.all([expireRefereeBoards(db, deadline), expireRefereeBoards(db, deadline)]);
-    const expired = officiatingStateSchema.parse(await call(referee, expiring.path));
+    await Promise.all([
+      expireRefereeBoards(db, deadline),
+      expireRefereeBoards(db, deadline),
+    ]);
+    const expired = officiatingStateSchema.parse(
+      await call(referee, expiring.path),
+    );
     assert.equal(expired.timedOutAt, deadline.toISOString());
     assert.equal(expired.clockRunning, false);
     assert.equal(expired.phase, "FULL_TIME");
     assert.equal(expired.viewer.canControl, false);
     assert.equal(expired.report?.status, "SUBMITTED");
-    assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: expiringGame.id } }), 0);
+    assert.equal(
+      await db.teamGameOfficialResult.count({
+        where: { gameId: expiringGame.id },
+      }),
+      0,
+    );
     const reviewDeadline = new Date(expired.reviewDeadlineAt!);
-    assert.equal(reviewDeadline.getTime() - deadline.getTime(), 2 * 60 * 60 * 1000);
+    assert.equal(
+      reviewDeadline.getTime() - deadline.getTime(),
+      2 * 60 * 60 * 1000,
+    );
     await expireRefereeBoards(db, new Date(reviewDeadline.getTime() - 1));
-    assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: expiringGame.id } }), 0);
+    assert.equal(
+      await db.teamGameOfficialResult.count({
+        where: { gameId: expiringGame.id },
+      }),
+      0,
+    );
     if (pause) {
       // The referee and the deadline Worker share the owner lock, even when racing to seal.
       await Promise.all([
@@ -614,17 +839,24 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     assert.equal(official[0]!.homeScore, 1);
     assert.equal(official[0]!.awayScore, 0);
     assert.ok(
-      official[0]!.facts.some((fact) => fact.userId === expiringScorer && fact.goals === 1),
+      official[0]!.facts.some(
+        (fact) => fact.userId === expiringScorer && fact.goals === 1,
+      ),
     );
     assert.ok(
-      official[0]!.facts.some((fact) => fact.userId === expiringAssister && fact.assists === 1),
+      official[0]!.facts.some(
+        (fact) => fact.userId === expiringAssister && fact.assists === 1,
+      ),
     );
     const expiryReport = await db.officiatingReport.findUniqueOrThrow({
       where: { id: official[0]!.reportRef },
     });
     assert.equal(expiryReport.officiatingMatchId, boardRow.id);
     if (!pause) {
-      assert.equal(expiryReport.confirmedAt?.toISOString(), reviewDeadline.toISOString());
+      assert.equal(
+        expiryReport.confirmedAt?.toISOString(),
+        reviewDeadline.toISOString(),
+      );
       assert.equal(expiryReport.confirmedByUserId, null);
       const automatic = await db.officiatingReportAction.findFirstOrThrow({
         where: { reportId: expiryReport.id, action: "CONFIRMED" },
@@ -633,7 +865,8 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     }
     assert.equal(await expireRefereeBoards(db, deadline), 0);
     assert.equal(
-      (await db.teamGame.findUniqueOrThrow({ where: { id: expiringGame.id } })).status,
+      (await db.teamGame.findUniqueOrThrow({ where: { id: expiringGame.id } }))
+        .status,
       "COMPLETED",
     );
     const rejection = await call(
@@ -650,7 +883,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   const stopped = await fixture();
   const abandoned = await start(stopped.id, false);
   const readSetup = async () =>
-    (await call(homeCoach, `${abandoned.path}/setup`)) as TeamGameOfficiatingSetupState;
+    (await call(
+      homeCoach,
+      `${abandoned.path}/setup`,
+    )) as TeamGameOfficiatingSetupState;
   let state = await readSetup();
   state = await abandoned.setup(referee, {
     command: "REQUEST_ABANDON",
@@ -690,8 +926,13 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     (await db.teamGame.findUniqueOrThrow({ where: { id: stopped.id } })).status,
     "ABANDONED",
   );
-  assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: stopped.id } }), 0);
-  const retained = officiatingStateSchema.parse(await call(referee, abandoned.path));
+  assert.equal(
+    await db.teamGameOfficialResult.count({ where: { gameId: stopped.id } }),
+    0,
+  );
+  const retained = officiatingStateSchema.parse(
+    await call(referee, abandoned.path),
+  );
   assert.equal(retained.abandoned, true);
   assert.equal(retained.phase, "FIRST_HALF");
   assert.equal(retained.clockRunning, false);

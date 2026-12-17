@@ -21,12 +21,22 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
     () => createTeamGameOfficiatingApi(transport, gameId),
     [transport, gameId],
   );
-  const boardApi = useMemo(() => createRefereeBoardApi(transport, "TEAM_GAME"), [transport]);
-  const [state, setState] = useState<TeamGameOfficiatingSetupState | null>(null);
+  const boardApi = useMemo(
+    () => createRefereeBoardApi(transport, "TEAM_GAME"),
+    [transport],
+  );
+  const [state, setState] = useState<TeamGameOfficiatingSetupState | null>(
+    null,
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [referee, setReferee] = useState("");
+  const [refereeUsername, setRefereeUsername] = useState("");
+  const [referees, setReferees] = useState<
+    Array<{ username: string; displayName: string; photoUrl: string | null }>
+  >([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryError, setDirectoryError] = useState("");
   const [reviewer, setReviewer] = useState("");
   const [reason, setReason] = useState("");
   const pending = useRef(false);
@@ -57,7 +67,10 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
     setBusy(true);
     setError("");
     try {
-      const result = await setupApi.apply({ ...command, expectedRevision: state.revision });
+      const result = await setupApi.apply({
+        ...command,
+        expectedRevision: state.revision,
+      });
       if (scope.current === viewer) {
         setState(result);
         setReason("");
@@ -71,11 +84,35 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
     }
   }
 
+  useEffect(() => {
+    if (!viewer || !state?.canStartSetup) return;
+    const controller = new AbortController();
+    setDirectoryLoading(true);
+    setDirectoryError("");
+    void boardApi
+      .refereeDirectory(undefined, controller.signal)
+      .then(
+        (page) => {
+          if (!controller.signal.aborted) setReferees(page.items);
+        },
+        (failure: unknown) => {
+          if (!controller.signal.aborted)
+            setDirectoryError(
+              protectedError(failure, "Unable to load opted-in referees"),
+            );
+        },
+      )
+      .finally(() => {
+        if (!controller.signal.aborted) setDirectoryLoading(false);
+      });
+    return () => controller.abort();
+  }, [viewer, state?.canStartSetup, boardApi, protectedError]);
+
   function submitProposal(event: FormEvent) {
     event.preventDefault();
     void apply({
       command: "PROPOSE",
-      refereeUserId: referee.trim(),
+      refereeUsername: refereeUsername.trim(),
       reviewerUserId: reviewer.trim(),
     });
   }
@@ -83,14 +120,24 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
   const agreed = state?.agreed.HOME && state.agreed.AWAY;
   const side = state?.coachSide;
   const pendingOtherSide =
-    side && state && !state.agreed[side] && (state.agreed.HOME || state.agreed.AWAY);
+    side &&
+    state &&
+    !state.agreed[side] &&
+    (state.agreed.HOME || state.agreed.AWAY);
   const canShowBoard =
-    agreed && state && (state.status !== "CLOSED" || (state.ready.HOME && state.ready.AWAY));
+    agreed &&
+    state &&
+    (state.status !== "CLOSED" || (state.ready.HOME && state.ready.AWAY));
 
   return (
     <div className="hooma-lane--content">
-      <section className="referee-board-panel" aria-labelledby="team-game-referee-heading">
-        <a href={side ? `/teams/games/${encodeURIComponent(gameId)}` : "/teams"}>
+      <section
+        className="referee-board-panel"
+        aria-labelledby="team-game-referee-heading"
+      >
+        <a
+          href={side ? `/teams/games/${encodeURIComponent(gameId)}` : "/teams"}
+        >
           {side ? "← Match" : "← Teams"}
         </a>
         <h1 id="team-game-referee-heading">Referee Board</h1>
@@ -110,12 +157,15 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
             Refresh officiating
           </button>
         ) : null}
-        {viewer && !state && !error ? <p role="status">Loading officiating…</p> : null}
+        {viewer && !state && !error ? (
+          <p role="status">Loading officiating…</p>
+        ) : null}
         {state ? (
           <>
             {state.status === "SETUP" ? (
               <p>
-                Coach consent · Home {state.agreed.HOME ? "approved" : "pending"} · Away{" "}
+                Coach consent · Home{" "}
+                {state.agreed.HOME ? "approved" : "pending"} · Away{" "}
                 {state.agreed.AWAY ? "approved" : "pending"}
               </p>
             ) : null}
@@ -128,14 +178,26 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
             {state.canStartSetup ? (
               <form onSubmit={submitProposal} className="team-match__composer">
                 <label>
-                  Referee HOOMA user ID
-                  <input
+                  Select an opted-in referee
+                  <select
                     required
-                    maxLength={64}
-                    value={referee}
-                    onChange={(event) => setReferee(event.target.value)}
-                  />
+                    value={refereeUsername}
+                    disabled={directoryLoading || referees.length === 0}
+                    onChange={(event) => setRefereeUsername(event.target.value)}
+                  >
+                    <option value="">
+                      {directoryLoading
+                        ? "Loading referees…"
+                        : "Choose a referee"}
+                    </option>
+                    {referees.map((item) => (
+                      <option key={item.username} value={item.username}>
+                        {item.displayName} · @{item.username}
+                      </option>
+                    ))}
+                  </select>
                 </label>
+                {directoryError ? <p role="alert">{directoryError}</p> : null}
                 <label>
                   Independent reviewer HOOMA user ID
                   <input
@@ -145,14 +207,19 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                     onChange={(event) => setReviewer(event.target.value)}
                   />
                 </label>
-                <button type="submit" className="referee-board-panel__action" disabled={busy}>
+                <button
+                  type="submit"
+                  className="referee-board-panel__action"
+                  disabled={busy}
+                >
                   Propose officials
                 </button>
               </form>
             ) : null}
             {state.status === "SETUP" && state.refereeUserId ? (
               <p>
-                Proposed referee: {state.refereeUserId} · Reviewer: {state.reviewerUserId}
+                Proposed referee: {state.refereeUserId} · Reviewer:{" "}
+                {state.reviewerUserId}
               </p>
             ) : null}
             {state.canStartSetup && pendingOtherSide ? (
@@ -189,7 +256,10 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                 className="team-match__composer"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void apply({ command: "PROPOSE_REVIEWER", reviewerUserId: reviewer.trim() });
+                  void apply({
+                    command: "PROPOSE_REVIEWER",
+                    reviewerUserId: reviewer.trim(),
+                  });
                 }}
               >
                 <label>
@@ -201,12 +271,18 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                     onChange={(event) => setReviewer(event.target.value)}
                   />
                 </label>
-                <button type="submit" className="referee-board-panel__action" disabled={busy}>
+                <button
+                  type="submit"
+                  className="referee-board-panel__action"
+                  disabled={busy}
+                >
                   Propose replacement reviewer
                 </button>
               </form>
             ) : null}
-            {state.canReplaceReviewer && state.replacement && state.replacement.side !== side ? (
+            {state.canReplaceReviewer &&
+            state.replacement &&
+            state.replacement.side !== side ? (
               <button
                 type="button"
                 className="referee-board-panel__action"
@@ -216,10 +292,13 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                 Approve replacement {state.replacement.reviewerUserId}
               </button>
             ) : null}
-            {state.abandonment ? <p>Closure requested: {state.abandonment.requestReason}</p> : null}
+            {state.abandonment ? (
+              <p>Closure requested: {state.abandonment.requestReason}</p>
+            ) : null}
             {state.status === "ABANDONED" ? (
               <p role="status">
-                Match abandoned. No official result. {state.abandonment?.closeReason}
+                Match abandoned. No official result.{" "}
+                {state.abandonment?.closeReason}
               </p>
             ) : null}
             {state.canRequestAbandon || state.canCloseAbandoned ? (
@@ -228,7 +307,9 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                 onSubmit={(event) => {
                   event.preventDefault();
                   void apply({
-                    command: state.canCloseAbandoned ? "CLOSE_ABANDON" : "REQUEST_ABANDON",
+                    command: state.canCloseAbandoned
+                      ? "CLOSE_ABANDON"
+                      : "REQUEST_ABANDON",
                     reason: reason.trim(),
                   });
                 }}
@@ -243,8 +324,14 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                     onChange={(event) => setReason(event.target.value)}
                   />
                 </label>
-                <button type="submit" className="referee-board-panel__action" disabled={busy}>
-                  {state.canCloseAbandoned ? "Close as abandoned" : "Request abandoned closure"}
+                <button
+                  type="submit"
+                  className="referee-board-panel__action"
+                  disabled={busy}
+                >
+                  {state.canCloseAbandoned
+                    ? "Close as abandoned"
+                    : "Request abandoned closure"}
                 </button>
               </form>
             ) : null}
