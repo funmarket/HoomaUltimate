@@ -126,8 +126,10 @@ test("Organizer setup is visible before kickoff and the live hero uses stadium a
   assert.match(panel, /<h2>\{phase === "READY" && !assignment \? "Assign referee"/);
   assert.match(panel, /state\.viewer\.canManage/);
   assert.match(panel, /phase === "READY" && \(state\.enabled \|\| state\.viewer\.canActivate\)/);
-  assert.match(
-    source("packages/frontend/src/officiating/referee-board-card.css"),
-    /url\("\/teams\/lineup-stadium\.webp"\)/,
-  );
+  const css = source("packages/frontend/src/officiating/referee-board-card.css");
+  assert.match(css, /url\("\/teams\/lineup-stadium\.webp"\)/);
+  assert.match(css, /--rb-accent: var\(--hooma-palette-accent\)/);
+  assert.match(css, /--rb-accent: var\(--hooma-accent-on-artwork\)/);
+  assert.match(css, /color: var\(--hooma-on-artwork\)/);
+  assert.match(css, /font-family: var\(--hooma-sport-title-font/);
 });

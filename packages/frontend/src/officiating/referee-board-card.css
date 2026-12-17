@@ -1,7 +1,7 @@
 /* The portrait Referee Board. Phone first (320–430 CSS px); wider screens only widen the same single column. */
 .referee-board-card {
-  --rb-accent: #3ddc7a;
-  --rb-amber: #f5c518;
+  --rb-accent: var(--hooma-palette-accent);
+  --rb-amber: var(--hooma-paper-warning, var(--app-warning));
   --rb-line: color-mix(in srgb, currentColor 22%, transparent);
   display: grid;
   gap: 12px;
@@ -37,7 +37,7 @@
 
 .referee-board-card__title h2 {
   margin: 0;
-  font-family: var(--font-ui, system-ui, sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   font-size: 1.25rem;
   font-weight: 800;
   line-height: 1.2;
@@ -95,6 +95,8 @@
   gap: 6px;
   padding: 16px 8px 14px;
   border-radius: 14px;
+  --rb-accent: var(--hooma-accent-on-artwork);
+  --rb-amber: #f5c518;
   /* Reuse the approved football artwork with its readable on-artwork ink in both themes. */
   background:
     linear-gradient(180deg, rgb(0 0 0 / 65%), rgb(0 0 0 / 35%)),
@@ -141,6 +143,7 @@
 }
 
 .referee-board-card__team-name {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   font-size: 0.9rem;
   font-weight: 700;
   text-align: center;
@@ -148,6 +151,7 @@
 }
 
 .referee-board-card__score {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   font-size: clamp(36px, 10vw, 42px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -156,6 +160,7 @@
 }
 
 .referee-board-card__clock {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   min-width: 128px;
   padding: 6px 16px;
   border: 2px solid var(--rb-accent);
