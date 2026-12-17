@@ -348,6 +348,7 @@ export interface RefereeFixture {
   readonly playEventId?: string;
   readonly playAppointmentCandidates?: MatchRefereeCandidate[];
   readonly privateConsentAttested?: boolean;
+  readonly privateShareToken?: string;
   readonly abandonedAt?: Date | null;
   readonly isOrganizer: boolean;
   readonly homeEntryId: string | null;
@@ -373,5 +374,5 @@ export interface RefereeFixturePort {
     tournamentMatchId: string,
   ): Promise<RefereeFixture | null>;
   /** Shared private-fixture reads are separate from the owner-only write/Board lookup. */
-  loadShared?(viewerUserId: string | null, fixtureId: string): Promise<RefereeFixture | null>;
+  loadShared?(viewerUserId: string | null, shareKey: string): Promise<RefereeFixture | null>;
 }

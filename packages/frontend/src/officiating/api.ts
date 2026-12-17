@@ -14,6 +14,7 @@ import type {
   TeamGameOfficiatingSetupState,
   PrivateRefereeFixtureCreate,
   PrivateRefereeFixtureCreated,
+  PrivateRefereeParticipantAdd,
   PrivateRefereeShare,
 } from "@hooma/contracts/officiating";
 import { HoomaApiError, request, type HoomaTransport } from "../http";
@@ -430,17 +431,24 @@ export function createRefereeBoardApi(
       accountId = id;
     },
     refereeDirectory: createProfileApi(transport).refereeDirectory,
-    readPrivateFixtureShare: (fixtureId: string, authenticated: boolean) =>
+    readPrivateFixtureShare: (fixtureId: string, authenticated: boolean, signal?: AbortSignal) =>
       request<PrivateRefereeShare>(
         transport,
         authenticated
           ? `/api/v1/officiating/private/${encodeURIComponent(fixtureId)}/referee/share`
           : `/api/public/v1/officiating/private/${encodeURIComponent(fixtureId)}/share`,
+        signal ? { signal } : undefined,
       ),
     createPrivateFixture: (input: PrivateRefereeFixtureCreate) =>
       request<PrivateRefereeFixtureCreated>(
         transport,
         "/api/v1/officiating/private",
+        json("POST", input),
+      ),
+    addPrivateParticipant: (fixtureId: string, input: PrivateRefereeParticipantAdd) =>
+      request<{ id: string }>(
+        transport,
+        `/api/v1/officiating/private/${encodeURIComponent(fixtureId)}/participants`,
         json("POST", input),
       ),
     anonymizeExternalParticipant: (fixtureId: string, participantId: string) =>

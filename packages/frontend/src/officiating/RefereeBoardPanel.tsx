@@ -7,6 +7,7 @@ import {
 } from "./referee-period-timing";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { RefereePreparation } from "./RefereePreparation";
+import { PrivateFixtureRoster } from "./PrivateFixtureRoster";
 import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { refereeWinnerReasonSchema } from "@hooma/contracts/officiating";
 import type { RefereeDirectoryPage } from "@hooma/contracts/profile";
@@ -43,6 +44,7 @@ export interface RefereeBoardPanelProps {
   readonly tournamentId: string;
   readonly matchId: string;
   readonly onSetupChanged?: () => void;
+  readonly onPrivateChange?: () => void;
   /** Inline Tournament fixture uses the same server read and clock as this Board. */
   readonly renderFixture?: (board: ReactNode, presentation?: FixturePresentation) => ReactNode;
   readonly viewerEventsInFixture?: boolean;
@@ -74,6 +76,7 @@ export function RefereeBoardPanel({
   tournamentId,
   matchId,
   onSetupChanged,
+  onPrivateChange,
   renderFixture,
   viewerEventsInFixture,
 }: RefereeBoardPanelProps) {
@@ -103,7 +106,6 @@ export function RefereeBoardPanel({
   const [winnerOpen, setWinnerOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [consoleContext, setConsoleContext] = useState<string>();
-  const [shareNotice, setShareNotice] = useState("");
   const openConsole = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   const exitConsole = useCallback(() => {
@@ -238,6 +240,7 @@ export function RefereeBoardPanel({
     act(async (current) => {
       const next = await command(current.revision);
       done?.();
+      if (next.privateFixtureId) onPrivateChange?.();
       return next;
     });
 
@@ -387,52 +390,24 @@ export function RefereeBoardPanel({
   }
   const boardContent = (
     <section className="referee-board-panel" aria-label="Referee Board">
-      {state.privateFixtureId ? (
-        <div className="referee-board-panel__row">
-          <button
-            type="button"
-            className="referee-board-panel__action"
-            onClick={() => {
-              const link = `${window.location.origin}/referee/private/${encodeURIComponent(state.privateFixtureId!)}`;
-              void navigator.clipboard.writeText(link).then(
-                () => setShareNotice("Match link copied."),
-                () => setShareNotice("Unable to copy the match link."),
-              );
-            }}
-          >
-            Share
-          </button>
-          {shareNotice ? <span role="status">{shareNotice}</span> : null}
-        </div>
-      ) : null}
-      {state.privateFixtureId ? (
-        <details className="referee-board-panel__sheet">
-          <summary>Private players and label privacy</summary>
-          <p>Removing a display label keeps the shirt number, match events and score unchanged.</p>
-          {(["home", "away"] as const).map((side) => (
-            <section key={side}>
-              <h3 dir="auto">{state.fixture[side].name}</h3>
-              {state.lineup[side].players.map((player) => (
-                <div key={player.userId} className="referee-board-panel__row">
-                  <bdi>{player.name ?? "Numbered player"}</bdi>
-                  <button
-                    type="button"
-                    className="referee-board-panel__action"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(async () => {
-                        await api.anonymizeExternalParticipant(matchId, player.userId);
-                        return api.state(tournamentId, matchId);
-                      })
-                    }
-                  >
-                    Remove display label
-                  </button>
-                </div>
-              ))}
-            </section>
-          ))}
-        </details>
+      {state.privateFixtureId && state.viewer.role === "OFFICIAL" ? (
+        <PrivateFixtureRoster
+          key={contextKey}
+          state={state}
+          busy={busy}
+          onAdd={(input) =>
+            run(async (expectedRevision) => {
+              await api.addPrivateParticipant(matchId, { ...input, expectedRevision });
+              return api.state(tournamentId, matchId);
+            })
+          }
+          onRedact={(participantId) =>
+            run(async () => {
+              await api.anonymizeExternalParticipant(matchId, participantId);
+              return api.state(tournamentId, matchId);
+            })
+          }
+        />
       ) : null}
       {isOrganizer ? (
         <section className="referee-board-panel__appointment" aria-label="Appointment">

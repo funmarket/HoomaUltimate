@@ -231,19 +231,17 @@ export class RefereeBoardService {
    */
   async privateFixtureShare(
     viewerUserId: string | null,
-    fixtureId: string,
+    shareKey: string,
   ): Promise<PrivateRefereeShare> {
-    const fixture = await this.fixtures.loadShared?.(viewerUserId, fixtureId);
-    if (!fixture?.privateFixtureId || fixture.privateFixtureId !== fixtureId) {
+    const fixture = await this.fixtures.loadShared?.(viewerUserId, shareKey);
+    if (!fixture?.privateFixtureId) {
       throw new OfficiatingError("OFFICIATING_FIXTURE_NOT_FOUND", "Fixture not found");
     }
-    const snapshot = await this.store.readBoard(fixtureId);
-    const state = await this.build(viewerUserId ?? "", fixture, snapshot, this.now());
+    const snapshot = await this.store.readBoard(fixture.privateFixtureId);
     const tracked = Boolean(snapshot.board?.kickedOffAt);
     const events = effectiveMatchEvents(snapshot.events);
     const score = tracked ? goalsFor(events) : null;
     const base = {
-      fixtureId,
       homeName: fixture.homeName ?? "Home",
       awayName: fixture.awayName ?? "Away",
       scheduledAt: fixture.scheduledAt?.toISOString() ?? null,
@@ -257,6 +255,7 @@ export class RefereeBoardService {
         ...base,
       };
     }
+    const state = await this.build(viewerUserId, fixture, snapshot, this.now());
     const count = (side: "HOME" | "AWAY") => ({
       goals: score ? (side === "HOME" ? score.home : score.away) : 0,
       assists: events.filter(
@@ -274,7 +273,9 @@ export class RefereeBoardService {
     return {
       access: "FULL",
       ...base,
-      viewerIsOwner: fixture.isOrganizer,
+      management: fixture.privateShareToken
+        ? { fixtureId: fixture.privateFixtureId, shareToken: fixture.privateShareToken }
+        : null,
       phase: state.phase,
       stats: tracked ? { home: count("HOME"), away: count("AWAY") } : null,
       events: tracked

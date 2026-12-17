@@ -533,8 +533,9 @@ function RefereeCenterRoute() {
 
 function PrivateRefereeRoute() {
   const { fixtureId } = useParams();
-  const { me } = useAccount();
+  const { me, loading } = useAccount();
   const id = requiredParam("fixtureId", fixtureId);
+  if (loading && !me) return <p role="status">Loading match…</p>;
   return (
     <Suspense fallback={<p className="status">Loading the Referee Board…</p>}>
       <PrivateRefereePage key={`${me?.id ?? "signed-out"}|${id}`} fixtureId={id} />

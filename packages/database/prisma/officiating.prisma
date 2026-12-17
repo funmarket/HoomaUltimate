@@ -332,6 +332,7 @@ enum OfficiatingPrivateParticipantRole {
 }
 
 model OfficiatingPrivateFixture {
+  shareToken    String                          @unique @default(dbgenerated("(gen_random_uuid())::text"))
   id            String                          @id @default(cuid())
   ownerUserId   String
   homeName      String
@@ -354,10 +355,14 @@ model OfficiatingPrivateParticipant {
   role        OfficiatingPrivateParticipantRole
   number      Int
   nickname    String?
+  registeredUserId String?
+  registeredUser   User? @relation("OfficiatingPrivateRegisteredParticipant", fields: [registeredUserId], references: [id], onDelete: SetNull)
   fixture     OfficiatingPrivateFixture         @relation(fields: [fixtureId], references: [id], onDelete: Restrict)
   events      OfficiatingEvent[]                @relation("PrivateEventPlayer")
   incoming    OfficiatingEvent[]                @relation("PrivateEventIncoming")
   assists     OfficiatingEvent[]                @relation("PrivateEventAssist")
 
   @@unique([fixtureId, side, number])
+  @@unique([fixtureId, registeredUserId])
+  @@index([registeredUserId])
 }

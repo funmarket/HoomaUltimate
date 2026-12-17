@@ -1012,6 +1012,7 @@ const privateParticipantInput = z
     nickname: z.string().trim().min(1).max(80).optional(),
     number: z.number().int().min(1).max(999).optional(),
     role: z.enum(["STARTER", "BENCH"]),
+    registeredUsername: refereeUsernameSchema.optional(),
   })
   .strict();
 const privateSide = z
@@ -1033,7 +1034,15 @@ export const privateRefereeFixtureCreateSchema = z
   })
   .strict();
 export type PrivateRefereeFixtureCreate = z.infer<typeof privateRefereeFixtureCreateSchema>;
-export const privateRefereeFixtureCreatedSchema = z.object({ id });
+export const privateRefereeFixtureCreatedSchema = z.object({ id, shareToken: z.string().uuid() });
+export const privateRefereeParticipantAddSchema = privateParticipantInput
+  .extend({
+    side: officiatingSideSchema,
+    consentAttested: z.literal(true),
+    expectedRevision: revision,
+  })
+  .strict();
+export type PrivateRefereeParticipantAdd = z.infer<typeof privateRefereeParticipantAddSchema>;
 export type PrivateRefereeFixtureCreated = z.infer<typeof privateRefereeFixtureCreatedSchema>;
 
 const privateRefereeSideStatsSchema = z.object({
@@ -1064,7 +1073,6 @@ const privateRefereeShareReportSchema = z.object({
 });
 
 const privateRefereeShareBase = {
-  fixtureId: id,
   homeName: z.string(),
   awayName: z.string(),
   scheduledAt: z.string().datetime().nullable(),
@@ -1088,7 +1096,7 @@ export const privateRefereeShareSchema = z.discriminatedUnion("access", [
     .object({
       access: z.literal("FULL"),
       ...privateRefereeShareBase,
-      viewerIsOwner: z.boolean(),
+      management: z.object({ fixtureId: id, shareToken: z.string().uuid() }).strict().nullable(),
       phase: officiatingPhaseSchema,
       stats: z
         .object({
