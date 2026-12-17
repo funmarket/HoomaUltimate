@@ -77,21 +77,25 @@ export const officiatingAppointmentSchema = z.discriminatedUnion("mode", [
     .strict(),
 ]);
 
+/** Canonical Board identity used by both the assignment list and Referee Center. */
+export const refereeFixtureContextSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("TOURNAMENT"),
+    tournamentId: id,
+    matchId: id,
+  }),
+  z.object({ type: z.literal("TEAM_GAME"), gameId: id }),
+  z.object({ type: z.literal("PRIVATE"), fixtureId: id }),
+  z.object({ type: z.literal("PLAY"), eventId: id }),
+]);
+export type RefereeFixtureContext = z.infer<typeof refereeFixtureContextSchema>;
+
 /** Private list of the authenticated official's current assignments, without other users' records. */
 export const refereeAssignmentPageSchema = z.object({
   items: z.array(
     z.object({
       id,
-      context: z.discriminatedUnion("type", [
-        z.object({
-          type: z.literal("TOURNAMENT"),
-          tournamentId: id,
-          matchId: id,
-        }),
-        z.object({ type: z.literal("TEAM_GAME"), gameId: id }),
-        z.object({ type: z.literal("PRIVATE"), fixtureId: id }),
-        z.object({ type: z.literal("PLAY"), eventId: id }),
-      ]),
+      context: refereeFixtureContextSchema,
       status: z.enum(["PENDING", "ACTIVE"]),
       homeName: z.string().nullable(),
       awayName: z.string().nullable(),
@@ -103,6 +107,79 @@ export const refereeAssignmentPageSchema = z.object({
   nextCursor: id.nullable(),
 });
 export type RefereeAssignmentPage = z.infer<typeof refereeAssignmentPageSchema>;
+
+export const refereeCenterDestinations = ["desk", "calendar", "my-games", "record"] as const;
+export const refereeCenterLifecycleSchema = z.enum([
+  "INVITED",
+  "UPCOMING",
+  "LIVE",
+  "AWAITING_REPORT",
+  "COMPLETED",
+]);
+export type RefereeCenterLifecycle = z.infer<typeof refereeCenterLifecycleSchema>;
+
+export const refereeCenterQuerySchema = z
+  .object({
+    destination: z.enum(refereeCenterDestinations).default("desk"),
+    lifecycle: refereeCenterLifecycleSchema.optional(),
+    from: z.string().datetime().optional(),
+    until: z.string().datetime().optional(),
+    cursor: z.string().min(1).max(512).optional(),
+    limit: z.coerce.number().int().min(1).max(40).default(20),
+  })
+  .strict()
+  .superRefine((query, issue) => {
+    if (query.lifecycle && query.destination !== "my-games") {
+      issue.addIssue({
+        code: "custom",
+        path: ["lifecycle"],
+        message: "Only My Games takes a lifecycle filter",
+      });
+    }
+    if (query.destination === "calendar") {
+      const span = Date.parse(query.until ?? "") - Date.parse(query.from ?? "");
+      if (!(span > 0 && span <= 32 * 86_400_000)) {
+        issue.addIssue({
+          code: "custom",
+          path: ["until"],
+          message: "Calendar needs a local month range of at most 32 days",
+        });
+      }
+    } else if (query.from || query.until) {
+      issue.addIssue({
+        code: "custom",
+        path: ["from"],
+        message: "Only Calendar takes a date range",
+      });
+    }
+  });
+export type RefereeCenterQuery = z.output<typeof refereeCenterQuerySchema>;
+
+const refereeCenterSideSchema = z.object({ name: z.string(), badgeUrl: z.string().nullable() });
+export const refereeCenterPageSchema = z.object({
+  canCreatePrivate: z.boolean(),
+  items: z.array(
+    z.object({
+      id,
+      context: refereeFixtureContextSchema,
+      lifecycle: refereeCenterLifecycleSchema,
+      title: z.string().nullable(),
+      home: refereeCenterSideSchema.nullable(),
+      away: refereeCenterSideSchema.nullable(),
+      scheduledAt: z.string().datetime().nullable(),
+      venueLabel: z.string().nullable(),
+      confirmedAt: z.string().datetime().nullable(),
+    }),
+  ),
+  nextCursor: z.string().nullable(),
+  record: z
+    .object({
+      competitionReports: z.number().int().nonnegative(),
+      privateReports: z.number().int().nonnegative(),
+    })
+    .nullable(),
+});
+export type RefereeCenterPageData = z.infer<typeof refereeCenterPageSchema>;
 
 export const officiatingResponseSchema = z
   .object({

@@ -214,7 +214,7 @@ function PrivateRefereeWorkspace({
 
   return (
     <div className="hooma-lane--content private-referee">
-      <Link to="/profile?refereeCenter=1">Back to Referee Center</Link>
+      <Link to="/referee/center/my-games">Back to Referee Center</Link>
       {fixtureId !== "new" ? (
         <section className="panel private-referee__share" aria-labelledby="shared-match-title">
           {shareLoading ? <p>Loading match…</p> : null}

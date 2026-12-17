@@ -34,6 +34,7 @@ import { createEventShareMemberRouter } from "../../modules/events/http/event-sh
 import { createEventMemberRouter } from "../../modules/events/http/event.routes.js";
 import { createTournamentMemberRouter } from "../../modules/tournaments/http/tournament.routes.js";
 import { createRefereeBoardRouter } from "../../modules/officiating/http/referee-board.routes.js";
+import { createRefereeCenterRouter } from "../../modules/officiating/http/referee-center.routes.js";
 import { createPrivateRefereeFixtureRouter } from "../../modules/officiating/http/private-referee-fixture.routes.js";
 import { createGamerMemberRouter } from "../../modules/gamers/http/gamer.routes.js";
 import { createArenaEnrollmentRouter } from "../../modules/arena/http/arena-enrollment.routes.js";
@@ -240,6 +241,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     }),
   );
   router.use("/tournaments", createRefereeBoardRouter(container.refereeBoardService));
+  router.use("/officiating", createRefereeCenterRouter(container.refereeCenter));
   router.use(
     "/officiating",
     createPrivateRefereeFixtureRouter(container.privateOfficiating.fixtures),

@@ -86,6 +86,9 @@ const TeamGamePage = lazyWithReload(() =>
 const PlayRefereePage = lazyWithReload(() =>
   import("@hooma/frontend/entries/events").then((m) => ({ default: m.PlayRefereePage })),
 );
+const RefereeCenterPage = lazyWithReload(() =>
+  import("@hooma/frontend/referee-center").then((m) => ({ default: m.RefereeCenterPage })),
+);
 const PrivateRefereePage = lazyWithReload(() =>
   import("@hooma/frontend/private-referee").then((m) => ({
     default: m.PrivateRefereePage,
@@ -511,6 +514,23 @@ function TeamGameRoute() {
   return <TeamGamePage gameId={requiredParam("gameId", gameId)} />;
 }
 
+function RefereeCenterRoute() {
+  const { destination } = useParams();
+  const { me, loading } = useAccount();
+  if (!destination || !["desk", "calendar", "my-games", "record"].includes(destination))
+    return <Navigate replace to="/referee/center/desk" />;
+  if (loading && !me)
+    return (
+      <div className="hooma-lane--content">
+        <p role="status">Loading…</p>
+      </div>
+    );
+  const tab = destination as "desk" | "calendar" | "my-games" | "record";
+  return (
+    <RefereeCenterPage key={me?.id ?? "signed-out"} destination={tab} signedIn={Boolean(me)} />
+  );
+}
+
 function PrivateRefereeRoute() {
   const { fixtureId } = useParams();
   const { me } = useAccount();
@@ -732,6 +752,7 @@ function HoomaRoutes() {
               <Route path="/register" element={accountEntry} />
               <Route path="/account/create" element={<TelegramAccountActivationPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/referee/center/:destination?" element={<RefereeCenterRoute />} />
               <Route path="/referee/private/:fixtureId" element={<PrivateRefereeRoute />} />
               <Route path={DRIVER_REGISTRATION_PATH} element={<DriverRegistrationPage />} />
               <Route path="/whistle" element={<MyWhistleBoardPage />} />
