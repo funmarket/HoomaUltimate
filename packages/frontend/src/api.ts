@@ -213,6 +213,7 @@ export type TeamChallengeSummary = {
   challengerTeamId: string;
   challengedTeamId: string;
   status: "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED";
+  canRespond?: boolean;
   format: string;
   proposedAt: string | null;
   proposedEndsAt?: string | null;

@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
+import type { TournamentEntry } from "@hooma/contracts/tournaments";
 import { TournamentError } from "./tournament-error.js";
 
 /** The minimum an entry needs to take part in the draw; entries keep their registration order. */
 export interface DrawEntry {
   readonly id: string;
-  readonly status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+  readonly status: TournamentEntry["status"];
   readonly createdAt: string;
 }
 

@@ -314,7 +314,12 @@ export class TeamService {
   async challenge(userId: string, challengeId: string) {
     const challenge = await this.repository.getChallengeForUser(challengeId, userId);
     if (!challenge) throw new TeamError(404, "TEAM_CHALLENGE_NOT_FOUND", "Challenge not found");
-    return challenge;
+    return {
+      ...challenge,
+      canRespond:
+        challenge.status === "PENDING" &&
+        (await this.hasCapability(userId, challenge.challengedTeamId, "RESPOND_TO_CHALLENGE")),
+    };
   }
 
   async accept(userId: string, challengeId: string) {

@@ -238,6 +238,28 @@ export const arenaChallengeNotificationSchema = z
 export type ArenaChallengeNotification = z.infer<typeof arenaChallengeNotificationSchema>;
 
 // Keep previously released views fixed. Append a view for new notification types.
+export const TOURNAMENT_INVITATION_NOTIFICATION_TOPIC =
+  "tournament.invitation.notification.requested";
+export const tournamentInvitationNotificationTypes = [
+  "TOURNAMENT_TEAM_INVITED",
+  "TOURNAMENT_TEAM_INVITE_ACCEPTED",
+  "TOURNAMENT_TEAM_INVITE_DECLINED",
+] as const;
+const tournamentInvitationNotificationTypeSchema = z.enum(tournamentInvitationNotificationTypes);
+export const tournamentInvitationNotificationSchema = z
+  .object({
+    type: tournamentInvitationNotificationTypeSchema,
+    tournamentId: z.string().min(1),
+    entryId: z.string().min(1),
+    revision: z.number().int().positive(),
+    actorUserId: z.string().min(1),
+    occurredAt: z.string().datetime(),
+  })
+  .strict();
+export type TournamentInvitationNotification = z.infer<
+  typeof tournamentInvitationNotificationSchema
+>;
+
 const notificationTypesByView = [
   [
     "DIRECT_USER_WHISTLE",
@@ -273,6 +295,7 @@ const notificationTypesByView = [
   [...teamDisciplineNotificationTypes, ...teamGameLineupNotificationTypes],
   arenaChallengeNotificationTypes,
   rideLifecycleNotificationTypes,
+  tournamentInvitationNotificationTypes,
 ] as const;
 
 /**
@@ -316,6 +339,7 @@ export const userNotificationContextSchema = z.enum([
   "PITCH_AVAILABILITY",
   "PITCH_APPLICATION",
   "ARENA",
+  "TOURNAMENT",
 ]);
 
 export type UserNotificationType = z.infer<typeof userNotificationTypeSchema>;
@@ -411,6 +435,17 @@ export function notificationActionHref(
   context: UserNotificationContextType,
   id: string,
 ): string | null {
+  if (tournamentInvitationNotificationTypeSchema.safeParse(type).success) {
+    const [tournamentId, entryId, ...extra] = id.split(":");
+    return context === "TOURNAMENT" &&
+      tournamentId &&
+      entryId &&
+      !extra.length &&
+      isDestinationId(tournamentId) &&
+      isDestinationId(entryId)
+      ? `/tournaments/${tournamentId}?entry=${entryId}`
+      : null;
+  }
   if (
     type === "RIDE_RESPONSE_REJECTED" ||
     type === "RIDE_REQUEST_FULFILLED" ||
@@ -480,6 +515,14 @@ export const userNotificationItemSchema = z
       return (
         item.contextType === expectedContext &&
         (item.actionHref === null || item.actionHref === "/rides/mine")
+      );
+    }
+    if (tournamentInvitationNotificationTypeSchema.safeParse(item.type).success) {
+      return (
+        item.contextType === "TOURNAMENT" &&
+        Boolean(item.contextId) &&
+        item.actionHref === notificationActionHref(item.type, "TOURNAMENT", item.contextId!) &&
+        item.actionHref !== null
       );
     }
     if (item.actionHref === null) return true;

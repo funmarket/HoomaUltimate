@@ -19,6 +19,7 @@ enum TournamentEntryStatus {
   ACCEPTED
   REJECTED
   WITHDRAWN
+  INVITED
 }
 
 model Tournament {
@@ -53,6 +54,7 @@ model TournamentEntry {
   teamId             String
   registeredByUserId String
   status             TournamentEntryStatus @default(PENDING)
+  revision           Int                   @default(0)
   // Bracket seed, assigned when the tournament starts (1 = top seed).
   seed               Int?
   createdAt          DateTime              @default(now())

@@ -16,7 +16,13 @@ export const tournamentStatusSchema = z.enum([
   "COMPLETED",
   "CANCELLED",
 ]);
-export const tournamentEntryStatusSchema = z.enum(["PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
+export const tournamentEntryStatusSchema = z.enum([
+  "INVITED",
+  "PENDING",
+  "ACCEPTED",
+  "REJECTED",
+  "WITHDRAWN",
+]);
 
 export const tournamentCreateSchema = z
   .object({
@@ -51,6 +57,15 @@ export const tournamentEntryCreateSchema = z.object({ teamId: z.string().min(1) 
 export const tournamentEntryDecisionSchema = z
   .object({ decision: z.enum(["ACCEPTED", "REJECTED"]) })
   .strict();
+
+export const tournamentInvitationDecisionSchema = z
+  .object({
+    decision: z.enum(["ACCEPTED", "REJECTED"]),
+    expectedRevision: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export type TournamentInvitationDecision = z.infer<typeof tournamentInvitationDecisionSchema>;
 
 /** Optional organizer seeding: the accepted entries in seed order. Defaults to registration order. */
 export const tournamentStartSchema = z
@@ -138,6 +153,8 @@ export const tournamentEntrySchema = z.object({
 
 /** An entry as shown on the tournament page, with what the viewer may do with it. */
 export const tournamentEntryViewSchema = tournamentEntrySchema.extend({
+  /** Present only for the invited Team's manager while a response is allowed. */
+  invitationRevision: z.number().int().nonnegative().optional(),
   /** Whether the viewer may withdraw this entry (their Team's manager, or the organizer). */
   canWithdraw: z.boolean(),
   /** The viewer manages this Team and may freeze its lineup for a fixture (server-derived; not a client role). */

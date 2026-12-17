@@ -62,7 +62,7 @@ export interface TeamRepository {
   saveCurrentLineup(userId: string, teamId: string, input: TeamLineupInput): Promise<unknown>;
   createChallenge(userId: string, input: TeamChallengeCreateInput): Promise<unknown>;
   getChallenge(challengeId: string): Promise<TeamChallengeRecord | null>;
-  getChallengeForUser(challengeId: string, userId: string): Promise<unknown | null>;
+  getChallengeForUser(challengeId: string, userId: string): Promise<TeamChallengeRecord | null>;
   listIncoming(userId: string, limit: number): Promise<unknown>;
   listOutgoing(userId: string, limit: number): Promise<unknown>;
   declineChallenge(challengeId: string, actorUserId: string): Promise<unknown>;

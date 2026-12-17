@@ -9,6 +9,7 @@ import type {
   TournamentEntry,
   TournamentEntryView,
   TournamentEntryDecision,
+  TournamentInvitationDecision,
   TournamentListQuery,
   TournamentMatch,
   TournamentMatchResult,
@@ -135,7 +136,12 @@ export class TournamentService {
       entries.push({
         ...entryView(entry, identities.get(entry.teamId) ?? null),
         // The same authority the withdraw command applies: the organizer or a current Team manager.
-        canManageLineup: await canManage(entry.teamId),
+        canManageLineup: manager,
+        ...(manager &&
+          entry.status === "INVITED" &&
+          record.status === "REGISTRATION_OPEN" && {
+            invitationRevision: entry.revision,
+          }),
         canWithdraw:
           record.status === "REGISTRATION_OPEN" &&
           (entry.status === "PENDING" || entry.status === "ACCEPTED") &&
@@ -284,6 +290,21 @@ export class TournamentService {
     }
     const entry = await this.repository.register(tournamentId, teamId, userId);
     return entryView(entry, team);
+  }
+
+  async invite(userId: string, tournamentId: string, teamId: string) {
+    return this.entryWithTeam(await this.repository.invite(tournamentId, teamId, userId));
+  }
+
+  async respondToInvitation(
+    userId: string,
+    tournamentId: string,
+    entryId: string,
+    input: TournamentInvitationDecision,
+  ) {
+    return this.entryWithTeam(
+      await this.repository.respondToInvitation(tournamentId, entryId, userId, input),
+    );
   }
 
   async decide(

@@ -7,6 +7,12 @@ import { ActivityTime } from "../activity/ActivityTime";
 
 function notificationTitle(item: UserNotificationItem, t: InboxText): string {
   if (item.type === "PASSWORD_RECOVERY") return t("titlePasswordRecovery", "Password recovery");
+  if (item.type === "TOURNAMENT_TEAM_INVITED")
+    return t("titleTournamentTeamInvited", "Tournament invitation");
+  if (item.type === "TOURNAMENT_TEAM_INVITE_ACCEPTED")
+    return t("titleTournamentInviteAccepted", "Tournament invitation accepted");
+  if (item.type === "TOURNAMENT_TEAM_INVITE_DECLINED")
+    return t("titleTournamentInviteDeclined", "Tournament invitation declined");
   if (item.type === "TEAM_CHALLENGE_RECEIVED")
     return t("titleTeamChallengeReceived", "New Team challenge");
   if (item.type === "TEAM_CHALLENGE_ACCEPTED")
@@ -151,6 +157,15 @@ function notificationDetail(
       ? t("recoveryTap", "Tap to view your one-time Web password recovery code")
       : t("recoveryOpen", "Open HOOMA in Telegram to view your recovery code");
   }
+  if (item.type === "TOURNAMENT_TEAM_INVITED")
+    return t(
+      "detailTournamentTeamInvited",
+      "Your team was invited to a tournament. Open the entry to respond.",
+    );
+  if (item.type === "TOURNAMENT_TEAM_INVITE_ACCEPTED")
+    return t("detailTournamentInviteAccepted", "The team accepted your tournament invitation.");
+  if (item.type === "TOURNAMENT_TEAM_INVITE_DECLINED")
+    return t("detailTournamentInviteDeclined", "The team declined your tournament invitation.");
   if (item.type === "TEAM_CHALLENGE_RECEIVED")
     return t("detailTeamChallengeReceived", "Your Team received a challenge. Open it to respond.");
   if (item.type === "TEAM_CHALLENGE_ACCEPTED")
@@ -412,7 +427,8 @@ export function NotificationCard({
                       ? t("myRides", "View My Rides")
                       : item.type === "TEAM_MEMBERSHIP_REMOVED"
                         ? t("viewTeams", "View Teams")
-                        : item.type === "TEAM_OFFER_RECEIVED"
+                        : item.type === "TEAM_OFFER_RECEIVED" ||
+                            item.type.startsWith("TOURNAMENT_TEAM_INVIT")
                           ? t("viewInvitations", "View invitations")
                           : item.type === "PITCH_SLOT_AVAILABLE"
                             ? t("viewPitch", "View Pitch")

@@ -59,11 +59,19 @@ function TournamentDetail({
   const { api, transport, authenticationHref } = useHoomaFrontend();
   const location = useLocation();
   const navigate = useNavigate();
+  const requestedEntry = new URLSearchParams(location.search).get("entry");
+  const invitationEntry =
+    requestedEntry && /^[A-Za-z0-9_-]+$/.test(requestedEntry) ? requestedEntry : null;
   const arrival = readReturnState(location.state);
   const fixtureBack = readFixtureReturn(location.state);
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
   const referee = useMemo(() => createRefereeBoardApi(transport), [transport]);
   const loadManagedTeams = useCallback(() => api.teams.managed(), [api]);
+  const searchInviteTeams = useCallback(
+    (search: string, cursor?: string) =>
+      api.teams.publicList({ search, limit: 20, ...(cursor && { cursor }) }),
+    [api],
+  );
   const {
     detail,
     error,
@@ -77,7 +85,12 @@ function TournamentDetail({
     run,
     fail,
   } = useTournamentDetail(tournaments, tournamentId);
-  const [tab, setTab] = useState<TournamentTab | null>(arrival.tab ?? null);
+  const [tab, setTab] = useState<TournamentTab | null>(
+    invitationEntry ? "teams" : (arrival.tab ?? null),
+  );
+  useEffect(() => {
+    if (invitationEntry) setTab("teams");
+  }, [location.key, invitationEntry]);
   const [round, setRound] = useState<number | null>(arrival.round ?? null);
   const restored = useRef(false);
 
@@ -367,6 +380,8 @@ function TournamentDetail({
             detail={detail}
             tournaments={tournaments}
             loadManagedTeams={loadManagedTeams}
+            searchInviteTeams={searchInviteTeams}
+            focusEntryId={invitationEntry}
             busy={busy}
             run={run}
           />

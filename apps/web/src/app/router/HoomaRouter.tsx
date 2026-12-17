@@ -546,7 +546,9 @@ function TeamGameRefereeRoute() {
 
 function TeamChallengeRoute() {
   const { challengeId } = useParams();
-  return <TeamChallengePage challengeId={requiredParam("challengeId", challengeId)} />;
+  const { me } = useAccount();
+  const id = requiredParam("challengeId", challengeId);
+  return <TeamChallengePage key={`${me?.id ?? "signed-out"}|${id}`} challengeId={id} />;
 }
 
 function HoomaDetailRoute() {
