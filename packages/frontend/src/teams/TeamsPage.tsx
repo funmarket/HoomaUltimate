@@ -11,6 +11,7 @@ import { PageBanner } from "../page-banner/PageBanner";
 import { friendlyDate } from "./team-format";
 import { useTeamsText } from "./use-teams-text";
 import { TeamsMenuArtwork, type TeamsTab } from "./TeamsMenuArtwork";
+import { TeamGamesList } from "./TeamGamesList";
 
 // SVG dividers define the five columns. Only the trophy extends above the side rails.
 const TEAMS_MENU_VIEWBOX = { width: 1970, height: 376 } as const;
@@ -30,16 +31,6 @@ function teamsMenuHotspotStyle(name: keyof typeof TEAMS_MENU_HOTSPOTS): CSSPrope
     width: `${(width / TEAMS_MENU_VIEWBOX.width) * 100}%`,
     height: `${(height / TEAMS_MENU_VIEWBOX.height) * 100}%`,
   };
-}
-
-function fixtureStatusLabel(status: string): string {
-  if (status === "SCHEDULING") return "Time to agree";
-  return status.charAt(0) + status.slice(1).toLowerCase().replaceAll("_", " ");
-}
-
-function fixtureStatusTone(status: string): "accent" | "gold" | "neutral" {
-  if (status === "CONFIRMED") return "accent";
-  return status === "SCHEDULING" ? "gold" : "neutral";
 }
 
 function challengeStatusLabel(status: string): string {
@@ -588,32 +579,12 @@ export function TeamsPage() {
               </div>
               {memberError ? <div className="error-box">{memberError}</div> : null}
               {memberLoading ? <p className="muted">Loading games…</p> : null}
-              {!memberLoading && !games.length ? (
+              {!memberLoading && memberStateSession === session && !games.length ? (
                 <p className="muted">No accepted Team games yet.</p>
               ) : null}
-              <div className="game-list">
-                {games.map((game) => {
-                  const location = game.place?.name || game.venueName || game.address;
-                  return (
-                    <TeamMatchCard
-                      key={game.id}
-                      statusLabel={fixtureStatusLabel(game.status)}
-                      statusTone={fixtureStatusTone(game.status)}
-                      home={game.homeTeam}
-                      away={game.awayTeam}
-                      dateLabel={friendlyDate(game.scheduledAt)}
-                      formatLabel={game.format ? game.format.replaceAll("_", " ") : null}
-                      venue={location}
-                      href={`/teams/games/${encodeURIComponent(game.id)}`}
-                    >
-                      {game.place ? <a href={`/pitch/${game.place.id}`}>View Pitch</a> : null}
-                      <a className="primary" href={`/teams/games/${encodeURIComponent(game.id)}`}>
-                        View game
-                      </a>
-                    </TeamMatchCard>
-                  );
-                })}
-              </div>
+              {session && memberStateSession === session && games.length ? (
+                <TeamGamesList key={me.id} accountId={me.id} games={games} />
+              ) : null}
             </section>
           </div>
         )

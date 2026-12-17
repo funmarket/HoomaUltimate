@@ -74,6 +74,14 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     ["account-a", Array.from({ length: 12 }, (_, index) => makeChallenge(`challenge-${index}`))],
     ["account-b", []],
   ]);
+  const games = ["Alpha", "Beta", "Gamma"].map((name) => ({
+    id: name.toLowerCase(),
+    status: "SCHEDULING",
+    scheduledAt: null,
+    homeTeam: { id: name, name },
+    awayTeam: { id: "opponent", name: "Opponent" },
+  }));
+  let visibleGames = games;
   const requests: string[] = [];
   let finishPreviousRead!: (value: Response) => void;
   const previousRead = new Promise<Response>((resolve) => {
@@ -102,7 +110,8 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     if (url.pathname === "/api/v1/teams/challenges/incoming")
       return account === "slow" ? previousRead : json(accounts.get(account));
     if (url.pathname === "/api/v1/teams/challenges/outgoing") return json([]);
-    if (url.pathname === "/api/v1/teams/games") return json([]);
+    if (url.pathname === "/api/v1/teams/games")
+      return json(account === "account-b" ? games.slice(1) : visibleGames);
     if (url.pathname.startsWith("/api/v1/teams/challenges/") && url.pathname.endsWith("/accept")) {
       const id = url.pathname.split("/").at(-2);
       const challenge = accounts.get(account)?.find((row) => row.id === id);
@@ -221,6 +230,24 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     "true",
   );
 
+  const gameOrder = () =>
+    view.getAllByRole("link", { name: "View game" }).map((link) => link.getAttribute("href"));
+  const pin = (name: string) => view.getByRole("button", { name: `Pin game: ${name} vs Opponent` });
+
+  testing.fireEvent.click(view.getByRole("button", { name: "Games" }));
+  assert.deepEqual(gameOrder(), ["/teams/games/alpha", "/teams/games/beta", "/teams/games/gamma"]);
+  const requestsBeforePin = requests.length;
+  pin("Beta").focus();
+  testing.fireEvent.click(pin("Beta"));
+  assert.equal(pin("Beta").getAttribute("aria-pressed"), "true");
+  assert.equal(dom.window.document.activeElement, pin("Beta"));
+  assert.deepEqual(gameOrder(), ["/teams/games/beta", "/teams/games/alpha", "/teams/games/gamma"]);
+  testing.fireEvent.click(pin("Gamma"));
+  assert.deepEqual(gameOrder(), ["/teams/games/gamma", "/teams/games/beta", "/teams/games/alpha"]);
+  testing.fireEvent.click(pin("Gamma"));
+  assert.deepEqual(gameOrder(), ["/teams/games/beta", "/teams/games/alpha", "/teams/games/gamma"]);
+  assert.equal(requests.length, requestsBeforePin);
+
   view.rerender(makeTree("account-b"));
   assert.ok(view.getByRole("button", { name: "Requests" }));
   await testing.waitFor(() =>
@@ -228,11 +255,33 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
   );
   assert.equal(view.container.querySelector(".teams-menu__badge"), null);
 
+  await testing.waitFor(() =>
+    assert.deepEqual(gameOrder(), ["/teams/games/beta", "/teams/games/gamma"]),
+  );
+  assert.equal(pin("Beta").getAttribute("aria-pressed"), "false");
+  view.rerender(makeTree("account-a"));
+  await testing.waitFor(() =>
+    assert.deepEqual(gameOrder(), [
+      "/teams/games/beta",
+      "/teams/games/alpha",
+      "/teams/games/gamma",
+    ]),
+  );
+  assert.equal(pin("Beta").getAttribute("aria-pressed"), "true");
+  // The saved pin survives remount but never restores a game removed from the authorized read.
+  visibleGames = games.filter((game) => game.id !== "beta");
   testing.fireEvent.click(view.getByRole("link", { name: "Tournaments" }));
   assert.ok(view.getByText("Tournament route loaded"));
   testing.fireEvent.click(view.getByRole("button", { name: "Back" }));
-  await testing.waitFor(() => assert.ok(view.getByRole("button", { name: "Requests" })));
-  assert.equal(view.container.querySelector(".teams-menu__badge"), null);
+  await testing.waitFor(() => assert.ok(view.getByRole("button", { name: "Requests 11" })));
+  assert.equal(view.container.querySelector(".teams-menu__badge")?.textContent, "11");
+
+  testing.fireEvent.click(view.getByRole("button", { name: "Games" }));
+  await testing.waitFor(() =>
+    assert.deepEqual(gameOrder(), ["/teams/games/alpha", "/teams/games/gamma"]),
+  );
+  assert.equal(view.queryByRole("button", { name: "Pin game: Beta vs Opponent" }), null);
+  assert.equal(view.queryByText("Pinned"), null);
 
   // A late member read must not replace a newer account's already displayed count.
   view.rerender(makeTree("slow"));
