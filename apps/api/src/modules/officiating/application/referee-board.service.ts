@@ -1295,6 +1295,10 @@ export class RefereeBoardService {
           ),
         }),
         ...(board.phase === "HALF_TIME" && next.phase !== "HALF_TIME" && { halfTimeEndsAt: null }),
+        ...(board.phase === "HALF_TIME" &&
+          next.phase === "SECOND_HALF" && {
+            regulationSecondHalfOffsetSeconds: board.elapsedBeforePeriodSeconds,
+          }),
         ...(next.phase === "ET_HALF_TIME" && {
           extraTimeHalfTimeEndsAt: new Date(
             now.getTime() + (board.rules?.extraTime?.halfTimeMinutes ?? 5) * 60_000,
@@ -2832,6 +2836,22 @@ export class RefereeBoardService {
       board?.timedOutAt ??
       (clock.phase !== "FULL_TIME" && deadline && deadline <= now ? deadline : null);
     const asOf = fixture.abandonedAt ?? expiredAt ?? now;
+    const elapsed = clockSecondsAt(clock, asOf);
+    const periodOffset =
+      clock.phase === "FIRST_HALF" || clock.phase === "HALF_TIME"
+        ? 0
+        : clock.phase === "SECOND_HALF" ||
+            (clock.phase === "FULL_TIME" && !board?.extraTimeStartedAt)
+          ? board?.regulationSecondHalfOffsetSeconds
+          : isExtraTimeRunning(clock.phase) || clock.phase === "ET_HALF_TIME"
+            ? board?.extraTimePeriodStartSeconds
+            : null;
+    const intervalEnd =
+      clock.phase === "HALF_TIME"
+        ? board?.halfTimeEndsAt
+        : clock.phase === "ET_HALF_TIME"
+          ? board?.extraTimeHalfTimeEndsAt
+          : null;
     const stoppageElapsed =
       fixture.abandonedAt || expiredAt ? null : activeStoppageSeconds(clock, asOf);
     const score = goalsFor(effectiveMatchEvents(events));
@@ -2917,7 +2937,15 @@ export class RefereeBoardService {
       enabled,
       phase: clock.phase,
       periodNumber: periodNumber(clock.phase),
-      clockSeconds: clockSecondsAt(clock, asOf),
+      clockSeconds: elapsed,
+      ...(periodOffset != null && { periodElapsedSeconds: Math.max(0, elapsed - periodOffset) }),
+      ...(intervalEnd &&
+        !expiredAt && {
+          intervalRemainingSeconds: Math.max(
+            0,
+            Math.ceil((intervalEnd.getTime() - now.getTime()) / 1000),
+          ),
+        }),
       clockRunning: clock.periodStartedAt !== null && !fixture.abandonedAt && !expiredAt,
       clockAnchorAt:
         fixture.abandonedAt || expiredAt ? null : (clock.periodStartedAt?.toISOString() ?? null),

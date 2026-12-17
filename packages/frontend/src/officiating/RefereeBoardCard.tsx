@@ -1,3 +1,4 @@
+import { liveRefereeArabic, liveRefereeEnglish } from "./referee-period-timing";
 import type { ReactNode } from "react";
 import {
   RefereeEventIcon,
@@ -26,6 +27,8 @@ export interface RefereeBoardCardEvent {
 
 export interface RefereeBoardCardProps {
   readonly hideHero?: boolean;
+  readonly arabic?: boolean;
+  readonly minimumLabel?: string | undefined;
   readonly home: RefereeBoardCardTeam;
   readonly away: RefereeBoardCardTeam;
   /** Upper-case phase label, e.g. "SECOND HALF". */
@@ -47,6 +50,8 @@ export interface RefereeBoardCardProps {
   readonly onEndStoppage?: (() => unknown) | undefined;
   readonly onOpenAddedTime?: (() => unknown) | undefined;
   readonly onOpenPeriodControls?: (() => unknown) | undefined;
+  readonly addedTimeControls?: ReactNode;
+  readonly periodControls?: ReactNode;
   /** The open sheet (event picker, added time, period controls), rendered under the controls. */
   readonly sheet?: ReactNode | undefined;
 }
@@ -56,6 +61,8 @@ const EVENT_ORDER: ReadonlyArray<RefereeEventKind> = ["GOAL", "FOUL", "CARD", "S
 export function RefereeBoardCard(props: RefereeBoardCardProps) {
   const {
     hideHero = false,
+    arabic = false,
+    minimumLabel,
     home,
     away,
     phaseLabel,
@@ -75,14 +82,20 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
     onEndStoppage,
     onOpenAddedTime,
     onOpenPeriodControls,
+    addedTimeControls,
+    periodControls,
     sheet,
   } = props;
 
+  const copy = arabic ? liveRefereeArabic : liveRefereeEnglish;
+  const textDirection = arabic ? "rtl" : "ltr";
   return (
     <section
       className="referee-board-card"
       data-paused={paused || undefined}
-      aria-label="Referee Board"
+      dir="ltr"
+      lang={arabic ? "ar" : undefined}
+      aria-label={copy.board}
     >
       <header className="referee-board-card__header">
         {onExitConsole ? (
@@ -110,39 +123,52 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         ) : null}
         <div className="referee-board-card__title">
           <WhistleMark />
-          <h2>
-            Referee <span>Board</span>
+          <h2 dir={textDirection}>
+            {arabic ? (
+              copy.board
+            ) : (
+              <>
+                Referee <span>Board</span>
+              </>
+            )}
           </h2>
         </div>
         {live || paused ? (
           <span className="referee-board-card__live" role="status">
             <span aria-hidden="true" className="referee-board-card__dot" />
-            {paused ? "PAUSED" : "LIVE MATCH"}
+            {paused ? copy.paused : copy.live}
           </span>
         ) : null}
       </header>
 
       {!hideHero ? (
         <div className="referee-board-card__hero">
-          <div className="referee-board-card__phase">{phaseLabel}</div>
+          <div className="referee-board-card__phase" dir={textDirection}>
+            {phaseLabel}
+          </div>
           <div className="referee-board-card__scoreline">
             <TeamBadge team={home} />
-            <strong className="referee-board-card__score" aria-label="Score">
+            <strong className="referee-board-card__score" aria-label={copy.score}>
               {home.score ?? "–"} : {away.score ?? "–"}
             </strong>
             <TeamBadge team={away} />
           </div>
-          <div className="referee-board-card__clock" aria-label="Match clock">
-            {clockLabel}
+          <div className="referee-board-card__clock" aria-label={copy.clock}>
+            <bdi>{clockLabel}</bdi>
+            {minimumLabel && (
+              <span className="referee-board-card__minimum" dir={textDirection}>
+                {minimumLabel}
+              </span>
+            )}
           </div>
         </div>
       ) : null}
 
       {(live && onStartStoppage) || stoppage ? (
-        <div className="referee-board-card__stoppage" aria-label="Stoppage stopwatch">
-          <div className="referee-board-card__stoppage-copy">
-            <strong>Stoppage Stopwatch</strong>
-            <span>Match clock keeps running.</span>
+        <div className="referee-board-card__stoppage" aria-label={copy.stopwatch}>
+          <div className="referee-board-card__stoppage-copy" dir={textDirection}>
+            <strong>{copy.stopwatch}</strong>
+            <span>{copy.keepsRunning}</span>
           </div>
           <span className="referee-board-card__stoppage-time">{stoppage?.label ?? "00:00"}</span>
           {stoppage?.running ? (
@@ -153,7 +179,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
                 disabled={pending}
                 onClick={onEndStoppage}
               >
-                End stoppage
+                {copy.endStop}
               </button>
             ) : null
           ) : onStartStoppage && live ? (
@@ -163,24 +189,20 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
               disabled={pending}
               onClick={onStartStoppage}
             >
-              Start stoppage
+              {copy.startStop}
             </button>
           ) : null}
         </div>
       ) : null}
       {stoppageReasonControl ? (
-        <div className="referee-board-card__stoppage-reason">{stoppageReasonControl}</div>
+        <div className="referee-board-card__stoppage-reason" dir={textDirection}>
+          {stoppageReasonControl}
+        </div>
       ) : null}
-
-      {timingSummary}
 
       {live && onRecordEvent ? (
         <>
-          <div
-            className="referee-board-card__events-grid"
-            role="group"
-            aria-label="Record an event"
-          >
+          <div className="referee-board-card__events-grid" role="group" aria-label={copy.record}>
             {EVENT_ORDER.map((kind) => (
               <button
                 key={kind}
@@ -188,10 +210,12 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
                 className={`referee-board-card__event referee-board-card__event--${kind.toLowerCase()}`}
                 disabled={pending || !onRecordEvent}
                 onClick={() => onRecordEvent?.(kind)}
-                aria-label={REFEREE_EVENT_LABEL[kind]}
+                aria-label={arabic ? copy.actions[kind] : REFEREE_EVENT_LABEL[kind]}
               >
                 <RefereeEventIcon kind={kind} size={28} />
-                <span>{REFEREE_EVENT_LABEL[kind]}</span>
+                <span dir={textDirection}>
+                  {arabic ? copy.actions[kind] : REFEREE_EVENT_LABEL[kind]}
+                </span>
               </button>
             ))}
           </div>
@@ -202,21 +226,23 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
 
       {sheet}
 
-      <section className="referee-board-card__timeline" aria-label="Match events">
+      <section className="referee-board-card__timeline" aria-label={copy.events}>
         <header>
-          <h3>Match events</h3>
+          <h3 dir={textDirection}>{copy.events}</h3>
         </header>
         {events.length === 0 ? (
-          <p className="referee-board-card__empty">No events recorded yet.</p>
+          <p className="referee-board-card__empty" dir={textDirection}>
+            {copy.emptyEvents}
+          </p>
         ) : (
-          <ol aria-label="Timeline, latest first">
+          <ol aria-label={copy.timeline}>
             {events.map((event) => (
               <li key={event.id}>
                 <span className="referee-board-card__minute">{event.minute}</span>
                 <span className="referee-board-card__event-icon">
                   <RefereeEventIcon kind={event.kind} size={18} />
                 </span>
-                <span className="referee-board-card__event-copy">
+                <span className="referee-board-card__event-copy" dir={textDirection}>
                   <strong>{event.title}</strong>
                   <span>{event.detail}</span>
                 </span>
@@ -226,21 +252,37 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         )}
       </section>
 
-      {(live || paused) && (clockControl || (live && (onOpenAddedTime || onOpenPeriodControls))) ? (
-        <div className="referee-board-card__controls">
-          {clockControl}
-          {live && onOpenAddedTime ? (
-            <button type="button" disabled={pending} onClick={onOpenAddedTime}>
-              Added time
-            </button>
-          ) : null}
-          {live && onOpenPeriodControls ? (
-            <button type="button" disabled={pending} onClick={onOpenPeriodControls}>
-              Period controls
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {(live || paused) && (clockControl || onOpenAddedTime || onOpenPeriodControls) && (
+        <>
+          <div className="referee-board-card__controls">
+            {onOpenAddedTime && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={onOpenAddedTime}
+                aria-expanded={Boolean(addedTimeControls)}
+              >
+                {copy.added}
+              </button>
+            )}
+            {clockControl}
+            {addedTimeControls}
+            {onOpenPeriodControls && (
+              <button
+                type="button"
+                className="referee-board-card__period-toggle"
+                disabled={pending}
+                onClick={onOpenPeriodControls}
+                aria-expanded={Boolean(periodControls)}
+              >
+                {copy.periods}
+              </button>
+            )}
+            {periodControls}
+          </div>
+        </>
+      )}
+      {timingSummary}
     </section>
   );
 }

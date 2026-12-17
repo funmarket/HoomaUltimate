@@ -8,6 +8,7 @@ function source(path) {
 
 const card = source("packages/frontend/src/officiating/RefereeBoardCard.tsx");
 const panel = source("packages/frontend/src/officiating/RefereeBoardPanel.tsx");
+const copy = source("packages/frontend/src/officiating/referee-period-timing.ts");
 
 test("The Board card is presentational: no requests, transport or domain contracts", () => {
   for (const file of [card]) {
@@ -28,16 +29,26 @@ test("The approved live controls are present: four events, stoppage, added time,
     /EVENT_ORDER: ReadonlyArray<RefereeEventKind> = \["GOAL", "FOUL", "CARD", "SUB"\]/,
   );
   assert.match(card, /REFEREE_EVENT_LABEL\[kind\]/);
-  for (const label of ["Added time", "Period controls", "End stoppage", "Start stoppage"]) {
-    assert.ok(card.includes(label), `${label} is rendered`);
+  for (const [key, label] of Object.entries({
+    added: "Added time",
+    periods: "Period controls",
+    endStop: "End stoppage",
+    startStop: "Start stoppage",
+    live: "LIVE MATCH",
+    events: "Match events",
+  })) {
+    assert.ok(copy.includes(`${key}: "${label}"`), `${label} has English copy`);
+    assert.ok(card.includes(`copy.${key}`), `${label} is rendered by the Board`);
   }
-  assert.match(card, /LIVE MATCH/);
-  assert.match(card, /Match events/);
 });
 
 test("Pause and Resume sit beside Added time in the live control row", () => {
   const controls = card.slice(card.indexOf('className="referee-board-card__controls"'));
-  assert.match(controls, /\{clockControl\}[\s\S]*Added time/);
+  assert.match(controls, /copy\.added[\s\S]*\{clockControl\}[\s\S]*copy\.periods/);
+  assert.ok(
+    card.indexOf('className="referee-board-card__timeline"') <
+      card.indexOf('className="referee-board-card__controls"'),
+  );
   assert.doesNotMatch(
     card.slice(0, card.indexOf('className="referee-board-card__controls"')),
     /\{clockControl\}/,
@@ -69,7 +80,8 @@ test("The panel wires the Board card to the server handlers and no superseded ca
 
 test("The whistle and the official report seal use separate controls", () => {
   assert.match(panel, /command: "FULL_TIME"/);
-  assert.match(panel, /Final whistle/);
+  assert.match(copy, /final: "Final whistle"/);
+  assert.match(panel, /\{copy.final\}/);
   assert.match(panel, /command: "SEAL_REPORT"/);
   assert.match(panel, /Seal Official Report/);
   assert.doesNotMatch(panel, /submitReport|confirmReport|returnReport/);

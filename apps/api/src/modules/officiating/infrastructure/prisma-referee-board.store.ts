@@ -63,6 +63,7 @@ type BoardRecord = {
   preparation: Prisma.JsonValue;
   regulationRules: Prisma.JsonValue;
   halfTimeEndsAt: Date | null;
+  regulationSecondHalfOffsetSeconds: number | null;
   phase: BoardRow["phase"];
   periodStartedAt: Date | null;
   elapsedBeforePeriodSeconds: number;
@@ -177,6 +178,7 @@ function toBoard(record: BoardRecord): BoardRow {
         ? null
         : officiatingPreparationRecordSchema.parse(record.preparation),
     halfTimeEndsAt: record.halfTimeEndsAt,
+    regulationSecondHalfOffsetSeconds: record.regulationSecondHalfOffsetSeconds,
     rules:
       record.rulesRevision !== null && record.periodSeconds !== null
         ? {

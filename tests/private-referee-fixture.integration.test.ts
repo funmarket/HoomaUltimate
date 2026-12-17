@@ -216,36 +216,155 @@ test("private fixture: canonical report, shared read projections, owner-only wri
       },
     });
     assert.equal(state.lineup.home.players.find((p) => p.userId === bench.userId)?.onField, true);
-    advance(45 * 60);
+    const stop = await send({
+      kind: "STOPPAGE",
+      payload: {
+        command: "START",
+        expectedRevision: state.revision,
+        commandKey: randomUUID(),
+      },
+    });
+    const startedStoppage = state.stoppage!.id;
+    advance(20);
+    const duringStoppage = await read();
+    assert.equal(duringStoppage.stoppage?.elapsedSeconds, 20);
+    assert.equal(duringStoppage.periodElapsedSeconds, 23);
+    assert.equal(duringStoppage.clockRunning, true, "stoppage is not emergency pause");
+    assert.equal(
+      (await service.replayDeviceCommand(owner.id, id, id, stop)).revision,
+      state.revision,
+    );
+    await assert.rejects(
+      send({
+        kind: "STOPPAGE",
+        payload: {
+          command: "START",
+          expectedRevision: state.revision,
+          commandKey: randomUUID(),
+        },
+      }),
+      { code: "OFFICIATING_STOPPAGE_CONFLICT" },
+    );
+    sequence -= 1;
+    assert.equal((await read()).stoppage?.id, startedStoppage);
+
+    const stopEnd = await send({
+      kind: "STOPPAGE",
+      payload: {
+        command: "END",
+        stoppageId: startedStoppage,
+        expectedRevision: state.revision,
+        commandKey: randomUUID(),
+      },
+    });
+    assert.equal(
+      (await service.replayDeviceCommand(owner.id, id, id, stopEnd)).revision,
+      state.revision,
+    );
+    assert.equal(state.stoppage, null);
+    assert.equal(state.stoppageTotals.firstHalfSeconds, 20);
+    assert.equal(state.stoppageHistory?.length, 1);
+
+    const pause = await send({
+      kind: "PERIOD",
+      payload: { command: "PAUSE", expectedRevision: state.revision },
+    });
+    advance(12);
+    assert.equal((await read()).periodElapsedSeconds, 23);
+    assert.equal((await read()).clockRunning, false);
+    assert.equal(
+      (await service.replayDeviceCommand(owner.id, id, id, pause)).revision,
+      state.revision,
+    );
     await send({
+      kind: "PERIOD",
+      payload: { command: "RESUME", expectedRevision: state.revision },
+    });
+
+    const announcement = await send({
+      kind: "ADDED_TIME",
+      payload: { minutes: 3, expectedRevision: state.revision },
+    });
+    assert.equal(
+      (await service.replayDeviceCommand(owner.id, id, id, announcement)).revision,
+      state.revision,
+    );
+    advance(28 * 60 + 14);
+    assert.equal((await read()).phase, "FIRST_HALF", "the target is not a whistle");
+    assert.equal((await read()).announcedAddedMinutes, 3);
+    const firstElapsed = (await read()).periodElapsedSeconds!;
+    assert.ok(firstElapsed > 25 * 60);
+
+    const breakWhistle = await send({
       kind: "PERIOD",
       payload: {
         command: "END_FIRST_PERIOD",
         expectedRevision: state.revision,
       },
     });
+    assert.equal(
+      (await service.replayDeviceCommand(owner.id, id, id, breakWhistle)).revision,
+      state.revision,
+    );
+    assert.equal(state.intervalRemainingSeconds, 300);
+    assert.equal(state.periodElapsedSeconds, firstElapsed);
+    assert.equal(state.clockRunning, false);
+    advance(149);
+    const reloadedBreak = await privateRefereeBoard(db, () => now).service.state(owner.id, id, id);
+    assert.equal(reloadedBreak.intervalRemainingSeconds, 151);
+    assert.equal(reloadedBreak.periodElapsedSeconds, firstElapsed);
+    assert.deepEqual(reloadedBreak.score, { home: 1, away: 0 });
+    assert.equal(reloadedBreak.announcedAddedMinutesByPeriod?.firstHalf, 3);
+    await assert.rejects(
+      service.period(outsider.id, id, id, {
+        command: "START_SECOND_HALF",
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_FIXTURE_NOT_FOUND" },
+    );
     await assert.rejects(
       send({
         kind: "PERIOD",
-        payload: { command: "START_SECOND_HALF", expectedRevision: state.revision },
+        payload: {
+          command: "START_SECOND_HALF",
+          expectedRevision: state.revision,
+        },
       }),
       { code: "OFFICIATING_INVALID_TRANSITION" },
     );
-    sequence -= 1; // The refused command and its receipt both roll back.
-    advance(5 * 60);
-    await send({
+    sequence -= 1;
+    advance(151);
+    assert.equal((await read()).intervalRemainingSeconds, 0);
+    assert.equal((await read()).clockRunning, false);
+    assert.equal((await read()).phase, "HALF_TIME", "interval expiry must not start play");
+
+    const restart = await send({
       kind: "PERIOD",
       payload: {
         command: "START_SECOND_HALF",
         expectedRevision: state.revision,
       },
     });
-    advance(45 * 60);
+    assert.equal(
+      (await service.replayDeviceCommand(owner.id, id, id, restart)).revision,
+      state.revision,
+    );
+    assert.equal(state.periodElapsedSeconds, 0);
+    assert.equal(state.clockSeconds, firstElapsed);
+    assert.equal(state.announcedAddedMinutes, 0);
+    assert.equal(state.announcedAddedMinutesByPeriod?.firstHalf, 3);
+    advance(27 * 60 + 14);
+    const secondHalf = await read();
+    assert.equal(secondHalf.periodElapsedSeconds, 27 * 60 + 14);
+    assert.equal(secondHalf.phase, "SECOND_HALF");
+    assert.equal(secondHalf.clockRunning, true);
+    assert.equal(secondHalf.report, null);
     await send({
       kind: "PERIOD",
       payload: { command: "FULL_TIME", expectedRevision: state.revision },
     });
     assert.equal(state.report?.status, "SUBMITTED");
+    assert.equal(state.fixture.completed, false, "the whistle does not confirm the result");
     await assert.rejects(
       service.period(owner.id, id, id, {
         command: "SEAL_REPORT",

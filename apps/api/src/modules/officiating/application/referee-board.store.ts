@@ -15,6 +15,7 @@ export type AssignmentStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
 
 export interface BoardRow extends ClockState {
   readonly preparation?: OfficiatingPreparationRecord | null;
+  readonly regulationSecondHalfOffsetSeconds?: number | null;
   readonly halfTimeEndsAt?: Date | null;
   readonly activeStoppageId?: string | null;
   readonly activeStoppageReason?: OfficiatingStoppageReason | null;

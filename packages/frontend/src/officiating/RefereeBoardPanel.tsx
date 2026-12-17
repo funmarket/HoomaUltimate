@@ -1,3 +1,10 @@
+import {
+  durationLabel,
+  liveRefereeArabic,
+  liveRefereeEnglish,
+  loggedStoppageSeconds,
+  refereeClockLabel,
+} from "./referee-period-timing";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { RefereePreparation } from "./RefereePreparation";
 import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
@@ -59,14 +66,6 @@ const WINNER_REASONS: Record<RefereeWinnerReason, string> = {
   OFFICIAL_COIN_TOSS: "Referee coin toss",
 };
 
-const STOPPAGE_REASONS: Record<OfficiatingStoppageReason, string> = {
-  INJURY: "Injury",
-  SUBSTITUTION: "Substitution",
-  DISCIPLINE: "Discipline",
-  TIME_WASTING: "Time wasting",
-  OTHER: "Other",
-};
-
 type CardKind = "WARNING" | "YELLOW" | "RED";
 
 /** The Board for one Tournament fixture. Every control sends a real command; a control shows only when it is allowed. */
@@ -81,6 +80,7 @@ export function RefereeBoardPanel({
   const account = useIdentityScope();
   const { language } = useHoomaTranslation();
   const isArabic = language === "ar";
+  const copy = isArabic ? liveRefereeArabic : liveRefereeEnglish;
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
   const { state, error, syncError, syncBlocked, busy, queuedCount, act, reload, closeRecording } =
     useRefereeBoard(api, tournamentId, matchId);
@@ -92,8 +92,8 @@ export function RefereeBoardPanel({
   const [correctsEventId, setCorrectsEventId] = useState("");
   const [outgoing, setOutgoing] = useState<string | null>(null);
   const [cardKind, setCardKind] = useState<CardKind>("YELLOW");
-  const [addedOpen, setAddedOpen] = useState(false);
-  const [addedMinutes, setAddedMinutes] = useState("1");
+  const [addedPhase, setAddedPhase] = useState<OfficiatingPhase | null>(null);
+  const [addedMinutes, setAddedMinutes] = useState(1);
   const [stoppageReason, setStoppageReason] = useState<OfficiatingStoppageReason | "">("");
   const [homePenalties, setHomePenalties] = useState("");
   const [awayPenalties, setAwayPenalties] = useState("");
@@ -131,7 +131,7 @@ export function RefereeBoardPanel({
     setCorrectsEventId("");
     setOutgoing(null);
     setCardKind("YELLOW");
-    setAddedOpen(false);
+    setAddedPhase(null);
     setStoppageReason("");
     setPeriodOpen(false);
     setWinnerOpen(false);
@@ -152,15 +152,21 @@ export function RefereeBoardPanel({
   // The clock is the server's reading plus the time since that reading was received: no API call per second.
   const receivedAt = useMemo(() => Date.now(), [state]);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  // The ticker runs while the match clock or the stoppage stopwatch runs; both are derived from server readings.
-  const running = (state?.clockRunning ?? false) || (state?.stoppage ?? null) !== null;
+  const liveExtra = Math.max(0, Math.floor((nowMs - receivedAt) / 1000));
+  // Display only: every clock derives from a server sample; ticking cannot submit a transition.
+  const running =
+    (state?.clockRunning ?? false) ||
+    (state?.stoppage ?? null) !== null ||
+    (state?.intervalRemainingSeconds ?? 0) > liveExtra;
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [running]);
-  const liveExtra = Math.max(0, Math.floor((nowMs - receivedAt) / 1000));
-  const model = useMemo(() => (state ? toCardModel(state, liveExtra) : null), [state, liveExtra]);
+  const model = useMemo(
+    () => (state ? toCardModel(state, liveExtra, isArabic) : null),
+    [state, liveExtra, isArabic],
+  );
 
   // Signed out: no account-private Board state is requested or shown.
   if (account === null) return renderFixture?.(null) ?? null;
@@ -185,7 +191,11 @@ export function RefereeBoardPanel({
   const canControl = state.viewer.canControl && !state.fixture.completed;
   const assignment = state.assignment;
   const phase = state.phase;
+  const addedOpen = addedPhase === phase;
   const paused = Boolean(state.pausedAt);
+  const intervalRemaining = Math.max(0, (state.intervalRemainingSeconds ?? 0) - liveExtra);
+  const confirmedMinimum = state.announcedAddedMinutes;
+  const proposedMinimum = Math.max(confirmedMinimum, addedMinutes);
   const timedOut = Boolean(state.timedOutAt);
   const playingPeriod =
     phase === "FIRST_HALF" ||
@@ -593,6 +603,12 @@ export function RefereeBoardPanel({
       <RefereeBoardCard
         onExitConsole={inConsole ? exitConsole : undefined}
         hideHero={Boolean(renderFixture && presentation && !inConsole && !canControl)}
+        arabic={isArabic}
+        minimumLabel={
+          state.announcedAddedMinutes > 0
+            ? `${copy.minimum} +${state.announcedAddedMinutes}`
+            : undefined
+        }
         home={model.home}
         away={model.away}
         phaseLabel={
@@ -601,10 +617,8 @@ export function RefereeBoardPanel({
             : timedOut
               ? "CARD EXPIRED"
               : paused
-                ? "PAUSED"
-                : phase === "READY" && isArabic
-                  ? "قبل البداية"
-                  : PERIOD_LABEL[phase].toUpperCase()
+                ? copy.paused
+                : copy.phases[phase].toUpperCase()
         }
         live={live}
         paused={paused && !timedOut}
@@ -612,69 +626,50 @@ export function RefereeBoardPanel({
         stoppage={model.stoppage ? { label: model.stoppage.elapsedLabel, running: true } : null}
         timingSummary={<PeriodTimingSummary state={state} isArabic={isArabic} />}
         stoppageReasonControl={
-          canRecord && live ? (
+          canRecord && state.stoppage ? (
             <>
-              {state.stoppageHistory?.length ? (
-                <span className="referee-board-card__stoppage-history" aria-live="polite">
-                  {state.stoppage
-                    ? state.stoppage.reason
-                      ? `Reason: ${STOPPAGE_REASONS[state.stoppage.reason]}`
-                      : "Reason is optional. The stoppage is already running."
-                    : (() => {
-                        const last = state.stoppageHistory?.at(-1);
-                        return last?.reason
-                          ? `Last stoppage: ${STOPPAGE_REASONS[last.reason]} · ${last.elapsedSeconds ?? 0}s`
-                          : "";
-                      })()}
-                </span>
-              ) : state.stoppage ? (
-                <span className="referee-board-card__stoppage-history" aria-live="polite">
-                  {state.stoppage.reason
-                    ? `Reason: ${STOPPAGE_REASONS[state.stoppage.reason]}`
-                    : "Reason is optional. The stoppage is already running."}
-                </span>
-              ) : null}
+              {!state.stoppage.reason && (
+                <span className="referee-board-card__stoppage-history">{copy.reasonRunning}</span>
+              )}
               <label>
-                <span>{state.stoppage ? "Stoppage reason" : "Optional stoppage reason"}</span>
+                <span>{copy.optionalReason}</span>
                 <select
-                  value={stoppageReason || state.stoppage?.reason || ""}
+                  value={stoppageReason || state.stoppage.reason || ""}
                   onChange={(event) =>
                     setStoppageReason(event.target.value as OfficiatingStoppageReason | "")
                   }
-                  aria-label={state.stoppage ? "Stoppage reason" : "Optional stoppage reason"}
+                  aria-label={copy.reason}
                 >
-                  <option value="">No reason</option>
-                  {Object.entries(STOPPAGE_REASONS).map(([value, label]) => (
+                  <option value="">{copy.noReason}</option>
+                  {Object.entries(copy.reasons).map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
                     </option>
                   ))}
                 </select>
               </label>
-              {state.stoppage && (stoppageReason || state.stoppage.reason) ? (
+              {stoppageReason && stoppageReason !== state.stoppage.reason && (
                 <button
                   type="button"
                   className="referee-board-card__pill"
-                  disabled={
-                    busy || (stoppageReason || state.stoppage.reason) === state.stoppage.reason
-                  }
+                  disabled={busy}
                   onClick={() =>
                     run(
-                      (revision) =>
+                      (expectedRevision) =>
                         api.stoppage(tournamentId, matchId, {
                           command: "SET_REASON",
                           stoppageId: state.stoppage!.id,
-                          reason: (stoppageReason || state.stoppage!.reason)!,
+                          reason: stoppageReason,
                           commandKey: crypto.randomUUID(),
-                          expectedRevision: revision,
+                          expectedRevision,
                         }),
                       () => setStoppageReason(""),
                     )
                   }
                 >
-                  {state.stoppage.reason ? "Update reason" : "Attach reason"}
+                  {state.stoppage.reason ? copy.updateReason : copy.attachReason}
                 </button>
-              ) : null}
+              )}
             </>
           ) : null
         }
@@ -690,7 +685,7 @@ export function RefereeBoardPanel({
           playingPeriod && canControl ? (
             <button
               type="button"
-              className="referee-board-panel__action"
+              className="referee-board-panel__action referee-board-card__emergency"
               disabled={busy}
               onClick={() =>
                 run((revision) =>
@@ -701,7 +696,7 @@ export function RefereeBoardPanel({
                 )
               }
             >
-              {paused ? "Resume match" : "Emergency Pause"}
+              {paused ? copy.resume : copy.emergency}
             </button>
           ) : null
         }
@@ -739,21 +734,31 @@ export function RefereeBoardPanel({
                 }
               />
             ) : (phase === "HALF_TIME" || phase === "ET_HALF_TIME") && canControl ? (
-              <button
-                type="button"
-                className="referee-board-panel__action"
-                disabled={busy}
-                onClick={() =>
-                  run((revision) =>
-                    api.period(tournamentId, matchId, {
-                      command: "START_SECOND_HALF",
-                      expectedRevision: revision,
-                    }),
-                  )
-                }
-              >
-                {phase === "ET_HALF_TIME" ? "Start second half of extra time" : "Start second half"}
-              </button>
+              <div className="referee-board-card__interval" dir={isArabic ? "rtl" : "ltr"}>
+                <p>
+                  <strong>{copy.interval}</strong>{" "}
+                  {intervalRemaining > 0 ? (
+                    <bdi aria-label={copy.interval}>{durationLabel(intervalRemaining)}</bdi>
+                  ) : (
+                    <span role="status">{copy.waits}</span>
+                  )}
+                </p>
+                <button
+                  type="button"
+                  className="referee-board-panel__action"
+                  disabled={busy || intervalRemaining > 0}
+                  onClick={() =>
+                    run((expectedRevision) =>
+                      api.period(tournamentId, matchId, {
+                        command: "START_SECOND_HALF",
+                        expectedRevision,
+                      }),
+                    )
+                  }
+                >
+                  {phase === "ET_HALF_TIME" ? copy.extraRestart : copy.restart}
+                </button>
+              </div>
             ) : phase === "FULL_TIME" ? (
               <>
                 <p className="referee-board-panel__status" role="status">
@@ -1009,7 +1014,6 @@ export function RefereeBoardPanel({
                   (revision) =>
                     api.stoppage(tournamentId, matchId, {
                       command: "START",
-                      ...(stoppageReason && { reason: stoppageReason }),
                       commandKey: crypto.randomUUID(),
                       expectedRevision: revision,
                     }),
@@ -1032,90 +1036,118 @@ export function RefereeBoardPanel({
                 )
             : undefined
         }
-        onOpenAddedTime={canRecord ? () => setAddedOpen((open) => !open) : undefined}
+        onOpenAddedTime={
+          canRecord
+            ? () => {
+                if (!addedOpen) setAddedMinutes(Math.min(30, confirmedMinimum + 1));
+                setAddedPhase(addedOpen ? null : phase);
+              }
+            : undefined
+        }
+        addedTimeControls={
+          addedOpen && canRecord ? (
+            <form
+              className="referee-board-card__added"
+              dir={isArabic ? "rtl" : "ltr"}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!busy && proposedMinimum >= confirmedMinimum && proposedMinimum <= 30)
+                  void run(
+                    (expectedRevision) =>
+                      api.addedTime(tournamentId, matchId, {
+                        minutes: proposedMinimum,
+                        expectedRevision,
+                      }),
+                    () => setAddedPhase(null),
+                  );
+              }}
+            >
+              <p>
+                {copy.logged}: <bdi>{durationLabel(loggedStoppageSeconds(state))}</bdi>
+              </p>
+              <div className="referee-board-card__stepper" dir="ltr">
+                <button
+                  type="button"
+                  aria-label={copy.minus}
+                  disabled={busy || proposedMinimum <= confirmedMinimum}
+                  onClick={() => setAddedMinutes(proposedMinimum - 1)}
+                >
+                  −
+                </button>
+                <output aria-label={copy.minimum}>+{proposedMinimum}′</output>
+                <button
+                  type="button"
+                  aria-label={copy.plus}
+                  disabled={busy || proposedMinimum >= 30}
+                  onClick={() => setAddedMinutes(proposedMinimum + 1)}
+                >
+                  +
+                </button>
+                <button type="submit" disabled={busy}>
+                  {copy.announce}
+                </button>
+              </div>
+            </form>
+          ) : null
+        }
         onOpenPeriodControls={
           canControl && playingPeriod ? () => setPeriodOpen((open) => !open) : undefined
         }
-      />
-
-      {addedOpen && canRecord ? (
-        <form
-          className="referee-board-panel__sheet"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const minutes = Number(addedMinutes);
-            if (!Number.isInteger(minutes) || minutes < state.announcedAddedMinutes || minutes > 30)
-              return;
-            void run(
-              (revision) =>
-                api.addedTime(tournamentId, matchId, {
-                  minutes,
-                  expectedRevision: revision,
-                }),
-              () => setAddedOpen(false),
-            );
-          }}
-        >
-          <label>
-            Added time (minutes)
-            <input
-              type="number"
-              min={state.announcedAddedMinutes}
-              max={30}
-              value={addedMinutes}
-              onChange={(event) => setAddedMinutes(event.target.value)}
-            />
-          </label>
-          <button type="submit" className="referee-board-panel__action" disabled={busy}>
-            Announce
-          </button>
-        </form>
-      ) : null}
-
-      {periodOpen && canControl ? (
-        <div className="referee-board-panel__sheet" role="group" aria-label="Period controls">
-          {(phase === "FIRST_HALF" || phase === "ET_FIRST_HALF") && !paused && !stoppageRunning ? (
-            <button
-              type="button"
-              className="referee-board-panel__action"
-              disabled={busy}
-              onClick={() =>
-                run(
-                  (revision) =>
-                    api.period(tournamentId, matchId, {
-                      command: "END_FIRST_PERIOD",
-                      expectedRevision: revision,
-                    }),
-                  () => setPeriodOpen(false),
-                )
-              }
+        periodControls={
+          periodOpen && canControl && playingPeriod ? (
+            <div
+              className="referee-board-card__period-actions"
+              dir={isArabic ? "rtl" : "ltr"}
+              role="group"
+              aria-label={copy.periods}
             >
-              {phase === "ET_FIRST_HALF" ? "End first half of extra time" : "End first half"}
-            </button>
-          ) : null}
-          {phase === "SECOND_HALF" || phase === "ET_SECOND_HALF" ? (
-            <>
-              <button
-                type="button"
-                className="referee-board-panel__action"
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    (revision) =>
-                      api.period(tournamentId, matchId, {
-                        command: "FULL_TIME",
-                        expectedRevision: revision,
-                      }),
-                    () => setPeriodOpen(false),
-                  )
-                }
-              >
-                Final whistle
-              </button>
-            </>
-          ) : null}
-        </div>
-      ) : null}
+              {phase === "FIRST_HALF" || phase === "ET_FIRST_HALF" ? (
+                <button
+                  type="button"
+                  className="referee-board-panel__action"
+                  disabled={busy || paused || stoppageRunning}
+                  onClick={() =>
+                    run(
+                      (expectedRevision) =>
+                        api.period(tournamentId, matchId, {
+                          command: "END_FIRST_PERIOD",
+                          expectedRevision,
+                        }),
+                      () => {
+                        setPeriodOpen(false);
+                        setAddedPhase(null);
+                      },
+                    )
+                  }
+                >
+                  {phase === "ET_FIRST_HALF" ? copy.extraHalf : copy.half}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="referee-board-panel__action"
+                  disabled={busy}
+                  onClick={() =>
+                    run(
+                      (expectedRevision) =>
+                        api.period(tournamentId, matchId, {
+                          command: "FULL_TIME",
+                          expectedRevision,
+                        }),
+                      () => {
+                        setPeriodOpen(false);
+                        setAddedPhase(null);
+                      },
+                    )
+                  }
+                >
+                  {copy.final}
+                </button>
+              )}
+            </div>
+          ) : null
+        }
+      />
 
       {sheet && (canRecord || (canCorrectReview && sheet === "GOAL")) ? (
         <div className="referee-board-panel__sheet" role="group" aria-label={`Record ${sheet}`}>
@@ -1503,10 +1535,8 @@ function eventPayload(
   return { kind: input.kind, side, playerUserId: input.playerUserId };
 }
 
-function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
-  const clockTotal = state.clockSeconds + (state.clockRunning ? liveExtraSeconds : 0);
-  const clockMinutes = Math.floor(clockTotal / 60);
-  const clockSeconds = String(clockTotal % 60).padStart(2, "0");
+function toCardModel(state: OfficiatingState, liveExtraSeconds: number, isArabic: boolean) {
+  const copy = isArabic ? liveRefereeArabic : liveRefereeEnglish;
   const scheduled = state.fixture.scheduledAt ? new Date(state.fixture.scheduledAt) : null;
   const kickoffLabel = [scheduled?.toLocaleString(), state.fixture.venueLabel]
     .filter(Boolean)
@@ -1523,7 +1553,7 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
       score: state.abandoned ? null : state.score.away,
     },
     periodLabel: state.abandoned ? "Abandoned" : PERIOD_LABEL[state.phase],
-    clockLabel: `${String(clockMinutes).padStart(2, "0")}:${clockSeconds}`,
+    clockLabel: refereeClockLabel(state, liveExtraSeconds),
     clockNote: state.clockRunning
       ? "Running match clock"
       : state.phase === "READY"
@@ -1539,8 +1569,9 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
     timeline: state.timeline.map((event) => ({
       id: event.id,
       minute: `${Math.floor(event.clockSeconds / 60)}'`,
-      label:
-        event.kind === "SUB"
+      label: isArabic
+        ? copy.actions[event.kind]
+        : event.kind === "SUB"
           ? "Substitution"
           : event.kind === "CARD"
             ? "Card"
@@ -1568,6 +1599,7 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
 
 /** Show only periods with authoritative timing facts; an old missing minimum is not zero. */
 function PeriodTimingSummary({ state, isArabic }: { state: OfficiatingState; isArabic: boolean }) {
+  const copy = isArabic ? liveRefereeArabic : liveRefereeEnglish;
   const history = state.announcedAddedMinutesByPeriod;
   const currentPeriod =
     state.phase === "FIRST_HALF" || state.phase === "HALF_TIME"
@@ -1582,25 +1614,25 @@ function PeriodTimingSummary({ state, isArabic }: { state: OfficiatingState; isA
   const periods = [
     {
       number: 1,
-      label: "First half",
+      label: copy.phases.FIRST_HALF,
       loss: state.stoppageTotals.firstHalfSeconds,
       announced: history?.firstHalf,
     },
     {
       number: 2,
-      label: "Second half",
+      label: copy.phases.SECOND_HALF,
       loss: state.stoppageTotals.secondHalfSeconds,
       announced: history?.secondHalf,
     },
     {
       number: 3,
-      label: "Extra time · first half",
+      label: copy.phases.ET_FIRST_HALF,
       loss: state.stoppageTotals.extraTimeFirstHalfSeconds,
       announced: history?.extraTimeFirstHalf,
     },
     {
       number: 4,
-      label: "Extra time · second half",
+      label: copy.phases.ET_SECOND_HALF,
       loss: state.stoppageTotals.extraTimeSecondHalfSeconds,
       announced: history?.extraTimeSecondHalf,
     },
@@ -1638,13 +1670,16 @@ function PeriodTimingSummary({ state, isArabic }: { state: OfficiatingState; isA
             ? state.announcedAddedMinutes
             : period.announced;
         return (
-          <div key={period.number}>
+          <div key={period.number} dir={isArabic ? "rtl" : "ltr"}>
             <dt>{period.label}</dt>
             <dd>
-              {period.loss != null
-                ? `Measured loss: ${Math.floor(period.loss / 60)}m ${period.loss % 60}s`
-                : null}
-              {announced != null ? <span> · Announced: +{announced}′</span> : null}
+              {period.loss != null ? `${copy.logged}: ${durationLabel(period.loss)}` : null}
+              {announced != null ? (
+                <span>
+                  {" "}
+                  · {copy.minimum}: +{announced}′
+                </span>
+              ) : null}
             </dd>
           </div>
         );

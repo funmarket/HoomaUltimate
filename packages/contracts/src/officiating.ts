@@ -784,6 +784,9 @@ export const officiatingStateSchema = z.object({
   preparation: officiatingPreparationSchema.optional(),
   matchToss: matchTossSchema.optional(),
   halfTimeEndsAt: z.string().datetime().nullable().optional(),
+  intervalRemainingSeconds: z.number().int().nonnegative().optional(),
+  /** Actual playing time within the current period. Missing for legacy periods with no known offset. */
+  periodElapsedSeconds: z.number().int().nonnegative().optional(),
   rules: z
     .object({
       regulation: regulationRulesSchema.optional(),

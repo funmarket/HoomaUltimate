@@ -189,7 +189,8 @@
 }
 
 .referee-board-card__stoppage-copy span {
-  font-size: 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
   opacity: 0.75;
 }
 
@@ -394,4 +395,55 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+.referee-board-card__minimum {
+  display: inline-block;
+  margin-inline-start: 0.5ch;
+  font-size: 0.65em;
+  font-weight: 700;
+  color: var(--rb-amber);
+}
+.referee-board-card__controls
+  > :is(
+    .referee-board-card__added,
+    .referee-board-card__period-toggle,
+    .referee-board-card__period-actions
+  ) {
+  grid-column: 1 / -1;
+}
+.referee-board-card__controls > .referee-board-card__emergency {
+  color: var(--rb-amber);
+  border-color: var(--rb-amber);
+}
+.referee-board-card__added,
+.referee-board-card__interval {
+  display: grid;
+  gap: 8px;
+  text-align: start;
+}
+.referee-board-card__added p,
+.referee-board-card__interval p {
+  margin: 0;
+}
+.referee-board-card__stepper {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.referee-board-card__stepper button {
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  padding-inline: 8px;
+}
+.referee-board-card__stepper output,
+.referee-board-card__interval bdi {
+  min-inline-size: 3ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.referee-board-card__period-actions > button {
+  inline-size: 100%;
 }

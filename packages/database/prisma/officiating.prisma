@@ -77,6 +77,7 @@ model OfficiatingMatch {
   preparation                Json?
   regulationRules            Json?
   halfTimeEndsAt             DateTime?
+  regulationSecondHalfOffsetSeconds Int?
   rulesRevision              Int?
   periodSeconds              Int?
   shootoutLedger             Json?

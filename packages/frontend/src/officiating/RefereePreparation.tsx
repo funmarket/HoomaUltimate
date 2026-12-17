@@ -53,7 +53,7 @@ const english = {
 const arabic: typeof english = {
   title: "قبل ضربة البداية",
   official: "الحكم",
-  accepted: "قبل التعيين",
+  accepted: "الحكم وافق",
   waiting: "في الانتظار",
   rules: "قوانين الماتش",
   onFile: "جاهزة",
