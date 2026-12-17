@@ -85,7 +85,10 @@ export function PlayCreateRefereeField({
   }, [open, communities, communityId]);
 
   return (
-    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details
+      className="play-create-referee"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary>Referee (optional){username.trim() ? ` · ${username.trim()}` : ""}</summary>
       <p className="muted">
         The referee gets a pending appointment and must accept before kickoff.

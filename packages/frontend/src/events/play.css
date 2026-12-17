@@ -1054,6 +1054,17 @@ button.play-event-primary-action:focus-visible,
   font-size: 24px;
   font-weight: 700;
 }
+.play-create-referee > summary,
+.play-create-referee > button {
+  box-sizing: border-box;
+  min-block-size: 48px;
+}
+
+.play-create-referee > summary {
+  cursor: pointer;
+  padding-block: 12px;
+}
+
 .play-create-game .event-form label {
   font-size: 14px;
 }
