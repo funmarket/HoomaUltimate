@@ -3,6 +3,7 @@ import type {
   TeamGameOfficiatingSetup,
   TeamGameOfficiatingSetupState,
 } from "@hooma/contracts/officiating";
+import "../forms/hooma-form.css";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { createRefereeBoardApi, createTeamGameOfficiatingApi } from "./api";
@@ -164,8 +165,8 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                   onChange={setRefereeUsername}
                   disabled={busy}
                 />
-                <label>
-                  Referee HOOMA username
+                <label className="hooma-field">
+                  <span>Referee HOOMA username</span>
                   <input
                     required
                     maxLength={65}
@@ -177,8 +178,8 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                   />
                 </label>
                 {directoryError ? <p role="alert">{directoryError}</p> : null}
-                <label>
-                  Independent reviewer HOOMA username
+                <label className="hooma-field">
+                  <span>Independent reviewer HOOMA username</span>
                   <input
                     required
                     maxLength={65}
@@ -240,8 +241,8 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                   });
                 }}
               >
-                <label>
-                  Replacement reviewer HOOMA username
+                <label className="hooma-field">
+                  <span>Replacement reviewer HOOMA username</span>
                   <input
                     required
                     maxLength={65}
