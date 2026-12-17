@@ -1,4 +1,5 @@
 import type {
+  MatchRefereeCandidate,
   TeamGameOfficiatingSetup,
   TeamGameOfficiatingSetupState,
 } from "@hooma/contracts/officiating";
@@ -24,6 +25,8 @@ export interface TeamGameBoardSetupPort {
     reportStatus: string | null;
   } | null>;
   eligible(tx: Tx, userId: string): Promise<boolean>;
+  resolveUsername(tx: Tx, username: string): Promise<string | null>;
+  candidates(teamIds: readonly string[]): Promise<MatchRefereeCandidate[]>;
   appoint(tx: Tx, gameId: string, referee: string | null, actor: string, now: Date): Promise<void>;
 }
 
@@ -260,6 +263,12 @@ export class PrismaTeamGameOfficiating {
       canCloseAbandoned: open && started && !inReview && Boolean(abandonment) && reviewer,
       canReplaceReviewer: open && started && !inReview && coachSide !== null,
       canStartSetup: this.enabled && open && !started && coachSide !== null,
+      ...(this.enabled &&
+        open &&
+        !started &&
+        coachSide !== null && {
+          appointmentCandidates: await this.board.candidates([game.homeTeamId, game.awayTeamId]),
+        }),
       canReady: open && !started && coachSide !== null && Boolean(lineups?.[coachSide]),
       canKickoff,
     };
@@ -442,15 +451,9 @@ export class PrismaTeamGameOfficiating {
   }
 
   private async resolveRefereeUsername(tx: Tx, username: string): Promise<string> {
-    const presentation = await tx.userPresentation.findUnique({
-      where: { username },
-      select: { userId: true },
-    });
-    if (!presentation) refuse("That HOOMA username is unavailable. Choose another referee.");
-    if (!(await this.board.eligible(tx, presentation.userId))) {
-      refuse("That HOOMA account is not eligible for referee appointment.");
-    }
-    return presentation.userId;
+    const userId = await this.board.resolveUsername(tx, username);
+    if (!userId) refuse("That HOOMA username is unavailable. Choose another referee.");
+    return userId;
   }
 
   private async assertNominees(tx: Tx, game: Game, referee: string, reviewer: string) {

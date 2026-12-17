@@ -2738,6 +2738,15 @@ export class RefereeBoardService {
       tournamentId: fixture.tournamentId,
       tournamentMatchId: fixture.tournamentMatchId,
       tournamentStatus: fixture.tournamentStatus,
+      ...(fixture.isOrganizer &&
+        !fixture.completed &&
+        !board?.kickedOffAt &&
+        !fixture.teamGameId &&
+        !fixture.privateFixtureId && {
+          appointmentCandidates: await this.store.appointmentCandidates?.(
+            [fixture.homeTeamId, fixture.awayTeamId].filter((id): id is string => id !== null),
+          ),
+        }),
       ...(fixture.competition && { competition: fixture.competition }),
       ...(fixture.privateFixtureId && {
         privateFixtureId: fixture.privateFixtureId,

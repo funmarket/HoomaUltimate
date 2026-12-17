@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } fro
 import { refereeWinnerReasonSchema } from "@hooma/contracts/officiating";
 import type { RefereeDirectoryPage } from "@hooma/contracts/profile";
 import type {
+  MatchRefereeCandidate,
   RefereeWinnerReason,
   OfficiatingEvent,
   OfficiatingPhase,
@@ -9,6 +10,7 @@ import type {
   OfficiatingStoppageReason,
   OfficiatingSideLineup,
 } from "@hooma/contracts/officiating";
+import { MatchRefereeCandidates } from "./MatchRefereeCandidates";
 import { PenaltyShootoutControls } from "./PenaltyShootoutControls";
 import { RefereeBoardCard, type RefereeBoardCardEvent } from "./RefereeBoardCard";
 import { RefereeConsole } from "./RefereeConsole";
@@ -487,6 +489,7 @@ export function RefereeBoardPanel({
                 <RefereeAppointmentPicker
                   key={contextKey}
                   api={api}
+                  candidates={state.appointmentCandidates}
                   busy={busy}
                   onInvite={(username) =>
                     run((revision) =>
@@ -1356,10 +1359,12 @@ export function RefereeBoardPanel({
 /** Suggests opted-in officials while allowing an organizer to enter any HOOMA username. */
 function RefereeAppointmentPicker({
   api,
+  candidates,
   busy,
   onInvite,
 }: {
   api: RefereeBoardApi;
+  candidates?: readonly MatchRefereeCandidate[] | undefined;
   busy: boolean;
   onInvite: (username: string) => Promise<BoardCommandOutcome>;
 }) {
@@ -1409,6 +1414,12 @@ function RefereeAppointmentPicker({
         if (username && !busy) void onInvite(username);
       }}
     >
+      <MatchRefereeCandidates
+        candidates={candidates}
+        username={username}
+        onChange={setUsername}
+        disabled={busy}
+      />
       <label className="hooma-field">
         <span>Referee HOOMA username</span>
         <input

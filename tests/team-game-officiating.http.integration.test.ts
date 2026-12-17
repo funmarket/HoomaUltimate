@@ -415,6 +415,27 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   await db.teamPlayer.create({
     data: { teamId: home!.id, userId: outsider.userId },
   });
+  await db.teamResponsibilityAssignment.create({
+    data: { teamId: home!.id, userId: replacement.userId, role: "ASSISTANT" },
+  });
+  const contextual = (await call(homeCoach, pickerPath)) as TeamGameOfficiatingSetupState;
+  assert.ok(
+    contextual.appointmentCandidates?.some(
+      (candidate) => candidate.username === homeCoach.username && candidate.roles.includes("COACH"),
+    ),
+  );
+  assert.ok(
+    contextual.appointmentCandidates?.some(
+      (candidate) =>
+        candidate.username === replacement.username && candidate.roles.includes("MANAGER"),
+    ),
+  );
+  assert.ok(
+    contextual.appointmentCandidates?.some(
+      (candidate) => candidate.username === outsider.username && candidate.roles.includes("PLAYER"),
+    ),
+  );
+  assert.ok(contextual.appointmentCandidates?.every((candidate) => !("userId" in candidate)));
   const proposalBody = {
     command: "PROPOSE",
     expectedRevision: 0,

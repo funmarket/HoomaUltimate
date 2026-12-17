@@ -1,4 +1,8 @@
-import type { OfficiatingStoppageReason, ShootoutLedger } from "@hooma/contracts/officiating";
+import type {
+  MatchRefereeCandidate,
+  OfficiatingStoppageReason,
+  ShootoutLedger,
+} from "@hooma/contracts/officiating";
 import type { OfficialResultWriter } from "./official-result-writer.js";
 import type { ClockState } from "../domain/match-clock.js";
 
@@ -310,6 +314,7 @@ export interface RefereeBoardStore {
     > | null;
   }>;
   displayNames(userIds: readonly string[], privateFixtureId?: string): Promise<Map<string, string>>;
+  appointmentCandidates?(teamIds: readonly string[]): Promise<MatchRefereeCandidate[]>;
 }
 
 export interface RefereeFixture {

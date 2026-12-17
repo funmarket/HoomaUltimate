@@ -215,10 +215,43 @@ test("Tournament organizer can resolve and replace a referee by username before 
   const f = await setup();
   try {
     const service = f.board();
+    await db.teamResponsibilityAssignment.createMany({
+      data: [
+        { teamId: f.teams.home.id, userId: f.homeManager.id, role: "COACH" },
+        { teamId: f.teams.away.id, userId: f.awayManager.id, role: "ASSISTANT" },
+      ],
+    });
+    await db.userPresentation.createMany({
+      data: [
+        { userId: f.homeManager.id, username: `coach-${f.match.id}`, displayName: "Coach" },
+        { userId: f.awayManager.id, username: `manager-${f.match.id}`, displayName: "Manager" },
+        { userId: f.players.home1.id, username: `player-${f.match.id}`, displayName: "Player" },
+      ],
+    });
     let state = await service.setActivation(f.organizer.id, f.tournament.id, f.match.id, {
       enabled: true,
       expectedRevision: 0,
     });
+    assert.deepEqual(
+      state.appointmentCandidates?.map(({ displayName, roles }) => [displayName, roles]),
+      [
+        ["Coach", ["COACH"]],
+        ["Manager", ["MANAGER"]],
+        ["Player", ["PLAYER"]],
+      ],
+    );
+    assert.equal(
+      (await service.state(f.outsider.id, f.tournament.id, f.match.id)).appointmentCandidates,
+      undefined,
+    );
+    for (const candidate of state.appointmentCandidates ?? []) {
+      state = await service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
+        mode: "USERNAME",
+        username: candidate.username,
+        expectedRevision: state.revision,
+      });
+      assert.equal(state.assignment?.officialName, candidate.displayName);
+    }
     state = await service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
       mode: "USERNAME",
       username: f.officialUsername,

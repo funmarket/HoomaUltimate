@@ -558,7 +558,17 @@ export const officiatingSideLineupSchema = z.object({
   players: z.array(officiatingLineupPlayerSchema),
 });
 
+export const matchRefereeCandidateSchema = z
+  .object({
+    username: z.string(),
+    displayName: z.string(),
+    roles: z.array(z.enum(["COACH", "MANAGER", "PLAYER", "ORGANIZER"])),
+  })
+  .strict();
+export type MatchRefereeCandidate = z.infer<typeof matchRefereeCandidateSchema>;
+
 export const officiatingStateSchema = z.object({
+  appointmentCandidates: z.array(matchRefereeCandidateSchema).optional(),
   tournamentId: z.string().nullable(),
   tournamentMatchId: z.string().nullable(),
   tournamentStatus: z
@@ -778,6 +788,7 @@ export const teamGameOfficiatingSetupSchema = z.discriminatedUnion("command", [
 
 export type TeamGameOfficiatingSetup = z.infer<typeof teamGameOfficiatingSetupSchema>;
 export interface TeamGameOfficiatingSetupState {
+  readonly appointmentCandidates?: MatchRefereeCandidate[];
   readonly revision: number;
   readonly status: "SETUP" | "LIVE" | "ABANDONED" | "CLOSED";
   readonly coachSide: "HOME" | "AWAY" | null;

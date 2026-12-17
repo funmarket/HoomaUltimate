@@ -1,3 +1,4 @@
+import { readTeamRefereeCandidates } from "../modules/officiating/infrastructure/prisma-referee-roster.reader.js";
 import type { PrismaClient } from "@hooma/database";
 import type { OfficialResultWriter } from "../modules/officiating/application/official-result-writer.js";
 import { RefereeBoardService } from "../modules/officiating/application/referee-board.service.js";
@@ -30,6 +31,8 @@ export function teamGameRefereeBoard(
       async eligible(tx, userId) {
         return (await teamGameBoardCommands(tx).eligible(userId)) === "ELIGIBLE";
       },
+      resolveUsername: (tx, username) => teamGameBoardCommands(tx).resolveUsername(username),
+      candidates: (teamIds) => readTeamRefereeCandidates(database, teamIds),
       appoint: (tx, gameId, referee, actor, instant) =>
         teamGameBoardCommands(tx).updateAppointment(gameId, referee, actor, instant),
     },

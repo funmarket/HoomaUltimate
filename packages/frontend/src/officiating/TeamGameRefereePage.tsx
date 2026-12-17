@@ -6,6 +6,7 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { createRefereeBoardApi, createTeamGameOfficiatingApi } from "./api";
+import { MatchRefereeCandidates } from "./MatchRefereeCandidates";
 import { RefereeBoardPanel } from "./RefereeBoardPanel";
 
 type SetupCommand = TeamGameOfficiatingSetup extends infer Command
@@ -153,6 +154,12 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
             ) : null}
             {state.canStartSetup ? (
               <form onSubmit={submitProposal} className="team-match__composer">
+                <MatchRefereeCandidates
+                  candidates={state.appointmentCandidates}
+                  username={refereeUsername}
+                  onChange={setRefereeUsername}
+                  disabled={busy}
+                />
                 <label>
                   Referee HOOMA username
                   <input

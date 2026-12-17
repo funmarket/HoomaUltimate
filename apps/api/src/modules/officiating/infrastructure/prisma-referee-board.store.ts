@@ -1,3 +1,4 @@
+import { readTeamRefereeCandidates } from "./prisma-referee-roster.reader.js";
 import { OfficiatingError } from "../domain/officiating-error.js";
 import { privateParticipantLabel } from "../domain/private-participants.js";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -282,6 +283,10 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
         : fixture;
       return this.transactionScope.run(context, () => work(context));
     });
+  }
+
+  appointmentCandidates(teamIds: readonly string[]) {
+    return readTeamRefereeCandidates(this.db, teamIds);
   }
 
   async listAssignments(officialUserId: string, cursor?: string) {
@@ -975,6 +980,9 @@ export function teamGameBoardCommands(tx: Tx) {
         enabled: refereeId !== null,
         revision: board.revision + 1,
       });
+    },
+    resolveUsername(username: string) {
+      return boardData.officialByUsername(username);
     },
     eligible(userId: string) {
       return boardData.officialEligibility(userId);
