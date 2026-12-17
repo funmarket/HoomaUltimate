@@ -15,6 +15,7 @@ export interface RefereeBoardCardTeam {
   readonly name: string;
   readonly badgeUrl: string | null;
   readonly score: number | null;
+  readonly onFieldCount?: number;
 }
 
 export interface RefereeBoardCardEvent {
@@ -147,11 +148,11 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
             {phaseLabel}
           </div>
           <div className="referee-board-card__scoreline">
-            <TeamBadge team={home} />
+            <TeamBadge team={home} arabic={arabic ?? false} />
             <strong className="referee-board-card__score" aria-label={copy.score}>
               {home.score ?? "–"} : {away.score ?? "–"}
             </strong>
-            <TeamBadge team={away} />
+            <TeamBadge team={away} arabic={arabic ?? false} />
           </div>
           <div className="referee-board-card__clock" aria-label={copy.clock}>
             <bdi>{clockLabel}</bdi>
@@ -287,7 +288,13 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
   );
 }
 
-function TeamBadge({ team }: { readonly team: RefereeBoardCardTeam }) {
+function TeamBadge({
+  team,
+  arabic,
+}: {
+  readonly team: RefereeBoardCardTeam;
+  readonly arabic: boolean;
+}) {
   return (
     <div className="referee-board-card__team">
       {team.badgeUrl ? (
@@ -300,7 +307,12 @@ function TeamBadge({ team }: { readonly team: RefereeBoardCardTeam }) {
           {team.name.slice(0, 1).toUpperCase()}
         </span>
       )}
-      <span className="referee-board-card__team-name">{team.name}</span>
+      <bdi className="referee-board-card__team-name">{team.name}</bdi>
+      {team.onFieldCount !== undefined ? (
+        <span className="referee-board-card__on-field" dir={arabic ? "rtl" : "ltr"}>
+          <bdi>{team.onFieldCount}</bdi> {arabic ? "في الميدان" : "on the pitch"}
+        </span>
+      ) : null}
     </div>
   );
 }

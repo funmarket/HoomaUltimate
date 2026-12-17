@@ -447,3 +447,20 @@
 .referee-board-card__period-actions > button {
   inline-size: 100%;
 }
+
+.referee-board-card__events-grid > button {
+  min-inline-size: 48px;
+  overflow-wrap: anywhere;
+}
+
+.referee-board-card__header > *,
+.referee-board-card__team-name {
+  min-inline-size: 0;
+}
+
+.referee-board-card__on-field {
+  color: #e4ece7;
+  font-size: 0.75rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

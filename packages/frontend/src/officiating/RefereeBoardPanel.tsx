@@ -61,6 +61,17 @@ const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
   FULL_TIME: "Full time",
 };
 
+const PERIOD_LABEL_AR: Record<OfficiatingPhase, string> = {
+  READY: "قبل ضربة البداية",
+  FIRST_HALF: "الشوط الأول",
+  HALF_TIME: "بين الشوطين",
+  SECOND_HALF: "الشوط الثاني",
+  ET_FIRST_HALF: "الحصّة الإضافية الأولى",
+  ET_HALF_TIME: "راحة الوقت الإضافي",
+  ET_SECOND_HALF: "الحصّة الإضافية الثانية",
+  FULL_TIME: "نهاية المباراة",
+};
+
 const WINNER_REASONS: Record<RefereeWinnerReason, string> = {
   FORFEIT_WALKOVER: "Forfeit or walkover",
   INSUFFICIENT_PLAYERS: "Insufficient players",
@@ -344,10 +355,12 @@ export function RefereeBoardPanel({
       ? {
           score: state.score,
           phaseLabel: paused
-            ? "Paused"
+            ? copy.paused
             : phase === "FULL_TIME" && !state.fixture.completed
-              ? "Full time · Provisional"
-              : PERIOD_LABEL[phase],
+              ? isArabic
+                ? "نهاية المباراة · نتيجة مؤقتة"
+                : "Full time · Provisional"
+              : model.periodLabel,
           clockLabel: model.clockLabel,
           live,
           paused,
@@ -384,9 +397,10 @@ export function RefereeBoardPanel({
         {presentation && !viewerEventsInFixture ? (
           <section
             className="referee-board-card__timeline tournament-match-events"
-            aria-label="Match events"
+            aria-label={copy.events}
+            dir={isArabic ? "rtl" : "ltr"}
           >
-            <h3>Match events</h3>
+            <h3>{copy.events}</h3>
             {model.timeline.length ? (
               <ol>
                 {model.timeline.map((event) => (
@@ -400,7 +414,7 @@ export function RefereeBoardPanel({
                 ))}
               </ol>
             ) : (
-              <p>No visible events recorded.</p>
+              <p>{isArabic ? "ما تسجّلت حتى لقطة." : "No visible events recorded."}</p>
             )}
           </section>
         ) : null}
@@ -1555,13 +1569,25 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number, isArabic
       name: state.fixture.home.name ?? "Home",
       badgeUrl: state.fixture.home.badgeUrl,
       score: state.abandoned ? null : state.score.home,
+      ...(state.kickedOffAt &&
+        state.lineup.home.frozen && {
+          onFieldCount: state.lineup.home.players.filter((player) => player.onField).length,
+        }),
     },
     away: {
       name: state.fixture.away.name ?? "Away",
       badgeUrl: state.fixture.away.badgeUrl,
       score: state.abandoned ? null : state.score.away,
+      ...(state.kickedOffAt &&
+        state.lineup.away.frozen && {
+          onFieldCount: state.lineup.away.players.filter((player) => player.onField).length,
+        }),
     },
-    periodLabel: state.abandoned ? "Abandoned" : PERIOD_LABEL[state.phase],
+    periodLabel: state.abandoned
+      ? isArabic
+        ? "المباراة توقفت"
+        : "Abandoned"
+      : (isArabic ? PERIOD_LABEL_AR : PERIOD_LABEL)[state.phase],
     clockLabel: refereeClockLabel(state, liveExtraSeconds),
     clockNote: state.clockRunning
       ? "Running match clock"

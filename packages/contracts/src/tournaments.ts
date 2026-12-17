@@ -133,6 +133,7 @@ export const tournamentResultRevisionSchema = z.object({
     .enum(["ADVANCEMENT_BETTER_STATS", "ADVANCEMENT_COIN_TOSS", "ADVANCEMENT_REFEREE_DECISION"])
     .nullable(),
   reason: z.string().nullable(),
+  source: z.enum(["MANUAL", "OFFICIAL"]).optional(),
   recordedAt: z.string().datetime(),
 });
 
@@ -182,6 +183,8 @@ export const tournamentMatchSchema = z.object({
   completedAt: z.string().datetime().nullable(),
   /** How many revisions of the result exist: 0 before a result, 1 original, more once corrected. */
   resultRevisions: z.number().int().min(0),
+  /** Source of the effective score; missing legacy evidence is never inferred. */
+  resultSource: z.enum(["MANUAL", "OFFICIAL"]).nullable().optional(),
 });
 
 export const tournamentDrawPreviewViewSchema = z.object({

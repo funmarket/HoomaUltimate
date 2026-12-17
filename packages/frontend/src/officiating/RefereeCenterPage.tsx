@@ -262,7 +262,7 @@ function CenterResults({
         </label>
       ) : null}
       {data?.record ? (
-        <dl className="referee-center__counts">
+        <dl className="referee-center__counts" aria-label={copy.record}>
           <div>
             <dt dir="auto">{copy.competition}</dt>
             <dd>{data.record.competitionReports}</dd>

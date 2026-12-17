@@ -225,3 +225,14 @@
   color: var(--hooma-color-on-action-primary, #111a13);
   background: var(--hooma-color-action-primary, #9adf76);
 }
+
+.referee-board-panel {
+  min-inline-size: 0;
+}
+
+.referee-board-panel__field :is(select, input:not([type="checkbox"]):not([type="radio"])) {
+  box-sizing: border-box;
+  min-block-size: 48px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}

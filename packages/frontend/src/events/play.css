@@ -1080,7 +1080,7 @@ button.play-event-primary-action:focus-visible,
 }
 .play-referee-directory__card {
   display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr);
+  grid-template-columns: 48px minmax(0, 1fr) auto;
   gap: 0.75rem;
   align-items: center;
   padding: 0.75rem;
@@ -1095,9 +1095,24 @@ button.play-event-primary-action:focus-visible,
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
-.play-referee-directory__card span {
+.play-referee-directory__identity :is(strong, bdi) {
   display: block;
+  overflow-wrap: anywhere;
+}
+
+.play-referee-directory__identity bdi {
   color: var(--hooma-palette-muted);
+}
+
+.play-referee-directory__status {
+  max-inline-size: 6.5rem;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 999px;
+  padding: 0.25rem 0.5rem;
+  color: var(--hooma-palette-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
 }
 .play-referee-directory ~ button,
 .play-referee-directory ~ .play-state button {
@@ -1105,17 +1120,17 @@ button.play-event-primary-action:focus-visible,
 }
 
 .play-referee-directory__card > img,
-.play-referee-directory__card > span {
+.play-referee-directory__card > span:not(.play-referee-directory__status) {
   display: block;
-  width: 3rem;
-  height: 3rem;
-  min-width: 3rem;
-  max-width: 3rem;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  max-width: 48px;
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
 }
-.play-referee-directory__card > span {
+.play-referee-directory__card > span:not(.play-referee-directory__status) {
   display: grid;
   place-items: center;
 }

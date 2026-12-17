@@ -152,3 +152,18 @@
   outline: 2px solid var(--hooma-palette-accent);
   outline-offset: 2px;
 }
+
+.referee-center :is(a.hooma-action, button.hooma-action, select) {
+  min-block-size: 48px;
+  min-inline-size: 48px;
+}
+
+.referee-center__nav > a {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.referee-center__counts dt {
+  text-align: start;
+}

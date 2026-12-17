@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useHoomaTranslation } from "@hooma/ui";
 import type { PrivateRefereeShare } from "@hooma/contracts/officiating";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
@@ -35,6 +36,8 @@ function PrivateRefereeWorkspace({
   account: string | null;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
+  const { language } = useHoomaTranslation();
+  const isArabic = language === "ar";
   const api = useMemo(() => createRefereeBoardApi(transport, "PRIVATE"), [transport]);
   const navigate = useNavigate();
   const nextKey = useRef(2);
@@ -187,14 +190,20 @@ function PrivateRefereeWorkspace({
         <Link to="/referee/center/my-games">Back to Referee Center</Link>
       ) : null}
       {fixtureId !== "new" ? (
-        <section className="panel private-referee__share" aria-labelledby="shared-match-title">
+        <section
+          className="panel private-referee__share"
+          aria-labelledby="shared-match-title"
+          dir="ltr"
+        >
           {shareLoading ? <p>Loading match…</p> : null}
           {share ? (
             <>
               <div className="private-referee__share-heading">
                 <div>
                   <h1 id="shared-match-title">
-                    {share.homeName} <span aria-hidden="true">vs</span> {share.awayName}
+                    <bdi>{share.homeName}</bdi>{" "}
+                    <span aria-hidden="true">{isArabic ? "ضد" : "vs"}</span>{" "}
+                    <bdi>{share.awayName}</bdi>
                   </h1>
                   {share.scheduledAt ? <p>{new Date(share.scheduledAt).toLocaleString()}</p> : null}
                 </div>
@@ -219,9 +228,16 @@ function PrivateRefereeWorkspace({
               {shareError ? null : share.access === "TEASER" ? (
                 <div className="private-referee__account-gate">
                   {share.redactedLabels.length ? (
-                    <p>Participant labels: {share.redactedLabels.join(", ")}</p>
+                    <p dir={isArabic ? "rtl" : "ltr"}>
+                      {isArabic ? "أرقام اللاعبين:" : "Participant labels:"}{" "}
+                      <bdi>{share.redactedLabels.join(", ")}</bdi>
+                    </p>
                   ) : null}
-                  <p>Sign in or create a free HOOMA account to view full match stats</p>
+                  <p dir={isArabic ? "rtl" : "ltr"}>
+                    {isArabic
+                      ? "سجّل الدخول أو اعمل حساب مجاني باش تشوف إحصائيات الماتش الكل"
+                      : "Sign in or create a free HOOMA account to view full match stats"}
+                  </p>
                   <div className="private-referee__gate-actions">
                     <Link
                       to={`/login?returnTo=${encodeURIComponent(`/referee/private/${fixtureId}`)}`}

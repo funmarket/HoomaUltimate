@@ -65,6 +65,7 @@ const matchSelect = {
   winnerEntryId: true,
   advancementMethod: true,
   completedAt: true,
+  revisions: { orderBy: { revision: "desc" }, take: 1, select: { source: true } },
   _count: { select: { revisions: true } },
 } satisfies Prisma.TournamentMatchSelect;
 
@@ -120,10 +121,11 @@ function serializeEntry(row: EntryRow): TournamentEntryRecord {
   };
 }
 
-function serializeMatch({ _count, ...row }: MatchRow): TournamentMatch {
+function serializeMatch({ _count, revisions, ...row }: MatchRow): TournamentMatch {
   return {
     ...row,
     resultRevisions: _count.revisions,
+    resultSource: revisions[0]?.source ?? null,
     scheduledAt: row.scheduledAt?.toISOString() ?? null,
     completedAt: row.completedAt?.toISOString() ?? null,
   };
@@ -1100,6 +1102,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         winnerEntryId: true,
         advancementMethod: true,
         reason: true,
+        source: true,
         recordedAt: true,
       },
     });

@@ -788,6 +788,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(played.homeScore, 1);
     assert.equal(played.awayScore, 0);
     assert.equal(played.winnerEntryId, match.homeEntryId);
+    assert.equal(played.resultSource, "OFFICIAL");
     const finalViewerTotals = await call(
       "GET",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/viewer-stats`,

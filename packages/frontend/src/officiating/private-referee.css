@@ -135,3 +135,15 @@
   display: inline-flex;
   align-items: center;
 }
+
+.private-referee__gate-actions > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+}
+
+.private-referee__share-heading > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

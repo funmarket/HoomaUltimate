@@ -315,6 +315,7 @@ test("A result can be corrected with a reason; the original stays and downstream
     );
     assert.equal(corrected.winnerEntryId, semi.awayEntryId);
     assert.equal(corrected.resultRevisions, 2);
+    assert.equal(corrected.resultSource, "MANUAL");
     const afterFlip = (await f.service.detail(f.organizer.id, f.tournament.id)).matches.find(
       (m) => m.id === final.id,
     )!;
@@ -322,10 +323,10 @@ test("A result can be corrected with a reason; the original stays and downstream
 
     const history = await f.service.resultHistory(f.tournament.id, semi.id);
     assert.deepEqual(
-      history.map((r) => [r.revision, r.homeScore, r.awayScore, r.reason]),
+      history.map((r) => [r.revision, r.homeScore, r.awayScore, r.reason, r.source]),
       [
-        [1, 2, 0, null],
-        [2, 0, 3, "Scorers were swapped"],
+        [1, 2, 0, null, "MANUAL"],
+        [2, 0, 3, "Scorers were swapped", "MANUAL"],
       ],
     );
 
