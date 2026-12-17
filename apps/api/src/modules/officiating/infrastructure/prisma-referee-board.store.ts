@@ -17,6 +17,7 @@ import type {
   FixtureTx,
   LineupRow,
   NewEvent,
+  RefereeAssignmentRef,
   RefereeBoardStore,
   ReportActionRow,
   ReportRow,
@@ -309,7 +310,7 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
         },
       },
     });
-    const items: import("../application/referee-board.store.js").RefereeAssignmentRef[] = [];
+    const items: RefereeAssignmentRef[] = [];
     for (const row of rows.slice(0, 20)) {
       if (row.status !== "PENDING" && row.status !== "ACTIVE") continue;
       const board = row.officiatingMatch;
