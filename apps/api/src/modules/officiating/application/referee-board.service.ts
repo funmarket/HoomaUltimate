@@ -648,7 +648,12 @@ export class RefereeBoardService {
     const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
-      await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
+      if (!(await tx.isTournamentOrganizer(tournamentId, actorUserId))) {
+        throw new OfficiatingError(
+          "OFFICIATING_FORBIDDEN",
+          "Only the authorized organizer can appoint a referee",
+        );
+      }
       this.requireRevision(board, input.expectedRevision);
       this.requireEnabled(board);
       const officialId =

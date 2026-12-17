@@ -30,7 +30,6 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
   const [referees, setReferees] = useState<
     Array<{ username: string; displayName: string; photoUrl: string | null }>
   >([]);
-  const [directoryLoading, setDirectoryLoading] = useState(false);
   const [directoryError, setDirectoryError] = useState("");
   const [reviewer, setReviewer] = useState("");
   const [reason, setReason] = useState("");
@@ -82,7 +81,6 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
   useEffect(() => {
     if (!viewer || !state?.canStartSetup) return;
     const controller = new AbortController();
-    setDirectoryLoading(true);
     setDirectoryError("");
     void boardApi
       .refereeDirectory(undefined, controller.signal)
@@ -95,9 +93,7 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
             setDirectoryError(protectedError(failure, "Unable to load opted-in referees"));
         },
       )
-      .finally(() => {
-        if (!controller.signal.aborted) setDirectoryLoading(false);
-      });
+      .finally(() => {});
     return () => controller.abort();
   }, [viewer, state?.canStartSetup, boardApi, protectedError]);
 

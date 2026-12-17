@@ -88,9 +88,17 @@ async function setup(
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const organizer = await db.user.create({ data: {} });
   const official = await db.user.create({ data: {} });
+  const replacementOfficial = await db.user.create({ data: {} });
   const outsider = await db.user.create({ data: {} });
-  await db.userPresentation.create({
-    data: { userId: official.id, username: `ref-${suffix}`, displayName: "Amine B." },
+  await db.userPresentation.createMany({
+    data: [
+      { userId: official.id, username: `ref-${suffix}`, displayName: "Amine B." },
+      {
+        userId: replacementOfficial.id,
+        username: `candidate-${suffix}`,
+        displayName: "Sara K.",
+      },
+    ],
   });
   const homeManager = await db.user.create({ data: {} });
   const awayManager = await db.user.create({ data: {} });
@@ -168,6 +176,9 @@ async function setup(
     match,
     organizer,
     official,
+    officialUsername: `ref-${suffix}`,
+    replacementOfficial,
+    replacementUsername: `candidate-${suffix}`,
     outsider,
     homeManager,
     awayManager,
@@ -187,6 +198,7 @@ async function setup(
             in: [
               organizer.id,
               official.id,
+              replacementOfficial.id,
               outsider.id,
               homeManager.id,
               awayManager.id,
@@ -198,6 +210,54 @@ async function setup(
     },
   };
 }
+
+test("Tournament organizer can resolve and replace a referee by username before kickoff", async () => {
+  const f = await setup();
+  try {
+    const service = f.board();
+    let state = await service.setActivation(f.organizer.id, f.tournament.id, f.match.id, {
+      enabled: true,
+      expectedRevision: 0,
+    });
+    state = await service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
+      mode: "USERNAME",
+      username: f.officialUsername,
+      expectedRevision: state.revision,
+    });
+    assert.equal(state.assignment?.officialName, "Amine B.");
+    state = await service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
+      mode: "USERNAME",
+      username: f.replacementUsername,
+      expectedRevision: state.revision,
+    });
+    assert.equal(state.assignment?.status, "PENDING");
+    assert.equal(state.assignment?.officialName, "Sara K.");
+    const reloaded = await f.board().state(f.organizer.id, f.tournament.id, f.match.id);
+    assert.equal(reloaded.assignment?.id, state.assignment?.id);
+    assert.equal(reloaded.assignment?.officialName, "Sara K.");
+    await assert.rejects(
+      service.appoint(f.outsider.id, f.tournament.id, f.match.id, {
+        mode: "USERNAME",
+        username: f.replacementUsername,
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    await assert.rejects(
+      service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
+        mode: "USERNAME",
+        username: `missing-${f.match.id}`,
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_OFFICIAL_NOT_ELIGIBLE" },
+    );
+    const unchanged = await service.state(f.organizer.id, f.tournament.id, f.match.id);
+    assert.equal(unchanged.assignment?.id, state.assignment?.id);
+    assert.equal(unchanged.revision, state.revision);
+  } finally {
+    await f.cleanup();
+  }
+});
 
 test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, events, periods, no Tournament write", async () => {
   const f = await setup();
@@ -355,6 +415,17 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     );
 
     state = await service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: 3 });
+    await assert.rejects(
+      service.appoint(f.organizer.id, t, m, {
+        mode: "USERNAME",
+        username: f.replacementUsername,
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE" },
+    );
+    const afterRejectedReplacement = await service.state(f.organizer.id, t, m);
+    assert.equal(afterRejectedReplacement.assignment?.officialUserId, f.official.id);
+    assert.equal(afterRejectedReplacement.revision, state.revision);
     assert.equal(state.phase, "FIRST_HALF");
     assert.equal(state.clockRunning, true);
     // The rule set is frozen with the kickoff anchor, in the same transaction and under the same lock.

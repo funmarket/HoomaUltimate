@@ -548,6 +548,14 @@ async function privateLineup(db: Db | Tx, fixtureId: string): Promise<LineupRow[
 function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext, privateFixtures = false): FixtureTx {
   let deviceCommandAt: Date | null = null;
   return {
+    async isTournamentOrganizer(tournamentId, userId) {
+      return Boolean(
+        await tx.tournament.findFirst({
+          where: { id: tournamentId, organizerUserId: userId },
+          select: { id: true },
+        }),
+      );
+    },
     setDeviceCommandTime(at) {
       deviceCommandAt = at;
     },
