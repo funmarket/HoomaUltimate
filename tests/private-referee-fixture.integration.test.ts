@@ -428,6 +428,7 @@ test("private fixture HTTP endpoints enforce authenticated owner and consent", a
     const full = (await signedShare.json()) as Record<string, unknown>;
     assert.equal(full.access, "FULL");
     assert.equal(full.viewerIsOwner, false);
+    assert.deepEqual(full.redactedLabels, ["#1"]);
     assert.equal(full.stats, null);
     assert.deepEqual(full.events, []);
     assert.equal("events" in full, true);

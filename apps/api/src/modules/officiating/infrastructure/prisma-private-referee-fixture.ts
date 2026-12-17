@@ -155,7 +155,9 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
       scheduledAt: fixture.scheduledAt,
       venueLabel: null,
       completed: fixture.completedAt !== null,
-      redactedParticipantLabels: fixture.participants.map((player) => `#${player.number}`),
+      redactedParticipantLabels: [
+        ...new Set(fixture.participants.map((player) => `#${player.number}`)),
+      ],
     };
   }
 
