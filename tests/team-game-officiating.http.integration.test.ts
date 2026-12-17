@@ -575,6 +575,9 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       reason: "Integration fixture: disabled referee account",
     },
   });
+  t.after(async () => {
+    await db.userSanction.delete({ where: { id: sanction.id } });
+  });
   await call(homeCoach, stalePath, { ...proposalBody, expectedRevision: 0 }, 409);
   assert.equal(
     await db.teamGameOfficiatingAgreement.findUnique({

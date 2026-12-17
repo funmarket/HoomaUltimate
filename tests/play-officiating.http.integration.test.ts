@@ -88,13 +88,16 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
         },
       }),
     });
-  await db.userSanction.create({
+  const sanction = await db.userSanction.create({
     data: {
       actorUserId: organizer.userId,
       targetUserId: disabled.userId,
       actionType: "ACCOUNT_DISABLED",
       reason: "Integration test",
     },
+  });
+  t.after(async () => {
+    await db.userSanction.delete({ where: { id: sanction.id } });
   });
   assert.equal((await create(outsider, "Unauthorized game", general.username)).status, 403);
   assert.equal((await create(organizer, "Disabled appointee", disabled.username)).status, 422);
