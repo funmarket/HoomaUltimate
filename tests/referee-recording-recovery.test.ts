@@ -283,6 +283,7 @@ for (const refuseSecond of [false, true]) {
         };
       };
     });
+    assert.deepEqual(await enqueueRecordedCommand(accountId, match, second.command), second);
     await blockRecordedCommand(legacy, 409, "OFFICIATING_DEVICE_CONFLICT");
     const cursor = {
       epoch: recording,
@@ -393,7 +394,8 @@ for (const refuseSecond of [false, true]) {
       return api;
     };
     try {
-      assert.deepEqual(await enqueueRecordedCommand(accountId, match, second.command), second);
+      await assert.rejects(enqueueRecordedCommand(accountId, match, second.command), /not recorded/);
+      assert.deepEqual(await pendingRecordedCommands(accountId, match), [legacy, second, third]);
       await assert.rejects(reload().flushRecording(tournamentId, match), /lost committed response/);
       assert.deepEqual(await pendingRecordedCommands(accountId, match), [legacy, second, third]);
       assert.equal(timeline.length, 1);

@@ -82,8 +82,14 @@ test("Resume remains visible while paused and calls the revision-checked RESUME 
 });
 
 test("Organizer can appoint another HOOMA official through the canonical revision-checked API", () => {
-  assert.ok(panel.includes('mode: "APPOINT"'));
-  assert.ok(panel.includes("officialUserId: officialUserId.trim()"));
+  assert.ok(panel.includes('mode: "DIRECTORY"'));
+  assert.match(
+    panel,
+    /api\.appoint\(tournamentId, matchId, \{\s*mode: "DIRECTORY",\s*username,\s*expectedRevision: revision,/,
+  );
+  assert.ok(panel.includes('mode: "SELF"'));
+  assert.ok(panel.includes("api.refereeDirectory(cursor, controller.signal)"));
+  assert.ok(panel.includes('decision: "DECLINE"'));
   assert.ok(panel.includes("expectedRevision: revision"));
   assert.ok(panel.includes('decision: "ACCEPT"'));
 });

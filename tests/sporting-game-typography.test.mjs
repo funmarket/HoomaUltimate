@@ -21,6 +21,6 @@ test("Teams Games typography is scoped and match scores remain separate from sta
   assert.match(page, /className="teams-flat teams-games" aria-label="Team games"/);
   assert.match(css, /\.teams-games \.team-match-card__vs\s*\{[^}]*font-size: clamp\(22px/);
   assert.match(detail, /data-sporting-status=\{sporting.status\}/);
-  assert.match(detail, /<strong>\{sporting.score.home\} : \{sporting.score.away\}<\/strong>/);
+  assert.match(detail, /<strong>\s*\{sporting.score.home\} : \{sporting.score.away\}\s*<\/strong>/);
   assert.match(detail, /Full time · Provisional/);
 });

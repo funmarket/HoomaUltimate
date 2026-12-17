@@ -213,7 +213,7 @@ function PrivateRefereeWorkspace({
   };
 
   return (
-    <main className="hooma-lane--content private-referee">
+    <div className="hooma-lane--content private-referee">
       <Link to="/profile?refereeCenter=1">Back to Referee Center</Link>
       {fixtureId !== "new" ? (
         <section className="panel private-referee__share" aria-labelledby="shared-match-title">
@@ -377,6 +377,6 @@ function PrivateRefereeWorkspace({
           <Link to="/profile">Sign in or create a free HOOMA account</Link>
         </section>
       )}
-    </main>
+    </div>
   );
 }

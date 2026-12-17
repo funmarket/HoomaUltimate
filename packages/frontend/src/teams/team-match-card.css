@@ -1,5 +1,5 @@
-/* Canonical TeamMatchCard styles: loaded by Teams and Tournament entries. */
 .team-match-card {
+  /* Canonical TeamMatchCard styles: loaded by Teams and Tournament entries. */
   /* Two crests facing each other on the shared artwork, then when and where. */
   position: relative;
   isolation: isolate;

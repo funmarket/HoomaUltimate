@@ -554,15 +554,15 @@ export async function resolveLegacyDigestBlock(
       savedBlock.payloadDigest !== block.payloadDigest ||
       savedBlock.status !== block.status ||
       savedBlock.code !== block.code ||
+      savedBlock.legacyDigestRecoveryAttempted !== block.legacyDigestRecoveryAttempted ||
       !current ||
       current.epoch !== row.epoch ||
       current.sequence !== row.sequence ||
       current.idempotencyKey !== row.idempotencyKey ||
       current.payloadDigest !== row.payloadDigest ||
       stableJson(current.command) !== stableJson(row.command) ||
-      (await hashCanonical(withoutExpectedRevision(current.command, true))) !==
-        current.payloadDigest ||
-      (await payloadDigest(current.command)) === current.payloadDigest
+      stableJson(withoutExpectedRevision(current.command)) !==
+        stableJson(withoutExpectedRevision(row.command))
     ) {
       await transactionDone(tx);
       return false;
