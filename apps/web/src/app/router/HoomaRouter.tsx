@@ -83,6 +83,9 @@ const TeamGamePage = lazyWithReload(() =>
     default: m.TeamGamePage,
   })),
 );
+const PlayRefereePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.PlayRefereePage })),
+);
 const PrivateRefereePage = lazyWithReload(() =>
   import("@hooma/frontend/private-referee").then((m) => ({
     default: m.PrivateRefereePage,
@@ -519,6 +522,17 @@ function PrivateRefereeRoute() {
   );
 }
 
+function PlayRefereeRoute() {
+  const { eventId } = useParams();
+  const { me } = useAccount();
+  const id = requiredParam("eventId", eventId);
+  return (
+    <Suspense fallback={<p className="status">Loading the Referee Board…</p>}>
+      <PlayRefereePage key={`${me?.id ?? "signed-out"}|${id}`} eventId={id} />
+    </Suspense>
+  );
+}
+
 function TeamGameRefereeRoute() {
   const { gameId } = useParams();
   const { me } = useAccount();
@@ -762,6 +776,7 @@ function HoomaRoutes() {
               <Route path="/events/new" element={<CreateEventPage />} />
               <Route path="/events/:eventId/edit" element={<EventEditRoute />} />
               <Route path="/events/shared/:token" element={<EventSharedGameRoute />} />
+              <Route path="/events/:eventId/referee" element={<PlayRefereeRoute />} />
               <Route path="/events/:eventId" element={<EventDetailRoute />} />
               <Route path="/events/:eventId/formation" element={<EventFormationRoute />} />
               <Route path="/events/:eventId/chat" element={<EventChatRoute />} />

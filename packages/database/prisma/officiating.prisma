@@ -59,6 +59,8 @@ model OfficiatingMatch {
   tournamentMatchId          String?                 @unique
   teamGameId                 String?                 @unique
   privateFixtureId           String?                 @unique
+  playEventId                String?                 @unique
+  playFrozenLineup           Json?
   enabled                    Boolean                 @default(false)
   phase                      OfficiatingPhase        @default(READY)
   // Server anchor: while a period runs, the clock is elapsedBeforePeriodSeconds + (now - periodStartedAt).
@@ -107,6 +109,7 @@ model OfficiatingMatch {
   // Restrict: a TeamGame with a Referee Board history is never deleted with its board.
   teamGame                   TeamGame?               @relation(fields: [teamGameId], references: [id], onDelete: Restrict)
   privateFixture             OfficiatingPrivateFixture? @relation(fields: [privateFixtureId], references: [id], onDelete: Restrict)
+  playEvent                  Event?                   @relation(fields: [playEventId], references: [id], onDelete: Restrict)
   assignments                OfficiatingAssignment[]
   events                     OfficiatingEvent[]
   report                     OfficiatingReport?

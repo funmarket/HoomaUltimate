@@ -1,7 +1,7 @@
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playText } from "./play-copy";
 import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
@@ -14,6 +14,10 @@ import { playAgainHref } from "./play-event-prefill";
 import { EventShareControl } from "./EventShareControl";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
+
+export const PlayRefereePage = lazy(() =>
+  import("../officiating/PlayRefereePage").then((module) => ({ default: module.PlayRefereePage })),
+);
 
 type ActiveRsvpState = "CONFIRMED" | "WAITLISTED" | "ATTENDED" | null;
 type IconProps = { readonly color?: string };
@@ -622,6 +626,14 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
             </div>
             {event.status === "PUBLISHED" && (canManage || rsvp === "CONFIRMED") ? (
               <EventShareControl eventId={eventId} />
+            ) : null}
+            {event.type === "PLAY" && (canManage || rsvp === "CONFIRMED" || rsvp === "ATTENDED") ? (
+              <Link
+                className="play-again-link"
+                to={`/events/${encodeURIComponent(eventId)}/referee`}
+              >
+                Referee Board
+              </Link>
             ) : null}
             {canManage && event.type === "PLAY" && event.status === "PUBLISHED" ? (
               <EventPreviousPlayersPanel eventId={eventId} />

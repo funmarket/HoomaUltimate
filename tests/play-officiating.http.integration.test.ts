@@ -1,0 +1,271 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { loadApiConfig } from "@hooma/config";
+import { officiatingStateSchema } from "@hooma/contracts/officiating";
+import { getDatabaseClient } from "@hooma/database";
+import { createApp } from "../apps/api/src/bootstrap/app.js";
+import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiration.js";
+import { createContainer } from "../apps/api/src/bootstrap/container.js";
+
+const db = getDatabaseClient();
+test("Play appoints and replaces referees under Event owner lock without an official result writer", async (t) => {
+  const config = loadApiConfig({
+    ...process.env,
+    NODE_ENV: "test",
+    WEB_ORIGIN: "http://localhost:5173",
+    TELEGRAM_ORIGIN: "http://localhost:5174",
+    TELEGRAM_BOT_TOKEN: randomUUID(),
+  });
+  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  });
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const origin = `http://127.0.0.1:${address.port}`;
+  const suffix = randomUUID().slice(0, 8);
+  async function session(role: string) {
+    const username = `play_${role}_${suffix}`;
+    const res = await fetch(`${origin}/api/public/v1/auth/register`, {
+      method: "POST",
+      headers: { origin: config.WEB_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({
+        loginUsername: username,
+        displayUsername: username,
+        displayName: role,
+        password: randomUUID(),
+      }),
+    });
+    assert.equal(res.status, 201, await res.clone().text());
+    const cookie = res.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(cookie);
+    const { userId } = await db.webCredential.findUniqueOrThrow({
+      where: { loginUsername: username },
+    });
+    return { username, cookie, userId };
+  }
+  const organizer = await session("owner"),
+    coach = await session("coach"),
+    manager = await session("manager"),
+    player = await session("player"),
+    general = await session("general"),
+    disabled = await session("disabled"),
+    outsider = await session("outsider");
+  const community = await db.community.create({
+    data: { slug: `play-board-${suffix}`, name: "Play Board", createdByUserId: manager.userId },
+  });
+  await db.communityMembership.createMany({
+    data: [
+      { communityId: community.id, userId: manager.userId, role: "FOUNDER" },
+      { communityId: community.id, userId: coach.userId, role: "COACH" },
+    ],
+  });
+  const event = await db.event.create({
+    data: {
+      createdByUserId: organizer.userId,
+      communityId: community.id,
+      type: "PLAY",
+      title: "Play Board",
+      startsAt: new Date(),
+      timezone: "UTC",
+      playDetails: {
+        create: { pitchType: "FIVE_A_SIDE", format: "FIVE_V_FIVE", visibility: "PRIVATE" },
+      },
+      rsvps: { create: [{ userId: organizer.userId }, { userId: player.userId }] },
+    },
+  });
+  t.after(async () => {
+    await db.officiatingMatch.deleteMany({ where: { playEventId: event.id } });
+    await db.event.delete({ where: { id: event.id } });
+    await db.community.delete({ where: { id: community.id } });
+  });
+  await db.formation.create({
+    data: {
+      eventId: event.id,
+      createdByUserId: organizer.userId,
+      name: "Play sides",
+      format: "FIVE_V_FIVE",
+      published: true,
+      slots: {
+        create: [
+          { userId: organizer.userId, team: "A", position: "GK", label: "A", x: 0, y: 0 },
+          { userId: player.userId, team: "B", position: "GK", label: "B", x: 0, y: 0 },
+        ],
+      },
+    },
+  });
+  const path = `/api/v1/events/${event.id}/referee`;
+  const request = (user: { cookie: string }, suffix = "", body?: object, method = "POST") =>
+    fetch(origin + path + suffix, {
+      method: body ? method : "GET",
+      headers: {
+        origin: config.WEB_ORIGIN,
+        "content-type": "application/json",
+        cookie: user.cookie,
+      },
+      ...(body && { body: JSON.stringify(body) }),
+    });
+  async function state(user: { cookie: string }, suffix = "", body?: object, method = "POST") {
+    const result = await request(user, suffix, body, method);
+    assert.equal(result.status, 200, await result.clone().text());
+    return officiatingStateSchema.parse(await result.json());
+  }
+  let board = await state(organizer, "/activation", { enabled: true, expectedRevision: 0 }, "PUT");
+  for (const [candidate, role] of [
+    [coach, "COACH"],
+    [manager, "MANAGER"],
+    [player, "PLAYER"],
+  ] as const) {
+    assert.ok(
+      board.appointmentCandidates?.some(
+        (row) => row.username === candidate.username && row.roles.includes(role),
+      ),
+    );
+    board = await state(organizer, "/appointment", {
+      mode: "USERNAME",
+      username: candidate.username,
+      expectedRevision: board.revision,
+    });
+    assert.equal(board.assignment?.officialUserId, candidate.userId);
+  }
+  board = await state(coach, "/appointment", {
+    mode: "USERNAME",
+    username: general.username,
+    expectedRevision: board.revision,
+  });
+  board = await state(general, "/appointment/response", {
+    decision: "ACCEPT",
+    expectedRevision: board.revision,
+  });
+  board = await state(manager, "/appointment", {
+    mode: "USERNAME",
+    username: player.username,
+    expectedRevision: board.revision,
+  });
+  assert.ok(
+    [403, 404].includes(
+      (await request(general, "/period", { command: "KICKOFF", expectedRevision: board.revision }))
+        .status,
+    ),
+  );
+  await db.userSanction.create({
+    data: {
+      actorUserId: organizer.userId,
+      targetUserId: disabled.userId,
+      actionType: "ACCOUNT_DISABLED",
+      reason: "Integration test",
+    },
+  });
+  const before = await db.officiatingMatch.findUniqueOrThrow({
+    where: { playEventId: event.id },
+    include: { assignments: true },
+  });
+  assert.ok(
+    [403, 404].includes(
+      (
+        await request(outsider, "/appointment", {
+          mode: "USERNAME",
+          username: general.username,
+          expectedRevision: board.revision,
+        })
+      ).status,
+    ),
+  );
+  const refused = await request(organizer, "/appointment", {
+    mode: "USERNAME",
+    username: disabled.username,
+    expectedRevision: board.revision,
+  });
+  assert.equal(refused.status, 422, await refused.text());
+  assert.equal(
+    (
+      await request(disabled, "/appointment", {
+        mode: "USERNAME",
+        username: general.username,
+        expectedRevision: board.revision,
+      })
+    ).status,
+    403,
+  );
+
+  assert.deepEqual(
+    await db.officiatingMatch.findUniqueOrThrow({
+      where: { playEventId: event.id },
+      include: { assignments: true },
+    }),
+    before,
+  );
+  board = await state(player, "/appointment/response", {
+    decision: "ACCEPT",
+    expectedRevision: board.revision,
+  });
+  const [kickoff, replace] = await Promise.all([
+    request(player, "/period", { command: "KICKOFF", expectedRevision: board.revision }),
+    request(organizer, "/appointment", {
+      mode: "USERNAME",
+      username: general.username,
+      expectedRevision: board.revision,
+    }),
+  ]);
+  assert.equal([kickoff.status, replace.status].filter((status) => status === 200).length, 1);
+  assert.ok([403, 404, 409].includes(kickoff.status === 200 ? replace.status : kickoff.status));
+  let current = player;
+  if (replace.status === 200) {
+    board = officiatingStateSchema.parse(await replace.json());
+    current = general;
+    board = await state(general, "/appointment/response", {
+      decision: "ACCEPT",
+      expectedRevision: board.revision,
+    });
+    board = await state(general, "/period", {
+      command: "KICKOFF",
+      expectedRevision: board.revision,
+    });
+  } else board = officiatingStateSchema.parse(await kickoff.json());
+  const after = await db.officiatingMatch.findUniqueOrThrow({
+    where: { playEventId: event.id },
+    include: { assignments: true },
+  });
+  assert.ok(after.kickedOffAt);
+  assert.equal(
+    after.assignments.filter((row) => row.status === "ACTIVE")[0]?.officialUserId,
+    current.userId,
+  );
+  assert.equal(
+    (
+      await request(organizer, "/appointment", {
+        mode: "USERNAME",
+        username: coach.username,
+        expectedRevision: board.revision,
+      })
+    ).status,
+    409,
+  );
+  assert.deepEqual(
+    await db.officiatingMatch.findUniqueOrThrow({
+      where: { playEventId: event.id },
+      include: { assignments: true },
+    }),
+    after,
+  );
+  assert.ok(after.operationalDeadlineAt);
+  assert.equal(await expireRefereeBoards(db, after.operationalDeadlineAt), 1);
+  board = await state(current);
+  assert.equal(board.phase, "FULL_TIME");
+  assert.equal(board.viewer.canSealReport, false);
+  assert.equal(
+    (
+      await request(current, "/period", {
+        command: "SEAL_REPORT",
+        expectedRevision: board.revision,
+      })
+    ).status,
+    409,
+  );
+  assert.equal(await db.officiatingReport.count({ where: { officiatingMatchId: after.id } }), 0);
+  assert.deepEqual(await db.event.findUnique({ where: { id: event.id } }), event);
+});

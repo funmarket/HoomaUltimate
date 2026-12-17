@@ -237,8 +237,8 @@ export interface FixtureTx {
   updateReport(reportId: string, patch: Partial<Omit<ReportRow, "id">>): Promise<ReportRow>;
   insertReportAction(reportId: string, action: ReportActionRow): Promise<void>;
   officialEligibility(userId: string): Promise<OfficialEligibility>;
-  /** Revalidate organizer authority after the Tournament owner lock is held. */
-  isTournamentOrganizer(tournamentId: string, userId: string): Promise<boolean>;
+  /** Revalidate organizer authority after the fixture owner lock is held. */
+  isFixtureOrganizer(tournamentId: string, userId: string): Promise<boolean>;
   /** Revalidate directory consent within the appointment transaction; never expose a private identity. */
   directoryOfficial(username: string): Promise<string | null>;
   /** Resolve a private username selection to its canonical account inside the locked transaction. */
@@ -287,7 +287,8 @@ export interface RefereeAssignmentRef {
   readonly context:
     | { type: "TOURNAMENT"; tournamentId: string; matchId: string }
     | { type: "TEAM_GAME"; gameId: string }
-    | { type: "PRIVATE"; fixtureId: string };
+    | { type: "PRIVATE"; fixtureId: string }
+    | { type: "PLAY"; eventId: string };
 }
 
 export interface RefereeBoardStore {
@@ -325,6 +326,8 @@ export interface RefereeFixture {
   readonly tournamentStatus: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
   readonly teamGameId?: string;
   readonly privateFixtureId?: string;
+  readonly playEventId?: string;
+  readonly playAppointmentCandidates?: MatchRefereeCandidate[];
   readonly privateConsentAttested?: boolean;
   readonly abandonedAt?: Date | null;
   readonly isOrganizer: boolean;

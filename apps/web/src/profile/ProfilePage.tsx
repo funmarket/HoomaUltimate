@@ -88,7 +88,7 @@ function RefereeAssignments({
   month,
 }: {
   api: ReturnType<typeof createProfileApi>;
-  context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE";
+  context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE" | "PLAY";
   month: Date;
 }) {
   const [page, setPage] = useState<RefereeAssignmentPage>({
@@ -147,7 +147,9 @@ function RefereeAssignments({
           ? "Tournament fixtures"
           : context === "PRIVATE"
             ? "My Games / Private Reports"
-            : "Team games"}
+            : context === "PLAY"
+              ? "Play games"
+              : "Team games"}
       </h3>
       {[...days].map(([day, items]) => (
         <section className="referee-profile-calendar-day" key={day}>
@@ -159,7 +161,9 @@ function RefereeAssignments({
                   ? `/tournaments/${encodeURIComponent(item.context.tournamentId)}/matches/${encodeURIComponent(item.context.matchId)}`
                   : item.context.type === "PRIVATE"
                     ? `/referee/private/${encodeURIComponent(item.context.fixtureId)}`
-                    : `/teams/games/${encodeURIComponent(item.context.gameId)}/referee`;
+                    : item.context.type === "PLAY"
+                      ? `/events/${encodeURIComponent(item.context.eventId)}/referee`
+                      : `/teams/games/${encodeURIComponent(item.context.gameId)}/referee`;
               return (
                 <li key={item.id}>
                   <Link className="profile-context-link" to={target}>
@@ -257,6 +261,7 @@ function RefereeCenter({ api }: { api: ReturnType<typeof createProfileApi> }) {
           </Link>
           <RefereeAssignments api={api} context="TOURNAMENT" month={month} />
           <RefereeAssignments api={api} context="TEAM_GAME" month={month} />
+          <RefereeAssignments api={api} context="PLAY" month={month} />
           <Link className="profile-context-link" to="/referee/private/new">
             Create private match
           </Link>

@@ -284,9 +284,83 @@ test("Tournament organizer can resolve and replace a referee by username before 
       }),
       { code: "OFFICIATING_OFFICIAL_NOT_ELIGIBLE" },
     );
+    const disabled = await db.userSanction.create({
+      data: {
+        targetUserId: f.official.id,
+        actorUserId: f.organizer.id,
+        actionType: "ACCOUNT_DISABLED",
+        reason: "Integration fixture",
+      },
+    });
+    try {
+      await assert.rejects(
+        service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
+          mode: "USERNAME",
+          username: f.officialUsername,
+          expectedRevision: state.revision,
+        }),
+        { code: "OFFICIATING_OFFICIAL_NOT_ELIGIBLE" },
+      );
+    } finally {
+      await db.userSanction.delete({ where: { id: disabled.id } });
+    }
     const unchanged = await service.state(f.organizer.id, f.tournament.id, f.match.id);
     assert.equal(unchanged.assignment?.id, state.assignment?.id);
     assert.equal(unchanged.revision, state.revision);
+    const t = f.tournament.id;
+    const m = f.match.id;
+    await f.tournaments.freezeLineup(f.homeManager.id, t, m, f.match.homeEntryId!, {
+      starterUserIds: [f.players.home1.id],
+      benchUserIds: [],
+    });
+    await f.tournaments.freezeLineup(f.awayManager.id, t, m, f.match.awayEntryId!, {
+      starterUserIds: [f.players.away1.id],
+      benchUserIds: [],
+    });
+    state = await service.respond(f.replacementOfficial.id, t, m, {
+      decision: "ACCEPT",
+      expectedRevision: state.revision,
+    });
+    await assert.rejects(
+      service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    const [kickoff, replacement] = await Promise.allSettled([
+      service.period(f.replacementOfficial.id, t, m, {
+        command: "KICKOFF",
+        expectedRevision: state.revision,
+      }),
+      service.appoint(f.organizer.id, t, m, {
+        mode: "USERNAME",
+        username: f.officialUsername,
+        expectedRevision: state.revision,
+      }),
+    ]);
+    assert.equal(
+      [kickoff, replacement].filter((result) => result.status === "fulfilled").length,
+      1,
+    );
+    let final = await service.state(f.organizer.id, t, m);
+    if (replacement.status === "fulfilled") {
+      final = await service.respond(f.official.id, t, m, {
+        decision: "ACCEPT",
+        expectedRevision: final.revision,
+      });
+      final = await service.period(f.official.id, t, m, {
+        command: "KICKOFF",
+        expectedRevision: final.revision,
+      });
+    }
+    assert.notEqual(final.phase, "READY");
+    await assert.rejects(
+      service.appoint(f.organizer.id, t, m, {
+        mode: "USERNAME",
+        username: f.replacementUsername,
+        expectedRevision: final.revision,
+      }),
+      { code: "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE" },
+    );
+    assert.equal((await service.state(f.organizer.id, t, m)).revision, final.revision);
   } finally {
     await f.cleanup();
   }

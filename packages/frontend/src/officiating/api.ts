@@ -56,7 +56,7 @@ function json(method: string, body?: unknown): RequestInit {
 /** The Referee Board for one Tournament fixture. Every call is a real server command; nothing is simulated here. */
 export function createRefereeBoardApi(
   transport: HoomaTransport,
-  context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE" = "TOURNAMENT",
+  context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE" | "PLAY" = "TOURNAMENT",
 ) {
   let accountId: string | null = null;
   const preparations = new Map<string, Promise<StoredRecordingSession>>();
@@ -64,11 +64,13 @@ export function createRefereeBoardApi(
   const sessionKey = (owner: string, matchId: string) =>
     `${encodeURIComponent(owner)}:${encodeURIComponent(matchId)}`;
   const board = (tournamentId: string, matchId: string) =>
-    context === "PRIVATE"
-      ? `/api/v1/officiating/private/${encodeURIComponent(matchId)}/referee`
-      : context === "TEAM_GAME"
-        ? `/api/v1/teams/games/${encodeURIComponent(matchId)}/referee`
-        : `${base}/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/referee`;
+    context === "PLAY"
+      ? `/api/v1/events/${encodeURIComponent(matchId)}/referee`
+      : context === "PRIVATE"
+        ? `/api/v1/officiating/private/${encodeURIComponent(matchId)}/referee`
+        : context === "TEAM_GAME"
+          ? `/api/v1/teams/games/${encodeURIComponent(matchId)}/referee`
+          : `${base}/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/referee`;
   const prepareRecording = async (tournamentId: string, matchId: string, owner = accountId) => {
     if (!owner) return null;
     const existing = await readRecordingSession(owner, matchId);

@@ -185,6 +185,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/teams",
     createTeamMemberRouter(container.teamService, container.teamIdentityMediaService),
   );
+  router.use("/events", createRefereeBoardRouter(container.playOfficiating, "PLAY"));
   router.use("/events", createEventShareMemberRouter(container.eventShareService));
   router.use(
     "/events",

@@ -360,6 +360,12 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       .refereeUserId,
     replacementReferee.userId,
   );
+  await call(
+    generalReferee,
+    `${boardPath}/period`,
+    { command: "KICKOFF", expectedRevision: generalBoard.revision },
+    404,
+  );
   generalBoard = officiatingStateSchema.parse(await call(replacementReferee, boardPath));
   assert.equal(generalBoard.assignment?.status, "PENDING");
   generalBoard = officiatingStateSchema.parse(
@@ -377,12 +383,70 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     command: "READY",
     expectedRevision: generalState.revision,
   })) as TeamGameOfficiatingSetupState;
-  generalBoard = officiatingStateSchema.parse(
-    await call(replacementReferee, `${boardPath}/period`, {
+  const raceRequest = (user: typeof homeCoach, path: string, body: object) =>
+    fetch(`${origin}/api/v1/teams${path}`, {
+      method: "POST",
+      headers: {
+        origin: config.WEB_ORIGIN,
+        "content-type": "application/json",
+        cookie: user.cookie,
+      },
+      body: JSON.stringify(body),
+    });
+  const [kickoffRace, proposalRace] = await Promise.all([
+    raceRequest(replacementReferee, `${boardPath}/period`, {
       command: "KICKOFF",
       expectedRevision: generalBoard.revision,
     }),
+    raceRequest(homeCoach, generalPath, {
+      command: "PROPOSE",
+      expectedRevision: generalState.revision,
+      refereeUsername: generalReferee.username,
+      reviewerUserId: reviewer.userId,
+    }),
+  ]);
+  assert.equal(
+    [kickoffRace.status, proposalRace.status].filter((status) => status === 200).length,
+    1,
   );
+  assert.ok(
+    [403, 404, 409].includes(kickoffRace.status === 200 ? proposalRace.status : kickoffRace.status),
+  );
+  if (proposalRace.status === 200) {
+    generalState = (await proposalRace.json()) as TeamGameOfficiatingSetupState;
+    generalState = (await call(homeCoach, generalPath, {
+      command: "PROPOSE",
+      expectedRevision: generalState.revision,
+      refereeUsername: replacementReferee.username,
+      reviewerUserId: reviewer.userId,
+    })) as TeamGameOfficiatingSetupState;
+    generalState = (await call(awayCoach, generalPath, {
+      command: "APPROVE",
+      expectedRevision: generalState.revision,
+    })) as TeamGameOfficiatingSetupState;
+    generalBoard = officiatingStateSchema.parse(await call(replacementReferee, boardPath));
+    generalBoard = officiatingStateSchema.parse(
+      await call(replacementReferee, `${boardPath}/appointment/response`, {
+        decision: "ACCEPT",
+        expectedRevision: generalBoard.revision,
+      }),
+    );
+    generalState = (await call(homeCoach, generalPath, {
+      command: "READY",
+      expectedRevision: generalState.revision,
+    })) as TeamGameOfficiatingSetupState;
+    generalState = (await call(awayCoach, generalPath, {
+      command: "READY",
+      expectedRevision: generalState.revision,
+    })) as TeamGameOfficiatingSetupState;
+    generalBoard = officiatingStateSchema.parse(
+      await call(replacementReferee, `${boardPath}/period`, {
+        command: "KICKOFF",
+        expectedRevision: generalBoard.revision,
+      }),
+    );
+  } else generalBoard = officiatingStateSchema.parse(await kickoffRace.json());
+
   await call(
     homeCoach,
     generalPath,
@@ -450,15 +514,28 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     null,
     "an ordinary roster player cannot create the proposal",
   );
+  let pickerRevision = 0;
+  for (const candidate of [homeCoach, replacement, outsider]) {
+    const proposed = (await call(homeCoach, pickerPath, {
+      ...proposalBody,
+      refereeUsername: candidate.username,
+      expectedRevision: pickerRevision,
+    })) as TeamGameOfficiatingSetupState;
+    const approved = (await call(awayCoach, pickerPath, {
+      command: "APPROVE",
+      expectedRevision: proposed.revision,
+    })) as TeamGameOfficiatingSetupState;
+    assert.equal(approved.refereeUserId, candidate.userId);
+    pickerRevision = approved.revision;
+  }
   await db.userPresentation.update({
     where: { userId: referee.userId },
     data: { refereeDirectoryOptIn: false },
   });
-  const selected = (await call(
-    homeCoach,
-    pickerPath,
-    proposalBody,
-  )) as TeamGameOfficiatingSetupState;
+  const selected = (await call(homeCoach, pickerPath, {
+    ...proposalBody,
+    expectedRevision: pickerRevision,
+  })) as TeamGameOfficiatingSetupState;
   assert.equal(
     selected.refereeUserId,
     referee.userId,

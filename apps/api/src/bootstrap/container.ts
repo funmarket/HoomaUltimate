@@ -4,6 +4,7 @@ import {
 } from "../modules/officiating/application/player-match-records.js";
 import { createSportingRecords } from "./sporting-records.js";
 import { teamGameRefereeBoard } from "./team-game-referee-board.js";
+import { playRefereeBoard } from "./play-referee-board.js";
 import { privateRefereeBoard } from "./private-referee-board.js";
 import { PrismaVerifiedOwnedPlacesReader } from "../modules/places/infrastructure/prisma-verified-owned-places.reader.js";
 import { PrismaPublicPitchVisibilityReader } from "../modules/identity/infrastructure/prisma-public-pitch-visibility.reader.js";
@@ -615,6 +616,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       results: tournamentOfficialResultWriter(tournamentService),
     },
   );
+  const playOfficiating = playRefereeBoard(database, eventService);
   const privateOfficiating = privateRefereeBoard(database);
   const teamGameOfficiating = teamGameRefereeBoard(
     database,
@@ -879,6 +881,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     sportingRecords,
     teamGameOfficiating,
     privateOfficiating,
+    playOfficiating,
     arenaEnrollmentService,
     arenaChallengeService,
     playService,

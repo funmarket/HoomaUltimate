@@ -128,13 +128,17 @@ export class RefereeBoardService {
           ? context.tournamentId
           : context.type === "PRIVATE"
             ? context.fixtureId
-            : context.gameId;
+            : context.type === "PLAY"
+              ? context.eventId
+              : context.gameId;
       const matchId =
         context.type === "TOURNAMENT"
           ? context.matchId
           : context.type === "PRIVATE"
             ? context.fixtureId
-            : context.gameId;
+            : context.type === "PLAY"
+              ? context.eventId
+              : context.gameId;
       const fixture = await this.fixtures.load(viewerUserId, ownerId, matchId);
       if (!fixture) continue;
       items.push({
@@ -594,9 +598,8 @@ export class RefereeBoardService {
     input: OfficiatingActivation,
   ): Promise<OfficiatingState> {
     const fixture = await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
-    // Tracked mode needs the official result path. Without it an officiated fixture would refuse manual results and
-    // never reach an official result, so activation stays refused while confirmation is off.
-    if (input.enabled && !this.confirmation.enabled) {
+    // Competition fixtures require the official result path. Play is Board-only until its Event result writer exists.
+    if (input.enabled && !this.confirmation.enabled && !fixture.playEventId) {
       throw new OfficiatingError(
         "OFFICIATING_CONFIRMATION_NOT_ENABLED",
         "Tracked officiating is unavailable until official result confirmation is enabled",
@@ -605,6 +608,11 @@ export class RefereeBoardService {
     const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      if (!(await tx.isFixtureOrganizer(tournamentId, actorUserId)))
+        throw new OfficiatingError(
+          "OFFICIATING_FORBIDDEN",
+          "Only the organizer may activate the Board",
+        );
       this.requireRevision(board, input.expectedRevision);
       if (input.enabled === board.enabled) {
         throw new OfficiatingError(
@@ -648,7 +656,7 @@ export class RefereeBoardService {
     const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
-      if (!(await tx.isTournamentOrganizer(tournamentId, actorUserId))) {
+      if (!(await tx.isFixtureOrganizer(tournamentId, actorUserId))) {
         throw new OfficiatingError(
           "OFFICIATING_FORBIDDEN",
           "Only the authorized organizer can appoint a referee",
@@ -685,7 +693,7 @@ export class RefereeBoardService {
           );
         }
       }
-      if (board.phase !== "READY") {
+      if (board.phase !== "READY" || board.kickedOffAt) {
         // Live replacement needs a policy decision. It is isolated here and not improvised.
         throw new OfficiatingError(
           "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE",
@@ -719,8 +727,13 @@ export class RefereeBoardService {
     const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      if (!(await tx.isFixtureOrganizer(tournamentId, actorUserId)))
+        throw new OfficiatingError(
+          "OFFICIATING_FORBIDDEN",
+          "Only the organizer may revoke the assignment",
+        );
       this.requireRevision(board, input.expectedRevision);
-      if (board.phase !== "READY") {
+      if (board.phase !== "READY" || board.kickedOffAt) {
         throw new OfficiatingError(
           "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE",
           "An official cannot be removed after kickoff yet",
@@ -780,9 +793,8 @@ export class RefereeBoardService {
     input: OfficiatingPeriod,
   ): Promise<OfficiatingState> {
     const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
-    // A fixture cannot kick off unless the official result path is open: kickoff would refuse manual results with
-    // no route to an official one. Refused before any write, so the Board stays READY and can still be turned off.
-    if (input.command === "KICKOFF" && !this.confirmation.enabled) {
+    // Competition kickoff requires its official result path. Play may record Board facts but cannot finalize an Event.
+    if (input.command === "KICKOFF" && !this.confirmation.enabled && !fixture.playEventId) {
       throw new OfficiatingError(
         "OFFICIATING_CONFIRMATION_NOT_ENABLED",
         "Tracked officiating cannot kick off until official result confirmation is enabled",
@@ -1410,7 +1422,8 @@ export class RefereeBoardService {
 
   /** The Worker advances the same lifecycle under the same owner-first lock. */
   async expire(
-    context: Parameters<OfficialResultWriter["apply"]>[0]["context"],
+    context:
+      Parameters<OfficialResultWriter["apply"]>[0]["context"] | { type: "PLAY"; eventId: string },
     cutoff: Date,
     competition?: RefereeFixture["competition"],
   ): Promise<boolean> {
@@ -1419,16 +1432,20 @@ export class RefereeBoardService {
         ? context.fixtureId
         : context.type === "TEAM_GAME"
           ? context.gameId
-          : context.tournamentId;
+          : context.type === "PLAY"
+            ? context.eventId
+            : context.tournamentId;
     const matchId =
       context.type === "PRIVATE"
         ? context.fixtureId
         : context.type === "TEAM_GAME"
           ? context.gameId
-          : context.matchId;
+          : context.type === "PLAY"
+            ? context.eventId
+            : context.matchId;
     return this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(ownerId, matchId);
-      if (!tx.finalizeResult || !board.kickedOffAt) return false;
+      if ((!tx.finalizeResult && context.type !== "PLAY") || !board.kickedOffAt) return false;
       const official = await tx.openAssignment(board.id);
       if (official?.status !== "ACTIVE") return false;
       if (
@@ -1544,6 +1561,7 @@ export class RefereeBoardService {
         extraTimeHalfTimeEndsAt: null,
         revision: board.revision + 1,
       });
+      if (context.type === "PLAY") return true;
       const events = await tx.listEvents(board.id);
       const score = goalsFor(effectiveMatchEvents(events));
       if (competition === "KNOCKOUT" && score.home === score.away) {
@@ -2743,10 +2761,13 @@ export class RefereeBoardService {
         !board?.kickedOffAt &&
         !fixture.teamGameId &&
         !fixture.privateFixtureId && {
-          appointmentCandidates: await this.store.appointmentCandidates?.(
-            [fixture.homeTeamId, fixture.awayTeamId].filter((id): id is string => id !== null),
-          ),
+          appointmentCandidates: fixture.playEventId
+            ? fixture.playAppointmentCandidates
+            : await this.store.appointmentCandidates?.(
+                [fixture.homeTeamId, fixture.awayTeamId].filter((id): id is string => id !== null),
+              ),
         }),
+      ...(fixture.playEventId && { playEventId: fixture.playEventId }),
       ...(fixture.competition && { competition: fixture.competition }),
       ...(fixture.privateFixtureId && {
         privateFixtureId: fixture.privateFixtureId,
@@ -2900,13 +2921,13 @@ export class RefereeBoardService {
           canKickoff:
             role === "OFFICIAL" &&
             enabled &&
-            this.confirmation.enabled &&
+            (this.confirmation.enabled || Boolean(fixture.playEventId)) &&
             !fixture.completed &&
             !fixture.abandonedAt &&
             !board?.timedOutAt &&
             (fixture.privateFixtureId
               ? fixture.privateConsentAttested === true
-              : fixture.tournamentStatus === "IN_PROGRESS") &&
+              : Boolean(fixture.playEventId) || fixture.tournamentStatus === "IN_PROGRESS") &&
             clock.phase === "READY" &&
             [fixture.homeEntryId, fixture.awayEntryId].every(
               (entryId) =>
@@ -2988,7 +3009,7 @@ export class RefereeBoardService {
           fixture.isOrganizer &&
           !fixture.teamGameId &&
           !fixture.completed &&
-          this.confirmation.enabled,
+          (this.confirmation.enabled || Boolean(fixture.playEventId)),
       },
       // The report is an official record: only the people running the board see it.
       report:

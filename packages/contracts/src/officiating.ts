@@ -89,6 +89,7 @@ export const refereeAssignmentPageSchema = z.object({
         }),
         z.object({ type: z.literal("TEAM_GAME"), gameId: id }),
         z.object({ type: z.literal("PRIVATE"), fixtureId: id }),
+        z.object({ type: z.literal("PLAY"), eventId: id }),
       ]),
       status: z.enum(["PENDING", "ACTIVE"]),
       homeName: z.string().nullable(),
@@ -576,6 +577,7 @@ export const officiatingStateSchema = z.object({
     .nullable(),
   teamGameId: z.string().optional(),
   privateFixtureId: z.string().optional(),
+  playEventId: z.string().optional(),
   competition: z.enum(["KNOCKOUT", "LEAGUE"]).optional(),
   abandoned: z.boolean().optional(),
   fixture: z.object({

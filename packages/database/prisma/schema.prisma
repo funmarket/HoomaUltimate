@@ -1261,6 +1261,7 @@ model Event {
   playerInvites   EventPlayerInvite[]
   shares          EventShare[]
   formations      Formation[]
+  officiatingMatch OfficiatingMatch?
   checkIns        EventCheckIn[]
   chatRoom        EventChatRoom?
   rideOffers      RideOffer[]      @relation("RideOfferDestinationEvent")
