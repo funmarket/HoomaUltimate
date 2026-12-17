@@ -29,19 +29,30 @@ export function TournamentEntries({
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const open = detail.status === "REGISTRATION_OPEN";
   const [managed, setManaged] = useState<ManagedTeam[]>([]);
+  const [managedStatus, setManagedStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [teamId, setTeamId] = useState("");
 
   useEffect(() => {
     if (!open) return;
     let current = true;
+    setManagedStatus("loading");
     loadManagedTeams().then(
-      (teams) => current && setManaged(teams),
-      () => current && setManaged([]),
+      (teams) => {
+        if (!current) return;
+        setManaged(teams);
+        setManagedStatus("ready");
+      },
+      () => {
+        if (!current) return;
+        setManaged([]);
+        setManagedStatus("error");
+      },
     );
     return () => {
       current = false;
     };
-  }, [open, loadManagedTeams]);
+  }, [open, loadManagedTeams, loadAttempt]);
 
   const entered = new Set(detail.entries.flatMap((entry) => (entry.team ? [entry.team.id] : [])));
   const enterable = managed.filter((team) => !entered.has(team.id));
@@ -50,7 +61,25 @@ export function TournamentEntries({
 
   return (
     <>
-      {open && enterable.length > 0 ? (
+      {open && managedStatus === "loading" ? (
+        <p role="status">Loading your teams…</p>
+      ) : null}
+      {open && managedStatus === "error" ? (
+        <div className="panel" role="alert">
+          <p>Could not load your teams. Try again to request entry.</p>
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
+      {open && managedStatus === "ready" && enterable.length === 0 ? (
+        <p className="muted">No additional managed teams available to enter.</p>
+      ) : null}
+      {open && managedStatus === "ready" && enterable.length > 0 ? (
         <form
           className="panel tournaments-form"
           onSubmit={(event) => {
