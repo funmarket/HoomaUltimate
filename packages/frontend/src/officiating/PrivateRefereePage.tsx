@@ -19,7 +19,7 @@ type DraftPlayer = {
 };
 
 export function PrivateRefereePage({ fixtureId }: { fixtureId: string }) {
-  const account = useIdentityScope();
+  const account = useIdentityScope() ?? null;
   return (
     <PrivateRefereeWorkspace
       key={`${account ?? "anonymous"}:${fixtureId}`}
@@ -304,7 +304,13 @@ function PrivateRefereeWorkspace({
                           {event.incomingName ? ` → ${event.incomingName}` : ""}
                           {event.assistName ? ` · Assist: ${event.assistName}` : ""}
                         </span>
-                        <span>{event.side === "HOME" ? share.homeName : share.awayName}</span>
+                        <span>
+                          {event.side === "HOME"
+                            ? share.homeName
+                            : event.side === "AWAY"
+                              ? share.awayName
+                              : "Unattributed"}
+                        </span>
                       </p>
                     ))}
                     {!share.events.length ? <p>No match events recorded.</p> : null}

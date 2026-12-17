@@ -222,8 +222,8 @@ export class RefereeBoardService {
             clockSeconds: event.clockSeconds,
             playerName: event.playerName,
             incomingName: event.incomingName,
-            assistName: event.assistName,
-            ownGoal: event.ownGoal,
+            assistName: event.assistName ?? null,
+            ownGoal: event.ownGoal ?? false,
           }))
         : [],
       report: snapshot.report

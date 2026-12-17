@@ -1,8 +1,8 @@
 import { OfficiatingError } from "./officiating-error.js";
 
 type ParticipantInput = {
-  nickname?: string;
-  number?: number;
+  nickname?: string | undefined;
+  number?: number | undefined;
   role: "STARTER" | "BENCH";
 };
 

@@ -854,7 +854,7 @@ const privateRefereeSideStatsSchema = z.object({
 });
 const privateRefereeShareEventSchema = z.object({
   kind: officiatingEventKindSchema,
-  side: officiatingSideSchema,
+  side: officiatingSideSchema.nullable(),
   cardKind: officiatingCardKindSchema.nullable(),
   periodNumber: z.number().int().min(1),
   clockSeconds: z.number().int().nonnegative(),
