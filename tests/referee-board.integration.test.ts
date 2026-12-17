@@ -2530,6 +2530,8 @@ test("device replay persists acceptance separately from ACK and only closed evid
       },
     };
     const kickRecordedAt = new Date(new Date(session.serverClockAnchor).getTime() + 60_000);
+    f.clock.advance(120);
+    const acceptedAt = f.clock.now();
     const afterKick = await service.replayDeviceCommand(f.official.id, t, m, {
       epoch: session.epoch,
       token: session.token,
@@ -2540,7 +2542,32 @@ test("device replay persists acceptance separately from ACK and only closed evid
       command: kickCommand,
     });
     assert.deepEqual(afterKick.penaltySeries?.goals, { HOME: 1, AWAY: 0 });
-    const cutoff = new Date(kickRecordedAt.getTime() + 30 * 60 * 1000);
+    assert.equal(afterKick.lastShootoutActivityAt, acceptedAt.toISOString());
+    const persisted = await db.officiatingMatch.findUniqueOrThrow({
+      where: { tournamentMatchId: m },
+      select: { shootoutLedger: true },
+    });
+    assert.equal(
+      (persisted.shootoutLedger as { records: { at: string }[] }).records[0]?.at,
+      kickRecordedAt.toISOString(),
+    );
+
+    // A duplicate sporting command in a fresh envelope can reconcile a receipt without counting as activity.
+    f.clock.advance(60);
+    const duplicate = await service.replayDeviceCommand(f.official.id, t, m, {
+      epoch: session.epoch,
+      token: session.token,
+      sequence: 3,
+      idempotencyKey: "device-duplicate-kick-0001",
+      payloadDigest: devicePayloadDigest(kickCommand),
+      recordedAt: f.clock.now().toISOString(),
+      command: kickCommand,
+    });
+    assert.equal(duplicate.revision, afterKick.revision);
+    assert.equal(duplicate.penaltySeries?.kicks.length, 1);
+    assert.equal(duplicate.lastShootoutActivityAt, acceptedAt.toISOString());
+
+    const cutoff = new Date(acceptedAt.getTime() + 30 * 60 * 1000);
     assert.equal(
       await service.expire({ type: "TOURNAMENT", tournamentId: t, matchId: m }, cutoff, "KNOCKOUT"),
       false,
@@ -2550,23 +2577,26 @@ test("device replay persists acceptance separately from ACK and only closed evid
     const ack = await service.acknowledgeDeviceFlush(f.official.id, t, m, {
       epoch: session.epoch,
       token: session.token,
-      acknowledgedSequence: 2,
+      acknowledgedSequence: 3,
       outboxRemainingCount: 0,
     });
     assert.equal(ack.syncState, "SYNCED");
     const closed = await service.closeDeviceRecording(f.official.id, t, m, {
       epoch: session.epoch,
       token: session.token,
-      lastSequence: 2,
+      lastSequence: 3,
     });
     assert.equal(closed.syncState, "CLOSED");
-    assert.equal(closed.closureReceipt?.lastSequence, 2);
+    assert.equal(closed.closureReceipt?.lastSequence, 3);
     assert.equal(closed.closureReceipt?.boardRevision, afterKick.revision);
-    f.clock.advance(30 * 60);
-    assert.equal(
-      await service.expire({ type: "TOURNAMENT", tournamentId: t, matchId: m }, cutoff, "KNOCKOUT"),
-      true,
-    );
+    const context = { type: "TOURNAMENT" as const, tournamentId: t, matchId: m };
+    assert.equal(await service.expire(context, new Date(cutoff.getTime() - 1), "KNOCKOUT"), false);
+    f.clock.advance(29 * 60);
+    const interruptions = await Promise.all([
+      service.expire(context, cutoff, "KNOCKOUT"),
+      service.expire(context, cutoff, "KNOCKOUT"),
+    ]);
+    assert.equal(interruptions.filter(Boolean).length, 1);
     const interrupted = await service.state(f.organizer.id, t, m);
     assert.equal(interrupted.shootoutInterruptedAt, cutoff.toISOString());
     assert.deepEqual(interrupted.penaltySeries?.goals, { HOME: 1, AWAY: 0 });

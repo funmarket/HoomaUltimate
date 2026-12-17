@@ -474,12 +474,17 @@ export class RefereeBoardService {
           break;
       }
       const updated = await tx.lockBoard(tournamentId, tournamentMatchId);
-      const shootoutAction =
+      // An accepted new sporting action counts as activity when it reaches the server.
+      // The ledger still keeps the original device time. Retries and sync alone do not reset the timer.
+      const shootoutAcceptedAt =
+        updated.revision > board.revision &&
         input.command.kind === "PERIOD" &&
         input.command.payload.command === "SHOOTOUT" &&
-        input.command.payload.shootoutCommand?.action.kind !== "START";
-      if (shootoutAction) {
-        await tx.saveBoard(updated.id, { lastShootoutActivityAt: recordedAt });
+        input.command.payload.shootoutCommand
+          ? this.now()
+          : null;
+      if (shootoutAcceptedAt) {
+        await tx.saveBoard(updated.id, { lastShootoutActivityAt: shootoutAcceptedAt });
       }
       await tx.insertDeviceCommandReceipt({
         recordingId: recording.id,
@@ -495,7 +500,7 @@ export class RefereeBoardService {
         lastDeviceRecordedAt: recordedAt,
         lastAcceptedSequence: input.sequence,
         lastCommandBoardRevision: updated.revision,
-        lastShootoutActivityAt: shootoutAction ? recordedAt : recording.lastShootoutActivityAt,
+        lastShootoutActivityAt: shootoutAcceptedAt ?? recording.lastShootoutActivityAt,
       });
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
