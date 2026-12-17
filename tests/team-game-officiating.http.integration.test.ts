@@ -401,6 +401,15 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     "post-kickoff reassignment is refused without changing the appointed official",
   );
 
+  // The isolated reassignment journey must not contribute a second live match
+  // to the career and team aggregate assertions below.
+  assert.ok(generalGame.challengeId);
+  await db.$transaction([
+    db.officiatingMatch.deleteMany({ where: { teamGameId: generalGame.id } }),
+    db.teamGameOfficiatingAgreement.delete({ where: { gameId: generalGame.id } }),
+    db.teamChallenge.delete({ where: { id: generalGame.challengeId } }),
+  ]);
+
   const pickerGame = await fixture();
   const pickerPath = `/games/${pickerGame.id}/referee/setup`;
   await db.teamPlayer.create({
@@ -424,24 +433,16 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     where: { userId: referee.userId },
     data: { refereeDirectoryOptIn: false },
   });
-  await call(homeCoach, pickerPath, proposalBody, 409);
-  assert.equal(
-    await db.teamGameOfficiatingAgreement.findUnique({
-      where: { gameId: pickerGame.id },
-    }),
-    null,
-    "a stale opt-out selection is rejected without saving",
-  );
-  await db.userPresentation.update({
-    where: { userId: referee.userId },
-    data: { refereeDirectoryOptIn: true },
-  });
   const selected = (await call(
     homeCoach,
     pickerPath,
     proposalBody,
   )) as TeamGameOfficiatingSetupState;
-  assert.equal(selected.refereeUserId, referee.userId);
+  assert.equal(
+    selected.refereeUserId,
+    referee.userId,
+    "directory opt-out does not disable appointment by active username",
+  );
   assert.equal(selected.reviewerUserId, reviewer.userId);
   assert.deepEqual(selected.agreed, { HOME: true, AWAY: false });
   const reloaded = (await call(homeCoach, pickerPath, undefined)) as TeamGameOfficiatingSetupState;
@@ -454,9 +455,13 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.deepEqual(reloaded.agreed, { HOME: true, AWAY: false });
   const staleGame = await fixture();
   const stalePath = `/games/${staleGame.id}/referee/setup`;
-  await db.userPresentation.update({
-    where: { userId: referee.userId },
-    data: { refereeDirectoryOptIn: false },
+  const sanction = await db.userSanction.create({
+    data: {
+      targetUserId: referee.userId,
+      actorUserId: reviewer.userId,
+      actionType: "ACCOUNT_DISABLED",
+      reason: "Integration fixture: disabled referee account",
+    },
   });
   await call(homeCoach, stalePath, { ...proposalBody, expectedRevision: 0 }, 409);
   assert.equal(
@@ -464,8 +469,12 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       where: { gameId: staleGame.id },
     }),
     null,
-    "opt-out between directory read and proposal prevents persistence",
+    "account disablement prevents persistence",
   );
+  await db.userSanction.update({
+    where: { id: sanction.id },
+    data: { clearedAt: new Date(), clearedByUserId: reviewer.userId },
+  });
   await db.userPresentation.update({
     where: { userId: referee.userId },
     data: { refereeDirectoryOptIn: true },
