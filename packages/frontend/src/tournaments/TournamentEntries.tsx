@@ -29,9 +29,7 @@ export function TournamentEntries({
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const open = detail.status === "REGISTRATION_OPEN";
   const [managed, setManaged] = useState<ManagedTeam[]>([]);
-  const [managedStatus, setManagedStatus] = useState<
-    "loading" | "ready" | "error"
-  >("loading");
+  const [managedStatus, setManagedStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [teamId, setTeamId] = useState("");
 
@@ -56,18 +54,14 @@ export function TournamentEntries({
     };
   }, [open, loadManagedTeams, loadAttempt]);
 
-  const entered = new Set(
-    detail.entries.flatMap((entry) => (entry.team ? [entry.team.id] : [])),
-  );
+  const entered = new Set(detail.entries.flatMap((entry) => (entry.team ? [entry.team.id] : [])));
   const enterable = managed.filter((team) => !entered.has(team.id));
   // A Team that has just entered leaves the list, so a remembered choice must not outlive it.
   const choice = enterable.some((team) => team.id === teamId) ? teamId : "";
 
   return (
     <>
-      {open && managedStatus === "loading" ? (
-        <p role="status">Loading your teams…</p>
-      ) : null}
+      {open && managedStatus === "loading" ? <p role="status">Loading your teams…</p> : null}
       {open && managedStatus === "error" ? (
         <div className="panel" role="alert">
           <p>Could not load your teams. Try again to request entry.</p>
@@ -96,11 +90,7 @@ export function TournamentEntries({
         >
           <label className="hooma-field">
             <span>Enter a team you manage</span>
-            <select
-              value={choice}
-              required
-              onChange={(e) => setTeamId(e.target.value)}
-            >
+            <select value={choice} required onChange={(e) => setTeamId(e.target.value)}>
               <option value="">Choose a team</option>
               {enterable.map((team) => (
                 <option key={team.id} value={team.id}>
@@ -118,9 +108,7 @@ export function TournamentEntries({
           </button>
         </form>
       ) : null}
-      {detail.entries.length === 0 ? (
-        <p className="muted">No teams yet.</p>
-      ) : null}
+      {detail.entries.length === 0 ? <p className="muted">No teams yet.</p> : null}
       <ul className="tournaments-entries">
         {detail.entries.map((entry) => (
           <li key={entry.id} className="panel">
@@ -138,11 +126,7 @@ export function TournamentEntries({
                 />
               </Link>
             ) : (
-              <TeamBadge
-                name={UNAVAILABLE}
-                src={null}
-                className="tournaments-entry-crest"
-              />
+              <TeamBadge name={UNAVAILABLE} src={null} className="tournaments-entry-crest" />
             )}
             <span className="tournaments-entry-name">
               {entry.team ? (
@@ -169,8 +153,7 @@ export function TournamentEntries({
                     disabled={busy}
                     onClick={() =>
                       void run(
-                        () =>
-                          tournaments.decide(detail.id, entry.id, "ACCEPTED"),
+                        () => tournaments.decide(detail.id, entry.id, "ACCEPTED"),
                         "Team accepted.",
                       )
                     }
@@ -183,8 +166,7 @@ export function TournamentEntries({
                     disabled={busy}
                     onClick={() =>
                       void run(
-                        () =>
-                          tournaments.decide(detail.id, entry.id, "REJECTED"),
+                        () => tournaments.decide(detail.id, entry.id, "REJECTED"),
                         "Entry declined.",
                       )
                     }
@@ -212,10 +194,7 @@ export function TournamentEntries({
                   className="hooma-outline-control hooma-action"
                   disabled={busy}
                   onClick={() =>
-                    void run(
-                      () => tournaments.withdraw(detail.id, entry.id),
-                      "Entry withdrawn.",
-                    )
+                    void run(() => tournaments.withdraw(detail.id, entry.id), "Entry withdrawn.")
                   }
                 >
                   Withdraw

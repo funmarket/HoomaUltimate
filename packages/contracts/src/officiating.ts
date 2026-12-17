@@ -36,12 +36,7 @@ export const officiatingPhaseSchema = z.enum([
   "FULL_TIME",
 ]);
 export const officiatingSideSchema = z.enum(["HOME", "AWAY"]);
-export const officiatingEventKindSchema = z.enum([
-  "GOAL",
-  "FOUL",
-  "CARD",
-  "SUB",
-]);
+export const officiatingEventKindSchema = z.enum(["GOAL", "FOUL", "CARD", "SUB"]);
 export const officiatingCardKindSchema = z.enum(["WARNING", "YELLOW", "RED"]);
 export const officiatingAssignmentStatusSchema = z.enum([
   "PENDING",
@@ -107,12 +102,8 @@ export const officiatingResponseSchema = z
   })
   .strict();
 
-export const officiatingRevokeSchema = z
-  .object({ expectedRevision: revision })
-  .strict();
-export const officiatingReportSubmitSchema = z
-  .object({ expectedRevision: revision })
-  .strict();
+export const officiatingRevokeSchema = z.object({ expectedRevision: revision }).strict();
+export const officiatingReportSubmitSchema = z.object({ expectedRevision: revision }).strict();
 
 const factsDigest = z.string().regex(/^[0-9a-f]{64}$/);
 /** The organizer reviews the report by its facts digest; a changed report is refused as stale. */
@@ -173,10 +164,7 @@ export const officiatingReportSchema = z.object({
     })
     .nullable()
     .optional(),
-  shootout: z
-    .object({ home: z.number(), away: z.number() })
-    .nullable()
-    .optional(),
+  shootout: z.object({ home: z.number(), away: z.number() }).nullable().optional(),
   status: officiatingReportStatusSchema,
   returnReason: z.string().nullable(),
   confirmedByName: z.string().nullable(),
@@ -251,9 +239,7 @@ export const shootoutLedgerSchema = z.object({
   }),
   initialKicks: z.union([z.literal(3), z.literal(5)]),
   players: z.object({ HOME: z.array(id), AWAY: z.array(id) }),
-  namedSubstitutes: z
-    .object({ HOME: z.array(id), AWAY: z.array(id) })
-    .optional(),
+  namedSubstitutes: z.object({ HOME: z.array(id), AWAY: z.array(id) }).optional(),
   substitutionRemaining: z
     .object({
       HOME: z.number().int().nonnegative(),
@@ -320,22 +306,14 @@ export const officiatingPeriodSchema = z
       .optional(),
   })
   .strict()
-  .refine(
-    (input) =>
-      (input.command === "SHOOTOUT") === Boolean(input.shootoutCommand),
-    {
-      path: ["shootoutCommand"],
-      message: "Provide an individual shootout command",
-    },
-  )
-  .refine(
-    (input) =>
-      (input.command === "ANNOUNCE_WINNER") === Boolean(input.announcement),
-    {
-      path: ["announcement"],
-      message: "A winner announcement requires a side and a structured reason",
-    },
-  )
+  .refine((input) => (input.command === "SHOOTOUT") === Boolean(input.shootoutCommand), {
+    path: ["shootoutCommand"],
+    message: "Provide an individual shootout command",
+  })
+  .refine((input) => (input.command === "ANNOUNCE_WINNER") === Boolean(input.announcement), {
+    path: ["announcement"],
+    message: "A winner announcement requires a side and a structured reason",
+  })
   .refine(
     (input) =>
       !input.shootout ||
@@ -343,8 +321,7 @@ export const officiatingPeriodSchema = z
         input.shootout.home !== input.shootout.away),
     {
       path: ["shootout"],
-      message:
-        "Only the final whistle or report seal takes a shootout, with distinct scores",
+      message: "Only the final whistle or report seal takes a shootout, with distinct scores",
     },
   );
 
@@ -355,9 +332,7 @@ export const officiatingStoppageReasonSchema = z.enum([
   "TIME_WASTING",
   "OTHER",
 ]);
-export type OfficiatingStoppageReason = z.infer<
-  typeof officiatingStoppageReasonSchema
->;
+export type OfficiatingStoppageReason = z.infer<typeof officiatingStoppageReasonSchema>;
 
 const stoppageId = z.string().uuid();
 export const officiatingStoppageSchema = z.discriminatedUnion("command", [
@@ -472,9 +447,7 @@ export const officiatingDeviceReplaySchema = z
     payloadDigest: deviceDigest,
     recordedAt: z.string().datetime(),
     command: z.discriminatedUnion("kind", [
-      z
-        .object({ kind: z.literal("PERIOD"), payload: officiatingPeriodSchema })
-        .strict(),
+      z.object({ kind: z.literal("PERIOD"), payload: officiatingPeriodSchema }).strict(),
       z
         .object({
           kind: z.literal("STOPPAGE"),
@@ -487,9 +460,7 @@ export const officiatingDeviceReplaySchema = z
           payload: officiatingAddedTimeSchema,
         })
         .strict(),
-      z
-        .object({ kind: z.literal("EVENT"), payload: officiatingEventSchema })
-        .strict(),
+      z.object({ kind: z.literal("EVENT"), payload: officiatingEventSchema }).strict(),
     ]),
   })
   .strict();
@@ -733,48 +704,26 @@ export const officiatingStateSchema = z.object({
 
 export type OfficiatingPhase = z.infer<typeof officiatingPhaseSchema>;
 export type OfficiatingActivation = z.infer<typeof officiatingActivationSchema>;
-export type OfficiatingAppointment = z.infer<
-  typeof officiatingAppointmentSchema
->;
+export type OfficiatingAppointment = z.infer<typeof officiatingAppointmentSchema>;
 export type OfficiatingResponse = z.infer<typeof officiatingResponseSchema>;
 export type OfficiatingRevoke = z.infer<typeof officiatingRevokeSchema>;
-export type OfficiatingReportSubmit = z.infer<
-  typeof officiatingReportSubmitSchema
->;
+export type OfficiatingReportSubmit = z.infer<typeof officiatingReportSubmitSchema>;
 export type OfficiatingPeriod = z.infer<typeof officiatingPeriodSchema>;
 export type OfficiatingStoppage = z.infer<typeof officiatingStoppageSchema>;
 export type OfficiatingAddedTime = z.infer<typeof officiatingAddedTimeSchema>;
 export type OfficiatingEvent = z.infer<typeof officiatingEventSchema>;
-export type OfficiatingDevicePrepare = z.infer<
-  typeof officiatingDevicePrepareSchema
->;
-export type OfficiatingDeviceReplay = z.infer<
-  typeof officiatingDeviceReplaySchema
->;
+export type OfficiatingDevicePrepare = z.infer<typeof officiatingDevicePrepareSchema>;
+export type OfficiatingDeviceReplay = z.infer<typeof officiatingDeviceReplaySchema>;
 export type OfficiatingDeviceAck = z.infer<typeof officiatingDeviceAckSchema>;
-export type OfficiatingDeviceClose = z.infer<
-  typeof officiatingDeviceCloseSchema
->;
-export type OfficiatingDeviceOverride = z.infer<
-  typeof officiatingDeviceOverrideSchema
->;
-export type OfficiatingDeviceSession = z.infer<
-  typeof officiatingDeviceSessionSchema
->;
-export type OfficiatingDeviceReceipt = z.infer<
-  typeof officiatingDeviceReceiptSchema
->;
+export type OfficiatingDeviceClose = z.infer<typeof officiatingDeviceCloseSchema>;
+export type OfficiatingDeviceOverride = z.infer<typeof officiatingDeviceOverrideSchema>;
+export type OfficiatingDeviceSession = z.infer<typeof officiatingDeviceSessionSchema>;
+export type OfficiatingDeviceReceipt = z.infer<typeof officiatingDeviceReceiptSchema>;
 export type OfficiatingSideLineup = z.infer<typeof officiatingSideLineupSchema>;
 export type OfficiatingState = z.infer<typeof officiatingStateSchema>;
-export type OfficiatingTimelineEvent = z.infer<
-  typeof officiatingTimelineEventSchema
->;
-export type OfficiatingReportReturn = z.infer<
-  typeof officiatingReportReturnSchema
->;
-export type OfficiatingReportConfirm = z.infer<
-  typeof officiatingReportConfirmSchema
->;
+export type OfficiatingTimelineEvent = z.infer<typeof officiatingTimelineEventSchema>;
+export type OfficiatingReportReturn = z.infer<typeof officiatingReportReturnSchema>;
+export type OfficiatingReportConfirm = z.infer<typeof officiatingReportConfirmSchema>;
 
 const teamGameCommand = { expectedRevision: revision };
 const officiatingReason = z.string().trim().min(3).max(300);
@@ -789,14 +738,10 @@ export const teamGameOfficiatingSetupSchema = z.discriminatedUnion("command", [
       reviewerUserId: id,
     })
     .strict()
-    .refine(
-      (input) =>
-        Boolean(input.refereeUsername) !== Boolean(input.refereeUserId),
-      {
-        message: "Choose exactly one referee selection",
-        path: ["refereeUsername"],
-      },
-    ),
+    .refine((input) => Boolean(input.refereeUsername) !== Boolean(input.refereeUserId), {
+      message: "Choose exactly one referee selection",
+      path: ["refereeUsername"],
+    }),
   z.object({ ...teamGameCommand, command: z.literal("APPROVE") }).strict(),
   z.object({ ...teamGameCommand, command: z.literal("WITHDRAW") }).strict(),
   z.object({ ...teamGameCommand, command: z.literal("READY") }).strict(),
@@ -807,9 +752,7 @@ export const teamGameOfficiatingSetupSchema = z.discriminatedUnion("command", [
       reviewerUserId: id,
     })
     .strict(),
-  z
-    .object({ ...teamGameCommand, command: z.literal("APPROVE_REVIEWER") })
-    .strict(),
+  z.object({ ...teamGameCommand, command: z.literal("APPROVE_REVIEWER") }).strict(),
   z
     .object({
       ...teamGameCommand,
@@ -826,9 +769,7 @@ export const teamGameOfficiatingSetupSchema = z.discriminatedUnion("command", [
     .strict(),
 ]);
 
-export type TeamGameOfficiatingSetup = z.infer<
-  typeof teamGameOfficiatingSetupSchema
->;
+export type TeamGameOfficiatingSetup = z.infer<typeof teamGameOfficiatingSetupSchema>;
 export interface TeamGameOfficiatingSetupState {
   readonly revision: number;
   readonly status: "SETUP" | "LIVE" | "ABANDONED" | "CLOSED";
@@ -904,13 +845,9 @@ export const privateRefereeFixtureCreateSchema = z
     consentAttested: z.literal(true),
   })
   .strict();
-export type PrivateRefereeFixtureCreate = z.infer<
-  typeof privateRefereeFixtureCreateSchema
->;
+export type PrivateRefereeFixtureCreate = z.infer<typeof privateRefereeFixtureCreateSchema>;
 export const privateRefereeFixtureCreatedSchema = z.object({ id });
-export type PrivateRefereeFixtureCreated = z.infer<
-  typeof privateRefereeFixtureCreatedSchema
->;
+export type PrivateRefereeFixtureCreated = z.infer<typeof privateRefereeFixtureCreatedSchema>;
 
 const privateRefereeSideStatsSchema = z.object({
   goals: z.number().int().nonnegative(),
