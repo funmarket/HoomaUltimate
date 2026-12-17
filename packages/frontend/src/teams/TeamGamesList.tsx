@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TeamMatchCard } from "@hooma/ui/team";
+import type { TeamGameSpectatorPage } from "@hooma/contracts";
+import { useHoomaFrontend } from "../context";
 import type { TeamGameSummary } from "../api";
 import { friendlyDate } from "./team-format";
 import { useTeamsText } from "./use-teams-text";
@@ -40,6 +42,51 @@ export function TeamGamesList({
   const [saveFailed, setSaveFailed] = useState(false);
   const focusAfterMove = useRef<HTMLButtonElement | null>(null);
 
+  const { api } = useHoomaFrontend();
+  const [discovery, setDiscovery] = useState<{
+    api: typeof api;
+    data: TeamGameSpectatorPage;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const activeRequest = useRef<AbortController | null>(null);
+  const page = discovery?.api === api ? discovery.data : null;
+
+  async function loadGames(cursor: string | null) {
+    if (activeRequest.current) return;
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    setLoading(true);
+    setLoadFailed(false);
+    try {
+      const data = await api.teams.discoverGames(cursor, controller.signal);
+      if (controller.signal.aborted) return;
+      setDiscovery((current) => ({
+        api,
+        data: {
+          games:
+            cursor && current?.api === api ? [...current.data.games, ...data.games] : data.games,
+          nextCursor: data.nextCursor,
+        },
+      }));
+    } catch {
+      if (!controller.signal.aborted) setLoadFailed(true);
+    } finally {
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setLoading(false);
+      }
+    }
+  }
+
+  useEffect(() => {
+    void loadGames(null);
+    return () => {
+      activeRequest.current?.abort();
+      activeRequest.current = null;
+    };
+  }, [api]);
+
   useLayoutEffect(() => {
     // The browser can drop keyboard focus when React moves a card in the list.
     focusAfterMove.current?.focus();
@@ -64,22 +111,27 @@ export function TeamGamesList({
   }
 
   // Local preferences may reorder authorized rows, never fetch or reconstruct other games.
-  const gamesById = new Map(games.map((game) => [game.id, game]));
-  const ordered = pins.flatMap((id) => {
-    const game = gamesById.get(id);
-    if (!game) return [];
-    gamesById.delete(id);
-    return [game];
-  });
-  const pinnedCount = ordered.length;
-  ordered.push(...gamesById.values());
+  const gamesById = new Map(
+    [...games, ...(page?.games ?? [])].reverse().map((game) => [game.id, game]),
+  );
+  // Keep manager games first without replacing their authorized presentation with the spectator DTO.
+  const orderedIds = new Set([
+    ...pins,
+    ...games.map((game) => game.id),
+    ...(page?.games ?? []).map((game) => game.id),
+  ]);
+  const pinnedIds = new Set(pins);
 
   return (
     <>
       {saveFailed ? <p role="status">{t("gamePinSaveFailed")}</p> : null}
+      {!loading && !loadFailed && !gamesById.size ? <p className="muted">{t("noGames")}</p> : null}
       <div className="game-list">
-        {ordered.map((game, index) => {
-          const pinned = index < pinnedCount;
+        {[...orderedIds].map((id) => {
+          const game = gamesById.get(id);
+          if (!game) return null;
+          const pinned = pinnedIds.has(game.id);
+          const spectatorScore = "officialScore" in game ? game.officialScore : null;
           const href = `/teams/games/${encodeURIComponent(game.id)}`;
           return (
             <TeamMatchCard
@@ -91,7 +143,14 @@ export function TeamGamesList({
               away={game.awayTeam}
               dateLabel={friendlyDate(game.scheduledAt)}
               formatLabel={game.format ? game.format.replaceAll("_", " ") : null}
-              venue={game.place?.name || game.venueName || game.address}
+              venue={
+                game.place?.name || ("venueName" in game ? game.venueName || game.address : null)
+              }
+              {...(spectatorScore
+                ? {
+                    centerLabel: `${spectatorScore.homeScore} : ${spectatorScore.awayScore}`,
+                  }
+                : {})}
               href={href}
             >
               {game.place ? <a href={`/pitch/${game.place.id}`}>View Pitch</a> : null}
@@ -110,6 +169,21 @@ export function TeamGamesList({
           );
         })}
       </div>
+      {loading ? (
+        <p className="muted" role="status">
+          {t("loading")}
+        </p>
+      ) : null}
+      {loadFailed ? <p role="status">{t("loadGamesFailed")}</p> : null}
+      {!loading && (loadFailed || page?.nextCursor) ? (
+        <button
+          className="hooma-outline-control hooma-action"
+          type="button"
+          onClick={() => void loadGames(page?.nextCursor ?? null)}
+        >
+          {loadFailed ? t("retryGames") : t("moreGames")}
+        </button>
+      ) : null}
     </>
   );
 }

@@ -579,12 +579,11 @@ export function TeamsPage() {
               </div>
               {memberError ? <div className="error-box">{memberError}</div> : null}
               {memberLoading ? <p className="muted">Loading games…</p> : null}
-              {!memberLoading && memberStateSession === session && !games.length ? (
-                <p className="muted">No accepted Team games yet.</p>
-              ) : null}
-              {session && memberStateSession === session && games.length ? (
-                <TeamGamesList key={me.id} accountId={me.id} games={games} />
-              ) : null}
+              <TeamGamesList
+                key={me.id}
+                accountId={me.id}
+                games={memberStateSession === session ? games : []}
+              />
             </section>
           </div>
         )

@@ -108,10 +108,22 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     if (url.pathname === "/api/v1/teams/managed")
       return json([{ id: "team-a", name: "Alpha", slug: "alpha", badgeUrl: null }]);
     if (url.pathname === "/api/v1/teams/challenges/incoming")
-      return account === "slow" ? previousRead : json(accounts.get(account));
+      return account === "slow" ? previousRead : json(accounts.get(account) ?? []);
     if (url.pathname === "/api/v1/teams/challenges/outgoing") return json([]);
+    if (url.pathname === "/api/v1/teams/games/discover")
+      return json({
+        games:
+          account === "spectator"
+            ? [games[2]]
+            : account === "account-a"
+              ? visibleGames.slice(0, 1)
+              : [],
+        nextCursor: null,
+      });
     if (url.pathname === "/api/v1/teams/games")
-      return json(account === "account-b" ? games.slice(1) : visibleGames);
+      return json(
+        account === "account-b" ? games.slice(1) : account === "spectator" ? [] : visibleGames,
+      );
     if (url.pathname.startsWith("/api/v1/teams/challenges/") && url.pathname.endsWith("/accept")) {
       const id = url.pathname.split("/").at(-2);
       const challenge = accounts.get(account)?.find((row) => row.id === id);
@@ -295,6 +307,12 @@ test("Teams artwork menu preserves all five actions and scopes the live Requests
     await previousRead;
   });
   assert.equal(view.container.querySelector(".teams-menu__badge")?.textContent, "11");
+
+  view.rerender(makeTree("spectator"));
+  await testing.waitFor(() =>
+    assert.ok(requests.includes("spectator GET /api/v1/teams/games/discover")),
+  );
+  await view.findByRole("link", { name: "Gamma vs Opponent" });
 
   testing.cleanup();
 });

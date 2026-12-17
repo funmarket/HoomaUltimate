@@ -11,5 +11,21 @@ export function createTeamGameListRouter(service: TeamGameListService): Router {
       res.json(await service.list(getAuth(req).userId, String(req.params.teamId)));
     }),
   );
+  router.get(
+    "/games/discover",
+    asyncHandler(async (req, res) => {
+      getAuth(req);
+      res.set("Cache-Control", "private, no-store");
+      res.json(await service.discover(req.query.cursor));
+    }),
+  );
+  router.get(
+    "/games/discover/:gameId",
+    asyncHandler(async (req, res) => {
+      getAuth(req);
+      res.set("Cache-Control", "private, no-store");
+      res.json(await service.spectatorGame(String(req.params.gameId)));
+    }),
+  );
   return router;
 }

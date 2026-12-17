@@ -80,6 +80,7 @@ test("the saved match opens read-only for either coach, never creates a game, an
   const original = globalThis.fetch;
   const calls: string[] = [];
   let gameMode: "ok" | "fail" | "denied" = "ok";
+  let hasSpectatorAccess = false;
   let messagesMode: "ok" | "denied" | "fail" | "hold" = "ok";
   let releaseHold: (() => void) | null = null;
   let refreshFails = false;
@@ -98,6 +99,19 @@ test("the saved match opens read-only for either coach, never creates a game, an
       if (gameMode === "denied") return json({ error: { message: "nope" } }, 404);
       return json(game);
     }
+    if (pathname === "/api/v1/teams/games/discover/game-1")
+      return hasSpectatorAccess
+        ? json({
+            id: "game-1",
+            status: "COMPLETED",
+            format: "FIVE_V_FIVE",
+            scheduledAt: null,
+            homeTeam: { id: "t-a", name: "Alpha FC" },
+            awayTeam: { id: "t-b", name: "Beta United" },
+            place: null,
+            officialScore: { homeScore: 2, awayScore: 1 },
+          })
+        : json({ error: { message: "nope" } }, 404);
     if (pathname === "/api/v1/teams/challenges/ch-1/messages") {
       if (messagesMode === "denied") return json({ error: { message: "nope" } }, 404);
       if (method === "GET" && messagesMode === "fail")
@@ -240,6 +254,20 @@ test("the saved match opens read-only for either coach, never creates a game, an
     gameMode = "denied";
     view = mount(ctx, "/teams/games/game-1", [gameRoute]);
     await view.findByText(/not available to your account/);
+    rtl.cleanup();
+    hasSpectatorAccess = true;
+    const spectatorCalls = calls.length;
+    view = mount(ctx, "/teams/games/game-1", [gameRoute]);
+    await view.findByText("2 : 1");
+    assert.ok(view.getByText(/Alpha FC/));
+    assert.equal(view.queryByText("Open Referee Board"), null);
+    assert.equal(view.queryByLabelText("Message"), null);
+    assert.deepEqual(
+      calls.slice(spectatorCalls).filter((path) => path.includes("/api/v1/")),
+      ["GET /api/v1/teams/games/game-1", "GET /api/v1/teams/games/discover/game-1"],
+    );
+    hasSpectatorAccess = false;
+
     rtl.cleanup();
     gameMode = "ok";
 
