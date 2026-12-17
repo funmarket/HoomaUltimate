@@ -1,3 +1,4 @@
+import { preparationCommand } from "./helpers/officiating-preparation.js";
 import assert from "node:assert/strict";
 import { constants, generateKeyPairSync, privateDecrypt } from "node:crypto";
 import test from "node:test";
@@ -325,6 +326,12 @@ test("Tournament organizer can resolve and replace a referee by username before 
       service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
       { code: "OFFICIATING_FORBIDDEN" },
     );
+    state = await service.period(
+      f.replacementOfficial.id,
+      t,
+      m,
+      preparationCommand(state.revision),
+    );
     const [kickoff, replacement] = await Promise.allSettled([
       service.period(f.replacementOfficial.id, t, m, {
         command: "KICKOFF",
@@ -456,9 +463,10 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
 
     // Replacement behavior is covered with two distinct officials in the focused reassignment journey.
 
+    state = await service.period(f.official.id, t, m, preparationCommand(state.revision));
     // Kickoff needs a frozen lineup for each side. Without one it is refused, and the board does not move.
     await assert.rejects(
-      service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: 3 }),
+      service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
       { code: "OFFICIATING_NOT_READY" },
     );
     assert.equal((await service.state(f.official.id, t, m)).phase, "READY");
@@ -517,7 +525,11 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
       "time passing does not kick off",
     );
 
-    state = await service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: 3 });
+    const preparedRevision = state.revision;
+    state = await service.period(f.official.id, t, m, {
+      command: "KICKOFF",
+      expectedRevision: preparedRevision,
+    });
     await assert.rejects(
       service.appoint(f.organizer.id, t, m, {
         mode: "USERNAME",
@@ -532,11 +544,20 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     assert.equal(state.phase, "FIRST_HALF");
     assert.equal(state.clockRunning, true);
     // The rule set is frozen with the kickoff anchor, in the same transaction and under the same lock.
-    assert.deepEqual(state.rules, { revision: 1, periodSeconds: 2700 });
+    assert.deepEqual(state.rules, {
+      revision: preparedRevision,
+      periodSeconds: 2700,
+      regulation: {
+        template: "STANDARD",
+        clockMode: "CONTINUOUS",
+        resolution: "KNOCKOUT",
+        halfTimeMinutes: 0,
+      },
+    });
     assert.deepEqual(
       (await db.officiatingMatch.findUniqueOrThrow({ where: { tournamentMatchId: m } }))
         .rulesRevision,
-      1,
+      preparedRevision,
     );
     await assert.rejects(
       service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
@@ -902,9 +923,10 @@ test("Concurrent commands on one revision: exactly one is recorded, the other is
       starterUserIds: [f.players.away1.id],
       benchUserIds: [],
     });
+    const prepared = await service.period(f.organizer.id, t, m, preparationCommand(2));
     const kicked = await service.period(f.organizer.id, t, m, {
       command: "KICKOFF",
-      expectedRevision: 2,
+      expectedRevision: prepared.revision,
     });
 
     const race = (key: string) =>
@@ -1178,6 +1200,7 @@ async function reachFullTime(
     starterUserIds: [f.players.away1.id],
     benchUserIds: [],
   });
+  state = await service.period(f.official.id, t, m, preparationCommand(state.revision));
   state = await service.period(f.official.id, t, m, {
     command: "KICKOFF",
     expectedRevision: state.revision,

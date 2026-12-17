@@ -1,5 +1,7 @@
 import type {
+  ExtraTimeRules,
   MatchRefereeCandidate,
+  OfficiatingPreparationRecord,
   OfficiatingStoppageReason,
   ShootoutLedger,
 } from "@hooma/contracts/officiating";
@@ -12,6 +14,8 @@ import type { ClockState } from "../domain/match-clock.js";
 export type AssignmentStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
 
 export interface BoardRow extends ClockState {
+  readonly preparation?: OfficiatingPreparationRecord | null;
+  readonly halfTimeEndsAt?: Date | null;
   readonly activeStoppageId?: string | null;
   readonly activeStoppageReason?: OfficiatingStoppageReason | null;
   readonly extraTimePeriodStartSeconds: number | null;
@@ -203,6 +207,15 @@ export interface FixtureTx {
    * result and participant writes take), then the board row, then returns the board read after those locks.
    */
   lockBoard(tournamentId: string, tournamentMatchId: string): Promise<BoardRow>;
+  tournamentKickoffFixture?(
+    tournamentId: string,
+    matchId: string,
+  ): Promise<{
+    ready: boolean;
+    home: string | null;
+    away: string | null;
+    extraTime?: ExtraTimeRules;
+  }>;
   frozenLineup(matchId: string): Promise<LineupRow[]>;
   prepareKickoff?(matchId: string, officialId: string, now: Date): Promise<LineupRow[]>;
   assertReviewer?(matchId: string, userId: string): Promise<void>;
@@ -315,6 +328,11 @@ export interface RefereeBoardStore {
     > | null;
   }>;
   displayNames(userIds: readonly string[], privateFixtureId?: string): Promise<Map<string, string>>;
+  preMatchTeamRoster?(
+    matchId: string,
+    actor: string,
+    now: Date,
+  ): Promise<{ lineup: LineupRow[]; ready: boolean }>;
   appointmentCandidates?(teamIds: readonly string[]): Promise<MatchRefereeCandidate[]>;
 }
 

@@ -303,7 +303,6 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
             {canShowBoard ? (
               <RefereeBoardPanel
                 api={boardApi}
-                teamGameKickoffReady={state.canKickoff}
                 onSetupChanged={() => setRefresh((value) => value + 1)}
                 tournamentId={gameId}
                 matchId={gameId}

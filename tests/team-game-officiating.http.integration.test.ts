@@ -1,3 +1,4 @@
+import { preparationCommand } from "./helpers/officiating-preparation.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -222,6 +223,9 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       decision: "ACCEPT",
       expectedRevision: board.revision,
     });
+    board = await command(referee, "period", preparationCommand(board.revision));
+    assert.equal(board.preparation?.roster.HOME.length, 5);
+    assert.equal(board.preparation?.roster.AWAY.length, 5);
     await call(
       referee,
       `${path}/period`,
@@ -407,6 +411,13 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       },
       body: JSON.stringify(body),
     });
+  generalBoard = officiatingStateSchema.parse(
+    await call(
+      replacementReferee,
+      `${boardPath}/period`,
+      preparationCommand(generalBoard.revision),
+    ),
+  );
   const [kickoffRace, proposalRace] = await Promise.all([
     raceRequest(replacementReferee, `${boardPath}/period`, {
       command: "KICKOFF",

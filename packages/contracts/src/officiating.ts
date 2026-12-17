@@ -344,10 +344,66 @@ export const shootoutLedgerSchema = z.object({
 });
 export type ShootoutLedger = z.infer<typeof shootoutLedgerSchema>;
 
-/** Period, final whistle and official report sealing commands. */
+export const officiatingRuleTemplateSchema = z.enum(["STANDARD", "SHORT", "TRAINING"]);
+export const officiatingPreparationInputSchema = z
+  .object({
+    key: commandKey,
+    template: officiatingRuleTemplateSchema,
+    winner: officiatingSideSchema,
+    choice: z.enum(["KICKOFF", "END"]),
+    winnerAttacks: z.enum(["LEFT", "RIGHT"]),
+  })
+  .strict();
+export type OfficiatingPreparationInput = z.infer<typeof officiatingPreparationInputSchema>;
+export const regulationRulesSchema = z.object({
+  template: officiatingRuleTemplateSchema,
+  clockMode: z.literal("CONTINUOUS"),
+  halfTimeMinutes: z.number().int().min(0).max(15),
+  resolution: z.enum(["DRAW_ALLOWED", "KNOCKOUT", "NO_OFFICIAL_RESULT"]),
+});
+export const officiatingPreparationRecordSchema = z.object({
+  template: officiatingRuleTemplateSchema,
+  winner: officiatingSideSchema,
+  choice: z.enum(["KICKOFF", "END"]),
+  winnerAttacks: z.enum(["LEFT", "RIGHT"]),
+  revision,
+  recordedAt: z.string().datetime(),
+  receipts: z.array(z.object({ key: commandKey, digest: z.string().length(64) })).max(64),
+});
+export type OfficiatingPreparationRecord = z.infer<typeof officiatingPreparationRecordSchema>;
+
+const attackingEnd = z.enum(["LEFT", "RIGHT"]);
+const directions = z.object({ HOME: attackingEnd, AWAY: attackingEnd });
+const matchTossSchema = z.object({
+  winner: officiatingSideSchema,
+  choice: z.enum(["KICKOFF", "END"]),
+  winnerAttacks: attackingEnd,
+  firstHalf: directions,
+  secondHalf: directions,
+  firstKickoff: officiatingSideSchema,
+  secondKickoff: officiatingSideSchema,
+});
+const prepSheet = z.array(
+  z.object({ name: z.string().nullable(), role: z.enum(["STARTER", "BENCH"]) }),
+);
+export const officiatingPreparationSchema = z.object({
+  officialAccepted: z.boolean(),
+  rosterReady: z.boolean(),
+  kickoffAvailable: z.boolean(),
+  templates: z.array(regulationRulesSchema.extend({ periodSeconds: z.number().int().positive() })),
+  toss: matchTossSchema.nullable(),
+  selectedTemplate: officiatingRuleTemplateSchema,
+  savedRevision: revision.nullable(),
+  extraTime: extraTimeRulesSchema.optional(),
+  roster: z.object({ HOME: prepSheet, AWAY: prepSheet }),
+});
+export type OfficiatingPreparation = z.infer<typeof officiatingPreparationSchema>;
+
+/** Preparation, period, final whistle and official report sealing commands. */
 export const officiatingPeriodSchema = z
   .object({
     command: z.enum([
+      "SAVE_PREPARATION",
       "KICKOFF",
       "END_FIRST_PERIOD",
       "START_SECOND_HALF",
@@ -360,6 +416,7 @@ export const officiatingPeriodSchema = z
       "ANNOUNCE_WINNER",
     ]),
     expectedRevision: revision,
+    preparation: officiatingPreparationInputSchema.optional(),
     shootoutCommand: z
       .object({
         key: commandKey,
@@ -392,6 +449,10 @@ export const officiatingPeriodSchema = z
       .optional(),
   })
   .strict()
+  .refine((input) => (input.command === "SAVE_PREPARATION") === Boolean(input.preparation), {
+    path: ["preparation"],
+    message: "Provide a supported template and the actual toss result",
+  })
   .refine((input) => (input.command === "SHOOTOUT") === Boolean(input.shootoutCommand), {
     path: ["shootoutCommand"],
     message: "Provide an individual shootout command",
@@ -533,7 +594,15 @@ export const officiatingDeviceReplaySchema = z
     payloadDigest: deviceDigest,
     recordedAt: z.string().datetime(),
     command: z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("PERIOD"), payload: officiatingPeriodSchema }).strict(),
+      z
+        .object({
+          kind: z.literal("PERIOD"),
+          payload: officiatingPeriodSchema.refine(
+            (value) => value.command !== "SAVE_PREPARATION",
+            "Preparation is saved directly online",
+          ),
+        })
+        .strict(),
       z
         .object({
           kind: z.literal("STOPPAGE"),
@@ -712,8 +781,12 @@ export const officiatingStateSchema = z.object({
       winningSide: officiatingSideSchema.nullable(),
     })
     .optional(),
+  preparation: officiatingPreparationSchema.optional(),
+  matchToss: matchTossSchema.optional(),
+  halfTimeEndsAt: z.string().datetime().nullable().optional(),
   rules: z
     .object({
+      regulation: regulationRulesSchema.optional(),
       revision: z.number().int(),
       periodSeconds: z.number().int(),
       extraTime: extraTimeRulesSchema.optional(),

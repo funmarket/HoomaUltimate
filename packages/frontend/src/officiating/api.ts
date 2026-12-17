@@ -492,6 +492,7 @@ export function createRefereeBoardApi(
           json("POST", input),
         );
       // Sealing validates the existing closure on the server. Opening a new recording would invalidate it.
+      if (input.command === "SAVE_PREPARATION") return send();
       if (input.command !== "SEAL_REPORT")
         return runRecorded(tournamentId, matchId, { kind: "PERIOD", payload: input }, send);
       return (async () => {

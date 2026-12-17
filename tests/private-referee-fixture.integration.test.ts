@@ -1,3 +1,4 @@
+import { preparationCommand } from "./helpers/officiating-preparation.js";
 import assert from "node:assert/strict";
 import { constants, generateKeyPairSync, privateDecrypt, randomUUID } from "node:crypto";
 import test from "node:test";
@@ -52,7 +53,42 @@ test("private fixture: canonical report, shared read projections, owner-only wri
     assert.equal(state.privateFixtureId, id);
     assert.equal(state.tournamentMatchId, null);
     assert.equal(state.teamGameId, undefined);
+    assert.equal(state.viewer.canKickoff, false);
+    await assert.rejects(
+      service.period(owner.id, id, id, { command: "KICKOFF", expectedRevision: state.revision }),
+      { code: "OFFICIATING_NOT_READY" },
+    );
+    assert.equal(state.preparation?.kickoffAvailable, true);
+    const save = preparationCommand(state.revision, {
+      template: "SHORT",
+      winner: "AWAY",
+      choice: "END",
+      winnerAttacks: "LEFT",
+    });
+    await assert.rejects(service.period(outsider.id, id, id, save), {
+      code: "OFFICIATING_FIXTURE_NOT_FOUND",
+    });
+    state = await service.period(owner.id, id, id, save);
     assert.equal(state.viewer.canKickoff, true);
+    assert.equal(state.clockSeconds, 0);
+    assert.deepEqual(state.score, { home: 0, away: 0 });
+    assert.equal(state.phase, "READY");
+    assert.equal(state.rules, null);
+    assert.deepEqual((await read()).preparation?.toss, {
+      winner: "AWAY",
+      choice: "END",
+      winnerAttacks: "LEFT",
+      firstHalf: { HOME: "RIGHT", AWAY: "LEFT" },
+      secondHalf: { HOME: "LEFT", AWAY: "RIGHT" },
+      firstKickoff: "HOME",
+      secondKickoff: "AWAY",
+    });
+    assert.equal((await service.period(owner.id, id, id, save)).revision, state.revision);
+    await assert.rejects(
+      service.period(owner.id, id, id, preparationCommand(save.expectedRevision)),
+      { code: "OFFICIATING_REVISION_CONFLICT" },
+    );
+    const frozenRevision = state.revision;
     await assert.rejects(service.state(outsider.id, id, id), {
       code: "OFFICIATING_FIXTURE_NOT_FOUND",
     });
@@ -111,6 +147,15 @@ test("private fixture: canonical report, shared read projections, owner-only wri
     await send({
       kind: "PERIOD",
       payload: { command: "KICKOFF", expectedRevision: state.revision },
+    });
+    assert.equal(state.phase, "FIRST_HALF");
+    assert.equal(state.rules?.revision, frozenRevision);
+    assert.equal(state.rules?.periodSeconds, 1500);
+    assert.equal(state.rules?.regulation?.halfTimeMinutes, 5);
+    assert.deepEqual((await read()).rules, state.rules);
+    assert.equal(state.matchToss?.secondKickoff, "AWAY");
+    await assert.rejects(service.period(owner.id, id, id, preparationCommand(state.revision)), {
+      code: "OFFICIATING_INVALID_TRANSITION",
     });
     advance(3);
     const goal = await send({
@@ -179,6 +224,15 @@ test("private fixture: canonical report, shared read projections, owner-only wri
         expectedRevision: state.revision,
       },
     });
+    await assert.rejects(
+      send({
+        kind: "PERIOD",
+        payload: { command: "START_SECOND_HALF", expectedRevision: state.revision },
+      }),
+      { code: "OFFICIATING_INVALID_TRANSITION" },
+    );
+    sequence -= 1; // The refused command and its receipt both roll back.
+    advance(5 * 60);
     await send({
       kind: "PERIOD",
       payload: {

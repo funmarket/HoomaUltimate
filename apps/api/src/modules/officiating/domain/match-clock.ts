@@ -1,4 +1,4 @@
-import type { ExtraTimeRules } from "@hooma/contracts/officiating";
+import type { ExtraTimeRules, OfficiatingPreparation } from "@hooma/contracts/officiating";
 import { OfficiatingError } from "./officiating-error.js";
 
 // The authoritative match clock. Pure functions over a state snapshot: no I/O, no timers.
@@ -21,6 +21,7 @@ export interface RulesSnapshot {
   readonly revision: number;
   readonly periodSeconds: number;
   readonly extraTime?: ExtraTimeRules;
+  readonly regulation?: Omit<OfficiatingPreparation["templates"][number], "periodSeconds">;
 }
 
 export const SUPPORTED_RULES: RulesSnapshot = { revision: 1, periodSeconds: 2700 };
@@ -131,6 +132,7 @@ export function kickoff(
   now: Date,
   ready: boolean,
   extraTime?: ExtraTimeRules,
+  regulation: RulesSnapshot = SUPPORTED_RULES,
 ): ClockState {
   if (state.phase !== "READY") {
     throw new OfficiatingError(
@@ -146,7 +148,7 @@ export function kickoff(
   }
   return {
     ...state,
-    rules: extraTime ? { ...SUPPORTED_RULES, extraTime: { ...extraTime } } : SUPPORTED_RULES,
+    rules: extraTime ? { ...regulation, extraTime: { ...extraTime } } : regulation,
     phase: "FIRST_HALF",
     periodStartedAt: now,
     elapsedBeforePeriodSeconds: 0,

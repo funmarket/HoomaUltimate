@@ -1,3 +1,4 @@
+import { preparationCommand } from "./helpers/officiating-preparation.js";
 import assert from "node:assert/strict";
 import {
   constants,
@@ -466,6 +467,15 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       },
     );
     assert.equal(freezeAway.status, 204);
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
+    const savedPrep = await call(
+      "POST",
+      `${board}/period`,
+      official.cookie,
+      preparationCommand(state.revision),
+    );
+    assert.equal(savedPrep.status, 200, savedPrep.text);
+    state = savedPrep.json;
     assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, true);
 
     // Play: authenticated original-device replay of kickoff, one home goal, both periods and full time.

@@ -6,6 +6,8 @@ import { privateParticipantLabel } from "../domain/private-participants.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   extraTimeRulesSchema,
+  officiatingPreparationRecordSchema,
+  regulationRulesSchema,
   officiatingStoppageReasonSchema,
   shootoutLedgerSchema,
 } from "@hooma/contracts/officiating";
@@ -36,6 +38,12 @@ type FinalizeResult = (
 
 export interface TeamGameBoardContext {
   lock(tx: Tx, gameId: string): Promise<void>;
+  preMatch(
+    db: Tx,
+    gameId: string,
+    actor: string,
+    now: Date,
+  ): Promise<{ lineup: LineupRow[]; ready: boolean }>;
   lineup(db: Tx, gameId: string): Promise<LineupRow[]>;
   kickoff(tx: Tx, gameId: string, officialId: string, now: Date): Promise<LineupRow[]>;
   assertReviewer(tx: Tx, gameId: string, userId: string): Promise<void>;
@@ -52,6 +60,9 @@ type BoardRecord = {
   rulesRevision: number | null;
   periodSeconds: number | null;
   extraTimeRules: Prisma.JsonValue;
+  preparation: Prisma.JsonValue;
+  regulationRules: Prisma.JsonValue;
+  halfTimeEndsAt: Date | null;
   phase: BoardRow["phase"];
   periodStartedAt: Date | null;
   elapsedBeforePeriodSeconds: number;
@@ -161,11 +172,19 @@ function toBoard(record: BoardRecord): BoardRow {
   return {
     id: record.id,
     enabled: record.enabled,
+    preparation:
+      record.preparation === null
+        ? null
+        : officiatingPreparationRecordSchema.parse(record.preparation),
+    halfTimeEndsAt: record.halfTimeEndsAt,
     rules:
       record.rulesRevision !== null && record.periodSeconds !== null
         ? {
             revision: record.rulesRevision,
             periodSeconds: record.periodSeconds,
+            ...(record.regulationRules !== null && {
+              regulation: regulationRulesSchema.parse(record.regulationRules),
+            }),
             ...(record.extraTimeRules !== null && {
               extraTime: extraTimeRulesSchema.parse(record.extraTimeRules),
             }),
@@ -292,6 +311,13 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
         : fixture;
       return this.transactionScope.run(context, () => work(context));
     });
+  }
+
+  preMatchTeamRoster(matchId: string, actor: string, now: Date) {
+    return (
+      this.teamGame?.preMatch(this.db, matchId, actor, now) ??
+      Promise.resolve({ lineup: [], ready: false })
+    );
   }
 
   appointmentCandidates(teamIds: readonly string[]) {
@@ -669,6 +695,31 @@ function fixtureTx(
       });
       return toBoard(record);
     },
+    ...(!playEvents &&
+      !privateFixtures &&
+      !teamGame && {
+        async tournamentKickoffFixture(tournamentId: string, matchId: string) {
+          const match = await tx.tournamentMatch.findFirst({
+            where: { id: matchId, tournamentId },
+            select: {
+              homeEntryId: true,
+              awayEntryId: true,
+              completedAt: true,
+              tournament: { select: { status: true, extraTimeRules: true } },
+            },
+          });
+          return {
+            ready: Boolean(
+              match && !match.completedAt && match.tournament.status === "IN_PROGRESS",
+            ),
+            home: match?.homeEntryId ?? null,
+            away: match?.awayEntryId ?? null,
+            ...(match?.tournament.extraTimeRules != null && {
+              extraTime: extraTimeRulesSchema.parse(match.tournament.extraTimeRules),
+            }),
+          };
+        },
+      }),
     async frozenLineup(tournamentMatchId) {
       if (privateFixtures) return privateLineup(tx, tournamentMatchId);
       if (teamGame) return teamGame.lineup(tx, tournamentMatchId);
@@ -722,9 +773,10 @@ function fixtureTx(
     }),
     async saveBoard(boardId, patch) {
       // Persist the frozen rule snapshot alongside the clock in the same write.
-      const { rules, shootoutLedger, ...rest } = patch;
+      const { rules, shootoutLedger, preparation, ...rest } = patch;
       const data = {
         ...rest,
+        ...(preparation !== undefined && { preparation: preparation ?? Prisma.DbNull }),
         ...(shootoutLedger !== undefined && {
           shootoutLedger: shootoutLedger ?? Prisma.DbNull,
         }),
@@ -733,6 +785,7 @@ function fixtureTx(
               rulesRevision: rules?.revision ?? null,
               periodSeconds: rules?.periodSeconds ?? null,
               extraTimeRules: rules?.extraTime ?? Prisma.DbNull,
+              regulationRules: rules?.regulation ?? Prisma.DbNull,
             }
           : {}),
       };

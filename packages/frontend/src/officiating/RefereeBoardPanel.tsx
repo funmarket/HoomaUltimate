@@ -1,3 +1,5 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { RefereePreparation } from "./RefereePreparation";
 import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { refereeWinnerReasonSchema } from "@hooma/contracts/officiating";
 import type { RefereeDirectoryPage } from "@hooma/contracts/profile";
@@ -34,7 +36,6 @@ export interface RefereeBoardPanelProps {
   readonly tournamentId: string;
   readonly matchId: string;
   readonly onSetupChanged?: () => void;
-  readonly teamGameKickoffReady?: boolean | undefined;
   /** Inline Tournament fixture uses the same server read and clock as this Board. */
   readonly renderFixture?: (board: ReactNode, presentation?: FixturePresentation) => ReactNode;
   readonly viewerEventsInFixture?: boolean;
@@ -74,11 +75,12 @@ export function RefereeBoardPanel({
   tournamentId,
   matchId,
   onSetupChanged,
-  teamGameKickoffReady,
   renderFixture,
   viewerEventsInFixture,
 }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
+  const { language } = useHoomaTranslation();
+  const isArabic = language === "ar";
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
   const { state, error, syncError, syncBlocked, busy, queuedCount, act, reload, closeRecording } =
     useRefereeBoard(api, tournamentId, matchId);
@@ -181,9 +183,6 @@ export function RefereeBoardPanel({
   }
 
   const canControl = state.viewer.canControl && !state.fixture.completed;
-  const canKickoff =
-    canControl &&
-    (state.teamGameId ? teamGameKickoffReady === true : state.viewer.canKickoff === true);
   const assignment = state.assignment;
   const phase = state.phase;
   const paused = Boolean(state.pausedAt);
@@ -603,13 +602,15 @@ export function RefereeBoardPanel({
               ? "CARD EXPIRED"
               : paused
                 ? "PAUSED"
-                : PERIOD_LABEL[phase].toUpperCase()
+                : phase === "READY" && isArabic
+                  ? "قبل البداية"
+                  : PERIOD_LABEL[phase].toUpperCase()
         }
         live={live}
         paused={paused && !timedOut}
         clockLabel={model.clockLabel}
         stoppage={model.stoppage ? { label: model.stoppage.elapsedLabel, running: true } : null}
-        timingSummary={<PeriodTimingSummary state={state} />}
+        timingSummary={<PeriodTimingSummary state={state} isArabic={isArabic} />}
         stoppageReasonControl={
           canRecord && live ? (
             <>
@@ -706,48 +707,37 @@ export function RefereeBoardPanel({
         }
         outOfPlay={
           <>
-            {phase === "READY" && canControl ? (
-              <div className="referee-board-panel__row">
-                <p className="referee-board-panel__status">{model.kickoffLabel}</p>
-                {!canKickoff ? (
-                  <>
-                    <p className="referee-board-panel__status">
-                      {state.teamGameId
-                        ? "Kickoff is not ready. Both coaches must confirm their current eligible lineups, officials and scheduled start."
-                        : "Kickoff is not ready. Both sides need frozen starting lineups and official confirmation must be enabled."}
-                    </p>
-                    <button
-                      type="button"
-                      className="referee-board-panel__action"
-                      onClick={() => {
-                        onSetupChanged?.();
-                        void reload();
-                      }}
-                    >
-                      Refresh readiness
-                    </button>
-                  </>
-                ) : null}
-                {canKickoff ? (
-                  <button
-                    type="button"
-                    className="referee-board-panel__action"
-                    disabled={busy}
-                    onClick={() =>
-                      run(
-                        (revision) =>
-                          api.period(tournamentId, matchId, {
-                            command: "KICKOFF",
-                            expectedRevision: revision,
-                          }),
-                        onSetupChanged,
-                      )
-                    }
-                  >
-                    Kick off
-                  </button>
-                ) : null}
-              </div>
+            {phase === "READY" && canControl && state.preparation ? (
+              <RefereePreparation
+                key={`${contextKey}:${state.preparation.savedRevision ?? "unsaved"}`}
+                preparation={state.preparation}
+                state={state}
+                isArabic={isArabic}
+                busy={busy}
+                save={(preparation) =>
+                  run((expectedRevision) =>
+                    api.period(tournamentId, matchId, {
+                      command: "SAVE_PREPARATION",
+                      expectedRevision,
+                      preparation,
+                    }),
+                  )
+                }
+                refresh={() => {
+                  onSetupChanged?.();
+                  void reload();
+                }}
+                kickOff={() =>
+                  run(
+                    (expectedRevision) =>
+                      api.period(tournamentId, matchId, {
+                        command: "KICKOFF",
+                        expectedRevision,
+                      }),
+                    onSetupChanged,
+                  )
+                }
+              />
             ) : (phase === "HALF_TIME" || phase === "ET_HALF_TIME") && canControl ? (
               <button
                 type="button"
@@ -1577,7 +1567,7 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
 }
 
 /** Show only periods with authoritative timing facts; an old missing minimum is not zero. */
-function PeriodTimingSummary({ state }: { state: OfficiatingState }) {
+function PeriodTimingSummary({ state, isArabic }: { state: OfficiatingState; isArabic: boolean }) {
   const history = state.announcedAddedMinutesByPeriod;
   const currentPeriod =
     state.phase === "FIRST_HALF" || state.phase === "HALF_TIME"
@@ -1621,6 +1611,27 @@ function PeriodTimingSummary({ state }: { state: OfficiatingState }) {
   if (!periods.length) return null;
   return (
     <dl className="referee-board-card__timing" aria-label="Period timing">
+      {state.rules?.regulation && (
+        <div dir={isArabic ? "rtl" : "ltr"}>
+          <dt>{isArabic ? "الوقت القانوني" : "Regulation"}</dt>
+          <dd>
+            <bdi>{`2 × ${state.rules.periodSeconds / 60}`}</bdi> {isArabic ? "دق" : "min"}
+          </dd>
+        </div>
+      )}
+      {state.phase === "HALF_TIME" && state.matchToss && (
+        <div dir={isArabic ? "rtl" : "ltr"}>
+          <dt>{isArabic ? "بداية الشوط الثاني" : "Second-half kickoff"}</dt>
+          <dd>
+            <bdi>
+              {state.matchToss.secondKickoff === "HOME"
+                ? state.fixture.home.name
+                : state.fixture.away.name}
+            </bdi>
+          </dd>
+        </div>
+      )}
+
       {periods.map((period) => {
         const announced =
           period.number === currentPeriod && state.announcedAddedMinutes > 0

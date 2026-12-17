@@ -115,12 +115,12 @@ test("Real Tournament team destinations require a resolved Team", () => {
 
 test("TeamGame kickoff uses owner readiness and completed tracked fixtures retain the Board", () => {
   const page = source("packages/frontend/src/officiating/TeamGameRefereePage.tsx");
-  assert.match(page, /teamGameKickoffReady=\{state.canKickoff\}/);
   assert.match(page, /state.status !== "CLOSED" \|\| \(state.ready.HOME && state.ready.AWAY\)/);
-  assert.match(
-    panel,
-    /state.teamGameId \? teamGameKickoffReady === true : state.viewer.canKickoff === true/,
-  );
+  assert.match(panel, /preparation=\{state.preparation\}/);
+  const preparation = source("packages/frontend/src/officiating/RefereePreparation.tsx");
+  assert.match(preparation, /disabled=\{busy \|\| editing \|\| !state.viewer.canKickoff\}/);
+  const service = source("apps/api/src/modules/officiating/application/referee-board.service.ts");
+  assert.match(service, /preMatchTeamRoster\?\.\(fixture.teamGameId, viewerUserId, now\)/);
 });
 
 test("Organizer setup is visible before kickoff and the live hero uses stadium artwork", () => {

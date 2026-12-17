@@ -1,3 +1,4 @@
+import { preparationCommand } from "./helpers/officiating-preparation.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -254,6 +255,12 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
     decision: "ACCEPT",
     expectedRevision: board.revision,
   });
+  const readyRoster = board.preparation?.roster;
+  assert.equal(readyRoster?.HOME.length, 1);
+  assert.equal(readyRoster?.AWAY.length, 1);
+  board = await state(player, "/period", preparationCommand(board.revision));
+  assert.equal(board.preparation?.toss?.firstKickoff, "HOME");
+  assert.equal(board.phase, "READY");
   const [kickoff, replace] = await Promise.all([
     request(player, "/period", { command: "KICKOFF", expectedRevision: board.revision }),
     request(organizer, "/appointment", {

@@ -74,6 +74,9 @@ model OfficiatingMatch {
   knockoutDecisionDeadlineAt DateTime?
   reviewDeadlineAt           DateTime?
   // Rules frozen at kickoff (both null until kickoff). See RulesSnapshot in the officiating domain.
+  preparation                Json?
+  regulationRules            Json?
+  halfTimeEndsAt             DateTime?
   rulesRevision              Int?
   periodSeconds              Int?
   shootoutLedger             Json?

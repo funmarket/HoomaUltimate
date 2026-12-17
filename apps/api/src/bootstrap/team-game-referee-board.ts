@@ -70,6 +70,7 @@ export function teamGameRefereeBoard(
       lineup: (tx, gameId) => teams.lineup(tx, gameId),
       kickoff: (tx, gameId, official, instant) =>
         teams.freezeAtKickoff(tx, gameId, official, instant),
+      preMatch: (db, gameId, actor, instant) => teams.preMatch(db, gameId, actor, instant),
       assertReviewer: (tx, gameId, actor) => teams.assertReviewer(tx, gameId, actor),
       releaseDeclinedAppointment: (tx, gameId) => teams.releaseDeclinedAppointment(tx, gameId),
     },

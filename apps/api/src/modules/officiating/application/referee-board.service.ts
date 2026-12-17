@@ -60,6 +60,7 @@ import {
   type FrozenPlayer,
   type LineupSide,
 } from "../domain/fixture-lineup.js";
+import { actualToss, matchRuleTemplates } from "../domain/match-preparation.js";
 import { OfficiatingError } from "../domain/officiating-error.js";
 import type {
   AssignmentRow,
@@ -823,6 +824,64 @@ export class RefereeBoardService {
           "OFFICIATING_INVALID_TRANSITION",
           "The private report is sealed",
         );
+      if (input.command === "SAVE_PREPARATION" && input.preparation) {
+        if (tx.deviceCommandTime?.())
+          throw new OfficiatingError(
+            "OFFICIATING_INVALID_TRANSITION",
+            "Preparation is saved directly online",
+          );
+        await this.requireActiveOfficial(tx, board, actorUserId, now, true);
+        const { key, ...selection } = input.preparation;
+        const digest = createHash("sha256")
+          .update(
+            JSON.stringify([
+              actorUserId,
+              selection.template,
+              selection.winner,
+              selection.choice,
+              selection.winnerAttacks,
+            ]),
+          )
+          .digest("hex");
+        const receipts = board.preparation?.receipts ?? [];
+        const receipt = receipts.find((item) => item.key === key);
+        if (receipt) {
+          if (receipt.digest === digest) return;
+          throw new OfficiatingError(
+            "OFFICIATING_REVISION_CONFLICT",
+            "That preparation command was already used",
+          );
+        }
+        this.requireRevision(board, input.expectedRevision);
+        if (
+          board.phase !== "READY" ||
+          board.kickedOffAt ||
+          fixture.completed ||
+          fixture.abandonedAt
+        )
+          throw new OfficiatingError(
+            "OFFICIATING_INVALID_TRANSITION",
+            "Preparation can only change before kickoff",
+          );
+        if (
+          !matchRuleTemplates(fixture).some((rule) => rule.template === selection.template) ||
+          receipts.length >= 64
+        )
+          throw new OfficiatingError(
+            "OFFICIATING_INVALID_TRANSITION",
+            "This preparation change is not supported",
+          );
+        await tx.saveBoard(board.id, {
+          revision: board.revision + 1,
+          preparation: {
+            ...selection,
+            revision: board.revision + 1,
+            recordedAt: now.toISOString(),
+            receipts: [...receipts, { key, digest }],
+          },
+        });
+        return;
+      }
       if (input.command === "SHOOTOUT" && input.shootoutCommand) {
         await this.editShootout(
           tx,
@@ -1158,6 +1217,17 @@ export class RefereeBoardService {
       }
       let next: ClockState;
       if (input.command === "KICKOFF") {
+        const prepared = board.preparation;
+        const selected = matchRuleTemplates(fixture).find(
+          (rule) => rule.template === prepared?.template,
+        );
+        if (!prepared || !selected)
+          throw new OfficiatingError(
+            "OFFICIATING_NOT_READY",
+            "Save rules and the actual coin toss before kickoff",
+          );
+        const { periodSeconds, ...regulation } = selected;
+        const tournament = await tx.tournamentKickoffFixture?.(tournamentId, tournamentMatchId);
         // Kickoff needs both sides decided and a frozen starting lineup for each side, read under the lock.
         const lineup = tx.prepareKickoff
           ? await tx.prepareKickoff(tournamentMatchId, actorUserId, now)
@@ -1166,19 +1236,30 @@ export class RefereeBoardService {
           entryId !== null &&
           lineup.some((row) => row.entryId === entryId && row.role === "STARTER");
         const ready =
-          startersFor(fixture.homeEntryId) &&
-          startersFor(fixture.awayEntryId) &&
-          (tx.prepareKickoff !== undefined || fixture.tournamentStatus === "IN_PROGRESS") &&
+          startersFor(tournament ? tournament.home : fixture.homeEntryId) &&
+          startersFor(tournament ? tournament.away : fixture.awayEntryId) &&
+          (tx.prepareKickoff !== undefined ||
+            (tournament ? tournament.ready : fixture.tournamentStatus === "IN_PROGRESS")) &&
           !fixture.completed;
         next = kickoff(
           board,
           now,
           ready,
-          fixture.competition === "KNOCKOUT" ? fixture.extraTime : undefined,
+          fixture.competition === "KNOCKOUT"
+            ? tournament
+              ? tournament.extraTime
+              : fixture.extraTime
+            : undefined,
+          { revision: prepared.revision, periodSeconds, regulation },
         );
       } else if (input.command === "END_FIRST_PERIOD") {
         next = endFirstPeriod(board, now);
       } else if (input.command === "START_SECOND_HALF") {
+        if (board.phase === "HALF_TIME" && board.halfTimeEndsAt && board.halfTimeEndsAt > now)
+          throw new OfficiatingError(
+            "OFFICIATING_INVALID_TRANSITION",
+            "The half-time interval has not finished",
+          );
         if (
           board.phase === "ET_HALF_TIME" &&
           board.extraTimeHalfTimeEndsAt &&
@@ -1208,6 +1289,12 @@ export class RefereeBoardService {
         ...(input.command === "KICKOFF" && {
           operationalDeadlineAt: new Date(now.getTime() + OPERATIONAL_LIMIT_MS),
         }),
+        ...(next.phase === "HALF_TIME" && {
+          halfTimeEndsAt: new Date(
+            now.getTime() + (board.rules?.regulation?.halfTimeMinutes ?? 0) * 60_000,
+          ),
+        }),
+        ...(board.phase === "HALF_TIME" && next.phase !== "HALF_TIME" && { halfTimeEndsAt: null }),
         ...(next.phase === "ET_HALF_TIME" && {
           extraTimeHalfTimeEndsAt: new Date(
             now.getTime() + (board.rules?.extraTime?.halfTimeMinutes ?? 5) * 60_000,
@@ -2692,6 +2779,30 @@ export class RefereeBoardService {
     // Tournament spectators use the authorized team-level projection, not individual roster/attribution data.
     const teamOnly = !privileged && !fixture.teamGameId && !fixture.privateFixtureId;
 
+    const preMatch =
+      enabled && clock.phase === "READY" && !fixture.completed && !fixture.abandonedAt;
+    const teamReadiness =
+      preMatch && fixture.teamGameId && isActiveOfficial
+        ? await this.store.preMatchTeamRoster?.(fixture.teamGameId, viewerUserId, now)
+        : undefined;
+    const prepRoster = teamReadiness?.lineup ?? lineup;
+    const bothSheets = [fixture.homeEntryId, fixture.awayEntryId].every(
+      (entryId) =>
+        entryId !== null &&
+        prepRoster.some((row) => row.entryId === entryId && row.role === "STARTER"),
+    );
+    const contextReady = fixture.teamGameId
+      ? teamReadiness?.ready === true
+      : fixture.privateFixtureId
+        ? fixture.privateConsentAttested === true
+        : Boolean(fixture.playEventId) || fixture.tournamentStatus === "IN_PROGRESS";
+    const kickoffAvailable =
+      preMatch &&
+      isActiveOfficial &&
+      contextReady &&
+      bothSheets &&
+      (this.confirmation.enabled || Boolean(fixture.playEventId));
+
     const names = await this.store.displayNames(
       [
         ...(privileged && open ? [open.officialUserId] : []),
@@ -2703,6 +2814,7 @@ export class RefereeBoardService {
             ])
           : []),
         ...(!teamOnly ? lineup.map((row) => row.userId) : []),
+        ...(preMatch && isActiveOfficial ? prepRoster.map((row) => row.userId) : []),
         ...(privileged && report
           ? [
               report.submittedByUserId,
@@ -2841,6 +2953,29 @@ export class RefereeBoardService {
           },
         }),
       rules: clock.rules,
+      ...(privileged &&
+        board?.preparation &&
+        !preMatch && {
+          matchToss: actualToss(board.preparation),
+        }),
+      ...(board?.halfTimeEndsAt && { halfTimeEndsAt: board.halfTimeEndsAt.toISOString() }),
+      ...(preMatch &&
+        isActiveOfficial && {
+          preparation: {
+            officialAccepted: open?.status === "ACTIVE",
+            rosterReady: bothSheets,
+            kickoffAvailable,
+            templates: matchRuleTemplates(fixture),
+            selectedTemplate: board?.preparation?.template ?? "STANDARD",
+            savedRevision: board?.preparation?.revision ?? null,
+            ...(fixture.extraTime && { extraTime: fixture.extraTime }),
+            toss: board?.preparation ? actualToss(board.preparation) : null,
+            roster: {
+              HOME: preparationNames(prepRoster, fixture.homeEntryId, names),
+              AWAY: preparationNames(prepRoster, fixture.awayEntryId, names),
+            },
+          },
+        }),
       stoppage:
         stoppageElapsed === null || !clock.stoppageStartedAt || !board?.activeStoppageId
           ? null
@@ -2928,24 +3063,7 @@ export class RefereeBoardService {
           clock.phase !== "FULL_TIME" &&
           !board?.timedOutAt &&
           (!board?.operationalDeadlineAt || board.operationalDeadlineAt > now),
-        ...(!fixture.teamGameId && {
-          canKickoff:
-            role === "OFFICIAL" &&
-            enabled &&
-            (this.confirmation.enabled || Boolean(fixture.playEventId)) &&
-            !fixture.completed &&
-            !fixture.abandonedAt &&
-            !board?.timedOutAt &&
-            (fixture.privateFixtureId
-              ? fixture.privateConsentAttested === true
-              : Boolean(fixture.playEventId) || fixture.tournamentStatus === "IN_PROGRESS") &&
-            clock.phase === "READY" &&
-            [fixture.homeEntryId, fixture.awayEntryId].every(
-              (entryId) =>
-                entryId !== null &&
-                lineup.some((row) => row.entryId === entryId && row.role === "STARTER"),
-            ),
-        }),
+        canKickoff: kickoffAvailable && Boolean(board?.preparation),
         canCorrectReview:
           role === "OFFICIAL" &&
           !fixture.abandonedAt &&
@@ -3191,6 +3309,19 @@ function sideLineup(
       dismissed: field.dismissed.has(row.userId),
     }));
   return { frozen: players.length > 0, players };
+}
+
+function preparationNames(
+  rows: readonly LineupRow[],
+  entryId: string | null,
+  names: ReadonlyMap<string, string>,
+) {
+  return rows
+    .filter((row) => row.entryId === entryId)
+    .map((row) => ({
+      name: names.get(row.userId) ?? null,
+      role: row.role,
+    }));
 }
 
 /** Whether a stored event is the same command as a retried request. */

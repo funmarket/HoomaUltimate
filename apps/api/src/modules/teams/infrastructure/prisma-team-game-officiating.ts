@@ -196,6 +196,23 @@ export class PrismaTeamGameOfficiating {
     return [...lineups.HOME.players, ...lineups.AWAY.players];
   }
 
+  async preMatch(db: Tx, gameId: string, actor: string, now: Date) {
+    const game = await challengeGame(db, gameId);
+    if (game.officiatingAgreement?.refereeUserId !== actor) return { lineup: [], ready: false };
+    const lineups = await readOfficiatingLineups(db, game);
+    let ready = false;
+    try {
+      await this.kickoffRoster(db, game, actor, now, lineups);
+      ready = true;
+    } catch (error) {
+      if (!(error instanceof TeamError && error.statusCode === 409)) throw error;
+    }
+    const lineup = [...(lineups.HOME?.players ?? []), ...(lineups.AWAY?.players ?? [])].map(
+      ({ side, ...row }) => ({ ...row, entryId: side }),
+    );
+    return { lineup, ready };
+  }
+
   async freezeAtKickoff(tx: Tx, gameId: string, officialId: string, now: Date) {
     const game = await challengeGame(tx, gameId);
     const roster = await this.kickoffRoster(tx, game, officialId, now);
