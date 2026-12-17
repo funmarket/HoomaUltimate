@@ -85,8 +85,20 @@ export function RefereeBoardPanel({
   const isArabic = language === "ar";
   const copy = isArabic ? liveRefereeArabic : liveRefereeEnglish;
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
-  const { state, error, syncError, syncBlocked, busy, queuedCount, act, reload, closeRecording } =
-    useRefereeBoard(api, tournamentId, matchId);
+  const {
+    state,
+    error,
+    syncError,
+    syncBlocked,
+    syncStale,
+    online,
+    syncing,
+    busy,
+    queuedCount,
+    act,
+    reload,
+    closeRecording,
+  } = useRefereeBoard(api, tournamentId, matchId);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
   const [sheetSide, setSheetSide] = useState<"HOME" | "AWAY">("HOME");
   const [scorer, setScorer] = useState("");
@@ -175,8 +187,14 @@ export function RefereeBoardPanel({
   if (!state || !model) {
     const loading = (
       <section className="referee-board-panel" aria-live="polite">
-        <p className="referee-board-panel__status">{error || "Loading the Referee Board…"}</p>
-        {error ? (
+        <p className="referee-board-panel__status">
+          {!online
+            ? queuedCount > 0
+              ? "Offline. Pending commands are still saved on this device."
+              : "Offline. Reconnect to load the Referee Board."
+            : error || "Loading the Referee Board…"}
+        </p>
+        {error && online ? (
           <button
             type="button"
             className="referee-board-panel__action"
@@ -219,6 +237,8 @@ export function RefereeBoardPanel({
   const canRecord = canControl && live;
   const canCorrectReview = Boolean(state.viewer.canCorrectReview);
   const canSeal =
+    online &&
+    !syncing &&
     Boolean(state.viewer.canSealReport) &&
     !state.deviceEvidencePending &&
     !syncBlocked &&
@@ -542,8 +562,22 @@ export function RefereeBoardPanel({
                 : "Not confirmed by the server yet. Choose the same event again to retry it."}
         </p>
       ) : null}
-      {queuedCount > 0 || syncError ? (
-        <div className="referee-board-panel__status" role={syncError ? "alert" : "status"}>
+      {queuedCount > 0 || syncError || syncing || (!online && state.viewer.role === "OFFICIAL") ? (
+        <div
+          className="referee-board-panel__status"
+          role={syncError && online ? "alert" : "status"}
+        >
+          <p>
+            {syncStale
+              ? "Stale recording. Your commands remain saved."
+              : syncBlocked || (syncError && online && !syncing)
+                ? "Synchronization failed. Unconfirmed changes remain saved."
+                : !online
+                  ? "Offline. Pending commands will sync when you reconnect."
+                  : syncing
+                    ? "Synchronizing recorded commands…"
+                    : "Pending synchronization."}
+          </p>
           {queuedCount > 0 ? (
             <p>
               {queuedCount} recorded command{queuedCount === 1 ? "" : "s"}{" "}
@@ -556,7 +590,7 @@ export function RefereeBoardPanel({
           <button
             type="button"
             className="referee-board-panel__action"
-            disabled={busy}
+            disabled={busy || syncing || !online}
             onClick={() => void reload()}
           >
             {syncBlocked ? "Refresh match" : "Retry synchronization"}
@@ -755,7 +789,7 @@ export function RefereeBoardPanel({
                   <button
                     type="button"
                     className="referee-board-panel__action"
-                    disabled={busy}
+                    disabled={busy || syncing || !online}
                     onClick={() => void closeRecording()}
                   >
                     Synchronize and close original device recording

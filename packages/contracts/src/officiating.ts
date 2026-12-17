@@ -592,14 +592,19 @@ export const officiatingDeviceReplaySchema = z
     sequence: deviceSequence,
     idempotencyKey: commandKey,
     payloadDigest: deviceDigest,
+    // A legacy digest lookup must never apply a new command.
+    receiptOnly: z.literal(true).optional(),
     recordedAt: z.string().datetime(),
     command: z.discriminatedUnion("kind", [
       z
         .object({
           kind: z.literal("PERIOD"),
           payload: officiatingPeriodSchema.refine(
-            (value) => value.command !== "SAVE_PREPARATION",
-            "Preparation is saved directly online",
+            (value) =>
+              value.command !== "SAVE_PREPARATION" &&
+              value.command !== "ANNOUNCE_WINNER" &&
+              value.command !== "SEAL_REPORT",
+            "Preparation and official report actions are sent directly online",
           ),
         })
         .strict(),
@@ -644,6 +649,14 @@ export const officiatingDeviceSessionSchema = z.object({
   serverClockAnchor: z.string().datetime(),
   acknowledgedSequence: z.number().int().min(0),
 });
+export const officiatingDeviceCommandReceiptSchema = z.object({
+  epoch: deviceEpoch,
+  sequence: deviceSequence,
+  idempotencyKey: commandKey,
+  payloadDigest: deviceDigest,
+  boardRevision: revision,
+});
+
 export const officiatingDeviceReceiptSchema = z.object({
   epoch: deviceEpoch,
   acceptedSequence: z.number().int().min(0),
@@ -756,6 +769,8 @@ export const officiatingStateSchema = z.object({
   lastShootoutActivityAt: z.string().datetime().nullable().optional(),
   shootoutInterruptedAt: z.string().datetime().nullable().optional(),
   deviceEvidencePending: z.boolean().optional(),
+  // Only the replay response includes this committed per-command receipt.
+  deviceCommandReceipt: officiatingDeviceCommandReceiptSchema.optional(),
   pausedAt: z.string().datetime().nullable().optional(),
   /** The rule set frozen at kickoff; null before kickoff. Only the supported revision is ever returned. */
   penaltySeries: z

@@ -391,7 +391,7 @@ export class RefereeBoardService {
     input: OfficiatingDeviceReplay,
   ): Promise<OfficiatingState> {
     await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
-    await this.store.transaction(async (tx) => {
+    const deviceCommandReceipt = await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
       const recording = await this.requireDeviceRecording(
         tx,
@@ -400,8 +400,8 @@ export class RefereeBoardService {
         input.epoch,
         input.token,
       );
-      const payloadDigest = devicePayloadDigest(input.command);
-      if (payloadDigest !== input.payloadDigest) {
+      const payloadDigest = input.payloadDigest;
+      if (!input.receiptOnly && devicePayloadDigest(input.command) !== payloadDigest) {
         throw new OfficiatingError(
           "OFFICIATING_DEVICE_CONFLICT",
           "The command payload digest is invalid",
@@ -433,7 +433,21 @@ export class RefereeBoardService {
       // An exact receipt is a read-only reconciliation, even after the epoch
       // closes. Fixture visibility and original-device credentials were checked
       // above. New commands still require the active-official and closure guards.
-      if (retry === "IDEMPOTENT_RETRY") return;
+      if (retry === "IDEMPOTENT_RETRY" && prior) {
+        return {
+          epoch: prior.recordingId,
+          sequence: prior.sequence,
+          idempotencyKey: prior.idempotencyKey,
+          payloadDigest: prior.payloadDigest,
+          boardRevision: prior.boardRevision,
+        };
+      }
+      if (input.receiptOnly) {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "No matching committed receipt exists for this command",
+        );
+      }
       if (recording.state === "CLOSED" || recording.state === "OVERRIDDEN") {
         throw new OfficiatingError(
           "OFFICIATING_DEVICE_CONFLICT",
@@ -453,6 +467,16 @@ export class RefereeBoardService {
         );
       }
       await this.requireActiveOfficial(tx, board, actorUserId, recordedAt, true);
+      if (
+        input.command.kind === "PERIOD" &&
+        (input.command.payload.command === "SEAL_REPORT" ||
+          input.command.payload.command === "ANNOUNCE_WINNER")
+      ) {
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "Submit and seal reports directly online",
+        );
+      }
       tx.setDeviceCommandTime?.(recordedAt);
       switch (input.command.kind) {
         case "PERIOD":
@@ -486,7 +510,7 @@ export class RefereeBoardService {
       if (shootoutAcceptedAt) {
         await tx.saveBoard(updated.id, { lastShootoutActivityAt: shootoutAcceptedAt });
       }
-      await tx.insertDeviceCommandReceipt({
+      const saved = await tx.insertDeviceCommandReceipt({
         recordingId: recording.id,
         sequence: input.sequence,
         idempotencyKey: input.idempotencyKey,
@@ -502,8 +526,18 @@ export class RefereeBoardService {
         lastCommandBoardRevision: updated.revision,
         lastShootoutActivityAt: shootoutAcceptedAt ?? recording.lastShootoutActivityAt,
       });
+      return {
+        epoch: saved.recordingId,
+        sequence: saved.sequence,
+        idempotencyKey: saved.idempotencyKey,
+        payloadDigest: saved.payloadDigest,
+        boardRevision: saved.boardRevision,
+      };
     });
-    return this.state(actorUserId, tournamentId, tournamentMatchId);
+    return {
+      ...(await this.state(actorUserId, tournamentId, tournamentMatchId)),
+      deviceCommandReceipt,
+    };
   }
 
   async acknowledgeDeviceFlush(
@@ -2008,6 +2042,12 @@ export class RefereeBoardService {
       const existing = await tx.findReport(board.id);
       // Only a returned report can change. Submitted, confirming and confirmed reports are returned as they are.
       if (existing && existing.status !== "RETURNED") return;
+      if (!(await this.hasResolvedDeviceEvidence(tx, board))) {
+        throw new OfficiatingError(
+          "OFFICIATING_DEVICE_CONFLICT",
+          "Synchronize and close the original recording before submitting the report",
+        );
+      }
       if (board.phase !== "FULL_TIME" || board.knockoutDecisionDeadlineAt || board.shootoutLedger) {
         throw new OfficiatingError(
           "OFFICIATING_INVALID_TRANSITION",

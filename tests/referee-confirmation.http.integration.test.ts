@@ -601,6 +601,22 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       recordedAt: clientClockAnchor,
       command: fullTimeCommand,
     };
+    const noReceipt = await call("POST", `${board}/recording/commands`, official.cookie, {
+      ...fullTimeReplay,
+      receiptOnly: true,
+    });
+    assert.equal(noReceipt.status, 409, noReceipt.text);
+    assert.notEqual((await call("GET", board, official.cookie)).json.phase, "FULL_TIME");
+    const offlineSeal = {
+      kind: "PERIOD" as const,
+      payload: { command: "SEAL_REPORT", expectedRevision: endRevision },
+    };
+    const refusedSeal = await call("POST", `${board}/recording/commands`, official.cookie, {
+      ...fullTimeReplay,
+      payloadDigest: devicePayloadDigest(offlineSeal),
+      command: offlineSeal,
+    });
+    assert.equal(refusedSeal.status, 400, refusedSeal.text);
     const [ended, retry] = await Promise.all([
       call("POST", `${board}/recording/commands`, official.cookie, fullTimeReplay),
       call("POST", `${board}/recording/commands`, official.cookie, fullTimeReplay),
@@ -610,6 +626,13 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     for (const response of [ended, retry]) {
       assert.equal(response.status, 200);
       assert.equal(response.json.phase, "FULL_TIME");
+      assert.deepEqual(response.json.deviceCommandReceipt, {
+        epoch: prepared.json.epoch,
+        sequence: deviceSequence,
+        idempotencyKey: fullTimeReplay.idempotencyKey,
+        payloadDigest: fullTimeReplay.payloadDigest,
+        boardRevision: ended.json.revision,
+      });
       assert.equal(response.json.report.status, "SUBMITTED");
       assert.equal(response.json.score.home, 1);
       assert.equal(response.json.clockRunning, false);
@@ -713,13 +736,12 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       lastSequence: deviceSequence + 1,
     });
     assert.equal(mismatchedClose.status, 409);
-    const readClosedReceipt = await call(
-      "POST",
-      `${board}/recording/commands`,
-      official.cookie,
-      fullTimeReplay,
-    );
+    const readClosedReceipt = await call("POST", `${board}/recording/commands`, official.cookie, {
+      ...fullTimeReplay,
+      receiptOnly: true,
+    });
     assert.equal(readClosedReceipt.status, 200, readClosedReceipt.text);
+    assert.deepEqual(readClosedReceipt.json.deviceCommandReceipt, ended.json.deviceCommandReceipt);
     assert.equal(readClosedReceipt.json.score.home, 1);
     const conflictingClosedReceipt = await call(
       "POST",
