@@ -24,12 +24,14 @@ export type TournamentErrorCode =
   | "TOURNAMENT_FIXTURE_OFFICIATED"
   | "TOURNAMENT_LINEUP_FROZEN"
   | "TOURNAMENT_LINEUP_LOCKED"
-  | "TOURNAMENT_LINEUP_INVALID";
+  | "TOURNAMENT_LINEUP_INVALID"
+  | "TOURNAMENT_LINEUP_OPPOSING_SIDE";
 
 export class TournamentError extends Error {
   constructor(
     public readonly code: TournamentErrorCode,
     message: string,
+    public readonly conflictingPlayerIds?: readonly string[],
   ) {
     super(message);
     this.name = "TournamentError";

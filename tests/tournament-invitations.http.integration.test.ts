@@ -110,9 +110,14 @@ async function harness(t: TestContext) {
     }
     return row.id;
   }
-  async function raw(user: { cookie: string }, path: string, body?: object) {
+  async function raw(
+    user: { cookie: string },
+    path: string,
+    body?: object,
+    method = body === undefined ? "GET" : "POST",
+  ) {
     return fetch(`${origin}/api/v1${path}`, {
-      method: body === undefined ? "GET" : "POST",
+      method,
       headers: {
         origin: config.WEB_ORIGIN,
         "content-type": "application/json",
@@ -342,4 +347,103 @@ test("Two Team managers receive and accept a Challenge, then reload the same can
     assert.equal(setup.status, "SETUP");
     assert.equal(setup.canStartSetup, true);
   }
+});
+
+test("A multi-team player can freeze in separate tournament matches but not on both sides of one match", async (t) => {
+  const h = await harness(t);
+  const [organizer, managerA, managerB, shared, replacement] = await Promise.all([
+    h.session("lineupowner"),
+    h.session("lineupcoacha"),
+    h.session("lineupcoachb"),
+    h.session("lineupshared"),
+    h.session("lineupreserve"),
+  ]);
+  const [teamA, teamB, teamC] = await Promise.all([
+    h.team(managerA, "Lineup A"),
+    h.team(managerB, "Lineup B"),
+    h.team(organizer, "Lineup C"),
+  ]);
+  await db.teamPlayer.createMany({
+    data: [
+      { teamId: teamA, userId: shared.userId },
+      { teamId: teamB, userId: shared.userId },
+      { teamId: teamB, userId: replacement.userId },
+    ],
+  });
+  const tournament = await db.tournament.create({
+    data: {
+      organizerUserId: organizer.userId,
+      name: "Multi-team street cup",
+      maxTeams: 4,
+      format: "FIVE_V_FIVE",
+      competition: "LEAGUE",
+      status: "IN_PROGRESS",
+      timezone: "UTC",
+    },
+  });
+  h.competitions.push(tournament.id);
+  const [entryA, entryB, entryC] = await Promise.all(
+    [teamA, teamB, teamC].map((teamId) =>
+      db.tournamentEntry.create({
+        data: {
+          tournamentId: tournament.id,
+          teamId,
+          registeredByUserId: organizer.userId,
+          status: "ACCEPTED",
+        },
+      }),
+    ),
+  );
+  assert.ok(entryA && entryB && entryC);
+  const [first, second] = await Promise.all(
+    [
+      { homeEntryId: entryA.id, awayEntryId: entryB.id, round: 1 },
+      { homeEntryId: entryB.id, awayEntryId: entryC.id, round: 2 },
+    ].map((slot) =>
+      db.tournamentMatch.create({
+        data: { tournamentId: tournament.id, position: 1, ...slot },
+      }),
+    ),
+  );
+  assert.ok(first && second);
+  const lineupPath = (matchId: string, entryId: string) =>
+    `/tournaments/${tournament.id}/matches/${matchId}/lineup/${entryId}`;
+  const firstA = lineupPath(first.id, entryA.id);
+  const firstB = lineupPath(first.id, entryB.id);
+  const secondB = lineupPath(second.id, entryB.id);
+  const sharedStarter = { starterUserIds: [shared.userId], benchUserIds: [] };
+  const sharedOnBench = { starterUserIds: [replacement.userId], benchUserIds: [shared.userId] };
+  const freeze = (actor: { cookie: string }, path: string, draft: object) =>
+    h.raw(actor, path, draft, "PUT");
+
+  const unauthorized = await freeze(shared, firstA, sharedStarter);
+  assert.equal(unauthorized.status, 403, await unauthorized.clone().text());
+  const badDraft = await freeze(managerA, firstA, {
+    ...sharedStarter,
+    benchUserIds: [shared.userId],
+  });
+  assert.equal(badDraft.status, 400, await badDraft.clone().text());
+  const savedA = await freeze(managerA, firstA, sharedStarter);
+  assert.equal(savedA.status, 204, await savedA.clone().text());
+
+  const conflict = await freeze(managerB, firstB, sharedOnBench);
+  assert.equal(conflict.status, 409, await conflict.clone().text());
+  assert.deepEqual((await conflict.json()).error, {
+    code: "TOURNAMENT_LINEUP_OPPOSING_SIDE",
+    message:
+      "A player can only appear on one side in this match. Remove any player already in the opposing lineup from your starters or bench.",
+    details: { conflictingPlayerIds: [shared.userId] },
+  });
+  assert.equal(
+    await h.call(managerB, firstB),
+    null,
+    "an invalid draft must not freeze partial rows",
+  );
+  assert.deepEqual(await h.call(managerA, firstA), sharedStarter);
+
+  const retry = await freeze(managerB, firstB, { ...sharedOnBench, benchUserIds: [] });
+  assert.equal(retry.status, 204, await retry.clone().text());
+  const savedB = await freeze(managerB, secondB, sharedStarter);
+  assert.equal(savedB.status, 204, await savedB.clone().text());
+  assert.deepEqual(await h.call(managerB, secondB), sharedStarter);
 });

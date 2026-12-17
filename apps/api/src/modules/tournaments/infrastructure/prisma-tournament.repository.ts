@@ -1175,19 +1175,53 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "This side's lineup is already frozen",
         );
       }
-      // Membership is validated after the tournament lock, so it is checked in the same serialized section as the insert.
+      // Membership and opposing-side overlap are checked after taking the Tournament lock.
+      // This does not restrict the player's membership or lineups in any other match.
       await verifySide();
-      await tx.tournamentMatchLineup.createMany({
-        data: players.map((player) => ({
+      const conflicts = await tx.tournamentMatchLineup.findMany({
+        where: {
           matchId,
-          entryId,
-          userId: player.userId,
-          role: player.role,
-          frozenByUserId,
-        })),
+          entryId: { not: entryId },
+          userId: { in: players.map(({ userId }) => userId) },
+        },
+        select: { userId: true },
+        orderBy: { userId: "asc" },
       });
+      if (conflicts.length) throw lineupOpposingSideError(conflicts.map(({ userId }) => userId));
+      try {
+        await tx.tournamentMatchLineup.createMany({
+          data: players.map((player) => ({
+            matchId,
+            entryId,
+            userId: player.userId,
+            role: player.role,
+            frozenByUserId,
+          })),
+        });
+      } catch (error) {
+        // The database key stays as a final invariant, including if an older writer races this one.
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002" &&
+          Array.isArray(error.meta?.target) &&
+          error.meta.target.length === 2 &&
+          error.meta.target.includes("matchId") &&
+          error.meta.target.includes("userId")
+        ) {
+          throw lineupOpposingSideError();
+        }
+        throw error;
+      }
     });
   }
+}
+
+function lineupOpposingSideError(conflictingPlayerIds?: readonly string[]) {
+  return new TournamentError(
+    "TOURNAMENT_LINEUP_OPPOSING_SIDE",
+    "A player can only appear on one side in this match. Remove any player already in the opposing lineup from your starters or bench.",
+    conflictingPlayerIds,
+  );
 }
 
 /**
