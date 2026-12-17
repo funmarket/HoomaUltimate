@@ -1,6 +1,7 @@
 import { createRideDirectionsPublicRouter } from "../../modules/rides/http/ride-directions.routes.js";
 import { createPitchOwnerProfilePublicRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
 import { Router } from "express";
+import { asyncHandler } from "../middleware/async-handler.js";
 import type { ApiConfig } from "@hooma/config";
 import type { AppContainer } from "../../bootstrap/container.js";
 import { createApiRateLimitMiddleware } from "../rate-limit/api-rate-limit.middleware.js";
@@ -34,6 +35,18 @@ import { createFundraisingPublicRouter } from "../../modules/fundraising/http/fu
 
 export function createPublicV1Router(container: AppContainer, config: ApiConfig): Router {
   const router = Router();
+  router.get(
+    "/officiating/private/:fixtureId/share",
+    asyncHandler(async (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.json(
+        await container.privateOfficiating.service.privateFixtureShare(
+          null,
+          String(req.params.fixtureId),
+        ),
+      );
+    }),
+  );
   router.use(
     "/auth/password-recovery",
     createApiRateLimitMiddleware(container.apiRateLimiter, {

@@ -39,3 +39,41 @@ test("a cold Tournament entry loads shared tabs, stadium cards, fixture links, a
   );
   assert.match(entryCss, /\.hooma-field\s*\{[^}]*display:\s*grid/, "shared form field layout");
 });
+
+test("Teams and Tournament load shared card and tab styles once through their entries", () => {
+  for (const product of ["teams", "tournaments"]) {
+    const entry = readFileSync(
+      new URL(`../packages/frontend/src/entries/${product}.ts`, import.meta.url),
+      "utf8",
+    );
+    for (const stylesheet of ["team-match-card", "team-tabs"]) {
+      const importLine = `import "../teams/${stylesheet}.css";`;
+      assert.equal(entry.split(importLine).length - 1, 1);
+    }
+  }
+  const teams = readFileSync(
+    new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(teams, /@import "\.\/team-(?:match-card|tabs)\.css";/);
+});
+
+test("Tournament lineup controls have phone-sized, visible selected and focus states", () => {
+  assert.match(css, /\.lineup-freeze__pick\[aria-pressed="true"\]/);
+  assert.match(css, /\.lineup-freeze__pick:focus-visible/);
+  assert.match(css, /@media \(max-width: 380px\)/);
+});
+
+test("Tournament entry team identities link only when a real Team exists", () => {
+  const entries = readFileSync(
+    new URL("../packages/frontend/src/tournaments/TournamentEntries.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.ok(entries.includes("to={`/teams/${encodeURIComponent(entry.team.id)}`}"));
+  assert.ok(entries.includes("entry.team ? ("));
+  assert.match(entries, /UNAVAILABLE/);
+  assert.equal(
+    (entries.match(/state=\{\{ returnTo, returnState: \{ tab: "teams" \} \}\}/g) ?? []).length,
+    2,
+  );
+});

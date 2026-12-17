@@ -100,7 +100,6 @@ function BallIcon() {
 }
 
 const playYellow = "#f2c94c";
-const confirmedPistachio = "#d7ff8a";
 
 export function EventDetailPage({ eventId }: { readonly eventId: string }) {
   const { t, language, ready } = useHoomaTranslation("play");
@@ -490,7 +489,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
             ) : null}
 
             {event.status === "CANCELLED" ? (
-              <p className="play-reconfirm" role="status">
+              <p className="play-reconfirm play-event-card__cancelled" role="status">
                 {t("cancelledGame")}
               </p>
             ) : null}
@@ -515,17 +514,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
             </div>
 
             {rsvpLabel ? (
-              <div
-                className="play-event-rsvp-state"
-                style={
-                  rsvp === "CONFIRMED"
-                    ? {
-                        color: confirmedPistachio,
-                        fontSize: "15px",
-                      }
-                    : undefined
-                }
-              >
+              <div className="play-event-rsvp-state" data-rsvp={rsvp}>
                 {rsvp === "CONFIRMED" ? "✓ " : ""}
                 {rsvp === "WAITLISTED"
                   ? t("waitlisted")
@@ -564,7 +553,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                     ? {
                         borderColor: "rgba(190, 92, 23, 0.45)",
                         background: "rgba(255, 145, 61, 0.11)",
-                        color: "#c65a16",
+                        color: "var(--app-warning)",
                         fontSize: "14px",
                         boxShadow: "none",
                       }

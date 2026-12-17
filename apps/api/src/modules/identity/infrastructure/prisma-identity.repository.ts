@@ -245,7 +245,8 @@ export class PrismaIdentityRepository implements IdentityRepository {
       },
     });
     if (!presentation) return null;
-    const identities = presentation.user.identities;
+    // Referee discovery and public card fields require a separate affirmative choice.
+    const identities = presentation.user.identities.filter((identity) => identity !== "REFEREE");
     return {
       presentation: {
         username: presentation.username,
@@ -259,6 +260,21 @@ export class PrismaIdentityRepository implements IdentityRepository {
     };
   }
 
+  async listReferees(cursor?: string) {
+    const rows = await this.db.userPresentation.findMany({
+      where: {
+        refereeDirectoryOptIn: true,
+        user: { identities: { has: "REFEREE" } },
+        ...(cursor === undefined ? {} : { username: { gt: cursor } }),
+      },
+      select: { username: true, displayName: true, photoUrl: true },
+      orderBy: { username: "asc" },
+      take: 51,
+    });
+    const items = rows.slice(0, 50);
+    return { items, nextCursor: rows.length > 50 ? (items.at(-1)?.username ?? null) : null };
+  }
+
   async findProfile(userId: string): Promise<ProfileRecord | null> {
     const user = await this.db.user.findUnique({
       where: { id: userId },
@@ -266,7 +282,13 @@ export class PrismaIdentityRepository implements IdentityRepository {
         id: true,
         identities: true,
         presentation: {
-          select: { username: true, displayName: true, photoUrl: true, bio: true },
+          select: {
+            username: true,
+            displayName: true,
+            photoUrl: true,
+            bio: true,
+            refereeDirectoryOptIn: true,
+          },
         },
         playerProfile: {
           select: { skillLevel: true, preferredPositions: true, overallRating: true },
@@ -274,9 +296,11 @@ export class PrismaIdentityRepository implements IdentityRepository {
       },
     });
     if (!user?.presentation) return null;
+    const { refereeDirectoryOptIn, ...presentation } = user.presentation;
     return {
       id: user.id,
-      presentation: user.presentation,
+      presentation,
+      refereeDirectoryOptIn: user.identities.includes("REFEREE") && refereeDirectoryOptIn,
       identities: user.identities,
       player: user.identities.includes("PLAYER") ? user.playerProfile : null,
     };
@@ -303,6 +327,11 @@ export class PrismaIdentityRepository implements IdentityRepository {
           username: input.username,
           displayName: input.displayName,
           bio: input.bio,
+          ...(!input.identities.includes("REFEREE")
+            ? { refereeDirectoryOptIn: false }
+            : input.refereeDirectoryOptIn === undefined
+              ? {}
+              : { refereeDirectoryOptIn: input.refereeDirectoryOptIn }),
         },
       });
       await tx.user.update({

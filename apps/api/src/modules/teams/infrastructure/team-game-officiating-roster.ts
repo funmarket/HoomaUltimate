@@ -37,7 +37,7 @@ const participant = {
     removedAt: true,
     selectedAt: true,
     source: true,
-    teamPlayer: { select: { active: true, leftAt: true } },
+    teamPlayer: { select: { active: true, leftAt: true, teamId: true, userId: true } },
   },
 } as const;
 
@@ -80,8 +80,16 @@ export async function readOfficiatingLineups(
       participant.gameId === game.id &&
       participant.teamId === teamId &&
       participant.side === side &&
+      // Only the registered-account sources are accepted by this two-Team Challenge freeze.
+      // GUEST here is an accepted HOOMA account invitation, not an external participant.
+      typeof participant.userId === "string" &&
+      participant.userId.length > 0 &&
       (participant.source === "GUEST" ||
-        (participant.teamPlayer?.active && !participant.teamPlayer.leftAt))
+        (participant.source === "TEAM_PLAYER" &&
+          participant.teamPlayer?.active &&
+          !participant.teamPlayer.leftAt &&
+          participant.teamPlayer.teamId === teamId &&
+          participant.teamPlayer.userId === participant.userId))
         ? [
             {
               player: { userId: participant.userId, side, role },

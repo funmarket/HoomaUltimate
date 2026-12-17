@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import { UserAvatar } from "@hooma/ui/media";
-import type { PlayerMatchRecords } from "@hooma/contracts/officiating";
+import type { PlayerMatchRecords, RefereeAssignmentPage } from "@hooma/contracts/officiating";
 import { PROFILE_IDENTITIES, type ProfileResponse } from "@hooma/contracts/profile";
 import {
   PitchStandingNotice,
@@ -79,6 +79,191 @@ function FootballRecords({
         )}
       </dl>
     </section>
+  );
+}
+
+function RefereeAssignments({
+  api,
+  context,
+  month,
+}: {
+  api: ReturnType<typeof createProfileApi>;
+  context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE";
+  month: Date;
+}) {
+  const [page, setPage] = useState<RefereeAssignmentPage>({
+    items: [],
+    nextCursor: null,
+  });
+  const [cursor, setCursor] = useState<string>();
+  const [retry, setRetry] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setFailed(false);
+    void api.refereeAssignments(context, cursor, controller.signal).then(
+      (response) => {
+        if (controller.signal.aborted) return;
+        setPage((previous) => ({
+          ...response,
+          items: cursor ? [...previous.items, ...response.items] : response.items,
+        }));
+        setLoading(false);
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        setFailed(true);
+        setLoading(false);
+      },
+    );
+    return () => controller.abort();
+  }, [api, context, cursor, retry]);
+
+  // Dates use the device's local calendar, not the UTC date portion of an instant.
+  const ordered = [...page.items]
+    .filter((item) => {
+      if (!item.scheduledAt) return true;
+      const date = new Date(item.scheduledAt);
+      return date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth();
+    })
+    .sort((a, b) => (a.scheduledAt ?? "9999").localeCompare(b.scheduledAt ?? "9999"));
+  const days = new Map<string, typeof ordered>();
+  for (const item of ordered) {
+    const label = item.scheduledAt
+      ? new Date(item.scheduledAt).toLocaleDateString(undefined, {
+          dateStyle: "full",
+        })
+      : "Kickoff not set";
+    const items = days.get(label) ?? [];
+    items.push(item);
+    days.set(label, items);
+  }
+  return (
+    <section className="referee-profile-assignments" aria-busy={loading}>
+      <h3>
+        {context === "TOURNAMENT"
+          ? "Tournament fixtures"
+          : context === "PRIVATE"
+            ? "My Games / Private Reports"
+            : "Team games"}
+      </h3>
+      {[...days].map(([day, items]) => (
+        <section className="referee-profile-calendar-day" key={day}>
+          <h4>{day}</h4>
+          <ul>
+            {items.map((item) => {
+              const target =
+                item.context.type === "TOURNAMENT"
+                  ? `/tournaments/${encodeURIComponent(item.context.tournamentId)}/matches/${encodeURIComponent(item.context.matchId)}`
+                  : item.context.type === "PRIVATE"
+                    ? `/referee/private/${encodeURIComponent(item.context.fixtureId)}`
+                    : `/teams/games/${encodeURIComponent(item.context.gameId)}/referee`;
+              return (
+                <li key={item.id}>
+                  <Link className="profile-context-link" to={target}>
+                    <strong dir="auto">
+                      {item.homeName ?? "Home"} · {item.awayName ?? "Away"}
+                    </strong>
+                    <span>
+                      {item.completed
+                        ? "Completed"
+                        : item.status === "PENDING"
+                          ? "Invitation pending"
+                          : "Accepted"}
+                    </span>
+                  </Link>
+                  {item.scheduledAt ? (
+                    <time dateTime={item.scheduledAt}>
+                      {new Date(item.scheduledAt).toLocaleTimeString(undefined, {
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  ) : null}
+                  {item.venueLabel ? <small dir="auto">{item.venueLabel}</small> : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      {loading ? <p role="status">Loading fixtures…</p> : null}
+      {failed ? (
+        <button
+          type="button"
+          className="profile-context-link"
+          onClick={() => setRetry((n) => n + 1)}
+        >
+          Retry fixtures
+        </button>
+      ) : null}
+      {!loading && !failed && ordered.length === 0 ? (
+        <p>
+          {page.nextCursor
+            ? "No fixtures in this month among the loaded assignments."
+            : "No assigned fixtures this month."}
+        </p>
+      ) : null}
+      {!loading && !failed && page.nextCursor ? (
+        <button
+          type="button"
+          className="profile-context-link"
+          onClick={() => setCursor(page.nextCursor ?? undefined)}
+        >
+          Load more assignments
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+function RefereeCenter({ api }: { api: ReturnType<typeof createProfileApi> }) {
+  const location = useLocation();
+  const [open, setOpen] = useState(
+    () => new URLSearchParams(location.search).get("refereeCenter") === "1",
+  );
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const moveMonth = (offset: number) =>
+    setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
+  return (
+    <details
+      className="referee-profile-center"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="profile-context-link">Referee Center</summary>
+      {open ? (
+        <>
+          <div className="referee-profile-calendar-nav">
+            <button type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}>
+              ‹
+            </button>
+            <h3 aria-live="polite">
+              {month.toLocaleDateString(undefined, {
+                month: "long",
+                year: "numeric",
+              })}
+            </h3>
+            <button type="button" aria-label="Next month" onClick={() => moveMonth(1)}>
+              ›
+            </button>
+          </div>
+          <Link className="profile-context-link" to="/events/new?type=PLAY">
+            Create Play game
+          </Link>
+          <RefereeAssignments api={api} context="TOURNAMENT" month={month} />
+          <RefereeAssignments api={api} context="TEAM_GAME" month={month} />
+          <Link className="profile-context-link" to="/referee/private/new">
+            Create private match
+          </Link>
+          <RefereeAssignments api={api} context="PRIVATE" month={month} />
+        </>
+      ) : null}
+    </details>
   );
 }
 
@@ -383,6 +568,37 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             {passport && <FootballRecords load={profileApi.playerMatchRecords} />}
             {passport && profile?.identities.includes("ATHLETE") ? (
               <AthleteIdentityCard presentation={savedPresentation} />
+            ) : null}
+            {profile?.identities.includes("REFEREE") ? (
+              <section
+                className="profile-identities-panel referee-profile-card"
+                aria-label={t("refereeCard")}
+              >
+                <header className="profile-panel-heading">
+                  <ProfileIcon name="REFEREE" />
+                  <div>
+                    <h2>{t("refereeCard")}</h2>
+                    <p>{t("refereeSelfDeclared")}</p>
+                  </div>
+                </header>
+                <div className="referee-profile-card__identity">
+                  <UserAvatar
+                    src={resolveCanonicalUserPhotoUrl(
+                      savedPresentation.photoUrl,
+                      transport.baseUrl,
+                    )}
+                    displayName={savedPresentation.displayName}
+                  />
+                  <div>
+                    <strong dir="auto">{savedPresentation.displayName}</strong>
+                    <p dir="auto">@{savedPresentation.username}</p>
+                  </div>
+                </div>
+                <Link className="profile-context-link" to="?edit=1" state={{ fromProfile: true }}>
+                  {t("editRefereeIdentity")} <span aria-hidden="true">›</span>
+                </Link>
+                <RefereeCenter api={profileApi} />
+              </section>
             ) : null}
             <ProfileDrivePanel />
             {!passport ? (

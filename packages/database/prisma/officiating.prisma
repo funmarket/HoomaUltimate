@@ -55,9 +55,10 @@ enum OfficiatingStoppageReason {
 
 model OfficiatingMatch {
   id                         String                  @id @default(cuid())
-  // Exactly one owning context: a Tournament fixture or a Teams TeamGame (enforced by OfficiatingMatch_context_check).
+  // Exactly one owning context, enforced by OfficiatingMatch_context_check.
   tournamentMatchId          String?                 @unique
   teamGameId                 String?                 @unique
+  privateFixtureId           String?                 @unique
   enabled                    Boolean                 @default(false)
   phase                      OfficiatingPhase        @default(READY)
   // Server anchor: while a period runs, the clock is elapsedBeforePeriodSeconds + (now - periodStartedAt).
@@ -93,6 +94,11 @@ model OfficiatingMatch {
   secondHalfStoppageSeconds  Int                     @default(0)
   // Minimum added time the official announced for the current half, in whole minutes.
   announcedAddedMinutes      Int                     @default(0)
+  // Retained minimum per period; null preserves unknown historical announcements.
+  firstHalfAnnouncedAddedMinutes          Int?
+  secondHalfAnnouncedAddedMinutes         Int?
+  extraTimeFirstHalfAnnouncedAddedMinutes Int?
+  extraTimeSecondHalfAnnouncedAddedMinutes Int?
   // Incremented by every accepted command; commands carry the revision they were based on.
   revision                   Int                     @default(0)
   createdAt                  DateTime                @default(now())
@@ -100,6 +106,7 @@ model OfficiatingMatch {
   match                      TournamentMatch?        @relation(fields: [tournamentMatchId], references: [id], onDelete: Cascade)
   // Restrict: a TeamGame with a Referee Board history is never deleted with its board.
   teamGame                   TeamGame?               @relation(fields: [teamGameId], references: [id], onDelete: Restrict)
+  privateFixture             OfficiatingPrivateFixture? @relation(fields: [privateFixtureId], references: [id], onDelete: Restrict)
   assignments                OfficiatingAssignment[]
   events                     OfficiatingEvent[]
   report                     OfficiatingReport?
@@ -281,6 +288,9 @@ model OfficiatingEvent {
   incomingUserId     String?
   ownGoal            Boolean              @default(false)
   assistUserId       String?
+  externalPlayerId   String?
+  externalIncomingId String?
+  externalAssistId   String?
   correctsEventId    String?
   voidGoal           Boolean @default(false)
   cardKind           OfficiatingCardKind?
@@ -300,7 +310,47 @@ model OfficiatingEvent {
   assist             User?                @relation("OfficiatingAssist", fields: [assistUserId], references: [id], onDelete: SetNull)
   corrects           OfficiatingEvent?    @relation("OfficiatingGoalCorrection", fields: [correctsEventId], references: [id], onDelete: NoAction)
   corrections        OfficiatingEvent[]   @relation("OfficiatingGoalCorrection")
+  externalPlayer     OfficiatingPrivateParticipant? @relation("PrivateEventPlayer", fields: [externalPlayerId], references: [id], onDelete: Restrict)
+  externalIncoming   OfficiatingPrivateParticipant? @relation("PrivateEventIncoming", fields: [externalIncomingId], references: [id], onDelete: Restrict)
+  externalAssist     OfficiatingPrivateParticipant? @relation("PrivateEventAssist", fields: [externalAssistId], references: [id], onDelete: Restrict)
 
   @@unique([officiatingMatchId, commandKey])
   @@index([officiatingMatchId, revision])
+}
+
+// Officiating-owned private fixture; no Team/Event/Tournament or registered player projection.
+enum OfficiatingPrivateParticipantRole {
+  STARTER
+  BENCH
+}
+
+model OfficiatingPrivateFixture {
+  id            String                          @id @default(cuid())
+  ownerUserId   String
+  homeName      String
+  awayName      String
+  scheduledAt   DateTime?
+  consentedAt   DateTime
+  completedAt   DateTime?
+  createdAt     DateTime                        @default(now())
+  owner         User                            @relation("OfficiatingPrivateOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  board         OfficiatingMatch?
+  participants  OfficiatingPrivateParticipant[]
+
+  @@index([ownerUserId, createdAt])
+}
+
+model OfficiatingPrivateParticipant {
+  id          String                            @id
+  fixtureId   String
+  side        OfficiatingSide
+  role        OfficiatingPrivateParticipantRole
+  number      Int
+  nickname    String?
+  fixture     OfficiatingPrivateFixture         @relation(fields: [fixtureId], references: [id], onDelete: Restrict)
+  events      OfficiatingEvent[]                @relation("PrivateEventPlayer")
+  incoming    OfficiatingEvent[]                @relation("PrivateEventIncoming")
+  assists     OfficiatingEvent[]                @relation("PrivateEventAssist")
+
+  @@unique([fixtureId, side, number])
 }

@@ -1,5 +1,6 @@
 import type {
   TournamentCreate,
+  TournamentFrozenLineup,
   TournamentEntryDecision,
   TournamentListQuery,
   TournamentMatch,
@@ -136,6 +137,11 @@ export interface TournamentRepository {
   confirmedFactsForMatch(tournamentMatchId: string): Promise<ConfirmedFactRecord[]>;
   resultHistory(tournamentId: string, matchId: string): Promise<TournamentResultRevision[]>;
   cancel(tournamentId: string): Promise<void>;
+  readFrozenLineup(
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+  ): Promise<TournamentFrozenLineup>;
   /** Writes a side's frozen lineup once, before the match completes. Rows are never edited afterwards. */
   freezeLineup(
     tournamentId: string,

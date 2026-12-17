@@ -2,6 +2,7 @@ import { extraTimeRulesSchema } from "@hooma/contracts/officiating";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   TournamentCreate,
+  TournamentFrozenLineup,
   TournamentEntryDecision,
   TournamentListQuery,
   TournamentMatch,
@@ -952,6 +953,30 @@ export class PrismaTournamentRepository implements TournamentRepository {
       }
       await assertNotOfficiated(tx, this.guard, tournamentId);
       await tx.tournament.update({ where: { id: tournamentId }, data: { status: "CANCELLED" } });
+    });
+  }
+
+  async readFrozenLineup(
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+  ): Promise<TournamentFrozenLineup> {
+    return this.db.$transaction(async (tx) => {
+      await lockTournament(tx, tournamentId);
+      const match = await findMatch(tx, tournamentId, matchId);
+      if (match.homeEntryId !== entryId && match.awayEntryId !== entryId) {
+        throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "That team is not in this match");
+      }
+      const rows = await tx.tournamentMatchLineup.findMany({
+        where: { matchId, entryId },
+        select: { userId: true, role: true },
+        orderBy: { userId: "asc" },
+      });
+      if (!rows.length) return null;
+      return {
+        starterUserIds: rows.filter((row) => row.role === "STARTER").map((row) => row.userId),
+        benchUserIds: rows.filter((row) => row.role === "BENCH").map((row) => row.userId),
+      };
     });
   }
 

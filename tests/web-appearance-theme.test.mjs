@@ -325,7 +325,8 @@ test("Teams member surfaces use the selected palette without changing the groupe
     "utf8",
   );
   // Member tabs are flat lists on the page (no bordered panel around the cards).
-  assert.equal((page.match(/className="teams-flat"/g) ?? []).length, 3);
+  assert.equal((page.match(/className="teams-flat(?: teams-games)?"/g) ?? []).length, 3);
+  assert.match(page, /className="teams-flat teams-games" aria-label="Team games"/);
   assert.doesNotMatch(page, /className="panel teams-member-surface"/);
   assert.match(page, /className="member-gate teams-member-surface"/);
   assert.match(

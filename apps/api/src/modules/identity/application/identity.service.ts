@@ -30,6 +30,7 @@ import {
   profileVisibilitySchema,
   profileVisibilityUpdateSchema,
   profileResponseSchema,
+  refereeDirectoryPageSchema,
   type ProfileIdentity,
   type ProfileResponse,
   type ProfileUpdateInput,
@@ -278,6 +279,10 @@ export class IdentityService {
     return profile;
   }
 
+  async refereeDirectory(cursor?: string) {
+    return refereeDirectoryPageSchema.parse(await this.repository.listReferees(cursor));
+  }
+
   async profile(userId: string): Promise<ProfileResponse> {
     const profile = await this.repository.findProfile(userId);
     if (!profile) throw new AppError(404, "USER_NOT_FOUND", "User not found");
@@ -285,6 +290,7 @@ export class IdentityService {
       id: profile.id,
       presentation: profile.presentation,
       identities: [...profile.identities],
+      refereeDirectoryOptIn: profile.refereeDirectoryOptIn ?? false,
       player: profile.player
         ? {
             skillLevel: profile.player.skillLevel,
@@ -311,6 +317,7 @@ export class IdentityService {
         photoUrl: input.photoUrl?.trim() || null,
         bio: input.bio?.trim() || null,
         identities: [...input.identities],
+        refereeDirectoryOptIn: input.refereeDirectoryOptIn,
         player: input.player
           ? {
               skillLevel: input.player.skillLevel,

@@ -575,7 +575,7 @@ export function TeamsPage() {
           memberGate
         ) : (
           <div className="hooma-lane--content">
-            <section className="teams-flat" aria-label="Team games">
+            <section className="teams-flat teams-games" aria-label="Team games">
               <div className="teams-flat__head">
                 <h2>Games</h2>
                 <a

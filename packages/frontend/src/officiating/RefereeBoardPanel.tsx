@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { refereeWinnerReasonSchema } from "@hooma/contracts/officiating";
+import type { RefereeDirectoryPage } from "@hooma/contracts/profile";
 import type {
   RefereeWinnerReason,
   OfficiatingEvent,
@@ -17,11 +18,24 @@ import { useIdentityScope } from "../identity-scope";
 import { useRefereeBoard, type BoardCommandOutcome } from "./use-referee-board";
 import "./referee-board-panel.css";
 
+export interface FixturePresentation {
+  readonly score: OfficiatingState["score"];
+  readonly phaseLabel: string;
+  readonly clockLabel: string;
+  readonly live: boolean;
+  readonly paused: boolean;
+  readonly viewerRole?: OfficiatingState["viewer"]["role"];
+}
+
 export interface RefereeBoardPanelProps {
   readonly api: RefereeBoardApi;
   readonly tournamentId: string;
   readonly matchId: string;
   readonly onSetupChanged?: () => void;
+  readonly teamGameKickoffReady?: boolean | undefined;
+  /** Inline Tournament fixture uses the same server read and clock as this Board. */
+  readonly renderFixture?: (board: ReactNode, presentation?: FixturePresentation) => ReactNode;
+  readonly viewerEventsInFixture?: boolean;
 }
 
 const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
@@ -58,14 +72,14 @@ export function RefereeBoardPanel({
   tournamentId,
   matchId,
   onSetupChanged,
+  teamGameKickoffReady,
+  renderFixture,
+  viewerEventsInFixture,
 }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
-  const { state, error, busy, queuedCount, act, reload, closeRecording } = useRefereeBoard(
-    api,
-    tournamentId,
-    matchId,
-  );
+  const { state, error, syncError, syncBlocked, busy, queuedCount, act, reload, closeRecording } =
+    useRefereeBoard(api, tournamentId, matchId);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
   const [sheetSide, setSheetSide] = useState<"HOME" | "AWAY">("HOME");
   const [scorer, setScorer] = useState("");
@@ -85,6 +99,7 @@ export function RefereeBoardPanel({
   const [winnerOpen, setWinnerOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [consoleContext, setConsoleContext] = useState<string>();
+  const [shareNotice, setShareNotice] = useState("");
   const openConsole = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   const exitConsole = useCallback(() => {
@@ -94,7 +109,11 @@ export function RefereeBoardPanel({
   // The command key of the last command this viewer sent; the receipt is read back from the server timeline by key.
   const [receiptKey, setReceiptKey] = useState<string | null>(null);
   // The pending event whose command key is reused until the server confirms or refuses it. It belongs to one context.
-  const pendingEvent = useRef<{ context: string; key: string; signature: string } | null>(null);
+  const pendingEvent = useRef<{
+    context: string;
+    key: string;
+    signature: string;
+  } | null>(null);
 
   // A different fixture or viewer discards every selection, sheet and pending command key from the previous context.
   useEffect(() => {
@@ -140,9 +159,9 @@ export function RefereeBoardPanel({
   const model = useMemo(() => (state ? toCardModel(state, liveExtra) : null), [state, liveExtra]);
 
   // Signed out: no account-private Board state is requested or shown.
-  if (account === null) return null;
+  if (account === null) return renderFixture?.(null) ?? null;
   if (!state || !model) {
-    return (
+    const loading = (
       <section className="referee-board-panel" aria-live="polite">
         <p className="referee-board-panel__status">{error || "Loading the Referee Board…"}</p>
         {error ? (
@@ -156,9 +175,13 @@ export function RefereeBoardPanel({
         ) : null}
       </section>
     );
+    return renderFixture ? renderFixture(loading) : loading;
   }
 
-  const canControl = state.viewer.canControl;
+  const canControl = state.viewer.canControl && !state.fixture.completed;
+  const canKickoff =
+    canControl &&
+    (state.teamGameId ? teamGameKickoffReady === true : state.viewer.canKickoff === true);
   const assignment = state.assignment;
   const phase = state.phase;
   const paused = Boolean(state.pausedAt);
@@ -175,14 +198,18 @@ export function RefereeBoardPanel({
     typeof HTMLDialogElement.prototype.showModal === "function";
   const inConsole = consoleAvailable && consoleContext === contextKey;
   const voidableGoal = state.timeline.find((event) => event.id === state.viewer.canVoidGoldenGoal);
-  const live = playingPeriod && !paused && !timedOut;
+  const live = playingPeriod && !paused && !timedOut && !state.fixture.completed;
   const needsShootout = state.competition === "KNOCKOUT" && state.score.home === state.score.away;
   const validShootout =
     [homePenalties, awayPenalties].every((value) => /^\d{1,2}$/.test(value)) &&
     Number(homePenalties) !== Number(awayPenalties);
   const canRecord = canControl && live;
   const canCorrectReview = Boolean(state.viewer.canCorrectReview);
-  const canSeal = Boolean(state.viewer.canSealReport);
+  const canSeal =
+    Boolean(state.viewer.canSealReport) &&
+    !state.deviceEvidencePending &&
+    !syncBlocked &&
+    queuedCount === 0;
   const canRecordShootout = Boolean(state.viewer.canRecordExtraTimeShootout);
   const awaitingKnockoutDecision = Boolean(
     state.knockoutDecisionDeadlineAt && (!state.report || state.report.status === "RETURNED"),
@@ -278,18 +305,124 @@ export function RefereeBoardPanel({
     });
   };
 
-  // Ordinary viewers get no Board surface; the server decides who may see the Board (organizer, active or pending official).
+  const presentation: FixturePresentation | undefined =
+    state.kickedOffAt && !state.abandoned
+      ? {
+          score: state.score,
+          phaseLabel: paused
+            ? "Paused"
+            : phase === "FULL_TIME" && !state.fixture.completed
+              ? "Full time · Provisional"
+              : PERIOD_LABEL[phase],
+          clockLabel: model.clockLabel,
+          live,
+          paused,
+          viewerRole: state.viewer.role,
+        }
+      : undefined;
+
+  // A refused local recording remains visible to its original account even if
+  // the fixture has closed or the server no longer grants referee controls.
+  const blockedNotice = syncBlocked ? (
+    <p className="referee-board-panel__status" role="alert">
+      {syncError}
+    </p>
+  ) : null;
+
+  // Manually completed fixtures without an officiated report have no Board to display.
+  if (state.fixture.completed && !state.kickedOffAt && !state.report) {
+    return renderFixture ? renderFixture(blockedNotice) : blockedNotice;
+  }
+
+  // Ordinary viewers receive only the authorized timeline projection, never Board controls.
   if (
     !canControl &&
     !isOrganizer &&
     !isPending &&
     state.viewer.role !== "ORGANIZER" &&
     state.viewer.role !== "OFFICIAL" &&
-    !state.abandoned
-  )
-    return null;
+    (!state.abandoned || Boolean(renderFixture))
+  ) {
+    if (!renderFixture) return blockedNotice;
+    return renderFixture(
+      <>
+        {blockedNotice}
+        {presentation && !viewerEventsInFixture ? (
+          <section
+            className="referee-board-card__timeline tournament-match-events"
+            aria-label="Match events"
+          >
+            <h3>Match events</h3>
+            {model.timeline.length ? (
+              <ol>
+                {model.timeline.map((event) => (
+                  <li key={event.id}>
+                    <span className="referee-board-card__minute">{event.minute}</span>
+                    <span className="referee-board-card__event-copy">
+                      <strong>{event.label}</strong>
+                      <span>{event.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p>No visible events recorded.</p>
+            )}
+          </section>
+        ) : null}
+      </>,
+      presentation,
+    );
+  }
   const boardContent = (
     <section className="referee-board-panel" aria-label="Referee Board">
+      {state.privateFixtureId ? (
+        <div className="referee-board-panel__row">
+          <button
+            type="button"
+            className="referee-board-panel__action"
+            onClick={() => {
+              const link = `${window.location.origin}/referee/private/${encodeURIComponent(state.privateFixtureId!)}`;
+              void navigator.clipboard.writeText(link).then(
+                () => setShareNotice("Match link copied."),
+                () => setShareNotice("Unable to copy the match link."),
+              );
+            }}
+          >
+            Share
+          </button>
+          {shareNotice ? <span role="status">{shareNotice}</span> : null}
+        </div>
+      ) : null}
+      {state.privateFixtureId ? (
+        <details className="referee-board-panel__sheet">
+          <summary>Private players and label privacy</summary>
+          <p>Removing a display label keeps the shirt number, match events and score unchanged.</p>
+          {(["home", "away"] as const).map((side) => (
+            <section key={side}>
+              <h3 dir="auto">{state.fixture[side].name}</h3>
+              {state.lineup[side].players.map((player) => (
+                <div key={player.userId} className="referee-board-panel__row">
+                  <bdi>{player.name ?? "Numbered player"}</bdi>
+                  <button
+                    type="button"
+                    className="referee-board-panel__action"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await api.anonymizeExternalParticipant(matchId, player.userId);
+                        return api.state(tournamentId, matchId);
+                      })
+                    }
+                  >
+                    Remove display label
+                  </button>
+                </div>
+              ))}
+            </section>
+          ))}
+        </details>
+      ) : null}
       {isOrganizer ? (
         <section className="referee-board-panel__appointment" aria-label="Appointment">
           <p className="referee-board-panel__status">
@@ -323,7 +456,9 @@ export function RefereeBoardPanel({
                   onClick={() =>
                     assignment
                       ? run((revision) =>
-                          api.revoke(tournamentId, matchId, { expectedRevision: revision }),
+                          api.revoke(tournamentId, matchId, {
+                            expectedRevision: revision,
+                          }),
                         )
                       : run((revision) =>
                           api.appoint(tournamentId, matchId, {
@@ -335,6 +470,22 @@ export function RefereeBoardPanel({
                 >
                   {assignment ? "Remove referee" : "Officiate this fixture myself"}
                 </button>
+              ) : null}
+              {state.enabled && !assignment ? (
+                <RefereeAppointmentPicker
+                  key={contextKey}
+                  api={api}
+                  busy={busy}
+                  onInvite={(username) =>
+                    run((revision) =>
+                      api.appoint(tournamentId, matchId, {
+                        mode: "DIRECTORY",
+                        username,
+                        expectedRevision: revision,
+                      }),
+                    )
+                  }
+                />
               ) : null}
             </div>
           ) : null}
@@ -384,17 +535,34 @@ export function RefereeBoardPanel({
           {receipt
             ? `Recorded: ${receipt.kind.toLowerCase()}${receipt.playerName ? ` ${receipt.playerName}` : ""} at ${Math.floor(receipt.clockSeconds / 60)}′, revision ${receipt.revision}.`
             : queuedCount > 0
-              ? "Saved on this device; waiting to synchronize."
+              ? syncBlocked
+                ? "Saved on this device; synchronization is blocked."
+                : "Saved on this device; waiting to synchronize."
               : busy
                 ? "Recording…"
                 : "Not confirmed by the server yet. Choose the same event again to retry it."}
         </p>
       ) : null}
-      {queuedCount > 0 ? (
-        <p className="referee-board-panel__status" role="status">
-          {queuedCount} recorded command{queuedCount === 1 ? "" : "s"} waiting to synchronize in
-          order.
-        </p>
+      {queuedCount > 0 || syncError ? (
+        <div className="referee-board-panel__status" role={syncError ? "alert" : "status"}>
+          {queuedCount > 0 ? (
+            <p>
+              {queuedCount} recorded command{queuedCount === 1 ? "" : "s"}{" "}
+              {syncBlocked
+                ? "preserved; synchronization blocked."
+                : "waiting to synchronize in order."}
+            </p>
+          ) : null}
+          {syncError ? <p>{syncError}</p> : null}
+          <button
+            type="button"
+            className="referee-board-panel__action"
+            disabled={busy}
+            onClick={() => void reload()}
+          >
+            {syncBlocked ? "Refresh match" : "Retry synchronization"}
+          </button>
+        </div>
       ) : null}
 
       {!inConsole && consoleAvailable ? (
@@ -410,6 +578,7 @@ export function RefereeBoardPanel({
 
       <RefereeBoardCard
         onExitConsole={inConsole ? exitConsole : undefined}
+        hideHero={Boolean(renderFixture && presentation && !inConsole)}
         home={model.home}
         away={model.away}
         phaseLabel={
@@ -425,6 +594,7 @@ export function RefereeBoardPanel({
         paused={paused && !timedOut}
         clockLabel={model.clockLabel}
         stoppage={model.stoppage ? { label: model.stoppage.elapsedLabel, running: true } : null}
+        timingSummary={<PeriodTimingSummary state={state} />}
         stoppageReasonControl={
           canRecord && live ? (
             <>
@@ -515,7 +685,7 @@ export function RefereeBoardPanel({
                 )
               }
             >
-              {paused ? "Resume match" : "Pause match"}
+              {paused ? "Resume match" : "Emergency Pause"}
             </button>
           ) : null
         }
@@ -524,23 +694,44 @@ export function RefereeBoardPanel({
             {phase === "READY" && canControl ? (
               <div className="referee-board-panel__row">
                 <p className="referee-board-panel__status">{model.kickoffLabel}</p>
-                <button
-                  type="button"
-                  className="referee-board-panel__action"
-                  disabled={busy}
-                  onClick={() =>
-                    run(
-                      (revision) =>
-                        api.period(tournamentId, matchId, {
-                          command: "KICKOFF",
-                          expectedRevision: revision,
-                        }),
-                      onSetupChanged,
-                    )
-                  }
-                >
-                  Kick off
-                </button>
+                {!canKickoff ? (
+                  <>
+                    <p className="referee-board-panel__status">
+                      {state.teamGameId
+                        ? "Kickoff is not ready. Both coaches must confirm their current eligible lineups, officials and scheduled start."
+                        : "Kickoff is not ready. Both sides need frozen starting lineups and official confirmation must be enabled."}
+                    </p>
+                    <button
+                      type="button"
+                      className="referee-board-panel__action"
+                      onClick={() => {
+                        onSetupChanged?.();
+                        void reload();
+                      }}
+                    >
+                      Refresh readiness
+                    </button>
+                  </>
+                ) : null}
+                {canKickoff ? (
+                  <button
+                    type="button"
+                    className="referee-board-panel__action"
+                    disabled={busy}
+                    onClick={() =>
+                      run(
+                        (revision) =>
+                          api.period(tournamentId, matchId, {
+                            command: "KICKOFF",
+                            expectedRevision: revision,
+                          }),
+                        onSetupChanged,
+                      )
+                    }
+                  >
+                    Kick off
+                  </button>
+                ) : null}
               </div>
             ) : (phase === "HALF_TIME" || phase === "ET_HALF_TIME") && canControl ? (
               <button
@@ -848,10 +1039,14 @@ export function RefereeBoardPanel({
           onSubmit={(event) => {
             event.preventDefault();
             const minutes = Number(addedMinutes);
-            if (!Number.isInteger(minutes) || minutes < 0 || minutes > 30) return;
+            if (!Number.isInteger(minutes) || minutes < state.announcedAddedMinutes || minutes > 30)
+              return;
             void run(
               (revision) =>
-                api.addedTime(tournamentId, matchId, { minutes, expectedRevision: revision }),
+                api.addedTime(tournamentId, matchId, {
+                  minutes,
+                  expectedRevision: revision,
+                }),
               () => setAddedOpen(false),
             );
           }}
@@ -860,7 +1055,7 @@ export function RefereeBoardPanel({
             Added time (minutes)
             <input
               type="number"
-              min={0}
+              min={state.announcedAddedMinutes}
               max={30}
               value={addedMinutes}
               onChange={(event) => setAddedMinutes(event.target.value)}
@@ -1105,7 +1300,10 @@ export function RefereeBoardPanel({
                             incomingUserId: player.userId,
                           });
                       } else {
-                        void recordWithKey({ kind: sheet, playerUserId: player.userId });
+                        void recordWithKey({
+                          kind: sheet,
+                          playerUserId: player.userId,
+                        });
                       }
                     }}
                   >
@@ -1128,17 +1326,116 @@ export function RefereeBoardPanel({
         </div>
       ) : null}
 
-      {error ? (
+      {error && error !== syncError ? (
         <p className="referee-board-panel__status" role="alert">
           {error}
         </p>
       ) : null}
     </section>
   );
-  return (
+  const console = (
     <RefereeConsole key={contextKey} focused={inConsole} onExit={exitConsole}>
       {boardContent}
     </RefereeConsole>
+  );
+  return renderFixture ? renderFixture(console, presentation) : console;
+}
+
+/** Fetch only when the organizer can invite, using the existing privacy-safe directory. */
+function RefereeAppointmentPicker({
+  api,
+  busy,
+  onInvite,
+}: {
+  api: RefereeBoardApi;
+  busy: boolean;
+  onInvite: (username: string) => Promise<BoardCommandOutcome>;
+}) {
+  const [page, setPage] = useState<RefereeDirectoryPage>({
+    items: [],
+    nextCursor: null,
+  });
+  const [cursor, setCursor] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  const [username, setUsername] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setFailed(false);
+    void api.refereeDirectory(cursor, controller.signal).then(
+      (response) => {
+        if (controller.signal.aborted) return;
+        setPage((current) => ({
+          ...response,
+          items: cursor
+            ? [
+                ...new Map(
+                  [...current.items, ...response.items].map((item) => [item.username, item]),
+                ).values(),
+              ]
+            : response.items,
+        }));
+        setLoading(false);
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        setFailed(true);
+        setLoading(false);
+      },
+    );
+    return () => controller.abort();
+  }, [api, cursor, attempt]);
+
+  return (
+    <form
+      className="referee-board-panel__row"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (username && !busy) void onInvite(username);
+      }}
+    >
+      <label className="hooma-field">
+        <span>Invite a referee</span>
+        <select
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          disabled={busy}
+        >
+          <option value="">Choose referee</option>
+          {page.items.map((item) => (
+            <option key={item.username} value={item.username}>
+              {item.displayName} (@{item.username})
+            </option>
+          ))}
+        </select>
+      </label>
+      {loading ? <p role="status">Loading referees…</p> : null}
+      {failed ? (
+        <button
+          type="button"
+          className="referee-board-panel__action"
+          onClick={() => setAttempt((value) => value + 1)}
+        >
+          Retry referee list
+        </button>
+      ) : null}
+      {!loading && !failed && page.items.length === 0 ? <p>No referees are listed yet.</p> : null}
+      {!loading && !failed && page.nextCursor ? (
+        <button
+          type="button"
+          className="referee-board-panel__action"
+          onClick={() => setCursor(page.nextCursor ?? undefined)}
+        >
+          More referees
+        </button>
+      ) : null}
+      <button type="submit" className="referee-board-panel__action" disabled={busy || !username}>
+        Send invitation
+      </button>
+    </form>
   );
 }
 
@@ -1179,7 +1476,7 @@ function eventPayload(
       side,
       playerUserId: input.playerUserId,
       ownGoal: input.ownGoal ?? false,
-      voidGoal: input.voidGoal,
+      ...(input.voidGoal === true ? { voidGoal: true as const } : {}),
       assistUserId: input.assistUserId ?? null,
       ...(input.correctsEventId && { correctsEventId: input.correctsEventId }),
     };
@@ -1248,4 +1545,70 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number) {
       kind: event.kind,
     })),
   };
+}
+
+/** Show only periods with authoritative timing facts; an old missing minimum is not zero. */
+function PeriodTimingSummary({ state }: { state: OfficiatingState }) {
+  const history = state.announcedAddedMinutesByPeriod;
+  const currentPeriod =
+    state.phase === "FIRST_HALF" || state.phase === "HALF_TIME"
+      ? 1
+      : state.phase === "SECOND_HALF"
+        ? 2
+        : state.phase === "ET_FIRST_HALF" || state.phase === "ET_HALF_TIME"
+          ? 3
+          : state.phase === "ET_SECOND_HALF"
+            ? 4
+            : null;
+  const periods = [
+    {
+      number: 1,
+      label: "First half",
+      loss: state.stoppageTotals.firstHalfSeconds,
+      announced: history?.firstHalf,
+    },
+    {
+      number: 2,
+      label: "Second half",
+      loss: state.stoppageTotals.secondHalfSeconds,
+      announced: history?.secondHalf,
+    },
+    {
+      number: 3,
+      label: "Extra time · first half",
+      loss: state.stoppageTotals.extraTimeFirstHalfSeconds,
+      announced: history?.extraTimeFirstHalf,
+    },
+    {
+      number: 4,
+      label: "Extra time · second half",
+      loss: state.stoppageTotals.extraTimeSecondHalfSeconds,
+      announced: history?.extraTimeSecondHalf,
+    },
+  ].filter(
+    (period) =>
+      period.number === currentPeriod || period.announced != null || (period.loss ?? 0) > 0,
+  );
+  if (!periods.length) return null;
+  return (
+    <dl className="referee-board-card__timing" aria-label="Period timing">
+      {periods.map((period) => {
+        const announced =
+          period.number === currentPeriod && state.announcedAddedMinutes > 0
+            ? state.announcedAddedMinutes
+            : period.announced;
+        return (
+          <div key={period.number}>
+            <dt>{period.label}</dt>
+            <dd>
+              {period.loss != null
+                ? `Measured loss: ${Math.floor(period.loss / 60)}m ${period.loss % 60}s`
+                : null}
+              {announced != null ? <span> · Announced: +{announced}′</span> : null}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
 }

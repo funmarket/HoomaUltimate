@@ -69,3 +69,84 @@ test("official facts: the referee has one refereeing fact with no player appeara
     },
   ]);
 });
+
+test("viewer team totals count effective unattributed events and substitutions without player records", async () => {
+  const { readViewerMatchStats } =
+    await import("../apps/api/src/modules/officiating/application/player-match-records.js");
+  const { EMPTY_CLOCK } = await import("../apps/api/src/modules/officiating/domain/match-clock.js");
+  const { kickoff } = await import("../apps/api/src/modules/officiating/domain/match-clock.js");
+  const now = new Date();
+  const gameClock = kickoff(EMPTY_CLOCK, now, true);
+  const event = (
+    id: string,
+    kind: "GOAL" | "FOUL" | "CARD" | "SUB",
+    side: "HOME" | "AWAY",
+    playerUserId: string | null = null,
+    incomingUserId: string | null = null,
+    cardKind: "YELLOW" | "RED" | null = null,
+  ) => ({
+    id,
+    commandKey: id,
+    kind,
+    side,
+    playerUserId,
+    incomingUserId,
+    cardKind,
+    foulEventId: null,
+    periodNumber: 1,
+    clockSeconds: 10,
+    revision: 1,
+    recordedAt: now,
+  });
+  const snapshot = {
+    board: {
+      ...gameClock,
+      id: "board",
+      enabled: true,
+      extraTimePeriodStartSeconds: null,
+      lastShootoutActivityAt: null,
+      shootoutInterruptedAt: null,
+      extraTimeStartedAt: null,
+      extraTimeHalfTimeEndsAt: null,
+      goldenGoalEventId: null,
+      goldenGoalRemainingMs: null,
+      operationalDeadlineAt: new Date(now.getTime() + 180 * 60_000),
+      pausedAt: null,
+      remainingOperationalMs: null,
+      timedOutAt: null,
+      reviewDeadlineAt: null,
+      knockoutDecisionDeadlineAt: null,
+    },
+    open: {
+      id: "assignment",
+      officialUserId: "referee",
+      appointedByUserId: "organizer",
+      status: "ACTIVE" as const,
+    },
+    lineup,
+    events: [
+      event("first", "GOAL", "HOME"),
+      event("voided", "GOAL", "AWAY"),
+      { ...event("correction", "GOAL", "AWAY"), correctsEventId: "voided", voidGoal: true },
+      event("foul", "FOUL", "HOME"),
+      event("yellow", "CARD", "HOME", null, null, "YELLOW"),
+      event("sub", "SUB", "HOME", "starter", "bench"),
+    ],
+    report: null,
+    reportActions: [],
+    stoppageHistory: [],
+    deviceRecording: null,
+  };
+  const stats = await readViewerMatchStats({ readBoard: async () => snapshot }, "match", {
+    home: "home",
+    away: "away",
+  });
+  assert.equal(stats?.home?.goals, 1);
+  assert.equal(stats?.away?.goals, 0);
+  assert.equal(stats?.home?.fouls, 1);
+  assert.equal(stats?.home?.yellowCards, 1);
+  assert.equal(stats?.home?.substitutions, 1);
+  assert.equal(stats?.home?.appearances, 2);
+  assert.equal("players" in (stats ?? {}), false);
+  assert.equal(JSON.stringify(stats).includes("userId"), false);
+});

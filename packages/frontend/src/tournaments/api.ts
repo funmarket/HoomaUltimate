@@ -1,5 +1,6 @@
 import type {
   TournamentCreate,
+  TournamentFrozenLineup,
   TournamentDetail,
   TournamentDrawPreview,
   TournamentDrawPreviewInput,
@@ -11,6 +12,7 @@ import type {
   TournamentResultCorrection,
   TournamentCoachingBoard,
   TournamentTeamFacts,
+  TournamentViewerTeamStats,
   TournamentTeamHistory,
   TournamentResultRevision,
   TournamentStart,
@@ -85,6 +87,17 @@ export function createTournamentsApi(transport: HoomaTransport) {
         `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/result`,
         json("POST", input),
       ),
+    readFrozenLineup: (
+      tournamentId: string,
+      matchId: string,
+      entryId: string,
+      signal?: AbortSignal,
+    ) =>
+      request<TournamentFrozenLineup>(
+        transport,
+        `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/lineup/${encodeURIComponent(entryId)}`,
+        signal ? { signal } : undefined,
+      ),
     /** A Team manager freezes one side's lineup before kickoff; the server checks authority and membership. */
     freezeLineup: (
       tournamentId: string,
@@ -127,6 +140,12 @@ export function createTournamentsApi(transport: HoomaTransport) {
       request<TournamentTeamFacts>(
         transport,
         `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/team-facts`,
+        signal ? { signal } : undefined,
+      ),
+    viewerStats: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
+      request<TournamentViewerTeamStats>(
+        transport,
+        `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/viewer-stats`,
         signal ? { signal } : undefined,
       ),
     resultHistory: (tournamentId: string, matchId: string, signal?: AbortSignal) =>

@@ -3,6 +3,7 @@ import type {
   PlayerProfileInput,
   ProfileIdentity,
   ProfileUpdateInput,
+  RefereeDirectoryPage,
 } from "@hooma/contracts/profile";
 import type { UserModerationStatus } from "@hooma/contracts";
 import type { InterfaceLanguage } from "@hooma/contracts/interface-language";
@@ -57,6 +58,7 @@ export interface PublicProfileRecord {
 
 export interface ProfileRecord {
   readonly id: string;
+  readonly refereeDirectoryOptIn?: boolean;
   readonly presentation: {
     readonly username: string;
     readonly displayName: string;
@@ -77,6 +79,7 @@ export interface ProfileWriteInput {
   readonly photoUrl: string | null;
   readonly bio: string | null;
   readonly identities: ProfileUpdateInput["identities"];
+  readonly refereeDirectoryOptIn?: boolean | undefined;
   readonly player: ProfileUpdateInput["player"];
 }
 
@@ -154,6 +157,7 @@ export interface IdentityRepository {
     identity: TelegramIdentityInput,
   ): Promise<TelegramLinkResult>;
   findPublicProfile(username: string): Promise<PublicProfileRecord | null>;
+  listReferees(cursor?: string): Promise<RefereeDirectoryPage>;
   findProfile(userId: string): Promise<ProfileRecord | null>;
   addProfileIdentity(userId: string, identity: ProfileIdentity): Promise<void>;
   updateProfile(userId: string, input: ProfileWriteInput): Promise<void>;

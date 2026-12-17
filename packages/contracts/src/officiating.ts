@@ -53,11 +53,53 @@ export const officiatingActivationSchema = z
 /** The organizer officiates the game themself, or appoints an existing HOOMA user (acceptance is required). */
 export const officiatingAppointmentSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("SELF"), expectedRevision: revision }).strict(),
-  z.object({ mode: z.literal("APPOINT"), officialUserId: id, expectedRevision: revision }).strict(),
+  z
+    .object({
+      mode: z.literal("APPOINT"),
+      officialUserId: id,
+      expectedRevision: revision,
+    })
+    .strict(),
+  z
+    .object({
+      mode: z.literal("DIRECTORY"),
+      username: z.string().trim().min(1).max(64),
+      expectedRevision: revision,
+    })
+    .strict(),
 ]);
 
+/** Private list of the authenticated official's current assignments, without other users' records. */
+export const refereeAssignmentPageSchema = z.object({
+  items: z.array(
+    z.object({
+      id,
+      context: z.discriminatedUnion("type", [
+        z.object({
+          type: z.literal("TOURNAMENT"),
+          tournamentId: id,
+          matchId: id,
+        }),
+        z.object({ type: z.literal("TEAM_GAME"), gameId: id }),
+        z.object({ type: z.literal("PRIVATE"), fixtureId: id }),
+      ]),
+      status: z.enum(["PENDING", "ACTIVE"]),
+      homeName: z.string().nullable(),
+      awayName: z.string().nullable(),
+      scheduledAt: z.string().datetime().nullable(),
+      venueLabel: z.string().nullable(),
+      completed: z.boolean(),
+    }),
+  ),
+  nextCursor: id.nullable(),
+});
+export type RefereeAssignmentPage = z.infer<typeof refereeAssignmentPageSchema>;
+
 export const officiatingResponseSchema = z
-  .object({ decision: z.enum(["ACCEPT", "DECLINE"]), expectedRevision: revision })
+  .object({
+    decision: z.enum(["ACCEPT", "DECLINE"]),
+    expectedRevision: revision,
+  })
   .strict();
 
 export const officiatingRevokeSchema = z.object({ expectedRevision: revision }).strict();
@@ -156,7 +198,13 @@ export const shootoutActionSchema = z.discriminatedUnion("kind", [
       voidFollowingIds: z.array(commandKey).optional(),
     })
     .strict(),
-  z.object({ kind: z.literal("EXCLUDE"), side: officiatingSideSchema, playerId: id }).strict(),
+  z
+    .object({
+      kind: z.literal("EXCLUDE"),
+      side: officiatingSideSchema,
+      playerId: id,
+    })
+    .strict(),
   z
     .object({
       kind: z.literal("CARD"),
@@ -165,20 +213,38 @@ export const shootoutActionSchema = z.discriminatedUnion("kind", [
       card: z.enum(["YELLOW", "RED"]),
     })
     .strict(),
-  z.object({ kind: z.literal("KEEPER"), side: officiatingSideSchema, playerId: id }).strict(),
   z
-    .object({ kind: z.literal("REPLACE_KEEPER"), side: officiatingSideSchema, playerId: id })
+    .object({
+      kind: z.literal("KEEPER"),
+      side: officiatingSideSchema,
+      playerId: id,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("REPLACE_KEEPER"),
+      side: officiatingSideSchema,
+      playerId: id,
+    })
     .strict(),
 ]);
 
 export const shootoutLedgerSchema = z.object({
   firstSide: officiatingSideSchema,
-  start: z.object({ id: commandKey, actorUserId: id, at: z.string().datetime(), revision }),
+  start: z.object({
+    id: commandKey,
+    actorUserId: id,
+    at: z.string().datetime(),
+    revision,
+  }),
   initialKicks: z.union([z.literal(3), z.literal(5)]),
   players: z.object({ HOME: z.array(id), AWAY: z.array(id) }),
   namedSubstitutes: z.object({ HOME: z.array(id), AWAY: z.array(id) }).optional(),
   substitutionRemaining: z
-    .object({ HOME: z.number().int().nonnegative(), AWAY: z.number().int().nonnegative() })
+    .object({
+      HOME: z.number().int().nonnegative(),
+      AWAY: z.number().int().nonnegative(),
+    })
     .optional(),
   records: z.array(
     z.object({
@@ -212,7 +278,12 @@ export const officiatingPeriodSchema = z
       .object({
         key: commandKey,
         action: z.union([
-          z.object({ kind: z.literal("START"), firstSide: officiatingSideSchema }).strict(),
+          z
+            .object({
+              kind: z.literal("START"),
+              firstSide: officiatingSideSchema,
+            })
+            .strict(),
           shootoutActionSchema,
         ]),
       })
@@ -296,7 +367,10 @@ export const officiatingStoppageSchema = z.discriminatedUnion("command", [
 
 /** The official's announced minimum added time for the current half, in whole minutes. */
 export const officiatingAddedTimeSchema = z
-  .object({ minutes: z.number().int().min(0).max(30), expectedRevision: revision })
+  .object({
+    minutes: z.number().int().min(0).max(30),
+    expectedRevision: revision,
+  })
   .strict();
 
 const eventBase = {
@@ -374,8 +448,18 @@ export const officiatingDeviceReplaySchema = z
     recordedAt: z.string().datetime(),
     command: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("PERIOD"), payload: officiatingPeriodSchema }).strict(),
-      z.object({ kind: z.literal("STOPPAGE"), payload: officiatingStoppageSchema }).strict(),
-      z.object({ kind: z.literal("ADDED_TIME"), payload: officiatingAddedTimeSchema }).strict(),
+      z
+        .object({
+          kind: z.literal("STOPPAGE"),
+          payload: officiatingStoppageSchema,
+        })
+        .strict(),
+      z
+        .object({
+          kind: z.literal("ADDED_TIME"),
+          payload: officiatingAddedTimeSchema,
+        })
+        .strict(),
       z.object({ kind: z.literal("EVENT"), payload: officiatingEventSchema }).strict(),
     ]),
   })
@@ -389,7 +473,11 @@ export const officiatingDeviceAckSchema = z
   })
   .strict();
 export const officiatingDeviceCloseSchema = z
-  .object({ epoch: deviceEpoch, token: deviceToken, lastSequence: z.number().int().min(0) })
+  .object({
+    epoch: deviceEpoch,
+    token: deviceToken,
+    lastSequence: z.number().int().min(0),
+  })
   .strict();
 export const officiatingDeviceOverrideSchema = z
   .object({ reason: z.string().trim().min(3).max(300) })
@@ -408,7 +496,11 @@ export const officiatingDeviceReceiptSchema = z.object({
   boardRevision: revision,
   syncState: z.enum(["DIRTY_UNCONFIRMED", "SYNCED", "CLOSED", "OVERRIDDEN"]),
   closureReceipt: z
-    .object({ epoch: deviceEpoch, lastSequence: z.number().int().min(0), boardRevision: revision })
+    .object({
+      epoch: deviceEpoch,
+      lastSequence: z.number().int().min(0),
+      boardRevision: revision,
+    })
     .nullable(),
 });
 
@@ -429,6 +521,9 @@ export const officiatingTimelineEventSchema = z.object({
   /** Canonical identities and the command key are shown to privileged viewers only (null otherwise). */
   playerUserId: z.string().nullable(),
   incomingUserId: z.string().nullable(),
+  externalPlayerId: z.string().nullable().optional(),
+  externalIncomingId: z.string().nullable().optional(),
+  externalAssistId: z.string().nullable().optional(),
   commandKey: z.string().nullable(),
   foulEventId: z.string().nullable(),
   recordedAt: z.string().datetime(),
@@ -442,7 +537,9 @@ export const officiatingViewerRoleSchema = z.enum([
 ]);
 
 export const officiatingLineupPlayerSchema = z.object({
+  // Legacy Board selector: a User ID in registered contexts, a fixture-local ID in PRIVATE.
   userId: z.string(),
+  externalPlayerId: z.string().optional(),
   name: z.string().nullable(),
   role: z.enum(["STARTER", "BENCH"]),
   onField: z.boolean(),
@@ -461,6 +558,7 @@ export const officiatingStateSchema = z.object({
     .enum(["REGISTRATION_OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"])
     .nullable(),
   teamGameId: z.string().optional(),
+  privateFixtureId: z.string().optional(),
   competition: z.enum(["KNOCKOUT", "LEAGUE"]).optional(),
   abandoned: z.boolean().optional(),
   fixture: z.object({
@@ -555,9 +653,24 @@ export const officiatingStateSchema = z.object({
     secondHalfSeconds: z.number().int().min(0),
   }),
   announcedAddedMinutes: z.number().int().min(0),
-  score: z.object({ home: z.number().int().min(0), away: z.number().int().min(0) }),
+  /** Retained period minimums; unknown legacy history is null, not zero. */
+  announcedAddedMinutesByPeriod: z
+    .object({
+      firstHalf: z.number().int().min(0).nullable(),
+      secondHalf: z.number().int().min(0).nullable(),
+      extraTimeFirstHalf: z.number().int().min(0).nullable(),
+      extraTimeSecondHalf: z.number().int().min(0).nullable(),
+    })
+    .optional(),
+  score: z.object({
+    home: z.number().int().min(0),
+    away: z.number().int().min(0),
+  }),
   /** Frozen lineup per side, with each player's role and current field state. Empty until Tournament freezes it. */
-  lineup: z.object({ home: officiatingSideLineupSchema, away: officiatingSideLineupSchema }),
+  lineup: z.object({
+    home: officiatingSideLineupSchema,
+    away: officiatingSideLineupSchema,
+  }),
   revision: revision,
   assignment: z
     .object({
@@ -570,6 +683,8 @@ export const officiatingStateSchema = z.object({
   viewer: z.object({
     role: officiatingViewerRoleSchema,
     canControl: z.boolean(),
+    /** Tournament kickoff readiness from the same frozen starting lineups used by the command. */
+    canKickoff: z.boolean().optional(),
     canCorrectReview: z.boolean().optional(),
     canRecordExtraTimeShootout: z.boolean().optional(),
     canStartShootout: z.boolean().optional(),
@@ -658,13 +773,21 @@ export interface TeamGameOfficiatingSetupState {
   readonly reviewerUserId: string | null;
   readonly agreed: { HOME: boolean; AWAY: boolean };
   readonly ready: { HOME: boolean; AWAY: boolean };
-  readonly replacement: { reviewerUserId: string; side: "HOME" | "AWAY" } | null;
-  readonly abandonment: { requestReason: string; closeReason: string | null } | null;
+  readonly replacement: {
+    reviewerUserId: string;
+    side: "HOME" | "AWAY";
+  } | null;
+  readonly abandonment: {
+    requestReason: string;
+    closeReason: string | null;
+  } | null;
   readonly canRequestAbandon: boolean;
   readonly canCloseAbandoned: boolean;
   readonly canReplaceReviewer: boolean;
   readonly canStartSetup: boolean;
   readonly canReady: boolean;
+  /** Team-owned read-side readiness; the Board must still revalidate under lock. */
+  readonly canKickoff?: boolean;
 }
 
 export const playerMatchRecordsSchema = z.object({
@@ -691,3 +814,99 @@ export const teamMatchRecordsSchema = playerMatchRecordsSchema
   });
 
 export type TeamMatchRecords = z.infer<typeof teamMatchRecordsSchema>;
+
+const privateParticipantInput = z
+  .object({
+    nickname: z.string().trim().min(1).max(80).optional(),
+    number: z.number().int().min(1).max(999).optional(),
+    role: z.enum(["STARTER", "BENCH"]),
+  })
+  .strict();
+const privateSide = z
+  .array(privateParticipantInput)
+  .min(1)
+  .max(50)
+  .refine(
+    (players) => players.some((player) => player.role === "STARTER"),
+    "Choose at least one starter",
+  );
+export const privateRefereeFixtureCreateSchema = z
+  .object({
+    homeName: z.string().trim().min(1).max(100),
+    awayName: z.string().trim().min(1).max(100),
+    scheduledAt: z.string().datetime().optional(),
+    home: privateSide,
+    away: privateSide,
+    consentAttested: z.literal(true),
+  })
+  .strict();
+export type PrivateRefereeFixtureCreate = z.infer<typeof privateRefereeFixtureCreateSchema>;
+export const privateRefereeFixtureCreatedSchema = z.object({ id });
+export type PrivateRefereeFixtureCreated = z.infer<typeof privateRefereeFixtureCreatedSchema>;
+
+const privateRefereeSideStatsSchema = z.object({
+  goals: z.number().int().nonnegative(),
+  assists: z.number().int().nonnegative(),
+  fouls: z.number().int().nonnegative(),
+  yellowCards: z.number().int().nonnegative(),
+  redCards: z.number().int().nonnegative(),
+  substitutions: z.number().int().nonnegative(),
+});
+const privateRefereeShareEventSchema = z.object({
+  kind: officiatingEventKindSchema,
+  side: officiatingSideSchema.nullable(),
+  cardKind: officiatingCardKindSchema.nullable(),
+  periodNumber: z.number().int().min(1),
+  clockSeconds: z.number().int().nonnegative(),
+  playerName: z.string().nullable(),
+  incomingName: z.string().nullable(),
+  assistName: z.string().nullable(),
+  ownGoal: z.boolean(),
+});
+const privateRefereeShareReportSchema = z.object({
+  status: z.enum(["SUBMITTED", "RETURNED", "CONFIRMING", "CONFIRMED"]),
+  homeScore: z.number().int().nonnegative(),
+  awayScore: z.number().int().nonnegative(),
+  submittedAt: z.string().datetime(),
+  confirmedAt: z.string().datetime().nullable(),
+});
+
+const privateRefereeShareBase = {
+  fixtureId: id,
+  homeName: z.string(),
+  awayName: z.string(),
+  scheduledAt: z.string().datetime().nullable(),
+  completed: z.boolean(),
+  score: z
+    .object({
+      home: z.number().int().nonnegative(),
+      away: z.number().int().nonnegative(),
+    })
+    .nullable(),
+  redactedLabels: z.array(z.string().regex(/^#[1-9][0-9]{0,2}$/)),
+};
+export const privateRefereeShareSchema = z.discriminatedUnion("access", [
+  z
+    .object({
+      access: z.literal("TEASER"),
+      ...privateRefereeShareBase,
+    })
+    .strict(),
+  z
+    .object({
+      access: z.literal("FULL"),
+      ...privateRefereeShareBase,
+      viewerIsOwner: z.boolean(),
+      phase: officiatingPhaseSchema,
+      stats: z
+        .object({
+          home: privateRefereeSideStatsSchema,
+          away: privateRefereeSideStatsSchema,
+        })
+        .nullable(),
+      events: z.array(privateRefereeShareEventSchema),
+      report: privateRefereeShareReportSchema.nullable(),
+    })
+    .strict(),
+]);
+export type PrivateRefereeShare = z.infer<typeof privateRefereeShareSchema>;

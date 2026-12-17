@@ -200,9 +200,18 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       { command: "KICKOFF", expectedRevision: board.revision },
       409,
     );
+    assert.equal(
+      ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState).canKickoff,
+      false,
+    );
     state = await setup(homeCoach, { command: "READY", expectedRevision: state.revision });
     state = await setup(awayCoach, { command: "READY", expectedRevision: state.revision });
     assert.deepEqual(state.ready, { HOME: true, AWAY: true });
+    assert.equal(state.canKickoff, false, "a coach is not the assigned referee");
+    assert.equal(
+      ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState).canKickoff,
+      true,
+    );
     if (testLateEdit) {
       const formation = await db.teamGameFormation.findFirstOrThrow({
         where: { gameId, side: "HOME", isCurrent: true },
@@ -232,6 +241,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
         `${path}/period`,
         { command: "KICKOFF", expectedRevision: board.revision },
         409,
+      );
+      assert.equal(
+        ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState).canKickoff,
+        false,
       );
       state = await setup(homeCoach, { command: "READY", expectedRevision: state.revision });
     }
@@ -462,6 +475,16 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.equal(finished.report?.status, "CONFIRMED");
   assert.equal(replay.report?.factsDigest, finished.report?.factsDigest);
   assert.equal(finished.viewer.canCorrectReview, false);
+  const completedSetup = (await call(
+    referee,
+    `${journey.path}/setup`,
+  )) as TeamGameOfficiatingSetupState;
+  assert.equal(completedSetup.status, "CLOSED");
+  assert.equal(completedSetup.canKickoff, false);
+  assert.deepEqual(completedSetup.ready, { HOME: true, AWAY: true });
+  const closedBoard = officiatingStateSchema.parse(await call(referee, journey.path));
+  assert.equal(closedBoard.report?.status, "CONFIRMED");
+  assert.equal(closedBoard.viewer.canControl, false);
   await call(
     referee,
     `${journey.path}/events`,

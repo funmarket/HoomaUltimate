@@ -156,6 +156,13 @@ const profile = {
   gamer: "Gamer",
   gaming: "Jogos",
   athlete: "Atleta",
+  referee: "Árbitro",
+  refereeCard: "Cartão de árbitro",
+  refereeDirectoryOptIn: "Mostrar meu perfil em Play → Árbitros",
+  refereeDirectoryPrivacy:
+    "Apenas nome, avatar e nome de usuário serão exibidos. Isso não concede autoridade sobre partidas.",
+  refereeSelfDeclared: "Identidade autodeclarada, não uma qualificação de arbitragem",
+  editRefereeIdentity: "Editar identidade do perfil",
   beginner: "Iniciante",
   intermediate: "Intermediário",
   advanced: "Avançado",

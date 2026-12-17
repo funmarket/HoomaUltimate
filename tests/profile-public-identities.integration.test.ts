@@ -52,7 +52,8 @@ async function updateProfile(
   base: string,
   cookie: string,
   input: {
-    identities: Array<"PLAYER" | "FAN" | "GAMER" | "ATHLETE">;
+    identities: Array<"PLAYER" | "FAN" | "GAMER" | "ATHLETE" | "REFEREE">;
+    refereeDirectoryOptIn?: boolean;
     player: { skillLevel: string; preferredPositions: string[] } | null;
   },
 ) {
@@ -69,6 +70,7 @@ async function updateProfile(
       photoUrl: null,
       bio: "One canonical HOOMA Passport",
       identities: input.identities,
+      refereeDirectoryOptIn: input.refereeDirectoryOptIn,
       player: input.player,
     }),
   });
@@ -126,6 +128,67 @@ test("public Passport projects canonical identities and only exposes Player deta
       await db.athletesMembership.count({ where: { userId: athleteUser.id } }),
       0,
       "declared Athlete identity does not require an Athletes membership",
+    );
+
+    const rolesBefore = await db.platformRoleAssignment.count({
+      where: { userId: athleteUser.id },
+    });
+    await updateProfile(base, cookie, { identities: ["ATHLETE", "REFEREE"], player: null });
+    const own = await fetch(`${base}/api/v1/me/profile`, { headers: { cookie } });
+    assert.equal(own.status, 200);
+    assert.deepEqual((await own.json()).identities, ["ATHLETE", "REFEREE"]);
+    assert.deepEqual((await publicProfile(base)).identities, ["ATHLETE"]);
+    const directory = async () => {
+      const response = await fetch(`${base}/api/public/v1/profiles/directory/referees`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      return response.json();
+    };
+    assert.deepEqual(await directory(), { items: [], nextCursor: null });
+    const refused = await fetch(`${base}/api/v1/me/profile`, {
+      method: "PATCH",
+      headers: { cookie, origin: config.WEB_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({
+        username: "passport-owner",
+        displayName: "Passport Owner",
+        photoUrl: null,
+        bio: null,
+        identities: ["ATHLETE"],
+        player: null,
+        refereeDirectoryOptIn: true,
+      }),
+    });
+    assert.equal(refused.status, 400);
+    assert.deepEqual(await directory(), { items: [], nextCursor: null });
+    await updateProfile(base, cookie, {
+      identities: ["ATHLETE", "REFEREE"],
+      player: null,
+      refereeDirectoryOptIn: true,
+    });
+    const reloaded = await fetch(`${base}/api/v1/me/profile`, { headers: { cookie } });
+    assert.equal((await reloaded.json()).refereeDirectoryOptIn, true);
+    assert.deepEqual(await directory(), {
+      items: [{ username: "passport-owner", displayName: "Passport Owner", photoUrl: null }],
+      nextCursor: null,
+    });
+    assert.deepEqual((await publicProfile(base)).identities, ["ATHLETE"]);
+    await updateProfile(base, cookie, {
+      identities: ["ATHLETE", "REFEREE"],
+      player: null,
+      refereeDirectoryOptIn: false,
+    });
+    assert.deepEqual(await directory(), { items: [], nextCursor: null });
+    await updateProfile(base, cookie, {
+      identities: ["ATHLETE", "REFEREE"],
+      player: null,
+      refereeDirectoryOptIn: true,
+    });
+    await updateProfile(base, cookie, { identities: ["ATHLETE"], player: null });
+    await updateProfile(base, cookie, { identities: ["ATHLETE", "REFEREE"], player: null });
+    assert.deepEqual(await directory(), { items: [], nextCursor: null });
+    assert.equal(
+      await db.platformRoleAssignment.count({ where: { userId: athleteUser.id } }),
+      rolesBefore,
     );
 
     await updateProfile(base, cookie, {
