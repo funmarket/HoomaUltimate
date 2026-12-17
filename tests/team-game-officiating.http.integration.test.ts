@@ -297,19 +297,22 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
 
   const pickerGame = await fixture();
   const pickerPath = `/games/${pickerGame.id}/referee/setup`;
+  await db.teamPlayer.create({
+    data: { teamId: home!.id, userId: outsider.userId },
+  });
   const proposalBody = {
     command: "PROPOSE",
     expectedRevision: 0,
     refereeUsername: `tg_referee_${suffix}`,
     reviewerUserId: reviewer.userId,
   };
-  await call(outsider, pickerPath, proposalBody, 403);
+  await call(outsider, pickerPath, proposalBody, 404);
   assert.equal(
     await db.teamGameOfficiatingAgreement.findUnique({
       where: { gameId: pickerGame.id },
     }),
     null,
-    "an unauthorized non-coach cannot create the proposal",
+    "an ordinary roster player cannot create the proposal",
   );
   await db.userPresentation.update({
     where: { userId: referee.userId },
