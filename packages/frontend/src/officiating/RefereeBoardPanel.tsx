@@ -1427,7 +1427,7 @@ function RefereeAppointmentPicker({
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           autoComplete="off"
-          maxLength={64}
+          maxLength={65}
           placeholder="Choose a listed referee or enter a username"
           disabled={busy}
         />

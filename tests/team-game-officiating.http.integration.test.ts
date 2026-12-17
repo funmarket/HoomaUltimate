@@ -303,7 +303,7 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     command: "PROPOSE",
     expectedRevision: 0,
     refereeUsername: generalReferee.username,
-    reviewerUserId: reviewer.userId,
+    reviewerUsername: `@${reviewer.username}`,
   };
   await call(outsider, generalPath, generalProposal, 404);
   await call(
@@ -319,6 +319,18 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     ((await call(homeCoach, generalPath, undefined)) as TeamGameOfficiatingSetupState).revision,
     0,
   );
+  await call(
+    homeCoach,
+    generalPath,
+    { ...generalProposal, reviewerUsername: homeCoach.username },
+    409,
+  );
+  await call(
+    homeCoach,
+    generalPath,
+    { ...generalProposal, reviewerUsername: generalReferee.username },
+    409,
+  );
   let generalState = (await call(
     homeCoach,
     generalPath,
@@ -329,6 +341,8 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     expectedRevision: generalState.revision,
   })) as TeamGameOfficiatingSetupState;
   assert.equal(generalState.refereeUserId, generalReferee.userId);
+  assert.equal(generalState.reviewerUserId, reviewer.userId);
+  assert.ok(generalState.reviewerName?.includes(`@${reviewer.username}`));
   assert.equal(
     ((await call(homeCoach, generalPath, undefined)) as TeamGameOfficiatingSetupState)
       .refereeUserId,

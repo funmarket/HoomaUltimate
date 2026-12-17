@@ -233,6 +233,21 @@ export class PrismaTeamGameOfficiating {
           closeReason: agreement.abandonmentReason,
         }
       : null;
+    const nomineeIds = [
+      agreement?.refereeUserId,
+      agreement?.reviewerUserId,
+      agreement?.replacementReviewerId,
+    ].filter((id): id is string => Boolean(id));
+    const names = new Map(
+      nomineeIds.length
+        ? (
+            await this.db.userPresentation.findMany({
+              where: { userId: { in: nomineeIds } },
+              select: { userId: true, displayName: true, username: true },
+            })
+          ).map((row) => [row.userId, `${row.displayName} (@${row.username})`])
+        : [],
+    );
     return {
       revision: agreement?.revision ?? 0,
       status:
@@ -240,6 +255,8 @@ export class PrismaTeamGameOfficiating {
       coachSide,
       refereeUserId: agreement?.refereeUserId ?? null,
       reviewerUserId: agreement?.reviewerUserId ?? null,
+      refereeName: names.get(agreement?.refereeUserId ?? "") ?? null,
+      reviewerName: names.get(agreement?.reviewerUserId ?? "") ?? null,
       agreed: {
         HOME: Boolean(agreement?.homeApprovedBy),
         AWAY: Boolean(agreement?.awayApprovedBy),
@@ -254,6 +271,7 @@ export class PrismaTeamGameOfficiating {
         agreement?.replacementReviewerId && agreement.replacementSide
           ? {
               reviewerUserId: agreement.replacementReviewerId,
+              reviewerName: names.get(agreement.replacementReviewerId) ?? null,
               side: agreement.replacementSide,
             }
           : null,
@@ -297,12 +315,15 @@ export class PrismaTeamGameOfficiating {
         if (!this.enabled || agreement?.frozenRoster)
           refuse("New tracked officiating is unavailable");
         const refereeUserId = input.refereeUsername
-          ? await this.resolveRefereeUsername(tx, input.refereeUsername)
+          ? await this.resolveNomineeUsername(tx, input.refereeUsername, "referee")
           : input.refereeUserId!;
-        await this.assertNominees(tx, game, refereeUserId, input.reviewerUserId);
+        const reviewerUserId = input.reviewerUsername
+          ? await this.resolveNomineeUsername(tx, input.reviewerUsername, "reviewer")
+          : input.reviewerUserId!;
+        await this.assertNominees(tx, game, refereeUserId, reviewerUserId);
         const proposal = {
           refereeUserId,
-          reviewerUserId: input.reviewerUserId,
+          reviewerUserId,
           homeApprovedBy: side === "HOME" ? actor : null,
           awayApprovedBy: side === "AWAY" ? actor : null,
           homeReadyDigest: null,
@@ -371,11 +392,13 @@ export class PrismaTeamGameOfficiating {
         }
         if (!side) forbidden();
         if (input.command === "PROPOSE_REVIEWER") {
-          if (input.reviewerUserId === agreement.reviewerUserId)
-            refuse("Select a different reviewer");
-          await this.assertNominees(tx, game, agreement.refereeUserId, input.reviewerUserId);
+          const reviewerUserId = input.reviewerUsername
+            ? await this.resolveNomineeUsername(tx, input.reviewerUsername, "reviewer")
+            : input.reviewerUserId!;
+          if (reviewerUserId === agreement.reviewerUserId) refuse("Select a different reviewer");
+          await this.assertNominees(tx, game, agreement.refereeUserId, reviewerUserId);
           await update({
-            replacementReviewerId: input.reviewerUserId,
+            replacementReviewerId: reviewerUserId,
             replacementProposedBy: actor,
             replacementSide: side,
           });
@@ -450,9 +473,13 @@ export class PrismaTeamGameOfficiating {
     return this.state(actor, gameId);
   }
 
-  private async resolveRefereeUsername(tx: Tx, username: string): Promise<string> {
+  private async resolveNomineeUsername(
+    tx: Tx,
+    username: string,
+    role: "referee" | "reviewer",
+  ): Promise<string> {
     const userId = await this.board.resolveUsername(tx, username);
-    if (!userId) refuse("That HOOMA username is unavailable. Choose another referee.");
+    if (!userId) refuse(`That HOOMA username is unavailable. Choose another ${role}.`);
     return userId;
   }
 

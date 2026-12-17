@@ -9,7 +9,7 @@ import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiratio
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 
 const db = getDatabaseClient();
-test("Play appoints and replaces referees under Event owner lock without an official result writer", async (t) => {
+test("Play creates, appoints and replaces referees under Event owner lock without an official result writer", async (t) => {
   const config = loadApiConfig({
     ...process.env,
     NODE_ENV: "test",
@@ -62,26 +62,63 @@ test("Play appoints and replaces referees under Event owner lock without an offi
     data: [
       { communityId: community.id, userId: manager.userId, role: "FOUNDER" },
       { communityId: community.id, userId: coach.userId, role: "COACH" },
+      { communityId: community.id, userId: organizer.userId, role: "COACH" },
     ],
   });
-  const event = await db.event.create({
-    data: {
-      createdByUserId: organizer.userId,
-      communityId: community.id,
-      type: "PLAY",
-      title: "Play Board",
-      startsAt: new Date(),
-      timezone: "UTC",
-      playDetails: {
-        create: { pitchType: "FIVE_A_SIDE", format: "FIVE_V_FIVE", visibility: "PRIVATE" },
+  const startsAt = new Date().toISOString();
+  const create = (user: { cookie: string }, title: string, username?: string) =>
+    fetch(`${origin}/api/v1/events`, {
+      method: "POST",
+      headers: {
+        origin: config.WEB_ORIGIN,
+        "content-type": "application/json",
+        cookie: user.cookie,
       },
-      rsvps: { create: [{ userId: organizer.userId }, { userId: player.userId }] },
+      body: JSON.stringify({
+        communityId: community.id,
+        type: "PLAY",
+        title,
+        startsAt,
+        timezone: "UTC",
+        play: {
+          pitchType: "FIVE_A_SIDE",
+          format: "FIVE_V_FIVE",
+          visibility: "PRIVATE",
+          ...(username && { refereeUsername: username }),
+        },
+      }),
+    });
+  await db.userSanction.create({
+    data: {
+      actorUserId: organizer.userId,
+      targetUserId: disabled.userId,
+      actionType: "ACCOUNT_DISABLED",
+      reason: "Integration test",
     },
   });
+  assert.equal((await create(outsider, "Unauthorized game", general.username)).status, 403);
+  assert.equal((await create(organizer, "Disabled appointee", disabled.username)).status, 422);
+  assert.equal((await create(organizer, "Unavailable appointee", `missing_${suffix}`)).status, 422);
+  assert.equal(await db.event.count({ where: { communityId: community.id } }), 0);
+
+  const unassigned = await create(organizer, "No referee");
+  assert.equal(unassigned.status, 201, await unassigned.clone().text());
+  const unassignedId = (await unassigned.json()).id as string;
+  assert.equal(await db.officiatingMatch.count({ where: { playEventId: unassignedId } }), 0);
+
+  const created = await create(organizer, "Play Board", `@${general.username}`);
+  assert.equal(created.status, 201, await created.clone().text());
+  const eventId = (await created.json()).id as string;
+  const event = await db.event.findUniqueOrThrow({ where: { id: eventId } });
   t.after(async () => {
-    await db.officiatingMatch.deleteMany({ where: { playEventId: event.id } });
-    await db.event.delete({ where: { id: event.id } });
+    await db.officiatingMatch.deleteMany({
+      where: { playEventId: { in: [eventId, unassignedId] } },
+    });
+    await db.event.deleteMany({ where: { id: { in: [eventId, unassignedId] } } });
     await db.community.delete({ where: { id: community.id } });
+  });
+  await db.eventRsvp.createMany({
+    data: [organizer, player].map(({ userId }) => ({ eventId, userId, status: "CONFIRMED" })),
   });
   await db.formation.create({
     data: {
@@ -114,7 +151,26 @@ test("Play appoints and replaces referees under Event owner lock without an offi
     assert.equal(result.status, 200, await result.clone().text());
     return officiatingStateSchema.parse(await result.json());
   }
-  let board = await state(organizer, "/activation", { enabled: true, expectedRevision: 0 }, "PUT");
+  let board = await state(general);
+  assert.equal(board.assignment?.status, "PENDING");
+  assert.equal(board.viewer.canControl, false);
+  assert.equal(board.assignment?.officialUserId, general.userId);
+  const assignments = await fetch(`${origin}/api/v1/events/referee/assignments`, {
+    headers: { origin: config.WEB_ORIGIN, cookie: general.cookie },
+  });
+  assert.equal(assignments.status, 200, await assignments.clone().text());
+  assert.ok(
+    (await assignments.json()).items.some(
+      (item: { context: { eventId?: string } }) => item.context.eventId === event.id,
+    ),
+  );
+  board = await state(general, "/appointment/response", {
+    decision: "ACCEPT",
+    expectedRevision: board.revision,
+  });
+  assert.equal((await state(general)).assignment?.status, "ACTIVE");
+  assert.equal((await state(general)).viewer.canControl, true);
+  board = await state(organizer);
   for (const [candidate, role] of [
     [coach, "COACH"],
     [manager, "MANAGER"],
@@ -152,14 +208,6 @@ test("Play appoints and replaces referees under Event owner lock without an offi
         .status,
     ),
   );
-  await db.userSanction.create({
-    data: {
-      actorUserId: organizer.userId,
-      targetUserId: disabled.userId,
-      actionType: "ACCOUNT_DISABLED",
-      reason: "Integration test",
-    },
-  });
   const before = await db.officiatingMatch.findUniqueOrThrow({
     where: { playEventId: event.id },
     include: { assignments: true },

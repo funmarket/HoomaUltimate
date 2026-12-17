@@ -18,6 +18,7 @@ import { GameLocationPicker } from "../game-location/GameLocationPicker";
 import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
+import { PlayCreateRefereeField } from "./PlayCreateRefereeField";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
 import { detectDeviceTimezone, deviceTimezone } from "../time/device-timezone";
@@ -41,6 +42,8 @@ export function CreateEventPage() {
     () => playEventPrefillFromSearch(searchParams, watchMode),
     [searchParams, watchMode],
   );
+  const [selectedCommunity, setSelectedCommunity] = useState<string>();
+  const [repeating, setRepeating] = useState(false);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [places, setPlaces] = useState<PublicPlaceSummary[]>([]);
   const [pitches, setPitches] = useState<PublicPitch[]>([]);
@@ -74,6 +77,10 @@ export function CreateEventPage() {
     me?.communities.filter(
       (membership) => membership.role === "FOUNDER" || membership.role === "COACH",
     ) ?? [];
+
+  const effectiveCommunity =
+    selectedCommunity ??
+    (playPrefill.communityId || (playPrefill.pitchBookingId ? "" : (communities[0]?.id ?? "")));
 
   async function submitWatch(value: WatchEventFormValue) {
     if (!value.placeId || pending) return;
@@ -245,6 +252,7 @@ export function CreateEventPage() {
       setError(playText("invalidLocalTime"));
       return;
     }
+    const refereeUsername = String(data.get("refereeUsername") ?? "").trim();
     const repeatWeeks = playPrefill.pitchBookingId ? 0 : Number(data.get("repeatWeeks") || 0);
     const timezone = playPrefill.pitchBookingId ? playPrefill.timeZone : device.timezone;
     const placeId = String(data.get("placeId") || "").trim() || null;
@@ -277,6 +285,7 @@ export function CreateEventPage() {
           format: footballFormatSchema.parse(data.get("format")),
           visibility: String(data.get("visibility")) as PlayEventVisibility,
           reconfirmationEnabled: data.get("reconfirmation") === "on",
+          ...(refereeUsername && { refereeUsername }),
         },
         watch: null,
       });
@@ -371,7 +380,8 @@ export function CreateEventPage() {
               <select
                 name="communityId"
                 required={!playPrefill.pitchBookingId}
-                defaultValue={playPrefill.communityId || undefined}
+                value={effectiveCommunity}
+                onChange={(event) => setSelectedCommunity(event.target.value)}
               >
                 {playPrefill.pitchBookingId ? <option value="">{t("bookingOnly")}</option> : null}
                 {communities.map((community) => (
@@ -444,7 +454,11 @@ export function CreateEventPage() {
             {playPrefill.pitchBookingId ? null : (
               <label>
                 {t("repeat")}
-                <select name="repeatWeeks" defaultValue="0">
+                <select
+                  name="repeatWeeks"
+                  defaultValue="0"
+                  onChange={(event) => setRepeating(event.target.value !== "0")}
+                >
                   <option value="0">{t("once")}</option>
                   <option value="3">{t("repeatGames", { count: 4 })}</option>
                   <option value="7">{t("repeatGames", { count: 8 })}</option>
@@ -453,6 +467,11 @@ export function CreateEventPage() {
                 <small className="muted">{t("repeatHelp")}</small>
               </label>
             )}
+            <PlayCreateRefereeField
+              communityId={effectiveCommunity}
+              busy={pending}
+              repeating={repeating}
+            />
             <GameLocationPicker play pitches={pitches} initialPlaceId={playPrefill.placeId} />
             <p className="muted">{t("freeEntry")}</p>
             <button

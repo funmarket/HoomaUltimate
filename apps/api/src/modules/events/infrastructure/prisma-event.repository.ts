@@ -78,7 +78,15 @@ type CulturalDetails = {
 };
 
 export class PrismaEventRepository implements EventRepository {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly appointPlayReferee?: (
+      tx: Prisma.TransactionClient,
+      eventId: string,
+      organizerId: string,
+      username: string,
+    ) => Promise<void>,
+  ) {}
 
   async listPublic(input: EventPublicListInput) {
     if (input.type === "PLAY") return { items: [], nextCursor: null };
@@ -379,6 +387,8 @@ export class PrismaEventRepository implements EventRepository {
       for (const occurrence of later) {
         await this.createGame(tx, userId, {
           ...input,
+          // The selected referee is invited to the first game only.
+          ...(input.play && { play: { ...input.play, refereeUsername: undefined } }),
           startsAt: occurrence.startsAt.toISOString(),
           endsAt: occurrence.endsAt?.toISOString() ?? null,
         });
@@ -427,6 +437,10 @@ export class PrismaEventRepository implements EventRepository {
             reconfirmationEnabled: input.play.reconfirmationEnabled,
           },
         });
+      }
+      if (input.type === "PLAY" && input.play?.refereeUsername) {
+        if (!this.appointPlayReferee) throw new Error("Play referee appointment is unavailable");
+        await this.appointPlayReferee(tx, event.id, userId, input.play.refereeUsername);
       }
       if (input.type === "WATCH" && input.watch?.kind === "MATCH") {
         await tx.watchEventDetails.create({

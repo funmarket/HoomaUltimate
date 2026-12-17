@@ -107,6 +107,65 @@ export interface ReportConfirmation {
  * caller's current authority and the expected revision, and returns the authoritative state after commit.
  * Nothing is written to TournamentMatch here.
  */
+/** Shared assignment transition. The caller must acquire and authorize the fixture owner lock first. */
+export async function writeRefereeAppointment(
+  tx: FixtureTx,
+  board: BoardRow,
+  actorUserId: string,
+  input: OfficiatingAppointment,
+  now: Date,
+): Promise<void> {
+  const officialId =
+    input.mode === "SELF"
+      ? actorUserId
+      : input.mode === "DIRECTORY"
+        ? await tx.directoryOfficial(input.username)
+        : input.mode === "USERNAME"
+          ? await tx.officialByUsername(input.username)
+          : input.officialUserId;
+  if (!officialId) {
+    throw new OfficiatingError(
+      "OFFICIATING_OFFICIAL_NOT_ELIGIBLE",
+      "That HOOMA username is unavailable",
+    );
+  }
+  if (input.mode !== "SELF") {
+    const eligibility = await tx.officialEligibility(officialId);
+    if (eligibility === "MISSING") {
+      throw new OfficiatingError(
+        "OFFICIATING_OFFICIAL_NOT_FOUND",
+        "That HOOMA user does not exist",
+      );
+    }
+    if (eligibility === "INELIGIBLE") {
+      throw new OfficiatingError(
+        "OFFICIATING_OFFICIAL_NOT_ELIGIBLE",
+        "That HOOMA account is not active or eligible for appointment",
+      );
+    }
+  }
+  if (board.phase !== "READY" || board.kickedOffAt) {
+    // Live replacement needs a policy decision. It is isolated here and not improvised.
+    throw new OfficiatingError(
+      "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE",
+      "An official cannot be replaced after kickoff yet",
+    );
+  }
+  const currentAssignment = await tx.openAssignment(board.id);
+  if (currentAssignment) {
+    await tx.setAssignmentStatus(currentAssignment.id, "REVOKED", now, null);
+  }
+  const self = input.mode === "SELF";
+  await tx.createAssignment(board.id, {
+    officialUserId: officialId,
+    appointedByUserId: actorUserId,
+    // The organizer officiates their own game without a separate acceptance; an external appointee must accept.
+    status: self ? "ACTIVE" : "PENDING",
+    respondedAt: self ? now : null,
+  });
+  await tx.saveBoard(board.id, { enabled: true, revision: board.revision + 1 });
+}
+
 export class RefereeBoardService {
   constructor(
     private readonly store: RefereeBoardStore,
@@ -664,55 +723,7 @@ export class RefereeBoardService {
       }
       this.requireRevision(board, input.expectedRevision);
       this.requireEnabled(board);
-      const officialId =
-        input.mode === "SELF"
-          ? actorUserId
-          : input.mode === "DIRECTORY"
-            ? await tx.directoryOfficial(input.username)
-            : input.mode === "USERNAME"
-              ? await tx.officialByUsername(input.username)
-              : input.officialUserId;
-      if (!officialId) {
-        throw new OfficiatingError(
-          "OFFICIATING_OFFICIAL_NOT_ELIGIBLE",
-          "That HOOMA username is unavailable",
-        );
-      }
-      if (input.mode !== "SELF") {
-        const eligibility = await tx.officialEligibility(officialId);
-        if (eligibility === "MISSING") {
-          throw new OfficiatingError(
-            "OFFICIATING_OFFICIAL_NOT_FOUND",
-            "That HOOMA user does not exist",
-          );
-        }
-        if (eligibility === "INELIGIBLE") {
-          throw new OfficiatingError(
-            "OFFICIATING_OFFICIAL_NOT_ELIGIBLE",
-            "That HOOMA account is not active or eligible for appointment",
-          );
-        }
-      }
-      if (board.phase !== "READY" || board.kickedOffAt) {
-        // Live replacement needs a policy decision. It is isolated here and not improvised.
-        throw new OfficiatingError(
-          "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE",
-          "An official cannot be replaced after kickoff yet",
-        );
-      }
-      const currentAssignment = await tx.openAssignment(board.id);
-      if (currentAssignment) {
-        await tx.setAssignmentStatus(currentAssignment.id, "REVOKED", now, null);
-      }
-      const self = input.mode === "SELF";
-      await tx.createAssignment(board.id, {
-        officialUserId: officialId,
-        appointedByUserId: actorUserId,
-        // The organizer officiates their own game without a separate acceptance; an external appointee must accept.
-        status: self ? "ACTIVE" : "PENDING",
-        respondedAt: self ? now : null,
-      });
-      await tx.saveBoard(board.id, { revision: board.revision + 1 });
+      await writeRefereeAppointment(tx, board, actorUserId, input, now);
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);
   }

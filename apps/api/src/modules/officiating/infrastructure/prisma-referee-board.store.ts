@@ -1,3 +1,4 @@
+import { writeRefereeAppointment } from "../application/referee-board.service.js";
 import { playOrganizer, playLineup } from "./prisma-play-referee-fixture.js";
 import { readTeamRefereeCandidates } from "./prisma-referee-roster.reader.js";
 import { OfficiatingError } from "../domain/officiating-error.js";
@@ -569,6 +570,31 @@ async function privateLineup(db: Db | Tx, fixtureId: string): Promise<LineupRow[
     entryId: row.side,
     role: row.role,
   }));
+}
+
+/** Run from the Event creation transaction so a refused invitation rolls back the Event too. */
+export async function appointRefereeOnPlayCreation(
+  transaction: Tx,
+  eventId: string,
+  organizerId: string,
+  username: string,
+): Promise<void> {
+  const tx = fixtureTx(transaction, undefined, false, true);
+  const board = await tx.lockBoard(eventId, eventId);
+  if (!(await tx.isFixtureOrganizer(eventId, organizerId))) {
+    throw new OfficiatingError("OFFICIATING_FORBIDDEN", "Only the organizer may appoint a referee");
+  }
+  const expectedRevision = 0;
+  if (board.revision !== expectedRevision) {
+    throw new OfficiatingError("OFFICIATING_REVISION_CONFLICT", "The referee setup changed");
+  }
+  await writeRefereeAppointment(
+    tx,
+    board,
+    organizerId,
+    { mode: "USERNAME", username, expectedRevision },
+    new Date(),
+  );
 }
 
 function fixtureTx(

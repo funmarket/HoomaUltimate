@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { refereeUsernameSchema } from "./index.js";
 
 // Referee Board contracts. The owning fixture (TournamentMatch) keeps identity and result authority; these
 // schemas describe officiating commands and the authoritative state a viewer is allowed to read.
@@ -63,14 +64,14 @@ export const officiatingAppointmentSchema = z.discriminatedUnion("mode", [
   z
     .object({
       mode: z.literal("DIRECTORY"),
-      username: z.string().trim().min(1).max(64),
+      username: refereeUsernameSchema,
       expectedRevision: revision,
     })
     .strict(),
   z
     .object({
       mode: z.literal("USERNAME"),
-      username: z.string().trim().min(1).max(64),
+      username: refereeUsernameSchema,
       expectedRevision: revision,
     })
     .strict(),
@@ -752,14 +753,19 @@ export const teamGameOfficiatingSetupSchema = z.discriminatedUnion("command", [
     .object({
       ...teamGameCommand,
       command: z.literal("PROPOSE"),
-      refereeUsername: z.string().trim().min(1).max(64).optional(),
+      refereeUsername: refereeUsernameSchema.optional(),
       refereeUserId: id.optional(),
-      reviewerUserId: id,
+      reviewerUserId: id.optional(),
+      reviewerUsername: refereeUsernameSchema.optional(),
     })
     .strict()
     .refine((input) => Boolean(input.refereeUsername) !== Boolean(input.refereeUserId), {
       message: "Choose exactly one referee selection",
       path: ["refereeUsername"],
+    })
+    .refine((input) => Boolean(input.reviewerUsername) !== Boolean(input.reviewerUserId), {
+      message: "Choose exactly one reviewer selection",
+      path: ["reviewerUsername"],
     }),
   z.object({ ...teamGameCommand, command: z.literal("APPROVE") }).strict(),
   z.object({ ...teamGameCommand, command: z.literal("WITHDRAW") }).strict(),
@@ -768,9 +774,14 @@ export const teamGameOfficiatingSetupSchema = z.discriminatedUnion("command", [
     .object({
       ...teamGameCommand,
       command: z.literal("PROPOSE_REVIEWER"),
-      reviewerUserId: id,
+      reviewerUserId: id.optional(),
+      reviewerUsername: refereeUsernameSchema.optional(),
     })
-    .strict(),
+    .strict()
+    .refine((input) => Boolean(input.reviewerUsername) !== Boolean(input.reviewerUserId), {
+      message: "Choose exactly one reviewer selection",
+      path: ["reviewerUsername"],
+    }),
   z.object({ ...teamGameCommand, command: z.literal("APPROVE_REVIEWER") }).strict(),
   z
     .object({
@@ -796,10 +807,13 @@ export interface TeamGameOfficiatingSetupState {
   readonly coachSide: "HOME" | "AWAY" | null;
   readonly refereeUserId: string | null;
   readonly reviewerUserId: string | null;
+  readonly refereeName?: string | null;
+  readonly reviewerName?: string | null;
   readonly agreed: { HOME: boolean; AWAY: boolean };
   readonly ready: { HOME: boolean; AWAY: boolean };
   readonly replacement: {
     reviewerUserId: string;
+    reviewerName?: string | null;
     side: "HOME" | "AWAY";
   } | null;
   readonly abandonment: {

@@ -8,9 +8,9 @@ export function PlayRefereePage({ eventId }: { eventId: string }) {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createRefereeBoardApi(transport, "PLAY"), [transport]);
   return (
-    <main className="hooma-lane--content">
+    <div className="hooma-lane--content">
       <Link to={`/events/${encodeURIComponent(eventId)}`}>Back to game</Link>
       <RefereeBoardPanel api={api} tournamentId={eventId} matchId={eventId} />
-    </main>
+    </div>
   );
 }
