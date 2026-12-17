@@ -103,11 +103,18 @@ export function TournamentEntries({
             )}
             <span className="tournaments-entry-name">
               {entry.team ? (
-                <Link to={`/teams/${encodeURIComponent(entry.team.id)}`} state={{ returnTo, returnState: { tab: "teams" } }}>
-                  {entry.seed ? `${entry.seed}. ` : ""}{entry.team.name}
+                <Link
+                  to={`/teams/${encodeURIComponent(entry.team.id)}`}
+                  state={{ returnTo, returnState: { tab: "teams" } }}
+                >
+                  {entry.seed ? `${entry.seed}. ` : ""}
+                  {entry.team.name}
                 </Link>
               ) : (
-                <>{entry.seed ? `${entry.seed}. ` : ""}{UNAVAILABLE}</>
+                <>
+                  {entry.seed ? `${entry.seed}. ` : ""}
+                  {UNAVAILABLE}
+                </>
               )}
               {entry.status === "ACCEPTED" ? null : (
                 <small className="muted"> · {entry.status.toLowerCase()}</small>

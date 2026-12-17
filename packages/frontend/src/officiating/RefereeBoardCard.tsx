@@ -79,7 +79,11 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
   } = props;
 
   return (
-    <section className="referee-board-card" data-paused={paused || undefined} aria-label="Referee Board">
+    <section
+      className="referee-board-card"
+      data-paused={paused || undefined}
+      aria-label="Referee Board"
+    >
       <header className="referee-board-card__header">
         {onExitConsole ? (
           <button
@@ -118,21 +122,23 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         ) : null}
       </header>
 
-      {!hideHero ? <div className="referee-board-card__hero">
-        <div className="referee-board-card__phase">{phaseLabel}</div>
-        <div className="referee-board-card__scoreline">
-          <TeamBadge team={home} />
-          <strong className="referee-board-card__score" aria-label="Score">
-            {home.score ?? "–"} : {away.score ?? "–"}
-          </strong>
-          <TeamBadge team={away} />
+      {!hideHero ? (
+        <div className="referee-board-card__hero">
+          <div className="referee-board-card__phase">{phaseLabel}</div>
+          <div className="referee-board-card__scoreline">
+            <TeamBadge team={home} />
+            <strong className="referee-board-card__score" aria-label="Score">
+              {home.score ?? "–"} : {away.score ?? "–"}
+            </strong>
+            <TeamBadge team={away} />
+          </div>
+          <div className="referee-board-card__clock" aria-label="Match clock">
+            {clockLabel}
+          </div>
         </div>
-        <div className="referee-board-card__clock" aria-label="Match clock">
-          {clockLabel}
-        </div>
-      </div> : null}
+      ) : null}
 
-      {((live && onStartStoppage) || stoppage) ? (
+      {(live && onStartStoppage) || stoppage ? (
         <div className="referee-board-card__stoppage" aria-label="Stoppage stopwatch">
           <div className="referee-board-card__stoppage-copy">
             <strong>Stoppage Stopwatch</strong>
@@ -235,8 +241,6 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
           ) : null}
         </div>
       ) : null}
-
-
     </section>
   );
 }

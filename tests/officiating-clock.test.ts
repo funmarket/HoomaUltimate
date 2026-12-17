@@ -186,10 +186,13 @@ test("extra time preserves regulation and both extra-time announcements", () => 
   const extraFirst = announceAddedTime(startExtraTime(regulation, at(6000)), 1);
   const extraSecond = startSecondHalf(endFirstPeriod(extraFirst, at(6960)), at(7260));
   const finished = fullTime(announceAddedTime(extraSecond, 2), at(8280));
-  assert.deepEqual([
-    finished.firstHalfAnnouncedAddedMinutes,
-    finished.secondHalfAnnouncedAddedMinutes,
-    finished.extraTimeFirstHalfAnnouncedAddedMinutes,
-    finished.extraTimeSecondHalfAnnouncedAddedMinutes,
-  ], [2, 3, 1, 2]);
+  assert.deepEqual(
+    [
+      finished.firstHalfAnnouncedAddedMinutes,
+      finished.secondHalfAnnouncedAddedMinutes,
+      finished.extraTimeFirstHalfAnnouncedAddedMinutes,
+      finished.extraTimeSecondHalfAnnouncedAddedMinutes,
+    ],
+    [2, 3, 1, 2],
+  );
 });

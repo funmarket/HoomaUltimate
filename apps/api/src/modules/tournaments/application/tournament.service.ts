@@ -84,7 +84,10 @@ export class TournamentService {
     private readonly viewerMatchStats?: (
       matchId: string,
       entries: { home: string | null; away: string | null },
-    ) => Promise<Pick<TournamentViewerTeamStats, "home" | "away" | "tracked" | "live" | "events"> | null>,
+    ) => Promise<Pick<
+      TournamentViewerTeamStats,
+      "home" | "away" | "tracked" | "live" | "events"
+    > | null>,
   ) {}
 
   async create(userId: string, input: TournamentCreate) {
@@ -594,13 +597,16 @@ export class TournamentService {
     });
     if (viewerStats) return { tournamentId, tournamentMatchId: matchId, ...viewerStats };
     const confirmed = await this.repository.confirmedFactsForMatch(matchId);
-    const live = confirmed.length === 0 && !match.completedAt
-      ? ((await this.liveMatchFacts?.(matchId)) ?? [])
-      : [];
+    const live =
+      confirmed.length === 0 && !match.completedAt
+        ? ((await this.liveMatchFacts?.(matchId)) ?? [])
+        : [];
     const facts = confirmed.length > 0 ? confirmed : live;
     const aggregate = (entryId: string | null) => {
       if (!entryId) return null;
-      const players = facts.filter((fact) => fact.role === "PLAYER" && fact.teamEntryId === entryId);
+      const players = facts.filter(
+        (fact) => fact.role === "PLAYER" && fact.teamEntryId === entryId,
+      );
       if (players.length === 0) return null;
       const sum = (values: Array<number | undefined>): number | null =>
         values.every((value) => value !== undefined)

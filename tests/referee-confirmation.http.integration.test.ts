@@ -235,44 +235,93 @@ test("The Tournament whistle opens review and sealing projects official facts ex
         expectedRevision: 0,
       })
     ).json;
-    assert.equal((await call("POST", `${board}/appointment`, outsider.cookie, {
-      mode: "APPOINT", officialUserId: official.userId, expectedRevision: state.revision,
-    })).status, 403);
+    assert.equal(
+      (
+        await call("POST", `${board}/appointment`, outsider.cookie, {
+          mode: "APPOINT",
+          officialUserId: official.userId,
+          expectedRevision: state.revision,
+        })
+      ).status,
+      403,
+    );
     const refereeProfile = await db.userPresentation.findUniqueOrThrow({
-      where: { userId: official.userId }, select: { username: true },
+      where: { userId: official.userId },
+      select: { username: true },
     });
-    const directoryInvite = { mode: "DIRECTORY", username: refereeProfile.username, expectedRevision: state.revision };
-    assert.equal((await call("POST", `${board}/appointment`, organizer.cookie, directoryInvite)).status, 422);
-    await db.user.update({ where: { id: official.userId }, data: { identities: { set: ["REFEREE"] } } });
+    const directoryInvite = {
+      mode: "DIRECTORY",
+      username: refereeProfile.username,
+      expectedRevision: state.revision,
+    };
+    assert.equal(
+      (await call("POST", `${board}/appointment`, organizer.cookie, directoryInvite)).status,
+      422,
+    );
+    await db.user.update({
+      where: { id: official.userId },
+      data: { identities: { set: ["REFEREE"] } },
+    });
     await db.userPresentation.update({
-      where: { userId: official.userId }, data: { refereeDirectoryOptIn: true },
+      where: { userId: official.userId },
+      data: { refereeDirectoryOptIn: true },
     });
-    assert.equal((await call("POST", `${board}/appointment`, outsider.cookie, directoryInvite)).status, 403);
+    assert.equal(
+      (await call("POST", `${board}/appointment`, outsider.cookie, directoryInvite)).status,
+      403,
+    );
     const invited = await call("POST", `${board}/appointment`, organizer.cookie, directoryInvite);
     assert.equal(invited.status, 200, invited.text);
     state = invited.json;
     assert.equal(state.assignment.status, "PENDING");
     const incoming = await call("GET", "/api/v1/tournaments/referee/assignments", official.cookie);
     assert.equal(incoming.status, 200, incoming.text);
-    assert.ok(incoming.json.items.some((item: { context: { matchId?: string }; status: string }) =>
-      item.context.matchId === m && item.status === "PENDING",
-    ));
-    const privateList = await call("GET", "/api/v1/tournaments/referee/assignments", outsider.cookie);
+    assert.ok(
+      incoming.json.items.some(
+        (item: { context: { matchId?: string }; status: string }) =>
+          item.context.matchId === m && item.status === "PENDING",
+      ),
+    );
+    const privateList = await call(
+      "GET",
+      "/api/v1/tournaments/referee/assignments",
+      outsider.cookie,
+    );
     assert.equal(privateList.status, 200, privateList.text);
-    assert.ok(!privateList.json.items.some((item: { context: { matchId?: string } }) => item.context.matchId === m));
-    assert.equal((await call("POST", `${board}/appointment/response`, outsider.cookie, {
-      decision: "ACCEPT", expectedRevision: state.revision,
-    })).status, 403);
+    assert.ok(
+      !privateList.json.items.some(
+        (item: { context: { matchId?: string } }) => item.context.matchId === m,
+      ),
+    );
+    assert.equal(
+      (
+        await call("POST", `${board}/appointment/response`, outsider.cookie, {
+          decision: "ACCEPT",
+          expectedRevision: state.revision,
+        })
+      ).status,
+      403,
+    );
     const declined = await call("POST", `${board}/appointment/response`, official.cookie, {
-      decision: "DECLINE", expectedRevision: state.revision,
+      decision: "DECLINE",
+      expectedRevision: state.revision,
     });
     assert.equal(declined.status, 200, declined.text);
-    const afterDecline = await call("GET", "/api/v1/tournaments/referee/assignments", official.cookie);
-    assert.ok(!afterDecline.json.items.some((item: { context: { matchId?: string } }) => item.context.matchId === m));
+    const afterDecline = await call(
+      "GET",
+      "/api/v1/tournaments/referee/assignments",
+      official.cookie,
+    );
+    assert.ok(
+      !afterDecline.json.items.some(
+        (item: { context: { matchId?: string } }) => item.context.matchId === m,
+      ),
+    );
     const organizerState = await call("GET", board, organizer.cookie);
     assert.equal(organizerState.json.assignment, null);
     const reinvited = await call("POST", `${board}/appointment`, organizer.cookie, {
-      ...directoryInvite, expectedRevision: organizerState.json.revision,
+      ...directoryInvite,
+      expectedRevision: organizerState.json.revision,
     });
     assert.equal(reinvited.status, 200, reinvited.text);
     state = reinvited.json;
@@ -471,7 +520,12 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       recordedAt: clientClockAnchor,
       command: legacyGoal,
     };
-    const legacyRefusal = await call("POST", `${board}/recording/commands`, official.cookie, legacyRequest);
+    const legacyRefusal = await call(
+      "POST",
+      `${board}/recording/commands`,
+      official.cookie,
+      legacyRequest,
+    );
     assert.equal(legacyRefusal.status, 409);
     assert.equal((await call("GET", board, official.cookie)).json.score.home, 0);
     const goal = await replay(goalCommand);
@@ -563,16 +617,30 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     );
     assert.equal(reviewTeam.json.live, true);
     assert.ok(reviewTeam.json.players.some((player: { goals: number }) => player.goals === 1));
-    const viewerTotals = await call("GET", `/api/v1/tournaments/${tournamentId}/matches/${m}/viewer-stats`, outsider.cookie);
+    const viewerTotals = await call(
+      "GET",
+      `/api/v1/tournaments/${tournamentId}/matches/${m}/viewer-stats`,
+      outsider.cookie,
+    );
     assert.equal(viewerTotals.status, 200, viewerTotals.text);
     assert.equal(viewerTotals.json.home.goals, 1);
     assert.equal(viewerTotals.json.away.goals, 0);
     assert.equal(typeof viewerTotals.json.home.substitutions, "number");
     assert.equal("players" in viewerTotals.json, false);
     assert.equal(viewerTotals.json.live, true);
-    assert.equal(viewerTotals.json.events.filter((event: { kind: string }) => event.kind === "GOAL").length, 1);
+    assert.equal(
+      viewerTotals.json.events.filter((event: { kind: string }) => event.kind === "GOAL").length,
+      1,
+    );
     for (const event of viewerTotals.json.events) {
-      assert.deepEqual(Object.keys(event).sort(), ["cardKind", "clockSeconds", "id", "kind", "periodNumber", "side"]);
+      assert.deepEqual(Object.keys(event).sort(), [
+        "cardKind",
+        "clockSeconds",
+        "id",
+        "kind",
+        "periodNumber",
+        "side",
+      ]);
     }
     const reviewRevision = ended.json.revision;
     const blockedSeal = await period("SEAL_REPORT")(reviewRevision);
@@ -635,13 +703,23 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       lastSequence: deviceSequence + 1,
     });
     assert.equal(mismatchedClose.status, 409);
-    const readClosedReceipt = await call("POST", `${board}/recording/commands`, official.cookie, fullTimeReplay);
+    const readClosedReceipt = await call(
+      "POST",
+      `${board}/recording/commands`,
+      official.cookie,
+      fullTimeReplay,
+    );
     assert.equal(readClosedReceipt.status, 200, readClosedReceipt.text);
     assert.equal(readClosedReceipt.json.score.home, 1);
-    const conflictingClosedReceipt = await call("POST", `${board}/recording/commands`, official.cookie, {
-      ...fullTimeReplay,
-      idempotencyKey: `different-receipt-${suffix}`,
-    });
+    const conflictingClosedReceipt = await call(
+      "POST",
+      `${board}/recording/commands`,
+      official.cookie,
+      {
+        ...fullTimeReplay,
+        idempotencyKey: `different-receipt-${suffix}`,
+      },
+    );
     assert.equal(conflictingClosedReceipt.status, 409);
     const furtherCommand = await call("POST", `${board}/recording/commands`, official.cookie, {
       ...fullTimeReplay,
@@ -650,7 +728,8 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     });
     assert.equal(furtherCommand.status, 409, "closed epochs reject all later commands");
     const unauthorizedSeal = await call("POST", `${board}/period`, outsider.cookie, {
-      command: "SEAL_REPORT", expectedRevision: reviewRevision,
+      command: "SEAL_REPORT",
+      expectedRevision: reviewRevision,
     });
     assert.equal(unauthorizedSeal.status, 403);
     const staleSeal = await period("SEAL_REPORT")(reviewRevision - 1);
@@ -677,7 +756,11 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(played.homeScore, 1);
     assert.equal(played.awayScore, 0);
     assert.equal(played.winnerEntryId, match.homeEntryId);
-    const finalViewerTotals = await call("GET", `/api/v1/tournaments/${tournamentId}/matches/${m}/viewer-stats`, outsider.cookie);
+    const finalViewerTotals = await call(
+      "GET",
+      `/api/v1/tournaments/${tournamentId}/matches/${m}/viewer-stats`,
+      outsider.cookie,
+    );
     assert.equal(finalViewerTotals.status, 200, finalViewerTotals.text);
     assert.equal(finalViewerTotals.json.live, false);
     assert.deepEqual(finalViewerTotals.json.events, viewerTotals.json.events);

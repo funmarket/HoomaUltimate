@@ -78,8 +78,6 @@ Telegram must not become a second product frontend, second router/shell, duplica
 
 Ordinary authenticated Tournament viewers can read a server-owned, team-level Match Stats projection built only from canonical confirmed facts (or authorized live facts). The projection contains no individual identities. A missing fact or unsupported metric is shown as “Not tracked,” never as a browser-computed or fabricated zero. Individual player fact rows remain restricted to the organizer and current coaches of fixture teams. Referee controls remain server-authorized and read-only viewers cannot gain authority through UI state.
 
-
-
 The word **Admin** is reserved for global application authority only.
 
 Canonical global role:

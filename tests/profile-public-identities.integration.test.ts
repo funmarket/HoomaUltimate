@@ -130,7 +130,9 @@ test("public Passport projects canonical identities and only exposes Player deta
       "declared Athlete identity does not require an Athletes membership",
     );
 
-    const rolesBefore = await db.platformRoleAssignment.count({ where: { userId: athleteUser.id } });
+    const rolesBefore = await db.platformRoleAssignment.count({
+      where: { userId: athleteUser.id },
+    });
     await updateProfile(base, cookie, { identities: ["ATHLETE", "REFEREE"], player: null });
     const own = await fetch(`${base}/api/v1/me/profile`, { headers: { cookie } });
     assert.equal(own.status, 200);
@@ -184,7 +186,10 @@ test("public Passport projects canonical identities and only exposes Player deta
     await updateProfile(base, cookie, { identities: ["ATHLETE"], player: null });
     await updateProfile(base, cookie, { identities: ["ATHLETE", "REFEREE"], player: null });
     assert.deepEqual(await directory(), { items: [], nextCursor: null });
-    assert.equal(await db.platformRoleAssignment.count({ where: { userId: athleteUser.id } }), rolesBefore);
+    assert.equal(
+      await db.platformRoleAssignment.count({ where: { userId: athleteUser.id } }),
+      rolesBefore,
+    );
 
     await updateProfile(base, cookie, {
       identities: ["PLAYER", "FAN", "GAMER"],

@@ -84,7 +84,8 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
   const side = state?.coachSide;
   const pendingOtherSide =
     side && state && !state.agreed[side] && (state.agreed.HOME || state.agreed.AWAY);
-  const canShowBoard = agreed && state && (state.status !== "CLOSED" || (state.ready.HOME && state.ready.AWAY));
+  const canShowBoard =
+    agreed && state && (state.status !== "CLOSED" || (state.ready.HOME && state.ready.AWAY));
 
   return (
     <div className="hooma-lane--content">

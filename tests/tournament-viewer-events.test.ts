@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readViewerMatchStats } from "../apps/api/src/modules/officiating/application/player-match-records.js";
-import type { RefereeBoardStore, EventRow } from "../apps/api/src/modules/officiating/application/referee-board.store.js";
+import type {
+  RefereeBoardStore,
+  EventRow,
+} from "../apps/api/src/modules/officiating/application/referee-board.store.js";
 
 const entries = { home: "home-entry", away: "away-entry" };
-const event = (id: string, kind: EventRow["kind"], revision: number, patch: Partial<EventRow> = {}): EventRow => ({
+const event = (
+  id: string,
+  kind: EventRow["kind"],
+  revision: number,
+  patch: Partial<EventRow> = {},
+): EventRow => ({
   id,
   kind,
   revision,
@@ -20,19 +28,20 @@ const event = (id: string, kind: EventRow["kind"], revision: number, patch: Part
   ...patch,
 });
 
-const store = (events: EventRow[], status: "SUBMITTED" | "CONFIRMED" | null, kickedOff = true) => ({
-  readBoard: async () => ({
-    board: {
-      kickedOffAt: kickedOff ? new Date(0) : null,
-      phase: "FULL_TIME",
-      reviewDeadlineAt: new Date(Date.now() + 60_000),
-    },
-    open: { status: "ACTIVE", officialUserId: "private-referee" },
-    events,
-    lineup: [],
-    report: status ? { status } : null,
-  }),
-} as unknown as Pick<RefereeBoardStore, "readBoard">);
+const store = (events: EventRow[], status: "SUBMITTED" | "CONFIRMED" | null, kickedOff = true) =>
+  ({
+    readBoard: async () => ({
+      board: {
+        kickedOffAt: kickedOff ? new Date(0) : null,
+        phase: "FULL_TIME",
+        reviewDeadlineAt: new Date(Date.now() + 60_000),
+      },
+      open: { status: "ACTIVE", officialUserId: "private-referee" },
+      events,
+      lineup: [],
+      report: status ? { status } : null,
+    }),
+  }) as unknown as Pick<RefereeBoardStore, "readBoard">;
 
 test("viewer match events include effective team events without individual attribution or evidence", async () => {
   const events = [
@@ -42,7 +51,10 @@ test("viewer match events include effective team events without individual attri
     event("sub", "SUB", 4),
     event("void", "GOAL", 5, { correctsEventId: "goal", voidGoal: true }),
     event("real-goal", "GOAL", 6),
-    event("correction", "GOAL", 7, { correctsEventId: "real-goal", assistUserId: "private-assist" }),
+    event("correction", "GOAL", 7, {
+      correctsEventId: "real-goal",
+      assistUserId: "private-assist",
+    }),
   ];
   const provisional = await readViewerMatchStats(store(events, "SUBMITTED"), "match", entries);
   assert.ok(provisional);
@@ -51,7 +63,10 @@ test("viewer match events include effective team events without individual attri
   assert.equal(provisional.away?.fouls, 1);
   assert.equal(provisional.home?.yellowCards, 1);
   assert.equal(provisional.home?.substitutions, 1);
-  assert.deepEqual(provisional.events?.map(({ id }) => id), ["real-goal", "sub", "card", "foul"]);
+  assert.deepEqual(
+    provisional.events?.map(({ id }) => id),
+    ["real-goal", "sub", "card", "foul"],
+  );
   assert.deepEqual(provisional.events?.[0], {
     id: "real-goal",
     kind: "GOAL",

@@ -96,7 +96,10 @@ test("client and server agree on optional fields in the recorded JSON command", 
     );
   }
   assert.equal(
-    await payloadDigest({ nested: { absent: undefined, present: false }, items: [undefined, true] }),
+    await payloadDigest({
+      nested: { absent: undefined, present: false },
+      items: [undefined, true],
+    }),
     devicePayloadDigest({ nested: { present: false }, items: [null, true] }),
   );
 });

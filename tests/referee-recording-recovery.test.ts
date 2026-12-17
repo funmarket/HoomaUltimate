@@ -13,7 +13,10 @@ import {
   removeRecordedCommand,
 } from "../packages/frontend/src/officiating/recording-outbox";
 
-import { classifyDeviceCommand, devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync";
+import {
+  classifyDeviceCommand,
+  devicePayloadDigest,
+} from "../apps/api/src/modules/officiating/domain/device-sync";
 
 const accountId = "referee-account";
 const tournamentId = randomUUID();
@@ -102,7 +105,10 @@ test("recording preparation and closure recover after committed responses are lo
       sealRequests += 1;
       assert.deepEqual(body, { command: "SEAL_REPORT", expectedRevision: 1 });
       if (rejectSeal) {
-        return response({ error: { code: "OFFICIATING_DEVICE_CONFLICT", message: "Refused" } }, rejectSeal);
+        return response(
+          { error: { code: "OFFICIATING_DEVICE_CONFLICT", message: "Refused" } },
+          rejectSeal,
+        );
       }
       return response({ revision: 2, viewer: { role: "OFFICIAL" } });
     }
@@ -135,12 +141,19 @@ test("recording preparation and closure recover after committed responses are lo
     assert.equal(storedBeforeClose?.session.token, undefined);
     assert.equal(storedBeforeClose?.session.credentialCiphertext, prepared?.credentialCiphertext);
 
-    await assert.rejects(reloadedApi.period(tournamentId, matchId, {
-      command: "SEAL_REPORT", expectedRevision: 1,
-    }), /close the original recording/);
+    await assert.rejects(
+      reloadedApi.period(tournamentId, matchId, {
+        command: "SEAL_REPORT",
+        expectedRevision: 1,
+      }),
+      /close the original recording/,
+    );
     assert.equal(sealRequests, 0);
     assert.deepEqual(await readRecordingSession(accountId, matchId), storedBeforeClose);
-    await assert.rejects(reloadedApi.closeRecording(tournamentId, matchId), /did not confirm closure/);
+    await assert.rejects(
+      reloadedApi.closeRecording(tournamentId, matchId),
+      /did not confirm closure/,
+    );
     const afterInvalidReceipt = await readRecordingSession(accountId, matchId);
     assert.equal(afterInvalidReceipt?.frozen, false);
     assert.equal(afterInvalidReceipt?.closing, true);
@@ -154,7 +167,16 @@ test("recording preparation and closure recover after committed responses are lo
     assert.equal(frozen?.closing, false);
     assert.equal(frozen?.session.epoch, epoch);
     assert.deepEqual(frozen?.closureReceipt, receipt?.closureReceipt);
-    assert.deepEqual(await saveRecordingSession(accountId, matchId, persistedIdentity.deviceId, recovered!, persistedIdentity.recoveryPrivateKey), frozen);
+    assert.deepEqual(
+      await saveRecordingSession(
+        accountId,
+        matchId,
+        persistedIdentity.deviceId,
+        recovered!,
+        persistedIdentity.recoveryPrivateKey,
+      ),
+      frozen,
+    );
     assert.equal(frozen?.session.token, undefined);
     assert.equal(frozen?.session.credentialCiphertext, "");
     assert.equal(frozen?.recoveryPrivateKey, null);
@@ -162,13 +184,17 @@ test("recording preparation and closure recover after committed responses are lo
     const beforeSeal = await pendingRecordedCommands(accountId, matchId);
     for (const refusal of [403, 409]) {
       rejectSeal = refusal;
-      await assert.rejects(reloadedApi.period(tournamentId, matchId, {
-        command: "SEAL_REPORT", expectedRevision: 1,
-      }));
+      await assert.rejects(
+        reloadedApi.period(tournamentId, matchId, {
+          command: "SEAL_REPORT",
+          expectedRevision: 1,
+        }),
+      );
     }
     rejectSeal = 0;
     const sealed = await reloadedApi.period(tournamentId, matchId, {
-      command: "SEAL_REPORT", expectedRevision: 1,
+      command: "SEAL_REPORT",
+      expectedRevision: 1,
     });
     assert.equal(sealed.revision, 2);
     assert.equal(sealRequests, 3);
@@ -187,7 +213,6 @@ test("recording preparation and closure recover after committed responses are lo
   }
 });
 
-
 for (const refuseSecond of [false, true]) {
   test(`previously refused legacy digest recovers after reload and lost response (${refuseSecond ? "later permanent refusal blocks" : "acknowledgment recovery"})`, async () => {
     const originalFetch = globalThis.fetch;
@@ -195,26 +220,48 @@ for (const refuseSecond of [false, true]) {
     const recording = randomUUID();
     const token = randomBytes(32).toString("hex");
     const preparation = await pendingRecordingPreparation(accountId, match);
-    await saveRecordingSession(accountId, match, preparation.deviceId, {
-      epoch: recording,
-      token,
-      serverClockAnchor: new Date().toISOString(),
-      acknowledgedSequence: 0,
-    }, preparation.recoveryPrivateKey);
+    await saveRecordingSession(
+      accountId,
+      match,
+      preparation.deviceId,
+      {
+        epoch: recording,
+        token,
+        serverClockAnchor: new Date().toISOString(),
+        acknowledgedSequence: 0,
+      },
+      preparation.recoveryPrivateKey,
+    );
     const first = await enqueueRecordedCommand(accountId, match, {
       kind: "EVENT",
-      payload: { kind: "GOAL", side: "HOME", playerUserId: null, commandKey: randomUUID(),
-        expectedRevision: 0, voidGoal: undefined },
+      payload: {
+        kind: "GOAL",
+        side: "HOME",
+        playerUserId: null,
+        commandKey: randomUUID(),
+        expectedRevision: 0,
+        voidGoal: undefined,
+      },
     });
     const second = await enqueueRecordedCommand(accountId, match, {
       kind: "EVENT",
-      payload: { kind: "FOUL", side: "AWAY", playerUserId: null, commandKey: randomUUID(),
-        expectedRevision: 0 },
+      payload: {
+        kind: "FOUL",
+        side: "AWAY",
+        playerUserId: null,
+        commandKey: randomUUID(),
+        expectedRevision: 0,
+      },
     });
     const third = await enqueueRecordedCommand(accountId, match, {
       kind: "EVENT",
-      payload: { kind: "GOAL", side: "AWAY", playerUserId: null, commandKey: randomUUID(),
-        expectedRevision: 0 },
+      payload: {
+        kind: "GOAL",
+        side: "AWAY",
+        playerUserId: null,
+        commandKey: randomUUID(),
+        expectedRevision: 0,
+      },
     });
     const legacy = { ...first, payloadDigest: devicePayloadDigest(first.command) };
     assert.notEqual(legacy.payloadDigest, first.payloadDigest);
@@ -226,14 +273,27 @@ for (const refuseSecond of [false, true]) {
         const db = open.result;
         const tx = db.transaction("commands", "readwrite");
         tx.objectStore("commands").put(legacy);
-        tx.oncomplete = () => { db.close(); resolve(); };
-        tx.onerror = () => { db.close(); reject(tx.error); };
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error);
+        };
       };
     });
     await blockRecordedCommand(legacy, 409, "OFFICIATING_DEVICE_CONFLICT");
-    const cursor = { epoch: recording, lastAcceptedSequence: 0, lastAcknowledgedSequence: 0,
-      state: "DIRTY_UNCONFIRMED" as const };
-    const receipts = new Map<number, { sequence: number; idempotencyKey: string; payloadDigest: string }>();
+    const cursor = {
+      epoch: recording,
+      lastAcceptedSequence: 0,
+      lastAcknowledgedSequence: 0,
+      state: "DIRTY_UNCONFIRMED" as const,
+    };
+    const receipts = new Map<
+      number,
+      { sequence: number; idempotencyKey: string; payloadDigest: string }
+    >();
     const timeline: string[] = [];
     let loseResponse = true;
     let refuseOnServer = refuseSecond;
@@ -244,7 +304,10 @@ for (const refuseSecond of [false, true]) {
     let ackCount = 0;
     let invalidAck = true;
     const response = (body: unknown, status = 200) =>
-      new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
     globalThis.fetch = async (input, init) => {
       const url = String(input);
       const board = () => ({ revision: timeline.length, viewer: { role: "OFFICIAL" }, timeline });
@@ -264,19 +327,36 @@ for (const refuseSecond of [false, true]) {
         if (body.payloadDigest !== devicePayloadDigest(body.command)) {
           assert.equal(body.sequence, 1);
           assert.equal(body.payloadDigest, legacy.payloadDigest);
-          return response({ error: { code: "OFFICIATING_DEVICE_CONFLICT", message: "Legacy payload digest mismatch" } }, 409);
+          return response(
+            {
+              error: {
+                code: "OFFICIATING_DEVICE_CONFLICT",
+                message: "Legacy payload digest mismatch",
+              },
+            },
+            409,
+          );
         }
         assert.equal(body.payloadDigest, devicePayloadDigest(body.command));
         const decision = classifyDeviceCommand(cursor, body, receipts.get(body.sequence) ?? null);
         if (decision === "NEW") {
           if (body.sequence === 2 && refuseOnServer)
-            return response({ error: { code: "OFFICIATING_INVALID_TRANSITION", message: "Invalid match state" } }, 409);
-          receipts.set(body.sequence, { sequence: body.sequence, idempotencyKey: body.idempotencyKey,
-            payloadDigest: body.payloadDigest });
+            return response(
+              { error: { code: "OFFICIATING_INVALID_TRANSITION", message: "Invalid match state" } },
+              409,
+            );
+          receipts.set(body.sequence, {
+            sequence: body.sequence,
+            idempotencyKey: body.idempotencyKey,
+            payloadDigest: body.payloadDigest,
+          });
           cursor.lastAcceptedSequence = body.sequence;
           timeline.push(body.command.payload.commandKey);
         }
-        if (loseResponse) { loseResponse = false; throw new TypeError("lost committed response"); }
+        if (loseResponse) {
+          loseResponse = false;
+          throw new TypeError("lost committed response");
+        }
         return response(board());
       }
       if (url.endsWith("/recording/ack")) {
@@ -285,11 +365,23 @@ for (const refuseSecond of [false, true]) {
         assert.equal(body.acknowledgedSequence, 3);
         assert.equal(body.outboxRemainingCount, 0);
         if (invalidAck)
-          return response({ epoch: recording, acceptedSequence: 3, acknowledgedSequence: 2,
-            boardRevision: 3, syncState: "DIRTY_UNCONFIRMED", closureReceipt: null });
+          return response({
+            epoch: recording,
+            acceptedSequence: 3,
+            acknowledgedSequence: 2,
+            boardRevision: 3,
+            syncState: "DIRTY_UNCONFIRMED",
+            closureReceipt: null,
+          });
         cursor.lastAcknowledgedSequence = 3;
-        return response({ epoch: recording, acceptedSequence: 3, acknowledgedSequence: 3,
-          boardRevision: 3, syncState: "SYNCED", closureReceipt: null });
+        return response({
+          epoch: recording,
+          acceptedSequence: 3,
+          acknowledgedSequence: 3,
+          boardRevision: 3,
+          syncState: "SYNCED",
+          closureReceipt: null,
+        });
       }
       if (url.endsWith("/recording/close")) closeRequests++;
       if (url.endsWith("/period")) sealRequests++;
@@ -306,7 +398,10 @@ for (const refuseSecond of [false, true]) {
       assert.deepEqual(await pendingRecordedCommands(accountId, match), [legacy, second, third]);
       assert.equal(timeline.length, 1);
       if (refuseSecond) {
-        await assert.rejects(reload().flushRecording(tournamentId, match), /Recording #2 was refused/);
+        await assert.rejects(
+          reload().flushRecording(tournamentId, match),
+          /Recording #2 was refused/,
+        );
         assert.deepEqual(await pendingRecordedCommands(accountId, match), [second, third]);
         const blocked = await readRecordingSession(accountId, match);
         assert.deepEqual(blocked?.blocked, {
@@ -325,17 +420,42 @@ for (const refuseSecond of [false, true]) {
         const fresh = reload();
         assert.equal((await fresh.state(tournamentId, match)).revision, 1);
         await assert.rejects(fresh.flushRecording(tournamentId, match), /Recording #2 was refused/);
-        await assert.rejects(reload().flushRecording(tournamentId, match), /Recording #2 was refused/);
-        await assert.rejects(fresh.prepareRecording(tournamentId, match), /Recording #2 was refused/);
+        await assert.rejects(
+          reload().flushRecording(tournamentId, match),
+          /Recording #2 was refused/,
+        );
+        await assert.rejects(
+          fresh.prepareRecording(tournamentId, match),
+          /Recording #2 was refused/,
+        );
         await assert.rejects(fresh.closeRecording(tournamentId, match), /Recording #2 was refused/);
-        await assert.rejects(fresh.period(tournamentId, match, {
-          command: "SEAL_REPORT", expectedRevision: 1,
-        }), /Recording #2 was refused/);
-        await assert.rejects(enqueueRecordedCommand(accountId, match, second.command), /not recorded/);
+        await assert.rejects(
+          fresh.period(tournamentId, match, {
+            command: "SEAL_REPORT",
+            expectedRevision: 1,
+          }),
+          /Recording #2 was refused/,
+        );
+        await assert.rejects(
+          enqueueRecordedCommand(accountId, match, second.command),
+          /not recorded/,
+        );
         await assert.rejects(removeRecordedCommand(second), /Recording #2 was refused/);
-        await assert.rejects(saveRecordingSession(accountId, match, preparation.deviceId, {
-          epoch: randomUUID(), token, serverClockAnchor: new Date().toISOString(), acknowledgedSequence: 0,
-        }, preparation.recoveryPrivateKey), /Recording #2 was refused/);
+        await assert.rejects(
+          saveRecordingSession(
+            accountId,
+            match,
+            preparation.deviceId,
+            {
+              epoch: randomUUID(),
+              token,
+              serverClockAnchor: new Date().toISOString(),
+              acknowledgedSequence: 0,
+            },
+            preparation.recoveryPrivateKey,
+          ),
+          /Recording #2 was refused/,
+        );
         assert.equal(await readRecordingSession("other-account", match), null);
         assert.deepEqual(await readRecordingSession(accountId, match), blocked);
         assert.deepEqual(await pendingRecordedCommands(accountId, match), [second, third]);
@@ -349,7 +469,10 @@ for (const refuseSecond of [false, true]) {
       await assert.rejects(reload().flushRecording(tournamentId, match), /Throttled/);
       assert.deepEqual(await pendingRecordedCommands(accountId, match), [legacy, second, third]);
       assert.equal((await readRecordingSession(accountId, match))?.blocked, undefined);
-      await assert.rejects(reload().flushRecording(tournamentId, match), /did not confirm synchronization/);
+      await assert.rejects(
+        reload().flushRecording(tournamentId, match),
+        /did not confirm synchronization/,
+      );
       assert.equal(timeline.length, 3);
       assert.equal(ackCount, 1);
       invalidAck = false;

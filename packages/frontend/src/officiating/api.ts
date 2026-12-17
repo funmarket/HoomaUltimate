@@ -139,7 +139,10 @@ export function createRefereeBoardApi(
       let recovered = false;
       if (row && (await replayPayloadDigest(row)) !== row.payloadDigest) {
         const token = await recordingToken(stored);
-        const authoritative = await request<OfficiatingState>(transport, board(tournamentId, matchId));
+        const authoritative = await request<OfficiatingState>(
+          transport,
+          board(tournamentId, matchId),
+        );
         try {
           // First send the exact persisted digest and identity. This only reconciles an existing
           // server receipt; it cannot create a second event because sequence/key/digest are fixed.
@@ -160,7 +163,8 @@ export function createRefereeBoardApi(
             }),
           );
           recovered = await resolveLegacyDigestBlock(row, block, true);
-          if (!recovered) throw new Error("The original recording changed during receipt reconciliation");
+          if (!recovered)
+            throw new Error("The original recording changed during receipt reconciliation");
         } catch (cause) {
           if (
             cause instanceof HoomaApiError &&

@@ -59,7 +59,9 @@ export function TournamentTeamTotals({
           {rows.map(([label, home, away]) => (
             <tr key={label}>
               <td className="tournaments-team-totals__value">{value(home)}</td>
-              <th scope="row" className="tournaments-team-totals__label">{label}</th>
+              <th scope="row" className="tournaments-team-totals__label">
+                {label}
+              </th>
               <td className="tournaments-team-totals__value">{value(away)}</td>
             </tr>
           ))}

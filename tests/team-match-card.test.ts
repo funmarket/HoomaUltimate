@@ -106,7 +106,6 @@ test("An undecided side shows its label without an invented crest, and a score c
   assert.match(html, /aria-label|Raiders/);
 });
 
-
 test("A live fixture displays the supplied score and clock with only resolved Team destinations", () => {
   const html = renderToStaticMarkup(
     React.createElement(TeamMatchCard, {

@@ -342,8 +342,5 @@ export interface RefereeFixturePort {
     tournamentMatchId: string,
   ): Promise<RefereeFixture | null>;
   /** Shared private-fixture reads are separate from the owner-only write/Board lookup. */
-  loadShared?(
-    viewerUserId: string | null,
-    fixtureId: string,
-  ): Promise<RefereeFixture | null>;
+  loadShared?(viewerUserId: string | null, fixtureId: string): Promise<RefereeFixture | null>;
 }

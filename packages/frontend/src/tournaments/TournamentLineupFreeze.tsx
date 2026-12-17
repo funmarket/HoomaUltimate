@@ -149,32 +149,34 @@ export function TournamentLineupFreeze({
         <p className="lineup-freeze__status">This Team has no active players to choose from.</p>
       ) : (
         <ul className="lineup-freeze__list">
-          {players.filter((player) => !frozen || slots[player.userId]).map((player) => {
-            const slot = slots[player.userId];
-            return (
-              <li key={player.userId} className="lineup-freeze__row">
-                <span className="lineup-freeze__name">{player.name}</span>
-                <button
-                  type="button"
-                  disabled={frozen || busy}
-                  aria-pressed={slot === "STARTER"}
-                  onClick={() => choose(player.userId, "STARTER")}
-                  className="lineup-freeze__pick"
-                >
-                  Starter
-                </button>
-                <button
-                  type="button"
-                  disabled={frozen || busy}
-                  aria-pressed={slot === "BENCH"}
-                  onClick={() => choose(player.userId, "BENCH")}
-                  className="lineup-freeze__pick"
-                >
-                  Bench
-                </button>
-              </li>
-            );
-          })}
+          {players
+            .filter((player) => !frozen || slots[player.userId])
+            .map((player) => {
+              const slot = slots[player.userId];
+              return (
+                <li key={player.userId} className="lineup-freeze__row">
+                  <span className="lineup-freeze__name">{player.name}</span>
+                  <button
+                    type="button"
+                    disabled={frozen || busy}
+                    aria-pressed={slot === "STARTER"}
+                    onClick={() => choose(player.userId, "STARTER")}
+                    className="lineup-freeze__pick"
+                  >
+                    Starter
+                  </button>
+                  <button
+                    type="button"
+                    disabled={frozen || busy}
+                    aria-pressed={slot === "BENCH"}
+                    onClick={() => choose(player.userId, "BENCH")}
+                    className="lineup-freeze__pick"
+                  >
+                    Bench
+                  </button>
+                </li>
+              );
+            })}
         </ul>
       )}
       <p className="lineup-freeze__status">
@@ -190,8 +192,13 @@ export function TournamentLineupFreeze({
         type="button"
         className="lineup-freeze__save"
         disabled={
-          frozen || busy || players === null || Boolean(loadError) ||
-          starters.length === 0 || starters.length > 40 || bench.length > 40
+          frozen ||
+          busy ||
+          players === null ||
+          Boolean(loadError) ||
+          starters.length === 0 ||
+          starters.length > 40 ||
+          bench.length > 40
         }
         onClick={submit}
       >

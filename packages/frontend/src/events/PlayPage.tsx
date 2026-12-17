@@ -387,7 +387,10 @@ export function PlayPage({
         ]
       : listings;
   const selectedPlayer =
-    openPlayer && openPlayer.accountId === accountId && activeView === "players" && peopleView === "players"
+    openPlayer &&
+    openPlayer.accountId === accountId &&
+    activeView === "players" &&
+    peopleView === "players"
       ? visibleListings.find(
           (listing) =>
             listing.id === openPlayer.id && listing.presentation?.username === openPlayer.username,

@@ -705,10 +705,22 @@ test("Team statistics: organizer and the fixture's coaches read confirmed facts 
     const viewerStats = await f.service.viewerTeamStats(f.outsider.id, f.tournament.id, match.id);
     assert.equal(viewerStats.tracked, true);
     assert.deepEqual(viewerStats.home, {
-      appearances: 1, goals: 2, assists: 1, yellowCards: 1, redCards: 0, fouls: 3, substitutions: null,
+      appearances: 1,
+      goals: 2,
+      assists: 1,
+      yellowCards: 1,
+      redCards: 0,
+      fouls: 3,
+      substitutions: null,
     });
     assert.deepEqual(viewerStats.away, {
-      appearances: 1, goals: 0, assists: 0, yellowCards: 0, redCards: 0, fouls: 0, substitutions: null,
+      appearances: 1,
+      goals: 0,
+      assists: 0,
+      yellowCards: 0,
+      redCards: 0,
+      fouls: 0,
+      substitutions: null,
     });
     assert.equal(JSON.stringify(viewerStats).includes("userId"), false);
     assert.equal("players" in viewerStats, false);

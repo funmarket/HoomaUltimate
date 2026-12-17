@@ -2696,9 +2696,10 @@ export class RefereeBoardService {
       if (cautions.has(event.playerUserId)) secondCautions.add(event.id);
       cautions.add(event.playerUserId);
     }
-    const visibleEvents = privileged || fixture.privateFixtureId
-      ? effective
-      : effective.filter((event) => event.kind === "GOAL" || event.kind === "SUB");
+    const visibleEvents =
+      privileged || fixture.privateFixtureId
+        ? effective
+        : effective.filter((event) => event.kind === "GOAL" || event.kind === "SUB");
     const timeline = [...visibleEvents]
       .sort((a, b) => b.revision - a.revision)
       .map((event) => ({

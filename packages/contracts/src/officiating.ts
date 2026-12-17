@@ -877,28 +877,36 @@ const privateRefereeShareBase = {
   awayName: z.string(),
   scheduledAt: z.string().datetime().nullable(),
   completed: z.boolean(),
-  score: z.object({
-    home: z.number().int().nonnegative(),
-    away: z.number().int().nonnegative(),
-  }).nullable(),
+  score: z
+    .object({
+      home: z.number().int().nonnegative(),
+      away: z.number().int().nonnegative(),
+    })
+    .nullable(),
   redactedLabels: z.array(z.string().regex(/^#[1-9][0-9]{0,2}$/)),
 };
 export const privateRefereeShareSchema = z.discriminatedUnion("access", [
-  z.object({
-    access: z.literal("TEASER"),
-    ...privateRefereeShareBase,
-  }).strict(),
-  z.object({
-    access: z.literal("FULL"),
-    ...privateRefereeShareBase,
-    viewerIsOwner: z.boolean(),
-    phase: officiatingPhaseSchema,
-    stats: z.object({
-      home: privateRefereeSideStatsSchema,
-      away: privateRefereeSideStatsSchema,
-    }).nullable(),
-    events: z.array(privateRefereeShareEventSchema),
-    report: privateRefereeShareReportSchema.nullable(),
-  }).strict(),
+  z
+    .object({
+      access: z.literal("TEASER"),
+      ...privateRefereeShareBase,
+    })
+    .strict(),
+  z
+    .object({
+      access: z.literal("FULL"),
+      ...privateRefereeShareBase,
+      viewerIsOwner: z.boolean(),
+      phase: officiatingPhaseSchema,
+      stats: z
+        .object({
+          home: privateRefereeSideStatsSchema,
+          away: privateRefereeSideStatsSchema,
+        })
+        .nullable(),
+      events: z.array(privateRefereeShareEventSchema),
+      report: privateRefereeShareReportSchema.nullable(),
+    })
+    .strict(),
 ]);
 export type PrivateRefereeShare = z.infer<typeof privateRefereeShareSchema>;

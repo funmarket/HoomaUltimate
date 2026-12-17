@@ -82,7 +82,9 @@ function Side({
         <a className="team-match-card__identity-link" href={href} onClick={onClick}>
           {identity}
         </a>
-      ) : identity}
+      ) : (
+        identity
+      )}
       {detailed ? (
         <>
           <span className="team-match-card__community">{team.community?.name ?? "—"}</span>
@@ -157,7 +159,11 @@ export function TeamMatchCard({
         <Side team={away} openLabel={awayOpenLabel} href={awayHref} onClick={onTeamClick} />
       </div>
       {clockLabel ? (
-        <p className="team-match-card__clock" data-paused={paused || undefined} aria-label="Match clock">
+        <p
+          className="team-match-card__clock"
+          data-paused={paused || undefined}
+          aria-label="Match clock"
+        >
           {clockLabel}
         </p>
       ) : null}

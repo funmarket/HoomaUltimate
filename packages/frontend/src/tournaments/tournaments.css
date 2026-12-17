@@ -962,7 +962,6 @@
   font-weight: 700;
 }
 
-
 /* Lineup selection controls: clear, phone-sized choices that match the shared Teams forms. */
 .lineup-freeze {
   display: grid;
@@ -974,7 +973,10 @@
   background: var(--teams-panel);
   color: var(--teams-text);
 }
-.lineup-freeze__title { margin: 0; font-size: 1rem; }
+.lineup-freeze__title {
+  margin: 0;
+  font-size: 1rem;
+}
 .lineup-freeze__list {
   display: grid;
   gap: 8px;
@@ -988,7 +990,10 @@
   align-items: center;
   gap: 8px;
 }
-.lineup-freeze__name { min-width: 0; overflow-wrap: anywhere; }
+.lineup-freeze__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .lineup-freeze__pick,
 .lineup-freeze__save {
   min-height: 48px;
@@ -1006,23 +1011,52 @@
   color: var(--teams-accent);
   box-shadow: inset 0 0 0 1px var(--teams-accent);
 }
-.lineup-freeze__save { justify-self: end; border-color: var(--teams-accent); }
+.lineup-freeze__save {
+  justify-self: end;
+  border-color: var(--teams-accent);
+}
 .lineup-freeze__pick:focus-visible,
-.lineup-freeze__save:focus-visible { outline: 2px solid var(--teams-accent); outline-offset: 2px; }
+.lineup-freeze__save:focus-visible {
+  outline: 2px solid var(--teams-accent);
+  outline-offset: 2px;
+}
 .lineup-freeze__pick:disabled,
-.lineup-freeze__save:disabled { opacity: .55; cursor: not-allowed; }
+.lineup-freeze__save:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .lineup-freeze__status,
-.lineup-freeze__error { margin: 0; color: var(--teams-muted); }
-.lineup-freeze__error { color: var(--teams-accent); }
+.lineup-freeze__error {
+  margin: 0;
+  color: var(--teams-muted);
+}
+.lineup-freeze__error {
+  color: var(--teams-accent);
+}
 @media (max-width: 380px) {
-  .lineup-freeze__row { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(66px, auto)); gap: 6px; }
-  .lineup-freeze__pick { padding-inline: 8px; }
+  .lineup-freeze__row {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(66px, auto));
+    gap: 6px;
+  }
+  .lineup-freeze__pick {
+    padding-inline: 8px;
+  }
 }
 
-.tournaments-entry-crest-link { display: inline-flex; border-radius: 50%; }
+.tournaments-entry-crest-link {
+  display: inline-flex;
+  border-radius: 50%;
+}
 .tournaments-entry-crest-link:focus-visible,
-.tournaments-entry-name a:focus-visible { outline: 2px solid var(--teams-accent); outline-offset: 3px; }
-.tournaments-entry-name a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.tournaments-entry-name a:focus-visible {
+  outline: 2px solid var(--teams-accent);
+  outline-offset: 3px;
+}
+.tournaments-entry-name a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
 
 /* Fixture presentation uses the existing card artwork and Board's canonical clock. */
 .team-match-card__phase,
@@ -1037,13 +1071,15 @@
   color: var(--teams-accent);
   font-size: 24px;
 }
-.tournaments-page .team-match-card__actions > :is(
-  .lineup-freeze,
-  .referee-board-panel,
-  .referee-console-inline,
-  .tournament-match-events,
-  .tournaments-team-totals
-) {
+.tournaments-page
+  .team-match-card__actions
+  > :is(
+    .lineup-freeze,
+    .referee-board-panel,
+    .referee-console-inline,
+    .tournament-match-events,
+    .tournaments-team-totals
+  ) {
   grid-column: 1 / -1;
   min-width: 0;
 }

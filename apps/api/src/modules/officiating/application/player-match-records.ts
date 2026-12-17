@@ -44,7 +44,10 @@ export async function readViewerMatchStats(
   store: Pick<RefereeBoardStore, "readBoard">,
   matchId: string,
   entries: { home: string | null; away: string | null },
-): Promise<Pick<TournamentViewerTeamStats, "home" | "away" | "tracked" | "live" | "events"> | null> {
+): Promise<Pick<
+  TournamentViewerTeamStats,
+  "home" | "away" | "tracked" | "live" | "events"
+> | null> {
   const { board, open, events, lineup, report } = await store.readBoard(matchId);
   if (!board?.kickedOffAt || open?.status !== "ACTIVE") return null;
   const confirmed = report?.status === "CONFIRMED";
@@ -72,8 +75,9 @@ export async function readViewerMatchStats(
       goals: side === "HOME" ? score.home : score.away,
       assists: sideEvents.filter((event) => event.kind === "GOAL" && event.assistUserId).length,
       fouls: sideEvents.filter((event) => event.kind === "FOUL").length,
-      yellowCards: sideEvents.filter((event) => event.kind === "CARD" && event.cardKind === "YELLOW")
-        .length,
+      yellowCards: sideEvents.filter(
+        (event) => event.kind === "CARD" && event.cardKind === "YELLOW",
+      ).length,
       redCards:
         players.reduce((total, fact) => total + fact.redCards, 0) +
         sideEvents.filter(
