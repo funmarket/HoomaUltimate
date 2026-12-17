@@ -95,15 +95,11 @@
   gap: 6px;
   padding: 16px 8px 14px;
   border-radius: 14px;
-  /* Governed tokens only: the hero follows the Light and Dark appearance, never a fixed dark surface. */
+  /* Reuse the approved football artwork with its readable on-artwork ink in both themes. */
   background:
-    radial-gradient(
-      120% 90% at 50% 0%,
-      color-mix(in srgb, var(--hooma-palette-accent, currentColor) 22%, transparent),
-      transparent 60%
-    ),
-    var(--hooma-palette-raised, transparent);
-  color: var(--hooma-palette-text-strong, inherit);
+    linear-gradient(180deg, rgb(0 0 0 / 65%), rgb(0 0 0 / 35%)),
+    url("/teams/lineup-stadium.webp") center / cover no-repeat;
+  color: var(--hooma-on-artwork);
   overflow: hidden;
 }
 

@@ -470,6 +470,7 @@ export function TournamentFixture({
             })
           : null}
       </TeamMatchCard>
+      {presentation?.viewerRole === "OFFICIAL" ? board : null}
       {loadTeamFacts && (match.completedAt || Boolean(referee)) ? (
         <TournamentTeamTotals
           key={`${match.id}:${Boolean(presentation?.live)}:${Boolean(match.completedAt)}`}
@@ -480,7 +481,7 @@ export function TournamentFixture({
           awayName={away?.name ?? "Away"}
         />
       ) : null}
-      {board}
+      {presentation?.viewerRole !== "OFFICIAL" ? board : null}
     </>
   );
   return referee && (running || tournament.status === "COMPLETED") && ready && !bye ? (

@@ -14,7 +14,9 @@ export function TournamentCard({
     <article className="team-match-card tournament-card tournament-card--hub">
       <Link className="team-match-card__link" to={to} aria-label={tournament.name} />
       <div className="team-match-card__top">
-        <span className="team-match-card__eyebrow">{competitionLabel(tournament.competition)}</span>
+        <span className="team-match-card__eyebrow">
+          {competitionLabel(tournament.competition)} · {formatLabel(tournament.format)}
+        </span>
         <span
           className={`team-match-card__status team-match-card__status--${statusTone(tournament.status)}`}
         >
@@ -23,7 +25,7 @@ export function TournamentCard({
       </div>
       <h3 className="tournament-card__name">{tournament.name}</h3>
       <p className="tournament-card__meta">
-        {formatLabel(tournament.format)} · {tournament.acceptedTeams} of {tournament.maxTeams} teams
+        {tournament.acceptedTeams} of {tournament.maxTeams} teams
       </p>
       <span className="tournament-card__open" aria-hidden="true">
         Open competition ›

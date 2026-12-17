@@ -98,7 +98,10 @@ test("Tournament fixture uses the Board's single clock and retains completed rep
   const fixture = source("packages/frontend/src/tournaments/TournamentFixture.tsx");
   assert.match(fixture, /running \|\| tournament.status === "COMPLETED"/);
   assert.match(fixture, /renderFixture=\{renderFixture\}/);
-  assert.match(panel, /hideHero=\{Boolean\(renderFixture && presentation && !inConsole\)\}/);
+  assert.match(
+    panel,
+    /hideHero=\{Boolean\(renderFixture && presentation && !inConsole && !canControl\)\}/,
+  );
   assert.match(panel, /state.viewer.canControl && !state.fixture.completed/);
 });
 
@@ -116,5 +119,15 @@ test("TeamGame kickoff uses owner readiness and completed tracked fixtures retai
   assert.match(
     panel,
     /state.teamGameId \? teamGameKickoffReady === true : state.viewer.canKickoff === true/,
+  );
+});
+
+test("Organizer setup is visible before kickoff and the live hero uses stadium artwork", () => {
+  assert.match(panel, /<h2>\{phase === "READY" && !assignment \? "Assign referee"/);
+  assert.match(panel, /state\.viewer\.canManage/);
+  assert.match(panel, /phase === "READY" && \(state\.enabled \|\| state\.viewer\.canActivate\)/);
+  assert.match(
+    source("packages/frontend/src/officiating/referee-board-card.css"),
+    /url\("\/teams\/lineup-stadium\.webp"\)/,
   );
 });

@@ -58,8 +58,19 @@
   gap: 8px;
 }
 
+.referee-board-panel__appointment {
+  padding: 12px;
+  min-width: 0;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--hooma-palette-surface);
+}
+.referee-board-panel__appointment h2 {
+  margin: 0;
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
 .referee-board-panel__row {
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
   align-items: center;
 }
 

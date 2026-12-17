@@ -107,18 +107,15 @@ export function TournamentEntries({
                   to={`/teams/${encodeURIComponent(entry.team.id)}`}
                   state={{ returnTo, returnState: { tab: "teams" } }}
                 >
-                  {entry.seed ? `${entry.seed}. ` : ""}
                   {entry.team.name}
                 </Link>
               ) : (
-                <>
-                  {entry.seed ? `${entry.seed}. ` : ""}
-                  {UNAVAILABLE}
-                </>
+                <>{UNAVAILABLE}</>
               )}
-              {entry.status === "ACCEPTED" ? null : (
-                <small className="muted"> · {entry.status.toLowerCase()}</small>
-              )}
+              <span className="tournaments-entry-meta">
+                {entry.seed !== null ? <small>Seed #{entry.seed}</small> : null}
+                <small>{entry.status.toLowerCase()}</small>
+              </span>
             </span>
             <span className="tournaments-actions">
               {detail.isOrganizer && entry.status === "PENDING" && open ? (

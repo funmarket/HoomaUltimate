@@ -25,6 +25,7 @@ export function CoachControlRoomPage() {
   const challengedTeamId = searchParams.get("challengedTeamId")?.trim() || "";
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const [teams, setTeams] = useState<ManagedTeam[]>([]);
+  const [managedLoading, setManagedLoading] = useState(true);
   const [opponents, setOpponents] = useState<Array<{ id: string; name: string }>>([]);
   const [pitches, setPitches] = useState<PublicPitch[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState("");
@@ -53,7 +54,19 @@ export function CoachControlRoomPage() {
       setTeam(null);
       return;
     }
-    void api.teams.controlDetail(selectedTeamId).then(setTeam).catch(reportError);
+    let active = true;
+    setTeam(null);
+    void api.teams
+      .controlDetail(selectedTeamId)
+      .then((detail) => {
+        if (active) setTeam(detail);
+      })
+      .catch((reason) => {
+        if (active) reportError(reason);
+      });
+    return () => {
+      active = false;
+    };
   }, [api, selectedTeamId]);
 
   async function reloadManagedTeams() {
@@ -61,7 +74,13 @@ export function CoachControlRoomPage() {
       const rows = await api.teams.managed();
       setTeams(rows);
       setSelectedTeamId((current) => {
-        if (current && current !== challengedTeamId) return current;
+        if (
+          current &&
+          current !== challengedTeamId &&
+          rows.some((candidate) => candidate.id === current)
+        ) {
+          return current;
+        }
         if (challengedTeamId) {
           return rows.find((candidate) => candidate.id !== challengedTeamId)?.id || "";
         }
@@ -69,6 +88,8 @@ export function CoachControlRoomPage() {
       });
     } catch (reason) {
       reportError(reason);
+    } finally {
+      setManagedLoading(false);
     }
   }
 
@@ -121,12 +142,77 @@ export function CoachControlRoomPage() {
     }
   }
 
-  if (!teams.length && !error)
+  if (managedLoading && !error)
     return (
       <div className="hooma-lane--content">
         <p className="status">Loading your managed Teams…</p>
       </div>
     );
+
+  // An opponent-card handoff is a challenge setup, not the managed Team overview.
+  if (challengedTeamId) {
+    const eligibleTeams = teams.filter((candidate) => candidate.id !== challengedTeamId);
+    const opponent = opponents.find((candidate) => candidate.id === challengedTeamId);
+    return (
+      <div className="hooma-lane--content">
+        <section className="control-room">
+          <header className="control-room__header">
+            <div>
+              <h2>Challenge {opponent ? <bdi>{opponent.name}</bdi> : "a Team"}</h2>
+              <a href="/teams/control">Back to Coach Control Room</a>
+            </div>
+          </header>
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {notice ? (
+            <p className="success" role="status">
+              {notice}
+            </p>
+          ) : null}
+          {eligibleTeams.length ? (
+            <label className="hooma-field">
+              <span>Your Team</span>
+              <select
+                value={selectedTeamId}
+                onChange={(event) => setSelectedTeamId(event.target.value)}
+              >
+                {eligibleTeams.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="status">You do not currently manage another Team.</p>
+          )}
+          {selected && team?.id === selected.id && opponent ? (
+            <TeamChallengeComposer
+              key={`${selected.id}:${challengedTeamId}`}
+              api={api.teams}
+              team={team}
+              managedTeams={teams}
+              opponents={opponents}
+              initialOpponentTeamId={challengedTeamId}
+              pitches={pitches}
+              onRun={runAction}
+            />
+          ) : eligibleTeams.length && !error ? (
+            <p role="status">Loading challenge setup…</p>
+          ) : null}
+          <ChallengeBoard
+            api={api.teams}
+            incoming={incoming}
+            outgoing={outgoing}
+            onRun={runAction}
+          />
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="hooma-lane--content">

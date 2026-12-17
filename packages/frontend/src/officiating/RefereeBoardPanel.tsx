@@ -425,11 +425,17 @@ export function RefereeBoardPanel({
       ) : null}
       {isOrganizer ? (
         <section className="referee-board-panel__appointment" aria-label="Appointment">
+          <h2>{phase === "READY" && !assignment ? "Assign referee" : "Referee assignment"}</h2>
           <p className="referee-board-panel__status">
             {assignment
               ? `Referee: ${assignment.officialName ?? "Official"} · ${assignment.status === "ACTIVE" ? "accepted" : "awaiting acceptance"}`
               : "No referee appointed for this fixture."}
           </p>
+          {phase === "READY" && !state.enabled && !state.viewer.canActivate ? (
+            <p className="referee-board-panel__status">
+              Referee assignment is not available for this fixture.
+            </p>
+          ) : null}
           {/* Tracked mode is offered only where official confirmation is enabled; a Board already on can always be managed. */}
           {phase === "READY" && (state.enabled || state.viewer.canActivate) ? (
             <div className="referee-board-panel__row">
@@ -446,7 +452,7 @@ export function RefereeBoardPanel({
                   )
                 }
               >
-                {state.enabled ? "Turn Referee Board off" : "Turn Referee Board on"}
+                {state.enabled ? "Turn Referee Board off" : "Assign referee"}
               </button>
               {state.enabled ? (
                 <button
@@ -578,7 +584,7 @@ export function RefereeBoardPanel({
 
       <RefereeBoardCard
         onExitConsole={inConsole ? exitConsole : undefined}
-        hideHero={Boolean(renderFixture && presentation && !inConsole)}
+        hideHero={Boolean(renderFixture && presentation && !inConsole && !canControl)}
         home={model.home}
         away={model.away}
         phaseLabel={
