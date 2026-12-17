@@ -314,7 +314,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     },
     409,
   );
-  assert.equal((await call(homeCoach, generalPath, undefined)).revision, 0);
+  assert.equal(
+    ((await call(homeCoach, generalPath, undefined)) as TeamGameOfficiatingSetupState).revision,
+    0,
+  );
   let generalState = (await call(
     homeCoach,
     generalPath,
@@ -326,7 +329,8 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   })) as TeamGameOfficiatingSetupState;
   assert.equal(generalState.refereeUserId, generalReferee.userId);
   assert.equal(
-    (await call(homeCoach, generalPath, undefined)).refereeUserId,
+    ((await call(homeCoach, generalPath, undefined)) as TeamGameOfficiatingSetupState)
+      .refereeUserId,
     generalReferee.userId,
     "an active account selected by username persists on readback without directory opt-in",
   );
@@ -351,7 +355,8 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   })) as TeamGameOfficiatingSetupState;
   assert.equal(generalState.refereeUserId, replacementReferee.userId);
   assert.equal(
-    (await call(homeCoach, generalPath, undefined)).refereeUserId,
+    ((await call(homeCoach, generalPath, undefined)) as TeamGameOfficiatingSetupState)
+      .refereeUserId,
     replacementReferee.userId,
   );
   generalBoard = officiatingStateSchema.parse(await call(replacementReferee, boardPath));
@@ -389,7 +394,8 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     409,
   );
   assert.equal(
-    (await call(homeCoach, generalPath, undefined)).refereeUserId,
+    ((await call(homeCoach, generalPath, undefined)) as TeamGameOfficiatingSetupState)
+      .refereeUserId,
     replacementReferee.userId,
     "post-kickoff reassignment is refused without changing the appointed official",
   );
