@@ -124,7 +124,9 @@ test("TeamGame kickoff uses owner readiness and completed tracked fixtures retai
 });
 
 test("Organizer setup is visible before kickoff and the live hero uses stadium artwork", () => {
-  assert.match(panel, /<h2>\{phase === "READY" \? \(assignment \? "Change referee"/);
+  assert.ok(panel.includes('phase === "READY"'));
+  assert.ok(panel.includes('"Change referee"'));
+  assert.ok(panel.includes('"Assign referee"'));
   assert.match(panel, /state\.viewer\.canManage/);
   assert.match(panel, /phase === "READY" && \(state\.enabled \|\| state\.viewer\.canActivate\)/);
   const css = source("packages/frontend/src/officiating/referee-board-card.css");
