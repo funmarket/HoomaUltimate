@@ -505,9 +505,9 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.ok(playedBoard.pausedAt);
   assert.equal(playedBoard.clockRunning, false);
   assert.equal(playedBoard.score.home, 1);
-  const reloaded = officiatingStateSchema.parse(await call(referee, journey.path));
-  assert.equal(reloaded.clockSeconds, playedBoard.clockSeconds);
-  assert.equal(reloaded.pausedAt, playedBoard.pausedAt);
+  const reloadedBoard = officiatingStateSchema.parse(await call(referee, journey.path));
+  assert.equal(reloadedBoard.clockSeconds, playedBoard.clockSeconds);
+  assert.equal(reloadedBoard.pausedAt, playedBoard.pausedAt);
   playedBoard = await journey.command(referee, "period", {
     command: "RESUME",
     expectedRevision: playedBoard.revision,
