@@ -648,6 +648,7 @@ export class RefereeBoardService {
     const now = this.now();
     await this.store.transaction(async (tx) => {
       const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      await this.requireOrganizer(actorUserId, tournamentId, tournamentMatchId);
       this.requireRevision(board, input.expectedRevision);
       this.requireEnabled(board);
       const officialId =
@@ -655,11 +656,13 @@ export class RefereeBoardService {
           ? actorUserId
           : input.mode === "DIRECTORY"
             ? await tx.directoryOfficial(input.username)
-            : input.officialUserId;
+            : input.mode === "USERNAME"
+              ? await tx.officialByUsername(input.username)
+              : input.officialUserId;
       if (!officialId) {
         throw new OfficiatingError(
           "OFFICIATING_OFFICIAL_NOT_ELIGIBLE",
-          "This referee is no longer available in the directory",
+          "That HOOMA username is unavailable",
         );
       }
       if (input.mode !== "SELF") {
@@ -673,7 +676,7 @@ export class RefereeBoardService {
         if (eligibility === "INELIGIBLE") {
           throw new OfficiatingError(
             "OFFICIATING_OFFICIAL_NOT_ELIGIBLE",
-            "That HOOMA user has no canonical profile to appoint",
+            "That HOOMA account is not active or eligible for appointment",
           );
         }
       }
@@ -684,11 +687,9 @@ export class RefereeBoardService {
           "An official cannot be replaced after kickoff yet",
         );
       }
-      if (await tx.openAssignment(board.id)) {
-        throw new OfficiatingError(
-          "OFFICIATING_ASSIGNMENT_CONFLICT",
-          "Revoke the current appointment before appointing another official",
-        );
+      const currentAssignment = await tx.openAssignment(board.id);
+      if (currentAssignment) {
+        await tx.setAssignmentStatus(currentAssignment.id, "REVOKED", now, null);
       }
       const self = input.mode === "SELF";
       await tx.createAssignment(board.id, {

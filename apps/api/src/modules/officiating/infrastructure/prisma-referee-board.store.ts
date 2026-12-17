@@ -829,14 +829,31 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext, privateFixtures = fa
       });
       return presentation?.userId ?? null;
     },
+    async officialByUsername(username) {
+      const presentation = await tx.userPresentation.findUnique({
+        where: { username },
+        select: { userId: true },
+      });
+      return presentation?.userId ?? null;
+    },
     async officialEligibility(userId) {
       const user = await tx.user.findUnique({
         where: { id: userId },
-        select: { id: true },
+        select: {
+          id: true,
+          sanctionsReceived: {
+            where: {
+              actionType: "ACCOUNT_DISABLED",
+              clearedAt: null,
+              OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+            },
+            select: { id: true },
+            take: 1,
+          },
+        },
       });
       if (!user) return "MISSING";
-      // An official needs a canonical display identity to be shown on the board. Sanctions and conflict-of-interest
-      // rules are not yet decided, so they are not enforced here.
+      if (user.sanctionsReceived.length) return "INELIGIBLE";
       const presentation = await tx.userPresentation.findUnique({
         where: { userId },
         select: { userId: true },

@@ -60,7 +60,7 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     const { userId } = await db.webCredential.findUniqueOrThrow({
       where: { loginUsername: username },
     });
-    return { cookie, userId };
+    return { cookie, userId, username };
   };
   const homeCoach = await session("home");
   const awayCoach = await session("away");
@@ -294,6 +294,105 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     assert.equal(board.tournamentId, null);
     return { path, setup, command, board };
   }
+
+  const generalGame = await fixture();
+  const generalPath = `/games/${generalGame.id}/referee/setup`;
+  const boardPath = `/games/${generalGame.id}/referee`;
+  const generalProposal = {
+    command: "PROPOSE",
+    expectedRevision: 0,
+    refereeUsername: generalReferee.username,
+    reviewerUserId: reviewer.userId,
+  };
+  await call(outsider, generalPath, generalProposal, 404);
+  await call(
+    homeCoach,
+    generalPath,
+    {
+      ...generalProposal,
+      refereeUsername: `missing_${suffix}`,
+    },
+    409,
+  );
+  assert.equal((await call(homeCoach, generalPath, undefined)).revision, 0);
+  let generalState = (await call(
+    homeCoach,
+    generalPath,
+    generalProposal,
+  )) as TeamGameOfficiatingSetupState;
+  generalState = (await call(awayCoach, generalPath, {
+    command: "APPROVE",
+    expectedRevision: generalState.revision,
+  })) as TeamGameOfficiatingSetupState;
+  assert.equal(generalState.refereeUserId, generalReferee.userId);
+  assert.equal(
+    (await call(homeCoach, generalPath, undefined)).refereeUserId,
+    generalReferee.userId,
+    "an active account selected by username persists on readback without directory opt-in",
+  );
+  let generalBoard = officiatingStateSchema.parse(await call(generalReferee, boardPath));
+  assert.equal(generalBoard.assignment?.officialName, "general_referee");
+  generalBoard = officiatingStateSchema.parse(
+    await call(generalReferee, `${boardPath}/appointment/response`, {
+      decision: "ACCEPT",
+      expectedRevision: generalBoard.revision,
+    }),
+  );
+  const replacementReferee = await session("replacement_referee");
+  generalState = (await call(homeCoach, generalPath, {
+    command: "PROPOSE",
+    expectedRevision: generalState.revision,
+    refereeUsername: replacementReferee.username,
+    reviewerUserId: reviewer.userId,
+  })) as TeamGameOfficiatingSetupState;
+  generalState = (await call(awayCoach, generalPath, {
+    command: "APPROVE",
+    expectedRevision: generalState.revision,
+  })) as TeamGameOfficiatingSetupState;
+  assert.equal(generalState.refereeUserId, replacementReferee.userId);
+  assert.equal(
+    (await call(homeCoach, generalPath, undefined)).refereeUserId,
+    replacementReferee.userId,
+  );
+  generalBoard = officiatingStateSchema.parse(await call(replacementReferee, boardPath));
+  assert.equal(generalBoard.assignment?.status, "PENDING");
+  generalBoard = officiatingStateSchema.parse(
+    await call(replacementReferee, `${boardPath}/appointment/response`, {
+      decision: "ACCEPT",
+      expectedRevision: generalBoard.revision,
+    }),
+  );
+  generalState = (await call(homeCoach, generalPath)) as TeamGameOfficiatingSetupState;
+  generalState = (await call(homeCoach, generalPath, {
+    command: "READY",
+    expectedRevision: generalState.revision,
+  })) as TeamGameOfficiatingSetupState;
+  generalState = (await call(awayCoach, generalPath, {
+    command: "READY",
+    expectedRevision: generalState.revision,
+  })) as TeamGameOfficiatingSetupState;
+  generalBoard = officiatingStateSchema.parse(
+    await call(replacementReferee, `${boardPath}/period`, {
+      command: "KICKOFF",
+      expectedRevision: generalBoard.revision,
+    }),
+  );
+  await call(
+    homeCoach,
+    generalPath,
+    {
+      command: "PROPOSE",
+      expectedRevision: generalState.revision,
+      refereeUsername: generalReferee.username,
+      reviewerUserId: reviewer.userId,
+    },
+    409,
+  );
+  assert.equal(
+    (await call(homeCoach, generalPath, undefined)).refereeUserId,
+    replacementReferee.userId,
+    "post-kickoff reassignment is refused without changing the appointed official",
+  );
 
   const pickerGame = await fixture();
   const pickerPath = `/games/${pickerGame.id}/referee/setup`;

@@ -158,22 +158,23 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
             {state.canStartSetup ? (
               <form onSubmit={submitProposal} className="team-match__composer">
                 <label>
-                  Select an opted-in referee
-                  <select
+                  Referee HOOMA username
+                  <input
                     required
+                    maxLength={64}
+                    list="team-game-referee-directory"
+                    autoComplete="off"
                     value={refereeUsername}
-                    disabled={directoryLoading || referees.length === 0}
                     onChange={(event) => setRefereeUsername(event.target.value)}
-                  >
-                    <option value="">
-                      {directoryLoading ? "Loading referees…" : "Choose a referee"}
-                    </option>
+                    placeholder="Choose a listed referee or enter a username"
+                  />
+                  <datalist id="team-game-referee-directory">
                     {referees.map((item) => (
                       <option key={item.username} value={item.username}>
-                        {item.displayName} · @{item.username}
+                        {item.displayName}
                       </option>
                     ))}
-                  </select>
+                  </datalist>
                 </label>
                 {directoryError ? <p role="alert">{directoryError}</p> : null}
                 <label>

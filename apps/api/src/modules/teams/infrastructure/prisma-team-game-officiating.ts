@@ -288,7 +288,7 @@ export class PrismaTeamGameOfficiating {
         if (!this.enabled || agreement?.frozenRoster)
           refuse("New tracked officiating is unavailable");
         const refereeUserId = input.refereeUsername
-          ? await this.resolveDirectoryReferee(tx, input.refereeUsername)
+          ? await this.resolveRefereeUsername(tx, input.refereeUsername)
           : input.refereeUserId!;
         await this.assertNominees(tx, game, refereeUserId, input.reviewerUserId);
         const proposal = {
@@ -441,17 +441,15 @@ export class PrismaTeamGameOfficiating {
     return this.state(actor, gameId);
   }
 
-  private async resolveDirectoryReferee(tx: Tx, username: string): Promise<string> {
-    const presentation = await tx.userPresentation.findFirst({
-      where: {
-        username,
-        refereeDirectoryOptIn: true,
-        user: { identities: { has: "REFEREE" } },
-      },
+  private async resolveRefereeUsername(tx: Tx, username: string): Promise<string> {
+    const presentation = await tx.userPresentation.findUnique({
+      where: { username },
       select: { userId: true },
     });
-    if (!presentation)
-      refuse("The selected referee is no longer available. Choose another referee.");
+    if (!presentation) refuse("That HOOMA username is unavailable. Choose another referee.");
+    if (!(await this.board.eligible(tx, presentation.userId))) {
+      refuse("That HOOMA account is not eligible for referee appointment.");
+    }
     return presentation.userId;
   }
 

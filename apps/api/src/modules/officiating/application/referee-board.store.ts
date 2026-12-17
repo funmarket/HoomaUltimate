@@ -235,6 +235,8 @@ export interface FixtureTx {
   officialEligibility(userId: string): Promise<OfficialEligibility>;
   /** Revalidate directory consent within the appointment transaction; never expose a private identity. */
   directoryOfficial(username: string): Promise<string | null>;
+  /** Resolve a private username selection to its canonical account inside the locked transaction. */
+  officialByUsername(username: string): Promise<string | null>;
   createDeviceRecording(
     boardId: string,
     recording: Omit<

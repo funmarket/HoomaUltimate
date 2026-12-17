@@ -425,7 +425,13 @@ export function RefereeBoardPanel({
       ) : null}
       {isOrganizer ? (
         <section className="referee-board-panel__appointment" aria-label="Appointment">
-          <h2>{phase === "READY" && !assignment ? "Assign referee" : "Referee assignment"}</h2>
+          <h2>
+            {phase === "READY"
+              ? assignment
+                ? "Change referee"
+                : "Assign referee"
+              : "Referee assignment"}
+          </h2>
           <p className="referee-board-panel__status">
             {assignment
               ? `Referee: ${assignment.officialName ?? "Official"} · ${assignment.status === "ACTIVE" ? "accepted" : "awaiting acceptance"}`
@@ -477,7 +483,7 @@ export function RefereeBoardPanel({
                   {assignment ? "Remove referee" : "Officiate this fixture myself"}
                 </button>
               ) : null}
-              {state.enabled && !assignment ? (
+              {state.enabled ? (
                 <RefereeAppointmentPicker
                   key={contextKey}
                   api={api}
@@ -485,7 +491,7 @@ export function RefereeBoardPanel({
                   onInvite={(username) =>
                     run((revision) =>
                       api.appoint(tournamentId, matchId, {
-                        mode: "DIRECTORY",
+                        mode: "USERNAME",
                         username,
                         expectedRevision: revision,
                       }),
@@ -1347,7 +1353,7 @@ export function RefereeBoardPanel({
   return renderFixture ? renderFixture(console, presentation) : console;
 }
 
-/** Fetch only when the organizer can invite, using the existing privacy-safe directory. */
+/** Suggests opted-in officials while allowing an organizer to enter any HOOMA username. */
 function RefereeAppointmentPicker({
   api,
   busy,
@@ -1404,19 +1410,23 @@ function RefereeAppointmentPicker({
       }}
     >
       <label className="hooma-field">
-        <span>Invite a referee</span>
-        <select
+        <span>Referee HOOMA username</span>
+        <input
+          list="referee-board-directory"
           value={username}
           onChange={(event) => setUsername(event.target.value)}
+          autoComplete="off"
+          maxLength={64}
+          placeholder="Choose a listed referee or enter a username"
           disabled={busy}
-        >
-          <option value="">Choose referee</option>
+        />
+        <datalist id="referee-board-directory">
           {page.items.map((item) => (
             <option key={item.username} value={item.username}>
-              {item.displayName} (@{item.username})
+              {item.displayName}
             </option>
           ))}
-        </select>
+        </datalist>
       </label>
       {loading ? <p role="status">Loading referees…</p> : null}
       {failed ? (
@@ -1428,7 +1438,9 @@ function RefereeAppointmentPicker({
           Retry referee list
         </button>
       ) : null}
-      {!loading && !failed && page.items.length === 0 ? <p>No referees are listed yet.</p> : null}
+      {!loading && !failed && page.items.length === 0 ? (
+        <p>No opted-in referees are listed. You can enter any HOOMA username.</p>
+      ) : null}
       {!loading && !failed && page.nextCursor ? (
         <button
           type="button"

@@ -67,6 +67,13 @@ export const officiatingAppointmentSchema = z.discriminatedUnion("mode", [
       expectedRevision: revision,
     })
     .strict(),
+  z
+    .object({
+      mode: z.literal("USERNAME"),
+      username: z.string().trim().min(1).max(64),
+      expectedRevision: revision,
+    })
+    .strict(),
 ]);
 
 /** Private list of the authenticated official's current assignments, without other users' records. */
