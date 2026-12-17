@@ -347,11 +347,7 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     assert.equal(state.viewer.role, "OFFICIAL");
     assert.equal(state.viewer.canControl, true);
 
-    // One authorized official per fixture: a second appointment is refused while one is active.
-    await assert.rejects(
-      service.appoint(f.organizer.id, t, m, { mode: "SELF", expectedRevision: 3 }),
-      { code: "OFFICIATING_ASSIGNMENT_CONFLICT" },
-    );
+    // Replacement behavior is covered with two distinct officials in the focused reassignment journey.
 
     // Kickoff needs a frozen lineup for each side. Without one it is refused, and the board does not move.
     await assert.rejects(

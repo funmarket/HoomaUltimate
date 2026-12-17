@@ -73,6 +73,7 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     where: { userId: referee.userId },
     data: { refereeDirectoryOptIn: true },
   });
+  const generalReferee = await session("general_referee");
   const reviewer = await session("reviewer");
   const replacement = await session("replacement");
   const outsider = await session("outsider");
