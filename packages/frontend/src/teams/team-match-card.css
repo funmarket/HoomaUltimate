@@ -1,4 +1,5 @@
 .team-match-card {
+  /* Canonical TeamMatchCard styles: loaded by Teams and Tournament entries. */
   /* Two crests facing each other on the shared artwork, then when and where. */
   position: relative;
   isolation: isolate;
@@ -7,7 +8,7 @@
   min-width: 0;
   padding: 14px 16px 16px;
   overflow: hidden;
-  border: 1px solid var(--teams-line);
+  border: 1px solid var(--teams-line, var(--hooma-palette-outline));
   border-radius: 20px;
   background:
     linear-gradient(105deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.78) 100%),
@@ -66,10 +67,10 @@
   white-space: nowrap;
 }
 .team-match-card__status--accent {
-  border-color: var(--teams-accent);
+  border-color: var(--teams-accent, var(--hooma-palette-accent));
 }
 .team-match-card__status--gold {
-  border-color: var(--teams-gold);
+  border-color: var(--teams-gold, var(--app-gold));
 }
 .team-match-card__teams {
   display: grid;
@@ -105,7 +106,7 @@
   padding: 0 6px; /* a score such as 12-3 widens the circle into a pill */
   white-space: nowrap;
   height: 44px;
-  border: 2px solid var(--teams-gold);
+  border: 2px solid var(--teams-gold, var(--app-gold));
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.7);
   font-size: 14px;
@@ -202,7 +203,7 @@
 }
 .team-match-card__stat {
   padding: 2px 10px;
-  border: 1px solid var(--teams-gold);
+  border: 1px solid var(--teams-gold, var(--app-gold));
   border-radius: 999px;
   font-size: 12px;
   font-weight: 800;
@@ -241,9 +242,27 @@
   flex: none;
   display: grid;
   place-items: center;
-  border: 2px solid var(--teams-gold);
+  border: 2px solid var(--teams-gold, var(--app-gold));
   border-radius: 50%;
   object-fit: cover;
   font-size: 12px;
   font-weight: 800;
+}
+
+.team-match-card__identity-link {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+.team-match-card__identity-link:focus-visible {
+  outline: 2px solid var(--teams-accent, var(--hooma-palette-accent));
+  outline-offset: 3px;
+  border-radius: 14px;
+}
+.team-match-card__identity-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

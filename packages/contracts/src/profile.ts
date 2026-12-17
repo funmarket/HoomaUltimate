@@ -7,7 +7,7 @@ import {
   usernameSchema,
 } from "./index.js";
 
-export const PROFILE_IDENTITIES = ["PLAYER", "FAN", "GAMER", "ATHLETE"] as const;
+export const PROFILE_IDENTITIES = ["PLAYER", "FAN", "GAMER", "ATHLETE", "REFEREE"] as const;
 export const PROFILE_AVATAR_RECONCILE_TOPIC = "profile.avatar.reconcile";
 export const profileAvatarCleanupPayloadSchema = z.object({
   userId: z.string().min(1),
@@ -37,6 +37,22 @@ export const profileVisibilityUpdateSchema = z
 export type ProfileVisibilityUpdate = z.infer<typeof profileVisibilityUpdateSchema>;
 export type ProfileVisibility = z.infer<typeof profileVisibilitySchema>;
 
+export const refereeDirectoryQuerySchema = z.object({
+  cursor: usernameSchema.optional(),
+});
+export const refereeDirectoryItemSchema = z
+  .object({
+    username: usernameSchema,
+    displayName: z.string(),
+    photoUrl: canonicalUserPhotoUrlSchema,
+  })
+  .strict();
+export const refereeDirectoryPageSchema = z.object({
+  items: z.array(refereeDirectoryItemSchema),
+  nextCursor: usernameSchema.nullable(),
+});
+export type RefereeDirectoryPage = z.infer<typeof refereeDirectoryPageSchema>;
+
 export const playerProfileInputSchema = z.object({
   skillLevel: skillLevelSchema,
   preferredPositions: z.array(z.enum(TEAM_POSITION_ROLES)).max(5),
@@ -50,8 +66,16 @@ export const profileUpdateSchema = z
     bio: z.string().trim().max(280).nullable(),
     identities: z.array(profileIdentitySchema).max(PROFILE_IDENTITIES.length),
     player: playerProfileInputSchema.nullable(),
+    refereeDirectoryOptIn: z.boolean().optional(),
   })
   .superRefine((input, context) => {
+    if (input.refereeDirectoryOptIn && !input.identities.includes("REFEREE")) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["refereeDirectoryOptIn"],
+        message: "Referee identity is required for directory opt-in",
+      });
+    }
     const isPlayer = input.identities.includes("PLAYER");
     if (isPlayer && !input.player) {
       context.addIssue({
@@ -78,6 +102,7 @@ export const profileResponseSchema = z.object({
     bio: z.string().nullable(),
   }),
   identities: z.array(profileIdentitySchema),
+  refereeDirectoryOptIn: z.boolean().optional(),
   player: z
     .object({
       skillLevel: skillLevelSchema,

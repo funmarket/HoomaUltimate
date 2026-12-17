@@ -533,6 +533,14 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     // disciplinary facts (fouls and cards).
     const viewer = await service.state(f.outsider.id, t, m);
     assert.equal(viewer.viewer.role, "VIEWER");
+    assert.deepEqual(viewer.lineup.home.players, []);
+    assert.deepEqual(viewer.lineup.away.players, []);
+    assert.ok(
+      viewer.timeline.every(
+        (event) =>
+          event.playerName === null && event.incomingName === null && event.assistName === null,
+      ),
+    );
     assert.equal(viewer.assignment, null, "no assignment identity for a viewer");
     assert.deepEqual(viewer.score, { home: 1, away: 0 });
     assert.ok(viewer.timeline.every((event) => event.kind === "GOAL" || event.kind === "SUB"));

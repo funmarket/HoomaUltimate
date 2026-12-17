@@ -1,6 +1,7 @@
 import type {
   OfficiatingAddedTime,
   OfficiatingDeviceSession,
+  OfficiatingDeviceReceipt,
   OfficiatingEvent,
   OfficiatingPeriod,
   OfficiatingStoppage,
@@ -12,6 +13,27 @@ export type RecordedCommand =
   | { readonly kind: "ADDED_TIME"; readonly payload: OfficiatingAddedTime }
   | { readonly kind: "EVENT"; readonly payload: OfficiatingEvent };
 
+/** Local refusal metadata, separate from the immutable queued command. */
+export interface RecordingBlock {
+  readonly epoch: string;
+  readonly sequence: number;
+  readonly idempotencyKey: string;
+  readonly payloadDigest: string;
+  readonly status: number;
+  readonly code?: string;
+  /** A proven legacy digest was retried canonically and refused again. */
+  readonly legacyDigestRecoveryAttempted?: true;
+}
+
+export class RecordingBlockedError extends Error {
+  constructor(readonly block: RecordingBlock) {
+    super(
+      `Recording #${block.sequence} was refused (HTTP ${block.status}). This and later commands remain saved. Synchronization and sealing are blocked pending authorized resolution.`,
+    );
+    this.name = "RecordingBlockedError";
+  }
+}
+
 export interface StoredRecordingSession {
   readonly key: string;
   readonly accountId: string;
@@ -22,6 +44,8 @@ export interface StoredRecordingSession {
   readonly lastSequence: number;
   readonly frozen: boolean;
   readonly closing: boolean;
+  readonly blocked?: RecordingBlock;
+  readonly closureReceipt?: NonNullable<OfficiatingDeviceReceipt["closureReceipt"]>;
 }
 
 export interface ClientRecordingSession {
@@ -121,9 +145,27 @@ export async function saveRecordingSession(
   const key = scopeKey(accountId, matchId);
   const db = await openDb();
   try {
-    const tx = db.transaction(["sessions", "preparations"], "readwrite");
+    const tx = db.transaction(["sessions", "preparations", "commands"], "readwrite");
     const sessionStore = tx.objectStore("sessions");
     const prior = await requestResult<StoredRecordingSession | undefined>(sessionStore.get(key));
+    if (prior?.blocked) {
+      await transactionDone(tx);
+      throw new RecordingBlockedError(prior.blocked);
+    }
+    // A delayed prepare response for the same epoch cannot reopen a recording that another tab closed.
+    if (prior?.session.epoch === session.epoch && (prior.frozen || prior.closing)) {
+      await transactionDone(tx);
+      return prior;
+    }
+    if (prior?.session.epoch !== session.epoch) {
+      const pending = await requestResult<StoredRecordedCommand[]>(
+        tx.objectStore("commands").index("sessionKey").getAll(key),
+      );
+      if (pending.length) {
+        await transactionDone(tx);
+        throw new Error("An earlier recording still has pending commands; no new epoch was saved");
+      }
+    }
     const stored: StoredRecordingSession = {
       key,
       accountId,
@@ -206,7 +248,7 @@ export async function markRecordingClosing(
     const store = tx.objectStore("sessions");
     const key = scopeKey(accountId, matchId);
     const prior = await requestResult<StoredRecordingSession | undefined>(store.get(key));
-    if (!prior || prior.session.epoch !== epoch || prior.frozen) {
+    if (!prior || prior.session.epoch !== epoch || prior.frozen || prior.blocked) {
       await transactionDone(tx);
       return false;
     }
@@ -250,9 +292,33 @@ export async function enqueueRecordedCommand(
     const tx = db.transaction(["sessions", "commands"], "readwrite");
     const sessions = tx.objectStore("sessions");
     const prior = await requestResult<StoredRecordingSession | undefined>(sessions.get(key));
+    if (prior?.blocked) {
+      await transactionDone(tx);
+      throw new Error("Synchronization is blocked; this new command was not recorded.");
+    }
     if (!prior || prior.frozen || prior.closing) {
       tx.abort();
       throw new Error("The original referee recording is not open on this account and device");
+    }
+    // Reusing a sporting command key must not allocate a second recording sequence.
+    const commandKey = "commandKey" in command.payload ? command.payload.commandKey : undefined;
+    if (typeof commandKey === "string") {
+      const pending = await requestResult<StoredRecordedCommand[]>(
+        tx.objectStore("commands").index("sessionKey").getAll(key),
+      );
+      const existing = pending.find(
+        (row) =>
+          row.epoch === prior.session.epoch &&
+          "commandKey" in row.command.payload &&
+          row.command.payload.commandKey === commandKey,
+      );
+      if (existing) {
+        await transactionDone(tx);
+        // The old digest may include undefined fields, but the original payload must still match.
+        if ((await payloadDigest(existing.command)) !== digest)
+          throw new Error("A different recorded command already uses this sporting command key");
+        return existing;
+      }
     }
     const sequence = prior.lastSequence + 1;
     const row: StoredRecordedCommand = {
@@ -291,10 +357,56 @@ export async function pendingRecordedCommands(
   }
 }
 
+/** Persist the first refusal without changing any command record or its sequence. */
+export async function blockRecordedCommand(
+  row: StoredRecordedCommand,
+  status: number,
+  code?: string,
+  legacyDigestRecoveryAttempted = false,
+): Promise<RecordingBlock> {
+  const db = await openDb();
+  try {
+    const tx = db.transaction(["sessions", "commands"], "readwrite");
+    const sessions = tx.objectStore("sessions");
+    const prior = await requestResult<StoredRecordingSession | undefined>(
+      sessions.get(row.sessionKey),
+    );
+    if (!prior || prior.session.epoch !== row.epoch || prior.frozen) {
+      await transactionDone(tx);
+      throw new Error("The original recording changed before its refusal could be saved");
+    }
+    if (prior.blocked) {
+      await transactionDone(tx);
+      return prior.blocked;
+    }
+    const block: RecordingBlock = {
+      epoch: row.epoch,
+      sequence: row.sequence,
+      idempotencyKey: row.idempotencyKey,
+      payloadDigest: row.payloadDigest,
+      status,
+      ...(code === undefined ? {} : { code }),
+      ...(legacyDigestRecoveryAttempted ? { legacyDigestRecoveryAttempted: true as const } : {}),
+    };
+    sessions.put({ ...prior, blocked: block });
+    await transactionDone(tx);
+    return block;
+  } finally {
+    db.close();
+  }
+}
+
 export async function removeRecordedCommand(row: StoredRecordedCommand): Promise<void> {
   const db = await openDb();
   try {
-    const tx = db.transaction("commands", "readwrite");
+    const tx = db.transaction(["sessions", "commands"], "readwrite");
+    const prior = await requestResult<StoredRecordingSession | undefined>(
+      tx.objectStore("sessions").get(row.sessionKey),
+    );
+    if (prior?.blocked) {
+      await transactionDone(tx);
+      throw new RecordingBlockedError(prior.blocked);
+    }
     tx.objectStore("commands").delete(row.id);
     await transactionDone(tx);
   } finally {
@@ -305,19 +417,30 @@ export async function removeRecordedCommand(row: StoredRecordedCommand): Promise
 export async function freezeRecordingSession(
   accountId: string,
   matchId: string,
-  expectedEpoch: string,
+  receipt: NonNullable<OfficiatingDeviceReceipt["closureReceipt"]>,
 ): Promise<boolean> {
   const db = await openDb();
   try {
-    const tx = db.transaction("sessions", "readwrite");
+    const tx = db.transaction(["sessions", "commands"], "readwrite");
     const store = tx.objectStore("sessions");
     const key = scopeKey(accountId, matchId);
     const prior = await requestResult<StoredRecordingSession | undefined>(store.get(key));
-    if (prior && prior.session.epoch === expectedEpoch) {
+    const pending = await requestResult<StoredRecordedCommand[]>(
+      tx.objectStore("commands").index("sessionKey").getAll(key),
+    );
+    if (
+      prior &&
+      prior.session.epoch === receipt.epoch &&
+      prior.lastSequence === receipt.lastSequence &&
+      !prior.blocked &&
+      pending.length === 0 &&
+      (prior.closing || prior.frozen)
+    ) {
       store.put({
         ...prior,
         frozen: true,
         closing: false,
+        closureReceipt: receipt,
         recoveryPrivateKey: null,
         session: { ...prior.session, credentialCiphertext: "", token: undefined },
       });
@@ -365,18 +488,108 @@ function base64UrlToArrayBuffer(value: string): ArrayBuffer {
 }
 
 export async function payloadDigest(value: unknown): Promise<string> {
-  const canonical = stableJson(withoutExpectedRevision(value));
+  return hashCanonical(withoutExpectedRevision(value));
+}
+
+/**
+ * The previous client hashed undefined object fields as null, but JSON omitted them.
+ * Recover only a provable legacy digest from the original structured-cloned payload.
+ * Never alter the stored command, timestamp, sequence, key or original digest.
+ * The deterministic wire digest also matches any receipt produced by an earlier
+ * successful recovery whose response was lost.
+ */
+export async function replayPayloadDigest(row: StoredRecordedCommand): Promise<string> {
+  const canonical = await payloadDigest(row.command);
+  if (canonical === row.payloadDigest) return canonical;
+  const legacy = await hashCanonical(withoutExpectedRevision(row.command, true));
+  if (legacy !== row.payloadDigest)
+    throw new Error("Stored recording integrity check failed; the original command was preserved");
+  return canonical;
+}
+
+/**
+ * Reconcile a persisted 409 from the pre-fix optional-field digest before classifying it as permanent.
+ * The original row remains immutable. A caller removes it only after the server confirms its receipt,
+ * or clears the local block after a deterministic digest refusal so canonical replay can proceed.
+ */
+export async function resolveLegacyDigestBlock(
+  row: StoredRecordedCommand,
+  block: RecordingBlock,
+  removeCommand: boolean,
+): Promise<boolean> {
+  if (
+    block.status !== 409 ||
+    block.code !== "OFFICIATING_DEVICE_CONFLICT" ||
+    block.epoch !== row.epoch ||
+    block.sequence !== row.sequence ||
+    block.idempotencyKey !== row.idempotencyKey ||
+    block.payloadDigest !== row.payloadDigest ||
+    block.legacyDigestRecoveryAttempted
+  )
+    return false;
+
+  const canonical = await payloadDigest(row.command);
+  const legacy = await hashCanonical(withoutExpectedRevision(row.command, true));
+  if (canonical === row.payloadDigest || legacy !== row.payloadDigest) return false;
+
+  const db = await openDb();
+  try {
+    const tx = db.transaction(["sessions", "commands"], "readwrite");
+    const sessions = tx.objectStore("sessions");
+    const session = await requestResult<StoredRecordingSession | undefined>(
+      sessions.get(row.sessionKey),
+    );
+    const current = await requestResult<StoredRecordedCommand | undefined>(
+      tx.objectStore("commands").get(row.id),
+    );
+    const savedBlock = session?.blocked;
+    if (
+      !session ||
+      session.session.epoch !== row.epoch ||
+      session.frozen ||
+      !savedBlock ||
+      savedBlock.epoch !== block.epoch ||
+      savedBlock.sequence !== block.sequence ||
+      savedBlock.idempotencyKey !== block.idempotencyKey ||
+      savedBlock.payloadDigest !== block.payloadDigest ||
+      savedBlock.status !== block.status ||
+      savedBlock.code !== block.code ||
+      savedBlock.legacyDigestRecoveryAttempted !== block.legacyDigestRecoveryAttempted ||
+      !current ||
+      current.epoch !== row.epoch ||
+      current.sequence !== row.sequence ||
+      current.idempotencyKey !== row.idempotencyKey ||
+      current.payloadDigest !== row.payloadDigest ||
+      stableJson(current.command) !== stableJson(row.command) ||
+      stableJson(withoutExpectedRevision(current.command)) !==
+        stableJson(withoutExpectedRevision(row.command))
+    ) {
+      await transactionDone(tx);
+      return false;
+    }
+
+    sessions.put({ ...session, blocked: undefined });
+    if (removeCommand) tx.objectStore("commands").delete(row.id);
+    await transactionDone(tx);
+    return true;
+  } finally {
+    db.close();
+  }
+}
+
+async function hashCanonical(value: unknown): Promise<string> {
+  const canonical = stableJson(value);
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function withoutExpectedRevision(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutExpectedRevision);
+function withoutExpectedRevision(value: unknown, legacy = false): unknown {
+  if (Array.isArray(value)) return value.map((item) => withoutExpectedRevision(item, legacy));
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>)
-      .filter(([key]) => key !== "expectedRevision")
-      .map(([key, item]) => [key, withoutExpectedRevision(item)]),
+      .filter(([key, item]) => key !== "expectedRevision" && (legacy || item !== undefined))
+      .map(([key, item]) => [key, withoutExpectedRevision(item, legacy)]),
   );
 }
 

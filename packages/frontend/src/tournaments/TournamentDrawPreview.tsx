@@ -6,7 +6,7 @@ import {
 } from "@hooma/contracts/tournaments";
 import type { createTournamentsApi } from "./api";
 import { TeamMatchCard } from "@hooma/ui/team";
-import { roundLabel } from "./tournament-format";
+import { fixtureRoundLabel, roundLabel } from "./tournament-format";
 
 type Api = ReturnType<typeof createTournamentsApi>;
 type Run = (action: () => Promise<unknown>, done: string) => Promise<boolean>;
@@ -40,6 +40,7 @@ export function TournamentDrawPreview({
   useEffect(() => setPreview(null), [fieldKey]);
 
   const rounds = preview?.rounds ?? 0;
+  const league = detail.competition === "LEAGUE";
 
   async function showPreview() {
     setPreviewing(true);
@@ -76,7 +77,9 @@ export function TournamentDrawPreview({
       <p className="muted">
         {preview
           ? `${preview.playedMatches} ${preview.playedMatches === 1 ? "match" : "matches"} to play${preview.byes > 0 ? ` · ${preview.byes} ${preview.byes === 1 ? "bye" : "byes"}` : ""}. Nothing changes until you start.`
-          : "Preview the bracket start would create. Nothing changes until you start."}
+          : league
+            ? "Preview the round-robin fixtures. Nothing changes until you start."
+            : "Preview the bracket start would create. Nothing changes until you start."}
       </p>
       {!preview ? (
         <button
@@ -89,8 +92,8 @@ export function TournamentDrawPreview({
         </button>
       ) : (
         <>
-          <section aria-label="Seeding" className="tournament-draw__seeds">
-            <h3>Seeding</h3>
+          <section aria-label={league ? "Teams" : "Seeding"} className="tournament-draw__seeds">
+            <h3>{league ? "Teams" : "Seeding"}</h3>
             <ol>
               {preview.seeds.map((seed) => (
                 <li key={seed.entryId}>{seed.team?.name ?? UNAVAILABLE}</li>
@@ -100,7 +103,7 @@ export function TournamentDrawPreview({
           <section aria-label="Draw" className="tournament-draw__rounds">
             {Array.from({ length: rounds }, (_, index) => index + 1).map((round) => (
               <div key={round} className="tournament-draw__round">
-                <h3>{roundLabel(round, rounds)}</h3>
+                <h3>{fixtureRoundLabel(round, rounds, detail.competition)}</h3>
                 {preview.matches
                   .filter((match) => match.round === round)
                   .map((match) => {
@@ -120,7 +123,7 @@ export function TournamentDrawPreview({
                     return (
                       <TeamMatchCard
                         key={`${match.round}-${match.position}`}
-                        eyebrow={`${roundLabel(match.round, rounds)} · ${match.position}`}
+                        eyebrow={`${fixtureRoundLabel(match.round, rounds, detail.competition)} · ${match.position}`}
                         statusLabel={isBye ? "Bye" : "Not scheduled"}
                         statusTone="neutral"
                         home={sideOf(match.homeEntryId)}

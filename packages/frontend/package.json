@@ -125,6 +125,10 @@
     "./team-game-referee": {
       "types": "./src/officiating/TeamGameRefereePage.tsx",
       "default": "./dist/officiating/TeamGameRefereePage.js"
+    },
+    "./private-referee": {
+      "types": "./src/officiating/PrivateRefereePage.tsx",
+      "default": "./dist/officiating/PrivateRefereePage.js"
     }
   }
 }

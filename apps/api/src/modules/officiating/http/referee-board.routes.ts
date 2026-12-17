@@ -21,16 +21,54 @@ import type { RefereeBoardService } from "../application/referee-board.service.j
 /** Mounted under /tournaments: the Referee Board for one existing fixture. */
 export function createRefereeBoardRouter(
   service: RefereeBoardService,
-  context: "TOURNAMENT" | "TEAM_GAME" = "TOURNAMENT",
+  context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE" = "TOURNAMENT",
 ): Router {
   const router = Router();
   const teamGame = context === "TEAM_GAME";
-  const base = teamGame ? "/games/:gameId/referee" : "/:tournamentId/matches/:matchId/referee";
+  const privateFixture = context === "PRIVATE";
+  const base = privateFixture
+    ? "/private/:fixtureId/referee"
+    : teamGame
+      ? "/games/:gameId/referee"
+      : "/:tournamentId/matches/:matchId/referee";
+  if (privateFixture)
+    router.use((_, res, next) => {
+      res.setHeader("Cache-Control", "private, no-store");
+      next();
+    });
   const param = (value: unknown): string => String(value);
   const ids = (req: { params: Record<string, unknown> }) => ({
-    tournamentId: param(teamGame ? req.params.gameId : req.params.tournamentId),
-    tournamentMatchId: param(teamGame ? req.params.gameId : req.params.matchId),
+    tournamentId: param(
+      privateFixture
+        ? req.params.fixtureId
+        : teamGame
+          ? req.params.gameId
+          : req.params.tournamentId,
+    ),
+    tournamentMatchId: param(
+      privateFixture ? req.params.fixtureId : teamGame ? req.params.gameId : req.params.matchId,
+    ),
   });
+
+  router.get(
+    "/referee/assignments",
+    asyncHandler(async (req, res) => {
+      res.setHeader("Cache-Control", "private, no-store");
+      const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
+      res.json(await service.myAssignments(getAuth(req).userId, cursor));
+    }),
+  );
+
+  if (privateFixture)
+    router.get(
+      `${base}/share`,
+      asyncHandler(async (req, res) => {
+        res.setHeader("Cache-Control", "private, no-store");
+        res.json(
+          await service.privateFixtureShare(getAuth(req).userId, param(req.params.fixtureId)),
+        );
+      }),
+    );
 
   router.get(
     base,
@@ -100,22 +138,23 @@ export function createRefereeBoardRouter(
     }),
   );
 
-  router.post(
-    `${base}/recording/override`,
-    asyncHandler(async (req, res) => {
-      const { tournamentId, tournamentMatchId } = ids(req);
-      res.json(
-        await service.overrideDeviceRecording(
-          getAuth(req).userId,
-          tournamentId,
-          tournamentMatchId,
-          officiatingDeviceOverrideSchema.parse(req.body),
-        ),
-      );
-    }),
-  );
+  if (!privateFixture)
+    router.post(
+      `${base}/recording/override`,
+      asyncHandler(async (req, res) => {
+        const { tournamentId, tournamentMatchId } = ids(req);
+        res.json(
+          await service.overrideDeviceRecording(
+            getAuth(req).userId,
+            tournamentId,
+            tournamentMatchId,
+            officiatingDeviceOverrideSchema.parse(req.body),
+          ),
+        );
+      }),
+    );
 
-  if (!teamGame)
+  if (context === "TOURNAMENT")
     router.put(
       `${base}/activation`,
       asyncHandler(async (req, res) => {
@@ -131,7 +170,7 @@ export function createRefereeBoardRouter(
       }),
     );
 
-  if (!teamGame)
+  if (context === "TOURNAMENT")
     router.post(
       `${base}/appointment`,
       asyncHandler(async (req, res) => {
@@ -147,7 +186,7 @@ export function createRefereeBoardRouter(
       }),
     );
 
-  if (!teamGame)
+  if (context === "TOURNAMENT")
     router.post(
       `${base}/appointment/revoke`,
       asyncHandler(async (req, res) => {
@@ -163,20 +202,21 @@ export function createRefereeBoardRouter(
       }),
     );
 
-  router.post(
-    `${base}/appointment/response`,
-    asyncHandler(async (req, res) => {
-      const { tournamentId, tournamentMatchId } = ids(req);
-      res.json(
-        await service.respond(
-          getAuth(req).userId,
-          tournamentId,
-          tournamentMatchId,
-          officiatingResponseSchema.parse(req.body),
-        ),
-      );
-    }),
-  );
+  if (!privateFixture)
+    router.post(
+      `${base}/appointment/response`,
+      asyncHandler(async (req, res) => {
+        const { tournamentId, tournamentMatchId } = ids(req);
+        res.json(
+          await service.respond(
+            getAuth(req).userId,
+            tournamentId,
+            tournamentMatchId,
+            officiatingResponseSchema.parse(req.body),
+          ),
+        );
+      }),
+    );
 
   router.post(
     `${base}/period`,

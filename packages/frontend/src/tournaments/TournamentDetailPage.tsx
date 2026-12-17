@@ -181,7 +181,7 @@ function TournamentDetail({
       loadHistory={(signal) =>
         tournaments.resultHistory(detail.id, match.id, signal).then((r) => r.items)
       }
-      loadTeamFacts={(signal) => tournaments.teamFacts(detail.id, match.id, signal)}
+      loadTeamFacts={(signal) => tournaments.viewerStats(detail.id, match.id, signal)}
       onSchedule={(localTime, venue) => {
         // Entered in the scheduling user's device zone; the stored instant is UTC and is the only thing saved.
         const viewer = viewerTimeZone();
@@ -377,7 +377,9 @@ function TournamentDetail({
             <p className="muted">
               {pending.length > 0
                 ? `Decide ${pending.length} pending ${pending.length === 1 ? "entry" : "entries"} before starting.`
-                : "Teams are seeded in the order they entered; top seeds get byes when the field is not a power of two."}
+                : isLeague
+                  ? "Every accepted team plays the other teams in the round robin."
+                  : "Teams are seeded in the order they entered; top seeds get byes when the field is not a power of two."}
             </p>
             <TournamentDrawPreview
               detail={detail}

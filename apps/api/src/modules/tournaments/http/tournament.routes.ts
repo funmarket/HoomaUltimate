@@ -69,6 +69,18 @@ export function createTournamentMemberRouter(service: TournamentService): Router
     ),
   );
   router.get(
+    "/:tournamentId/matches/:matchId/viewer-stats",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.viewerTeamStats(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+        ),
+      ),
+    ),
+  );
+  router.get(
     "/:tournamentId/entries/:entryId/coaching",
     asyncHandler(async (req, res) =>
       res.json(
@@ -145,6 +157,19 @@ export function createTournamentMemberRouter(service: TournamentService): Router
           param(req.params.tournamentId),
           param(req.params.matchId),
           tournamentMatchScheduleSchema.parse(req.body),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/:tournamentId/matches/:matchId/lineup/:entryId",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.readFrozenLineup(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+          param(req.params.entryId),
         ),
       ),
     ),

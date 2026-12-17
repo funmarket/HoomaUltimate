@@ -32,6 +32,7 @@ import {
 } from "./play-api";
 import { PlayPlayerCard, type PlayIntention } from "./PlayPlayerCard";
 import { PlayRequestsPane } from "./PlayRequestsPane";
+import { RefereeDirectory } from "./RefereeDirectory";
 
 type PlayView = "games" | "players" | "requests" | "mine";
 
@@ -66,6 +67,7 @@ export function PlayPage({
   const offerFormRef = useRef<HTMLFormElement>(null);
   const inviteFormRef = useRef<HTMLFormElement>(null);
   const [activeView, setActiveView] = useState<PlayView>("games");
+  const [peopleView, setPeopleView] = useState<"players" | "referees">("players");
   const [events, setEvents] = useState<PublicEvent[]>([]);
   const [eventsNextCursor, setEventsNextCursor] = useState<string | null>(null);
   const [listings, setListings] = useState<PublicPlayPlayerListing[]>([]);
@@ -385,7 +387,10 @@ export function PlayPage({
         ]
       : listings;
   const selectedPlayer =
-    openPlayer && openPlayer.accountId === accountId && activeView === "players"
+    openPlayer &&
+    openPlayer.accountId === accountId &&
+    activeView === "players" &&
+    peopleView === "players"
       ? visibleListings.find(
           (listing) =>
             listing.id === openPlayer.id && listing.presentation?.username === openPlayer.username,
@@ -394,7 +399,7 @@ export function PlayPage({
 
   useEffect(() => {
     setOpenPlayer(null);
-  }, [accountId, activeView]);
+  }, [accountId, activeView, peopleView]);
 
   const banner = <PageBanner placementId="PLAY_TOP" className="page-banner--play" />;
   if (!ready)
@@ -554,6 +559,29 @@ export function PlayPage({
       ) : null}
 
       {activeView === "players" ? (
+        <div className="hooma-lane--content">
+          <div className="play-view-tabs" role="group" aria-label={t("sections")}>
+            <button
+              type="button"
+              className={`play-view-tab${peopleView === "players" ? " is-active" : ""}`}
+              aria-pressed={peopleView === "players"}
+              onClick={() => setPeopleView("players")}
+            >
+              {t("players")}
+            </button>
+            <button
+              type="button"
+              className={`play-view-tab${peopleView === "referees" ? " is-active" : ""}`}
+              aria-pressed={peopleView === "referees"}
+              onClick={() => setPeopleView("referees")}
+            >
+              {t("referees")}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {activeView === "players" && peopleView === "referees" ? <RefereeDirectory /> : null}
+      {activeView === "players" && peopleView === "players" ? (
         <div className="hooma-lane--content">
           <section className="play-section" aria-labelledby="players-looking-title">
             {!accountLoading && !me && signInHref ? (

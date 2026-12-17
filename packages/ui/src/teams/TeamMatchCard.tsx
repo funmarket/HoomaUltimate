@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import { TeamCalendarIcon, TeamPinIcon } from "./TeamCardIcons.js";
 import { UserAvatar } from "../media/UserAvatar.js";
 import { TeamBadge } from "./TeamMedia.js";
@@ -22,6 +22,14 @@ export interface TeamMatchCardProps {
   /** A side that is not decided yet (a later bracket slot, a bye) is `null`: no crest or name is invented. */
   readonly home: TeamMatchCardSide | null;
   readonly away: TeamMatchCardSide | null;
+  /** Optional canonical Team destinations; external and unresolved sides remain unlinked. */
+  readonly homeHref?: string | undefined;
+  readonly awayHref?: string | undefined;
+  readonly onTeamClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
+  readonly phaseLabel?: string | undefined;
+  readonly clockLabel?: string | undefined;
+  readonly scoreVisible?: boolean | undefined;
+  readonly paused?: boolean | undefined;
   /** Text for a `null` side, e.g. "To be decided" or "Bye". */
   readonly openLabel?: string;
   /** Per-side text for a `null` side, e.g. "Winner of Semi-final 2"; falls back to `openLabel`. */
@@ -42,9 +50,13 @@ export interface TeamMatchCardProps {
 function Side({
   team,
   openLabel,
+  href,
+  onClick,
 }: {
   readonly team: TeamMatchCardSide | null;
   readonly openLabel: string;
+  readonly href?: string | undefined;
+  readonly onClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
 }) {
   if (!team) {
     return (
@@ -58,10 +70,21 @@ function Side({
   }
   // Game cards (gamesPlayed given) keep every row present on both sides so the rows line up.
   const detailed = team.gamesPlayed !== undefined;
-  return (
-    <div className="team-match-card__side">
+  const identity = (
+    <>
       <TeamBadge name={team.name} src={team.badgeUrl} className="team-match-card__badge" />
       <strong>{team.name}</strong>
+    </>
+  );
+  return (
+    <div className="team-match-card__side">
+      {href ? (
+        <a className="team-match-card__identity-link" href={href} onClick={onClick}>
+          {identity}
+        </a>
+      ) : (
+        identity
+      )}
       {detailed ? (
         <>
           <span className="team-match-card__community">{team.community?.name ?? "—"}</span>
@@ -94,10 +117,17 @@ export function TeamMatchCard({
   statusTone = "neutral",
   home,
   away,
+  homeHref,
+  awayHref,
+  onTeamClick,
   openLabel = "To be decided",
   homeOpenLabel = openLabel,
   awayOpenLabel = openLabel,
   centerLabel = "VS",
+  phaseLabel,
+  clockLabel,
+  scoreVisible,
+  paused,
   dateLabel,
   formatLabel,
   venue,
@@ -120,11 +150,23 @@ export function TeamMatchCard({
           {statusLabel}
         </span>
       </div>
+      {phaseLabel ? <p className="team-match-card__phase">{phaseLabel}</p> : null}
       <div className="team-match-card__teams">
-        <Side team={home} openLabel={homeOpenLabel} />
-        <span className="team-match-card__vs">{centerLabel}</span>
-        <Side team={away} openLabel={awayOpenLabel} />
+        <Side team={home} openLabel={homeOpenLabel} href={homeHref} onClick={onTeamClick} />
+        <span className="team-match-card__vs" data-score={scoreVisible || undefined}>
+          {centerLabel}
+        </span>
+        <Side team={away} openLabel={awayOpenLabel} href={awayHref} onClick={onTeamClick} />
       </div>
+      {clockLabel ? (
+        <p
+          className="team-match-card__clock"
+          data-paused={paused || undefined}
+          aria-label="Match clock"
+        >
+          {clockLabel}
+        </p>
+      ) : null}
       <ul className="team-match-card__meta">
         <li>
           <TeamCalendarIcon />

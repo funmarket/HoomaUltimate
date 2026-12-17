@@ -424,6 +424,7 @@ enum ProfileIdentity {
   FAN
   GAMER
   ATHLETE
+  REFEREE
 }
 
 enum UserSanctionType {
@@ -481,6 +482,7 @@ model User {
   teamDisciplineReceived        TeamDisciplineCard[]           @relation("TeamDisciplinePlayer")
   teamDisciplineIssued          TeamDisciplineCard[]           @relation("TeamDisciplineIssuer")
   teamDisciplineVoided          TeamDisciplineCard[]           @relation("TeamDisciplineVoider")
+  officiatingPrivateFixtures     OfficiatingPrivateFixture[]    @relation("OfficiatingPrivateOwner")
   officiatingAssignments        OfficiatingAssignment[]        @relation("OfficiatingOfficial")
   officiatingAppointments       OfficiatingAssignment[]        @relation("OfficiatingAppointer")
   officiatingReportsSubmitted   OfficiatingReport[]             @relation("OfficiatingReportSubmitter")
@@ -568,9 +570,12 @@ model UserPresentation {
   showDriverStatusOnPublicProfile Boolean @default(false)
   showDriverVehicleOnPublicProfile Boolean @default(false)
   showPitchOwnershipOnPublicProfile Boolean @default(false)
+  refereeDirectoryOptIn Boolean @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([refereeDirectoryOptIn, username])
 }
 
 model PlayerProfile {

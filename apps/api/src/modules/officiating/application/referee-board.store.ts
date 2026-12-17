@@ -233,6 +233,8 @@ export interface FixtureTx {
   updateReport(reportId: string, patch: Partial<Omit<ReportRow, "id">>): Promise<ReportRow>;
   insertReportAction(reportId: string, action: ReportActionRow): Promise<void>;
   officialEligibility(userId: string): Promise<OfficialEligibility>;
+  /** Revalidate directory consent within the appointment transaction; never expose a private identity. */
+  directoryOfficial(username: string): Promise<string | null>;
   createDeviceRecording(
     boardId: string,
     recording: Omit<
@@ -271,7 +273,23 @@ export interface FixtureTx {
   displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
 }
 
+export interface RefereeAssignmentRef {
+  readonly id: string;
+  readonly status: "PENDING" | "ACTIVE";
+  readonly context:
+    | { type: "TOURNAMENT"; tournamentId: string; matchId: string }
+    | { type: "TEAM_GAME"; gameId: string }
+    | { type: "PRIVATE"; fixtureId: string };
+}
+
 export interface RefereeBoardStore {
+  listAssignments(
+    officialUserId: string,
+    cursor?: string,
+  ): Promise<{
+    items: RefereeAssignmentRef[];
+    nextCursor: string | null;
+  }>;
   transaction<T>(work: (tx: FixtureTx) => Promise<T>): Promise<T>;
   /** Read without locking, for state reads. */
   readBoard(tournamentMatchId: string): Promise<{
@@ -287,7 +305,7 @@ export interface RefereeBoardStore {
       "state" | "lastAcceptedSequence" | "lastAcknowledgedSequence" | "closedAt"
     > | null;
   }>;
-  displayNames(userIds: readonly string[]): Promise<Map<string, string>>;
+  displayNames(userIds: readonly string[], privateFixtureId?: string): Promise<Map<string, string>>;
 }
 
 export interface RefereeFixture {
@@ -297,6 +315,8 @@ export interface RefereeFixture {
   readonly competition?: "KNOCKOUT" | "LEAGUE";
   readonly tournamentStatus: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
   readonly teamGameId?: string;
+  readonly privateFixtureId?: string;
+  readonly privateConsentAttested?: boolean;
   readonly abandonedAt?: Date | null;
   readonly isOrganizer: boolean;
   readonly homeEntryId: string | null;
@@ -310,6 +330,8 @@ export interface RefereeFixture {
   readonly scheduledAt: Date | null;
   readonly venueLabel: string | null;
   readonly completed: boolean;
+  /** Only redacted display labels; never participant IDs or names in the anonymous teaser. */
+  readonly redactedParticipantLabels?: readonly string[];
 }
 
 export interface RefereeFixturePort {
@@ -319,4 +341,6 @@ export interface RefereeFixturePort {
     tournamentId: string,
     tournamentMatchId: string,
   ): Promise<RefereeFixture | null>;
+  /** Shared private-fixture reads are separate from the owner-only write/Board lookup. */
+  loadShared?(viewerUserId: string | null, fixtureId: string): Promise<RefereeFixture | null>;
 }

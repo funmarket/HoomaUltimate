@@ -37,6 +37,11 @@ export interface ClockState {
   readonly extraTimeFirstHalfStoppageSeconds?: number;
   readonly extraTimeSecondHalfStoppageSeconds?: number;
   readonly announcedAddedMinutes: number;
+  /** Null/absent means no retained announcement for that period (including legacy history). */
+  readonly firstHalfAnnouncedAddedMinutes?: number | null;
+  readonly secondHalfAnnouncedAddedMinutes?: number | null;
+  readonly extraTimeFirstHalfAnnouncedAddedMinutes?: number | null;
+  readonly extraTimeSecondHalfAnnouncedAddedMinutes?: number | null;
   readonly revision: number;
 }
 
@@ -52,6 +57,10 @@ export const EMPTY_CLOCK: ClockState = {
   firstHalfStoppageSeconds: 0,
   secondHalfStoppageSeconds: 0,
   announcedAddedMinutes: 0,
+  firstHalfAnnouncedAddedMinutes: null,
+  secondHalfAnnouncedAddedMinutes: null,
+  extraTimeFirstHalfAnnouncedAddedMinutes: null,
+  extraTimeSecondHalfAnnouncedAddedMinutes: null,
   revision: 0,
 };
 
@@ -69,12 +78,34 @@ export function isExtraTimeRunning(phase: ClockPhase): phase is "ET_FIRST_HALF" 
   return phase === "ET_FIRST_HALF" || phase === "ET_SECOND_HALF";
 }
 
+const ANNOUNCEMENT_FIELD = {
+  1: "firstHalfAnnouncedAddedMinutes",
+  2: "secondHalfAnnouncedAddedMinutes",
+  3: "extraTimeFirstHalfAnnouncedAddedMinutes",
+  4: "extraTimeSecondHalfAnnouncedAddedMinutes",
+} as const;
+
+/** Preserve a known current minimum before a transition, including a legacy live Board. */
+export function retainCurrentAnnouncement(state: ClockState): ClockState {
+  if (state.phase === "READY" || state.phase === "FULL_TIME" || state.announcedAddedMinutes === 0) {
+    return state;
+  }
+  return {
+    ...state,
+    [ANNOUNCEMENT_FIELD[periodNumber(state.phase)]]: state.announcedAddedMinutes,
+  };
+}
+
 export function startExtraTime(state: ClockState, now: Date): ClockState {
   if (state.phase !== "FULL_TIME" || !state.rules?.extraTime) {
     throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "Extra time is unavailable");
   }
   return {
     ...state,
+    // Extra time starts after regulation full time; preserve a known legacy second-half minimum.
+    ...(state.announcedAddedMinutes > 0 && {
+      secondHalfAnnouncedAddedMinutes: state.announcedAddedMinutes,
+    }),
     phase: "ET_FIRST_HALF",
     periodStartedAt: now,
     announcedAddedMinutes: 0,
@@ -135,7 +166,7 @@ export function endFirstPeriod(state: ClockState, now: Date): ClockState {
     );
   }
   return {
-    ...state,
+    ...retainCurrentAnnouncement(state),
     phase: state.phase === "ET_FIRST_HALF" ? "ET_HALF_TIME" : "HALF_TIME",
     periodStartedAt: null,
     elapsedBeforePeriodSeconds: clockSecondsAt(state, now),
@@ -148,7 +179,7 @@ export function startSecondHalf(state: ClockState, now: Date): ClockState {
     throw new OfficiatingError("OFFICIATING_INVALID_TRANSITION", "Half-time is not in progress");
   }
   return {
-    ...state,
+    ...retainCurrentAnnouncement(state),
     phase: state.phase === "ET_HALF_TIME" ? "ET_SECOND_HALF" : "SECOND_HALF",
     periodStartedAt: now,
     announcedAddedMinutes: 0,
@@ -171,7 +202,7 @@ export function fullTime(state: ClockState, now: Date, goldenGoal = false): Cloc
     );
   }
   return {
-    ...state,
+    ...retainCurrentAnnouncement(state),
     phase: "FULL_TIME",
     periodStartedAt: null,
     elapsedBeforePeriodSeconds: clockSecondsAt(state, now),
@@ -232,7 +263,12 @@ export function announceAddedTime(state: ClockState, minutes: number): ClockStat
       "Announced added time cannot be reduced",
     );
   }
-  return { ...state, announcedAddedMinutes: minutes, revision: state.revision + 1 };
+  return {
+    ...state,
+    announcedAddedMinutes: minutes,
+    [ANNOUNCEMENT_FIELD[periodNumber(state.phase)]]: minutes,
+    revision: state.revision + 1,
+  };
 }
 
 /** Sporting events may be recorded only while play is live: a running period, not during a break. */

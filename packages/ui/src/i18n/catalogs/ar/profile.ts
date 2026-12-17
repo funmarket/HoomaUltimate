@@ -153,6 +153,13 @@ const profile = {
   gamer: "Gamer",
   gaming: "الألعاب",
   athlete: "رياضي",
+  referee: "حكم",
+  refereeCard: "بطاقة الحكم",
+  refereeDirectoryOptIn: "أظهرني في قسم الحكام في Play",
+  refereeDirectoryPrivacy:
+    "سيظهر اسمك وصورتك واسم المستخدم فقط. هذا لا يمنحك صلاحية إدارة المباريات.",
+  refereeSelfDeclared: "هوية معلنة ذاتيًا، وليست مؤهلاً للتحكيم",
+  editRefereeIdentity: "تعديل هوية الملف الشخصي",
   beginner: "مبتدئ",
   intermediate: "متوسّط",
   advanced: "متقدّم",

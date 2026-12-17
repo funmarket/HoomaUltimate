@@ -53,6 +53,10 @@ export function ProfileEditor({
   const [photoUrl, setPhotoUrl] = useState(profile.presentation.photoUrl ?? "");
   const [bio, setBio] = useState(profile.presentation.bio ?? "");
   const [identities, setIdentities] = useState<ProfileIdentity[]>([...profile.identities]);
+  const [refereeDirectoryOptIn, setRefereeDirectoryOptIn] = useState(
+    profile.refereeDirectoryOptIn ?? false,
+  );
+  const [refereeDirectoryChanged, setRefereeDirectoryChanged] = useState(false);
   const [skillLevel, setSkillLevel] = useState<SkillLevel | "">(profile.player?.skillLevel ?? "");
   const [preferredPositions, setPreferredPositions] = useState<TeamPosition[]>(
     profile.player ? [...profile.player.preferredPositions] : [],
@@ -92,6 +96,7 @@ export function ProfileEditor({
   }, [hash]);
 
   function toggleIdentity(identity: ProfileIdentity, selected: boolean) {
+    if (identity === "REFEREE" && !selected) setRefereeDirectoryOptIn(false);
     setIdentities((current) =>
       selected
         ? [...new Set([...current, identity])]
@@ -170,6 +175,9 @@ export function ProfileEditor({
         photoUrl: photoUrl.trim() || null,
         bio: bio.trim() || null,
         identities,
+        ...(refereeDirectoryChanged
+          ? { refereeDirectoryOptIn: identities.includes("REFEREE") && refereeDirectoryOptIn }
+          : {}),
         player: isPlayer && skillLevel ? { skillLevel, preferredPositions } : null,
       });
       setDisplayName(updated.presentation.displayName);
@@ -177,6 +185,8 @@ export function ProfileEditor({
       setPhotoUrl(updated.presentation.photoUrl ?? "");
       setBio(updated.presentation.bio ?? "");
       setIdentities([...updated.identities]);
+      setRefereeDirectoryOptIn(updated.refereeDirectoryOptIn ?? false);
+      setRefereeDirectoryChanged(false);
       setSkillLevel(updated.player?.skillLevel ?? "");
       setPreferredPositions(updated.player ? [...updated.player.preferredPositions] : []);
       await onCommit(updated);
@@ -419,6 +429,29 @@ export function ProfileEditor({
             </div>
           </fieldset>
         </section>
+
+        {identities.includes("REFEREE") ? (
+          <section className="profile-edit-panel">
+            <header className="profile-panel-heading">
+              <ProfileIcon name="REFEREE" />
+              <div>
+                <h2>{t("refereeCard")}</h2>
+                <p>{t("refereeDirectoryPrivacy")}</p>
+              </div>
+            </header>
+            <label className="referee-directory-opt-in">
+              <input
+                type="checkbox"
+                checked={refereeDirectoryOptIn}
+                onChange={(event) => {
+                  setRefereeDirectoryChanged(true);
+                  setRefereeDirectoryOptIn(event.target.checked);
+                }}
+              />
+              {t("refereeDirectoryOptIn")}
+            </label>
+          </section>
+        ) : null}
 
         {identities.includes("PLAYER") ? (
           <section className="profile-edit-panel profile-edit-panel--football">

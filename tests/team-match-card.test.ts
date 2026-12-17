@@ -105,3 +105,23 @@ test("An undecided side shows its label without an invented crest, and a score c
   assert.doesNotMatch(html, /alt="Bye crest"/);
   assert.match(html, /aria-label|Raiders/);
 });
+
+test("A live fixture displays the supplied score and clock with only resolved Team destinations", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(TeamMatchCard, {
+      ...sides,
+      homeHref: "/teams/a",
+      statusLabel: "Paused",
+      phaseLabel: "Paused",
+      clockLabel: "24:08",
+      centerLabel: "2:1",
+      scoreVisible: true,
+      paused: true,
+      dateLabel: "Dec 16",
+    }),
+  );
+  assert.match(html, /team-match-card__identity-link" href="\/teams\/a"/);
+  assert.equal((html.match(/team-match-card__identity-link/g) ?? []).length, 1);
+  assert.match(html, /data-score="true">2:1/);
+  assert.match(html, /data-paused="true" aria-label="Match clock">24:08/);
+});

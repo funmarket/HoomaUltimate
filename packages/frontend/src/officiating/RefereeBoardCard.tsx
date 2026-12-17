@@ -25,6 +25,7 @@ export interface RefereeBoardCardEvent {
 }
 
 export interface RefereeBoardCardProps {
+  readonly hideHero?: boolean;
   readonly home: RefereeBoardCardTeam;
   readonly away: RefereeBoardCardTeam;
   /** Upper-case phase label, e.g. "SECOND HALF". */
@@ -40,6 +41,7 @@ export interface RefereeBoardCardProps {
   readonly clockControl?: ReactNode | undefined;
   readonly outOfPlay?: ReactNode | undefined;
   readonly stoppageReasonControl?: ReactNode | undefined;
+  readonly timingSummary?: ReactNode | undefined;
   readonly onRecordEvent?: ((kind: RefereeEventKind) => unknown) | undefined;
   readonly onStartStoppage?: (() => unknown) | undefined;
   readonly onEndStoppage?: (() => unknown) | undefined;
@@ -53,6 +55,7 @@ const EVENT_ORDER: ReadonlyArray<RefereeEventKind> = ["GOAL", "FOUL", "CARD", "S
 
 export function RefereeBoardCard(props: RefereeBoardCardProps) {
   const {
+    hideHero = false,
     home,
     away,
     phaseLabel,
@@ -66,6 +69,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
     clockControl,
     outOfPlay,
     stoppageReasonControl,
+    timingSummary,
     onRecordEvent,
     onStartStoppage,
     onEndStoppage,
@@ -75,7 +79,11 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
   } = props;
 
   return (
-    <section className="referee-board-card" aria-label="Referee Board">
+    <section
+      className="referee-board-card"
+      data-paused={paused || undefined}
+      aria-label="Referee Board"
+    >
       <header className="referee-board-card__header">
         {onExitConsole ? (
           <button
@@ -114,21 +122,23 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         ) : null}
       </header>
 
-      <div className="referee-board-card__hero">
-        <div className="referee-board-card__phase">{phaseLabel}</div>
-        <div className="referee-board-card__scoreline">
-          <TeamBadge team={home} />
-          <strong className="referee-board-card__score" aria-label="Score">
-            {home.score ?? "–"} : {away.score ?? "–"}
-          </strong>
-          <TeamBadge team={away} />
+      {!hideHero ? (
+        <div className="referee-board-card__hero">
+          <div className="referee-board-card__phase">{phaseLabel}</div>
+          <div className="referee-board-card__scoreline">
+            <TeamBadge team={home} />
+            <strong className="referee-board-card__score" aria-label="Score">
+              {home.score ?? "–"} : {away.score ?? "–"}
+            </strong>
+            <TeamBadge team={away} />
+          </div>
+          <div className="referee-board-card__clock" aria-label="Match clock">
+            {clockLabel}
+          </div>
         </div>
-        <div className="referee-board-card__clock" aria-label="Match clock">
-          {clockLabel}
-        </div>
-      </div>
+      ) : null}
 
-      {live || stoppage ? (
+      {(live && onStartStoppage) || stoppage ? (
         <div className="referee-board-card__stoppage" aria-label="Stoppage stopwatch">
           <div className="referee-board-card__stoppage-copy">
             <strong>Stoppage Stopwatch</strong>
@@ -162,7 +172,9 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         <div className="referee-board-card__stoppage-reason">{stoppageReasonControl}</div>
       ) : null}
 
-      {live ? (
+      {timingSummary}
+
+      {live && onRecordEvent ? (
         <>
           <div
             className="referee-board-card__events-grid"
@@ -214,23 +226,21 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
         )}
       </section>
 
-      {live && (onOpenAddedTime || onOpenPeriodControls) ? (
+      {(live || paused) && (clockControl || (live && (onOpenAddedTime || onOpenPeriodControls))) ? (
         <div className="referee-board-card__controls">
           {clockControl}
-          {onOpenAddedTime ? (
+          {live && onOpenAddedTime ? (
             <button type="button" disabled={pending} onClick={onOpenAddedTime}>
               Added time
             </button>
           ) : null}
-          {onOpenPeriodControls ? (
+          {live && onOpenPeriodControls ? (
             <button type="button" disabled={pending} onClick={onOpenPeriodControls}>
               Period controls
             </button>
           ) : null}
         </div>
       ) : null}
-
-      <footer className="referee-board-card__footer">Referee Board / Live match</footer>
     </section>
   );
 }

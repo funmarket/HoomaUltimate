@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { HoomaRouter } from "./app/router/HoomaRouter";
 import "@fontsource/pridi/500.css";
 import "@fontsource/pridi/600.css";
+import "@fontsource/saira-semi-condensed/700.css";
 import "@hooma/ui/bottom-nav.css";
 import "./styles.css";
 import "./theme.css";

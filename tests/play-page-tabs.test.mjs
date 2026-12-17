@@ -30,7 +30,7 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
   );
   assert.match(
     page,
-    /\{activeView === "players" \? \(\s*<div className="hooma-lane--content">\s*<section className="play-section" aria-labelledby="players-looking-title">/s,
+    /\{activeView === "players" && peopleView === "players" \? \(\s*<div className="hooma-lane--content">\s*<section className="play-section" aria-labelledby="players-looking-title">/s,
   );
   assert.match(
     page,
@@ -39,6 +39,12 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
   assert.match(
     page,
     /\{activeView === "mine" \? \(\s*<div className="hooma-lane--content">\s*<section className="play-section play-mine" aria-labelledby="mine-title">/s,
+  );
+  assert.match(page, /aria-pressed=\{peopleView === "players"\}/);
+  assert.match(page, /aria-pressed=\{peopleView === "referees"\}/);
+  assert.match(
+    page,
+    /\{activeView === "players" && peopleView === "referees" \? <RefereeDirectory \/> : null\}/,
   );
   assert.doesNotMatch(page, /hidden=\{activeView/);
   assert.match(router, /path="\/play" element=\{<PlayRoute \/>\}/);

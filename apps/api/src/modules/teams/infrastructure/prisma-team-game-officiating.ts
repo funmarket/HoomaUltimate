@@ -138,8 +138,13 @@ export class PrismaTeamGameOfficiating {
     }));
   }
 
-  async freezeAtKickoff(tx: Tx, gameId: string, officialId: string, now: Date) {
-    const game = await challengeGame(tx, gameId);
+  private async kickoffRoster(
+    tx: Tx,
+    game: Game,
+    officialId: string,
+    now: Date,
+    currentLineups?: Awaited<ReturnType<typeof readOfficiatingLineups>>,
+  ) {
     const agreement = game.officiatingAgreement;
     if (
       !agreement ||
@@ -157,7 +162,7 @@ export class PrismaTeamGameOfficiating {
       coachedSides(tx, game, agreement.homeApprovedBy),
       coachedSides(tx, game, agreement.awayApprovedBy),
       coachedSides(tx, game, agreement.reviewerUserId),
-      readOfficiatingLineups(tx, game),
+      currentLineups ?? readOfficiatingLineups(tx, game),
     ]);
     if (
       home.length !== 1 ||
@@ -178,7 +183,12 @@ export class PrismaTeamGameOfficiating {
     ) {
       refuse("Both coaches must confirm their current eligible published lineup");
     }
-    const roster = [...lineups.HOME.players, ...lineups.AWAY.players];
+    return [...lineups.HOME.players, ...lineups.AWAY.players];
+  }
+
+  async freezeAtKickoff(tx: Tx, gameId: string, officialId: string, now: Date) {
+    const game = await challengeGame(tx, gameId);
+    const roster = await this.kickoffRoster(tx, game, officialId, now);
     await tx.teamGameOfficiatingAgreement.update({
       where: { gameId },
       data: { frozenRoster: roster, revision: { increment: 1 } },
@@ -198,6 +208,15 @@ export class PrismaTeamGameOfficiating {
       open && !started && agreement?.homeApprovedBy && agreement.awayApprovedBy
         ? await readOfficiatingLineups(this.db, game)
         : null;
+    let canKickoff = false;
+    if (this.enabled && referee && open && !started) {
+      try {
+        await this.kickoffRoster(this.db, game, actor, this.now(), lineups ?? undefined);
+        canKickoff = true;
+      } catch (error) {
+        if (!(error instanceof TeamError && error.statusCode === 409)) throw error;
+      }
+    }
     const abandonment = agreement?.abandonmentRequestReason
       ? {
           requestReason: agreement.abandonmentRequestReason,
@@ -232,6 +251,7 @@ export class PrismaTeamGameOfficiating {
       canReplaceReviewer: open && started && !inReview && coachSide !== null,
       canStartSetup: this.enabled && open && !started && coachSide !== null,
       canReady: open && !started && coachSide !== null && Boolean(lineups?.[coachSide]),
+      canKickoff,
     };
   }
 

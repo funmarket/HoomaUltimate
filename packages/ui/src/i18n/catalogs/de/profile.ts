@@ -157,6 +157,13 @@ const profile = {
   gamer: "Gamer",
   gaming: "Gaming",
   athlete: "Athlet",
+  referee: "Schiedsrichter",
+  refereeCard: "Schiedsrichterkarte",
+  refereeDirectoryOptIn: "Mich in Play → Schiedsrichter anzeigen",
+  refereeDirectoryPrivacy:
+    "Nur Anzeigename, Avatar und Benutzername werden angezeigt. Dies erteilt keine Spielberechtigung.",
+  refereeSelfDeclared: "Selbst gewählte Identität, keine Schiedsrichterqualifikation",
+  editRefereeIdentity: "Profilidentität bearbeiten",
   beginner: "Anfänger",
   intermediate: "Fortgeschrittener Einstieg",
   advanced: "Fortgeschritten",

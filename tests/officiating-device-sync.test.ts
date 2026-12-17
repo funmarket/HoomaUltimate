@@ -70,3 +70,75 @@ test("payload digest is independent of object key order", () => {
     devicePayloadDigest({ command: "GOAL", side: "HOME" }),
   );
 });
+
+// The device command digest must bind the JSON payload, not omitted JavaScript properties.
+test("client and server agree on optional fields in the recorded JSON command", async () => {
+  const { payloadDigest } = await import("../packages/frontend/src/officiating/recording-outbox");
+  const command = {
+    kind: "EVENT",
+    payload: {
+      kind: "GOAL",
+      side: "HOME",
+      playerUserId: null,
+      ownGoal: false,
+      voidGoal: undefined,
+      assistUserId: null,
+      expectedRevision: 9,
+    },
+  };
+  const wire = JSON.parse(JSON.stringify(command));
+  assert.equal(await payloadDigest(command), devicePayloadDigest(wire));
+  assert.equal(await payloadDigest(command), await payloadDigest(wire));
+  for (const value of [null, false, true]) {
+    assert.notEqual(
+      await payloadDigest({ kind: "EVENT", payload: { voidGoal: value } }),
+      await payloadDigest({ kind: "EVENT", payload: {} }),
+    );
+  }
+  assert.equal(
+    await payloadDigest({
+      nested: { absent: undefined, present: false },
+      items: [undefined, true],
+    }),
+    devicePayloadDigest({ nested: { present: false }, items: [null, true] }),
+  );
+});
+
+test("legacy outbox wire digest is derived without changing persisted command identity", async () => {
+  const { payloadDigest, replayPayloadDigest } =
+    await import("../packages/frontend/src/officiating/recording-outbox");
+  const command = {
+    kind: "EVENT" as const,
+    payload: {
+      kind: "GOAL" as const,
+      side: "HOME" as const,
+      playerUserId: null,
+      commandKey: "original-event",
+      expectedRevision: 1,
+      voidGoal: undefined,
+    },
+  };
+  const original = {
+    id: "original-row",
+    sessionKey: "original-session",
+    epoch: "original-epoch",
+    sequence: 1,
+    idempotencyKey: "original-key",
+    recordedAt: "2026-12-16T00:00:00.000Z",
+    payloadDigest: devicePayloadDigest(command),
+    command,
+  };
+  const before = structuredClone(original);
+  const wire = await replayPayloadDigest(original);
+  assert.equal(wire, devicePayloadDigest(JSON.parse(JSON.stringify(command))));
+  assert.notEqual(wire, original.payloadDigest);
+  assert.deepEqual(original, before);
+  assert.equal(
+    await replayPayloadDigest({ ...original, payloadDigest: await payloadDigest(command) }),
+    wire,
+  );
+  await assert.rejects(
+    replayPayloadDigest({ ...original, payloadDigest: "f".repeat(64) }),
+    /integrity check failed/,
+  );
+});

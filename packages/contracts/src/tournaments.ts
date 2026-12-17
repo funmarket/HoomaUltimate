@@ -325,6 +325,10 @@ export const tournamentLineupFreezeSchema = z
 
 export type TournamentLineupFreeze = z.infer<typeof tournamentLineupFreezeSchema>;
 
+/** Null means no lineup has been frozen for this fixture side. */
+export const tournamentFrozenLineupSchema = tournamentLineupFreezeSchema.nullable();
+export type TournamentFrozenLineup = z.infer<typeof tournamentFrozenLineupSchema>;
+
 /** A fact confirmed from an official report, projected to the person it belongs to (T08). */
 export const confirmedFactSchema = z.object({
   tournamentId: z.string(),
@@ -370,6 +374,56 @@ export const teamFactsSchema = z.object({
   ),
 });
 export type TournamentTeamFacts = z.infer<typeof teamFactsSchema>;
+
+/**
+ * Viewer-safe fixture aggregate. Null means the source did not track that side/metric;
+ * it must never be rendered as a zero. No individual player identities are projected.
+ */
+export const tournamentViewerTeamStatsSchema = z.object({
+  tournamentId: z.string(),
+  tournamentMatchId: z.string(),
+  tracked: z.boolean(),
+  live: z.boolean(),
+  // Null/absent is untracked, an empty list is a tracked fixture without recorded events.
+  events: z
+    .array(
+      z
+        .object({
+          id: z.string(),
+          kind: z.enum(["GOAL", "FOUL", "CARD", "SUB"]),
+          side: z.enum(["HOME", "AWAY"]).nullable(),
+          cardKind: z.enum(["WARNING", "YELLOW", "RED"]).nullable(),
+          clockSeconds: z.number().int().nonnegative(),
+          periodNumber: z.number().int().nonnegative(),
+        })
+        .strict(),
+    )
+    .nullable()
+    .optional(),
+  home: z
+    .object({
+      appearances: z.number().int().nonnegative(),
+      goals: z.number().int().nonnegative(),
+      assists: z.number().int().nonnegative().nullable(),
+      yellowCards: z.number().int().nonnegative(),
+      redCards: z.number().int().nonnegative(),
+      fouls: z.number().int().nonnegative(),
+      substitutions: z.number().int().nonnegative().nullable(),
+    })
+    .nullable(),
+  away: z
+    .object({
+      appearances: z.number().int().nonnegative(),
+      goals: z.number().int().nonnegative(),
+      assists: z.number().int().nonnegative().nullable(),
+      yellowCards: z.number().int().nonnegative(),
+      redCards: z.number().int().nonnegative(),
+      fouls: z.number().int().nonnegative(),
+      substitutions: z.number().int().nonnegative().nullable(),
+    })
+    .nullable(),
+});
+export type TournamentViewerTeamStats = z.infer<typeof tournamentViewerTeamStatsSchema>;
 
 /**
  * The single knockout topology, shared by the server (which advances winners) and the client (which draws the

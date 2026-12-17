@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
+import type { TournamentFrozenLineup } from "@hooma/contracts/tournaments";
 
 /** The two lineup commands this form uses. Both are real server calls; the form simulates nothing. */
 export interface LineupFreezeApi {
+  readFrozenLineup(
+    tournamentId: string,
+    matchId: string,
+    entryId: string,
+    signal?: AbortSignal,
+  ): Promise<TournamentFrozenLineup>;
   freezeLineup(
     tournamentId: string,
     matchId: string,
@@ -49,27 +56,46 @@ export function TournamentLineupFreeze({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [frozen, setFrozen] = useState(false);
+  const [readAttempt, setReadAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     setPlayers(null);
     setLoadError("");
-    api
-      .teamRoster(teamId, controller.signal)
-      .then((response) =>
-        setPlayers(
-          response.players.map((player) => ({
-            userId: player.userId,
-            name: player.user.presentation?.displayName ?? "HOOMA user",
-          })),
-        ),
-      )
+    setSlots({});
+    setFrozen(false);
+    Promise.all([
+      api.teamRoster(teamId, controller.signal),
+      api.readFrozenLineup(tournamentId, matchId, entryId, controller.signal),
+    ])
+      .then(([response, saved]) => {
+        if (controller.signal.aborted) return;
+        const roster = response.players.map((player) => ({
+          userId: player.userId,
+          name: player.user.presentation?.displayName ?? "HOOMA user",
+        }));
+        const selection: Record<string, Slot> = {};
+        if (saved) {
+          for (const id of saved.starterUserIds) selection[id] = "STARTER";
+          for (const id of saved.benchUserIds) selection[id] = "BENCH";
+          // A frozen player may no longer be on the current Team roster.
+          for (const id of Object.keys(selection)) {
+            if (!roster.some((player) => player.userId === id)) {
+              roster.push({ userId: id, name: "Unavailable player" });
+            }
+          }
+        }
+        setSlots(selection);
+        setFrozen(saved !== null);
+        if (saved) setError("");
+        setPlayers(roster);
+      })
       .catch((caught: unknown) => {
         if (!controller.signal.aborted)
-          setLoadError(messageOf(caught, "The roster could not be loaded."));
+          setLoadError(messageOf(caught, "The lineup could not be loaded."));
       });
     return () => controller.abort();
-  }, [api, teamId]);
+  }, [api, teamId, tournamentId, matchId, entryId, readAttempt]);
 
   const starters = Object.keys(slots).filter((id) => slots[id] === "STARTER");
   const bench = Object.keys(slots).filter((id) => slots[id] === "BENCH");
@@ -90,58 +116,71 @@ export function TournamentLineupFreeze({
         starterUserIds: starters,
         benchUserIds: bench,
       });
-      setFrozen(true);
+      setPlayers(null);
+      setReadAttempt((attempt) => attempt + 1);
     } catch (caught) {
       setError(messageOf(caught, "The lineup could not be saved. Try again."));
+      setPlayers(null);
+      setReadAttempt((attempt) => attempt + 1);
     } finally {
       setBusy(false);
     }
   };
 
-  if (frozen) {
-    return <p className="lineup-freeze__status">{teamName}: lineup saved for this fixture.</p>;
-  }
-
   return (
     <section className="lineup-freeze" aria-label={`Lineup for ${teamName}`}>
       <h4 className="lineup-freeze__title">Lineup · {teamName}</h4>
       {loadError ? (
-        <p role="alert" className="lineup-freeze__error">
-          {loadError}
-        </p>
+        <>
+          <p role="alert" className="lineup-freeze__error">
+            {loadError}
+          </p>
+          <button
+            type="button"
+            className="lineup-freeze__save"
+            onClick={() => setReadAttempt((attempt) => attempt + 1)}
+          >
+            Retry lineup
+          </button>
+        </>
       ) : players === null ? (
         <p className="lineup-freeze__status">Loading the roster…</p>
       ) : players.length === 0 ? (
         <p className="lineup-freeze__status">This Team has no active players to choose from.</p>
       ) : (
         <ul className="lineup-freeze__list">
-          {players.map((player) => {
-            const slot = slots[player.userId];
-            return (
-              <li key={player.userId} className="lineup-freeze__row">
-                <span className="lineup-freeze__name">{player.name}</span>
-                <button
-                  type="button"
-                  aria-pressed={slot === "STARTER"}
-                  onClick={() => choose(player.userId, "STARTER")}
-                  className="lineup-freeze__pick"
-                >
-                  Starter
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={slot === "BENCH"}
-                  onClick={() => choose(player.userId, "BENCH")}
-                  className="lineup-freeze__pick"
-                >
-                  Bench
-                </button>
-              </li>
-            );
-          })}
+          {players
+            .filter((player) => !frozen || slots[player.userId])
+            .map((player) => {
+              const slot = slots[player.userId];
+              return (
+                <li key={player.userId} className="lineup-freeze__row">
+                  <span className="lineup-freeze__name">{player.name}</span>
+                  <button
+                    type="button"
+                    disabled={frozen || busy}
+                    aria-pressed={slot === "STARTER"}
+                    onClick={() => choose(player.userId, "STARTER")}
+                    className="lineup-freeze__pick"
+                  >
+                    Starter
+                  </button>
+                  <button
+                    type="button"
+                    disabled={frozen || busy}
+                    aria-pressed={slot === "BENCH"}
+                    onClick={() => choose(player.userId, "BENCH")}
+                    className="lineup-freeze__pick"
+                  >
+                    Bench
+                  </button>
+                </li>
+              );
+            })}
         </ul>
       )}
       <p className="lineup-freeze__status">
+        {frozen ? "Saved lineup · " : ""}
         {starters.length} starter{starters.length === 1 ? "" : "s"} · {bench.length} on the bench
       </p>
       {error ? (
@@ -152,10 +191,18 @@ export function TournamentLineupFreeze({
       <button
         type="button"
         className="lineup-freeze__save"
-        disabled={busy || starters.length === 0 || starters.length > 40 || bench.length > 40}
+        disabled={
+          frozen ||
+          busy ||
+          players === null ||
+          Boolean(loadError) ||
+          starters.length === 0 ||
+          starters.length > 40 ||
+          bench.length > 40
+        }
         onClick={submit}
       >
-        {busy ? "Saving…" : "Save lineup"}
+        {frozen ? "Lineup saved" : busy ? "Saving…" : "Save lineup"}
       </button>
     </section>
   );
