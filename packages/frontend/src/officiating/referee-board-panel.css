@@ -42,7 +42,7 @@
   position: fixed;
   inset: 0;
   z-index: 51;
-  background: rgb(0 0 0 / 24%);
+  background: color-mix(in srgb, var(--hooma-ui-bg) 24%, transparent);
 }
 
 .referee-board-panel__popup {

@@ -5,9 +5,10 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("Play presents Games, Players, Requests, and Mine as sibling local views", async () => {
-  const [page, router] = await Promise.all([
+  const [page, router, directory] = await Promise.all([
     read("packages/frontend/src/events/PlayPage.tsx"),
     read("apps/web/src/app/router/HoomaRouter.tsx"),
+    read("packages/frontend/src/events/RefereeDirectory.tsx"),
   ]);
 
   assert.match(page, /type PlayView = "games" \| "players" \| "requests" \| "mine";/);
@@ -44,7 +45,12 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
   assert.match(page, /aria-pressed=\{peopleView === "referees"\}/);
   assert.match(
     page,
-    /\{activeView === "players" && peopleView === "referees" \? <RefereeDirectory \/> : null\}/,
+    /\{activeView === "players" && peopleView === "referees" \? \(\s*<RefereeDirectory\s+ownUsername=\{me\?\.id === accountId \? me\?\.presentation\.username : undefined\}\s*\/>\s*\) : null\}/,
+  );
+  assert.match(directory, /href=\{`\/profile\/\$\{encodeURIComponent\(referee\.username\)\}`\}/);
+  assert.match(
+    directory,
+    /\{referee\.username === ownUsername \? \(\s*<a[^>]*href="\/referee\/center\/desk">[\s\S]*?<\/a>\s*\) : \(\s*<a[^>]*href=\{refereeHireHref\(referee\.username\)\}/,
   );
   assert.doesNotMatch(page, /hidden=\{activeView/);
   assert.match(router, /path="\/play" element=\{<PlayRoute \/>\}/);
