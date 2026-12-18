@@ -47,6 +47,17 @@ export const refereeDirectoryItemSchema = z
     photoUrl: canonicalUserPhotoUrlSchema,
   })
   .strict();
+/** A signed-in appointment picker gets only public presentation, never account IDs or roles. */
+export const refereeAppointmentCandidateSchema = refereeDirectoryItemSchema.pick({
+  username: true,
+  displayName: true,
+});
+export type RefereeAppointmentCandidate = z.infer<typeof refereeAppointmentCandidateSchema>;
+export const refereeAppointmentSearchResultSchema = z.object({
+  items: z.array(refereeAppointmentCandidateSchema).max(12),
+});
+export type RefereeAppointmentSearchResult = z.infer<typeof refereeAppointmentSearchResultSchema>;
+
 export const refereeDirectoryPageSchema = z.object({
   items: z.array(refereeDirectoryItemSchema),
   nextCursor: usernameSchema.nullable(),

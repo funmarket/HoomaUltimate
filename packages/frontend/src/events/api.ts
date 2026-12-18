@@ -5,8 +5,10 @@ import type {
   EventShareStatus,
   EventSharedGame,
   PublicEvent,
+  PlayRefereeUserSearchScope,
   PublicEventPage,
 } from "@hooma/contracts/events";
+import type { RefereeAppointmentSearchResult } from "@hooma/contracts/profile";
 import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { request, requestBinary, type HoomaTransport } from "../http";
@@ -111,6 +113,17 @@ function publicWatchPath(query: PublicWatchQuery = {}): string {
 
 export function createEventApi(transport: HoomaTransport) {
   return {
+    refereeCandidates: (query: string, scope: PlayRefereeUserSearchScope, signal: AbortSignal) => {
+      const params = new URLSearchParams({ query });
+      if (scope.eventId) params.set("eventId", scope.eventId);
+      if (scope.communityId) params.set("communityId", scope.communityId);
+      if (scope.pitchBookingId) params.set("pitchBookingId", scope.pitchBookingId);
+      return request<RefereeAppointmentSearchResult>(
+        transport,
+        `/api/v1/events/referee/candidates?${params}`,
+        { signal },
+      );
+    },
     publicWatch: (query: PublicWatchQuery = {}) =>
       request<PublicEventPage>(transport, publicWatchPath(query)),
     publicDetail: (id: string) =>

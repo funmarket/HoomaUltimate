@@ -1,6 +1,7 @@
 import { teamCapabilityTeamFilters } from "@hooma/database";
 import { enqueueTeamActivityNotice } from "./team-activity-notification-outbox.js";
 import { publicTeamWhere } from "./public-team-visibility.js";
+import { teamIdentityVersion } from "../domain/team-identity-version.js";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import { TEAM_IDENTITY_MEDIA_RECONCILE_TOPIC } from "@hooma/contracts/teams";
 import type {
@@ -283,6 +284,37 @@ function withCardCrests<K extends string, R extends Record<K, CrestTeam>>(
   return resolved;
 }
 
+/** A narrow Team read for owning transactions that only need public presentation. */
+export async function readPublicTeamIdentities(
+  db: Pick<PrismaClient, "team">,
+  teamIds: readonly string[],
+  options?: { pinBadgeVersion?: boolean },
+) {
+  if (teamIds.length === 0) return [];
+  const rows = await db.team.findMany({
+    where: { id: { in: [...teamIds] }, ...publicTeamWhere() },
+    select: {
+      id: true,
+      name: true,
+      badgeUrl: true,
+      badgeMediaId: true,
+      bannerUrl: true,
+      bannerMediaId: true,
+    },
+  });
+  return rows.map((row) => {
+    const { id, name, badgeUrl } = withTeamIdentityUrls(row);
+    return {
+      id,
+      name,
+      badgeUrl:
+        options?.pinBadgeVersion && badgeUrl && row.badgeMediaId
+          ? `${badgeUrl}?snapshot=${teamIdentityVersion(row.badgeMediaId)}`
+          : badgeUrl,
+    };
+  });
+}
+
 export class PrismaTeamRepository implements TeamRepository {
   constructor(private readonly db: PrismaClient) {}
 
@@ -322,23 +354,8 @@ export class PrismaTeamRepository implements TeamRepository {
     return row ? withTeamIdentityUrls(row) : null;
   }
 
-  async getPublicIdentities(teamIds: readonly string[]) {
-    if (teamIds.length === 0) return [];
-    const rows = await this.db.team.findMany({
-      where: { id: { in: [...teamIds] }, ...publicTeamWhere() },
-      select: {
-        id: true,
-        name: true,
-        badgeUrl: true,
-        badgeMediaId: true,
-        bannerUrl: true,
-        bannerMediaId: true,
-      },
-    });
-    return rows.map((row) => {
-      const { id, name, badgeUrl } = withTeamIdentityUrls(row);
-      return { id, name, badgeUrl };
-    });
+  getPublicIdentities(teamIds: readonly string[]) {
+    return readPublicTeamIdentities(this.db, teamIds);
   }
 
   /** The same Team detail for management pages, without the public Community visibility filter. */

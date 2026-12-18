@@ -41,7 +41,10 @@ import {
 } from "./recording-outbox";
 
 export class RecordedOfflineError extends Error {
-  constructor(message = "Recorded on this device; synchronization is pending.") {
+  constructor(
+    message = "Recorded on this device; synchronization is pending.",
+    readonly localOnly = false,
+  ) {
     super(message);
     this.name = "RecordedOfflineError";
   }
@@ -122,12 +125,23 @@ export function createRefereeBoardApi(
           recoveryPublicKey: identity.recoveryPublicKey,
         }),
       );
+      const receivedAt = Date.now();
       await decryptPreparedCredential(identity.recoveryPrivateKey, prepared);
+      const serverAnchor = Date.parse(prepared.serverClockAnchor);
+      const serverSample = Date.parse(prepared.serverSampledAt ?? "");
+      // Pair the fresh server sample with its receipt, not the identity's earlier creation.
+      // Encode on the server's existing immutable device timeline; never change the server fence.
+      const deviceTimelineAtReceipt =
+        Date.parse(identity.clientClockAnchor) + (serverSample - serverAnchor);
       const session = {
         epoch: prepared.epoch,
         credentialCiphertext: prepared.credentialCiphertext,
         serverClockAnchor: prepared.serverClockAnchor,
         acknowledgedSequence: prepared.acknowledgedSequence,
+        ...(Number.isFinite(deviceTimelineAtReceipt) &&
+          serverSample >= serverAnchor && {
+            clockAdjustmentMs: deviceTimelineAtReceipt - receivedAt,
+          }),
       };
       const stored = await saveRecordingSession(
         owner,
@@ -427,7 +441,8 @@ export function createRefereeBoardApi(
     if (!stored || stored.frozen)
       throw new Error("The original referee recording could not be prepared");
     await enqueueRecordedCommand(owner, matchId, command);
-    if (!isRecordingOnline()) throw new RecordedOfflineError();
+    if (!isRecordingOnline())
+      throw new RecordedOfflineError("Saved on this device · waiting to sync", true);
     try {
       const state = await flushRecording(tournamentId, matchId, owner);
       if (!state) throw new Error("The original referee recording is unavailable");

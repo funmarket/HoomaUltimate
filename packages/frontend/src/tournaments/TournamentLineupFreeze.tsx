@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useHoomaTranslation } from "@hooma/ui";
 import type { TournamentFrozenLineup } from "@hooma/contracts/tournaments";
 import { HoomaApiError } from "../http";
 
@@ -25,10 +26,116 @@ export interface LineupFreezeApi {
 }
 
 type Slot = "STARTER" | "BENCH";
-type Player = { userId: string; name: string };
+type Player = { userId: string; name: string | null; unavailable?: true };
 
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+function sameLineup(
+  saved: NonNullable<TournamentFrozenLineup>,
+  draft: NonNullable<TournamentFrozenLineup>,
+) {
+  const sameSide = (left: string[], right: string[]) =>
+    left.length === right.length && left.every((id) => right.includes(id));
+  return (
+    sameSide(saved.starterUserIds, draft.starterUserIds) &&
+    sameSide(saved.benchUserIds, draft.benchUserIds)
+  );
+}
+
+function selectedNames(
+  details: unknown,
+  key: "conflictingPlayerIds" | "ineligiblePlayerIds",
+  roster: readonly Player[],
+  selection: Record<string, Slot>,
+) {
+  if (!details || typeof details !== "object") return "";
+  const ids = (details as Record<string, unknown>)[key];
+  if (!Array.isArray(ids)) return "";
+  return roster
+    .filter(({ userId }) => Object.hasOwn(selection, userId) && ids.includes(userId))
+    .flatMap(({ name }) => (name ? [name] : []))
+    .join(", ");
+}
+
+function lineupMessage(
+  error: unknown,
+  isArabic: boolean,
+  roster: readonly Player[] = [],
+  selection: Record<string, Slot> = {},
+  reading = false,
+): string {
+  if (error instanceof HoomaApiError) {
+    switch (error.code) {
+      case "TOURNAMENT_LINEUP_OPPOSING_SIDE": {
+        const names = selectedNames(error.details, "conflictingPlayerIds", roster, selection);
+        return isArabic
+          ? `اللاعب ما ينجمش يلعب مع الزوز فرق في نفس المقابلة. نحّي ${names || "اللاعب الموجود في تشكيلة الفريق الآخر"} من الأساسيين ولا الاحتياط وعاود احفظ.`
+          : `A player can only appear on one side in this match. Remove ${names || "the player already in the opposing lineup"} from your starters or bench, then save again.`;
+      }
+      case "TOURNAMENT_LINEUP_INVALID": {
+        const names = selectedNames(error.details, "ineligiblePlayerIds", roster, selection);
+        return isArabic
+          ? `التشكيلة للاعبين النشطين في فريقك فقط. نحّي ${names || "أي لاعب ما عادش نشط في فريقك"} واختار لاعب نشط بلاصتو.`
+          : `Only active Team members can play. Remove ${names || "any player who is no longer an active member of your Team"} and choose an active replacement.`;
+      }
+      case "TOURNAMENT_LINEUP_FROZEN":
+        return isArabic
+          ? "تشكيلة الفريق تتحفظ مرة واحدة لكل مقابلة. افتح التشكيلة المحفوظة باش تتثبت منها."
+          : "Your side’s lineup can only be saved once per match. Open the saved lineup to review it.";
+      case "TOURNAMENT_LINEUP_LOCKED":
+        return isArabic
+          ? "التشكيلة تتحفظ قبل ضربة البداية فقط. المقابلة وفات، ارجع لصفحة المقابلة."
+          : "Lineups can only be saved before kickoff. This match is completed. Return to the fixture to view its result.";
+      case "TOURNAMENT_NOT_IN_PROGRESS":
+        return isArabic
+          ? "تنجم تحفظ التشكيلة كان وقت اللي الدورة جارية. ارجع للدورة وتثبّت من حالتها."
+          : "Lineups can only be saved while the tournament is in progress. Return to the tournament and check its status.";
+      case "TOURNAMENT_ENTRY_NOT_FOUND":
+      case "TOURNAMENT_MATCH_NOT_FOUND":
+      case "TOURNAMENT_NOT_FOUND":
+        return isArabic
+          ? "التشكيلة لازم تكون لفريق في مقابلة موجودة. ارجع للدورة وافتح المقابلة الحالية لفريقك."
+          : "You can only use a lineup for a Team in its current fixture. Return to Tournaments and reopen your Team’s fixture.";
+      case "TOURNAMENT_TEAM_MANAGER_REQUIRED":
+      case "TOURNAMENT_FORBIDDEN":
+        return isArabic
+          ? "كان مسؤول الفريق ينجم يتصرّف في التشكيلة. اطلب من مسؤول فريقك يفتح المقابلة."
+          : "Only a manager of this Team can manage its lineup. Ask your Team’s manager to open this fixture.";
+      case "VALIDATION_ERROR":
+      case "REQUEST_BODY_INVALID":
+      case "PAYLOAD_TOO_LARGE":
+        return isArabic
+          ? "اختار لاعب أساسي على الأقل: 40 لاعب كحد أقصى في كل قائمة، وكل لاعب يظهر مرة واحدة. أصلح اختياراتك وعاود احفظ."
+          : "Choose at least one starter and no more than 40 starters or 40 on the bench. Each player can appear once. Correct the lineup and save again.";
+    }
+    if (error.status === 401) {
+      return isArabic
+        ? "لازم تدخل بحسابك باش تتصرّف في التشكيلة. ادخل من جديد وافتح المقابلة."
+        : "You must be signed in to manage a lineup. Sign in again and reopen this fixture.";
+    }
+  }
+  return reading
+    ? isArabic
+      ? "ما نجّمش نحمّل التشكيلة. عاود جرّب."
+      : "The lineup could not be loaded. Try again."
+    : isArabic
+      ? "ما نجّمش نتأكّد من الحفظ. اختياراتك ما تبدّلتش. عاود جرّب."
+      : "The save could not be confirmed. Your selections are unchanged. Try again.";
+}
+
+function lineupSlots(saved: NonNullable<TournamentFrozenLineup>): Record<string, Slot> {
+  return Object.fromEntries([
+    ...saved.starterUserIds.map((id) => [id, "STARTER" as const]),
+    ...saved.benchUserIds.map((id) => [id, "BENCH" as const]),
+  ]);
+}
+
+function includeUnavailable(roster: Player[], selection: Record<string, Slot>): Player[] {
+  const known = new Set(roster.map(({ userId }) => userId));
+  return [
+    ...roster,
+    ...Object.keys(selection)
+      .filter((userId) => !known.has(userId))
+      .map((userId) => ({ userId, name: null, unavailable: true as const })),
+  ];
 }
 
 /**
@@ -51,20 +158,31 @@ export function TournamentLineupFreeze({
   teamId: string;
   teamName: string;
 }) {
+  const isArabic = useHoomaTranslation().language === "ar";
+  const unavailable = isArabic ? "لاعب غير متاح" : "Unavailable player";
+  const unknownPlayer = isArabic ? "لاعب HOOMA" : "HOOMA user";
+  const scope = useRef<AbortController | null>(null);
   const [players, setPlayers] = useState<Player[] | null>(null);
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null);
   const [slots, setSlots] = useState<Record<string, Slot>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [frozen, setFrozen] = useState(false);
+  const [alreadyFrozen, setAlreadyFrozen] = useState<{ saved: TournamentFrozenLineup } | null>(
+    null,
+  );
   const [readAttempt, setReadAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    scope.current = controller;
     setPlayers(null);
-    setLoadError("");
+    setLoadError(null);
     setSlots({});
     setFrozen(false);
+    setAlreadyFrozen(null);
+    setBusy(false);
+    setError("");
     Promise.all([
       api.teamRoster(teamId, controller.signal),
       api.readFrozenLineup(tournamentId, matchId, entryId, controller.signal),
@@ -73,27 +191,16 @@ export function TournamentLineupFreeze({
         if (controller.signal.aborted) return;
         const roster = response.players.map((player) => ({
           userId: player.userId,
-          name: player.user.presentation?.displayName ?? "HOOMA user",
+          name: player.user.presentation?.displayName ?? null,
         }));
-        const selection: Record<string, Slot> = {};
-        if (saved) {
-          for (const id of saved.starterUserIds) selection[id] = "STARTER";
-          for (const id of saved.benchUserIds) selection[id] = "BENCH";
-          // A frozen player may no longer be on the current Team roster.
-          for (const id of Object.keys(selection)) {
-            if (!roster.some((player) => player.userId === id)) {
-              roster.push({ userId: id, name: "Unavailable player" });
-            }
-          }
-        }
+        const selection = saved ? lineupSlots(saved) : {};
         setSlots(selection);
         setFrozen(saved !== null);
-        if (saved) setError("");
-        setPlayers(roster);
+        // A frozen player may no longer be on the Team roster.
+        setPlayers(includeUnavailable(roster, selection));
       })
       .catch((caught: unknown) => {
-        if (!controller.signal.aborted)
-          setLoadError(messageOf(caught, "The lineup could not be loaded."));
+        if (!controller.signal.aborted) setLoadError({ cause: caught });
       });
     return () => controller.abort();
   }, [api, teamId, tournamentId, matchId, entryId, readAttempt]);
@@ -109,76 +216,102 @@ export function TournamentLineupFreeze({
       return next;
     });
 
+  const readSaved = (signal: AbortSignal) =>
+    api.readFrozenLineup(tournamentId, matchId, entryId, signal);
+
   const submit = async () => {
+    const signal = scope.current?.signal;
+    if (!signal || signal.aborted) return;
     setBusy(true);
     setError("");
+    const draft = { starterUserIds: starters, benchUserIds: bench };
     try {
-      await api.freezeLineup(tournamentId, matchId, entryId, {
-        starterUserIds: starters,
-        benchUserIds: bench,
-      });
-      setPlayers(null);
-      setReadAttempt((attempt) => attempt + 1);
+      await api.freezeLineup(tournamentId, matchId, entryId, draft);
+      if (!signal.aborted) setFrozen(true);
     } catch (caught) {
-      if (
-        caught instanceof HoomaApiError &&
-        caught.code === "TOURNAMENT_LINEUP_OPPOSING_SIDE" &&
-        caught.details &&
-        typeof caught.details === "object" &&
-        "conflictingPlayerIds" in caught.details &&
-        Array.isArray(caught.details.conflictingPlayerIds)
-      ) {
-        const ids = caught.details.conflictingPlayerIds;
-        const names = (players ?? [])
-          .filter(({ userId }) => ids.includes(userId))
-          .map(({ name }) => name);
-        setError(
-          names.length
-            ? `A player can only appear on one side in this match. Remove ${names.join(", ")} from your starters or bench to save.`
-            : caught.message,
-        );
+      if (signal.aborted) return;
+      const frozenRefusal =
+        caught instanceof HoomaApiError && caught.code === "TOURNAMENT_LINEUP_FROZEN";
+      const mayHaveSaved = !(caught instanceof HoomaApiError) || caught.status >= 500;
+      // A lost response can hide a successful freeze. Only an identical canonical readback confirms this draft.
+      const saved =
+        frozenRefusal || mayHaveSaved ? await readSaved(signal).catch(() => null) : null;
+      if (signal.aborted) return;
+      if (saved && sameLineup(saved, draft)) {
+        setFrozen(true);
       } else {
-        setError(messageOf(caught, "The lineup could not be saved. Try again."));
-        // A lost response can hide a successful freeze. Reconcile without clearing the draft.
-        if (
-          !(caught instanceof HoomaApiError) ||
-          caught.status >= 500 ||
-          caught.code === "TOURNAMENT_LINEUP_FROZEN"
-        ) {
-          const saved = await api
-            .readFrozenLineup(tournamentId, matchId, entryId)
-            .catch(() => null);
-          if (saved) {
-            setPlayers(null);
-            setReadAttempt((attempt) => attempt + 1);
-          }
-        }
+        const existing = frozenRefusal || saved !== null;
+        setAlreadyFrozen(existing ? { saved } : null);
+        setError(
+          lineupMessage(
+            existing ? new HoomaApiError("", 409, "TOURNAMENT_LINEUP_FROZEN") : caught,
+            isArabic,
+            players ?? [],
+            slots,
+          ),
+        );
       }
     } finally {
-      setBusy(false);
+      if (!signal.aborted) setBusy(false);
+    }
+  };
+
+  const viewSaved = async () => {
+    const signal = scope.current?.signal;
+    if (!signal || signal.aborted || !alreadyFrozen) return;
+    setBusy(true);
+    try {
+      const saved = alreadyFrozen.saved ?? (await readSaved(signal));
+      if (signal.aborted) return;
+      if (!saved) {
+        setError(lineupMessage(undefined, isArabic, [], {}, true));
+        return;
+      }
+      const selection = lineupSlots(saved);
+      setSlots(selection);
+      setPlayers((current) => includeUnavailable(current ?? [], selection));
+      setFrozen(true);
+      setAlreadyFrozen(null);
+      setError("");
+    } catch (caught) {
+      if (!signal.aborted) setError(lineupMessage(caught, isArabic, [], {}, true));
+    } finally {
+      if (!signal.aborted) setBusy(false);
     }
   };
 
   return (
-    <section className="lineup-freeze" aria-label={`Lineup for ${teamName}`}>
-      <h4 className="lineup-freeze__title">Lineup · {teamName}</h4>
+    <section
+      className="lineup-freeze"
+      aria-label={isArabic ? `تشكيلة ${teamName}` : `Lineup for ${teamName}`}
+      dir={isArabic ? "rtl" : "ltr"}
+    >
+      <h4 className="lineup-freeze__title">
+        {isArabic ? "التشكيلة" : "Lineup"} · {teamName}
+      </h4>
       {loadError ? (
         <>
           <p role="alert" className="lineup-freeze__error">
-            {loadError}
+            {lineupMessage(loadError.cause, isArabic, [], {}, true)}
           </p>
           <button
             type="button"
             className="lineup-freeze__save"
             onClick={() => setReadAttempt((attempt) => attempt + 1)}
           >
-            Retry lineup
+            {isArabic ? "عاود حمّل التشكيلة" : "Retry lineup"}
           </button>
         </>
       ) : players === null ? (
-        <p className="lineup-freeze__status">Loading the roster…</p>
+        <p className="lineup-freeze__status">
+          {isArabic ? "نحمّل في اللاعبين…" : "Loading the roster…"}
+        </p>
       ) : players.length === 0 ? (
-        <p className="lineup-freeze__status">This Team has no active players to choose from.</p>
+        <p className="lineup-freeze__status">
+          {isArabic
+            ? "ما فماش لاعبين نشطين في الفريق."
+            : "This Team has no active players to choose from."}
+        </p>
       ) : (
         <ul className="lineup-freeze__list">
           {players
@@ -187,7 +320,9 @@ export function TournamentLineupFreeze({
               const slot = slots[player.userId];
               return (
                 <li key={player.userId} className="lineup-freeze__row">
-                  <span className="lineup-freeze__name">{player.name}</span>
+                  <span className="lineup-freeze__name">
+                    {player.name ?? (player.unavailable ? unavailable : unknownPlayer)}
+                  </span>
                   <button
                     type="button"
                     disabled={frozen || busy}
@@ -195,7 +330,7 @@ export function TournamentLineupFreeze({
                     onClick={() => choose(player.userId, "STARTER")}
                     className="lineup-freeze__pick"
                   >
-                    Starter
+                    {isArabic ? "أساسي" : "Starter"}
                   </button>
                   <button
                     type="button"
@@ -204,7 +339,7 @@ export function TournamentLineupFreeze({
                     onClick={() => choose(player.userId, "BENCH")}
                     className="lineup-freeze__pick"
                   >
-                    Bench
+                    {isArabic ? "احتياط" : "Bench"}
                   </button>
                 </li>
               );
@@ -212,8 +347,9 @@ export function TournamentLineupFreeze({
         </ul>
       )}
       <p className="lineup-freeze__status">
-        {frozen ? "Saved lineup · " : ""}
-        {starters.length} starter{starters.length === 1 ? "" : "s"} · {bench.length} on the bench
+        {isArabic
+          ? `${frozen ? "التشكيلة محفوظة · " : ""}${starters.length} أساسي · ${bench.length} احتياط`
+          : `${frozen ? "Saved lineup · " : ""}${starters.length} starter${starters.length === 1 ? "" : "s"} · ${bench.length} on the bench`}
       </p>
       {error ? (
         <p role="alert" className="lineup-freeze__error">
@@ -226,15 +362,30 @@ export function TournamentLineupFreeze({
         disabled={
           frozen ||
           busy ||
-          players === null ||
-          Boolean(loadError) ||
-          starters.length === 0 ||
-          starters.length > 40 ||
-          bench.length > 40
+          (!alreadyFrozen &&
+            (players === null ||
+              Boolean(loadError) ||
+              starters.length === 0 ||
+              starters.length > 40 ||
+              bench.length > 40))
         }
-        onClick={submit}
+        onClick={alreadyFrozen ? viewSaved : submit}
       >
-        {frozen ? "Lineup saved" : busy ? "Saving…" : "Save lineup"}
+        {alreadyFrozen
+          ? isArabic
+            ? "شوف التشكيلة المحفوظة"
+            : "View saved lineup"
+          : isArabic
+            ? frozen
+              ? "التشكيلة محفوظة"
+              : busy
+                ? "نحفظ…"
+                : "احفظ التشكيلة"
+            : frozen
+              ? "Lineup saved"
+              : busy
+                ? "Saving…"
+                : "Save lineup"}
       </button>
     </section>
   );

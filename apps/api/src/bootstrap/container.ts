@@ -607,6 +607,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     tournamentTeamsPort(teamService, database),
     async (matchId) => (await readLiveMatchFacts(tournamentBoardStore, matchId))?.facts ?? [],
     (matchId, entries) => readViewerMatchStats(tournamentBoardStore, matchId, entries),
+    {
+      pitchName: async (placeId) => (await approvedPitchReader.getApproved(placeId)).place.name,
+      communityName: async (communityId) => (await communityService.getPublic(communityId)).name,
+    },
   );
   // Official report confirmation is off until the Product Owner enables it for an environment.
   const refereeBoardService = new RefereeBoardService(

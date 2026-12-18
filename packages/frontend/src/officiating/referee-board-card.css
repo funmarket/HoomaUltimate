@@ -251,6 +251,10 @@
   gap: 8px;
 }
 
+.referee-board-card__events-grid:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .referee-board-card__event {
   display: grid;
   justify-items: center;
@@ -292,7 +296,10 @@
   font-size: 1.05rem;
 }
 
-.referee-board-card__timeline ol {
+.referee-board-card__timeline > ol {
+  max-block-size: 12rem;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   margin: 0;
   padding: 0;
   list-style: none;

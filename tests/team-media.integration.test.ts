@@ -155,7 +155,7 @@ test("Team logo and banner URLs persist through creation, editing, and public re
   }
 });
 
-test("standalone Team keeps URL media and managed uploads on the existing Team media routes", async () => {
+test("standalone Team keeps managed media and a private fixture never reads a replacement badge", async () => {
   await resetDatabase();
   const storage = new MemoryObjectStorage();
   const container = createContainer(config, { objectStorage: storage });
@@ -166,6 +166,7 @@ test("standalone Team keeps URL media and managed uploads on the existing Team m
   assert.ok(address && typeof address === "object");
   const base = `http://127.0.0.1:${address.port}`;
   const suffix = Date.now().toString(36);
+  let fixtureId: string | null = null;
 
   try {
     const cookie = await register(base, `team_media_${suffix}`);
@@ -226,7 +227,46 @@ test("standalone Team keeps URL media and managed uploads on the existing Team m
 
     const publicTeam = await fetch(`${base}/api/public/v1/teams/${created.id}`);
     assert.equal(publicTeam.status, 200);
+
+    const actor = await db.webCredential.findUniqueOrThrow({
+      where: { loginUsername: `team_media_${suffix}` },
+    });
+    await db.user.update({ where: { id: actor.userId }, data: { identities: ["REFEREE"] } });
+    const createFixture = await fetch(`${base}/api/v1/officiating/private`, {
+      method: "POST",
+      headers: memberHeaders(cookie),
+      body: JSON.stringify({
+        homeTeamId: created.id,
+        awayName: "External",
+        rosterMode: "TEAM_ONLY",
+        home: [],
+        away: [],
+        consentAttested: true,
+      }),
+    });
+    assert.equal(createFixture.status, 201, await createFixture.clone().text());
+    fixtureId = ((await createFixture.json()) as { id: string }).id;
+    const snapshot = await db.officiatingPrivateFixture.findUniqueOrThrow({
+      where: { id: fixtureId },
+    });
+    assert.match(snapshot.homeBadgeUrl ?? "", /\/identity\/badge\/content\?snapshot=[a-f0-9]{64}$/);
+    assert.equal((await fetch(`${base}${snapshot.homeBadgeUrl}`)).status, 200);
+    const replacement = await fetch(`${base}/api/v1/teams/${created.id}/identity/badge/upload`, {
+      method: "POST",
+      headers: { cookie, origin: config.WEB_ORIGIN, "content-type": "image/png" },
+      body: image,
+    });
+    assert.equal(replacement.status, 201);
+    assert.equal((await fetch(`${base}${snapshot.homeBadgeUrl}`)).status, 404);
+    assert.equal(
+      (await fetch(`${base}/api/public/v1/teams/${created.id}/identity/badge/content`)).status,
+      200,
+    );
   } finally {
+    if (fixtureId) {
+      await db.officiatingMatch.deleteMany({ where: { privateFixtureId: fixtureId } });
+      await db.officiatingPrivateFixture.delete({ where: { id: fixtureId } });
+    }
     server.close();
     await new Promise<void>((resolve) => server.once("close", resolve));
   }

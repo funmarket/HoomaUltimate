@@ -468,7 +468,9 @@ export function CreateEventPage() {
               </label>
             )}
             <PlayCreateRefereeField
+              key={me?.id}
               communityId={effectiveCommunity}
+              pitchBookingId={playPrefill.pitchBookingId}
               busy={pending}
               repeating={repeating}
             />

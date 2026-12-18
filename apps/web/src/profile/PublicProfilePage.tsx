@@ -5,10 +5,12 @@ import {
   createProfileApi,
   createRideApi,
   resolveApiPathUrl,
+  refereeHireHref,
   useHoomaFrontend,
   type CanonicalPublicProfile,
 } from "@hooma/frontend/profile";
 import type { RideDriverPublicProfile } from "@hooma/contracts/rides";
+import { useAccount } from "../account/AccountProvider";
 import { PassportHeader } from "./PassportHeader";
 import { UserWhistlePanel } from "./UserWhistlePanel";
 import "./profile.css";
@@ -19,7 +21,8 @@ export function PublicProfilePage({ username }: { username: string }) {
 }
 
 function PublicProfile({ username }: { username: string }) {
-  const { t } = useProfileText();
+  const { t, language } = useProfileText();
+  const { me, loading: accountLoading } = useAccount();
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
   const rideApi = useMemo(() => createRideApi(transport), [transport]);
@@ -99,6 +102,18 @@ function PublicProfile({ username }: { username: string }) {
           identities={profile.identities}
           player={profile.player}
         />
+
+        {profile.refereeHireAvailable &&
+        !accountLoading &&
+        me?.presentation?.username !== presentation.username ? (
+          <a
+            className="profile-context-link"
+            dir="auto"
+            href={refereeHireHref(presentation.username)}
+          >
+            {language === "ar" ? "اطلب حكم" : "Hire"}
+          </a>
+        ) : null}
 
         {presentation.bio ? <p className="public-profile-bio">{presentation.bio}</p> : null}
 

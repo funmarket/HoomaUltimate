@@ -23,8 +23,15 @@ export function createCommunitiesApi(transport: HoomaTransport) {
         file.type,
         { method: "POST" },
       ),
-    publicList: () =>
-      request<PublicCommunityList>(transport, "/api/public/v1/communities?limit=30"),
+    publicList: (cursor?: string, signal?: AbortSignal) => {
+      const query = new URLSearchParams({ limit: "30" });
+      if (cursor) query.set("cursor", cursor);
+      return request<PublicCommunityList>(
+        transport,
+        `/api/public/v1/communities?${query}`,
+        signal ? { signal } : undefined,
+      );
+    },
     publicDetail: (id: string) =>
       request<PublicCommunityDetail>(
         transport,

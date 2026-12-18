@@ -28,6 +28,9 @@ export interface TeamMatchCardProps {
   readonly onTeamClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
   readonly phaseLabel?: string | undefined;
   readonly clockLabel?: string | undefined;
+  readonly minimumLabel?: string | undefined;
+  /** In-fixture score context. Not a second clock or match control. */
+  readonly scoreboardSupplement?: ReactNode;
   readonly scoreVisible?: boolean | undefined;
   readonly paused?: boolean | undefined;
   /** Text for a `null` side, e.g. "To be decided" or "Bye". */
@@ -126,6 +129,8 @@ export function TeamMatchCard({
   centerLabel = "VS",
   phaseLabel,
   clockLabel,
+  minimumLabel,
+  scoreboardSupplement,
   scoreVisible,
   paused,
   dateLabel,
@@ -164,9 +169,11 @@ export function TeamMatchCard({
           data-paused={paused || undefined}
           aria-label="Match clock"
         >
-          {clockLabel}
+          <bdi>{clockLabel}</bdi>
+          {minimumLabel ? <small className="team-match-card__minimum">{minimumLabel}</small> : null}
         </p>
       ) : null}
+      {scoreboardSupplement}
       <ul className="team-match-card__meta">
         <li>
           <TeamCalendarIcon />

@@ -487,6 +487,8 @@ model User {
   teamDisciplineIssued          TeamDisciplineCard[]           @relation("TeamDisciplineIssuer")
   teamDisciplineVoided          TeamDisciplineCard[]           @relation("TeamDisciplineVoider")
   officiatingPrivateFixtures     OfficiatingPrivateFixture[]    @relation("OfficiatingPrivateOwner")
+  refereeHireRequestsSent       OfficiatingHireRequest[]       @relation("RefereeHireRequester")
+  refereeHireRequestsReceived   OfficiatingHireRequest[]       @relation("RefereeHireOfficial")
   officiatingPrivateParticipations OfficiatingPrivateParticipant[] @relation("OfficiatingPrivateRegisteredParticipant")
   officiatingAssignments        OfficiatingAssignment[]        @relation("OfficiatingOfficial")
   officiatingAppointments       OfficiatingAssignment[]        @relation("OfficiatingAppointer")

@@ -101,6 +101,10 @@ test("Referee Center scopes, filters and paginates one canonical fixture per Boa
     ),
   );
   assert.ok(desk.items.every((item) => item.lifecycle !== "COMPLETED"));
+  assert.equal(
+    desk.items.find((item) => item.context.type === "TOURNAMENT")?.venueLabel,
+    "Center QA pitch address",
+  );
 
   const cal = await center(
     referee,

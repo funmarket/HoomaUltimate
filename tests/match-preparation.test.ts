@@ -44,3 +44,20 @@ test("supported template follows the owning context and freezes only at kickoff"
     false,
   );
 });
+
+test("preparation accepts named or unset kit colours for the two sides", () => {
+  const command = preparationCommand(0);
+  const kitColours = { HOME: "RED", AWAY: null };
+  const parseWith = (selection: unknown) =>
+    officiatingPeriodSchema.safeParse({
+      ...command,
+      preparation: { ...command.preparation, kitColours: selection },
+    });
+  const valid = parseWith(kitColours);
+  assert.equal(valid.success, true);
+  if (valid.success) assert.deepEqual(valid.data.preparation?.kitColours, kitColours);
+  assert.equal(parseWith({ HOME: "RED" }).success, false);
+  assert.equal(parseWith({ HOME: "invalid", AWAY: "BLUE" }).success, false);
+  assert.equal(parseWith({ HOME: null, AWAY: null, referee: "BLACK" }).success, false);
+  assert.equal(officiatingPeriodSchema.safeParse(command).success, true);
+});

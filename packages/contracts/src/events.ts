@@ -4,6 +4,39 @@ import { drivingDirectionsInputSchema, type DirectionsVenue } from "./geolocatio
 export const eventDirectionsInputSchema = drivingDirectionsInputSchema;
 export type EventDirectionsVenue = DirectionsVenue;
 
+export const playRefereeUserSearchTextSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/^@/, ""))
+  .pipe(
+    z
+      .string()
+      .min(2)
+      .max(64)
+      .regex(/[\p{L}\p{N}]/u)
+      .refine((value) => !/[\p{Cc}]/u.test(value)),
+  );
+
+export const playRefereeUserSearchQuerySchema = z
+  .object({
+    query: playRefereeUserSearchTextSchema,
+    communityId: z.string().trim().min(1).max(128).optional(),
+    pitchBookingId: z.string().trim().min(1).max(128).optional(),
+    eventId: z.string().trim().min(1).max(128).optional(),
+  })
+  .strict()
+  .refine(
+    ({ eventId, communityId, pitchBookingId }) => !eventId || !(communityId || pitchBookingId),
+    {
+      message: "Choose either an existing event or a Play creation scope",
+    },
+  );
+
+export type PlayRefereeUserSearchScope = Pick<
+  z.infer<typeof playRefereeUserSearchQuerySchema>,
+  "communityId" | "pitchBookingId" | "eventId"
+>;
+
 export const WATCH_CULTURAL_POSTER_RECONCILE_TOPIC = "event.watch-cultural-poster.reconcile";
 export const WATCH_MATCH_LOGO_RECONCILE_TOPIC = "event.watch-match-logo.reconcile";
 /** One due reconfirmation reminder for one confirmed player of one Play game. */

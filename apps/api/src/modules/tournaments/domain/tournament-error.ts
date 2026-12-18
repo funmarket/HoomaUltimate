@@ -6,6 +6,7 @@ export type TournamentErrorCode =
   | "TOURNAMENT_NOT_CANCELLABLE"
   | "TOURNAMENT_FULL"
   | "TOURNAMENT_TEAM_NOT_AVAILABLE"
+  | "TOURNAMENT_VENUE_UNAVAILABLE"
   | "TOURNAMENT_TEAM_MANAGER_REQUIRED"
   | "TOURNAMENT_ENTRY_NOT_FOUND"
   | "TOURNAMENT_ENTRY_EXISTS"
@@ -31,7 +32,9 @@ export class TournamentError extends Error {
   constructor(
     public readonly code: TournamentErrorCode,
     message: string,
-    public readonly conflictingPlayerIds?: readonly string[],
+    public readonly details?:
+      | { readonly conflictingPlayerIds: readonly string[] }
+      | { readonly ineligiblePlayerIds: readonly string[] },
   ) {
     super(message);
     this.name = "TournamentError";

@@ -534,3 +534,140 @@ for (const refuseSecond of [false, true]) {
     }
   });
 }
+
+const quickCommands = [
+  ["fast second-half restart", "TOURNAMENT", { command: "START_SECOND_HALF" }],
+  ["private named goal", "PRIVATE", { kind: "GOAL", side: "HOME", playerUserId: "external-home" }],
+  ["private unknown scorer", "PRIVATE", { kind: "GOAL", side: "HOME", playerUserId: null }],
+  ["private named foul", "PRIVATE", { kind: "FOUL", side: "HOME", playerUserId: "external-home" }],
+  ["private team-only foul", "PRIVATE", { kind: "FOUL", side: "HOME", playerUserId: null }],
+  [
+    "private linked yellow card",
+    "PRIVATE",
+    {
+      kind: "CARD",
+      cardKind: "YELLOW",
+      side: "HOME",
+      playerUserId: "external-home",
+      foulEventId: randomUUID(),
+    },
+  ],
+  [
+    "private unlinked red card",
+    "PRIVATE",
+    {
+      kind: "CARD",
+      cardKind: "RED",
+      side: "AWAY",
+      playerUserId: "external-away",
+    },
+  ],
+] as const;
+
+for (const [label, context, payload] of quickCommands)
+  test(`a slow preparation does not place the ${label} in the server's future`, async (t) => {
+    const account = randomUUID();
+    const fixture = randomUUID();
+    const sessionId = randomUUID();
+    const token = randomBytes(32).toString("hex");
+    const zero = Date.parse("2026-12-18T15:10:00.000Z");
+    const iso = (offset: number) => new Date(zero + offset).toISOString();
+    t.mock.timers.enable({ apis: ["Date"], now: zero });
+    const response = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    const phase = context === "PRIVATE" ? "FIRST_HALF" : "SECOND_HALF";
+    const requests: Array<Record<string, unknown>> = [];
+    let accepted: Record<string, unknown> | undefined;
+    t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      if (url.endsWith("/recording/prepare")) {
+        assert.equal(body.clientClockAnchor, iso(0));
+        const publicKey = createPublicKey({
+          key: Buffer.from(String(body.recoveryPublicKey), "base64url"),
+          format: "der" as const,
+          type: "spki" as const,
+        });
+        const credentialCiphertext = publicEncrypt(
+          { key: publicKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" },
+          Buffer.from(token, "hex"),
+        ).toString("base64url");
+        // One slow prepare, then the same browser sends a fast, legitimate restart.
+        t.mock.timers.setTime(zero + 310);
+        return response({
+          epoch: sessionId,
+          credentialCiphertext,
+          serverClockAnchor: iso(286),
+          serverSampledAt: iso(301),
+          acknowledgedSequence: 0,
+        });
+      }
+      if (url.endsWith("/recording/commands")) {
+        requests.push(body);
+        const mapped = Date.parse(iso(286)) + (Date.parse(String(body.recordedAt)) - zero);
+        if (mapped > zero + 405) {
+          return response(
+            { error: { code: "OFFICIATING_DEVICE_CONFLICT", message: "Future timestamp" } },
+            409,
+          );
+        }
+        if (!accepted) {
+          accepted = {
+            epoch: sessionId,
+            sequence: body.sequence,
+            idempotencyKey: body.idempotencyKey,
+            payloadDigest: body.payloadDigest,
+            boardRevision: 11,
+          };
+          throw new TypeError("response lost after the restart committed");
+        }
+        return response({ phase, revision: 11, deviceCommandReceipt: accepted });
+      }
+      if (url.endsWith("/recording/ack")) {
+        return response({
+          epoch: sessionId,
+          acceptedSequence: 1,
+          acknowledgedSequence: 1,
+          boardRevision: 11,
+          syncState: "SYNCED",
+          closureReceipt: null,
+        });
+      }
+      return response({
+        phase: accepted ? phase : context === "PRIVATE" ? "FIRST_HALF" : "HALF_TIME",
+        revision: accepted ? 11 : 10,
+      });
+    });
+
+    const api = createRefereeBoardApi({ baseUrl: "http://recording.test" }, context);
+    api.setRecordingAccount(account);
+    await api.prepareRecording(tournamentId, fixture);
+    t.mock.timers.setTime(zero + 400);
+    await assert.rejects(
+      "command" in payload
+        ? api.period(tournamentId, fixture, { ...payload, expectedRevision: 10 })
+        : api.recordEvent(tournamentId, fixture, {
+            ...payload,
+            commandKey: randomUUID(),
+            expectedRevision: 10,
+          }),
+      /synchronization pending|synchronization is pending/i,
+    );
+    const before = await pendingRecordedCommands(account, fixture);
+    assert.equal(before.length, 1);
+    assert.equal(before[0]?.recordedAt, iso(105));
+    assert.equal(before[0]?.deviceRecordedAt, iso(400));
+
+    const reloaded = createRefereeBoardApi({ baseUrl: "http://recording.test" }, context);
+    reloaded.setRecordingAccount(account);
+    const result = await reloaded.flushRecording(tournamentId, fixture);
+    assert.equal(result?.phase, phase);
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0]?.sequence, 1);
+    assert.equal(requests[1]?.idempotencyKey, requests[0]?.idempotencyKey);
+    assert.equal(requests[1]?.recordedAt, requests[0]?.recordedAt);
+    assert.equal((await pendingRecordedCommands(account, fixture)).length, 0);
+  });

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { liveRefereeArabic, liveRefereeEnglish } from "./referee-period-timing";
 import type { ReactNode } from "react";
 import {
@@ -28,6 +29,7 @@ export interface RefereeBoardCardEvent {
 
 export interface RefereeBoardCardProps {
   readonly hideHero?: boolean;
+  readonly scoreboardSupplement?: ReactNode;
   readonly arabic?: boolean;
   readonly minimumLabel?: string | undefined;
   readonly home: RefereeBoardCardTeam;
@@ -35,6 +37,7 @@ export interface RefereeBoardCardProps {
   /** Upper-case phase label, e.g. "SECOND HALF". */
   readonly phaseLabel: string;
   readonly live: boolean;
+  readonly hideSubstitution?: boolean;
   readonly paused?: boolean;
   readonly clockLabel: string;
   readonly stoppage: { readonly label: string; readonly running: boolean } | null;
@@ -46,7 +49,8 @@ export interface RefereeBoardCardProps {
   readonly outOfPlay?: ReactNode | undefined;
   readonly stoppageReasonControl?: ReactNode | undefined;
   readonly timingSummary?: ReactNode | undefined;
-  readonly onRecordEvent?: ((kind: RefereeEventKind) => unknown) | undefined;
+  readonly onRecordEvent?:
+    ((kind: RefereeEventKind, target: HTMLButtonElement) => unknown) | undefined;
   readonly onStartStoppage?: (() => unknown) | undefined;
   readonly onEndStoppage?: (() => unknown) | undefined;
   readonly onOpenAddedTime?: (() => unknown) | undefined;
@@ -62,12 +66,14 @@ const EVENT_ORDER: ReadonlyArray<RefereeEventKind> = ["GOAL", "FOUL", "CARD", "S
 export function RefereeBoardCard(props: RefereeBoardCardProps) {
   const {
     hideHero = false,
+    scoreboardSupplement,
     arabic = false,
     minimumLabel,
     home,
     away,
     phaseLabel,
     live,
+    hideSubstitution = false,
     paused = false,
     clockLabel,
     stoppage,
@@ -88,6 +94,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
     sheet,
   } = props;
 
+  const [allEvents, setAllEvents] = useState(false);
   const copy = arabic ? liveRefereeArabic : liveRefereeEnglish;
   const textDirection = arabic ? "rtl" : "ltr";
   return (
@@ -143,26 +150,15 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
       </header>
 
       {!hideHero ? (
-        <div className="referee-board-card__hero">
-          <div className="referee-board-card__phase" dir={textDirection}>
-            {phaseLabel}
-          </div>
-          <div className="referee-board-card__scoreline">
-            <TeamBadge team={home} arabic={arabic ?? false} />
-            <strong className="referee-board-card__score" aria-label={copy.score}>
-              {home.score ?? "–"} : {away.score ?? "–"}
-            </strong>
-            <TeamBadge team={away} arabic={arabic ?? false} />
-          </div>
-          <div className="referee-board-card__clock" aria-label={copy.clock}>
-            <bdi>{clockLabel}</bdi>
-            {minimumLabel && (
-              <span className="referee-board-card__minimum" dir={textDirection}>
-                {minimumLabel}
-              </span>
-            )}
-          </div>
-        </div>
+        <RefereeBoardScoreboard
+          home={home}
+          away={away}
+          phaseLabel={phaseLabel}
+          clockLabel={clockLabel}
+          minimumLabel={minimumLabel}
+          arabic={arabic}
+          supplement={scoreboardSupplement}
+        />
       ) : null}
 
       {(live && onStartStoppage) || stoppage ? (
@@ -204,13 +200,13 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
       {live && onRecordEvent ? (
         <>
           <div className="referee-board-card__events-grid" role="group" aria-label={copy.record}>
-            {EVENT_ORDER.map((kind) => (
+            {EVENT_ORDER.filter((kind) => kind !== "SUB" || !hideSubstitution).map((kind) => (
               <button
                 key={kind}
                 type="button"
                 className={`referee-board-card__event referee-board-card__event--${kind.toLowerCase()}`}
                 disabled={pending || !onRecordEvent}
-                onClick={() => onRecordEvent?.(kind)}
+                onClick={(event) => onRecordEvent?.(kind, event.currentTarget)}
                 aria-label={arabic ? copy.actions[kind] : REFEREE_EVENT_LABEL[kind]}
               >
                 <RefereeEventIcon kind={kind} size={28} />
@@ -230,14 +226,30 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
       <section className="referee-board-card__timeline" aria-label={copy.events}>
         <header>
           <h3 dir={textDirection}>{copy.events}</h3>
+          {events.length > 8 ? (
+            <button
+              type="button"
+              className="referee-board-panel__action"
+              aria-expanded={allEvents}
+              onClick={() => setAllEvents((shown) => !shown)}
+            >
+              {arabic
+                ? allEvents
+                  ? "آخر اللقطات"
+                  : "اللقطات الكل ›"
+                : allEvents
+                  ? "Recent events"
+                  : "All events ›"}
+            </button>
+          ) : null}
         </header>
         {events.length === 0 ? (
           <p className="referee-board-card__empty" dir={textDirection}>
             {copy.emptyEvents}
           </p>
         ) : (
-          <ol aria-label={copy.timeline}>
-            {events.map((event) => (
+          <ol aria-label={copy.timeline} tabIndex={0}>
+            {(allEvents ? events : events.slice(0, 8)).map((event) => (
               <li key={event.id}>
                 <span className="referee-board-card__minute">{event.minute}</span>
                 <span className="referee-board-card__event-icon">
@@ -285,6 +297,48 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
       )}
       {timingSummary}
     </section>
+  );
+}
+
+/** Identical sporting presentation for the official and for authorized, read-only viewers. */
+export function RefereeBoardScoreboard({
+  home,
+  away,
+  phaseLabel,
+  clockLabel,
+  minimumLabel,
+  arabic,
+  supplement,
+}: Pick<
+  RefereeBoardCardProps,
+  "home" | "away" | "phaseLabel" | "clockLabel" | "minimumLabel" | "arabic"
+> & {
+  readonly supplement?: ReactNode;
+}) {
+  const copy = arabic ? liveRefereeArabic : liveRefereeEnglish;
+  const textDirection = arabic ? "rtl" : "ltr";
+  return (
+    <div className="referee-board-card__hero">
+      <div className="referee-board-card__phase" dir={textDirection}>
+        {phaseLabel}
+      </div>
+      <div className="referee-board-card__scoreline">
+        <TeamBadge team={home} arabic={arabic ?? false} />
+        <strong className="referee-board-card__score" aria-label={copy.score}>
+          {home.score ?? "–"} : {away.score ?? "–"}
+        </strong>
+        <TeamBadge team={away} arabic={arabic ?? false} />
+      </div>
+      <div className="referee-board-card__clock" aria-label={copy.clock}>
+        <bdi>{clockLabel}</bdi>
+        {minimumLabel && (
+          <span className="referee-board-card__minimum" dir={textDirection}>
+            {minimumLabel}
+          </span>
+        )}
+      </div>
+      {supplement}
+    </div>
   );
 }
 

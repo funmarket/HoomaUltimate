@@ -12,3 +12,5 @@ export { SportingHudRail } from "./ui/SportingHudRail";
 export { SportingHudPortrait } from "./ui/SportingHudPortrait";
 
 export { useVisibleSportingRead } from "./officiating/use-visible-sporting-read";
+
+export { refereeHireHref } from "./officiating/referee-hire-path";
