@@ -130,7 +130,7 @@ export function activeStoppageSeconds(state: ClockState, now: Date): number | nu
 export function kickoff(
   state: ClockState,
   now: Date,
-  ready: boolean,
+  contextReady: boolean,
   extraTime?: ExtraTimeRules,
   regulation: RulesSnapshot = SUPPORTED_RULES,
 ): ClockState {
@@ -140,7 +140,7 @@ export function kickoff(
       "The match has already kicked off",
     );
   }
-  if (!ready) {
+  if (!contextReady) {
     throw new OfficiatingError(
       "OFFICIATING_NOT_READY",
       "Both sides must be decided before kickoff",

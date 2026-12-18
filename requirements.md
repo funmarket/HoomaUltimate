@@ -78,6 +78,8 @@ Telegram must not become a second product frontend, second router/shell, duplica
 
 Ordinary authenticated Tournament viewers can read a server-owned, team-level Match Stats projection built only from canonical confirmed facts (or authorized live facts). The projection contains no individual identities. A missing fact or unsupported metric is shown as “Not tracked,” never as a browser-computed or fabricated zero. Individual player fact rows remain restricted to the organizer and current coaches of fixture teams. Referee controls remain server-authorized and read-only viewers cannot gain authority through UI state.
 
+Street-soccer kickoff: an authorized, accepted referee can explicitly start an otherwise eligible fixture after saving its rules and actual coin toss. The scheduled kickoff is informational, not a time lock. Team sheets are optional; show a non-blocking heads-up when they are missing. Count only eligible players in the frozen sheets that exist at kickoff. For a side without a sheet, record team-level events without inventing player attribution or substitutions. Existing approval, consent, fixture eligibility, and result ownership rules still apply.
+
 The word **Admin** is reserved for global application authority only.
 
 Canonical global role:
@@ -723,7 +725,7 @@ Current foundation requirements include:
 ### Tracked officiating for two-Team Challenges
 
 - One coach from each side opts in and agrees on the eligible referee and an independent reviewer. The referee accepts the appointment. A refusal or pre-kickoff withdrawal releases the opt-in. Internal games keep their existing flow.
-- Each coach confirms their side's published eligible starters and bench. An edited lineup requires fresh readiness from that side. Teams freezes both eligible sides when the accepted referee starts the scheduled game. After kickoff, only frozen players may take part in officiated play. Later squad edits or guest acceptance do not change the officiated roster.
+- Coaches may mark their current published lineup ready; an edit clears that acknowledgment, but does not block kickoff. Teams freezes the current eligible published lineup for each available side when the accepted referee starts the game, regardless of its scheduled time. Only frozen players can receive individual attribution. Later squad edits or guest acceptance do not change the officiated roster.
 - The appointed referee's final whistle stops the clock and displays the recorded score as provisional. A two-hour review allows the assigned referee to correct recorded goal attribution with an append-only event. Ordinary play commands are closed.
 - At 180 minutes from kickoff, excluding emergency pause, the Worker gives the automatic final whistle. A continuous emergency pause has its own 180-minute limit. Stoppage measurement runs alongside the match clock.
 - The automatic 180-minute final whistle is terminal for live play. `START_EXTRA_TIME` is refused after that whistle; authorized post-match competition resolution may still proceed without reopening the clock. Expiration of a configured extra-time interval never starts play. The assigned referee must explicitly restart the next extra-time period after the interval expires.

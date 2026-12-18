@@ -68,9 +68,8 @@ export function teamGameRefereeBoard(
     {
       lock: (tx, gameId) => teams.lockBoardOwner(tx, gameId),
       lineup: (tx, gameId) => teams.lineup(tx, gameId),
-      kickoff: (tx, gameId, official, instant) =>
-        teams.freezeAtKickoff(tx, gameId, official, instant),
-      preMatch: (db, gameId, actor, instant) => teams.preMatch(db, gameId, actor, instant),
+      kickoff: (tx, gameId, official) => teams.freezeAtKickoff(tx, gameId, official),
+      preMatch: (db, gameId, actor) => teams.preMatch(db, gameId, actor),
       assertReviewer: (tx, gameId, actor) => teams.assertReviewer(tx, gameId, actor),
       releaseDeclinedAppointment: (tx, gameId) => teams.releaseDeclinedAppointment(tx, gameId),
     },

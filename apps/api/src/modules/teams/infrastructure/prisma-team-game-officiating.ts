@@ -152,7 +152,6 @@ export class PrismaTeamGameOfficiating {
     tx: Tx,
     game: Game,
     officialId: string,
-    now: Date,
     currentLineups?: Awaited<ReturnType<typeof readOfficiatingLineups>>,
   ) {
     const agreement = game.officiatingAgreement;
@@ -162,11 +161,9 @@ export class PrismaTeamGameOfficiating {
       !agreement.homeApprovedBy ||
       !agreement.awayApprovedBy ||
       agreement.frozenRoster ||
-      game.status !== "CONFIRMED" ||
-      !game.scheduledAt ||
-      game.scheduledAt > now
+      game.status !== "CONFIRMED"
     ) {
-      refuse("Both coaches must approve before the scheduled match can start");
+      refuse("Both coaches must approve before the match can start");
     }
     const [home, away, reviewer, lineups] = await Promise.all([
       coachedSides(tx, game, agreement.homeApprovedBy),
@@ -185,24 +182,18 @@ export class PrismaTeamGameOfficiating {
     ) {
       refuse("Coaches must reconfirm eligible match officials and approvals");
     }
-    if (
-      !lineups.HOME ||
-      !lineups.AWAY ||
-      lineups.HOME.digest !== agreement.homeReadyDigest ||
-      lineups.AWAY.digest !== agreement.awayReadyDigest
-    ) {
-      refuse("Both coaches must confirm their current eligible published lineup");
-    }
-    return [...lineups.HOME.players, ...lineups.AWAY.players];
+    // Read the current eligible publications under the kickoff lock. Coach READY is advisory:
+    // an absent or invalid publication contributes no players and does not prevent kickoff.
+    return [...(lineups.HOME?.players ?? []), ...(lineups.AWAY?.players ?? [])];
   }
 
-  async preMatch(db: Tx, gameId: string, actor: string, now: Date) {
+  async preMatch(db: Tx, gameId: string, actor: string) {
     const game = await challengeGame(db, gameId);
     if (game.officiatingAgreement?.refereeUserId !== actor) return { lineup: [], ready: false };
     const lineups = await readOfficiatingLineups(db, game);
     let ready = false;
     try {
-      await this.kickoffRoster(db, game, actor, now, lineups);
+      await this.kickoffRoster(db, game, actor, lineups);
       ready = true;
     } catch (error) {
       if (!(error instanceof TeamError && error.statusCode === 409)) throw error;
@@ -213,9 +204,9 @@ export class PrismaTeamGameOfficiating {
     return { lineup, ready };
   }
 
-  async freezeAtKickoff(tx: Tx, gameId: string, officialId: string, now: Date) {
+  async freezeAtKickoff(tx: Tx, gameId: string, officialId: string) {
     const game = await challengeGame(tx, gameId);
-    const roster = await this.kickoffRoster(tx, game, officialId, now);
+    const roster = await this.kickoffRoster(tx, game, officialId);
     await tx.teamGameOfficiatingAgreement.update({
       where: { gameId },
       data: { frozenRoster: roster, revision: { increment: 1 } },
@@ -238,7 +229,7 @@ export class PrismaTeamGameOfficiating {
     let canKickoff = false;
     if (this.enabled && referee && open && !started) {
       try {
-        await this.kickoffRoster(this.db, game, actor, this.now(), lineups ?? undefined);
+        await this.kickoffRoster(this.db, game, actor, lineups ?? undefined);
         canKickoff = true;
       } catch (error) {
         if (!(error instanceof TeamError && error.statusCode === 409)) throw error;

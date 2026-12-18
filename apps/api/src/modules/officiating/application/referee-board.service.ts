@@ -1279,24 +1279,22 @@ export class RefereeBoardService {
           );
         const { periodSeconds, ...regulation } = selected;
         const tournament = await tx.tournamentKickoffFixture?.(tournamentId, tournamentMatchId);
-        // Kickoff needs both sides decided and a frozen starting lineup for each side, read under the lock.
-        const lineup = tx.prepareKickoff
-          ? await tx.prepareKickoff(tournamentMatchId, actorUserId, now)
-          : await tx.frozenLineup(tournamentMatchId);
-        const startersFor = (entryId: string | null) =>
-          entryId !== null &&
-          lineup.some((row) => row.entryId === entryId && row.role === "STARTER");
-        const ready =
-          (Boolean(fixture.privateFixtureId && lineup.length === 0) ||
-            (startersFor(tournament ? tournament.home : fixture.homeEntryId) &&
-              startersFor(tournament ? tournament.away : fixture.awayEntryId))) &&
+        // Context owners validate and freeze available sheets under their existing locks.
+        // Empty sheets do not prevent kickoff; attribution still requires a frozen participant.
+        await tx.prepareKickoff?.(tournamentMatchId, actorUserId, now);
+        const contextReady =
+          Boolean(
+            tournament
+              ? tournament.home && tournament.away
+              : fixture.homeEntryId && fixture.awayEntryId,
+          ) &&
           (tx.prepareKickoff !== undefined ||
             (tournament ? tournament.ready : fixture.tournamentStatus === "IN_PROGRESS")) &&
           !fixture.completed;
         next = kickoff(
           board,
           now,
-          ready,
+          contextReady,
           fixture.competition === "KNOCKOUT"
             ? tournament
               ? tournament.extraTime
@@ -2865,7 +2863,7 @@ export class RefereeBoardService {
       preMatch &&
       isActiveOfficial &&
       contextReady &&
-      rosterReady &&
+      Boolean(fixture.homeEntryId && fixture.awayEntryId) &&
       (this.confirmation.enabled || Boolean(fixture.playEventId));
 
     const names = await this.store.displayNames(

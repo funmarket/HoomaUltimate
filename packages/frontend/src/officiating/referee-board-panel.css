@@ -90,15 +90,56 @@
 }
 
 .referee-board-panel__appointment {
-  padding: 12px;
   min-width: 0;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 14px;
-  background: var(--hooma-palette-surface);
+}
+.referee-board-panel__appointment-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .referee-board-panel__appointment h2 {
   margin: 0;
   font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+.referee-board-panel__appointment-title,
+.referee-board-panel__appointment-options button {
+  min-height: 48px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.referee-board-panel__appointment-overflow {
+  position: relative;
+  flex: 0 0 auto;
+}
+.referee-board-panel__appointment-overflow summary {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  list-style: none;
+  cursor: pointer;
+}
+.referee-board-panel__appointment-overflow summary::-webkit-details-marker {
+  display: none;
+}
+.referee-board-panel__appointment-options {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: 2;
+  display: grid;
+  width: max-content;
+  max-width: 220px;
+  padding-inline: 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 10px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
 }
 .referee-board-panel__row {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));

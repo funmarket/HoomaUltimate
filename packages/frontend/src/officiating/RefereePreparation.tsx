@@ -15,6 +15,7 @@ const english = {
   rules: "Match rules",
   onFile: "Ready",
   sheets: "Team sheets",
+  sheetsOptional: "Missing team sheets · you can still kick off",
   missing: "Not ready",
   toss: "Actual coin toss",
   missingToss: "Not recorded",
@@ -31,7 +32,7 @@ const english = {
   cancel: "Cancel",
   kickoff: "Kick off",
   refresh: "Refresh readiness",
-  pending: "Waiting for the match setup. Refresh when both sides are ready.",
+  pending: "Waiting for the match setup. Refresh when match setup is complete.",
   running: "Running clock",
   half: "Break",
   min: "min",
@@ -63,6 +64,7 @@ const arabic: typeof english = {
   rules: "قوانين الماتش",
   onFile: "جاهزة",
   sheets: "التشكيلات",
+  sheetsOptional: "فمّا تشكيلات ناقصة، تنجّم تبدأ الماتش",
   missing: "مازالت",
   toss: "القرعة في الميدان",
   missingToss: "ما تسجّلتش",
@@ -79,7 +81,7 @@ const arabic: typeof english = {
   cancel: "إلغاء",
   kickoff: "ابدأ الماتش",
   refresh: "ثبّت في الجاهزية",
-  pending: "الماتش موش جاهز. ثبّت من جديد كي الفريقين يجهزوا.",
+  pending: "الماتش موش جاهز. ثبّت من جديد كي يكمل الإعداد.",
   running: "الوقت ما يوقفش",
   half: "الراحة",
   min: "دق",
@@ -222,7 +224,7 @@ export function RefereePreparation({
                   : "Team only · not required"
                 : preparation.rosterReady
                   ? copy.onFile
-                  : copy.missing}
+                  : copy.sheetsOptional}
             </dd>
           </div>
           <div>

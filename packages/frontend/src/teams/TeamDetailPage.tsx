@@ -9,6 +9,7 @@ import { readFixtureReturn } from "../tournaments/tournament-navigation";
 import { useEffect, useMemo, useState } from "react";
 import { TeamBadge, TeamBanner, TeamPeopleIcon, TeamPinIcon } from "@hooma/ui/team";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import type { ManagedTeam, TeamControlDetail } from "../api";
 import { TeamLineupPitch } from "./TeamLineupPitch";
 import { TeamJoinRequestButton } from "./TeamJoinRequestButton";
@@ -18,6 +19,7 @@ import { useTeamsText } from "./use-teams-text";
 export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
   const t = useTeamsText();
   const { api } = useHoomaFrontend();
+  const account = useIdentityScope();
   const location = useLocation();
   const tournamentReturn = readFixtureReturn(location.state);
   const fixtureReturn = readFixtureReturn(location.state?.fixtureReturn);
@@ -67,7 +69,7 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
         <div className="error-box">{error || t("teamError")}</div>
       </div>
     );
-  if (loading || !team)
+  if (loading || !team || team.id !== teamId)
     return (
       <div className="hooma-lane--content">
         <div className="state-card">
@@ -224,7 +226,14 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
         </div>
       </div>
 
-      <PitchGroupBookingCards targetType="TEAM" targetId={team.id} />
+      {account &&
+      (team.players.some((player) => player.userId === account) || roleByUser.has(account)) ? (
+        <PitchGroupBookingCards
+          key={`${account}:${team.id}`}
+          targetType="TEAM"
+          targetId={team.id}
+        />
+      ) : null}
 
       <div className="hooma-lane--content">
         <section className="panel team-public-boundary">
