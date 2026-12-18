@@ -1030,3 +1030,58 @@ test("venue-only fixture changes preserve the exact kickoff instant and require 
     await f.cleanup();
   }
 });
+
+test("legacy venue writes remain visible after rollback and roll-forward", async () => {
+  const f = await fixture(2);
+  try {
+    for (const [index, team] of f.teams.entries()) {
+      const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+    }
+    const started = await f.service.start(f.organizer.id, f.tournament.id, {});
+    const match = started.matches[0]!;
+    const scheduledAt = "2030-11-03T06:30:47.813Z";
+    const venue = { kind: "ADDRESS", address: "19 Rue du Stade" } as const;
+    const read = async () => (await f.service.detail(f.outsider.id, f.tournament.id)).matches[0]!;
+    await f.service.schedule(f.organizer.id, f.tournament.id, match.id, { scheduledAt, venue });
+
+    // 9760104 updates only venueLabel, never the newly added structured column.
+    const legacySave = (venueLabel: string | null) =>
+      db.tournamentMatch.update({ where: { id: match.id }, data: { venueLabel } });
+
+    await legacySave("Rollback Ground");
+    const edited = await read();
+    assert.equal(edited.venueLabel, "Rollback Ground");
+    assert.equal(edited.venue, undefined);
+    assert.equal(edited.scheduledAt, scheduledAt);
+
+    await f.service.schedule(f.organizer.id, f.tournament.id, match.id, { venue });
+    const raw = await db.tournamentMatch.findUniqueOrThrow({ where: { id: match.id } });
+    assert.equal(raw.venueLabel, venue.address, "old readers must see structured writes");
+
+    // The old form resends the displayed label when it edits the kickoff only.
+    await db.tournamentMatch.update({
+      where: { id: match.id },
+      data: { scheduledAt: new Date("2030-11-03T07:00:00.000Z"), venueLabel: venue.address },
+    });
+    assert.deepEqual((await read()).venue, venue, "a resent label must not erase the venue");
+    await f.service.schedule(f.organizer.id, f.tournament.id, match.id, { scheduledAt });
+
+    await legacySave(null);
+    const cleared = await read();
+    assert.equal(cleared.venueLabel, null);
+    assert.equal(cleared.venue, undefined);
+    assert.equal(cleared.scheduledAt, scheduledAt);
+
+    await f.service.schedule(f.organizer.id, f.tournament.id, match.id, { venue });
+    await f.service.schedule(f.organizer.id, f.tournament.id, match.id, {
+      scheduledAt: "2030-11-03T07:00:00.000Z",
+    });
+    assert.deepEqual((await read()).venue, venue, "a kickoff-only update must not erase the venue");
+    await f.service.schedule(f.organizer.id, f.tournament.id, match.id, { venue: null });
+    assert.equal((await read()).venueLabel, null);
+    assert.equal((await read()).venue, undefined);
+  } finally {
+    await f.cleanup();
+  }
+});
