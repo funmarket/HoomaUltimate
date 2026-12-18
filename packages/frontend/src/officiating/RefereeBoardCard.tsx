@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { liveRefereeArabic, liveRefereeEnglish } from "./referee-period-timing";
 import type { ReactNode } from "react";
 import {
@@ -35,6 +36,7 @@ export interface RefereeBoardCardProps {
   /** Upper-case phase label, e.g. "SECOND HALF". */
   readonly phaseLabel: string;
   readonly live: boolean;
+  readonly hideSubstitution?: boolean;
   readonly paused?: boolean;
   readonly clockLabel: string;
   readonly stoppage: { readonly label: string; readonly running: boolean } | null;
@@ -46,7 +48,8 @@ export interface RefereeBoardCardProps {
   readonly outOfPlay?: ReactNode | undefined;
   readonly stoppageReasonControl?: ReactNode | undefined;
   readonly timingSummary?: ReactNode | undefined;
-  readonly onRecordEvent?: ((kind: RefereeEventKind) => unknown) | undefined;
+  readonly onRecordEvent?:
+    ((kind: RefereeEventKind, target: HTMLButtonElement) => unknown) | undefined;
   readonly onStartStoppage?: (() => unknown) | undefined;
   readonly onEndStoppage?: (() => unknown) | undefined;
   readonly onOpenAddedTime?: (() => unknown) | undefined;
@@ -68,6 +71,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
     away,
     phaseLabel,
     live,
+    hideSubstitution = false,
     paused = false,
     clockLabel,
     stoppage,
@@ -88,6 +92,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
     sheet,
   } = props;
 
+  const [allEvents, setAllEvents] = useState(false);
   const copy = arabic ? liveRefereeArabic : liveRefereeEnglish;
   const textDirection = arabic ? "rtl" : "ltr";
   return (
@@ -204,13 +209,13 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
       {live && onRecordEvent ? (
         <>
           <div className="referee-board-card__events-grid" role="group" aria-label={copy.record}>
-            {EVENT_ORDER.map((kind) => (
+            {EVENT_ORDER.filter((kind) => kind !== "SUB" || !hideSubstitution).map((kind) => (
               <button
                 key={kind}
                 type="button"
                 className={`referee-board-card__event referee-board-card__event--${kind.toLowerCase()}`}
                 disabled={pending || !onRecordEvent}
-                onClick={() => onRecordEvent?.(kind)}
+                onClick={(event) => onRecordEvent?.(kind, event.currentTarget)}
                 aria-label={arabic ? copy.actions[kind] : REFEREE_EVENT_LABEL[kind]}
               >
                 <RefereeEventIcon kind={kind} size={28} />
@@ -230,14 +235,30 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
       <section className="referee-board-card__timeline" aria-label={copy.events}>
         <header>
           <h3 dir={textDirection}>{copy.events}</h3>
+          {events.length > 8 ? (
+            <button
+              type="button"
+              className="referee-board-panel__action"
+              aria-expanded={allEvents}
+              onClick={() => setAllEvents((shown) => !shown)}
+            >
+              {arabic
+                ? allEvents
+                  ? "آخر اللقطات"
+                  : "اللقطات الكل ›"
+                : allEvents
+                  ? "Recent events"
+                  : "All events ›"}
+            </button>
+          ) : null}
         </header>
         {events.length === 0 ? (
           <p className="referee-board-card__empty" dir={textDirection}>
             {copy.emptyEvents}
           </p>
         ) : (
-          <ol aria-label={copy.timeline}>
-            {events.map((event) => (
+          <ol aria-label={copy.timeline} tabIndex={0}>
+            {(allEvents ? events : events.slice(0, 8)).map((event) => (
               <li key={event.id}>
                 <span className="referee-board-card__minute">{event.minute}</span>
                 <span className="referee-board-card__event-icon">

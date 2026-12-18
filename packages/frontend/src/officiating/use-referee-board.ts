@@ -11,7 +11,8 @@ import { RecordingBlockedError } from "./recording-outbox";
  * command key. `ambiguous` means no answer was received (network loss, timeout): the outcome is unknown, so the caller
  * must keep its command key and retry with it; the server returns the stored event for an identical retry.
  */
-export type BoardCommandOutcome = "applied" | "queued" | "refused" | "ambiguous" | "stale";
+export type BoardCommandOutcome =
+  "applied" | "queued-offline" | "queued" | "refused" | "ambiguous" | "stale";
 
 /**
  * The Board's server state for one fixture and one viewer scope. Responses are applied only while they still belong
@@ -237,7 +238,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         if (cause instanceof RecordedOfflineError) {
           setSyncError(cause.message);
           await refreshQueuedCount();
-          return "queued";
+          return cause.localOnly ? "queued-offline" : "queued";
         }
         const refused = cause instanceof HoomaApiError;
         setCommandError(messageOf(cause));

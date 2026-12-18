@@ -21,6 +21,22 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
         "OFFICIATING_NOT_READY",
         "Participant or guardian consent is required",
       );
+    const teamOnly = input.rosterMode === "TEAM_ONLY";
+    if (teamOnly && (input.home.length || input.away.length))
+      throw new OfficiatingError(
+        "OFFICIATING_PARTICIPANT_INVALID",
+        "Team-only matches cannot include players",
+      );
+    if (
+      !teamOnly &&
+      [...input.home, ...input.away].some(
+        (player) => !player.nickname?.trim() && !player.registeredUsername,
+      )
+    )
+      throw new OfficiatingError(
+        "OFFICIATING_PARTICIPANT_INVALID",
+        "Enter a nickname or HOOMA username for every player",
+      );
     return this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${ownerUserId} FOR UPDATE`;
       const owner = await tx.user.findUnique({
@@ -60,6 +76,7 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
         }
       }
       if (
+        !teamOnly &&
         !["HOME", "AWAY"].every((side) =>
           participants.some((player) => player.side === side && player.role === "STARTER"),
         )
@@ -164,6 +181,17 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
         where: { fixtureId },
         select: { number: true, role: true, side: true, registeredUserId: true },
       });
+      // This is the team-only mode's canonical shape. Redaction never deletes participant rows.
+      if (existing.length === 0)
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "A team-only match cannot add players",
+        );
+      if (!input.nickname?.trim() && !input.registeredUsername)
+        throw new OfficiatingError(
+          "OFFICIATING_PARTICIPANT_INVALID",
+          "Enter a nickname or HOOMA username for this player",
+        );
       const side = existing.filter((player) => player.side === input.side);
       if (side.length >= 50)
         throw new OfficiatingError(

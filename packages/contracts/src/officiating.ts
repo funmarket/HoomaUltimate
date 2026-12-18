@@ -358,8 +358,6 @@ export type OfficiatingPreparationInput = z.infer<typeof officiatingPreparationI
 export const regulationRulesSchema = z.object({
   template: officiatingRuleTemplateSchema,
   clockMode: z.literal("CONTINUOUS"),
-  /** Frozen at kickoff for an owner-run private fixture without identified players. */
-  privateTeamOnlyIncidents: z.literal(true).optional(),
   halfTimeMinutes: z.number().int().min(0).max(15),
   resolution: z.enum(["DRAW_ALLOWED", "KNOCKOUT", "NO_OFFICIAL_RESULT"]),
 });
@@ -1033,24 +1031,44 @@ const privateParticipantInput = z
     registeredUsername: refereeUsernameSchema.optional(),
   })
   .strict();
-const privateSide = z
-  .array(privateParticipantInput)
-  .min(1)
-  .max(50)
-  .refine(
-    (players) => players.some((player) => player.role === "STARTER"),
-    "Choose at least one starter",
-  );
 export const privateRefereeFixtureCreateSchema = z
   .object({
     homeName: z.string().trim().min(1).max(100),
     awayName: z.string().trim().min(1).max(100),
     scheduledAt: z.string().datetime().optional(),
-    home: privateSide,
-    away: privateSide,
+    home: z.array(privateParticipantInput).max(50),
+    away: z.array(privateParticipantInput).max(50),
+    // Older clients without a mode still submit lineups.
+    rosterMode: z.enum(["LINEUP", "TEAM_ONLY"]).optional(),
     consentAttested: z.literal(true),
   })
-  .strict();
+  .strict()
+  .superRefine(({ rosterMode, home, away }, ctx) => {
+    for (const [side, players] of [
+      ["home", home],
+      ["away", away],
+    ] as const) {
+      if (rosterMode === "TEAM_ONLY") {
+        if (players.length)
+          ctx.addIssue({
+            code: "custom",
+            path: [side],
+            message: "Team-only matches cannot include players",
+          });
+        continue;
+      }
+      if (!players.some((player) => player.role === "STARTER"))
+        ctx.addIssue({ code: "custom", path: [side], message: "Choose at least one starter" });
+      players.forEach((player, index) => {
+        if (!player.nickname && !player.registeredUsername)
+          ctx.addIssue({
+            code: "custom",
+            path: [side, index],
+            message: "Enter this player’s nickname or HOOMA username",
+          });
+      });
+    }
+  });
 export type PrivateRefereeFixtureCreate = z.infer<typeof privateRefereeFixtureCreateSchema>;
 export const privateRefereeFixtureCreatedSchema = z.object({ id, shareToken: z.string().uuid() });
 export const privateRefereeParticipantAddSchema = privateParticipantInput

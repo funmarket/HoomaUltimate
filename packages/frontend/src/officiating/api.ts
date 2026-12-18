@@ -41,7 +41,10 @@ import {
 } from "./recording-outbox";
 
 export class RecordedOfflineError extends Error {
-  constructor(message = "Recorded on this device; synchronization is pending.") {
+  constructor(
+    message = "Recorded on this device; synchronization is pending.",
+    readonly localOnly = false,
+  ) {
     super(message);
     this.name = "RecordedOfflineError";
   }
@@ -438,7 +441,8 @@ export function createRefereeBoardApi(
     if (!stored || stored.frozen)
       throw new Error("The original referee recording could not be prepared");
     await enqueueRecordedCommand(owner, matchId, command);
-    if (!isRecordingOnline()) throw new RecordedOfflineError();
+    if (!isRecordingOnline())
+      throw new RecordedOfflineError("Saved on this device · waiting to sync", true);
     try {
       const state = await flushRecording(tournamentId, matchId, owner);
       if (!state) throw new Error("The original referee recording is unavailable");

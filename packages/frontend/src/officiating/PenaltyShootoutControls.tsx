@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import type { OfficiatingPeriod, OfficiatingState } from "@hooma/contracts/officiating";
 
+import type { BoardCommandOutcome } from "./use-referee-board";
+
 type Command = NonNullable<OfficiatingPeriod["shootoutCommand"]>;
 type Side = "HOME" | "AWAY";
 
@@ -11,7 +13,7 @@ export function PenaltyShootoutControls({
 }: {
   state: OfficiatingState;
   busy: boolean;
-  send: (command: Command) => Promise<"applied" | "queued" | "refused" | "ambiguous" | "stale">;
+  send: (command: Command) => Promise<BoardCommandOutcome>;
 }) {
   const [firstSide, setFirstSide] = useState<Side>("HOME");
   const [playerId, setPlayerId] = useState("");

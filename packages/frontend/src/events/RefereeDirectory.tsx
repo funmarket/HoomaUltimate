@@ -6,7 +6,7 @@ import { useHoomaFrontend } from "../context";
 import { createProfileApi } from "../profile-api";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 
-export function RefereeDirectory() {
+export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undefined }) {
   const { t, language } = useHoomaTranslation("play");
   const listedLabel = language === "ar" ? "في دليل الحكّام" : "Listed referee";
   const { transport } = useHoomaFrontend();
@@ -69,6 +69,11 @@ export function RefereeDirectory() {
                     {listedLabel}
                   </span>
                 </a>
+                {referee.username === ownUsername ? (
+                  <a className="play-action play-action--secondary" href="/referee/center/desk">
+                    {language === "ar" ? "مركز الحكّام" : "Open Referee Center"}
+                  </a>
+                ) : null}
               </li>
             ))}
           </ul>

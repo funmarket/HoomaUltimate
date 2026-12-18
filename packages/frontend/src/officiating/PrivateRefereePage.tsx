@@ -43,6 +43,7 @@ function PrivateRefereeWorkspace({
   const nextKey = useRef(2);
   const [home, setHome] = useState<DraftPlayer[]>([{ key: 0, ...emptyPrivatePlayer() }]);
   const [away, setAway] = useState<DraftPlayer[]>([{ key: 1, ...emptyPrivatePlayer() }]);
+  const [rosterMode, setRosterMode] = useState<"LINEUP" | "TEAM_ONLY">("LINEUP");
   const [homeName, setHomeName] = useState("");
   const [awayName, setAwayName] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
@@ -113,6 +114,22 @@ function PrivateRefereeWorkspace({
   async function create(event: FormEvent) {
     event.preventDefault();
     if (!consent || pending.current) return;
+    if (rosterMode === "LINEUP") {
+      for (const [index, players] of [home, away].entries()) {
+        const side = index === 0 ? "Home" : "Away";
+        if (!players.some((player) => player.role === "STARTER")) {
+          setError(`${side}: choose at least one starter.`);
+          return;
+        }
+        const blank = players.findIndex(
+          (player) => !player.nickname.trim() && !player.registeredUsername.trim(),
+        );
+        if (blank >= 0) {
+          setError(`${side} player ${blank + 1}: add a nickname or HOOMA username.`);
+          return;
+        }
+      }
+    }
     pending.current = true;
     setBusy(true);
     setError("");
@@ -120,8 +137,9 @@ function PrivateRefereeWorkspace({
       const result = await api.createPrivateFixture({
         homeName: homeName.trim(),
         awayName: awayName.trim(),
-        home: home.map(privatePlayerInput),
-        away: away.map(privatePlayerInput),
+        rosterMode,
+        home: rosterMode === "TEAM_ONLY" ? [] : home.map(privatePlayerInput),
+        away: rosterMode === "TEAM_ONLY" ? [] : away.map(privatePlayerInput),
         consentAttested: true,
         ...(scheduledAt && { scheduledAt: new Date(scheduledAt).toISOString() }),
       });
@@ -370,8 +388,43 @@ function PrivateRefereeWorkspace({
               onChange={(event) => setScheduledAt(event.target.value)}
             />
           </label>
-          {sideForm("Home", home, setHome)}
-          {sideForm("Away", away, setAway)}
+          <label className="hooma-field">
+            {isArabic ? "كيفاش تحب تسجّل الماتش؟" : "How do you want to record this match?"}
+            <select
+              value={rosterMode}
+              onChange={(event) => {
+                setRosterMode(event.target.value === "TEAM_ONLY" ? "TEAM_ONLY" : "LINEUP");
+                setConsent(false);
+                setError("");
+              }}
+            >
+              <option value="LINEUP">
+                {isArabic
+                  ? "التشكيلة كاملة للزوز فرق"
+                  : "Full lineups · enter players on both teams"}
+              </option>
+              <option value="TEAM_ONLY">
+                {isArabic ? "الفرق فقط، من غير أسامي لاعبين" : "Teams only · no players"}
+              </option>
+            </select>
+          </label>
+          {rosterMode === "TEAM_ONLY" ? (
+            <p>
+              {isArabic
+                ? "الڨولات والفاولات والكروت تتحسب على الفريق. ما فماش أسامي لاعبين ولا تبديلات."
+                : "Goals, fouls and cards are recorded against the team. No players or substitutions are recorded."}
+            </p>
+          ) : (
+            <>
+              <p>
+                {isArabic
+                  ? "لكل لاعب، اكتب اسم ولا حساب HOOMA."
+                  : "Enter a nickname or HOOMA username for every player on both teams."}
+              </p>
+              {sideForm("Home", home, setHome)}
+              {sideForm("Away", away, setAway)}
+            </>
+          )}
           <label className="private-referee__consent">
             <input
               type="checkbox"
@@ -379,8 +432,9 @@ function PrivateRefereeWorkspace({
               onChange={(event) => setConsent(event.target.checked)}
               required
             />
-            I confirm the players, or their guardians if minors, agree to participate and to let
-            signed-in HOOMA users see their chosen labels and recorded match events.
+            {rosterMode === "TEAM_ONLY"
+              ? "I confirm the players, or their guardians if minors, agree to participate and to let signed-in HOOMA users see team-level match events."
+              : "I confirm the players, or their guardians if minors, agree to participate and to let signed-in HOOMA users see their chosen labels and recorded match events."}
           </label>
           {error ? <p role="alert">{error}</p> : null}
           <button className="referee-board-panel__action" type="submit" disabled={busy || !consent}>

@@ -43,10 +43,13 @@ test("private fixture: canonical report, shared read projections, owner-only wri
     consentAttested: true as const,
     home: [
       { nickname: "Player Name", number: 10, role: "STARTER" as const },
-      { role: "STARTER" as const },
+      { nickname: "Home numbered", role: "STARTER" as const },
       { nickname: "Registered bench", number: 21, role: "BENCH" as const, registeredUsername },
     ],
-    away: [{ role: "STARTER" as const }, { role: "STARTER" as const }],
+    away: [
+      { nickname: "Away numbered one", role: "STARTER" as const },
+      { nickname: "Away numbered two", role: "STARTER" as const },
+    ],
   };
   const usersBefore = await db.user.count();
   const presentationsBefore = await db.userPresentation.count();
@@ -56,6 +59,15 @@ test("private fixture: canonical report, shared read projections, owner-only wri
   });
   const { id, shareToken } = await fixtures.create(owner.id, input);
   try {
+    // Exercise existing numbered display labels through consent withdrawal, not incomplete lineups.
+    for (const player of await db.officiatingPrivateParticipant.findMany({
+      where: {
+        fixtureId: id,
+        nickname: { in: ["Home numbered", "Away numbered one", "Away numbered two"] },
+      },
+      select: { id: true },
+    }))
+      await fixtures.anonymize(owner.id, id, player.id);
     const read = () => service.state(owner.id, id, id);
     let state = await read();
     assert.equal(state.privateFixtureId, id);
@@ -554,7 +566,7 @@ test("private fixture: canonical report, shared read projections, owner-only wri
   }
 });
 
-test("only a private kickoff without player identities enables team-only fouls and cards", async () => {
+test("a private team-only match starts with zero players and records team incidents", async () => {
   const owner = await db.user.create({ data: { identities: ["REFEREE"] } });
   await db.userPresentation.create({
     data: {
@@ -566,30 +578,45 @@ test("only a private kickoff without player identities enables team-only fouls a
   const { fixtures, service } = privateRefereeBoard(db);
   const ids: string[] = [];
   try {
-    for (const nickname of ["Named starter", undefined]) {
-      const { id } = await fixtures.create(owner.id, {
+    for (const teamOnly of [false, true]) {
+      const { id, shareToken } = await fixtures.create(owner.id, {
         consentAttested: true,
         homeName: "Home QA",
         awayName: "Away QA",
-        home: [{ ...(nickname && { nickname }), role: "STARTER" }],
-        away: [{ role: "STARTER" }],
+        rosterMode: teamOnly ? "TEAM_ONLY" : "LINEUP",
+        home: teamOnly ? [] : [{ nickname: "Named starter", role: "STARTER" }],
+        away: teamOnly ? [] : [{ nickname: "Other starter", role: "STARTER" }],
       });
       ids.push(id);
       const read = () => service.state(owner.id, id, id);
       const initial = await read();
+      if (teamOnly) {
+        assert.equal(await db.officiatingPrivateParticipant.count({ where: { fixtureId: id } }), 0);
+        await assert.rejects(
+          fixtures.addParticipant(owner.id, id, {
+            side: "HOME",
+            nickname: "Cannot switch modes",
+            role: "STARTER",
+            consentAttested: true,
+            expectedRevision: initial.revision,
+          }),
+          { code: "OFFICIATING_INVALID_TRANSITION" },
+        );
+      }
       const prepared = await service.period(owner.id, id, id, preparationCommand(initial.revision));
       const started = await service.period(owner.id, id, id, {
         command: "KICKOFF",
         expectedRevision: prepared.revision,
       });
-      const mode = () => read().then((state) => state.rules?.regulation?.privateTeamOnlyIncidents);
-      assert.equal(await mode(), nickname ? undefined : true);
-      if (nickname) {
+      if (!teamOnly) {
         await fixtures.anonymize(owner.id, id, started.lineup.home.players[0]!.userId);
         assert.equal((await read()).lineup.home.players[0]?.name, "#1");
-        assert.equal(await mode(), undefined, "redaction does not enable team-only mode");
+        assert.equal((await read()).lineup.away.players.length, 1);
         continue;
       }
+      assert.equal(started.phase, "FIRST_HALF");
+      assert.deepEqual(started.lineup.home.players, []);
+      assert.deepEqual(started.lineup.away.players, []);
       const foul = await service.recordEvent(owner.id, id, id, {
         kind: "FOUL",
         side: "HOME",
@@ -612,8 +639,16 @@ test("only a private kickoff without player identities enables team-only fouls a
       const saved = await read();
       assert.equal(saved.timeline.filter((row) => row.kind === "CARD").length, 1);
       assert.equal(saved.timeline.find((row) => row.kind === "CARD")?.playerUserId, null);
-      assert.equal(saved.lineup.home.players[0]?.dismissed, false);
-      assert.equal(saved.lineup.home.players[0]?.onField, true);
+      const share = await service.privateFixtureShare(owner.id, shareToken);
+      assert.equal(share.access, "FULL");
+      if (share.access !== "FULL") throw new Error("Expected full team statistics");
+      assert.equal(share.stats?.home.fouls, 1);
+      assert.equal(share.stats?.home.redCards, 1);
+      assert.ok(share.events.every((event) => event.playerName === null));
+      assert.deepEqual((await service.privateFixtureShare(null, shareToken)).redactedLabels, []);
+      assert.deepEqual(saved.lineup.home.players, []);
+      assert.deepEqual(saved.lineup.away.players, []);
+      assert.equal(await db.officiatingPrivateParticipant.count({ where: { fixtureId: id } }), 0);
     }
   } finally {
     for (const id of ids) {
@@ -684,7 +719,7 @@ test("private fixture HTTP endpoints enforce authenticated owner and consent", a
       homeName: "External home",
       awayName: "External away",
       home: [{ role: "STARTER", nickname: "Guest striker", number: 1 }],
-      away: [{ role: "STARTER" }],
+      away: [{ role: "STARTER", nickname: "Guest defender" }],
       consentAttested: true,
     };
     const endpoint = "/api/v1/officiating/private";
@@ -693,6 +728,18 @@ test("private fixture HTTP endpoints enforce authenticated owner and consent", a
       consentAttested: false,
     });
     assert.equal(withoutConsent.status, 400);
+    assert.equal(
+      (await call("POST", endpoint, owner.cookie, { ...input, away: [{ role: "STARTER" }] }))
+        .status,
+      400,
+      "an incomplete lineup must not create placeholder players",
+    );
+    assert.equal(
+      (await call("POST", endpoint, owner.cookie, { ...input, rosterMode: "TEAM_ONLY", away: [] }))
+        .status,
+      400,
+      "team-only mode cannot mix team-only and a real lineup",
+    );
     const notReferee = await call("POST", endpoint, outsider.cookie, input);
     assert.equal(notReferee.status, 403);
     const created = await call("POST", endpoint, owner.cookie, input);

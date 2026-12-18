@@ -111,6 +111,13 @@ export function RefereeBoardPanel({
     closeRecording,
   } = useRefereeBoard(api, tournamentId, matchId);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
+  const eventTrigger = useRef<HTMLButtonElement | null>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const restoreEventFocus = useRef(false);
+  const [incidentPlayer, setIncidentPlayer] = useState("");
+  const [incoming, setIncoming] = useState("");
+  const [linkedFoul, setLinkedFoul] = useState("");
+  const [eventAwaiting, setEventAwaiting] = useState(false);
   const [sheetSide, setSheetSide] = useState<"HOME" | "AWAY">("HOME");
   const [scorer, setScorer] = useState("");
   const [assister, setAssister] = useState("");
@@ -144,9 +151,50 @@ export function RefereeBoardPanel({
     signature: string;
   } | null>(null);
 
+  const closeEventSheet = useCallback(() => {
+    restoreEventFocus.current = true;
+    setSheet(null);
+    setOutgoing(null);
+    setIncoming("");
+    setIncidentPlayer("");
+    setLinkedFoul("");
+    setEventAwaiting(false);
+    setScorer("");
+    setAssister("");
+    setOwnGoal(false);
+    setCorrectsEventId("");
+    setCardKind("YELLOW");
+  }, []);
+
+  useEffect(() => {
+    if (sheet && !busy && !popup.current?.contains(document.activeElement)) {
+      const focus =
+        popup.current?.querySelector<HTMLButtonElement>("button:enabled") ?? popup.current;
+      focus?.focus({ preventScroll: true });
+    } else if (!sheet && !busy && restoreEventFocus.current) {
+      restoreEventFocus.current = false;
+      eventTrigger.current?.focus({ preventScroll: true });
+      eventTrigger.current = null;
+    }
+  }, [sheet, busy]);
+
+  useEffect(() => {
+    if (!eventAwaiting || !receiptKey) return;
+    if (state?.timeline.some((event) => event.commandKey === receiptKey)) {
+      pendingEvent.current = null;
+      closeEventSheet();
+    }
+  }, [eventAwaiting, receiptKey, state, closeEventSheet]);
+
   // A different fixture or viewer discards every selection, sheet and pending command key from the previous context.
   useEffect(() => {
     pendingEvent.current = null;
+    eventTrigger.current = null;
+    restoreEventFocus.current = false;
+    setEventAwaiting(false);
+    setIncidentPlayer("");
+    setIncoming("");
+    setLinkedFoul("");
     setConsoleContext(undefined);
     setSheet(null);
     setSheetSide("HOME");
@@ -279,13 +327,23 @@ export function RefereeBoardPanel({
   const sideLineup: OfficiatingSideLineup = state.lineup[sheetSide === "HOME" ? "home" : "away"];
   const onField = sideLineup.players.filter((player) => player.onField);
   const bench = sideLineup.players.filter((player) => !player.onField && !player.dismissed);
+  const teamOnlyIncidents = isPrivateTeamOnly(state);
+  const incidentPlayers = sideLineup.players.filter((player) => !player.dismissed);
+  const focusEventSheet = (kind: RefereeEventKind, target: HTMLButtonElement) => {
+    eventTrigger.current = target;
+    setSheet(kind);
+  };
+
   // A yellow or red card links to one foul on the same side that has no card yet, against the foul's player.
   const carded = new Set(
     state.timeline.filter((e) => e.kind === "CARD" && e.foulEventId).map((e) => e.foulEventId),
   );
   const linkableFouls = state.timeline.filter(
     (e) =>
-      e.kind === "FOUL" && e.side === sheetSide && e.playerUserId !== null && !carded.has(e.id),
+      e.kind === "FOUL" &&
+      e.side === sheetSide &&
+      e.playerUserId === (teamOnlyIncidents ? null : incidentPlayer || undefined) &&
+      !carded.has(e.id),
   );
   // The receipt is the stored event the server returned for this viewer's last command, found by its command key.
   const receipt = receiptKey
@@ -324,27 +382,23 @@ export function RefereeBoardPanel({
     const commandKey = reusable ? pending.key : `ref-${crypto.randomUUID()}`;
     pendingEvent.current = { context: contextKey, key: commandKey, signature };
     setReceiptKey(commandKey);
-    return run(
-      (expectedRevision) =>
-        api.recordEvent(tournamentId, matchId, {
-          ...eventPayload(input, side, cardKind),
-          commandKey,
-          expectedRevision,
-        } as OfficiatingEvent),
-      () => {
-        pendingEvent.current = null;
-        setSheet(null);
-        setOutgoing(null);
-        setScorer("");
-        setAssister("");
-        setOwnGoal(false);
-        setCorrectsEventId("");
-      },
+    return run((expectedRevision) =>
+      api.recordEvent(tournamentId, matchId, {
+        ...eventPayload(input, side, cardKind),
+        commandKey,
+        expectedRevision,
+      } as OfficiatingEvent),
     ).then((outcome) => {
-      // A refusal releases the key, so the next action is a new event. An unknown outcome keeps the key for the retry.
-      if (outcome === "refused") {
+      if (pendingEvent.current?.key !== commandKey) return outcome;
+      if (outcome === "applied" || outcome === "queued-offline") {
+        pendingEvent.current = null;
+        closeEventSheet();
+      } else if (outcome === "refused") {
         pendingEvent.current = null;
         setReceiptKey(null);
+      } else if (sheet && (outcome === "queued" || outcome === "ambiguous")) {
+        // Keep the decision fixed while replay or confirmation is unresolved.
+        setEventAwaiting(true);
       }
       return outcome;
     });
@@ -422,9 +476,10 @@ export function RefereeBoardPanel({
       presentation,
     );
   }
+
   const boardContent = (
     <section className="referee-board-panel" aria-label="Referee Board">
-      {state.privateFixtureId && state.viewer.role === "OFFICIAL" ? (
+      {state.privateFixtureId && !teamOnlyIncidents && state.viewer.role === "OFFICIAL" ? (
         <PrivateFixtureRoster
           key={contextKey}
           state={state}
@@ -570,10 +625,10 @@ export function RefereeBoardPanel({
             : queuedCount > 0
               ? syncBlocked
                 ? "Saved on this device; synchronization is blocked."
-                : "Saved on this device; waiting to synchronize."
+                : "Saved on this device · waiting to sync"
               : busy
                 ? "Recording…"
-                : "Not confirmed by the server yet. Choose the same event again to retry it."}
+                : "Not confirmed by the server yet. Check sync before recording again."}
         </p>
       ) : null}
       {queuedCount > 0 || syncError || syncing || (!online && state.viewer.role === "OFFICIAL") ? (
@@ -965,7 +1020,7 @@ export function RefereeBoardPanel({
                     type="button"
                     className="referee-board-panel__action"
                     disabled={busy}
-                    onClick={() => setSheet("GOAL")}
+                    onClick={(event) => focusEventSheet("GOAL", event.currentTarget)}
                   >
                     Correct goal attribution
                   </button>
@@ -1029,7 +1084,9 @@ export function RefereeBoardPanel({
             ) : null}
           </>
         }
-        onRecordEvent={canRecord ? (kind) => setSheet(kind) : undefined}
+        sheet={renderEventSheet(state, sheet)}
+        hideSubstitution={teamOnlyIncidents}
+        onRecordEvent={canRecord ? focusEventSheet : undefined}
         onStartStoppage={
           canRecord && !stoppageRunning
             ? () =>
@@ -1172,220 +1229,6 @@ export function RefereeBoardPanel({
         }
       />
 
-      {sheet && (canRecord || (canCorrectReview && sheet === "GOAL")) ? (
-        <div className="referee-board-panel__sheet" role="group" aria-label={`Record ${sheet}`}>
-          <div className="referee-board-panel__sides" role="tablist">
-            {(["HOME", "AWAY"] as const).map((side) => (
-              <button
-                key={side}
-                type="button"
-                role="tab"
-                aria-selected={sheetSide === side}
-                className="referee-board-panel__action"
-                onClick={() => {
-                  setSheetSide(side);
-                  setOutgoing(null);
-                  setScorer("");
-                  setAssister("");
-                  setCorrectsEventId("");
-                }}
-              >
-                {side === "HOME"
-                  ? (state.fixture.home.name ?? "Home")
-                  : (state.fixture.away.name ?? "Away")}
-              </button>
-            ))}
-          </div>
-          {sheet === "CARD" ? (
-            <div className="referee-board-panel__cards" role="radiogroup" aria-label="Card">
-              {(["WARNING", "YELLOW", "RED"] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  role="radio"
-                  aria-checked={cardKind === kind}
-                  className="referee-board-panel__action"
-                  onClick={() => setCardKind(kind)}
-                >
-                  {kind}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {sheet === "SUB" && !outgoing ? (
-            <p className="referee-board-panel__status">Choose the player coming off.</p>
-          ) : null}
-          {sheet === "GOAL" ? (
-            <div className="referee-board-panel__row">
-              <label className="referee-board-panel__field">
-                <span>Goal</span>
-                <select
-                  value={correctsEventId}
-                  onChange={(event) => {
-                    setCorrectsEventId(event.target.value);
-                    setScorer("");
-                    setAssister("");
-                  }}
-                >
-                  <option value="">
-                    {canCorrectReview ? "Select a recorded goal" : "New goal"}
-                  </option>
-                  {state.timeline
-                    .filter((event) => event.kind === "GOAL" && event.side === sheetSide)
-                    .map((event) => (
-                      <option key={event.id} value={event.id}>
-                        {Math.floor(event.clockSeconds / 60)}′ {event.playerName ?? "Unknown"}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label className="referee-board-panel__field">
-                <span>Own goal</span>
-                <input
-                  type="checkbox"
-                  checked={ownGoal}
-                  onChange={(event) => {
-                    setOwnGoal(event.target.checked);
-                    setScorer("");
-                    setAssister("");
-                  }}
-                />
-              </label>
-              <label className="referee-board-panel__field">
-                <span>Scorer</span>
-                <select
-                  value={scorer}
-                  onChange={(event) => {
-                    setScorer(event.target.value);
-                    setAssister("");
-                  }}
-                >
-                  <option value="">Unknown scorer</option>
-                  {(ownGoal
-                    ? state.lineup[sheetSide === "HOME" ? "away" : "home"].players
-                    : sideLineup.players
-                  )
-                    .filter((player) => correctsEventId || player.onField)
-                    .map((player) => (
-                      <option key={player.userId} value={player.userId}>
-                        {player.name ?? "Player"}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {!ownGoal && scorer ? (
-                <label className="referee-board-panel__field">
-                  <span>Assist</span>
-                  <select value={assister} onChange={(event) => setAssister(event.target.value)}>
-                    <option value="">No recorded assist</option>
-                    {sideLineup.players
-                      .filter(
-                        (player) => player.userId !== scorer && (correctsEventId || player.onField),
-                      )
-                      .map((player) => (
-                        <option key={player.userId} value={player.userId}>
-                          {player.name ?? "Player"}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              ) : null}
-              <button
-                type="button"
-                className="referee-board-panel__action"
-                disabled={busy || (canCorrectReview && !correctsEventId)}
-                onClick={() =>
-                  void recordWithKey({
-                    kind: "GOAL",
-                    playerUserId: scorer || null,
-                    ownGoal,
-                    assistUserId: assister || null,
-                    ...(correctsEventId && { correctsEventId }),
-                  })
-                }
-              >
-                {correctsEventId ? "Correct attribution" : "Record goal"}
-              </button>
-            </div>
-          ) : sheet === "CARD" && cardKind !== "WARNING" && linkableFouls.length > 0 ? (
-            <div className="referee-board-panel__fouls" role="group" aria-label="Linked foul">
-              {linkableFouls.length === 0 ? (
-                <p className="referee-board-panel__status">
-                  No unlinked foul on this side. Record the foul first, then the card.
-                </p>
-              ) : (
-                <p className="referee-board-panel__status">Choose the foul this card belongs to.</p>
-              )}
-              <ul className="referee-board-panel__players">
-                {linkableFouls.map((foul) => (
-                  <li key={foul.id}>
-                    <button
-                      type="button"
-                      className="referee-board-panel__action"
-                      disabled={busy}
-                      onClick={() =>
-                        void recordWithKey({
-                          kind: "CARD",
-                          playerUserId: foul.playerUserId,
-                          foulEventId: foul.id,
-                        })
-                      }
-                    >
-                      {`${foul.playerName ?? "Player"} · ${["First half", "Second half", "Extra time first half", "Extra time second half"][foul.periodNumber - 1]} ${Math.floor(foul.clockSeconds / 60)}′`}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <ul className="referee-board-panel__players">
-              {(sheet === "SUB" && !outgoing
-                ? onField
-                : sheet === "SUB"
-                  ? bench
-                  : sideLineup.players
-              ).map((player) => (
-                <li key={player.userId}>
-                  <button
-                    type="button"
-                    className="referee-board-panel__action"
-                    disabled={busy}
-                    onClick={() => {
-                      if (sheet === "SUB") {
-                        if (!outgoing) setOutgoing(player.userId);
-                        else
-                          void recordWithKey({
-                            kind: "SUB",
-                            playerUserId: outgoing,
-                            incomingUserId: player.userId,
-                          });
-                      } else {
-                        void recordWithKey({
-                          kind: sheet,
-                          playerUserId: player.userId,
-                        });
-                      }
-                    }}
-                  >
-                    {player.name ?? "Player"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <button
-            type="button"
-            className="referee-board-panel__action"
-            onClick={() => {
-              setSheet(null);
-              setOutgoing(null);
-            }}
-          >
-            Cancel
-          </button>
-        </div>
-      ) : null}
-
       {error && error !== syncError ? (
         <p className="referee-board-panel__status" role="alert">
           {error}
@@ -1393,6 +1236,368 @@ export function RefereeBoardPanel({
       ) : null}
     </section>
   );
+  function renderEventSheet(state: OfficiatingState, sheet: RefereeEventKind | null) {
+    if (!sheet || (!canRecord && !(canCorrectReview && sheet === "GOAL"))) return null;
+    const pickerPlayerLabel = (name: string | null) =>
+      (state.privateFixtureId ? name?.replace(/^(.+) · (#\d+)$/, "$2 $1") : name) ??
+      (isArabic ? "لاعب" : "Player");
+    return (
+      <>
+        <div className="referee-board-panel__popup-scrim" aria-hidden="true" />
+        <div
+          ref={popup}
+          tabIndex={-1}
+          className="referee-board-panel__popup"
+          role="dialog"
+          aria-modal="true"
+          aria-label={isArabic ? copy.actions[sheet] : `Record ${sheet}`}
+          dir={isArabic ? "rtl" : "ltr"}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              if (!busy && !eventAwaiting) closeEventSheet();
+            }
+            if (event.key === "Tab") {
+              const controls = Array.from(
+                event.currentTarget.querySelectorAll<HTMLElement>(
+                  "button:not(:disabled), select:not(:disabled), input:not(:disabled), summary",
+                ),
+              ).filter((control) => control.getClientRects().length);
+              const next = event.shiftKey ? controls.at(-1) : controls[0];
+              const edge = event.shiftKey ? controls[0] : controls.at(-1);
+              if (!controls.length || document.activeElement === edge) {
+                event.preventDefault();
+                next?.focus();
+              }
+            }
+          }}
+        >
+          <fieldset disabled={busy || eventAwaiting} className="referee-board-panel__popup-fields">
+            <legend>{isArabic ? copy.actions[sheet] : `Record ${sheet.toLowerCase()}`}</legend>
+            <div className="referee-board-panel__sides" role="tablist">
+              {(["HOME", "AWAY"] as const).map((side) => (
+                <button
+                  key={side}
+                  type="button"
+                  role="tab"
+                  aria-selected={sheetSide === side}
+                  className="referee-board-panel__action"
+                  onClick={() => {
+                    setSheetSide(side);
+                    setOutgoing(null);
+                    setIncoming("");
+                    setIncidentPlayer("");
+                    setLinkedFoul("");
+                    setScorer("");
+                    setAssister("");
+                    setCorrectsEventId("");
+                  }}
+                >
+                  {side === "HOME"
+                    ? (state.fixture.home.name ?? "Home")
+                    : (state.fixture.away.name ?? "Away")}
+                </button>
+              ))}
+            </div>
+            {sheet === "CARD" ? (
+              <div
+                className="referee-board-panel__cards"
+                role="radiogroup"
+                aria-label={isArabic ? "نوع الورقة" : "Card"}
+              >
+                {(["WARNING", "YELLOW", "RED"] as const).map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    role="radio"
+                    aria-checked={cardKind === kind}
+                    className="referee-board-panel__action"
+                    onClick={() => {
+                      setCardKind(kind);
+                      setLinkedFoul("");
+                    }}
+                  >
+                    {isArabic
+                      ? ({ WARNING: "تنبيه", YELLOW: "صفراء", RED: "حمراء" } as const)[kind]
+                      : kind}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {sheet === "GOAL" ? (
+              <div className="referee-board-panel__row">
+                <label className="referee-board-panel__field">
+                  <span>Goal</span>
+                  <select
+                    value={correctsEventId}
+                    onChange={(event) => {
+                      setCorrectsEventId(event.target.value);
+                      setScorer("");
+                      setAssister("");
+                    }}
+                  >
+                    <option value="">
+                      {canCorrectReview ? "Select a recorded goal" : "New goal"}
+                    </option>
+                    {state.timeline
+                      .filter((event) => event.kind === "GOAL" && event.side === sheetSide)
+                      .map((event) => (
+                        <option key={event.id} value={event.id}>
+                          {Math.floor(event.clockSeconds / 60)}′ {event.playerName ?? "Unknown"}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                {!teamOnlyIncidents ? (
+                  <>
+                    <label className="referee-board-panel__field">
+                      <span>{isArabic ? "مسجّل الهدف" : "Scorer"}</span>
+                      <select
+                        value={scorer}
+                        onChange={(event) => {
+                          setScorer(event.target.value);
+                          setAssister("");
+                        }}
+                      >
+                        <option value="">
+                          {isArabic ? "مسجّل الهدف موش معروف" : "Unknown scorer"}
+                        </option>
+                        {(ownGoal
+                          ? state.lineup[sheetSide === "HOME" ? "away" : "home"].players
+                          : sideLineup.players
+                        )
+                          .filter((player) => correctsEventId || player.onField)
+                          .map((player) => (
+                            <option key={player.userId} value={player.userId}>
+                              {pickerPlayerLabel(player.name)}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <details>
+                      <summary>{isArabic ? "خيارات أخرى" : "More options"}</summary>
+                      <label className="referee-board-panel__field">
+                        <span>{isArabic ? "هدف في مرماه" : "Own goal"}</span>
+                        <input
+                          type="checkbox"
+                          checked={ownGoal}
+                          onChange={(event) => {
+                            setOwnGoal(event.target.checked);
+                            setScorer("");
+                            setAssister("");
+                          }}
+                        />
+                      </label>
+                      {!ownGoal && scorer ? (
+                        <label className="referee-board-panel__field">
+                          <span>{isArabic ? "التمريرة الحاسمة" : "Assist"}</span>
+                          <select
+                            value={assister}
+                            onChange={(event) => setAssister(event.target.value)}
+                          >
+                            <option value="">No recorded assist</option>
+                            {sideLineup.players
+                              .filter(
+                                (player) =>
+                                  player.userId !== scorer && (correctsEventId || player.onField),
+                              )
+                              .map((player) => (
+                                <option key={player.userId} value={player.userId}>
+                                  {pickerPlayerLabel(player.name)}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                      ) : null}
+                    </details>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  className="referee-board-panel__action"
+                  disabled={busy || (canCorrectReview && !correctsEventId)}
+                  onClick={() =>
+                    void recordWithKey({
+                      kind: "GOAL",
+                      playerUserId: scorer || null,
+                      ownGoal,
+                      assistUserId: assister || null,
+                      ...(correctsEventId && { correctsEventId }),
+                    })
+                  }
+                >
+                  {correctsEventId
+                    ? isArabic
+                      ? "صحّح المسجّل"
+                      : "Correct attribution"
+                    : isArabic
+                      ? "سجّل الهدف"
+                      : "Record goal"}
+                </button>
+              </div>
+            ) : (
+              <>
+                {sheet === "SUB" ? (
+                  <>
+                    <label className="referee-board-panel__field">
+                      <span>{isArabic ? "يخرج" : "Off"}</span>
+                      <select
+                        value={outgoing ?? ""}
+                        onChange={(event) => {
+                          setOutgoing(event.target.value || null);
+                          setIncoming("");
+                        }}
+                      >
+                        <option value="">{isArabic ? "اختار لاعب" : "Choose player"}</option>
+                        {onField.map((player) => (
+                          <option key={player.userId} value={player.userId}>
+                            {pickerPlayerLabel(player.name)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="referee-board-panel__field">
+                      <span>{isArabic ? "يدخل" : "On"}</span>
+                      <select
+                        disabled={!outgoing}
+                        value={incoming}
+                        onChange={(event) => setIncoming(event.target.value)}
+                      >
+                        <option value="">{isArabic ? "اختار لاعب" : "Choose player"}</option>
+                        {bench.map((player) => (
+                          <option key={player.userId} value={player.userId}>
+                            {pickerPlayerLabel(player.name)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                ) : teamOnlyIncidents ? (
+                  <p className="referee-board-panel__status">
+                    {isArabic ? "للفريق فقط، من غير لاعب" : "Team only · no player"}
+                  </p>
+                ) : (
+                  <label className="referee-board-panel__field">
+                    <span>{isArabic ? "اللاعب" : "Player"}</span>
+                    <select
+                      value={incidentPlayer}
+                      onChange={(event) => {
+                        setIncidentPlayer(event.target.value);
+                        setLinkedFoul("");
+                      }}
+                    >
+                      <option value="">{isArabic ? "اختار لاعب" : "Choose player"}</option>
+                      {incidentPlayers.map((player) => (
+                        <option key={player.userId} value={player.userId}>
+                          {pickerPlayerLabel(player.name)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {sheet === "CARD" && cardKind !== "WARNING" && linkableFouls.length > 0 ? (
+                  <label className="referee-board-panel__field">
+                    <span>{isArabic ? "الخطأ المرتبط" : "Linked foul"}</span>
+                    <select
+                      value={linkedFoul}
+                      onChange={(event) => setLinkedFoul(event.target.value)}
+                    >
+                      <option value="">{isArabic ? "بلا خطأ مرتبط" : "No linked foul"}</option>
+                      {linkableFouls.map((foul) => (
+                        <option key={foul.id} value={foul.id}>
+                          {
+                            PERIOD_LABEL[
+                              foul.periodNumber === 1
+                                ? "FIRST_HALF"
+                                : foul.periodNumber === 2
+                                  ? "SECOND_HALF"
+                                  : foul.periodNumber === 3
+                                    ? "ET_FIRST_HALF"
+                                    : "ET_SECOND_HALF"
+                            ]
+                          }{" "}
+                          {Math.floor(foul.clockSeconds / 60)}′
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                <button
+                  type="button"
+                  className="referee-board-panel__action"
+                  disabled={
+                    sheet === "SUB"
+                      ? !outgoing || !incoming
+                      : !teamOnlyIncidents &&
+                        !incidentPlayers.some((player) => player.userId === incidentPlayer)
+                  }
+                  onClick={() =>
+                    void recordWithKey(
+                      sheet === "SUB"
+                        ? { kind: "SUB", playerUserId: outgoing, incomingUserId: incoming }
+                        : {
+                            kind: sheet,
+                            playerUserId: teamOnlyIncidents ? null : incidentPlayer,
+                            ...(sheet === "CARD" && { foulEventId: linkedFoul || null }),
+                          },
+                    )
+                  }
+                >
+                  {isArabic
+                    ? ({ FOUL: "سجّل الخطأ", CARD: "سجّل الورقة", SUB: "أكّد التبديل" } as const)[
+                        sheet
+                      ]
+                    : (
+                        {
+                          FOUL: "Record foul",
+                          CARD: "Save card",
+                          SUB: "Confirm substitution",
+                        } as const
+                      )[sheet]}
+                </button>
+              </>
+            )}
+          </fieldset>
+          {error ? (
+            <p className="referee-board-panel__status" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {eventAwaiting ? (
+            <button
+              type="button"
+              className="referee-board-panel__action"
+              disabled={busy || syncing || !online}
+              onClick={() => void reload()}
+            >
+              {syncBlocked
+                ? isArabic
+                  ? "حدّث الماتش"
+                  : "Refresh match"
+                : isArabic
+                  ? "عاود المزامنة"
+                  : "Retry sync"}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="referee-board-panel__action"
+            disabled={busy || (eventAwaiting && !syncBlocked)}
+            onClick={closeEventSheet}
+          >
+            {eventAwaiting && syncBlocked
+              ? isArabic
+                ? "ارجع للوحة الحكم"
+                : "Back to Board"
+              : isArabic
+                ? "إلغاء"
+                : "Cancel"}
+          </button>
+        </div>
+      </>
+    );
+  }
   const console = (
     <RefereeConsole key={contextKey} focused={inConsole} onExit={exitConsole}>
       {boardContent}
@@ -1558,8 +1763,17 @@ function eventPayload(
   return { kind: input.kind, side, playerUserId: input.playerUserId };
 }
 
+function isPrivateTeamOnly(state: OfficiatingState) {
+  return Boolean(
+    state.privateFixtureId &&
+    !state.lineup.home.players.length &&
+    !state.lineup.away.players.length,
+  );
+}
+
 function toCardModel(state: OfficiatingState, liveExtraSeconds: number, isArabic: boolean) {
   const copy = isArabic ? liveRefereeArabic : liveRefereeEnglish;
+  const showOnFieldCounts = Boolean(state.kickedOffAt) && !isPrivateTeamOnly(state);
   const scheduled = state.fixture.scheduledAt ? new Date(state.fixture.scheduledAt) : null;
   const kickoffLabel = [scheduled?.toLocaleString(), state.fixture.venueLabel]
     .filter(Boolean)
@@ -1569,7 +1783,7 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number, isArabic
       name: state.fixture.home.name ?? "Home",
       badgeUrl: state.fixture.home.badgeUrl,
       score: state.abandoned ? null : state.score.home,
-      ...(state.kickedOffAt &&
+      ...(showOnFieldCounts &&
         state.lineup.home.frozen && {
           onFieldCount: state.lineup.home.players.filter((player) => player.onField).length,
         }),
@@ -1578,7 +1792,7 @@ function toCardModel(state: OfficiatingState, liveExtraSeconds: number, isArabic
       name: state.fixture.away.name ?? "Away",
       badgeUrl: state.fixture.away.badgeUrl,
       score: state.abandoned ? null : state.score.away,
-      ...(state.kickedOffAt &&
+      ...(showOnFieldCounts &&
         state.lineup.away.frozen && {
           onFieldCount: state.lineup.away.players.filter((player) => player.onField).length,
         }),

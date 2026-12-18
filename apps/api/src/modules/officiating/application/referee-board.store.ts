@@ -195,7 +195,6 @@ export interface LineupRow {
   readonly userId: string;
   readonly entryId: string;
   readonly role: "STARTER" | "BENCH";
-  readonly identifiedPrivateParticipant?: boolean;
 }
 
 export type OfficialEligibility = "ELIGIBLE" | "MISSING" | "INELIGIBLE";

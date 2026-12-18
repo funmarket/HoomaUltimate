@@ -170,7 +170,17 @@ export function RefereePreparation({
           </div>
           <div>
             <dt>{copy.sheets}</dt>
-            <dd>{preparation.rosterReady ? copy.onFile : copy.missing}</dd>
+            <dd>
+              {state.privateFixtureId &&
+              !preparation.roster.HOME.length &&
+              !preparation.roster.AWAY.length
+                ? isArabic
+                  ? "للفرق فقط"
+                  : "Team only · not required"
+                : preparation.rosterReady
+                  ? copy.onFile
+                  : copy.missing}
+            </dd>
           </div>
           <div>
             <dt>{copy.toss}</dt>

@@ -1277,15 +1277,13 @@ export class RefereeBoardService {
         const lineup = tx.prepareKickoff
           ? await tx.prepareKickoff(tournamentMatchId, actorUserId, now)
           : await tx.frozenLineup(tournamentMatchId);
-        // Fix this mode at kickoff: a consent redaction during play must not change event entry rules.
-        if (fixture.privateFixtureId && !lineup.some((row) => row.identifiedPrivateParticipant))
-          regulation.privateTeamOnlyIncidents = true;
         const startersFor = (entryId: string | null) =>
           entryId !== null &&
           lineup.some((row) => row.entryId === entryId && row.role === "STARTER");
         const ready =
-          startersFor(tournament ? tournament.home : fixture.homeEntryId) &&
-          startersFor(tournament ? tournament.away : fixture.awayEntryId) &&
+          (Boolean(fixture.privateFixtureId && lineup.length === 0) ||
+            (startersFor(tournament ? tournament.home : fixture.homeEntryId) &&
+              startersFor(tournament ? tournament.away : fixture.awayEntryId))) &&
           (tx.prepareKickoff !== undefined ||
             (tournament ? tournament.ready : fixture.tournamentStatus === "IN_PROGRESS")) &&
           !fixture.completed;
@@ -2844,11 +2842,14 @@ export class RefereeBoardService {
         ? await this.store.preMatchTeamRoster?.(fixture.teamGameId, viewerUserId, now)
         : undefined;
     const prepRoster = teamReadiness?.lineup ?? lineup;
-    const bothSheets = [fixture.homeEntryId, fixture.awayEntryId].every(
-      (entryId) =>
-        entryId !== null &&
-        prepRoster.some((row) => row.entryId === entryId && row.role === "STARTER"),
-    );
+    const teamOnlyPrivate = Boolean(fixture.privateFixtureId && prepRoster.length === 0);
+    const rosterReady =
+      teamOnlyPrivate ||
+      [fixture.homeEntryId, fixture.awayEntryId].every(
+        (entryId) =>
+          entryId !== null &&
+          prepRoster.some((row) => row.entryId === entryId && row.role === "STARTER"),
+      );
     const contextReady = fixture.teamGameId
       ? teamReadiness?.ready === true
       : fixture.privateFixtureId
@@ -2858,7 +2859,7 @@ export class RefereeBoardService {
       preMatch &&
       isActiveOfficial &&
       contextReady &&
-      bothSheets &&
+      rosterReady &&
       (this.confirmation.enabled || Boolean(fixture.playEventId));
 
     const names = await this.store.displayNames(
@@ -3045,7 +3046,7 @@ export class RefereeBoardService {
         isActiveOfficial && {
           preparation: {
             officialAccepted: open?.status === "ACTIVE",
-            rosterReady: bothSheets,
+            rosterReady,
             kickoffAvailable,
             templates: matchRuleTemplates(fixture),
             selectedTemplate: board?.preparation?.template ?? "STANDARD",
