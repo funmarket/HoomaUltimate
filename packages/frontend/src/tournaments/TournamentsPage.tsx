@@ -41,8 +41,10 @@ export function TournamentsPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [needsSignIn, setNeedsSignIn] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const setup = useRef<HTMLDialogElement>(null);
   const [saving, setSaving] = useState(false);
+  const [setupError, setSetupError] = useState("");
+  const [setupNeedsSignIn, setSetupNeedsSignIn] = useState(false);
   const [name, setName] = useState("");
   const [venue, setVenue] = useState<TournamentVenueSelection | null>(null);
   const [description, setDescription] = useState("");
@@ -122,12 +124,14 @@ export function TournamentsPage() {
     // The creator's device zone is recorded automatically; no zone is ever asked for.
     const device = detectDeviceTimezone();
     if (device.kind === "unavailable") {
-      setError("This device does not report a time zone, so the tournament cannot be created.");
+      setSetupError(
+        "This device does not report a time zone, so the tournament cannot be created.",
+      );
       return;
     }
     submitting.current = true;
     setSaving(true);
-    setError("");
+    setSetupError("");
     try {
       const trimmed = description.trim();
       const created = await tournaments.create({
@@ -147,9 +151,11 @@ export function TournamentsPage() {
         maxTeams: Number(maxTeams),
         timezone: device.timezone,
       });
+      setup.current?.close();
       navigate(`/tournaments/${encodeURIComponent(created.id)}`);
     } catch (reason) {
-      read(reason, "The tournament could not be created");
+      setSetupError(protectedError(reason, "The tournament could not be created"));
+      setSetupNeedsSignIn(reason instanceof HoomaApiError && reason.code === "AUTH_REQUIRED");
       submitting.current = false;
       setSaving(false);
     }
@@ -169,28 +175,30 @@ export function TournamentsPage() {
         <button
           type="button"
           className="hooma-outline-control hooma-action hooma-outline-control--primary"
-          aria-expanded={creating}
-          onClick={() => setCreating((open) => !open)}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setSetupError("");
+            setSetupNeedsSignIn(false);
+            setup.current?.showModal();
+          }}
         >
-          {creating ? "Close" : "+ Create tournament"}
+          + Create tournament
         </button>
       </div>
-      <div className="hooma-lane--nav">
-        <nav className="teams-tabs" aria-label="Tournament status">
-          {FILTERS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={filter === item.key ? "teams-tab active" : "teams-tab"}
-              aria-pressed={filter === item.key}
-              onClick={() => setFilter(item.key)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-      </div>
       <div className="hooma-lane--content tournaments-stack">
+        <header className="tournaments-discover">
+          <h2>Discover</h2>
+          <label className="hooma-field">
+            <span>Status</span>
+            <select value={filter} onChange={(event) => setFilter(event.target.value as Filter)}>
+              {FILTERS.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </header>
         {error ? (
           <div className="error-box" role="alert">
             {error}{" "}
@@ -201,7 +209,60 @@ export function TournamentsPage() {
             ) : null}
           </div>
         ) : null}
-        {creating ? (
+        <ul
+          className={
+            refreshing ? "tournaments-list tournaments-list--refreshing" : "tournaments-list"
+          }
+          aria-busy={!settled && !error}
+        >
+          {!listing && !error ? <li className="tournaments-skeleton" aria-hidden="true" /> : null}
+          {listing?.items.map((item) => (
+            <li key={item.id}>
+              <TournamentCard
+                tournament={item}
+                to={`/tournaments/${encodeURIComponent(item.id)}`}
+              />
+            </li>
+          ))}
+        </ul>
+        {settled && listing.items.length === 0 && !error ? (
+          <p className="muted">No tournaments here yet.</p>
+        ) : null}
+        {settled && listing.nextCursor ? (
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            disabled={loadingMore}
+            onClick={() => void loadMore()}
+          >
+            {loadingMore ? "Loading..." : "Show more"}
+          </button>
+        ) : null}
+        <dialog
+          ref={setup}
+          className="tournament-flow-dialog"
+          aria-labelledby="tournament-setup-title"
+          onCancel={(event) => {
+            if (submitting.current) event.preventDefault();
+          }}
+        >
+          <div className="tournament-flow-dialog__header">
+            <h2 id="tournament-setup-title">Tournament setup</h2>
+            <button
+              type="button"
+              className="hooma-outline-control hooma-action"
+              disabled={saving}
+              onClick={() => setup.current?.close()}
+            >
+              Close
+            </button>
+          </div>
+          {setupError ? (
+            <p className="error-box" role="alert">
+              {setupError}{" "}
+              {setupNeedsSignIn && signInHref ? <a href={signInHref}>Sign in</a> : null}
+            </p>
+          ) : null}
           <form className="panel tournaments-form" onSubmit={create}>
             <label className="hooma-field">
               <span>Name</span>
@@ -319,36 +380,7 @@ export function TournamentsPage() {
               {saving ? "Creating..." : "Create tournament"}
             </button>
           </form>
-        ) : null}
-        <ul
-          className={
-            refreshing ? "tournaments-list tournaments-list--refreshing" : "tournaments-list"
-          }
-          aria-busy={!settled && !error}
-        >
-          {!listing && !error ? <li className="tournaments-skeleton" aria-hidden="true" /> : null}
-          {listing?.items.map((item) => (
-            <li key={item.id}>
-              <TournamentCard
-                tournament={item}
-                to={`/tournaments/${encodeURIComponent(item.id)}`}
-              />
-            </li>
-          ))}
-        </ul>
-        {settled && listing.items.length === 0 && !error ? (
-          <p className="muted">No tournaments here yet.</p>
-        ) : null}
-        {settled && listing.nextCursor ? (
-          <button
-            type="button"
-            className="hooma-outline-control hooma-action"
-            disabled={loadingMore}
-            onClick={() => void loadMore()}
-          >
-            {loadingMore ? "Loading..." : "Show more"}
-          </button>
-        ) : null}
+        </dialog>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   knockoutFeeder,
   type TournamentDetail,
@@ -32,12 +32,18 @@ export function TournamentDrawPreview({
 }) {
   const [preview, setPreview] = useState<TournamentDrawPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   // The field a preview describes: accepted entries in order, and the status. A change to either invalidates it.
   const fieldKey = `${detail.status}:${detail.entries
     .filter((entry) => entry.status === "ACCEPTED")
     .map((entry) => entry.id)
     .join(",")}`;
-  useEffect(() => setPreview(null), [fieldKey]);
+  const currentField = useRef(fieldKey);
+  currentField.current = fieldKey;
+  useEffect(() => {
+    setPreview(null);
+    dialog.current?.close();
+  }, [fieldKey]);
 
   const rounds = preview?.rounds ?? 0;
   const league = detail.competition === "LEAGUE";
@@ -45,8 +51,14 @@ export function TournamentDrawPreview({
   async function showPreview() {
     setPreviewing(true);
     try {
-      setPreview(await tournaments.drawPreview(detail.id));
+      const draw = await tournaments.drawPreview(detail.id);
+      if (currentField.current !== fieldKey) return;
+      setPreview(draw);
+      if (dialog.current && !dialog.current.open) dialog.current.showModal();
     } catch (reason) {
+      if (currentField.current !== fieldKey) return;
+      setPreview(null);
+      dialog.current?.close();
       fail(reason instanceof Error ? reason.message : "The draw could not be previewed");
     } finally {
       setPreviewing(false);
@@ -70,97 +82,123 @@ export function TournamentDrawPreview({
     );
     // A refused start means the field changed: the old preview must not stay on screen.
     if (!started) setPreview(null);
+    dialog.current?.close();
   }
 
   return (
     <div className="tournament-draw">
       <p className="muted">
-        {preview
-          ? `${preview.playedMatches} ${preview.playedMatches === 1 ? "match" : "matches"} to play${preview.byes > 0 ? ` · ${preview.byes} ${preview.byes === 1 ? "bye" : "byes"}` : ""}. Nothing changes until you start.`
-          : league
-            ? "Preview the round-robin fixtures. Nothing changes until you start."
-            : "Preview the bracket start would create. Nothing changes until you start."}
+        {league
+          ? "Preview the round-robin fixtures. Nothing changes until you start."
+          : "Preview the bracket start would create. Nothing changes until you start."}
       </p>
-      {!preview ? (
-        <button
-          type="button"
-          className="hooma-outline-control hooma-action"
-          disabled={busy || previewing || detail.acceptedTeams < 2}
-          onClick={() => void showPreview()}
-        >
-          {previewing ? "Previewing..." : "Preview draw"}
-        </button>
-      ) : (
-        <>
-          <section aria-label={league ? "Teams" : "Seeding"} className="tournament-draw__seeds">
-            <h3>{league ? "Teams" : "Seeding"}</h3>
-            <ol>
-              {preview.seeds.map((seed) => (
-                <li key={seed.entryId}>{seed.team?.name ?? UNAVAILABLE}</li>
-              ))}
-            </ol>
-          </section>
-          <section aria-label="Draw" className="tournament-draw__rounds">
-            {Array.from({ length: rounds }, (_, index) => index + 1).map((round) => (
-              <div key={round} className="tournament-draw__round">
-                <h3>{fixtureRoundLabel(round, rounds, detail.competition)}</h3>
-                {preview.matches
-                  .filter((match) => match.round === round)
-                  .map((match) => {
-                    const sideOf = (entryId: string | null) => {
-                      const seed = entryId
-                        ? preview.seeds.find((s) => s.entryId === entryId)
-                        : undefined;
-                      return seed
-                        ? {
-                            id: seed.entryId,
-                            name: seed.team?.name ?? UNAVAILABLE,
-                            badgeUrl: seed.team?.badgeUrl ?? null,
-                          }
-                        : null;
-                    };
-                    const isBye = match.winnerEntryId !== null;
-                    return (
-                      <TeamMatchCard
-                        key={`${match.round}-${match.position}`}
-                        eyebrow={`${fixtureRoundLabel(match.round, rounds, detail.competition)} · ${match.position}`}
-                        statusLabel={isBye ? "Bye" : "Not scheduled"}
-                        statusTone="neutral"
-                        home={sideOf(match.homeEntryId)}
-                        away={sideOf(match.awayEntryId)}
-                        homeOpenLabel={openLabel(match.round, match.position, "home")}
-                        awayOpenLabel={openLabel(match.round, match.position, "away")}
-                        dateLabel={isBye ? "No match is played" : "Kick-off not set"}
-                      />
-                    );
-                  })}
-              </div>
-            ))}
-            <p className="muted">
-              Duration is not estimated: the period and interval rules for tournament fixtures await
-              the owner's approval.
+      <button
+        type="button"
+        className="hooma-outline-control hooma-action"
+        disabled={busy || previewing || detail.acceptedTeams < 2}
+        onClick={() => void showPreview()}
+      >
+        {previewing ? "Previewing..." : "Preview draw"}
+      </button>
+      <dialog
+        ref={dialog}
+        className="tournament-flow-dialog"
+        aria-labelledby="tournament-draw-title"
+        onCancel={(event) => {
+          if (busy) event.preventDefault();
+        }}
+      >
+        <div className="tournament-flow-dialog__header">
+          <h2 id="tournament-draw-title">Draw preview</h2>
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            disabled={busy}
+            onClick={() => dialog.current?.close()}
+          >
+            Close
+          </button>
+        </div>
+        {preview ? (
+          <>
+            <p className="tournament-draw__estimate">
+              {preview.seeds.length} accepted teams · {preview.playedMatches}{" "}
+              {preview.playedMatches === 1 ? "match" : "matches"} to play
+              {league
+                ? ` · ${preview.rounds} ${preview.rounds === 1 ? "matchday" : "matchdays"}`
+                : ` · ${preview.byes} ${preview.byes === 1 ? "bye" : "byes"}`}
             </p>
-          </section>
-          <div className="tournament-draw__actions">
-            <button
-              type="button"
-              className="hooma-outline-control hooma-action"
-              disabled={busy || previewing}
-              onClick={() => void showPreview()}
-            >
-              Preview again
-            </button>
-            <button
-              type="button"
-              className="hooma-outline-control hooma-action hooma-outline-control--primary"
-              disabled={busy || !preview.canStart}
-              onClick={() => void start()}
-            >
-              Start tournament
-            </button>
-          </div>
-        </>
-      )}
+            <p className="muted">Nothing changes until you start.</p>
+            <section aria-label={league ? "Teams" : "Seeding"} className="tournament-draw__seeds">
+              <h3>{league ? "Teams" : "Seeding"}</h3>
+              <ol>
+                {preview.seeds.map((seed) => (
+                  <li key={seed.entryId}>{seed.team?.name ?? UNAVAILABLE}</li>
+                ))}
+              </ol>
+            </section>
+            <section aria-label="Draw" className="tournament-draw__rounds">
+              {Array.from({ length: rounds }, (_, index) => index + 1).map((round) => (
+                <div key={round} className="tournament-draw__round">
+                  <h3>{fixtureRoundLabel(round, rounds, detail.competition)}</h3>
+                  {preview.matches
+                    .filter((match) => match.round === round)
+                    .map((match) => {
+                      const sideOf = (entryId: string | null) => {
+                        const seed = entryId
+                          ? preview.seeds.find((s) => s.entryId === entryId)
+                          : undefined;
+                        return seed
+                          ? {
+                              id: seed.entryId,
+                              name: seed.team?.name ?? UNAVAILABLE,
+                              badgeUrl: seed.team?.badgeUrl ?? null,
+                            }
+                          : null;
+                      };
+                      const isBye = match.winnerEntryId !== null;
+                      return (
+                        <TeamMatchCard
+                          key={`${match.round}-${match.position}`}
+                          eyebrow={`${fixtureRoundLabel(match.round, rounds, detail.competition)} · ${match.position}`}
+                          statusLabel={isBye ? "Bye" : "Not scheduled"}
+                          statusTone="neutral"
+                          home={sideOf(match.homeEntryId)}
+                          away={sideOf(match.awayEntryId)}
+                          homeOpenLabel={openLabel(match.round, match.position, "home")}
+                          awayOpenLabel={openLabel(match.round, match.position, "away")}
+                          dateLabel={isBye ? "No match is played" : "Kick-off not set"}
+                        />
+                      );
+                    })}
+                </div>
+              ))}
+              <p className="muted">
+                Duration is not estimated: the period and interval rules for tournament fixtures
+                await the owner's approval.
+              </p>
+            </section>
+            <div className="tournament-draw__actions">
+              <button
+                type="button"
+                className="hooma-outline-control hooma-action"
+                disabled={busy || previewing}
+                onClick={() => void showPreview()}
+              >
+                Preview again
+              </button>
+              <button
+                type="button"
+                className="hooma-outline-control hooma-action hooma-outline-control--primary"
+                disabled={busy || !preview.canStart}
+                onClick={() => void start()}
+              >
+                Start competition
+              </button>
+            </div>
+          </>
+        ) : null}
+      </dialog>
     </div>
   );
 }

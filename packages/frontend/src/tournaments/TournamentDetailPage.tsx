@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { TeamBadge, TeamPeopleIcon } from "@hooma/ui/team";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { zonedInputToInstant } from "../time/zoned-wall-time";
 import { competitionLabel, fixtureRoundLabel, viewerTimeZone } from "./tournament-format";
 import type { TournamentMatch } from "@hooma/contracts/tournaments";
@@ -28,6 +29,11 @@ import {
 import { TournamentMatchday } from "./TournamentMatchday";
 import { TournamentStandings } from "./TournamentStandings";
 import { useTournamentDetail } from "./use-tournament-detail";
+import {
+  bracketMemoryKey,
+  readBracketMemory,
+  writeBracketMemory,
+} from "./tournament-bracket-memory";
 import "./tournaments.css";
 
 /**
@@ -60,11 +66,24 @@ function TournamentDetail({
   const { api, transport, authenticationHref } = useHoomaFrontend();
   const venueCopy = useTournamentVenueCopy();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const navigate = useNavigate();
+  const identity = useIdentityScope();
   const requestedEntry = new URLSearchParams(location.search).get("entry");
   const invitationEntry =
     requestedEntry && /^[A-Za-z0-9_-]+$/.test(requestedEntry) ? requestedEntry : null;
-  const arrival = readReturnState(location.state);
+  const bracketKey = bracketMemoryKey(identity, tournamentId);
+  const saved = !matchId && navigationType === "POP" ? readBracketMemory(bracketKey) : null;
+  const arrival =
+    saved?.detailKey === location.key
+      ? {
+          ...readReturnState(location.state),
+          tab: "bracket" as const,
+          round: saved.round,
+          scrollY: saved.scrollY,
+          focus: "full-bracket" as const,
+        }
+      : readReturnState(location.state);
   const fixtureBack = readFixtureReturn(location.state);
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
   const referee = useMemo(() => createRefereeBoardApi(transport), [transport]);
@@ -102,7 +121,7 @@ function TournamentDetail({
     restored.current = true;
     if (arrival.scrollY !== undefined) window.scrollTo({ top: arrival.scrollY });
     if (arrival.focus === "full-bracket") {
-      document.getElementById("full-bracket-button")?.focus();
+      document.getElementById("full-bracket-button")?.focus({ preventScroll: true });
     }
   });
 
@@ -178,6 +197,12 @@ function TournamentDetail({
   }
 
   function openFullBracket() {
+    writeBracketMemory(bracketKey, {
+      ...readBracketMemory(bracketKey),
+      detailKey: location.key,
+      round: activeRound,
+      scrollY: window.scrollY,
+    });
     navigate(`${detailHref}/bracket`, {
       state: { round: activeRound, scrollY: window.scrollY },
     });
