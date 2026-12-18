@@ -87,13 +87,19 @@ test("a winner of (round, n) feeds (round + 1, ceil(n / 2)), home when n is odd"
   assert.equal(layout.links.length, 2);
 });
 
-test("only a recorded winner counts as a confirmed advancement", () => {
-  const layout = bracketLayout(fourMatches);
+test("the connector confirms only a recorded winner occupying its canonical slot", () => {
+  const layout = bracketLayout([...fourMatches.slice(0, 2), match(2, 1, { homeEntryId: "a" })]);
   const confirmed = layout.links.filter((link) => link.confirmed).map((link) => link.key);
   assert.deepEqual(confirmed, ["1:1->2:1"]);
   assert.deepEqual(
     layout.links.filter((link) => !link.confirmed).map((link) => link.key),
     ["1:2->2:1"],
+  );
+  assert.ok(bracketLayout(fourMatches).links.every((link) => !link.confirmed));
+  assert.ok(
+    bracketLayout([...fourMatches.slice(0, 2), match(2, 1, { awayEntryId: "a" })]).links.every(
+      (link) => !link.confirmed,
+    ),
   );
 });
 

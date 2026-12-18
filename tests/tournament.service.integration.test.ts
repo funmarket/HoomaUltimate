@@ -752,7 +752,15 @@ test("A League is a round robin with official draws, a derived table and a champ
     assert.equal(preview.rounds, 3, "over three matchdays");
     assert.equal(preview.byes, 0, "a round robin has no byes");
 
-    await f.service.start(f.organizer.id, f.tournament.id, {});
+    assert.equal(
+      await db.tournamentMatch.count({ where: { tournamentId: f.tournament.id } }),
+      0,
+      "drawing a League preview must not persist fixtures",
+    );
+    await f.service.start(f.organizer.id, f.tournament.id, {
+      seedOrder: preview.seeds.map((seed) => seed.entryId),
+      fieldFingerprint: preview.fieldFingerprint,
+    });
     let detail = await f.service.detail(f.organizer.id, f.tournament.id);
     assert.equal(detail.competition, "LEAGUE");
     assert.equal(detail.matches.length, 6);

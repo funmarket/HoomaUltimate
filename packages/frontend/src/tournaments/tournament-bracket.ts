@@ -1,5 +1,5 @@
 import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
-import { knockoutFeeder } from "@hooma/contracts/tournaments";
+import { knockoutAdvancement, knockoutFeeder } from "@hooma/contracts/tournaments";
 import { roundLabel } from "./tournament-format";
 
 /**
@@ -148,8 +148,12 @@ export function bracketLayout(matches: readonly TournamentMatch[]): BracketLayou
     if (match.round === 1) {
       top = (match.position - 1) * SLOT_HEIGHT;
     } else {
-      const home = byKey.get(`${match.round - 1}:${match.position * 2 - 1}`);
-      const away = byKey.get(`${match.round - 1}:${match.position * 2}`);
+      const getFeeder = (side: Side) => {
+        const feeder = feederOf(match, side);
+        return feeder ? byKey.get(`${feeder.round}:${feeder.position}`) : undefined;
+      };
+      const home = getFeeder("home");
+      const away = getFeeder("away");
       const feedTops = [home, away]
         .filter((feeder): feeder is TournamentMatch => feeder !== undefined)
         .map(topOf);
@@ -164,22 +168,20 @@ export function bracketLayout(matches: readonly TournamentMatch[]): BracketLayou
   const columnX = (round: number) => (round - 1) * (CARD_WIDTH + COLUMN_GAP);
   const cards = matches.map((match) => ({ match, x: columnX(match.round), y: topOf(match) }));
   const links: BracketLink[] = [];
-  for (const match of matches) {
-    if (match.round <= 1) continue;
-    const target = { x: columnX(match.round), y: topOf(match) + CARD_HEIGHT / 2 };
-    for (const side of ["home", "away"] as const) {
-      const feeder = feederOf(match, side);
-      const source = feeder ? byKey.get(`${feeder.round}:${feeder.position}`) : undefined;
-      if (!source) continue;
-      const startX = columnX(source.round) + CARD_WIDTH;
-      const startY = topOf(source) + CARD_HEIGHT / 2;
-      const elbowX = startX + COLUMN_GAP / 2;
-      links.push({
-        key: `${source.round}:${source.position}->${match.round}:${match.position}`,
-        path: `M${startX} ${startY}H${elbowX}V${target.y}H${target.x}`,
-        confirmed: source.winnerEntryId !== null,
-      });
-    }
+  for (const source of matches) {
+    const slot = knockoutAdvancement(source.round, source.position, totalRounds);
+    const target = slot ? byKey.get(`${slot.round}:${slot.position}`) : undefined;
+    if (!slot || !target) continue;
+    const startX = columnX(source.round) + CARD_WIDTH;
+    const startY = topOf(source) + CARD_HEIGHT / 2;
+    const elbowX = startX + COLUMN_GAP / 2;
+    links.push({
+      key: `${source.round}:${source.position}->${target.round}:${target.position}`,
+      path: `M${startX} ${startY}H${elbowX}V${topOf(target) + CARD_HEIGHT / 2}H${columnX(target.round)}`,
+      confirmed:
+        source.winnerEntryId !== null &&
+        source.winnerEntryId === (slot.side === "home" ? target.homeEntryId : target.awayEntryId),
+    });
   }
   const height = cards.reduce((most, card) => Math.max(most, card.y + CARD_HEIGHT), 0);
   const width = totalRounds * CARD_WIDTH + Math.max(0, totalRounds - 1) * COLUMN_GAP;

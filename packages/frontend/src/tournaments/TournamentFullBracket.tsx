@@ -1,4 +1,4 @@
-import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { TeamBadge } from "@hooma/ui/team";
 import type { TournamentMatch } from "@hooma/contracts/tournaments";
@@ -23,88 +23,40 @@ import {
 import { formatLabel, roundLabel, currentRound, groupRounds } from "./tournament-format";
 import { readReturnState, type ReturnState } from "./tournament-navigation";
 import { useTournamentDetail } from "./use-tournament-detail";
+import {
+  bracketMemoryKey,
+  readBracketMemory,
+  writeBracketMemory,
+} from "./tournament-bracket-memory";
 import "./tournaments.css";
 
 /** Room above the columns for their round titles, inside the scaled plane. */
 const HEADER = 30;
 
-/** What the full bracket remembers for this tournament while the viewer is away (a fixture, another route). */
-interface ViewMemory {
-  scale?: number | undefined;
-  left?: number | undefined;
-  top?: number | undefined;
-  round?: number | undefined;
-  scrollY?: number | undefined;
-}
-
-/** Account- and tournament-scoped, so a different signed-in account never inherits another's view. */
-function memoryKey(account: string | null | undefined, tournamentId: string) {
-  return `hooma.tournament-bracket.${account ?? "guest"}.${tournamentId}`;
-}
-
-const MEMORY_TTL_MS = 30 * 60 * 1000;
-
-function readMemory(key: string): ViewMemory {
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const number = (value: unknown) =>
-      typeof value === "number" && Number.isFinite(value) ? value : undefined;
-    const savedAt = number(parsed.savedAt);
-    if (savedAt === undefined || Date.now() - savedAt > MEMORY_TTL_MS) return {};
-    return {
-      scale: number(parsed.scale),
-      left: number(parsed.left),
-      top: number(parsed.top),
-      round: number(parsed.round),
-      scrollY: number(parsed.scrollY),
-    };
-  } catch {
-    return {};
-  }
-}
-
-function writeMemory(key: string, memory: ViewMemory) {
-  try {
-    window.sessionStorage.setItem(key, JSON.stringify({ ...memory, savedAt: Date.now() }));
-  } catch {
-    // Storage can be unavailable (private mode); the view then simply opens fitted.
-  }
-}
-
-function clearMemory(key: string) {
-  try {
-    window.sessionStorage.removeItem(key);
-  } catch {
-    // Nothing to clear.
-  }
-}
-
 export function TournamentFullBracketPage({ tournamentId }: { tournamentId: string }) {
-  return <FullBracket key={tournamentId} tournamentId={tournamentId} />;
+  const scope = bracketMemoryKey(useIdentityScope(), tournamentId);
+  return <FullBracket key={scope} tournamentId={tournamentId} storageKey={scope} />;
 }
 
 /** Fits the whole diagram: by width, and by the height the viewport may take on a phone. */
 function overviewScale(layout: { width: number; height: number }, element: HTMLElement): number {
-  const availableHeight = Math.min(window.innerHeight * 0.55, 520) - 24;
+  const availableHeight = element.clientHeight - 24;
   return fitScale(layout.width, element.clientWidth - 24, layout.height + HEADER, availableHeight);
 }
 
-function FullBracket({ tournamentId }: { tournamentId: string }) {
+function FullBracket({ tournamentId, storageKey }: { tournamentId: string; storageKey: string }) {
   const { transport } = useHoomaFrontend();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
   const { detail, error, reload, retryable } = useTournamentDetail(tournaments, tournamentId);
   const location = useLocation();
   const navigate = useNavigate();
   const incoming = readReturnState(location.state);
-  const account = useIdentityScope();
-  const storageKey = memoryKey(account, tournamentId);
-  // The view is remembered only for a round trip through a fixture; Close and Back start the next visit fresh.
-  const remembered = useRef<ViewMemory>(readMemory(storageKey));
+  const [remembered] = useState(() => readBracketMemory(storageKey));
   const viewport = useRef<HTMLDivElement>(null);
   const scaleNow = useRef(1);
-  const [scale, setScale] = useState(remembered.current.scale ?? 1);
+  const [scale, setScale] = useState(
+    remembered.scale === undefined ? 1 : clampScale(remembered.scale),
+  );
   const [fitted, setFitted] = useState(false);
   const [overview, setOverview] = useState<number>(BRACKET_SCALE.min);
   const restored = useRef(false);
@@ -114,59 +66,79 @@ function FullBracket({ tournamentId }: { tournamentId: string }) {
   // The round the viewer had open: from the navigation that opened this view, else from memory, else the
   // round that needs attention, as on the tournament page.
   const round =
-    incoming.round ??
-    remembered.current.round ??
-    (detail ? currentRound(groupRounds(detail.matches)) : 1);
+    incoming.round ?? remembered.round ?? (detail ? currentRound(groupRounds(detail.matches)) : 1);
 
   // Open at a fit width, unless a previous visit left its own zoom and pan in memory.
   useLayoutEffect(() => {
     const element = viewport.current;
     if (!layout || !element || fitted) return;
-    if (remembered.current.scale === undefined) {
+    if (remembered.scale === undefined) {
       setScale(overviewScale(layout, element));
     }
     setOverview(overviewScale(layout, element));
     setFitted(true);
-  }, [layout, fitted]);
+  }, [layout, fitted, remembered.scale]);
 
   useLayoutEffect(() => {
     const element = viewport.current;
     if (!element || !fitted || restored.current) return;
     restored.current = true;
-    element.scrollLeft = remembered.current.left ?? 0;
-    element.scrollTop = remembered.current.top ?? 0;
-  }, [fitted, scale]);
+    element.scrollLeft = remembered.left ?? 0;
+    element.scrollTop = remembered.top ?? 0;
+  }, [fitted, scale, remembered.left, remembered.top]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     scaleNow.current = scale;
   }, [scale]);
 
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    if (!fitted || !element) return;
+    return () => {
+      writeBracketMemory(storageKey, {
+        ...readBracketMemory(storageKey),
+        scale: scaleNow.current,
+        left: element.scrollLeft,
+        top: element.scrollTop,
+      });
+    };
+  }, [fitted, storageKey]);
+
+  useLayoutEffect(() => {
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+
   function remember(nextRound: number | undefined = round) {
     const element = viewport.current;
-    writeMemory(storageKey, {
+    writeBracketMemory(storageKey, {
+      ...readBracketMemory(storageKey),
       scale: scaleNow.current,
       left: element?.scrollLeft ?? 0,
       top: element?.scrollTop ?? 0,
       round: nextRound,
-      scrollY: incoming.scrollY ?? remembered.current.scrollY,
+      scrollY: incoming.scrollY ?? remembered.scrollY,
     });
   }
 
   function close() {
-    clearMemory(storageKey);
-    const scrollY = incoming.scrollY ?? remembered.current.scrollY;
+    if (viewport.current) remember();
+    const scrollY = incoming.scrollY ?? remembered.scrollY;
     const target: ReturnState = {
       tab: "bracket",
       round,
       ...(scrollY !== undefined ? { scrollY } : {}),
       focus: "full-bracket",
     };
-    navigate(`/tournaments/${encodeURIComponent(tournamentId)}`, { state: target });
+    navigate(`/tournaments/${encodeURIComponent(tournamentId)}`, { replace: true, state: target });
   }
 
   if (!detail) {
     return (
-      <div className="page tournaments-page">
+      <div className="page tournaments-page tournament-full-screen">
         <div className="hooma-lane--content tournaments-stack" aria-busy={!error}>
           {error ? (
             <>
@@ -199,7 +171,7 @@ function FullBracket({ tournamentId }: { tournamentId: string }) {
   const rounds = groupRounds(detail.matches).map(([number]) => number);
 
   return (
-    <div className="page tournaments-page">
+    <div className="page tournaments-page tournament-full-screen">
       <div className="hooma-lane--content tournaments-stack tournament-full">
         <header className="tournament-full__bar">
           <div>
@@ -227,6 +199,7 @@ function FullBracket({ tournamentId }: { tournamentId: string }) {
               role="region"
               aria-label="Bracket diagram. Scroll to pan."
               tabIndex={0}
+              dir="ltr"
             >
               <div
                 className="tournament-full__sizer"
@@ -294,7 +267,9 @@ function FullBracket({ tournamentId }: { tournamentId: string }) {
                 type="button"
                 aria-label="Zoom out"
                 disabled={scale <= overview + 0.001}
-                onClick={() => setScale((now) => clampScale(now - BRACKET_SCALE.step))}
+                onClick={() =>
+                  setScale((now) => Math.max(overview, clampScale(now - BRACKET_SCALE.step)))
+                }
               >
                 −
               </button>
