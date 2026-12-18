@@ -238,147 +238,150 @@ export function TournamentsPage() {
             {loadingMore ? "Loading..." : "Show more"}
           </button>
         ) : null}
-      </div>
-      <dialog
-        ref={setup}
-        className="tournament-flow-dialog"
-        aria-labelledby="tournament-setup-title"
-        onCancel={(event) => {
-          if (submitting.current) event.preventDefault();
-        }}
-      >
-        <div className="tournament-flow-dialog__header">
-          <h2 id="tournament-setup-title">Tournament setup</h2>
-          <button
-            type="button"
-            className="hooma-outline-control hooma-action"
-            disabled={saving}
-            onClick={() => setup.current?.close()}
-          >
-            Close
-          </button>
-        </div>
-        {setupError ? (
-          <p className="error-box" role="alert">
-            {setupError} {setupNeedsSignIn && signInHref ? <a href={signInHref}>Sign in</a> : null}
-          </p>
-        ) : null}
-        <form className="panel tournaments-form" onSubmit={create}>
-          <label className="hooma-field">
-            <span>Name</span>
-            <input
-              value={name}
-              minLength={3}
-              maxLength={100}
-              required
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <label className="hooma-field">
-            <span>Description (optional)</span>
-            <textarea
-              value={description}
-              maxLength={1000}
-              rows={3}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-          <label className="hooma-field">
-            <span>Format</span>
-            <select
-              value={format}
-              onChange={(e) => setFormat(e.target.value as TournamentCreate["format"])}
+        <dialog
+          ref={setup}
+          className="tournament-flow-dialog"
+          aria-labelledby="tournament-setup-title"
+          onCancel={(event) => {
+            if (submitting.current) event.preventDefault();
+          }}
+        >
+          <div className="tournament-flow-dialog__header">
+            <h2 id="tournament-setup-title">Tournament setup</h2>
+            <button
+              type="button"
+              className="hooma-outline-control hooma-action"
+              disabled={saving}
+              onClick={() => setup.current?.close()}
             >
-              {FOOTBALL_FORMATS.map((option) => (
-                <option key={option} value={option}>
-                  {FOOTBALL_FORMAT_PLAYER_COUNTS[option]} a side
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="hooma-field">
-            <span>Competition</span>
-            <select
-              value={competition}
-              onChange={(e) => {
-                const next = e.target.value as TournamentCreate["competition"];
-                setCompetition(next);
-                // A league holds at most 16 Teams; keep the entered number inside the cap.
-                if (next === "LEAGUE" && Number(maxTeams) > 16) setMaxTeams("16");
-              }}
-            >
-              <option value="KNOCKOUT">Knockout bracket</option>
-              <option value="LEAGUE">League (round robin, up to 16 Teams)</option>
-            </select>
-          </label>
-          {competition === "KNOCKOUT" ? (
+              Close
+            </button>
+          </div>
+          {setupError ? (
+            <p className="error-box" role="alert">
+              {setupError}{" "}
+              {setupNeedsSignIn && signInHref ? <a href={signInHref}>Sign in</a> : null}
+            </p>
+          ) : null}
+          <form className="panel tournaments-form" onSubmit={create}>
             <label className="hooma-field">
-              <span>Extra time</span>
+              <span>Name</span>
+              <input
+                value={name}
+                minLength={3}
+                maxLength={100}
+                required
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label className="hooma-field">
+              <span>Description (optional)</span>
+              <textarea
+                value={description}
+                maxLength={1000}
+                rows={3}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
+            <label className="hooma-field">
+              <span>Format</span>
               <select
-                value={extraTimeMode}
-                onChange={(event) => {
-                  const mode = event.target.value;
-                  if (mode === "OFF" || mode === "STANDARD" || mode === "GOLDEN_GOAL")
-                    setExtraTimeMode(mode);
-                }}
+                value={format}
+                onChange={(e) => setFormat(e.target.value as TournamentCreate["format"])}
               >
-                <option value="OFF">Disabled</option>
-                <option value="STANDARD">Two equal halves</option>
-                <option value="GOLDEN_GOAL">Golden goal (grassroots competition rule)</option>
+                {FOOTBALL_FORMATS.map((option) => (
+                  <option key={option} value={option}>
+                    {FOOTBALL_FORMAT_PLAYER_COUNTS[option]} a side
+                  </option>
+                ))}
               </select>
             </label>
-          ) : null}
-          {competition === "KNOCKOUT" && extraTimeMode !== "OFF" ? (
             <label className="hooma-field">
-              <span>Minutes per extra-time half</span>
+              <span>Competition</span>
+              <select
+                value={competition}
+                onChange={(e) => {
+                  const next = e.target.value as TournamentCreate["competition"];
+                  setCompetition(next);
+                  // A league holds at most 16 Teams; keep the entered number inside the cap.
+                  if (next === "LEAGUE" && Number(maxTeams) > 16) setMaxTeams("16");
+                }}
+              >
+                <option value="KNOCKOUT">Knockout bracket</option>
+                <option value="LEAGUE">League (round robin, up to 16 Teams)</option>
+              </select>
+            </label>
+            {competition === "KNOCKOUT" ? (
+              <label className="hooma-field">
+                <span>Extra time</span>
+                <select
+                  value={extraTimeMode}
+                  onChange={(event) => {
+                    const mode = event.target.value;
+                    if (mode === "OFF" || mode === "STANDARD" || mode === "GOLDEN_GOAL")
+                      setExtraTimeMode(mode);
+                  }}
+                >
+                  <option value="OFF">Disabled</option>
+                  <option value="STANDARD">Two equal halves</option>
+                  <option value="GOLDEN_GOAL">Golden goal (grassroots competition rule)</option>
+                </select>
+              </label>
+            ) : null}
+            {competition === "KNOCKOUT" && extraTimeMode !== "OFF" ? (
+              <label className="hooma-field">
+                <span>Minutes per extra-time half</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={5}
+                  max={15}
+                  step={1}
+                  required
+                  value={extraTimeMinutes}
+                  onChange={(event) => setExtraTimeMinutes(event.target.value)}
+                />
+              </label>
+            ) : null}
+            {competition === "KNOCKOUT" && extraTimeMode !== "OFF" ? (
+              <label className="hooma-field">
+                <span>Substitution limit per team (optional)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  value={substitutionLimit}
+                  onChange={(event) => setSubstitutionLimit(event.target.value)}
+                />
+              </label>
+            ) : null}
+            <label className="hooma-field">
+              <span>{`Teams (2-${maxTeamsCap})`}</span>
               <input
                 type="number"
                 inputMode="numeric"
-                min={5}
-                max={15}
+                min={2}
+                max={maxTeamsCap}
                 step={1}
+                value={maxTeams}
                 required
-                value={extraTimeMinutes}
-                onChange={(event) => setExtraTimeMinutes(event.target.value)}
+                onChange={(e) => setMaxTeams(e.target.value)}
               />
             </label>
-          ) : null}
-          {competition === "KNOCKOUT" && extraTimeMode !== "OFF" ? (
-            <label className="hooma-field">
-              <span>Substitution limit per team (optional)</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                value={substitutionLimit}
-                onChange={(event) => setSubstitutionLimit(event.target.value)}
-              />
-            </label>
-          ) : null}
-          <label className="hooma-field">
-            <span>{`Teams (2-${maxTeamsCap})`}</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={2}
-              max={maxTeamsCap}
-              step={1}
-              value={maxTeams}
-              required
-              onChange={(e) => setMaxTeams(e.target.value)}
-            />
-          </label>
-          <TournamentVenueField value={venue} onChange={setVenue} disabled={saving} />
-          <button
-            className="hooma-outline-control hooma-action hooma-outline-control--primary"
-            type="submit"
-            disabled={saving || !tournamentVenueSelectionSchema.nullable().safeParse(venue).success}
-          >
-            {saving ? "Creating..." : "Create tournament"}
-          </button>
-        </form>
-      </dialog>
+            <TournamentVenueField value={venue} onChange={setVenue} disabled={saving} />
+            <button
+              className="hooma-outline-control hooma-action hooma-outline-control--primary"
+              type="submit"
+              disabled={
+                saving || !tournamentVenueSelectionSchema.nullable().safeParse(venue).success
+              }
+            >
+              {saving ? "Creating..." : "Create tournament"}
+            </button>
+          </form>
+        </dialog>
+      </div>
     </div>
   );
 }
