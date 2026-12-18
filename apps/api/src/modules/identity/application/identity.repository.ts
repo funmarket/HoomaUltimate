@@ -3,6 +3,7 @@ import type {
   PlayerProfileInput,
   ProfileIdentity,
   ProfileUpdateInput,
+  RefereeAppointmentCandidate,
   RefereeDirectoryPage,
 } from "@hooma/contracts/profile";
 import type { UserModerationStatus } from "@hooma/contracts";
@@ -36,6 +37,7 @@ export type TelegramLinkResult =
   | { readonly kind: "account_conflict" };
 
 export interface PublicProfileRecord {
+  readonly refereeHireAvailable?: true;
   readonly presentation: {
     readonly username: string;
     readonly displayName: string;
@@ -157,6 +159,7 @@ export interface IdentityRepository {
     identity: TelegramIdentityInput,
   ): Promise<TelegramLinkResult>;
   findPublicProfile(username: string): Promise<PublicProfileRecord | null>;
+  searchActivePresentations(query: string): Promise<RefereeAppointmentCandidate[]>;
   listReferees(cursor?: string): Promise<RefereeDirectoryPage>;
   findProfile(userId: string): Promise<ProfileRecord | null>;
   addProfileIdentity(userId: string, identity: ProfileIdentity): Promise<void>;

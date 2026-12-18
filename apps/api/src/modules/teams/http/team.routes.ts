@@ -50,7 +50,12 @@ export function createTeamPublicRouter(
     "/:id/identity/:slot/content",
     asyncHandler(async (req, res) => {
       const slot = identitySlotSchema.parse(String(req.params.slot));
-      const content = await media.contentPublic(String(req.params.id), slot);
+      const snapshotVersion = z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional()
+        .parse(req.query.snapshot);
+      const content = await media.contentPublic(String(req.params.id), slot, snapshotVersion);
       res.setHeader("cache-control", "private, no-store");
       res.setHeader("cross-origin-resource-policy", "cross-origin");
       res.setHeader("x-content-type-options", "nosniff");

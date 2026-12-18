@@ -8,6 +8,7 @@ import { competitionLabel, fixtureRoundLabel, viewerTimeZone } from "./tournamen
 import type { TournamentMatch } from "@hooma/contracts/tournaments";
 import { createTournamentsApi } from "./api";
 import { createRefereeBoardApi } from "../officiating/api";
+import { useTournamentVenueCopy } from "./TournamentVenueField";
 import { TournamentEntries } from "./TournamentEntries";
 import { TournamentBracket } from "./TournamentBracket";
 import { TournamentFixture } from "./TournamentFixture";
@@ -63,6 +64,7 @@ function TournamentDetail({
   matchId: string | undefined;
 }) {
   const { api, transport, authenticationHref } = useHoomaFrontend();
+  const venueCopy = useTournamentVenueCopy();
   const location = useLocation();
   const navigationType = useNavigationType();
   const navigate = useNavigate();
@@ -239,7 +241,7 @@ function TournamentDetail({
           () =>
             tournaments.schedule(detail.id, match.id, {
               ...(converted ? { scheduledAt: converted.iso } : {}),
-              ...(venue.trim() ? { venueLabel: venue.trim() } : {}),
+              ...(venue !== undefined ? { venue } : {}),
             }),
           "Fixture saved.",
           match.id,
@@ -288,6 +290,15 @@ function TournamentDetail({
               <TeamPeopleIcon /> {detail.acceptedTeams} of {detail.maxTeams} teams
             </span>
           </p>
+          {detail.venue ? (
+            <p className="muted">
+              {detail.venue.kind === "ADDRESS"
+                ? detail.venue.address
+                : detail.venue.kind === "PITCH"
+                  ? `${detail.venue.name} · ${venueCopy.notBooked}`
+                  : `${venueCopy.community} · ${detail.venue.name}`}
+            </p>
+          ) : null}
           {detail.description ? <p className="muted">{detail.description}</p> : null}
           {champion ? (
             <p className="tournament-card__champion">

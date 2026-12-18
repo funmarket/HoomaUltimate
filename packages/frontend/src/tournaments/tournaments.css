@@ -906,9 +906,70 @@
   cursor: pointer;
 }
 
-/* Team statistics of a completed fixture: a plain table on theme tokens; labels and values centered for 320 px. */
+/* Authority: the same Tournament stats read supplies this strip and the full table below. */
+.tournaments-broadcast {
+  inline-size: min(100%, 26rem);
+  justify-self: center;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 8px;
+  background: var(--hooma-artwork-scrim);
+  color: var(--hooma-on-artwork);
+  text-align: center;
+  font-size: 0.79rem;
+  font-variant-numeric: tabular-nums;
+}
+.tournaments-broadcast th,
+.tournaments-broadcast td {
+  padding: 3px 4px;
+  overflow-wrap: anywhere;
+}
+.tournaments-broadcast thead th {
+  font-weight: 750;
+  width: 28%;
+}
+.tournaments-broadcast thead th:nth-child(2) {
+  width: 44%;
+}
+.tournaments-broadcast tbody th,
+.tournaments-broadcast tbody td {
+  border-top: 1px solid color-mix(in srgb, var(--hooma-on-artwork) 20%, transparent);
+}
+.tournaments-broadcast tbody th {
+  font-weight: 500;
+}
+.tournaments-broadcast tbody td {
+  font-weight: 750;
+}
+.tournaments-broadcast__cards {
+  display: inline-flex;
+  gap: 7px;
+}
+.tournaments-broadcast__card {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.tournaments-broadcast__card::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 9px;
+  border-radius: 1px;
+  background: var(--app-gold);
+}
+.tournaments-broadcast__card[data-card="red"]::before {
+  background: color-mix(in srgb, var(--hooma-palette-danger), var(--hooma-on-artwork) 24%);
+}
+
+/* The expanded viewer-safe facts use the page theme rather than the stadium artwork. */
 .tournaments-team-totals {
   margin-top: 16px;
+}
+.tournaments-team-totals summary {
+  align-content: center;
+  min-block-size: 48px;
+  cursor: pointer;
 }
 .tournaments-team-totals table {
   width: 100%;
@@ -1148,6 +1209,11 @@
   color: var(--teams-accent);
   font-size: 24px;
 }
+.team-match-card__minimum {
+  display: block;
+  color: var(--hooma-on-artwork);
+  font-size: 0.75rem;
+}
 .tournaments-page
   .team-match-card__actions
   > :is(
@@ -1231,4 +1297,13 @@
   font-size: 0.8125rem;
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+.tournament-venue-field {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }

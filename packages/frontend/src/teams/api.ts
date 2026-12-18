@@ -47,8 +47,8 @@ export function createTeamsApi(transport: HoomaTransport) {
         file.type,
         { method: "POST" },
       ),
-    publicList: (filters?: TeamListFilters) =>
-      request<PublicTeamList>(transport, publicListPath(filters)),
+    publicList: (filters?: TeamListFilters, signal?: AbortSignal) =>
+      request<PublicTeamList>(transport, publicListPath(filters), signal ? { signal } : undefined),
     mine: () => request<PublicTeamSummary[]>(transport, "/api/v1/teams/mine"),
     managed: () => request<ManagedTeam[]>(transport, "/api/v1/teams/managed"),
     publicDetail: (teamId: string) =>

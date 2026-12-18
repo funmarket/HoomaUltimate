@@ -580,7 +580,11 @@ export function PlayPage({
           </div>
         </div>
       ) : null}
-      {activeView === "players" && peopleView === "referees" ? <RefereeDirectory /> : null}
+      {activeView === "players" && peopleView === "referees" ? (
+        <RefereeDirectory
+          ownUsername={me?.id === accountId ? me?.presentation.username : undefined}
+        />
+      ) : null}
       {activeView === "players" && peopleView === "players" ? (
         <div className="hooma-lane--content">
           <section className="play-section" aria-labelledby="players-looking-title">

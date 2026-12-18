@@ -22,6 +22,8 @@ import type {
   TournamentFrozenLineup,
   TournamentTeamFacts,
   TournamentViewerTeamStats,
+  TournamentVenue,
+  TournamentVenueSelection,
 } from "@hooma/contracts/tournaments";
 import { TournamentError } from "../domain/tournament-error.js";
 import { acceptedField, drawFingerprint, validateSeedOrder } from "../domain/draw.js";
@@ -35,6 +37,11 @@ import type {
   TournamentRecord,
   TournamentRepository,
 } from "./tournament.repository.js";
+
+interface TournamentVenues {
+  pitchName(placeId: string): Promise<string>;
+  communityName(communityId: string): Promise<string>;
+}
 
 /** What Tournaments needs to know about a Team; the Teams domain keeps its own authority. */
 export interface TournamentTeams {
@@ -65,6 +72,7 @@ function toSummary(record: TournamentRecord): TournamentSummary {
     id: record.id,
     name: record.name,
     description: record.description,
+    ...(record.venue && { venue: record.venue }),
     format: record.format,
     competition: record.competition,
     ...(record.extraTime && { extraTime: record.extraTime }),
@@ -89,10 +97,17 @@ export class TournamentService {
       TournamentViewerTeamStats,
       "home" | "away" | "tracked" | "live" | "events"
     > | null>,
+    private readonly venues?: TournamentVenues,
   ) {}
 
   async create(userId: string, input: TournamentCreate) {
-    return toSummary(await this.repository.create(userId, input));
+    const { venue, ...body } = input;
+    return toSummary(
+      await this.repository.create(userId, {
+        ...body,
+        ...(venue && { venue: await this.resolveVenue(venue) }),
+      }),
+    );
   }
 
   async list(query: TournamentListQuery) {
@@ -421,7 +436,23 @@ export class TournamentService {
     input: TournamentMatchSchedule,
   ): Promise<TournamentMatch> {
     await this.requireOrganizer(userId, tournamentId);
-    return this.repository.schedule(tournamentId, matchId, input);
+    const { venue, ...changes } = input;
+    return this.repository.schedule(tournamentId, matchId, {
+      ...changes,
+      ...(venue !== undefined && { venue: venue === null ? null : await this.resolveVenue(venue) }),
+    });
+  }
+
+  private async resolveVenue(venue: TournamentVenueSelection): Promise<TournamentVenue> {
+    if (venue.kind === "ADDRESS") return venue;
+    if (!this.venues)
+      throw new TournamentError(
+        "TOURNAMENT_VENUE_UNAVAILABLE",
+        "Venue selection is temporarily unavailable",
+      );
+    return venue.kind === "PITCH"
+      ? { ...venue, name: await this.venues.pitchName(venue.placeId) }
+      : { ...venue, name: await this.venues.communityName(venue.communityId) };
   }
 
   async recordResult(
@@ -510,11 +541,14 @@ export class TournamentService {
     // insert. Teams owns membership; the Tournament side only reads it through the Teams port.
     const verifySide = async () => {
       const members = await this.teams.activeMemberIds(entry.teamId);
-      const everyone = [...input.starterUserIds, ...input.benchUserIds];
-      if (everyone.some((id) => !members.has(id))) {
+      const selectedIds = [...input.starterUserIds, ...input.benchUserIds];
+      const ineligiblePlayerIds = selectedIds.filter((id) => !members.has(id));
+      if (ineligiblePlayerIds.length) {
+        // Echo only IDs supplied by this authorized manager, never the opposing roster.
         throw new TournamentError(
           "TOURNAMENT_LINEUP_INVALID",
           "Every lineup player must be an active member of this Team",
+          { ineligiblePlayerIds },
         );
       }
     };

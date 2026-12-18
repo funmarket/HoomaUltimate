@@ -10,7 +10,13 @@ import type {
   TournamentResultCorrection,
   TournamentResultRevision,
   TournamentSummary,
+  TournamentVenue,
 } from "@hooma/contracts/tournaments";
+
+export type TournamentCreateRecord = Omit<TournamentCreate, "venue"> & { venue?: TournamentVenue };
+export type TournamentScheduleRecord = Omit<TournamentMatchSchedule, "venue"> & {
+  venue?: TournamentVenue | null;
+};
 
 export interface TournamentRecord extends TournamentSummary {
   readonly organizerUserId: string;
@@ -94,7 +100,7 @@ export interface OfficialResultRecord {
  * registrations, decisions, results and cancellations serialize; state violations throw TournamentError.
  */
 export interface TournamentRepository {
-  create(organizerUserId: string, input: TournamentCreate): Promise<TournamentRecord>;
+  create(organizerUserId: string, input: TournamentCreateRecord): Promise<TournamentRecord>;
   list(
     query: TournamentListQuery,
   ): Promise<{ items: TournamentRecord[]; nextCursor: string | null }>;
@@ -125,7 +131,7 @@ export interface TournamentRepository {
   schedule(
     tournamentId: string,
     matchId: string,
-    input: TournamentMatchSchedule,
+    input: TournamentScheduleRecord,
   ): Promise<TournamentMatch>;
   recordResult(
     tournamentId: string,

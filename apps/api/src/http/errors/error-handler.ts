@@ -163,6 +163,7 @@ const TOURNAMENT_STATUS: Record<TournamentErrorCode, number> = {
   TOURNAMENT_ENTRY_NOT_FOUND: 404,
   TOURNAMENT_MATCH_NOT_FOUND: 404,
   TOURNAMENT_TEAM_NOT_AVAILABLE: 404,
+  TOURNAMENT_VENUE_UNAVAILABLE: 503,
   TOURNAMENT_FORBIDDEN: 403,
   TOURNAMENT_TEAM_MANAGER_REQUIRED: 403,
   TOURNAMENT_NOT_OPEN: 409,
@@ -375,9 +376,7 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
       error: {
         code: error.code,
         message: error.message,
-        ...(error.conflictingPlayerIds?.length && {
-          details: { conflictingPlayerIds: error.conflictingPlayerIds },
-        }),
+        ...(error.details && { details: error.details }),
       },
     });
     return;

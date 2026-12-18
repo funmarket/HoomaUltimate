@@ -38,13 +38,44 @@
   align-items: center;
 }
 
-.referee-board-panel__players {
+.referee-board-panel__popup-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 51;
+  background: color-mix(in srgb, var(--hooma-ui-bg) 24%, transparent);
+}
+
+.referee-board-panel__popup {
+  position: fixed;
+  z-index: 52;
+  inset-inline: 12px;
+  inset-block-end: max(12px, calc(var(--hooma-safe-area-inset-bottom, 0px) + 8px));
+  margin-inline: auto;
+  max-inline-size: 440px;
+  max-block-size: min(62dvh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 16px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
   display: grid;
   gap: 8px;
-  list-style: none;
+}
+
+.referee-board-panel__popup-fields {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
-  width: 100%;
+  border: 0;
+}
+
+.referee-board-panel__popup :is(select, summary) {
+  min-block-size: 48px;
+  max-inline-size: 100%;
 }
 
 .referee-board-panel__status {
@@ -190,6 +221,14 @@
 }
 .referee-prep__sheets ul {
   padding-inline-start: 1em;
+}
+.referee-prep__kit-swatch {
+  display: inline-block;
+  inline-size: 0.9em;
+  block-size: 0.9em;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 50%;
+  vertical-align: -0.07em;
 }
 .referee-prep__content select {
   min-inline-size: 0;

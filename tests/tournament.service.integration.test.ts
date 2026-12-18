@@ -1005,3 +1005,28 @@ test("official tied knockout results preserve the score and advance the explicit
     }
   }
 });
+
+test("venue-only fixture changes preserve the exact kickoff instant and require an organizer", async () => {
+  const f = await fixture(2);
+  try {
+    for (const [index, team] of f.teams.entries()) {
+      const entry = await f.service.register(f.managers[index]!.id, f.tournament.id, team.id);
+      await f.service.decide(f.organizer.id, f.tournament.id, entry.id, "ACCEPTED");
+    }
+    const started = await f.service.start(f.organizer.id, f.tournament.id, {});
+    const match = started.matches[0]!;
+    const kickoff = "2030-11-03T06:30:47.813Z";
+    await f.service.schedule(f.organizer.id, f.tournament.id, match.id, { scheduledAt: kickoff });
+    const venue = { kind: "ADDRESS", address: "19 Rue du Stade" } as const;
+    await assert.rejects(f.service.schedule(f.outsider.id, f.tournament.id, match.id, { venue }), {
+      code: "TOURNAMENT_FORBIDDEN",
+    });
+    await f.service.schedule(f.organizer.id, f.tournament.id, match.id, { venue });
+    const stored = await f.service.detail(f.outsider.id, f.tournament.id);
+    assert.equal(stored.matches[0]?.scheduledAt, kickoff);
+    assert.deepEqual(stored.matches[0]?.venue, venue);
+    assert.equal(stored.matches[0]?.venueLabel, venue.address);
+  } finally {
+    await f.cleanup();
+  }
+});

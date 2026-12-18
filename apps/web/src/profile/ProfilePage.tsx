@@ -413,11 +413,11 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                     <p dir="auto">@{savedPresentation.username}</p>
                   </div>
                 </div>
-                <Link className="profile-context-link" to="?edit=1" state={{ fromProfile: true }}>
-                  {t("editRefereeIdentity")} <span aria-hidden="true">›</span>
-                </Link>
                 <Link className="profile-context-link" to="/referee/center/desk">
                   {refereeCenterLabel} <span aria-hidden="true">›</span>
+                </Link>
+                <Link className="profile-context-link" to="?edit=1" state={{ fromProfile: true }}>
+                  {t("editRefereeIdentity")} <span aria-hidden="true">›</span>
                 </Link>
               </section>
             ) : profile ? (

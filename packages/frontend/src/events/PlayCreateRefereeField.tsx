@@ -1,21 +1,31 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { MatchRefereeCandidate } from "@hooma/contracts/officiating";
 import type { RefereeDirectoryPage } from "@hooma/contracts/profile";
 import { createCommunitiesApi } from "../communities/api";
 import { useHoomaFrontend } from "../context";
 import { MatchRefereeCandidates } from "../officiating/MatchRefereeCandidates";
+import { RefereeUserSearch } from "../officiating/RefereeUserSearch";
+import { useEventApi } from "./useEventApi";
 import { createProfileApi } from "../profile-api";
 
 export function PlayCreateRefereeField({
   communityId,
+  pitchBookingId,
   busy,
   repeating,
 }: {
   communityId: string;
+  pitchBookingId: string;
   busy: boolean;
   repeating: boolean;
 }) {
   const { transport } = useHoomaFrontend();
+  const eventApi = useEventApi();
+  const search = useCallback(
+    (query: string, signal: AbortSignal) =>
+      eventApi.refereeCandidates(query, { communityId, pitchBookingId }, signal),
+    [eventApi, communityId, pitchBookingId],
+  );
   const profiles = useMemo(() => createProfileApi(transport), [transport]);
   const communities = useMemo(() => createCommunitiesApi(transport), [transport]);
   const directoryId = useId();
@@ -100,6 +110,14 @@ export function PlayCreateRefereeField({
         onChange={setUsername}
         disabled={busy}
       />
+      {open && (communityId || pitchBookingId) ? (
+        <RefereeUserSearch
+          search={search}
+          selectedUsername={username}
+          onSelect={setUsername}
+          disabled={busy}
+        />
+      ) : null}
       <label className="hooma-field">
         <span>Referee HOOMA username</span>
         <input

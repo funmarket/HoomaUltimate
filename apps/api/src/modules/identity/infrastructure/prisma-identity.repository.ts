@@ -225,9 +225,15 @@ export class PrismaIdentityRepository implements IdentityRepository {
         displayName: true,
         photoUrl: true,
         bio: true,
+        refereeDirectoryOptIn: true,
         user: {
           select: {
             identities: true,
+            sanctionsReceived: {
+              where: activeDisableSanction(new Date()),
+              take: 1,
+              select: { id: true },
+            },
             playerProfile: {
               select: { skillLevel: true, preferredPositions: true, overallRating: true },
             },
@@ -247,7 +253,12 @@ export class PrismaIdentityRepository implements IdentityRepository {
     if (!presentation) return null;
     // Referee discovery and public card fields require a separate affirmative choice.
     const identities = presentation.user.identities.filter((identity) => identity !== "REFEREE");
+    const refereeHireAvailable =
+      presentation.refereeDirectoryOptIn &&
+      presentation.user.identities.includes("REFEREE") &&
+      presentation.user.sanctionsReceived.length === 0;
     return {
+      ...(refereeHireAvailable && { refereeHireAvailable: true as const }),
       presentation: {
         username: presentation.username,
         displayName: presentation.displayName,
@@ -260,11 +271,33 @@ export class PrismaIdentityRepository implements IdentityRepository {
     };
   }
 
+  searchActivePresentations(query: string) {
+    // Prisma's LIKE filters accept wildcard syntax; a picker query is always literal.
+    const search = query.replace(/[\\%_]/g, "\\$&");
+    return this.db.userPresentation.findMany({
+      where: {
+        OR: [
+          { username: { startsWith: search, mode: "insensitive" } },
+          { displayName: { contains: search, mode: "insensitive" } },
+        ],
+        user: {
+          sanctionsReceived: { none: activeDisableSanction(new Date()) },
+        },
+      },
+      select: { username: true, displayName: true },
+      orderBy: { username: "asc" },
+      take: 12,
+    });
+  }
+
   async listReferees(cursor?: string) {
     const rows = await this.db.userPresentation.findMany({
       where: {
         refereeDirectoryOptIn: true,
-        user: { identities: { has: "REFEREE" } },
+        user: {
+          identities: { has: "REFEREE" },
+          sanctionsReceived: { none: activeDisableSanction(new Date()) },
+        },
         ...(cursor === undefined ? {} : { username: { gt: cursor } }),
       },
       select: { username: true, displayName: true, photoUrl: true },
@@ -649,4 +682,12 @@ function isUniqueConstraintError(error: unknown): boolean {
     "code" in error &&
     (error as { code?: string }).code === "P2002"
   );
+}
+
+function activeDisableSanction(now: Date): Prisma.UserSanctionWhereInput {
+  return {
+    actionType: "ACCOUNT_DISABLED",
+    clearedAt: null,
+    OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+  };
 }

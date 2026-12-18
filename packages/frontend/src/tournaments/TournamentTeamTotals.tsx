@@ -1,3 +1,4 @@
+import { createContext, useContext, type ReactNode } from "react";
 import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
 import type { TournamentViewerTeamStats } from "@hooma/contracts/tournaments";
 import { useHoomaTranslation } from "@hooma/ui";
@@ -25,28 +26,134 @@ const matchCopyArabic: Readonly<Record<string, string>> = {
   Warning: "تنبيه",
   "Side not recorded": "الفريق ما تسجّلش",
   Statistic: "الإحصائية",
+  Cards: "البطاقات",
+  "Full match stats": "الإحصائيات الكل",
+  "Full stats and events": "الإحصائيات واللقطات الكل",
 };
 
-const trackMatch = (stats: TournamentViewerTeamStats) => stats.live;
+const oncePerRevision = () => false;
+const TeamTotalsContext = createContext<TournamentViewerTeamStats | null>(null);
 
-/** Viewer-safe team aggregates from canonical server facts; null metrics are explicitly shown as untracked. */
+function useMatchCopy() {
+  const { language } = useHoomaTranslation();
+  const isArabic = language === "ar";
+  return {
+    isArabic,
+    labelFor: (label: string) => (isArabic ? (matchCopyArabic[label] ?? label) : label),
+  };
+}
+
+/** The existing viewer-safe read serves both presentation modes and the full match history. */
 export function TournamentTeamTotals({
   load,
+  refreshKey,
+  children,
+}: {
+  load: ((signal: AbortSignal) => Promise<TournamentViewerTeamStats>) | null;
+  refreshKey: string;
+  children: ReactNode;
+}) {
+  // The mounted Board already watches the server revision. Do not also poll totals.
+  const stats = useVisibleSportingRead(load, oncePerRevision, refreshKey);
+  return <TeamTotalsContext.Provider value={stats}>{children}</TeamTotalsContext.Provider>;
+}
+
+type TeamTotal = NonNullable<TournamentViewerTeamStats["home"]>;
+
+export function TournamentBroadcastStats({
+  homeName,
+  awayName,
+}: {
+  homeName: string;
+  awayName: string;
+}) {
+  const stats = useContext(TeamTotalsContext);
+  const { isArabic, labelFor } = useMatchCopy();
+  if (!stats?.tracked) return null;
+
+  const { home, away } = stats;
+  const rows = [
+    { label: "Goals", keys: ["goals"] },
+    { label: "Fouls", keys: ["fouls"] },
+    { label: "Cards", keys: ["yellowCards", "redCards"] },
+    { label: "Substitutions", keys: ["substitutions"] },
+  ] as const;
+  const reported = rows.filter(({ keys }) =>
+    keys.some((key) => home?.[key] != null || away?.[key] != null),
+  );
+  if (!reported.length) return null;
+
+  const renderValue = (team: TeamTotal | null, keys: readonly (keyof TeamTotal)[]) =>
+    keys.length === 1 ? (
+      (team?.[keys[0]!] ?? <span aria-label={labelFor("Not tracked")}>—</span>)
+    ) : (
+      <span className="tournaments-broadcast__cards">
+        {keys.map((key) => {
+          const value = team?.[key];
+          if (value == null) return null;
+          const yellow = key === "yellowCards";
+          return (
+            <span
+              className="tournaments-broadcast__card"
+              data-card={yellow ? "yellow" : "red"}
+              key={key}
+              aria-label={`${labelFor(yellow ? "Yellow cards" : "Red cards")}: ${value}`}
+            >
+              {value}
+            </span>
+          );
+        })}
+        {keys.every((key) => team?.[key] == null) ? (
+          <span aria-label={labelFor("Not tracked")}>—</span>
+        ) : null}
+      </span>
+    );
+
+  return (
+    <table
+      className="tournaments-broadcast"
+      dir="ltr"
+      aria-label={labelFor(stats.live ? "Live match stats" : "Match stats")}
+    >
+      <thead>
+        <tr>
+          <th scope="col">
+            <bdi>{homeName}</bdi>
+          </th>
+          <th scope="col" aria-label={labelFor("Statistic")} />
+          <th scope="col">
+            <bdi>{awayName}</bdi>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {reported.map(({ label, keys }) => (
+          <tr key={label}>
+            <td>{renderValue(home, keys)}</td>
+            <th scope="row" dir={isArabic ? "rtl" : "ltr"}>
+              {labelFor(label)}
+            </th>
+            <td>{renderValue(away, keys)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export function TournamentTeamTotalsDetails({
   homeName,
   awayName,
   completed,
-  showEvents = true,
+  showEvents,
 }: {
-  load: (signal: AbortSignal) => Promise<TournamentViewerTeamStats>;
   homeName: string;
   awayName: string;
   completed: boolean;
-  showEvents?: boolean;
+  showEvents: boolean;
 }) {
-  const stats = useVisibleSportingRead(load, trackMatch);
-  const { language } = useHoomaTranslation();
-  const isArabic = language === "ar";
-  const labelFor = (label: string) => (isArabic ? (matchCopyArabic[label] ?? label) : label);
+  const stats = useContext(TeamTotalsContext);
+  const { isArabic, labelFor } = useMatchCopy();
   if (!stats) return null;
   if (!stats.tracked && !completed) return null;
   if (!stats.tracked) {
@@ -70,10 +177,13 @@ export function TournamentTeamTotals({
   ];
   const value = (count: number | null) => (count === null ? labelFor("Not tracked") : count);
   return (
-    <section className="tournaments-team-totals" aria-label={labelFor("Match stats")} dir="ltr">
+    <details className="tournaments-team-totals" dir="ltr">
+      <summary dir={isArabic ? "rtl" : "ltr"}>
+        {labelFor(showEvents ? "Full stats and events" : "Full match stats")}
+      </summary>
       <table>
         <caption className="tournaments-team-totals__caption">
-          {labelFor(stats.live ? "Live match stats" : "Match stats")}
+          {labelFor("Full match stats")}
         </caption>
         <thead>
           <tr>
@@ -146,6 +256,6 @@ export function TournamentTeamTotals({
           )}
         </section>
       ) : null}
-    </section>
+    </details>
   );
 }

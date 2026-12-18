@@ -2,6 +2,7 @@ import type {
   CommunityCreateInput,
   CommunityJoinPolicy,
   CommunityJoinRequestStatus,
+  CommunityPublicDetail,
   CommunityRole,
   CommunityUpdateInput,
   CommunityVisibility,
@@ -66,7 +67,7 @@ export type CommunityPrivateJoinOutcome =
 
 export interface CommunityRepository {
   listPublic(limit: number, cursor?: string): Promise<unknown>;
-  getPublic(id: string): Promise<unknown | null>;
+  getPublic(id: string): Promise<CommunityPublicDetail | null>;
   create(userId: string, input: CommunityCreateRecordInput): Promise<unknown>;
   lifecycle(communityId: string): Promise<CommunityLifecycleRecord | null>;
   membershipPolicy(communityId: string): Promise<CommunityMembershipPolicyRecord | null>;

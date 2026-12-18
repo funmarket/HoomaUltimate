@@ -1,3 +1,4 @@
+import { tournamentVenueSchema } from "@hooma/contracts/tournaments";
 import { extraTimeRulesSchema } from "@hooma/contracts/officiating";
 import {
   TOURNAMENT_INVITATION_NOTIFICATION_TOPIC,
@@ -6,14 +7,12 @@ import {
 import { publicTeamWhere } from "../../teams/infrastructure/public-team-visibility.js";
 import { Prisma, teamCapabilityTeamFilters, type PrismaClient } from "@hooma/database";
 import type {
-  TournamentCreate,
   TournamentFrozenLineup,
   TournamentEntryDecision,
   TournamentInvitationDecision,
   TournamentListQuery,
   TournamentMatch,
   TournamentMatchResult,
-  TournamentMatchSchedule,
   TournamentResultCorrection,
   TournamentResultRevision,
 } from "@hooma/contracts/tournaments";
@@ -36,6 +35,8 @@ import type {
   TournamentEntryRecord,
   TournamentRecord,
   TournamentRepository,
+  TournamentCreateRecord,
+  TournamentScheduleRecord,
 } from "../application/tournament.repository.js";
 
 type AdvancementMethod = NonNullable<OfficialResultRecord["advancement"]>["method"];
@@ -58,6 +59,7 @@ const matchSelect = {
   awayEntryId: true,
   scheduledAt: true,
   venueLabel: true,
+  venue: true,
   homeScore: true,
   awayScore: true,
   homePenalties: true,
@@ -76,6 +78,7 @@ const tournamentSelect = {
   competition: true,
   extraTimeRules: true,
   description: true,
+  venue: true,
   format: true,
   maxTeams: true,
   timezone: true,
@@ -95,6 +98,7 @@ function serializeTournament(row: TournamentRow): TournamentRecord {
     organizerUserId: row.organizerUserId,
     name: row.name,
     description: row.description,
+    ...(row.venue !== null && { venue: tournamentVenueSchema.parse(row.venue) }),
     format: row.format,
     competition: row.competition,
     ...(row.extraTimeRules !== null && {
@@ -121,9 +125,17 @@ function serializeEntry(row: EntryRow): TournamentEntryRecord {
   };
 }
 
-function serializeMatch({ _count, revisions, ...row }: MatchRow): TournamentMatch {
+function serializeMatch({
+  _count,
+  revisions,
+  venue: storedVenue,
+  ...row
+}: MatchRow): TournamentMatch {
+  const venue = storedVenue === null ? null : tournamentVenueSchema.parse(storedVenue);
   return {
     ...row,
+    ...(venue && { venue }),
+    venueLabel: venue ? (venue.kind === "ADDRESS" ? venue.address : venue.name) : row.venueLabel,
     resultRevisions: _count.revisions,
     resultSource: revisions[0]?.source ?? null,
     scheduledAt: row.scheduledAt?.toISOString() ?? null,
@@ -136,6 +148,7 @@ interface LockedTournament {
   readonly organizerUserId: string;
   readonly status: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
   readonly maxTeams: number;
+  readonly venue: Prisma.JsonValue | null;
   readonly competition: "KNOCKOUT" | "LEAGUE";
 }
 
@@ -145,7 +158,7 @@ async function lockTournament(
   tournamentId: string,
 ): Promise<LockedTournament> {
   const rows = await tx.$queryRaw<LockedTournament[]>(
-    Prisma.sql`SELECT id, status, "organizerUserId", "maxTeams" AS "maxTeams", competition::text AS competition FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`,
+    Prisma.sql`SELECT id, status, "organizerUserId", "maxTeams" AS "maxTeams", competition::text AS competition, venue FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`,
   );
   const row = rows[0];
   if (!row) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
@@ -393,7 +406,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
     private readonly guard: FixtureOfficiationGuard,
   ) {}
 
-  async create(organizerUserId: string, input: TournamentCreate): Promise<TournamentRecord> {
+  async create(organizerUserId: string, input: TournamentCreateRecord): Promise<TournamentRecord> {
     const extraTimeRules =
       input.extraTime &&
       extraTimeRulesSchema.parse({
@@ -412,6 +425,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         organizerUserId,
         name: input.name,
         description: input.description ?? null,
+        ...(input.venue && { venue: input.venue }),
         format: input.format,
         competition: input.competition ?? "KNOCKOUT",
         ...(extraTimeRules && { extraTimeRules }),
@@ -779,11 +793,14 @@ export class PrismaTournamentRepository implements TournamentRepository {
       for (const [index, entryId] of order.entries()) {
         await tx.tournamentEntry.update({ where: { id: entryId }, data: { seed: index + 1 } });
       }
+      const defaultVenue =
+        locked.venue === null ? undefined : tournamentVenueSchema.parse(locked.venue);
       if (locked.competition === "LEAGUE") {
         // Every Team meets every other once; matchday is the round, and no fixture has a winner yet.
         await tx.tournamentMatch.createMany({
           data: roundRobin(order).map((fixture) => ({
             tournamentId,
+            ...(defaultVenue && { venue: defaultVenue }),
             round: fixture.matchday,
             position: fixture.position,
             homeEntryId: fixture.homeEntryId,
@@ -796,6 +813,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         await tx.tournamentMatch.createMany({
           data: buildKnockoutBracket(order).map((match) => ({
             tournamentId,
+            ...(defaultVenue && !match.winnerEntryId && { venue: defaultVenue }),
             round: match.round,
             position: match.position,
             homeEntryId: match.homeEntryId,
@@ -815,7 +833,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
   schedule(
     tournamentId: string,
     matchId: string,
-    input: TournamentMatchSchedule,
+    input: TournamentScheduleRecord,
   ): Promise<TournamentMatch> {
     return this.db.$transaction(async (tx) => {
       requireStatus(
@@ -840,7 +858,11 @@ export class PrismaTournamentRepository implements TournamentRepository {
           ...(input.scheduledAt !== undefined
             ? { scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null }
             : {}),
-          ...(input.venueLabel !== undefined ? { venueLabel: input.venueLabel } : {}),
+          ...(input.venue !== undefined
+            ? { venue: input.venue ?? Prisma.DbNull, venueLabel: null }
+            : input.venueLabel !== undefined
+              ? { venue: Prisma.DbNull, venueLabel: input.venueLabel }
+              : {}),
         },
         select: matchSelect,
       });
@@ -1223,7 +1245,7 @@ function lineupOpposingSideError(conflictingPlayerIds?: readonly string[]) {
   return new TournamentError(
     "TOURNAMENT_LINEUP_OPPOSING_SIDE",
     "A player can only appear on one side in this match. Remove any player already in the opposing lineup from your starters or bench.",
-    conflictingPlayerIds,
+    conflictingPlayerIds?.length ? { conflictingPlayerIds } : undefined,
   );
 }
 

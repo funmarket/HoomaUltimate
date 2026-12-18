@@ -30,6 +30,7 @@ import {
   profileVisibilitySchema,
   profileVisibilityUpdateSchema,
   profileResponseSchema,
+  refereeAppointmentSearchResultSchema,
   refereeDirectoryPageSchema,
   type ProfileIdentity,
   type ProfileResponse,
@@ -277,6 +278,12 @@ export class IdentityService {
     const profile = await this.repository.findPublicProfile(normalizeUsername(username));
     if (!profile) throw new AppError(404, "USER_NOT_FOUND", "User not found");
     return profile;
+  }
+
+  async searchRefereeAppointmentUsers(query: string) {
+    return refereeAppointmentSearchResultSchema.parse({
+      items: await this.repository.searchActivePresentations(query),
+    });
   }
 
   async refereeDirectory(cursor?: string) {

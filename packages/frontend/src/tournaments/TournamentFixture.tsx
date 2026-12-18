@@ -8,6 +8,15 @@ import {
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { TeamMatchCard } from "@hooma/ui/team";
+import {
+  tournamentVenueSelectionSchema,
+  type TournamentVenueSelection,
+} from "@hooma/contracts/tournaments";
+import {
+  TournamentVenueField,
+  useTournamentVenueCopy,
+  venueSelection,
+} from "./TournamentVenueField";
 import type {
   TournamentDetail,
   TournamentMatch,
@@ -20,8 +29,13 @@ import { instantToZonedInput } from "../time/zoned-wall-time";
 import { fixtureRoundLabel, formatKickoff, viewerTimeZone } from "./tournament-format";
 import { RefereeBoardPanel, type FixturePresentation } from "../officiating/RefereeBoardPanel";
 import type { RefereeBoardApi } from "../officiating/api";
+import { readHireCandidate } from "../officiating/referee-hire-path";
 import { TournamentLineupFreeze, type LineupFreezeApi } from "./TournamentLineupFreeze";
-import { TournamentTeamTotals } from "./TournamentTeamTotals";
+import {
+  TournamentBroadcastStats,
+  TournamentTeamTotals,
+  TournamentTeamTotalsDetails,
+} from "./TournamentTeamTotals";
 import { readFixtureReturn, readReturnState } from "./tournament-navigation";
 import { matchKind, matchStatus } from "./tournament-bracket";
 
@@ -65,21 +79,27 @@ function ScheduleForm({
   match: TournamentMatch;
   busy: boolean;
   error: string;
-  onSave: (localTime: string, venue: string) => Promise<boolean>;
+  onSave: (
+    localTime: string | undefined,
+    venue: TournamentVenueSelection | null | undefined,
+  ) => Promise<boolean>;
 }) {
   const viewer = viewerTimeZone();
   const saved = match.scheduledAt ? instantToZonedInput(match.scheduledAt, viewer.zone) : "";
   const [when, setWhen] = useState(saved);
-  const [venue, setVenue] = useState(match.venueLabel ?? "");
-  const changed =
-    (when !== "" && when !== saved) ||
-    (venue.trim() !== "" && venue.trim() !== (match.venueLabel ?? ""));
+  const originalVenue = venueSelection(match.venue, match.venueLabel);
+  const [venue, setVenue] = useState(originalVenue);
+  const timeChanged = Boolean(when && when !== saved);
+  const selection = tournamentVenueSelectionSchema.nullable().safeParse(venue);
+  const venueChanged =
+    selection.success && JSON.stringify(selection.data) !== JSON.stringify(originalVenue);
   return (
     <form
       className="tournaments-tool"
       onSubmit={(event) => {
         event.preventDefault();
-        void onSave(when, venue);
+        if (!selection.success || (!timeChanged && !venueChanged)) return;
+        void onSave(timeChanged ? when : undefined, venueChanged ? selection.data : undefined);
       }}
     >
       <label className="hooma-field">
@@ -91,10 +111,7 @@ function ScheduleForm({
           onChange={(e) => setWhen(e.target.value)}
         />
       </label>
-      <label className="hooma-field">
-        <span>Venue</span>
-        <input value={venue} maxLength={120} onChange={(e) => setVenue(e.target.value)} />
-      </label>
+      <TournamentVenueField value={venue} onChange={setVenue} saved={match.venue} disabled={busy} />
       {error ? (
         <p className="error-box" role="alert">
           {error}
@@ -105,7 +122,11 @@ function ScheduleForm({
           This device does not report a time zone, so kick-off cannot be set here.
         </p>
       ) : null}
-      <button className="primary" type="submit" disabled={busy || !changed}>
+      <button
+        className="primary"
+        type="submit"
+        disabled={busy || !selection.success || (!timeChanged && !venueChanged)}
+      >
         Save fixture
       </button>
     </form>
@@ -290,7 +311,10 @@ export function TournamentFixture({
   /** Viewer-safe aggregate only; the server never returns individual fact rows here. */
   loadTeamFacts?: (signal: AbortSignal) => Promise<TournamentViewerTeamStats>;
   /** Resolves true once saved, so the editor can close; false keeps it open for another attempt. */
-  onSchedule: (localTime: string, venue: string) => Promise<boolean>;
+  onSchedule: (
+    localTime: string | undefined,
+    venue: TournamentVenueSelection | null | undefined,
+  ) => Promise<boolean>;
   /** A null reason records a first result; a reason corrects the recorded one. */
   onResult: (scores: Scores, reason: string | null) => Promise<boolean>;
   /** The Referee Board client; the Board shows for a running fixture whose two sides are decided. */
@@ -339,10 +363,12 @@ export function TournamentFixture({
   const saved = [
     match.scheduledAt,
     match.venueLabel,
+    JSON.stringify(match.venue),
     match.completedAt,
     match.resultRevisions,
   ].join("|");
 
+  const venueCopy = useTournamentVenueCopy();
   const status = matchStatus(match, matchKind(match));
   const pens =
     match.homePenalties !== null && match.awayPenalties !== null
@@ -359,155 +385,167 @@ export function TournamentFixture({
       return ok;
     });
 
+  const statSides = { homeName: home?.name ?? "Home", awayName: away?.name ?? "Away" };
   const renderFixture = (board: ReactNode, presentation?: FixturePresentation) => (
-    <>
-      <TeamMatchCard
-        eyebrow={`${fixtureRoundLabel(match.round, totalRounds, tournament.competition)} · ${match.position}`}
-        statusLabel={
-          played
-            ? status.label
-            : presentation?.live
-              ? "Live"
-              : (presentation?.phaseLabel ?? status.label)
-        }
-        statusTone={
-          !played && presentation?.live ? "accent" : presentation?.paused ? "gold" : status.tone
-        }
-        phaseLabel={
-          played && match.resultSource !== "OFFICIAL" ? undefined : presentation?.phaseLabel
-        }
-        clockLabel={
-          played && match.resultSource !== "OFFICIAL" ? undefined : presentation?.clockLabel
-        }
-        scoreVisible={played || Boolean(presentation)}
-        paused={presentation?.paused}
-        home={home}
-        away={away}
-        homeHref={
-          home && match.homeEntryId && entries.get(match.homeEntryId)?.team
-            ? `/teams/${encodeURIComponent(home.id)}`
-            : undefined
-        }
-        awayHref={
-          away && match.awayEntryId && entries.get(match.awayEntryId)?.team
-            ? `/teams/${encodeURIComponent(away.id)}`
-            : undefined
-        }
-        onTeamClick={openTeam}
-        openLabel={bye ? "Bye" : "To be decided"}
-        centerLabel={
-          played
-            ? `${match.homeScore}-${match.awayScore}`
-            : presentation
-              ? `${presentation.score.home}:${presentation.score.away}`
-              : bye
-                ? "—"
-                : "VS"
-        }
-        dateLabel={
-          bye
-            ? "Advances to the next round"
-            : match.scheduledAt
-              ? formatKickoff(match.scheduledAt)
-              : "Kick-off not set"
-        }
-        venue={match.venueLabel}
-        message={message}
-      >
-        {canManage ? (
-          <>
+    <TournamentTeamTotals
+      load={presentation?.started || match.completedAt ? (loadTeamFacts ?? null) : null}
+      refreshKey={`${match.id}:${presentation?.revision ?? ""}:${match.completedAt ?? ""}:${match.resultRevisions}`}
+    >
+      <div hidden={presentation?.focused}>
+        <TeamMatchCard
+          scoreboardSupplement={<TournamentBroadcastStats {...statSides} />}
+          minimumLabel={presentation?.minimumLabel}
+          eyebrow={`${fixtureRoundLabel(match.round, totalRounds, tournament.competition)} · ${match.position}`}
+          statusLabel={
+            played
+              ? status.label
+              : presentation?.live
+                ? "Live"
+                : (presentation?.phaseLabel ?? status.label)
+          }
+          statusTone={
+            !played && presentation?.live ? "accent" : presentation?.paused ? "gold" : status.tone
+          }
+          phaseLabel={
+            played && match.resultSource !== "OFFICIAL" ? undefined : presentation?.phaseLabel
+          }
+          clockLabel={
+            played && match.resultSource !== "OFFICIAL" ? undefined : presentation?.clockLabel
+          }
+          scoreVisible={played || Boolean(presentation)}
+          paused={presentation?.paused}
+          home={home}
+          away={away}
+          homeHref={
+            home && match.homeEntryId && entries.get(match.homeEntryId)?.team
+              ? `/teams/${encodeURIComponent(home.id)}`
+              : undefined
+          }
+          awayHref={
+            away && match.awayEntryId && entries.get(match.awayEntryId)?.team
+              ? `/teams/${encodeURIComponent(away.id)}`
+              : undefined
+          }
+          onTeamClick={openTeam}
+          openLabel={bye ? "Bye" : "To be decided"}
+          centerLabel={
+            played
+              ? `${match.homeScore}-${match.awayScore}`
+              : presentation
+                ? `${presentation.score.home}:${presentation.score.away}`
+                : bye
+                  ? "—"
+                  : "VS"
+          }
+          dateLabel={
+            bye
+              ? "Advances to the next round"
+              : match.scheduledAt
+                ? formatKickoff(match.scheduledAt)
+                : "Kick-off not set"
+          }
+          venue={
+            match.venue?.kind === "PITCH"
+              ? `${match.venueLabel} · ${venueCopy.notBooked}`
+              : match.venue?.kind === "COMMUNITY"
+                ? `${venueCopy.community} · ${match.venueLabel}`
+                : match.venueLabel
+          }
+          message={message}
+        >
+          {canManage ? (
+            <>
+              <button
+                type="button"
+                aria-expanded={tool === "fixture"}
+                onClick={() => toggle("fixture")}
+              >
+                Fixture
+              </button>
+              <button
+                type="button"
+                aria-expanded={tool === "result"}
+                disabled={!ready}
+                onClick={() => toggle("result")}
+              >
+                Result
+              </button>
+            </>
+          ) : null}
+          {match.resultRevisions > 1 ? (
             <button
               type="button"
-              aria-expanded={tool === "fixture"}
-              onClick={() => toggle("fixture")}
+              aria-expanded={tool === "history"}
+              onClick={() => toggle("history")}
             >
-              Fixture
+              Result history
             </button>
+          ) : null}
+          {canCorrect ? (
             <button
               type="button"
               aria-expanded={tool === "result"}
-              disabled={!ready}
               onClick={() => toggle("result")}
             >
-              Result
+              Correct result
             </button>
-          </>
-        ) : null}
-        {match.resultRevisions > 1 ? (
-          <button
-            type="button"
-            aria-expanded={tool === "history"}
-            onClick={() => toggle("history")}
-          >
-            Result history
-          </button>
-        ) : null}
-        {canCorrect ? (
-          <button type="button" aria-expanded={tool === "result"} onClick={() => toggle("result")}>
-            Correct result
-          </button>
-        ) : null}
-        {tool === "fixture" && canManage ? (
-          <ScheduleForm
-            key={saved}
-            match={match}
-            busy={busy}
-            error={error}
-            onSave={(when, venue) => closeWhen(onSchedule(when, venue))}
-          />
-        ) : null}
-        {tool === "result" && (canCorrect || (canManage && ready)) ? (
-          <ResultForm
-            key={saved}
-            match={match}
-            home={home}
-            away={away}
-            league={tournament.competition === "LEAGUE"}
-            correcting={canCorrect}
-            busy={busy}
-            error={error}
-            onSave={(scores, reason) => closeWhen(onResult(scores, reason))}
-          />
-        ) : null}
-        {tool === "history" && match.resultRevisions > 1 ? (
-          <ResultHistory revisions={match.resultRevisions} load={loadHistory} />
-        ) : null}
-        {lineup && tournament.status === "IN_PROGRESS" && !match.completedAt
-          ? [match.homeEntryId, match.awayEntryId].map((entryId) => {
-              const entry = entryId ? entries.get(entryId) : undefined;
-              if (!entryId || !entry?.canManageLineup || !entry.team) return null;
-              return (
-                <TournamentLineupFreeze
-                  key={`${account ?? "none"}:${entryId}`}
-                  api={lineup}
-                  tournamentId={tournament.id}
-                  matchId={match.id}
-                  entryId={entryId}
-                  teamId={entry.team.id}
-                  teamName={entry.team.name}
-                />
-              );
-            })
-          : null}
-      </TeamMatchCard>
+          ) : null}
+          {tool === "fixture" && canManage ? (
+            <ScheduleForm
+              key={saved}
+              match={match}
+              busy={busy}
+              error={error}
+              onSave={(when, venue) => closeWhen(onSchedule(when, venue))}
+            />
+          ) : null}
+          {tool === "result" && (canCorrect || (canManage && ready)) ? (
+            <ResultForm
+              key={saved}
+              match={match}
+              home={home}
+              away={away}
+              league={tournament.competition === "LEAGUE"}
+              correcting={canCorrect}
+              busy={busy}
+              error={error}
+              onSave={(scores, reason) => closeWhen(onResult(scores, reason))}
+            />
+          ) : null}
+          {tool === "history" && match.resultRevisions > 1 ? (
+            <ResultHistory revisions={match.resultRevisions} load={loadHistory} />
+          ) : null}
+          {lineup && tournament.status === "IN_PROGRESS" && !match.completedAt
+            ? [match.homeEntryId, match.awayEntryId].map((entryId) => {
+                const entry = entryId ? entries.get(entryId) : undefined;
+                if (!entryId || !entry?.canManageLineup || !entry.team) return null;
+                return (
+                  <TournamentLineupFreeze
+                    key={`${account ?? "none"}:${entryId}`}
+                    api={lineup}
+                    tournamentId={tournament.id}
+                    matchId={match.id}
+                    entryId={entryId}
+                    teamId={entry.team.id}
+                    teamName={entry.team.name}
+                  />
+                );
+              })
+            : null}
+        </TeamMatchCard>
+      </div>
       {played ? (
         <p className="tournaments-match-provenance" dir={isArabic ? "rtl" : "ltr"}>
           {resultSourceLabel(match.resultSource, isArabic)}
         </p>
       ) : null}
-      {presentation?.viewerRole === "OFFICIAL" ? board : null}
-      {loadTeamFacts && (match.completedAt || Boolean(referee)) ? (
-        <TournamentTeamTotals
-          key={`${match.id}:${Boolean(presentation?.live)}:${Boolean(match.completedAt)}`}
-          load={loadTeamFacts}
-          showEvents={!presentation?.viewerRole || presentation.viewerRole === "VIEWER"}
-          completed={Boolean(match.completedAt)}
-          homeName={home?.name ?? "Home"}
-          awayName={away?.name ?? "Away"}
-        />
-      ) : null}
-      {presentation?.viewerRole !== "OFFICIAL" ? board : null}
-    </>
+      {board}
+      <TournamentTeamTotalsDetails
+        {...statSides}
+        completed={Boolean(match.completedAt)}
+        showEvents={!presentation?.viewerRole || presentation.viewerRole === "VIEWER"}
+      />
+    </TournamentTeamTotals>
   );
   return referee && (running || tournament.status === "COMPLETED") && ready && !bye ? (
     <RefereeBoardPanel
@@ -515,6 +553,8 @@ export function TournamentFixture({
       tournamentId={tournament.id}
       matchId={match.id}
       renderFixture={renderFixture}
+      initialDirectoryUsername={readHireCandidate(location.search)}
+      consoleScoreboardSupplement={<TournamentBroadcastStats {...statSides} />}
       viewerEventsInFixture={Boolean(loadTeamFacts)}
     />
   ) : (

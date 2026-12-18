@@ -337,6 +337,8 @@ model OfficiatingPrivateFixture {
   ownerUserId   String
   homeName      String
   awayName      String
+  homeBadgeUrl  String?
+  awayBadgeUrl  String?
   scheduledAt   DateTime?
   consentedAt   DateTime
   completedAt   DateTime?
@@ -344,6 +346,7 @@ model OfficiatingPrivateFixture {
   owner         User                            @relation("OfficiatingPrivateOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
   board         OfficiatingMatch?
   participants  OfficiatingPrivateParticipant[]
+  hireRequest   OfficiatingHireRequest?
 
   @@index([ownerUserId, createdAt])
 }
@@ -365,4 +368,31 @@ model OfficiatingPrivateParticipant {
   @@unique([fixtureId, side, number])
   @@unique([fixtureId, registeredUserId])
   @@index([registeredUserId])
+}
+
+// Private pre-fixture consent. Fixture-bound assignments continue to use OfficiatingAssignment.
+enum OfficiatingHireStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+model OfficiatingHireRequest {
+  id          String                     @id @default(cuid())
+  requesterId String
+  refereeId   String
+  commandKey  String
+  note        String?
+  status      OfficiatingHireStatus      @default(PENDING)
+  fixtureId   String?                    @unique
+  createdAt   DateTime                   @default(now())
+  updatedAt   DateTime                   @updatedAt
+  requester   User                       @relation("RefereeHireRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  referee     User                       @relation("RefereeHireOfficial", fields: [refereeId], references: [id], onDelete: Cascade)
+  fixture     OfficiatingPrivateFixture? @relation(fields: [fixtureId], references: [id], onDelete: SetNull)
+
+  @@unique([requesterId, commandKey])
+  @@index([requesterId, updatedAt, id])
+  @@index([refereeId, updatedAt, id])
 }
