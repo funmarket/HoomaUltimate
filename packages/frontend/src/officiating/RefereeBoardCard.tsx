@@ -29,6 +29,7 @@ export interface RefereeBoardCardEvent {
 
 export interface RefereeBoardCardProps {
   readonly hideHero?: boolean;
+  readonly scoreboardSupplement?: ReactNode;
   readonly arabic?: boolean;
   readonly minimumLabel?: string | undefined;
   readonly home: RefereeBoardCardTeam;
@@ -65,6 +66,7 @@ const EVENT_ORDER: ReadonlyArray<RefereeEventKind> = ["GOAL", "FOUL", "CARD", "S
 export function RefereeBoardCard(props: RefereeBoardCardProps) {
   const {
     hideHero = false,
+    scoreboardSupplement,
     arabic = false,
     minimumLabel,
     home,
@@ -148,26 +150,15 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
       </header>
 
       {!hideHero ? (
-        <div className="referee-board-card__hero">
-          <div className="referee-board-card__phase" dir={textDirection}>
-            {phaseLabel}
-          </div>
-          <div className="referee-board-card__scoreline">
-            <TeamBadge team={home} arabic={arabic ?? false} />
-            <strong className="referee-board-card__score" aria-label={copy.score}>
-              {home.score ?? "–"} : {away.score ?? "–"}
-            </strong>
-            <TeamBadge team={away} arabic={arabic ?? false} />
-          </div>
-          <div className="referee-board-card__clock" aria-label={copy.clock}>
-            <bdi>{clockLabel}</bdi>
-            {minimumLabel && (
-              <span className="referee-board-card__minimum" dir={textDirection}>
-                {minimumLabel}
-              </span>
-            )}
-          </div>
-        </div>
+        <RefereeBoardScoreboard
+          home={home}
+          away={away}
+          phaseLabel={phaseLabel}
+          clockLabel={clockLabel}
+          minimumLabel={minimumLabel}
+          arabic={arabic}
+          supplement={scoreboardSupplement}
+        />
       ) : null}
 
       {(live && onStartStoppage) || stoppage ? (
@@ -306,6 +297,48 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
       )}
       {timingSummary}
     </section>
+  );
+}
+
+/** Identical sporting presentation for the official and for authorized, read-only viewers. */
+export function RefereeBoardScoreboard({
+  home,
+  away,
+  phaseLabel,
+  clockLabel,
+  minimumLabel,
+  arabic,
+  supplement,
+}: Pick<
+  RefereeBoardCardProps,
+  "home" | "away" | "phaseLabel" | "clockLabel" | "minimumLabel" | "arabic"
+> & {
+  readonly supplement?: ReactNode;
+}) {
+  const copy = arabic ? liveRefereeArabic : liveRefereeEnglish;
+  const textDirection = arabic ? "rtl" : "ltr";
+  return (
+    <div className="referee-board-card__hero">
+      <div className="referee-board-card__phase" dir={textDirection}>
+        {phaseLabel}
+      </div>
+      <div className="referee-board-card__scoreline">
+        <TeamBadge team={home} arabic={arabic ?? false} />
+        <strong className="referee-board-card__score" aria-label={copy.score}>
+          {home.score ?? "–"} : {away.score ?? "–"}
+        </strong>
+        <TeamBadge team={away} arabic={arabic ?? false} />
+      </div>
+      <div className="referee-board-card__clock" aria-label={copy.clock}>
+        <bdi>{clockLabel}</bdi>
+        {minimumLabel && (
+          <span className="referee-board-card__minimum" dir={textDirection}>
+            {minimumLabel}
+          </span>
+        )}
+      </div>
+      {supplement}
+    </div>
   );
 }
 

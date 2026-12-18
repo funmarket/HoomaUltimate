@@ -733,3 +733,32 @@ test("EventService authorizes a weekly Play series once, before any game is crea
   );
   assert.deepEqual(weeklyBatches, [3]);
 });
+
+test("Play referee search accepts the owner's confirmed pitch booking without a community", async () => {
+  const lookup = "pitch-1";
+  const service = new EventService(
+    repositoryStub(() => assert.fail("Referee search must not create an event")),
+    notCoach,
+    approvedPlaces(),
+    undefined,
+    undefined,
+    {
+      getPlayableBooking: async (bookingId, actor) =>
+        bookingId === lookup && actor === "owner"
+          ? {
+              placeId: "approved-pitch",
+              startsAt: new Date("2030-04-03T12:30:00Z"),
+              endsAt: new Date("2030-04-03T13:30:00Z"),
+            }
+          : null,
+    },
+  );
+  await service.requirePlayRefereeSearchAccess("owner", { pitchBookingId: lookup });
+  await assert.rejects(
+    service.requirePlayRefereeSearchAccess("non-owner", { pitchBookingId: lookup }),
+    { code: "PITCH_BOOKING_NOT_PLAYABLE" },
+  );
+  await assert.rejects(service.requirePlayRefereeSearchAccess("owner", {}), {
+    code: "COMMUNITY_REQUIRED",
+  });
+});

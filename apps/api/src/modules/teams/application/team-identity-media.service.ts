@@ -14,6 +14,7 @@ import {
 } from "@hooma/media-processing";
 import type { ObjectStorage } from "@hooma/storage";
 import { TeamIdentityMediaError } from "../domain/team-identity-media-error.js";
+import { teamIdentityVersion } from "../domain/team-identity-version.js";
 import type { TeamService } from "./team.service.js";
 import {
   planTeamIdentityMasterKey,
@@ -37,8 +38,8 @@ export class TeamIdentityMediaService {
     private readonly processor: TeamIdentityImageProcessor,
   ) {}
 
-  contentPublic(teamId: string, slot: TeamIdentitySlot) {
-    return this.content(teamId, slot, true);
+  contentPublic(teamId: string, slot: TeamIdentitySlot, snapshotVersion?: string) {
+    return this.content(teamId, slot, true, snapshotVersion);
   }
 
   /** Team members (players, managers, Platform Admin) read their Team's image even in a private Community. */
@@ -51,6 +52,7 @@ export class TeamIdentityMediaService {
     teamId: string,
     slot: TeamIdentitySlot,
     publicOnly: boolean,
+    snapshotVersion?: string,
   ): Promise<{ readonly body: Uint8Array; readonly contentType: "image/webp" }> {
     if (!this.storage || !this.scope) {
       throw new TeamIdentityMediaError(
@@ -60,7 +62,7 @@ export class TeamIdentityMediaService {
       );
     }
     const media = await this.repository.readIdentityMedia(teamId, slot, publicOnly);
-    if (!media) {
+    if (!media || (snapshotVersion && teamIdentityVersion(media.mediaId) !== snapshotVersion)) {
       throw new TeamIdentityMediaError(
         404,
         "TEAM_IDENTITY_MEDIA_NOT_FOUND",

@@ -8,11 +8,16 @@ import {
   eventFormationSchema,
   eventUpdateSchema,
 } from "@hooma/contracts";
-import { eventDirectionsInputSchema } from "@hooma/contracts/events";
+import {
+  eventDirectionsInputSchema,
+  playRefereeUserSearchQuerySchema,
+} from "@hooma/contracts/events";
+import { AppError } from "../../../http/errors/app-error.js";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import type { IdentityService } from "../../identity/application/identity.service.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import { resolveAuthentication } from "../../identity/http/auth.middleware.js";
+import type { RefereeBoardService } from "../../officiating/application/referee-board.service.js";
 import type { EventService } from "../application/event.service.js";
 import type { WatchCulturalPosterService } from "../application/watch-cultural-poster.service.js";
 import type { WatchMatchLogoService } from "../application/watch-match-logo.service.js";
@@ -96,8 +101,38 @@ export function createEventMemberRouter(
   service: EventService,
   culturalPoster: WatchCulturalPosterService,
   matchLogo: WatchMatchLogoService,
+  identity: Pick<IdentityService, "searchRefereeAppointmentUsers">,
+  playOfficiating: Pick<RefereeBoardService, "state">,
 ): Router {
   const router = Router();
+  router.get(
+    "/referee/candidates",
+    asyncHandler(async (request, response) => {
+      response.setHeader("cache-control", "private, no-store");
+      const { query, eventId, ...scope } = playRefereeUserSearchQuerySchema.parse(request.query);
+      const { userId } = getAuth(request);
+      if (eventId) {
+        const state = await playOfficiating.state(userId, eventId, eventId);
+        if (!state.viewer.canManage) {
+          throw new AppError(
+            403,
+            "OFFICIATING_FORBIDDEN",
+            "Only the authorized organizer can search for a referee",
+          );
+        }
+        if (state.phase !== "READY") {
+          throw new AppError(
+            409,
+            "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE",
+            "A referee cannot be appointed after kickoff",
+          );
+        }
+      } else {
+        await service.requirePlayRefereeSearchAccess(userId, scope);
+      }
+      response.json(await identity.searchRefereeAppointmentUsers(query));
+    }),
+  );
   router.put(
     "/:eventId/match-logo/:slot",
     raw({ type: "*/*", limit: "5mb" }),

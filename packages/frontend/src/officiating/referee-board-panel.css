@@ -222,6 +222,14 @@
 .referee-prep__sheets ul {
   padding-inline-start: 1em;
 }
+.referee-prep__kit-swatch {
+  display: inline-block;
+  inline-size: 0.9em;
+  block-size: 0.9em;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 50%;
+  vertical-align: -0.07em;
+}
 .referee-prep__content select {
   min-inline-size: 0;
   inline-size: 100%;

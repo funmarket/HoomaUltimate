@@ -7,12 +7,19 @@ import type {
 import type { RefereeFixturePort } from "../application/referee-board.store.js";
 import { OfficiatingError } from "../domain/officiating-error.js";
 import { numberPrivateParticipants } from "../domain/private-participants.js";
+import { lockAcceptedHire } from "./prisma-referee-hire.js";
+
+type PrivateTeamIdentity = { id: string; name: string; badgeUrl: string | null };
 
 /** Private fixture identity, consent and participant labels belong to Officiating. */
 export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
   constructor(
     private readonly db: PrismaClient,
     private readonly now = () => new Date(),
+    private readonly publicTeams: (
+      tx: Prisma.TransactionClient,
+      teamIds: readonly string[],
+    ) => Promise<readonly PrivateTeamIdentity[]> = async () => [],
   ) {}
 
   async create(ownerUserId: string, input: PrivateRefereeFixtureCreate) {
@@ -51,6 +58,15 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
           "OFFICIATING_FORBIDDEN",
           "A registered HOOMA referee is required",
         );
+      if (input.hireRequestId) {
+        const saved = await lockAcceptedHire(tx, input.hireRequestId, ownerUserId);
+        if (saved)
+          return tx.officiatingPrivateFixture.findUniqueOrThrow({
+            where: { id: saved },
+            select: { id: true, shareToken: true },
+          });
+      }
+      const [homeSide, awaySide] = await this.resolveSides(tx, input);
       const now = this.now();
       const accounts = await this.registeredUsers(
         tx,
@@ -85,8 +101,10 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
       const fixture = await tx.officiatingPrivateFixture.create({
         data: {
           ownerUserId,
-          homeName: input.homeName,
-          awayName: input.awayName,
+          homeName: homeSide.name,
+          awayName: awaySide.name,
+          homeBadgeUrl: homeSide.badgeUrl,
+          awayBadgeUrl: awaySide.badgeUrl,
           scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
           consentedAt: now,
           participants: {
@@ -108,8 +126,37 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
         },
         select: { id: true, shareToken: true },
       });
+      if (input.hireRequestId)
+        await tx.officiatingHireRequest.update({
+          where: { id: input.hireRequestId },
+          data: { fixtureId: fixture.id },
+        });
       return fixture;
     });
+  }
+
+  private async resolveSides(tx: Prisma.TransactionClient, input: PrivateRefereeFixtureCreate) {
+    const { homeTeamId, awayTeamId } = input;
+    const ids = [homeTeamId, awayTeamId].filter((id): id is string => id !== undefined);
+    const teams = ids.length ? await this.publicTeams(tx, ids) : [];
+    const resolve = (side: "Home" | "Away") => {
+      const [teamId, name] =
+        side === "Home" ? [homeTeamId, input.homeName] : [awayTeamId, input.awayName];
+      if (teamId && !name) {
+        const team = teams.find((candidate) => candidate.id === teamId);
+        if (team) return { name: team.name, badgeUrl: team.badgeUrl };
+        throw new OfficiatingError(
+          "OFFICIATING_NOT_READY",
+          `${side}: this Team is no longer available. Pick another HOOMA Team or enter an external team name.`,
+        );
+      }
+      if (!teamId && name) return { name, badgeUrl: null };
+      throw new OfficiatingError(
+        "OFFICIATING_NOT_READY",
+        `${side}: select one HOOMA Team or enter an external team name.`,
+      );
+    };
+    return [resolve("Home"), resolve("Away")] as const;
   }
 
   private async registeredUsers(
@@ -239,6 +286,8 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
         id: true,
         homeName: true,
         awayName: true,
+        homeBadgeUrl: true,
+        awayBadgeUrl: true,
         scheduledAt: true,
         completedAt: true,
         consentedAt: true,
@@ -258,8 +307,8 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
       awayName: fixture.awayName,
       homeTeamId: null,
       awayTeamId: null,
-      homeBadgeUrl: null,
-      awayBadgeUrl: null,
+      homeBadgeUrl: fixture.homeBadgeUrl,
+      awayBadgeUrl: fixture.awayBadgeUrl,
       scheduledAt: fixture.scheduledAt,
       venueLabel: null,
       completed: fixture.completedAt !== null,
@@ -281,6 +330,8 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
         shareToken: true,
         homeName: true,
         awayName: true,
+        homeBadgeUrl: true,
+        awayBadgeUrl: true,
         scheduledAt: true,
         completedAt: true,
         consentedAt: true,
@@ -306,8 +357,8 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
       awayName: fixture.awayName,
       homeTeamId: null,
       awayTeamId: null,
-      homeBadgeUrl: null,
-      awayBadgeUrl: null,
+      homeBadgeUrl: fixture.homeBadgeUrl,
+      awayBadgeUrl: fixture.awayBadgeUrl,
       scheduledAt: fixture.scheduledAt,
       venueLabel: null,
       completed: fixture.completedAt !== null,

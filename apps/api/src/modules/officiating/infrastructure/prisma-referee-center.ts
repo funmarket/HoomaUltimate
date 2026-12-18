@@ -34,6 +34,8 @@ type CenterRow = {
   awayTeamId: string | null;
   homeName: string | null;
   awayName: string | null;
+  homeBadgeUrl: string | null;
+  awayBadgeUrl: string | null;
   venueLabel: string | null;
 };
 
@@ -66,12 +68,13 @@ function scopedFixtures(viewerId: string) {
     ), scoped AS (
       SELECT b.id, b."tournamentMatchId", b."teamGameId", b."playEventId", b."privateFixtureId",
         tm."tournamentId", COALESCE(tm."scheduledAt", tg."scheduledAt", pe."startsAt", pf."scheduledAt") AS "scheduledAt",
-        COALESCE(tm."venueLabel", tg."venueName", pe."venueName") AS "venueLabel",
+        COALESCE(tm.venue->>'address', tm.venue->>'name', tm."venueLabel", tg."venueName", pe."venueName") AS "venueLabel",
         pe.title,
         COALESCE(he."teamId", tg."homeTeamId") AS "homeTeamId",
         COALESCE(ae."teamId", tg."awayTeamId") AS "awayTeamId",
         COALESCE(pf."homeName", ht.name) AS "homeName",
         COALESCE(pf."awayName", away_team.name) AS "awayName",
+        pf."homeBadgeUrl", pf."awayBadgeUrl",
         CASE WHEN rr.status = 'CONFIRMED' AND rr."submittedByUserId" = ${viewerId}
           THEN rr."confirmedAt" END AS "confirmedAt",
         CASE
@@ -166,13 +169,9 @@ export class PrismaRefereeCenter {
         : Promise.resolve(null),
     ]);
     const identities = new Map(teams.map((team) => [team.id, team]));
-    const side = (teamId: string | null, name: string | null) => {
+    const side = (teamId: string | null, name: string | null, badgeUrl: string | null) => {
       const team = teamId ? identities.get(teamId) : undefined;
-      return team
-        ? { name: team.name, badgeUrl: team.badgeUrl }
-        : name
-          ? { name, badgeUrl: null }
-          : null;
+      return team ? { name: team.name, badgeUrl: team.badgeUrl } : name ? { name, badgeUrl } : null;
     };
     const last = page.at(-1);
     const [record] =
@@ -190,8 +189,8 @@ export class PrismaRefereeCenter {
         context: contextOf(row),
         lifecycle: row.lifecycle,
         title: row.title,
-        home: side(row.homeTeamId, row.homeName),
-        away: side(row.awayTeamId, row.awayName),
+        home: side(row.homeTeamId, row.homeName, row.homeBadgeUrl),
+        away: side(row.awayTeamId, row.awayName, row.awayBadgeUrl),
         scheduledAt: row.scheduledAt?.toISOString() ?? null,
         venueLabel: row.venueLabel,
         confirmedAt: row.confirmedAt?.toISOString() ?? null,

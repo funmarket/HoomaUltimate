@@ -5,6 +5,7 @@ import { UserAvatar } from "@hooma/ui/media";
 import { useHoomaFrontend } from "../context";
 import { createProfileApi } from "../profile-api";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
+import { refereeHireHref } from "../officiating/referee-hire-path";
 
 export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undefined }) {
   const { t, language } = useHoomaTranslation("play");
@@ -73,7 +74,14 @@ export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undef
                   <a className="play-action play-action--secondary" href="/referee/center/desk">
                     {language === "ar" ? "مركز الحكّام" : "Open Referee Center"}
                   </a>
-                ) : null}
+                ) : (
+                  <a
+                    className="play-action play-action--secondary"
+                    href={refereeHireHref(referee.username)}
+                  >
+                    {language === "ar" ? "اطلب حكم" : "Hire"}
+                  </a>
+                )}
               </li>
             ))}
           </ul>

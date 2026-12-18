@@ -1,11 +1,15 @@
 import type { PrismaClient } from "@hooma/database";
+import { PrismaRefereeHire } from "../modules/officiating/infrastructure/prisma-referee-hire.js";
 import { RefereeBoardService } from "../modules/officiating/application/referee-board.service.js";
 import { PrismaRefereeBoardStore } from "../modules/officiating/infrastructure/prisma-referee-board.store.js";
 import { PrismaPrivateRefereeFixture } from "../modules/officiating/infrastructure/prisma-private-referee-fixture.js";
+import { readPublicTeamIdentities } from "../modules/teams/infrastructure/prisma-team.repository.js";
 
 /** Officiating is the private fixture owner, and its report is the sole score/result record. */
 export function privateRefereeBoard(database: PrismaClient, now = () => new Date()) {
-  const fixtures = new PrismaPrivateRefereeFixture(database, now);
+  const fixtures = new PrismaPrivateRefereeFixture(database, now, (tx, ids) =>
+    readPublicTeamIdentities(tx, ids, { pinBadgeVersion: true }),
+  );
   const store = new PrismaRefereeBoardStore(
     database,
     undefined,
@@ -35,5 +39,5 @@ export function privateRefereeBoard(database: PrismaClient, now = () => new Date
     enabled: true,
     results: null,
   });
-  return { fixtures, service, store };
+  return { fixtures, service, store, hire: new PrismaRefereeHire(database) };
 }

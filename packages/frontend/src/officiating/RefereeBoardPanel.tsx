@@ -22,7 +22,12 @@ import type {
 } from "@hooma/contracts/officiating";
 import { MatchRefereeCandidates } from "./MatchRefereeCandidates";
 import { PenaltyShootoutControls } from "./PenaltyShootoutControls";
-import { RefereeBoardCard, type RefereeBoardCardEvent } from "./RefereeBoardCard";
+import {
+  RefereeBoardCard,
+  RefereeBoardScoreboard,
+  type RefereeBoardCardEvent,
+} from "./RefereeBoardCard";
+import { RefereeUserSearch, type SearchRefereeUsers } from "./RefereeUserSearch";
 import { RefereeConsole } from "./RefereeConsole";
 import type { RefereeEventKind } from "../referee/RefereeEventIcons";
 import type { RefereeBoardApi } from "./api";
@@ -34,6 +39,10 @@ export interface FixturePresentation {
   readonly score: OfficiatingState["score"];
   readonly phaseLabel: string;
   readonly clockLabel: string;
+  readonly minimumLabel: string | undefined;
+  readonly started: boolean;
+  readonly revision: number;
+  readonly focused: boolean;
   readonly live: boolean;
   readonly paused: boolean;
   readonly viewerRole?: OfficiatingState["viewer"]["role"];
@@ -44,10 +53,13 @@ export interface RefereeBoardPanelProps {
   readonly tournamentId: string;
   readonly matchId: string;
   readonly onSetupChanged?: () => void;
+  readonly searchAppointmentUsers?: SearchRefereeUsers;
+  readonly initialDirectoryUsername?: string | undefined;
   readonly onPrivateChange?: () => void;
   /** Inline Tournament fixture uses the same server read and clock as this Board. */
   readonly renderFixture?: (board: ReactNode, presentation?: FixturePresentation) => ReactNode;
   readonly viewerEventsInFixture?: boolean;
+  readonly consoleScoreboardSupplement?: ReactNode;
 }
 
 const PERIOD_LABEL: Record<OfficiatingPhase, string> = {
@@ -87,9 +99,12 @@ export function RefereeBoardPanel({
   tournamentId,
   matchId,
   onSetupChanged,
+  searchAppointmentUsers,
+  initialDirectoryUsername,
   onPrivateChange,
   renderFixture,
   viewerEventsInFixture,
+  consoleScoreboardSupplement,
 }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
   const { language } = useHoomaTranslation();
@@ -404,8 +419,10 @@ export function RefereeBoardPanel({
     });
   };
 
+  const minimumLabel =
+    state.announcedAddedMinutes > 0 ? `${copy.minimum} +${state.announcedAddedMinutes}` : undefined;
   const presentation: FixturePresentation | undefined =
-    state.kickedOffAt && !state.abandoned
+    (state.enabled || state.kickedOffAt) && !state.abandoned
       ? {
           score: state.score,
           phaseLabel: paused
@@ -416,6 +433,10 @@ export function RefereeBoardPanel({
                 : "Full time · Provisional"
               : model.periodLabel,
           clockLabel: model.clockLabel,
+          minimumLabel,
+          started: Boolean(state.kickedOffAt),
+          revision: state.revision,
+          focused: inConsole,
           live,
           paused,
           viewerRole: state.viewer.role,
@@ -444,11 +465,36 @@ export function RefereeBoardPanel({
     state.viewer.role !== "OFFICIAL" &&
     (!state.abandoned || Boolean(renderFixture))
   ) {
-    if (!renderFixture) return blockedNotice;
+    if (!renderFixture)
+      return (
+        <>
+          {blockedNotice}
+          {presentation?.started ? (
+            <section className="referee-board-card" dir="ltr" aria-label={copy.score}>
+              <RefereeBoardScoreboard
+                home={{
+                  name: model.home.name,
+                  badgeUrl: model.home.badgeUrl,
+                  score: model.home.score,
+                }}
+                away={{
+                  name: model.away.name,
+                  badgeUrl: model.away.badgeUrl,
+                  score: model.away.score,
+                }}
+                phaseLabel={presentation.phaseLabel}
+                clockLabel={presentation.clockLabel}
+                minimumLabel={minimumLabel}
+                arabic={isArabic}
+              />
+            </section>
+          ) : null}
+        </>
+      );
     return renderFixture(
       <>
         {blockedNotice}
-        {presentation && !viewerEventsInFixture ? (
+        {presentation?.started && !viewerEventsInFixture ? (
           <section
             className="referee-board-card__timeline tournament-match-events"
             aria-label={copy.events}
@@ -560,14 +606,16 @@ export function RefereeBoardPanel({
               ) : null}
               {state.enabled ? (
                 <RefereeAppointmentPicker
-                  key={contextKey}
+                  key={`${contextKey}:${initialDirectoryUsername ?? ""}`}
                   api={api}
+                  search={searchAppointmentUsers}
+                  initialUsername={initialDirectoryUsername}
                   candidates={state.appointmentCandidates}
                   busy={busy}
                   onInvite={(username) =>
                     run((revision) =>
                       api.appoint(tournamentId, matchId, {
-                        mode: "USERNAME",
+                        mode: username === initialDirectoryUsername ? "DIRECTORY" : "USERNAME",
                         username,
                         expectedRevision: revision,
                       }),
@@ -680,13 +728,10 @@ export function RefereeBoardPanel({
 
       <RefereeBoardCard
         onExitConsole={inConsole ? exitConsole : undefined}
-        hideHero={Boolean(renderFixture && presentation && !inConsole && !canControl)}
+        hideHero={Boolean(renderFixture && !inConsole)}
+        scoreboardSupplement={inConsole ? consoleScoreboardSupplement : undefined}
         arabic={isArabic}
-        minimumLabel={
-          state.announcedAddedMinutes > 0
-            ? `${copy.minimum} +${state.announcedAddedMinutes}`
-            : undefined
-        }
+        minimumLabel={minimumLabel}
         home={model.home}
         away={model.away}
         phaseLabel={
@@ -1610,11 +1655,15 @@ export function RefereeBoardPanel({
 function RefereeAppointmentPicker({
   api,
   candidates,
+  search,
+  initialUsername,
   busy,
   onInvite,
 }: {
   api: RefereeBoardApi;
   candidates?: readonly MatchRefereeCandidate[] | undefined;
+  search?: SearchRefereeUsers | undefined;
+  initialUsername?: string | undefined;
   busy: boolean;
   onInvite: (username: string) => Promise<BoardCommandOutcome>;
 }) {
@@ -1624,7 +1673,7 @@ function RefereeAppointmentPicker({
   });
   const [cursor, setCursor] = useState<string>();
   const [attempt, setAttempt] = useState(0);
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(initialUsername ?? "");
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
@@ -1670,6 +1719,14 @@ function RefereeAppointmentPicker({
         onChange={setUsername}
         disabled={busy}
       />
+      {search ? (
+        <RefereeUserSearch
+          search={search}
+          selectedUsername={username}
+          onSelect={setUsername}
+          disabled={busy}
+        />
+      ) : null}
       <label className="hooma-field">
         <span>Referee HOOMA username</span>
         <input

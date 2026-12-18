@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useLocation } from "react-router-dom";
+import { readHireCandidate } from "./referee-hire-path";
 import type {
   TeamGameOfficiatingSetup,
   TeamGameOfficiatingSetupState,
@@ -17,6 +19,23 @@ type SetupCommand = TeamGameOfficiatingSetup extends infer Command
   : never;
 
 export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
+  const candidate = readHireCandidate(useLocation().search);
+  return (
+    <TeamGameRefereeWorkspace
+      key={`${gameId}:${candidate ?? ""}`}
+      gameId={gameId}
+      candidate={candidate}
+    />
+  );
+}
+
+function TeamGameRefereeWorkspace({
+  gameId,
+  candidate,
+}: {
+  gameId: string;
+  candidate?: string | undefined;
+}) {
   const { transport, protectedError } = useHoomaFrontend();
   const viewer = useIdentityScope();
   const setupApi = useMemo(
@@ -28,7 +47,7 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [refereeUsername, setRefereeUsername] = useState("");
+  const [refereeUsername, setRefereeUsername] = useState(candidate ?? "");
   const [referees, setReferees] = useState<
     Array<{ username: string; displayName: string; photoUrl: string | null }>
   >([]);

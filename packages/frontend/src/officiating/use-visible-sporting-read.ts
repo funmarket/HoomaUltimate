@@ -5,6 +5,7 @@ import { useIdentityScope } from "../identity-scope";
 export function useVisibleSportingRead<T>(
   load: ((signal: AbortSignal) => Promise<T>) | null,
   shouldContinue: (state: T) => boolean,
+  refreshKey?: number | string,
 ): T | null {
   const account = useIdentityScope();
   const [snapshot, setSnapshot] = useState<{
@@ -56,6 +57,6 @@ export function useVisibleSportingRead<T>(
       clearTimeout(retryTimer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [account, load, shouldContinue]);
+  }, [account, load, shouldContinue, refreshKey]);
   return snapshot?.load === load && snapshot.account === account ? snapshot.value : null;
 }

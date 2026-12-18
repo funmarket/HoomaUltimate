@@ -12,6 +12,7 @@ import { request, requestBinary, type HoomaTransport } from "./http";
 import { whistleListPath } from "./whistle/history";
 
 export type CanonicalPublicProfile = {
+  refereeHireAvailable?: true;
   presentation: {
     username: string;
     displayName: string;

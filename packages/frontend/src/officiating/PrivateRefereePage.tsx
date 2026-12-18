@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useHoomaTranslation } from "@hooma/ui";
 import type { PrivateRefereeShare } from "@hooma/contracts/officiating";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
+import { createTeamsApi } from "../teams/api";
 import { createRefereeBoardApi } from "./api";
 import { RefereeBoardPanel } from "./RefereeBoardPanel";
+import { PrivateFixtureTeamPicker, type PrivateTeamDraft } from "./PrivateFixtureTeamPicker";
 import {
   emptyPrivatePlayer,
   privatePlayerInput,
@@ -40,12 +42,17 @@ function PrivateRefereeWorkspace({
   const isArabic = language === "ar";
   const api = useMemo(() => createRefereeBoardApi(transport, "PRIVATE"), [transport]);
   const navigate = useNavigate();
+  const [query] = useSearchParams();
+  const hireRequestId = query.get("hire");
   const nextKey = useRef(2);
   const [home, setHome] = useState<DraftPlayer[]>([{ key: 0, ...emptyPrivatePlayer() }]);
   const [away, setAway] = useState<DraftPlayer[]>([{ key: 1, ...emptyPrivatePlayer() }]);
   const [rosterMode, setRosterMode] = useState<"LINEUP" | "TEAM_ONLY">("LINEUP");
-  const [homeName, setHomeName] = useState("");
-  const [awayName, setAwayName] = useState("");
+  const [homeTeam, setHomeTeam] = useState<PrivateTeamDraft>({ kind: "EXTERNAL", name: "" });
+  const [awayTeam, setAwayTeam] = useState<PrivateTeamDraft>({ kind: "EXTERNAL", name: "" });
+  const searchTeams = useMemo(() => createTeamsApi(transport).publicList, [transport]);
+  const homeTeamId = homeTeam.kind === "HOOMA" ? (homeTeam.team?.id ?? null) : null;
+  const awayTeamId = awayTeam.kind === "HOOMA" ? (awayTeam.team?.id ?? null) : null;
   const [scheduledAt, setScheduledAt] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -114,6 +121,16 @@ function PrivateRefereeWorkspace({
   async function create(event: FormEvent) {
     event.preventDefault();
     if (!consent || pending.current) return;
+    const homeName = homeTeam.kind === "EXTERNAL" ? homeTeam.name.trim() : "";
+    const awayName = awayTeam.kind === "EXTERNAL" ? awayTeam.name.trim() : "";
+    if ((!homeName && !homeTeamId) || (!awayName && !awayTeamId)) {
+      setError(
+        isArabic
+          ? "اختار فريق من HOOMA ولا اكتب اسمو للجهتين."
+          : "Select a HOOMA Team or enter an external name for each side.",
+      );
+      return;
+    }
     if (rosterMode === "LINEUP") {
       for (const [index, players] of [home, away].entries()) {
         const side = index === 0 ? "Home" : "Away";
@@ -135,12 +152,13 @@ function PrivateRefereeWorkspace({
     setError("");
     try {
       const result = await api.createPrivateFixture({
-        homeName: homeName.trim(),
-        awayName: awayName.trim(),
+        ...(homeTeamId ? { homeTeamId } : { homeName }),
+        ...(awayTeamId ? { awayTeamId } : { awayName }),
         rosterMode,
         home: rosterMode === "TEAM_ONLY" ? [] : home.map(privatePlayerInput),
         away: rosterMode === "TEAM_ONLY" ? [] : away.map(privatePlayerInput),
         consentAttested: true,
+        ...(hireRequestId && { hireRequestId }),
         ...(scheduledAt && { scheduledAt: new Date(scheduledAt).toISOString() }),
       });
       if (mounted.current)
@@ -219,9 +237,19 @@ function PrivateRefereeWorkspace({
               <div className="private-referee__share-heading">
                 <div>
                   <h1 id="shared-match-title">
-                    <bdi>{share.homeName}</bdi>{" "}
+                    <bdi className="private-referee__team-title">
+                      {share.access === "FULL" && share.homeBadgeUrl ? (
+                        <img src={share.homeBadgeUrl} loading="lazy" alt="" />
+                      ) : null}
+                      {share.homeName}
+                    </bdi>{" "}
                     <span aria-hidden="true">{isArabic ? "ضد" : "vs"}</span>{" "}
-                    <bdi>{share.awayName}</bdi>
+                    <bdi className="private-referee__team-title">
+                      {share.access === "FULL" && share.awayBadgeUrl ? (
+                        <img src={share.awayBadgeUrl} loading="lazy" alt="" />
+                      ) : null}
+                      {share.awayName}
+                    </bdi>
                   </h1>
                   {share.scheduledAt ? <p>{new Date(share.scheduledAt).toLocaleString()}</p> : null}
                 </div>
@@ -233,7 +261,7 @@ function PrivateRefereeWorkspace({
                   Share
                 </button>
               </div>
-              {share.score ? (
+              {share.access === "FULL" && share.management ? null : share.score ? (
                 <p
                   className="private-referee__score"
                   aria-label={`Score ${share.score.home} to ${share.score.away}`}
@@ -360,26 +388,22 @@ function PrivateRefereeWorkspace({
             Share a direct match link with anyone. Signed-in HOOMA users can view the match stats
             and timeline; only you can officiate, edit, or redact participant labels.
           </p>
-          <label className="hooma-field">
-            Home team name
-            <input
-              required
-              dir="auto"
-              maxLength={100}
-              value={homeName}
-              onChange={(event) => setHomeName(event.target.value)}
-            />
-          </label>
-          <label className="hooma-field">
-            Away team name
-            <input
-              required
-              dir="auto"
-              maxLength={100}
-              value={awayName}
-              onChange={(event) => setAwayName(event.target.value)}
-            />
-          </label>
+          <PrivateFixtureTeamPicker
+            side="Home"
+            value={homeTeam}
+            onChange={setHomeTeam}
+            searchTeams={searchTeams}
+            busy={busy}
+            isArabic={isArabic}
+          />
+          <PrivateFixtureTeamPicker
+            side="Away"
+            value={awayTeam}
+            onChange={setAwayTeam}
+            searchTeams={searchTeams}
+            busy={busy}
+            isArabic={isArabic}
+          />
           <label className="hooma-field">
             Kickoff date and time (optional)
             <input

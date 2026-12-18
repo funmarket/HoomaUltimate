@@ -1,8 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
-import type {
-  OfficiatingPreparation,
-  OfficiatingPreparationInput,
-  OfficiatingState,
+import {
+  officiatingKitColourSchema,
+  type OfficiatingKitColour,
+  type OfficiatingPreparation,
+  type OfficiatingPreparationInput,
+  type OfficiatingState,
 } from "@hooma/contracts/officiating";
 
 const english = {
@@ -49,6 +51,9 @@ const english = {
   extraTime: "Extra time",
   starter: "Starter",
   bench: "Bench",
+  homeKit: "Home kit colour",
+  awayKit: "Away kit colour",
+  kitNotSet: "Not set",
 };
 const arabic: typeof english = {
   title: "قبل ضربة البداية",
@@ -94,6 +99,24 @@ const arabic: typeof english = {
   extraTime: "الوقت الإضافي",
   starter: "أساسي",
   bench: "احتياطي",
+  homeKit: "لون مريول المضيف",
+  awayKit: "لون مريول الضيف",
+  kitNotSet: "موش محدّد",
+};
+
+const kitPalette: Record<OfficiatingKitColour, { en: string; ar: string; swatch: string }> = {
+  WHITE: { en: "White", ar: "أبيض", swatch: "#ffffff" },
+  BLACK: { en: "Black", ar: "أكحل", swatch: "#171717" },
+  GREY: { en: "Grey", ar: "رمادي", swatch: "#828282" },
+  RED: { en: "Red", ar: "أحمر", swatch: "#d62828" },
+  ORANGE: { en: "Orange", ar: "برتقالي", swatch: "#d96b00" },
+  YELLOW: { en: "Yellow", ar: "أصفر", swatch: "#ebc624" },
+  GREEN: { en: "Green", ar: "أخضر", swatch: "#27874d" },
+  BLUE: { en: "Blue", ar: "أزرق", swatch: "#2877d6" },
+  NAVY: { en: "Navy blue", ar: "أزرق غامق", swatch: "#182f58" },
+  PURPLE: { en: "Purple", ar: "بنفسجي", swatch: "#7734bf" },
+  PINK: { en: "Pink", ar: "وردي", swatch: "#e571ac" },
+  BROWN: { en: "Brown", ar: "بنّي", swatch: "#7e4a31" },
 };
 
 export function RefereePreparation({
@@ -125,6 +148,12 @@ export function RefereePreparation({
   const [winnerAttacks, setWinnerAttacks] = useState<
     OfficiatingPreparationInput["winnerAttacks"] | ""
   >(preparation.toss?.winnerAttacks ?? "");
+  const [homeKit, setHomeKit] = useState<OfficiatingKitColour | null>(
+    preparation.kitColours?.HOME ?? null,
+  );
+  const [awayKit, setAwayKit] = useState<OfficiatingKitColour | null>(
+    preparation.kitColours?.AWAY ?? null,
+  );
   // Reusing the key for the same choices makes a retry after a lost response safe.
   const savedAttempt = useRef<{ payload: string; key: string } | null>(null);
   const names = {
@@ -134,20 +163,34 @@ export function RefereePreparation({
   const rule = preparation.templates.find((row) => row.template === template);
   const labels = { STANDARD: copy.standard, SHORT: copy.short, TRAINING: copy.training };
   const saved = preparation.toss;
+  const hasSavedKit = Boolean(preparation.kitColours?.HOME || preparation.kitColours?.AWAY);
+  const direction = isArabic ? "rtl" : "ltr";
+  const kitLabel = (colour: OfficiatingKitColour) => kitPalette[colour][isArabic ? "ar" : "en"];
   const endName = (end: "LEFT" | "RIGHT") => (end === "LEFT" ? copy.left : copy.right);
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!winner || !choice || !winnerAttacks || !rule || busy) return;
-    const payload = JSON.stringify([template, winner, choice, winnerAttacks]);
+    const selection = {
+      template,
+      winner,
+      choice,
+      winnerAttacks,
+      ...(homeKit || awayKit || hasSavedKit
+        ? { kitColours: { HOME: homeKit, AWAY: awayKit } }
+        : {}),
+    };
+    const payload = JSON.stringify(selection);
     if (savedAttempt.current?.payload !== payload)
       savedAttempt.current = { payload, key: crypto.randomUUID() };
-    save({ key: savedAttempt.current.key, template, winner, choice, winnerAttacks });
+    save({ key: savedAttempt.current.key, ...selection });
   }
   function edit() {
     setTemplate(preparation.selectedTemplate);
     setWinner(saved?.winner ?? "");
     setChoice(saved?.choice ?? "");
     setWinnerAttacks(saved?.winnerAttacks ?? "");
+    setHomeKit(preparation.kitColours?.HOME ?? null);
+    setAwayKit(preparation.kitColours?.AWAY ?? null);
     setEditing(true);
   }
   return (
@@ -317,6 +360,31 @@ export function RefereePreparation({
                 <option value="RIGHT">{copy.right}</option>
               </select>
             </label>
+            <div className="referee-prep__sheets" dir="ltr">
+              {[
+                { label: copy.homeKit, colour: homeKit, select: setHomeKit },
+                { label: copy.awayKit, colour: awayKit, select: setAwayKit },
+              ].map(({ label, colour, select }) => (
+                <label key={label} dir={direction}>
+                  {label}
+                  <select
+                    value={colour ?? ""}
+                    disabled={busy}
+                    onChange={(event) => {
+                      const parsed = officiatingKitColourSchema.safeParse(event.target.value);
+                      select(parsed.success ? parsed.data : null);
+                    }}
+                  >
+                    <option value="">{copy.kitNotSet}</option>
+                    {officiatingKitColourSchema.options.map((value) => (
+                      <option key={value} value={value}>
+                        {kitLabel(value)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
             <div className="referee-prep__actions">
               <button
                 type="submit"
@@ -352,6 +420,32 @@ export function RefereePreparation({
                 <bdi>{names[saved.secondKickoff]}</bdi>
               </p>
             </div>
+            {hasSavedKit ? (
+              <dl className="referee-prep__sheets" dir="ltr">
+                {(["HOME", "AWAY"] as const).map((side) => {
+                  const colour = preparation.kitColours?.[side];
+                  return (
+                    <div key={side} dir={direction}>
+                      <dt>{side === "HOME" ? copy.homeKit : copy.awayKit}</dt>
+                      <dd>
+                        {colour ? (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="referee-prep__kit-swatch"
+                              style={{ backgroundColor: kitPalette[colour].swatch }}
+                            />{" "}
+                            {kitLabel(colour)}
+                          </>
+                        ) : (
+                          copy.kitNotSet
+                        )}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            ) : null}
             <button type="button" className="referee-prep__text-action" onClick={edit}>
               {copy.edit}
             </button>

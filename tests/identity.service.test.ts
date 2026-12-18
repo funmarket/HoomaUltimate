@@ -129,6 +129,10 @@ class FakeIdentityRepository implements IdentityRepository {
     return "telegram-user";
   }
 
+  async searchActivePresentations() {
+    return [];
+  }
+
   async listReferees() {
     return { items: [], nextCursor: null };
   }

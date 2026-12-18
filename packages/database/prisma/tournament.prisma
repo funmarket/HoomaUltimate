@@ -27,6 +27,7 @@ model Tournament {
   organizerUserId String
   name            String
   description     String?
+  venue           Json?
   format          FootballFormat
   competition     TournamentCompetition @default(KNOCKOUT)
   extraTimeRules  Json?
@@ -83,6 +84,7 @@ model TournamentMatch {
   awayEntryId   String?
   scheduledAt   DateTime?
   venueLabel    String?
+  venue         Json?
   homeScore     Int?
   awayScore     Int?
   homePenalties Int?

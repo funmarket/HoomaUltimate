@@ -6,13 +6,167 @@ import { getDatabaseClient } from "@hooma/database";
 import { loadApiConfig } from "@hooma/config";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
-import type { OfficiatingDeviceReplay } from "@hooma/contracts/officiating";
+import {
+  privateRefereeFixtureCreateSchema,
+  type OfficiatingDeviceReplay,
+} from "@hooma/contracts/officiating";
 import { privateRefereeBoard } from "../apps/api/src/bootstrap/private-referee-board.js";
 import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
 
 if (!process.env.DATABASE_URL)
   throw new Error("DATABASE_URL is required for private fixture integration");
 const db = getDatabaseClient();
+
+test("private referee can snapshot public Teams per side without importing rosters or results", async () => {
+  const owner = await db.user.create({ data: { identities: ["REFEREE"] } });
+  const archived = "Archived private fixture side";
+  const homeName = "HOOMA Home Snapshot";
+  const awayName = "HOOMA Away Snapshot";
+  const crest = "https://example.com/test-home-crest.webp";
+  const fixturesCreated: string[] = [];
+  try {
+    await db.userPresentation.create({
+      data: {
+        userId: owner.id,
+        username: `private-${randomUUID().slice(0, 12)}`,
+        displayName: "Test referee",
+      },
+    });
+    const [home, away, stale] = await Promise.all(
+      [homeName, awayName, archived].map((name) =>
+        db.team.create({
+          data: {
+            slug: randomUUID(),
+            name,
+            createdByUserId: owner.id,
+            ...(name === homeName && { badgeUrl: crest }),
+            ...(name === archived && { status: "ARCHIVED" }),
+          },
+        }),
+      ),
+    );
+    await db.teamPlayer.create({
+      data: { teamId: home!.id, userId: owner.id, positions: [] },
+    });
+    const { fixtures, service } = privateRefereeBoard(db);
+    const before = {
+      users: await db.user.count(),
+      roster: await db.teamPlayer.count(),
+      teamGames: await db.teamGame.count(),
+      tournamentMatches: await db.tournamentMatch.count(),
+    };
+    const common = {
+      rosterMode: "TEAM_ONLY",
+      home: [],
+      away: [],
+      consentAttested: true,
+    };
+    const parsed = privateRefereeFixtureCreateSchema.parse({
+      ...common,
+      homeTeamId: home!.id,
+      awayTeamId: away!.id,
+    });
+    assert.equal(
+      privateRefereeFixtureCreateSchema.safeParse({
+        ...common,
+        homeTeamId: home!.id,
+        homeName: "Spoofed",
+        awayName: "External",
+      }).success,
+      false,
+    );
+    assert.equal(
+      privateRefereeFixtureCreateSchema.safeParse({
+        ...common,
+        homeTeamId: home!.id,
+        awayTeamId: home!.id,
+      }).success,
+      true,
+    );
+    await assert.rejects(
+      fixtures.create(
+        owner.id,
+        privateRefereeFixtureCreateSchema.parse({
+          ...common,
+          homeTeamId: stale!.id,
+          awayName: "External",
+        }),
+      ),
+      { code: "OFFICIATING_NOT_READY" },
+    );
+    const both = await fixtures.create(owner.id, parsed);
+    fixturesCreated.push(both.id);
+    const mixed = await fixtures.create(
+      owner.id,
+      privateRefereeFixtureCreateSchema.parse({
+        ...common,
+        homeName: "External Home",
+        awayTeamId: away!.id,
+      }),
+    );
+    fixturesCreated.push(mixed.id);
+    const external = await fixtures.create(
+      owner.id,
+      privateRefereeFixtureCreateSchema.parse({
+        ...common,
+        homeName: "External Home",
+        awayName: "External Away",
+      }),
+    );
+    fixturesCreated.push(external.id);
+    const scrimmage = await fixtures.create(
+      owner.id,
+      privateRefereeFixtureCreateSchema.parse({
+        ...common,
+        homeTeamId: home!.id,
+        awayTeamId: home!.id,
+      }),
+    );
+    fixturesCreated.push(scrimmage.id);
+    await db.team.update({
+      where: { id: home!.id },
+      data: { name: "Changed after fixture creation", badgeUrl: null },
+    });
+    const state = await service.state(owner.id, both.id, both.id);
+    assert.deepEqual(state.fixture.home, { name: homeName, entryId: "HOME", badgeUrl: crest });
+    assert.equal(state.fixture.away.name, awayName);
+    assert.deepEqual(state.lineup.home.players, []);
+    assert.deepEqual(state.lineup.away.players, []);
+    assert.equal(state.teamGameId, undefined);
+    assert.equal(state.tournamentMatchId, null);
+    const mixedState = await service.state(owner.id, mixed.id, mixed.id);
+    assert.equal(mixedState.fixture.home.name, "External Home");
+    assert.equal(mixedState.fixture.away.name, awayName);
+    const externalState = await service.state(owner.id, external.id, external.id);
+    assert.equal(externalState.fixture.away.name, "External Away");
+    const internalState = await service.state(owner.id, scrimmage.id, scrimmage.id);
+    assert.equal(internalState.fixture.home.name, homeName);
+    assert.equal(internalState.fixture.away.name, homeName);
+    assert.notEqual(internalState.fixture.home.entryId, internalState.fixture.away.entryId);
+    const shared = await service.privateFixtureShare(owner.id, both.shareToken);
+    assert.equal(shared.access, "FULL");
+    assert.equal(shared.homeBadgeUrl, crest);
+    assert.equal(shared.homeName, homeName);
+    const guest = await service.privateFixtureShare(null, both.shareToken);
+    assert.equal(guest.homeName, homeName);
+    assert.equal("homeBadgeUrl" in guest, false);
+    assert.equal(await db.user.count(), before.users);
+    assert.equal(await db.teamPlayer.count(), before.roster);
+    assert.equal(await db.teamGame.count(), before.teamGames);
+    assert.equal(await db.tournamentMatch.count(), before.tournamentMatches);
+  } finally {
+    await db.officiatingAssignment.deleteMany({
+      where: { officiatingMatch: { privateFixtureId: { in: fixturesCreated } } },
+    });
+    await db.officiatingMatch.deleteMany({
+      where: { privateFixtureId: { in: fixturesCreated } },
+    });
+    await db.officiatingPrivateFixture.deleteMany({ where: { id: { in: fixturesCreated } } });
+    await db.team.deleteMany({ where: { createdByUserId: owner.id } });
+    await db.userPresentation.deleteMany({ where: { userId: owner.id } });
+    await db.user.delete({ where: { id: owner.id } });
+  }
+});
 
 test("private fixture: canonical report, shared read projections, owner-only writes and anonymization", async () => {
   const owner = await db.user.create({ data: { identities: ["REFEREE"] } });
@@ -108,6 +262,29 @@ test("private fixture: canonical report, shared read projections, owner-only wri
       service.period(owner.id, id, id, preparationCommand(save.expectedRevision)),
       { code: "OFFICIATING_REVISION_CONFLICT" },
     );
+    assert.equal(state.preparation?.kitColours, undefined);
+    const kitColours = { HOME: "RED", AWAY: "BLUE" } as const;
+    const kits = preparationCommand(state.revision, {
+      ...save.preparation!,
+      key: randomUUID(),
+      kitColours,
+    });
+    state = await service.period(owner.id, id, id, kits);
+    assert.deepEqual((await read()).preparation?.kitColours, kitColours);
+    assert.equal((await service.period(owner.id, id, id, kits)).revision, state.revision);
+    await assert.rejects(
+      service.period(owner.id, id, id, {
+        ...kits,
+        preparation: { ...kits.preparation!, kitColours: { HOME: "WHITE", AWAY: "BLUE" } },
+      }),
+      { code: "OFFICIATING_REVISION_CONFLICT" },
+    );
+    const legacySave = preparationCommand(state.revision, {
+      ...save.preparation!,
+      key: randomUUID(),
+    });
+    state = await service.period(owner.id, id, id, legacySave);
+    assert.deepEqual((await read()).preparation?.kitColours, kitColours);
     const frozenRevision = state.revision;
     await assert.rejects(service.state(outsider.id, id, id), {
       code: "OFFICIATING_FIXTURE_NOT_FOUND",
@@ -183,9 +360,18 @@ test("private fixture: canonical report, shared read projections, owner-only wri
     assert.equal(state.rules?.regulation?.halfTimeMinutes, 5);
     assert.deepEqual((await read()).rules, state.rules);
     assert.equal(state.matchToss?.secondKickoff, "AWAY");
-    await assert.rejects(service.period(owner.id, id, id, preparationCommand(state.revision)), {
-      code: "OFFICIATING_INVALID_TRANSITION",
-    });
+    assert.deepEqual((await read()).matchKitColours, kitColours);
+    await assert.rejects(
+      service.period(
+        owner.id,
+        id,
+        id,
+        preparationCommand(state.revision, {
+          kitColours: { HOME: null, AWAY: null },
+        }),
+      ),
+      { code: "OFFICIATING_INVALID_TRANSITION" },
+    );
     advance(3);
     const goal = await send({
       kind: "EVENT",

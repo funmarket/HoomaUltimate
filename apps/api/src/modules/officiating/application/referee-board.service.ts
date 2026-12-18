@@ -273,6 +273,8 @@ export class RefereeBoardService {
     return {
       access: "FULL",
       ...base,
+      ...(fixture.homeBadgeUrl && { homeBadgeUrl: fixture.homeBadgeUrl }),
+      ...(fixture.awayBadgeUrl && { awayBadgeUrl: fixture.awayBadgeUrl }),
       management: fixture.privateShareToken
         ? { fixtureId: fixture.privateFixtureId, shareToken: fixture.privateShareToken }
         : null,
@@ -876,7 +878,7 @@ export class RefereeBoardService {
             "Preparation is saved directly online",
           );
         await this.requireActiveOfficial(tx, board, actorUserId, now, true);
-        const { key, ...selection } = input.preparation;
+        const { key, kitColours, ...selection } = input.preparation;
         const digest = createHash("sha256")
           .update(
             JSON.stringify([
@@ -885,6 +887,8 @@ export class RefereeBoardService {
               selection.winner,
               selection.choice,
               selection.winnerAttacks,
+              // Keep old receipts valid when the legacy command did not send colours.
+              ...(kitColours ? [kitColours.HOME, kitColours.AWAY] : []),
             ]),
           )
           .digest("hex");
@@ -916,10 +920,12 @@ export class RefereeBoardService {
             "OFFICIATING_INVALID_TRANSITION",
             "This preparation change is not supported",
           );
+        const savedKitColours = kitColours ?? board.preparation?.kitColours;
         await tx.saveBoard(board.id, {
           revision: board.revision + 1,
           preparation: {
             ...selection,
+            ...(savedKitColours && { kitColours: savedKitColours }),
             revision: board.revision + 1,
             recordedAt: now.toISOString(),
             receipts: [...receipts, { key, digest }],
@@ -3040,6 +3046,9 @@ export class RefereeBoardService {
         board?.preparation &&
         !preMatch && {
           matchToss: actualToss(board.preparation),
+          ...(board.preparation.kitColours && {
+            matchKitColours: board.preparation.kitColours,
+          }),
         }),
       ...(board?.halfTimeEndsAt && { halfTimeEndsAt: board.halfTimeEndsAt.toISOString() }),
       ...(preMatch &&
@@ -3051,6 +3060,7 @@ export class RefereeBoardService {
             templates: matchRuleTemplates(fixture),
             selectedTemplate: board?.preparation?.template ?? "STANDARD",
             savedRevision: board?.preparation?.revision ?? null,
+            ...(board?.preparation?.kitColours && { kitColours: board.preparation.kitColours }),
             ...(fixture.extraTime && { extraTime: fixture.extraTime }),
             toss: board?.preparation ? actualToss(board.preparation) : null,
             roster: {

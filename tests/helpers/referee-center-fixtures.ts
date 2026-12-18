@@ -41,8 +41,8 @@ export async function refereeCenterFixtures(
     homeName: "Private Lions",
     awayName: "Private Stars",
     scheduledAt: when.toISOString(),
-    home: [{ role: "STARTER" as const }],
-    away: [{ role: "STARTER" as const }],
+    home: [{ nickname: "Home starter", role: "STARTER" as const }],
+    away: [{ nickname: "Away starter", role: "STARTER" as const }],
     consentAttested: true as const,
   };
   const owned = await fixtures.create(referee, privateInput);
@@ -133,6 +133,7 @@ export async function refereeCenterFixtures(
         round: 1,
         position,
         scheduledAt: when,
+        ...(position === 1 && { venue: { kind: "ADDRESS", address: "Center QA pitch address" } }),
         homeEntryId: entries[0]!.id,
         awayEntryId: entries[1]!.id,
         ...(confirmed && {

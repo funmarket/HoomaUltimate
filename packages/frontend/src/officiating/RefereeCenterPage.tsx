@@ -12,6 +12,7 @@ import { useHoomaTranslation } from "@hooma/ui/i18n";
 import "@fontsource/saira-semi-condensed/latin-700.css";
 import { useHoomaFrontend } from "../context";
 import { request } from "../http";
+import { RefereeHireDesk } from "./RefereeHireDesk";
 import { refereeFixtureHref, refereeLocalDay } from "./referee-center-path";
 import {
   refereeCenterArabic,
@@ -44,6 +45,8 @@ export function RefereeCenterPage({
   const copy = arabic ? refereeCenterArabic : refereeCenterEnglish;
   const [params] = useSearchParams();
   const scope = params.toString();
+  const returnTo = `${root}/${destination}${scope ? `?${scope}` : ""}`;
+  const signInHref = authenticationHref(returnTo);
   return (
     <div className="hooma-lane--content referee-center" dir="ltr" lang={language}>
       <header className="referee-center__header">
@@ -55,11 +58,8 @@ export function RefereeCenterPage({
       {!signedIn ? (
         <section className="panel referee-center__section">
           <p dir="auto">{copy.signIn}</p>
-          {authenticationHref(`${root}/${destination}`) ? (
-            <a
-              href={authenticationHref(`${root}/${destination}`) ?? undefined}
-              className="hooma-outline-control hooma-action"
-            >
+          {signInHref ? (
+            <a href={signInHref} className="hooma-outline-control hooma-action">
               {copy.signInAction}
             </a>
           ) : null}
@@ -79,6 +79,7 @@ export function RefereeCenterPage({
               </Link>
             ))}
           </nav>
+          {destination === "desk" ? <RefereeHireDesk arabic={arabic} /> : null}
           <CenterResults
             key={`${destination}:${scope}`}
             destination={destination}

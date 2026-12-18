@@ -96,8 +96,14 @@ export function createPitchApi(transport: HoomaTransport) {
         `/api/public/v1/pitch/search?${params.toString()}`,
       );
     },
-    list: async () =>
-      (await request<PublicPitch[]>(transport, "/api/public/v1/pitch")).map((pitch) => ({
+    list: async (signal?: AbortSignal) =>
+      (
+        await request<PublicPitch[]>(
+          transport,
+          "/api/public/v1/pitch",
+          signal ? { signal } : undefined,
+        )
+      ).map((pitch) => ({
         ...pitch,
         place: normalizePlaceMedia(transport, pitch.place),
       })),

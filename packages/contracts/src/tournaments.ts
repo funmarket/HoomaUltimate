@@ -24,9 +24,25 @@ export const tournamentEntryStatusSchema = z.enum([
   "WITHDRAWN",
 ]);
 
+export const tournamentVenueSelectionSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("PITCH"), placeId: z.string().min(1).max(100) }).strict(),
+  z.object({ kind: z.literal("ADDRESS"), address: z.string().trim().min(1).max(120) }).strict(),
+  z.object({ kind: z.literal("COMMUNITY"), communityId: z.string().min(1).max(100) }).strict(),
+]);
+
+export const tournamentVenueSchema = z.discriminatedUnion("kind", [
+  tournamentVenueSelectionSchema.options[0].extend({ name: z.string().min(1) }),
+  tournamentVenueSelectionSchema.options[1],
+  tournamentVenueSelectionSchema.options[2].extend({ name: z.string().min(1) }),
+]);
+
+export type TournamentVenueSelection = z.infer<typeof tournamentVenueSelectionSchema>;
+export type TournamentVenue = z.infer<typeof tournamentVenueSchema>;
+
 export const tournamentCreateSchema = z
   .object({
     name: z.string().trim().min(3).max(100),
+    venue: tournamentVenueSelectionSchema.optional(),
     description: z.string().trim().min(1).max(1000).optional(),
     format: footballFormatSchema,
     competition: tournamentCompetitionSchema.default("KNOCKOUT"),
@@ -88,10 +104,20 @@ export const tournamentMatchScheduleSchema = z
   .object({
     scheduledAt: z.string().datetime().nullable().optional(),
     venueLabel: z.string().trim().min(1).max(120).nullable().optional(),
+    venue: tournamentVenueSelectionSchema.nullable().optional(),
   })
   .strict()
-  .refine((value) => value.scheduledAt !== undefined || value.venueLabel !== undefined, {
-    message: "Provide a time, a venue label or both",
+  .refine(
+    (value) =>
+      value.scheduledAt !== undefined ||
+      value.venueLabel !== undefined ||
+      value.venue !== undefined,
+    {
+      message: "Provide a time, a venue or both",
+    },
+  )
+  .refine((value) => value.venue === undefined || value.venueLabel === undefined, {
+    message: "Provide one venue selection",
   });
 
 const scoreSchema = z.number().int().min(0).max(99);
@@ -172,6 +198,7 @@ export const tournamentMatchSchema = z.object({
   awayEntryId: z.string().nullable(),
   scheduledAt: z.string().datetime().nullable(),
   venueLabel: z.string().nullable(),
+  venue: tournamentVenueSchema.optional(),
   homeScore: z.number().int().nullable(),
   awayScore: z.number().int().nullable(),
   homePenalties: z.number().int().nullable(),
@@ -220,6 +247,7 @@ export const tournamentSummarySchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   description: z.string().nullable(),
+  venue: tournamentVenueSchema.optional(),
   format: footballFormatSchema,
   competition: tournamentCompetitionSchema,
   extraTime: extraTimeRulesSchema.optional(),

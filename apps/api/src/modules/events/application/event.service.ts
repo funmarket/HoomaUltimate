@@ -291,12 +291,7 @@ export class EventService {
 
   async create(userId: string, input: EventCreateInput) {
     if (input.type === "PLAY") {
-      if (input.communityId) {
-        await this.communities.requireCoach(input.communityId, userId);
-      } else if (!input.pitchBookingId) {
-        // A game without a community exists only on the organiser's own confirmed reservation.
-        throw new EventError("COMMUNITY_REQUIRED", "Community is required");
-      }
+      await this.requirePlayCreationScope(userId, input.communityId, input.pitchBookingId);
       if (input.placeId) {
         if (!this.pitch) {
           throw new EventError("PLACE_REQUIRED", "Pitch validation is unavailable for this game");
@@ -351,16 +346,43 @@ export class EventService {
     }
   }
 
-  private async requirePlayableBooking(userId: string, input: EventCreateInput): Promise<void> {
-    const booking = this.pitchBookings
-      ? await this.pitchBookings.getPlayableBooking(input.pitchBookingId as string, userId)
-      : null;
+  async requirePlayRefereeSearchAccess(
+    userId: string,
+    scope: {
+      readonly communityId?: string | undefined;
+      readonly pitchBookingId?: string | undefined;
+    },
+  ): Promise<void> {
+    await this.requirePlayCreationScope(userId, scope.communityId, scope.pitchBookingId);
+    if (scope.pitchBookingId) await this.getPlayableBooking(userId, scope.pitchBookingId);
+  }
+
+  private async requirePlayCreationScope(
+    userId: string,
+    communityId: string | null | undefined,
+    pitchBookingId: string | null | undefined,
+  ): Promise<void> {
+    if (communityId) {
+      await this.communities.requireCoach(communityId, userId);
+    } else if (!pitchBookingId) {
+      // A game without a community exists only on the organiser's own confirmed reservation.
+      throw new EventError("COMMUNITY_REQUIRED", "Community is required");
+    }
+  }
+
+  private async getPlayableBooking(userId: string, bookingId: string) {
+    const booking = await this.pitchBookings?.getPlayableBooking(bookingId, userId);
     if (!booking) {
       throw new EventError(
         "PITCH_BOOKING_NOT_PLAYABLE",
         "Only your own confirmed, upcoming reservation can be opened for players",
       );
     }
+    return booking;
+  }
+
+  private async requirePlayableBooking(userId: string, input: EventCreateInput): Promise<void> {
+    const booking = await this.getPlayableBooking(userId, input.pitchBookingId as string);
     const endsAt = input.endsAt ? new Date(input.endsAt).getTime() : null;
     if (
       input.placeId !== booking.placeId ||

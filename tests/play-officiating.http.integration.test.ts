@@ -100,6 +100,33 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
   t.after(async () => {
     await db.userSanction.delete({ where: { id: sanction.id } });
   });
+  const search = (query: string, user?: { cookie: string }) =>
+    fetch(
+      `${origin}/api/v1/events/referee/candidates?${new URLSearchParams({ query, communityId: community.id })}`,
+      { headers: { origin: config.WEB_ORIGIN, ...(user && { cookie: user.cookie }) } },
+    );
+  assert.equal((await search("general")).status, 401);
+  assert.equal((await search("general", outsider)).status, 403);
+  assert.equal((await search("g", organizer)).status, 400);
+  const byName = await search("Gener", organizer);
+  assert.equal(byName.status, 200, await byName.clone().text());
+  assert.equal(byName.headers.get("cache-control"), "private, no-store");
+  const candidates = (await byName.json()).items as Array<Record<string, unknown>>;
+  assert.deepEqual(
+    candidates.find((row) => row.username === general.username),
+    {
+      username: general.username,
+      displayName: "general",
+    },
+  );
+  const byHandle = await search(`@${general.username.toUpperCase()}`, organizer);
+  assert.equal(byHandle.status, 200, await byHandle.clone().text());
+  assert.deepEqual(await byHandle.json(), {
+    items: [{ username: general.username, displayName: "general" }],
+  });
+  const disabledSearch = await search(disabled.username, organizer);
+  assert.equal(disabledSearch.status, 200);
+  assert.deepEqual(await disabledSearch.json(), { items: [] });
   assert.equal((await create(outsider, "Unauthorized game", general.username)).status, 403);
   assert.equal((await create(organizer, "Disabled appointee", disabled.username)).status, 422);
   assert.equal((await create(organizer, "Unavailable appointee", `missing_${suffix}`)).status, 422);
@@ -139,6 +166,17 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
       },
     },
   });
+  const searchExisting = (user: { cookie: string }) =>
+    fetch(
+      `${origin}/api/v1/events/referee/candidates?${new URLSearchParams({ query: general.username, eventId: event.id })}`,
+      { headers: { origin: config.WEB_ORIGIN, cookie: user.cookie } },
+    );
+  const managerSearch = await searchExisting(coach);
+  assert.equal(managerSearch.status, 200, await managerSearch.clone().text());
+  assert.deepEqual(await managerSearch.json(), {
+    items: [{ username: general.username, displayName: "general" }],
+  });
+  assert.equal((await searchExisting(general)).status, 403);
   const path = `/api/v1/events/${event.id}/referee`;
   const request = (user: { cookie: string }, suffix = "", body?: object, method = "POST") =>
     fetch(origin + path + suffix, {
@@ -289,6 +327,7 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
     include: { assignments: true },
   });
   assert.ok(after.kickedOffAt);
+  assert.equal((await searchExisting(organizer)).status, 409);
   assert.equal(
     after.assignments.filter((row) => row.status === "ACTIVE")[0]?.officialUserId,
     current.userId,

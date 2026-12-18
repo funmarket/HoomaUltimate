@@ -94,10 +94,9 @@ test("Resume remains visible while paused and calls the revision-checked RESUME 
 });
 
 test("Organizer can appoint another HOOMA official through the canonical revision-checked API", () => {
-  assert.ok(panel.includes('mode: "USERNAME"'));
   assert.match(
     panel,
-    /api\.appoint\(tournamentId, matchId, \{\s*mode: "USERNAME",\s*username,\s*expectedRevision: revision,/,
+    /api\.appoint\(tournamentId, matchId, \{\s*mode: username === initialDirectoryUsername \? "DIRECTORY" : "USERNAME",\s*username,\s*expectedRevision: revision,/,
   );
   assert.match(panel, /state\.enabled \?/);
   assert.ok(panel.includes('mode: "SELF"'));
@@ -111,10 +110,7 @@ test("Tournament fixture uses the Board's single clock and retains completed rep
   const fixture = source("packages/frontend/src/tournaments/TournamentFixture.tsx");
   assert.match(fixture, /running \|\| tournament.status === "COMPLETED"/);
   assert.match(fixture, /renderFixture=\{renderFixture\}/);
-  assert.match(
-    panel,
-    /hideHero=\{Boolean\(renderFixture && presentation && !inConsole && !canControl\)\}/,
-  );
+  assert.match(panel, /hideHero=\{Boolean\(renderFixture && !inConsole\)\}/);
   assert.match(panel, /state.viewer.canControl && !state.fixture.completed/);
 });
 
@@ -147,4 +143,23 @@ test("Organizer setup is visible before kickoff and the live hero uses stadium a
   assert.match(css, /--rb-accent: var\(--hooma-accent-on-artwork\)/);
   assert.match(css, /color: var\(--hooma-on-artwork\)/);
   assert.match(css, /font-family: var\(--hooma-sport-title-font/);
+});
+
+test("Tournament uses one broadcast projection for inline and focused scoreboards", () => {
+  const fixture = source("packages/frontend/src/tournaments/TournamentFixture.tsx");
+  const totals = source("packages/frontend/src/tournaments/TournamentTeamTotals.tsx");
+  assert.match(fixture, /scoreboardSupplement=\{<TournamentBroadcastStats/);
+  assert.match(fixture, /consoleScoreboardSupplement=\{<TournamentBroadcastStats/);
+  assert.equal(fixture.match(/<TournamentTeamTotals\s/g)?.length, 1);
+  assert.equal(totals.match(/useVisibleSportingRead\(load,/g)?.length, 1);
+  assert.match(totals, /useVisibleSportingRead\(load, oncePerRevision, refreshKey\)/);
+});
+
+test("An authorized standalone spectator gets only the hero, not referee actions", () => {
+  const viewerBranch = panel.slice(
+    panel.indexOf("// Ordinary viewers"),
+    panel.indexOf("const boardContent"),
+  );
+  assert.match(viewerBranch, /<RefereeBoardScoreboard/);
+  assert.doesNotMatch(viewerBranch, /<RefereeBoardCard|onRecordEvent=|onStartStoppage=/);
 });

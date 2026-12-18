@@ -344,6 +344,28 @@ export const shootoutLedgerSchema = z.object({
 });
 export type ShootoutLedger = z.infer<typeof shootoutLedgerSchema>;
 
+export const officiatingKitColourSchema = z.enum([
+  "WHITE",
+  "BLACK",
+  "GREY",
+  "RED",
+  "ORANGE",
+  "YELLOW",
+  "GREEN",
+  "BLUE",
+  "NAVY",
+  "PURPLE",
+  "PINK",
+  "BROWN",
+]);
+export type OfficiatingKitColour = z.infer<typeof officiatingKitColourSchema>;
+const officiatingKitColoursSchema = z
+  .object({
+    HOME: officiatingKitColourSchema.nullable(),
+    AWAY: officiatingKitColourSchema.nullable(),
+  })
+  .strict();
+
 export const officiatingRuleTemplateSchema = z.enum(["STANDARD", "SHORT", "TRAINING"]);
 export const officiatingPreparationInputSchema = z
   .object({
@@ -352,6 +374,8 @@ export const officiatingPreparationInputSchema = z
     winner: officiatingSideSchema,
     choice: z.enum(["KICKOFF", "END"]),
     winnerAttacks: z.enum(["LEFT", "RIGHT"]),
+    /** Omit to preserve existing colours; send null for a side to clear it. */
+    kitColours: officiatingKitColoursSchema.optional(),
   })
   .strict();
 export type OfficiatingPreparationInput = z.infer<typeof officiatingPreparationInputSchema>;
@@ -366,6 +390,7 @@ export const officiatingPreparationRecordSchema = z.object({
   winner: officiatingSideSchema,
   choice: z.enum(["KICKOFF", "END"]),
   winnerAttacks: z.enum(["LEFT", "RIGHT"]),
+  kitColours: officiatingKitColoursSchema.optional(),
   revision,
   recordedAt: z.string().datetime(),
   receipts: z.array(z.object({ key: commandKey, digest: z.string().length(64) })).max(64),
@@ -394,6 +419,7 @@ export const officiatingPreparationSchema = z.object({
   toss: matchTossSchema.nullable(),
   selectedTemplate: officiatingRuleTemplateSchema,
   savedRevision: revision.nullable(),
+  kitColours: officiatingKitColoursSchema.optional(),
   extraTime: extraTimeRulesSchema.optional(),
   roster: z.object({ HOME: prepSheet, AWAY: prepSheet }),
 });
@@ -799,6 +825,7 @@ export const officiatingStateSchema = z.object({
     .optional(),
   preparation: officiatingPreparationSchema.optional(),
   matchToss: matchTossSchema.optional(),
+  matchKitColours: officiatingKitColoursSchema.optional(),
   halfTimeEndsAt: z.string().datetime().nullable().optional(),
   intervalRemainingSeconds: z.number().int().nonnegative().optional(),
   /** Actual playing time within the current period. Missing for legacy periods with no known offset. */
@@ -1023,6 +1050,44 @@ export const teamMatchRecordsSchema = playerMatchRecordsSchema
 
 export type TeamMatchRecords = z.infer<typeof teamMatchRecordsSchema>;
 
+export const refereeHireEligibleFixturesSchema = z.object({
+  items: z.array(
+    z.object({
+      title: z.string(),
+      scheduledAt: z.string().datetime().nullable(),
+      context: refereeFixtureContextSchema,
+    }),
+  ),
+});
+
+export const refereeHireCreateSchema = z
+  .object({
+    username: refereeUsernameSchema,
+    commandKey: z.string().uuid(),
+    note: z.string().trim().min(1).max(240).optional(),
+  })
+  .strict();
+
+export const refereeHireDecisionSchema = z
+  .object({ decision: z.enum(["ACCEPT", "DECLINE", "WITHDRAW"]) })
+  .strict();
+
+export const refereeHireRequestSchema = z.object({
+  id,
+  status: z.enum(["PENDING", "ACCEPTED", "DECLINED", "WITHDRAWN"]),
+  direction: z.enum(["SENT", "RECEIVED"]),
+  other: z.object({ username: refereeUsernameSchema, displayName: z.string() }),
+  note: z.string().nullable(),
+  createdAt: z.string().datetime(),
+  canCreateFixture: z.boolean(),
+  matchCreated: z.boolean(),
+  fixtureId: id.nullable(),
+});
+export const refereeHireListSchema = z.object({ items: z.array(refereeHireRequestSchema) });
+export type RefereeHireCreate = z.infer<typeof refereeHireCreateSchema>;
+export type RefereeHireDecision = z.infer<typeof refereeHireDecisionSchema>;
+export type RefereeHireRequest = z.infer<typeof refereeHireRequestSchema>;
+
 const privateParticipantInput = z
   .object({
     nickname: z.string().trim().min(1).max(80).optional(),
@@ -1033,9 +1098,12 @@ const privateParticipantInput = z
   .strict();
 export const privateRefereeFixtureCreateSchema = z
   .object({
-    homeName: z.string().trim().min(1).max(100),
-    awayName: z.string().trim().min(1).max(100),
+    homeName: z.string().trim().min(1).max(100).optional(),
+    awayName: z.string().trim().min(1).max(100).optional(),
+    homeTeamId: id.optional(),
+    awayTeamId: id.optional(),
     scheduledAt: z.string().datetime().optional(),
+    hireRequestId: id.optional(),
     home: z.array(privateParticipantInput).max(50),
     away: z.array(privateParticipantInput).max(50),
     // Older clients without a mode still submit lineups.
@@ -1043,7 +1111,18 @@ export const privateRefereeFixtureCreateSchema = z
     consentAttested: z.literal(true),
   })
   .strict()
-  .superRefine(({ rosterMode, home, away }, ctx) => {
+  .superRefine(({ rosterMode, home, away, homeName, awayName, homeTeamId, awayTeamId }, ctx) => {
+    for (const [path, name, teamId] of [
+      ["homeName", homeName, homeTeamId],
+      ["awayName", awayName, awayTeamId],
+    ] as const) {
+      if (Boolean(name) === Boolean(teamId))
+        ctx.addIssue({
+          code: "custom",
+          path: [path],
+          message: "Select a HOOMA Team or enter an external team name",
+        });
+    }
     for (const [side, players] of [
       ["home", home],
       ["away", away],
@@ -1132,6 +1211,8 @@ export const privateRefereeShareSchema = z.discriminatedUnion("access", [
     .object({
       access: z.literal("FULL"),
       ...privateRefereeShareBase,
+      homeBadgeUrl: z.string().nullable().optional(),
+      awayBadgeUrl: z.string().nullable().optional(),
       management: z.object({ fixtureId: id, shareToken: z.string().uuid() }).strict().nullable(),
       phase: officiatingPhaseSchema,
       stats: z

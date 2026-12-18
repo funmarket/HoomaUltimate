@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  tournamentVenueSelectionSchema,
+  type TournamentVenueSelection,
+} from "@hooma/contracts/tournaments";
+import { TournamentVenueField } from "./TournamentVenueField";
 import { FOOTBALL_FORMATS, FOOTBALL_FORMAT_PLAYER_COUNTS } from "@hooma/contracts";
 import type { TournamentCreate, TournamentSummary } from "@hooma/contracts/tournaments";
 import { HoomaApiError } from "../http";
@@ -39,6 +44,7 @@ export function TournamentsPage() {
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
+  const [venue, setVenue] = useState<TournamentVenueSelection | null>(null);
   const [description, setDescription] = useState("");
   const [format, setFormat] = useState<TournamentCreate["format"]>("FIVE_V_FIVE");
   const [competition, setCompetition] = useState<TournamentCreate["competition"]>("KNOCKOUT");
@@ -111,6 +117,8 @@ export function TournamentsPage() {
   async function create(event: FormEvent) {
     event.preventDefault();
     if (submitting.current) return;
+    const selection = tournamentVenueSelectionSchema.nullable().safeParse(venue);
+    if (!selection.success) return;
     // The creator's device zone is recorded automatically; no zone is ever asked for.
     const device = detectDeviceTimezone();
     if (device.kind === "unavailable") {
@@ -124,6 +132,7 @@ export function TournamentsPage() {
       const trimmed = description.trim();
       const created = await tournaments.create({
         name: name.trim(),
+        ...(selection.data && { venue: selection.data }),
         ...(trimmed ? { description: trimmed } : {}),
         format,
         competition,
@@ -299,10 +308,13 @@ export function TournamentsPage() {
                 onChange={(e) => setMaxTeams(e.target.value)}
               />
             </label>
+            <TournamentVenueField value={venue} onChange={setVenue} disabled={saving} />
             <button
               className="hooma-outline-control hooma-action hooma-outline-control--primary"
               type="submit"
-              disabled={saving}
+              disabled={
+                saving || !tournamentVenueSelectionSchema.nullable().safeParse(venue).success
+              }
             >
               {saving ? "Creating..." : "Create tournament"}
             </button>

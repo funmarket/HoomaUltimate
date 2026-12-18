@@ -416,8 +416,18 @@ test("A multi-team player can freeze in separate tournament matches but not on b
   const freeze = (actor: { cookie: string }, path: string, draft: object) =>
     h.raw(actor, path, draft, "PUT");
 
-  const unauthorized = await freeze(shared, firstA, sharedStarter);
+  const inactiveDraft = { ...sharedStarter, benchUserIds: [replacement.userId] };
+  const unauthorized = await freeze(shared, firstA, inactiveDraft);
   assert.equal(unauthorized.status, 403, await unauthorized.clone().text());
+  assert.equal((await unauthorized.json()).error.details, undefined);
+  const invalidMember = await freeze(managerA, firstA, inactiveDraft);
+  assert.equal(invalidMember.status, 400, await invalidMember.clone().text());
+  assert.deepEqual((await invalidMember.json()).error, {
+    code: "TOURNAMENT_LINEUP_INVALID",
+    message: "Every lineup player must be an active member of this Team",
+    details: { ineligiblePlayerIds: [replacement.userId] },
+  });
+  assert.equal(await h.call(managerA, firstA), null);
   const badDraft = await freeze(managerA, firstA, {
     ...sharedStarter,
     benchUserIds: [shared.userId],
@@ -445,5 +455,19 @@ test("A multi-team player can freeze in separate tournament matches but not on b
   assert.equal(retry.status, 204, await retry.clone().text());
   const savedB = await freeze(managerB, secondB, sharedStarter);
   assert.equal(savedB.status, 204, await savedB.clone().text());
+  assert.deepEqual(await h.call(managerB, secondB), sharedStarter);
+
+  const frozen = await freeze(managerB, secondB, sharedOnBench);
+  assert.equal(frozen.status, 409, await frozen.clone().text());
+  assert.equal((await frozen.json()).error.code, "TOURNAMENT_LINEUP_FROZEN");
+  assert.deepEqual(await h.call(managerB, secondB), sharedStarter);
+
+  await db.tournamentMatch.update({
+    where: { id: second.id },
+    data: { completedAt: new Date() },
+  });
+  const locked = await freeze(managerB, secondB, sharedOnBench);
+  assert.equal(locked.status, 409, await locked.clone().text());
+  assert.equal((await locked.json()).error.code, "TOURNAMENT_LINEUP_LOCKED");
   assert.deepEqual(await h.call(managerB, secondB), sharedStarter);
 });
