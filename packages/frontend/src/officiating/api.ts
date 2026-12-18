@@ -122,12 +122,23 @@ export function createRefereeBoardApi(
           recoveryPublicKey: identity.recoveryPublicKey,
         }),
       );
+      const receivedAt = Date.now();
       await decryptPreparedCredential(identity.recoveryPrivateKey, prepared);
+      const serverAnchor = Date.parse(prepared.serverClockAnchor);
+      const serverSample = Date.parse(prepared.serverSampledAt ?? "");
+      // Pair the fresh server sample with its receipt, not the identity's earlier creation.
+      // Encode on the server's existing immutable device timeline; never change the server fence.
+      const deviceTimelineAtReceipt =
+        Date.parse(identity.clientClockAnchor) + (serverSample - serverAnchor);
       const session = {
         epoch: prepared.epoch,
         credentialCiphertext: prepared.credentialCiphertext,
         serverClockAnchor: prepared.serverClockAnchor,
         acknowledgedSequence: prepared.acknowledgedSequence,
+        ...(Number.isFinite(deviceTimelineAtReceipt) &&
+          serverSample >= serverAnchor && {
+            clockAdjustmentMs: deviceTimelineAtReceipt - receivedAt,
+          }),
       };
       const stored = await saveRecordingSession(
         owner,

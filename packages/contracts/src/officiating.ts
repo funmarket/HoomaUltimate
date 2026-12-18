@@ -358,6 +358,8 @@ export type OfficiatingPreparationInput = z.infer<typeof officiatingPreparationI
 export const regulationRulesSchema = z.object({
   template: officiatingRuleTemplateSchema,
   clockMode: z.literal("CONTINUOUS"),
+  /** Frozen at kickoff for an owner-run private fixture without identified players. */
+  privateTeamOnlyIncidents: z.literal(true).optional(),
   halfTimeMinutes: z.number().int().min(0).max(15),
   resolution: z.enum(["DRAW_ALLOWED", "KNOCKOUT", "NO_OFFICIAL_RESULT"]),
 });
@@ -647,6 +649,7 @@ export const officiatingDeviceSessionSchema = z.object({
   epoch: deviceEpoch,
   credentialCiphertext: z.string().regex(/^[A-Za-z0-9_-]{300,1200}$/),
   serverClockAnchor: z.string().datetime(),
+  serverSampledAt: z.string().datetime().optional(),
   acknowledgedSequence: z.number().int().min(0),
 });
 export const officiatingDeviceCommandReceiptSchema = z.object({

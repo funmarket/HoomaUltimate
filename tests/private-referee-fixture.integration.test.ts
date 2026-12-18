@@ -195,6 +195,23 @@ test("private fixture: canonical report, shared read projections, owner-only wri
     );
     assert.equal(state.fixture.completed, false);
     assert.deepEqual(state.score, { home: 1, away: 0 });
+    const teamFoul = await send({
+      kind: "EVENT",
+      payload: {
+        kind: "FOUL",
+        side: "HOME",
+        playerUserId: null,
+        commandKey: randomUUID(),
+        expectedRevision: state.revision,
+      },
+    });
+    const foulRetry = await service.replayDeviceCommand(owner.id, id, id, teamFoul);
+    assert.equal(foulRetry.revision, state.revision);
+    const teamFoulEvents = (await read()).timeline.filter(
+      (event) => event.kind === "FOUL" && event.side === "HOME",
+    );
+    assert.equal(teamFoulEvents.length, 1);
+    assert.equal(teamFoulEvents[0]?.playerUserId, null);
     for (const [index, cardKind] of (["YELLOW", "RED"] as const).entries()) {
       const player = away[index]!;
       await send({
@@ -479,7 +496,7 @@ test("private fixture: canonical report, shared read projections, owner-only wri
     assert.deepEqual(shared.stats?.home, {
       goals: 1,
       assists: 1,
-      fouls: 0,
+      fouls: 1,
       yellowCards: 0,
       redCards: 0,
       substitutions: 1,
@@ -498,7 +515,7 @@ test("private fixture: canonical report, shared read projections, owner-only wri
       JSON.stringify(shared),
       /Player Name|Registered bench|Private profile name/,
     );
-    assert.equal(shared.events.filter((event) => event.kind === "FOUL").length, 2);
+    assert.equal(shared.events.filter((event) => event.kind === "FOUL").length, 3);
     await assert.rejects(
       service.period(outsider.id, id, id, {
         command: "KICKOFF",
@@ -534,6 +551,83 @@ test("private fixture: canonical report, shared read projections, owner-only wri
     await db.user.deleteMany({
       where: { id: { in: [owner.id, outsider.id] } },
     });
+  }
+});
+
+test("only a private kickoff without player identities enables team-only fouls and cards", async () => {
+  const owner = await db.user.create({ data: { identities: ["REFEREE"] } });
+  await db.userPresentation.create({
+    data: {
+      userId: owner.id,
+      username: `private-${randomUUID().slice(0, 12)}`,
+      displayName: "Private QA referee",
+    },
+  });
+  const { fixtures, service } = privateRefereeBoard(db);
+  const ids: string[] = [];
+  try {
+    for (const nickname of ["Named starter", undefined]) {
+      const { id } = await fixtures.create(owner.id, {
+        consentAttested: true,
+        homeName: "Home QA",
+        awayName: "Away QA",
+        home: [{ ...(nickname && { nickname }), role: "STARTER" }],
+        away: [{ role: "STARTER" }],
+      });
+      ids.push(id);
+      const read = () => service.state(owner.id, id, id);
+      const initial = await read();
+      const prepared = await service.period(owner.id, id, id, preparationCommand(initial.revision));
+      const started = await service.period(owner.id, id, id, {
+        command: "KICKOFF",
+        expectedRevision: prepared.revision,
+      });
+      const mode = () => read().then((state) => state.rules?.regulation?.privateTeamOnlyIncidents);
+      assert.equal(await mode(), nickname ? undefined : true);
+      if (nickname) {
+        await fixtures.anonymize(owner.id, id, started.lineup.home.players[0]!.userId);
+        assert.equal((await read()).lineup.home.players[0]?.name, "#1");
+        assert.equal(await mode(), undefined, "redaction does not enable team-only mode");
+        continue;
+      }
+      const foul = await service.recordEvent(owner.id, id, id, {
+        kind: "FOUL",
+        side: "HOME",
+        playerUserId: null,
+        commandKey: randomUUID(),
+        expectedRevision: started.revision,
+      });
+      const foulRow = foul.timeline.find((row) => row.kind === "FOUL")!;
+      const card = {
+        kind: "CARD",
+        side: "HOME",
+        playerUserId: null,
+        cardKind: "RED",
+        foulEventId: foulRow.id,
+        commandKey: randomUUID(),
+        expectedRevision: foul.revision,
+      } as const;
+      const result = await service.recordEvent(owner.id, id, id, card);
+      assert.equal((await service.recordEvent(owner.id, id, id, card)).revision, result.revision);
+      const saved = await read();
+      assert.equal(saved.timeline.filter((row) => row.kind === "CARD").length, 1);
+      assert.equal(saved.timeline.find((row) => row.kind === "CARD")?.playerUserId, null);
+      assert.equal(saved.lineup.home.players[0]?.dismissed, false);
+      assert.equal(saved.lineup.home.players[0]?.onField, true);
+    }
+  } finally {
+    for (const id of ids) {
+      const board = await db.officiatingMatch.findUnique({ where: { privateFixtureId: id } });
+      if (board) {
+        await db.officiatingEvent.deleteMany({
+          where: { officiatingMatchId: board.id, kind: "CARD" },
+        });
+        await db.officiatingMatch.delete({ where: { id: board.id } });
+      }
+      await db.officiatingPrivateParticipant.deleteMany({ where: { fixtureId: id } });
+      await db.officiatingPrivateFixture.delete({ where: { id } });
+    }
+    await db.user.delete({ where: { id: owner.id } });
   }
 });
 

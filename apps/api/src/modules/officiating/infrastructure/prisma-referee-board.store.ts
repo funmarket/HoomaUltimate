@@ -591,12 +591,13 @@ async function privateLineup(db: Db | Tx, fixtureId: string): Promise<LineupRow[
   const rows = await db.officiatingPrivateParticipant.findMany({
     where: { fixtureId },
     orderBy: [{ side: "asc" }, { number: "asc" }],
-    select: { id: true, side: true, role: true },
+    select: { id: true, side: true, role: true, nickname: true, registeredUserId: true },
   });
   return rows.map((row) => ({
     userId: row.id,
     entryId: row.side,
     role: row.role,
+    identifiedPrivateParticipant: Boolean(row.nickname || row.registeredUserId),
   }));
 }
 

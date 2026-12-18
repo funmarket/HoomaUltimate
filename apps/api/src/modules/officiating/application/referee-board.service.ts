@@ -343,6 +343,10 @@ export class RefereeBoardService {
           credentialCiphertext: sameDevice.recoveryTokenCiphertext,
           serverClockAnchor: sameDevice.serverClockAnchor.toISOString(),
           acknowledgedSequence: sameDevice.lastAcknowledgedSequence,
+          // Only a recording which has never accepted a command can negotiate a new clock sample.
+          ...(sameDevice.lastAcceptedSequence === 0 && {
+            serverSampledAt: this.now().toISOString(),
+          }),
         };
       }
       if (await tx.findOpenDeviceRecording(board.id)) {
@@ -377,6 +381,7 @@ export class RefereeBoardService {
         epoch,
         credentialCiphertext,
         serverClockAnchor: now.toISOString(),
+        serverSampledAt: this.now().toISOString(),
         acknowledgedSequence: 0,
       };
     });
@@ -1272,6 +1277,9 @@ export class RefereeBoardService {
         const lineup = tx.prepareKickoff
           ? await tx.prepareKickoff(tournamentMatchId, actorUserId, now)
           : await tx.frozenLineup(tournamentMatchId);
+        // Fix this mode at kickoff: a consent redaction during play must not change event entry rules.
+        if (fixture.privateFixtureId && !lineup.some((row) => row.identifiedPrivateParticipant))
+          regulation.privateTeamOnlyIncidents = true;
         const startersFor = (entryId: string | null) =>
           entryId !== null &&
           lineup.some((row) => row.entryId === entryId && row.role === "STARTER");

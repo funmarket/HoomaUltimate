@@ -54,6 +54,8 @@ export interface ClientRecordingSession {
   /** Present only on sessions saved by the pre-recovery client. */
   readonly token?: string;
   readonly serverClockAnchor: string;
+  /** Offset from the device wall clock to this recording's negotiated timeline. */
+  readonly clockAdjustmentMs?: number;
   readonly acknowledgedSequence: number;
 }
 
@@ -75,6 +77,8 @@ export interface StoredRecordedCommand {
   readonly idempotencyKey: string;
   readonly payloadDigest: string;
   readonly recordedAt: string;
+  /** Original device observation retained separately from the timestamp on the negotiated timeline. */
+  readonly deviceRecordedAt?: string;
   readonly command: RecordedCommand;
 }
 
@@ -171,7 +175,8 @@ export async function saveRecordingSession(
       accountId,
       matchId,
       deviceId,
-      session,
+      // A delayed response for this epoch must not change the mapping beneath already queued rows.
+      session: prior?.session.epoch === session.epoch ? prior.session : session,
       recoveryPrivateKey,
       lastSequence:
         prior?.session.epoch === session.epoch ? prior.lastSequence : session.acknowledgedSequence,
@@ -328,7 +333,12 @@ export async function enqueueRecordedCommand(
       sequence,
       idempotencyKey: crypto.randomUUID(),
       payloadDigest: digest,
-      recordedAt: recordedAt.toISOString(),
+      recordedAt: new Date(
+        recordedAt.getTime() + (prior.session.clockAdjustmentMs ?? 0),
+      ).toISOString(),
+      ...(prior.session.clockAdjustmentMs !== undefined && {
+        deviceRecordedAt: recordedAt.toISOString(),
+      }),
       command,
     };
     sessions.put({ ...prior, lastSequence: sequence });
