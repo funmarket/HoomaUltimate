@@ -858,10 +858,11 @@ export class PrismaTournamentRepository implements TournamentRepository {
           ...(input.scheduledAt !== undefined
             ? { scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null }
             : {}),
+          // Target only the chosen representation; the DB bridge also handles legacy writers.
           ...(input.venue !== undefined
-            ? { venue: input.venue ?? Prisma.DbNull, venueLabel: null }
+            ? { venue: input.venue ?? Prisma.DbNull }
             : input.venueLabel !== undefined
-              ? { venue: Prisma.DbNull, venueLabel: input.venueLabel }
+              ? { venueLabel: input.venueLabel }
               : {}),
         },
         select: matchSelect,
