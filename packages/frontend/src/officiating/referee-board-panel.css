@@ -58,8 +58,19 @@
   gap: 8px;
 }
 
+.referee-board-panel__appointment {
+  padding: 12px;
+  min-width: 0;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--hooma-palette-surface);
+}
+.referee-board-panel__appointment h2 {
+  margin: 0;
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
 .referee-board-panel__row {
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
   align-items: center;
 }
 
@@ -140,4 +151,88 @@
 .referee-console .referee-board-panel__action {
   min-block-size: 48px;
   min-inline-size: 48px;
+}
+
+.referee-prep {
+  inline-size: 100%;
+  min-inline-size: 0;
+  text-align: start;
+}
+.referee-prep__content,
+.referee-prep__content label {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.referee-prep :is(h3, h4, p, ul, dl, dd) {
+  margin: 0;
+}
+.referee-prep__checks > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  padding-block: 7px;
+  border-block-end: 1px solid var(--hooma-palette-outline);
+}
+.referee-prep__checks dd {
+  font-weight: 700;
+}
+.referee-prep__rules,
+.referee-prep__directions {
+  font-size: 0.875rem;
+}
+.referee-prep__sheets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.referee-prep__sheets ul {
+  padding-inline-start: 1em;
+}
+.referee-prep__content select {
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  font: inherit;
+  color: var(--hooma-palette-on-surface);
+  background: var(--hooma-palette-surface);
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 8px;
+}
+.referee-prep__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.referee-prep__text-action {
+  justify-self: start;
+  min-block-size: 44px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.referee-prep__kickoff {
+  border-color: transparent;
+  color: var(--hooma-color-on-action-primary, #111a13);
+  background: var(--hooma-color-action-primary, #9adf76);
+}
+
+.referee-board-panel {
+  min-inline-size: 0;
+}
+
+.referee-board-panel__field :is(select, input:not([type="checkbox"]):not([type="radio"])) {
+  box-sizing: border-box;
+  min-block-size: 48px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }

@@ -7,7 +7,8 @@ import { createProfileApi } from "../profile-api";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 
 export function RefereeDirectory() {
-  const { t } = useHoomaTranslation("play");
+  const { t, language } = useHoomaTranslation("play");
+  const listedLabel = language === "ar" ? "في دليل الحكّام" : "Listed referee";
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createProfileApi(transport), [transport]);
   const [page, setPage] = useState<RefereeDirectoryPage>({ items: [], nextCursor: null });
@@ -54,15 +55,19 @@ export function RefereeDirectory() {
                 <a
                   className="panel play-referee-directory__card"
                   href={`/profile/${encodeURIComponent(referee.username)}`}
+                  dir="ltr"
                 >
                   <UserAvatar
                     src={resolveCanonicalUserPhotoUrl(referee.photoUrl, transport.baseUrl)}
                     displayName={referee.displayName}
                   />
-                  <div>
+                  <div className="play-referee-directory__identity">
                     <strong dir="auto">{referee.displayName}</strong>
-                    <span dir="auto">@{referee.username}</span>
+                    <bdi dir="ltr">@{referee.username}</bdi>
                   </div>
+                  <span className="play-referee-directory__status" dir="auto">
+                    {listedLabel}
+                  </span>
                 </a>
               </li>
             ))}

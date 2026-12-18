@@ -14,8 +14,10 @@ import type {
   TeamGameOfficiatingSetupState,
   PrivateRefereeFixtureCreate,
   PrivateRefereeFixtureCreated,
+  PrivateRefereeParticipantAdd,
   PrivateRefereeShare,
 } from "@hooma/contracts/officiating";
+import { officiatingDeviceCommandReceiptSchema } from "@hooma/contracts/officiating";
 import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { createProfileApi } from "../profile-api";
 import {
@@ -35,6 +37,7 @@ import {
   saveRecordingSession,
   type RecordedCommand,
   type StoredRecordingSession,
+  type StoredRecordedCommand,
 } from "./recording-outbox";
 
 export class RecordedOfflineError extends Error {
@@ -46,6 +49,29 @@ export class RecordedOfflineError extends Error {
 
 const base = "/api/v1/tournaments";
 
+export function isRecordingOnline(): boolean {
+  return typeof navigator === "undefined" || navigator.onLine !== false;
+}
+
+function requireCommandReceipt(
+  response: OfficiatingState,
+  row: StoredRecordedCommand,
+  digest: string,
+): void {
+  const parsed = officiatingDeviceCommandReceiptSchema.safeParse(response?.deviceCommandReceipt);
+  if (
+    !parsed.success ||
+    parsed.data.epoch !== row.epoch ||
+    parsed.data.sequence !== row.sequence ||
+    parsed.data.idempotencyKey !== row.idempotencyKey ||
+    parsed.data.payloadDigest !== digest ||
+    !Number.isSafeInteger(response.revision) ||
+    response.revision < parsed.data.boardRevision
+  ) {
+    throw new Error("No matching server receipt; the original command was preserved.");
+  }
+}
+
 function json(method: string, body?: unknown): RequestInit {
   return {
     method,
@@ -56,7 +82,7 @@ function json(method: string, body?: unknown): RequestInit {
 /** The Referee Board for one Tournament fixture. Every call is a real server command; nothing is simulated here. */
 export function createRefereeBoardApi(
   transport: HoomaTransport,
-  context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE" = "TOURNAMENT",
+  context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE" | "PLAY" = "TOURNAMENT",
 ) {
   let accountId: string | null = null;
   const preparations = new Map<string, Promise<StoredRecordingSession>>();
@@ -64,11 +90,13 @@ export function createRefereeBoardApi(
   const sessionKey = (owner: string, matchId: string) =>
     `${encodeURIComponent(owner)}:${encodeURIComponent(matchId)}`;
   const board = (tournamentId: string, matchId: string) =>
-    context === "PRIVATE"
-      ? `/api/v1/officiating/private/${encodeURIComponent(matchId)}/referee`
-      : context === "TEAM_GAME"
-        ? `/api/v1/teams/games/${encodeURIComponent(matchId)}/referee`
-        : `${base}/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/referee`;
+    context === "PLAY"
+      ? `/api/v1/events/${encodeURIComponent(matchId)}/referee`
+      : context === "PRIVATE"
+        ? `/api/v1/officiating/private/${encodeURIComponent(matchId)}/referee`
+        : context === "TEAM_GAME"
+          ? `/api/v1/teams/games/${encodeURIComponent(matchId)}/referee`
+          : `${base}/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/referee`;
   const prepareRecording = async (tournamentId: string, matchId: string, owner = accountId) => {
     if (!owner) return null;
     const existing = await readRecordingSession(owner, matchId);
@@ -155,6 +183,7 @@ export function createRefereeBoardApi(
               sequence: row.sequence,
               idempotencyKey: row.idempotencyKey,
               payloadDigest: row.payloadDigest,
+              receiptOnly: true,
               recordedAt: row.recordedAt,
               command: {
                 kind: row.command.kind,
@@ -162,6 +191,7 @@ export function createRefereeBoardApi(
               },
             }),
           );
+          requireCommandReceipt(current, row, row.payloadDigest);
           recovered = await resolveLegacyDigestBlock(row, block, true);
           if (!recovered)
             throw new Error("The original recording changed during receipt reconciliation");
@@ -171,8 +201,8 @@ export function createRefereeBoardApi(
             cause.status === 409 &&
             cause.code === "OFFICIATING_DEVICE_CONFLICT"
           ) {
-            // A deterministic digest refusal proves no command was committed. Clear only this
-            // cryptographically verified legacy block, then replay with the current wire digest.
+            // No exact legacy receipt was found. Clear only the verified legacy block.
+            // Canonical replay still checks ordering and existing receipts before any write.
             recovered = await resolveLegacyDigestBlock(row, block, false);
             if (!recovered) throw new RecordingBlockedError(block);
             legacyDigestRetry.add(row.id);
@@ -222,8 +252,7 @@ export function createRefereeBoardApi(
             command,
           }),
         );
-        if (!Number.isSafeInteger(current.revision))
-          throw new Error("The server did not return a valid Board revision");
+        requireCommandReceipt(current, row, payloadDigest);
       } catch (cause) {
         // Authentication expiry, timeouts and throttling are retryable transport failures.
         // A deterministic refusal must survive reload and cannot be replayed automatically.
@@ -299,6 +328,7 @@ export function createRefereeBoardApi(
     }
   };
   const closeRecording = async (tournamentId: string, matchId: string) => {
+    if (!isRecordingOnline()) throw new Error("Reconnect before closing the original recording.");
     const owner = accountId;
     if (!owner) return null;
     const before = await readRecordingSession(owner, matchId);
@@ -397,6 +427,7 @@ export function createRefereeBoardApi(
     if (!stored || stored.frozen)
       throw new Error("The original referee recording could not be prepared");
     await enqueueRecordedCommand(owner, matchId, command);
+    if (!isRecordingOnline()) throw new RecordedOfflineError();
     try {
       const state = await flushRecording(tournamentId, matchId, owner);
       if (!state) throw new Error("The original referee recording is unavailable");
@@ -428,17 +459,24 @@ export function createRefereeBoardApi(
       accountId = id;
     },
     refereeDirectory: createProfileApi(transport).refereeDirectory,
-    readPrivateFixtureShare: (fixtureId: string, authenticated: boolean) =>
+    readPrivateFixtureShare: (fixtureId: string, authenticated: boolean, signal?: AbortSignal) =>
       request<PrivateRefereeShare>(
         transport,
         authenticated
           ? `/api/v1/officiating/private/${encodeURIComponent(fixtureId)}/referee/share`
           : `/api/public/v1/officiating/private/${encodeURIComponent(fixtureId)}/share`,
+        signal ? { signal } : undefined,
       ),
     createPrivateFixture: (input: PrivateRefereeFixtureCreate) =>
       request<PrivateRefereeFixtureCreated>(
         transport,
         "/api/v1/officiating/private",
+        json("POST", input),
+      ),
+    addPrivateParticipant: (fixtureId: string, input: PrivateRefereeParticipantAdd) =>
+      request<{ id: string }>(
+        transport,
+        `/api/v1/officiating/private/${encodeURIComponent(fixtureId)}/participants`,
         json("POST", input),
       ),
     anonymizeExternalParticipant: (fixtureId: string, participantId: string) =>
@@ -489,10 +527,13 @@ export function createRefereeBoardApi(
           `${board(tournamentId, matchId)}/period`,
           json("POST", input),
         );
-      // Sealing validates the existing closure on the server. Opening a new recording would invalidate it.
-      if (input.command !== "SEAL_REPORT")
+      // Report actions use the existing closure. Opening a new recording would invalidate it.
+      if (input.command === "SAVE_PREPARATION") return send();
+      if (input.command !== "SEAL_REPORT" && input.command !== "ANNOUNCE_WINNER")
         return runRecorded(tournamentId, matchId, { kind: "PERIOD", payload: input }, send);
       return (async () => {
+        if (!isRecordingOnline())
+          throw new Error("Reconnect before submitting or sealing the official report.");
         const owner = accountId;
         const stored = owner ? await readRecordingSession(owner, matchId) : null;
         if (stored?.blocked) throw new RecordingBlockedError(stored.blocked);

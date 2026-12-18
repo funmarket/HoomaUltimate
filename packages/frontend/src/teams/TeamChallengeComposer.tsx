@@ -47,7 +47,11 @@ export function TeamChallengeComposer({
     () => opponents.filter((candidate) => candidate.id !== team.id),
     [opponents, team.id],
   );
-  const [opponentTeamId, setOpponentTeamId] = useState("");
+  const [opponentTeamId, setOpponentTeamId] = useState(() =>
+    eligibleOpponents.some((candidate) => candidate.id === initialOpponentTeamId)
+      ? initialOpponentTeamId
+      : "",
+  );
   const [format, setFormat] = useState<FootballFormatInput>("FIVE_V_FIVE");
   const [readiness, setReadiness] = useState<TeamChallengeReadiness | null>(null);
 

@@ -1,3 +1,4 @@
+import { createTournamentInvitationNotificationHandler } from "./notifications/tournament-invitation-notification.js";
 import { createTeamActivityNotificationHandler } from "./notifications/team-activity-notification.js";
 import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
 import { createArenaChallengeNotificationHandler } from "./notifications/arena-challenge-notification.js";
@@ -8,6 +9,7 @@ import {
   TEAM_ACTIVITY_NOTIFICATION_TOPIC,
   TEAM_OFFER_NOTIFICATION_TOPIC,
   RIDE_LIFECYCLE_NOTIFICATION_TOPIC,
+  TOURNAMENT_INVITATION_NOTIFICATION_TOPIC,
 } from "@hooma/contracts/notifications";
 import { createTeamGameNotificationHandler } from "./notifications/team-game-notification.js";
 import { createTeamOfferNotificationHandler } from "./notifications/team-offer-notification.js";
@@ -156,6 +158,10 @@ outboxHandlers.set(
 outboxHandlers.set(
   TEAM_ACTIVITY_NOTIFICATION_TOPIC,
   createTeamActivityNotificationHandler(database),
+);
+outboxHandlers.set(
+  TOURNAMENT_INVITATION_NOTIFICATION_TOPIC,
+  createTournamentInvitationNotificationHandler(database),
 );
 outboxHandlers.set(TEAM_GAME_NOTIFICATION_TOPIC, createTeamGameNotificationHandler(database));
 outboxHandlers.set(

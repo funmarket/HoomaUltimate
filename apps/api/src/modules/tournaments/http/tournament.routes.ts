@@ -3,6 +3,7 @@ import {
   tournamentCreateSchema,
   tournamentEntryCreateSchema,
   tournamentEntryDecisionSchema,
+  tournamentInvitationDecisionSchema,
   tournamentListQuerySchema,
   tournamentMatchResultSchema,
   tournamentResultCorrectionSchema,
@@ -49,6 +50,28 @@ export function createTournamentMemberRouter(service: TournamentService): Router
         .status(201)
         .json(await service.register(getAuth(req).userId, param(req.params.tournamentId), teamId));
     }),
+  );
+  router.post(
+    "/:tournamentId/invitations",
+    asyncHandler(async (req, res) => {
+      const { teamId } = tournamentEntryCreateSchema.parse(req.body);
+      res
+        .status(201)
+        .json(await service.invite(getAuth(req).userId, param(req.params.tournamentId), teamId));
+    }),
+  );
+  router.post(
+    "/:tournamentId/entries/:entryId/invitation-response",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.respondToInvitation(
+          getAuth(req).userId,
+          param(req.params.tournamentId),
+          param(req.params.entryId),
+          tournamentInvitationDecisionSchema.parse(req.body),
+        ),
+      ),
+    ),
   );
   router.get(
     "/teams/:teamId/history",

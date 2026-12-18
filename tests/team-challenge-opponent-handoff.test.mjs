@@ -34,3 +34,17 @@ test("Coach Control Room chooses opponents by Team identity, never by a typed da
   assert.doesNotMatch(composer, /Opponent Team ID/);
   assert.doesNotMatch(composer, /<input name="challengedTeamId"/);
 });
+
+test("An opponent handoff opens the challenge composer before the Team overview", async () => {
+  const [controlRoom, detail] = await Promise.all([
+    readFile(controlRoomPath, "utf8"),
+    readFile("packages/frontend/src/teams/TeamDetailPage.tsx", "utf8"),
+  ]);
+  const handoff = controlRoom.slice(
+    controlRoom.indexOf("if (challengedTeamId) {\n    const eligibleTeams"),
+  );
+  assert.ok(handoff.indexOf("<TeamChallengeComposer") < handoff.indexOf("<TeamManagementHeader"));
+  assert.match(handoff, /initialOpponentTeamId=\{challengedTeamId\}/);
+  assert.match(handoff, /candidate\.id !== challengedTeamId/);
+  assert.match(detail, /\/teams\/control\?challengedTeamId=\$\{encodeURIComponent\(team\.id\)\}/);
+});

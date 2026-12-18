@@ -83,6 +83,12 @@ const TeamGamePage = lazyWithReload(() =>
     default: m.TeamGamePage,
   })),
 );
+const PlayRefereePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.PlayRefereePage })),
+);
+const RefereeCenterPage = lazyWithReload(() =>
+  import("@hooma/frontend/referee-center").then((m) => ({ default: m.RefereeCenterPage })),
+);
 const PrivateRefereePage = lazyWithReload(() =>
   import("@hooma/frontend/private-referee").then((m) => ({
     default: m.PrivateRefereePage,
@@ -508,13 +514,47 @@ function TeamGameRoute() {
   return <TeamGamePage gameId={requiredParam("gameId", gameId)} />;
 }
 
+function RefereeCenterRoute() {
+  const { destination } = useParams();
+  const { me, loading } = useAccount();
+  if (!destination || !["desk", "calendar", "my-games", "record"].includes(destination))
+    return <Navigate replace to="/referee/center/desk" />;
+  if (loading && !me)
+    return (
+      <div className="hooma-lane--content">
+        <p role="status">Loading…</p>
+      </div>
+    );
+  const tab = destination as "desk" | "calendar" | "my-games" | "record";
+  return (
+    <RefereeCenterPage key={me?.id ?? "signed-out"} destination={tab} signedIn={Boolean(me)} />
+  );
+}
+
 function PrivateRefereeRoute() {
   const { fixtureId } = useParams();
-  const { me } = useAccount();
+  const { me, loading } = useAccount();
   const id = requiredParam("fixtureId", fixtureId);
+  if (loading && !me)
+    return (
+      <p className="status" role="status">
+        Loading match…
+      </p>
+    );
   return (
     <Suspense fallback={<p className="status">Loading the Referee Board…</p>}>
       <PrivateRefereePage key={`${me?.id ?? "signed-out"}|${id}`} fixtureId={id} />
+    </Suspense>
+  );
+}
+
+function PlayRefereeRoute() {
+  const { eventId } = useParams();
+  const { me } = useAccount();
+  const id = requiredParam("eventId", eventId);
+  return (
+    <Suspense fallback={<p className="status">Loading the Referee Board…</p>}>
+      <PlayRefereePage key={`${me?.id ?? "signed-out"}|${id}`} eventId={id} />
     </Suspense>
   );
 }
@@ -532,7 +572,9 @@ function TeamGameRefereeRoute() {
 
 function TeamChallengeRoute() {
   const { challengeId } = useParams();
-  return <TeamChallengePage challengeId={requiredParam("challengeId", challengeId)} />;
+  const { me } = useAccount();
+  const id = requiredParam("challengeId", challengeId);
+  return <TeamChallengePage key={`${me?.id ?? "signed-out"}|${id}`} challengeId={id} />;
 }
 
 function HoomaDetailRoute() {
@@ -716,6 +758,7 @@ function HoomaRoutes() {
               <Route path="/register" element={accountEntry} />
               <Route path="/account/create" element={<TelegramAccountActivationPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/referee/center/:destination?" element={<RefereeCenterRoute />} />
               <Route path="/referee/private/:fixtureId" element={<PrivateRefereeRoute />} />
               <Route path={DRIVER_REGISTRATION_PATH} element={<DriverRegistrationPage />} />
               <Route path="/whistle" element={<MyWhistleBoardPage />} />
@@ -762,6 +805,7 @@ function HoomaRoutes() {
               <Route path="/events/new" element={<CreateEventPage />} />
               <Route path="/events/:eventId/edit" element={<EventEditRoute />} />
               <Route path="/events/shared/:token" element={<EventSharedGameRoute />} />
+              <Route path="/events/:eventId/referee" element={<PlayRefereeRoute />} />
               <Route path="/events/:eventId" element={<EventDetailRoute />} />
               <Route path="/events/:eventId/formation" element={<EventFormationRoute />} />
               <Route path="/events/:eventId/chat" element={<EventChatRoute />} />

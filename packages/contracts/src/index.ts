@@ -28,6 +28,12 @@ export const usernameSchema = z
   .max(64)
   .regex(/^[a-zA-Z0-9_.-]+$/);
 
+export const refereeUsernameSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/^@/, ""))
+  .pipe(usernameSchema);
+
 export const displayNameSchema = z.string().trim().min(2).max(120);
 
 export const registerSchema = z.object({
@@ -326,6 +332,7 @@ export const eventCreateSchema = z
         format: footballFormatSchema,
         visibility: playEventVisibilitySchema.default("OPEN"),
         reconfirmationEnabled: z.boolean().default(false),
+        refereeUsername: refereeUsernameSchema.optional(),
       })
       .optional()
       .nullable(),

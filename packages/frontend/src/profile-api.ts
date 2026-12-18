@@ -41,13 +41,13 @@ export function createProfileApi(transport: HoomaTransport) {
         { ...(signal ? { signal } : {}) },
       ),
     refereeAssignments: (
-      context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE",
+      context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE" | "PLAY",
       cursor?: string,
       signal?: AbortSignal,
     ) =>
       request<RefereeAssignmentPage>(
         transport,
-        `/api/v1/${context === "TOURNAMENT" ? "tournaments" : context === "PRIVATE" ? "officiating" : "teams"}/referee/assignments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+        `/api/v1/${context === "TOURNAMENT" ? "tournaments" : context === "PRIVATE" ? "officiating" : context === "PLAY" ? "events" : "teams"}/referee/assignments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
         signal ? { signal } : undefined,
       ),
     mine: () => request<ProfileResponse>(transport, "/api/v1/me/profile"),

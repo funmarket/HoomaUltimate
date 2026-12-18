@@ -4,6 +4,9 @@ import {
 } from "../modules/officiating/application/player-match-records.js";
 import { createSportingRecords } from "./sporting-records.js";
 import { teamGameRefereeBoard } from "./team-game-referee-board.js";
+import { appointRefereeOnPlayCreation } from "../modules/officiating/infrastructure/prisma-referee-board.store.js";
+import { playRefereeBoard } from "./play-referee-board.js";
+import { PrismaRefereeCenter } from "../modules/officiating/infrastructure/prisma-referee-center.js";
 import { privateRefereeBoard } from "./private-referee-board.js";
 import { PrismaVerifiedOwnedPlacesReader } from "../modules/places/infrastructure/prisma-verified-owned-places.reader.js";
 import { PrismaPublicPitchVisibilityReader } from "../modules/identity/infrastructure/prisma-public-pitch-visibility.reader.js";
@@ -544,7 +547,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     mediaStorageScope ?? null,
     new TeamIdentityImageProcessor(),
   );
-  const eventRepository = new PrismaEventRepository(database);
+  const eventRepository = new PrismaEventRepository(database, appointRefereeOnPlayCreation);
   const eventService = new EventService(
     eventRepository,
     communityService,
@@ -615,7 +618,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       results: tournamentOfficialResultWriter(tournamentService),
     },
   );
+  const playOfficiating = playRefereeBoard(database, eventService);
   const privateOfficiating = privateRefereeBoard(database);
+  const refereeCenter = new PrismaRefereeCenter(database, (ids) =>
+    teamService.publicIdentities(ids),
+  );
   const teamGameOfficiating = teamGameRefereeBoard(
     database,
     process.env.OFFICIATING_CONFIRMATION_ENABLED === "true",
@@ -879,6 +886,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     sportingRecords,
     teamGameOfficiating,
     privateOfficiating,
+    refereeCenter,
+    playOfficiating,
     arenaEnrollmentService,
     arenaChallengeService,
     playService,

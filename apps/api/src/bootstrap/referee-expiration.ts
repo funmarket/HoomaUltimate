@@ -3,6 +3,7 @@ import { RefereeBoardService } from "../modules/officiating/application/referee-
 import { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
 import { fixtureOfficiationGuard } from "./referee-board-ports.js";
 import { teamGameRefereeBoard } from "./team-game-referee-board.js";
+import { playRefereeBoard } from "./play-referee-board.js";
 import { privateRefereeBoard } from "./private-referee-board.js";
 import { createTournamentBoardStore } from "./tournament-board-store.js";
 
@@ -11,6 +12,7 @@ export async function expireRefereeBoards(
   database: PrismaClient,
   cutoff = new Date(),
 ): Promise<number> {
+  const play = playRefereeBoard(database);
   const teams = teamGameRefereeBoard(database, false).service;
   const privateFixtures = privateRefereeBoard(database).service;
   const tournaments = new RefereeBoardService(
@@ -83,6 +85,7 @@ export async function expireRefereeBoards(
           },
           {
             OR: [
+              { playEvent: { status: "PUBLISHED" } },
               { teamGame: { status: "CONFIRMED" } },
               { privateFixture: { completedAt: null } },
               {
@@ -100,6 +103,7 @@ export async function expireRefereeBoards(
         id: true,
         teamGameId: true,
         privateFixtureId: true,
+        playEventId: true,
         match: {
           select: {
             id: true,
@@ -113,23 +117,25 @@ export async function expireRefereeBoards(
     });
     for (const board of candidates) {
       try {
-        const expired = board.privateFixtureId
-          ? await privateFixtures.expire(
-              { type: "PRIVATE", fixtureId: board.privateFixtureId },
-              cutoff,
-            )
-          : board.teamGameId
-            ? await teams.expire({ type: "TEAM_GAME", gameId: board.teamGameId }, cutoff)
-            : board.match &&
-              (await tournaments.expire(
-                {
-                  type: "TOURNAMENT",
-                  tournamentId: board.match.tournamentId,
-                  matchId: board.match.id,
-                },
+        const expired = board.playEventId
+          ? await play.expire({ type: "PLAY", eventId: board.playEventId }, cutoff)
+          : board.privateFixtureId
+            ? await privateFixtures.expire(
+                { type: "PRIVATE", fixtureId: board.privateFixtureId },
                 cutoff,
-                board.match.tournament.competition,
-              ));
+              )
+            : board.teamGameId
+              ? await teams.expire({ type: "TEAM_GAME", gameId: board.teamGameId }, cutoff)
+              : board.match &&
+                (await tournaments.expire(
+                  {
+                    type: "TOURNAMENT",
+                    tournamentId: board.match.tournamentId,
+                    matchId: board.match.id,
+                  },
+                  cutoff,
+                  board.match.tournament.competition,
+                ));
         if (expired) closed++;
       } catch (error) {
         // A single refused result must not prevent other games from closing.

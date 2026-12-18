@@ -623,6 +623,14 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
             {event.status === "PUBLISHED" && (canManage || rsvp === "CONFIRMED") ? (
               <EventShareControl eventId={eventId} />
             ) : null}
+            {event.type === "PLAY" && (canManage || rsvp === "CONFIRMED" || rsvp === "ATTENDED") ? (
+              <Link
+                className="play-again-link"
+                to={`/events/${encodeURIComponent(eventId)}/referee`}
+              >
+                Referee Board
+              </Link>
+            ) : null}
             {canManage && event.type === "PLAY" && event.status === "PUBLISHED" ? (
               <EventPreviousPlayersPanel eventId={eventId} />
             ) : null}

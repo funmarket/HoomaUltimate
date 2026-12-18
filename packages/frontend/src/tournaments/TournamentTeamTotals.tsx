@@ -1,5 +1,31 @@
 import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
 import type { TournamentViewerTeamStats } from "@hooma/contracts/tournaments";
+import { useHoomaTranslation } from "@hooma/ui";
+
+const matchCopyArabic: Readonly<Record<string, string>> = {
+  "Match stats": "إحصائيات الماتش",
+  "Live match stats": "إحصائيات الماتش المباشرة",
+  "Statistics are not tracked for this fixture.": "ما تسجّلتش إحصائيات للماتش هذا.",
+  "Not tracked": "ما تسجّلش",
+  Goals: "الأهداف",
+  Fouls: "الأخطاء",
+  "Yellow cards": "الإنذارات",
+  "Red cards": "البطاقات الحمراء",
+  Substitutions: "التبديلات",
+  Assists: "التمريرات الحاسمة",
+  Appearances: "المشاركات",
+  "Match events": "لقطات الماتش",
+  "Match events are not tracked for this fixture.": "لقطات الماتش هذا ما تسجّلتش.",
+  "No events recorded yet.": "ما تسجّلت حتى لقطة.",
+  Goal: "هدف",
+  Foul: "خطأ",
+  Substitution: "تبديل",
+  "Yellow card": "إنذار",
+  "Red card": "بطاقة حمراء",
+  Warning: "تنبيه",
+  "Side not recorded": "الفريق ما تسجّلش",
+  Statistic: "الإحصائية",
+};
 
 const trackMatch = (stats: TournamentViewerTeamStats) => stats.live;
 
@@ -18,13 +44,18 @@ export function TournamentTeamTotals({
   showEvents?: boolean;
 }) {
   const stats = useVisibleSportingRead(load, trackMatch);
+  const { language } = useHoomaTranslation();
+  const isArabic = language === "ar";
+  const labelFor = (label: string) => (isArabic ? (matchCopyArabic[label] ?? label) : label);
   if (!stats) return null;
   if (!stats.tracked && !completed) return null;
   if (!stats.tracked) {
     return (
-      <section className="tournaments-team-totals" aria-label="Match stats">
-        <h3>Match stats</h3>
-        <p className="muted">Statistics are not tracked for this fixture.</p>
+      <section className="tournaments-team-totals" aria-label={labelFor("Match stats")} dir="ltr">
+        <h3 dir={isArabic ? "rtl" : "ltr"}>{labelFor("Match stats")}</h3>
+        <p className="muted" dir={isArabic ? "rtl" : "ltr"}>
+          {labelFor("Statistics are not tracked for this fixture.")}
+        </p>
       </section>
     );
   }
@@ -37,19 +68,19 @@ export function TournamentTeamTotals({
     ["Assists", stats.home?.assists ?? null, stats.away?.assists ?? null],
     ["Appearances", stats.home?.appearances ?? null, stats.away?.appearances ?? null],
   ];
-  const value = (count: number | null) => (count === null ? "Not tracked" : count);
+  const value = (count: number | null) => (count === null ? labelFor("Not tracked") : count);
   return (
-    <section className="tournaments-team-totals" aria-label="Match stats">
+    <section className="tournaments-team-totals" aria-label={labelFor("Match stats")} dir="ltr">
       <table>
         <caption className="tournaments-team-totals__caption">
-          {stats.live ? "Live match stats" : "Match stats"}
+          {labelFor(stats.live ? "Live match stats" : "Match stats")}
         </caption>
         <thead>
           <tr>
             <th scope="col">
               <span className="tournaments-team-totals__side">{homeName}</span>
             </th>
-            <th scope="col" aria-label="Statistic" />
+            <th scope="col" aria-label={labelFor("Statistic")} />
             <th scope="col">
               <span className="tournaments-team-totals__side">{awayName}</span>
             </th>
@@ -59,8 +90,12 @@ export function TournamentTeamTotals({
           {rows.map(([label, home, away]) => (
             <tr key={label}>
               <td className="tournaments-team-totals__value">{value(home)}</td>
-              <th scope="row" className="tournaments-team-totals__label">
-                {label}
+              <th
+                scope="row"
+                className="tournaments-team-totals__label"
+                dir={isArabic ? "rtl" : "ltr"}
+              >
+                {labelFor(label)}
               </th>
               <td className="tournaments-team-totals__value">{value(away)}</td>
             </tr>
@@ -68,36 +103,42 @@ export function TournamentTeamTotals({
         </tbody>
       </table>
       {showEvents ? (
-        <section aria-label="Match events" className="tournaments-team-events">
-          <h3>Match events</h3>
+        <section aria-label={labelFor("Match events")} className="tournaments-team-events">
+          <h3 dir={isArabic ? "rtl" : "ltr"}>{labelFor("Match events")}</h3>
           {stats.events == null ? (
-            <p className="muted">Match events are not tracked for this fixture.</p>
+            <p className="muted" dir={isArabic ? "rtl" : "ltr"}>
+              {labelFor("Match events are not tracked for this fixture.")}
+            </p>
           ) : stats.events.length === 0 ? (
-            <p className="muted">No events recorded yet.</p>
+            <p className="muted" dir={isArabic ? "rtl" : "ltr"}>
+              {labelFor("No events recorded yet.")}
+            </p>
           ) : (
             <ol>
               {stats.events.map((event) => (
                 <li key={event.id}>
                   <span>{Math.floor(event.clockSeconds / 60)}′</span>
                   <span>
-                    {event.kind === "GOAL"
-                      ? "Goal"
-                      : event.kind === "FOUL"
-                        ? "Foul"
-                        : event.kind === "SUB"
-                          ? "Substitution"
-                          : event.cardKind === "YELLOW"
-                            ? "Yellow card"
-                            : event.cardKind === "RED"
-                              ? "Red card"
-                              : "Warning"}
+                    {labelFor(
+                      event.kind === "GOAL"
+                        ? "Goal"
+                        : event.kind === "FOUL"
+                          ? "Foul"
+                          : event.kind === "SUB"
+                            ? "Substitution"
+                            : event.cardKind === "YELLOW"
+                              ? "Yellow card"
+                              : event.cardKind === "RED"
+                                ? "Red card"
+                                : "Warning",
+                    )}
                   </span>
                   <bdi>
                     {event.side === "HOME"
                       ? homeName
                       : event.side === "AWAY"
                         ? awayName
-                        : "Side not recorded"}
+                        : labelFor("Side not recorded")}
                   </bdi>
                 </li>
               ))}

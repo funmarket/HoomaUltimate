@@ -4,7 +4,12 @@ export class HoomaApiError extends Error {
   readonly code?: string;
   readonly status: number;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    readonly details?: unknown,
+  ) {
     super(message);
     this.name = "HoomaApiError";
     this.status = status;
@@ -37,13 +42,14 @@ export async function request<T>(
     },
   });
   const body = (await response.json().catch(() => ({}))) as T & {
-    error?: { code?: string; message?: string };
+    error?: { code?: string; message?: string; details?: unknown };
   };
   if (!response.ok) {
     throw new HoomaApiError(
       body.error?.message ?? `Request failed (${response.status})`,
       response.status,
       body.error?.code,
+      body.error?.details,
     );
   }
   return body;

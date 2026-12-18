@@ -59,6 +59,7 @@ async function resetDatabase() {
   await db.platformRoleAssignment.deleteMany();
   await db.auditLog.deleteMany();
   await db.userPresentation.deleteMany();
+  await db.userSanction.deleteMany();
   await db.user.deleteMany();
 }
 

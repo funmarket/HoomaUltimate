@@ -1,4 +1,10 @@
-import type { OfficiatingStoppageReason, ShootoutLedger } from "@hooma/contracts/officiating";
+import type {
+  ExtraTimeRules,
+  MatchRefereeCandidate,
+  OfficiatingPreparationRecord,
+  OfficiatingStoppageReason,
+  ShootoutLedger,
+} from "@hooma/contracts/officiating";
 import type { OfficialResultWriter } from "./official-result-writer.js";
 import type { ClockState } from "../domain/match-clock.js";
 
@@ -8,6 +14,9 @@ import type { ClockState } from "../domain/match-clock.js";
 export type AssignmentStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
 
 export interface BoardRow extends ClockState {
+  readonly preparation?: OfficiatingPreparationRecord | null;
+  readonly regulationSecondHalfOffsetSeconds?: number | null;
+  readonly halfTimeEndsAt?: Date | null;
   readonly activeStoppageId?: string | null;
   readonly activeStoppageReason?: OfficiatingStoppageReason | null;
   readonly extraTimePeriodStartSeconds: number | null;
@@ -199,6 +208,15 @@ export interface FixtureTx {
    * result and participant writes take), then the board row, then returns the board read after those locks.
    */
   lockBoard(tournamentId: string, tournamentMatchId: string): Promise<BoardRow>;
+  tournamentKickoffFixture?(
+    tournamentId: string,
+    matchId: string,
+  ): Promise<{
+    ready: boolean;
+    home: string | null;
+    away: string | null;
+    extraTime?: ExtraTimeRules;
+  }>;
   frozenLineup(matchId: string): Promise<LineupRow[]>;
   prepareKickoff?(matchId: string, officialId: string, now: Date): Promise<LineupRow[]>;
   assertReviewer?(matchId: string, userId: string): Promise<void>;
@@ -233,8 +251,12 @@ export interface FixtureTx {
   updateReport(reportId: string, patch: Partial<Omit<ReportRow, "id">>): Promise<ReportRow>;
   insertReportAction(reportId: string, action: ReportActionRow): Promise<void>;
   officialEligibility(userId: string): Promise<OfficialEligibility>;
+  /** Revalidate organizer authority after the fixture owner lock is held. */
+  isFixtureOrganizer(tournamentId: string, userId: string): Promise<boolean>;
   /** Revalidate directory consent within the appointment transaction; never expose a private identity. */
   directoryOfficial(username: string): Promise<string | null>;
+  /** Resolve a private username selection to its canonical account inside the locked transaction. */
+  officialByUsername(username: string): Promise<string | null>;
   createDeviceRecording(
     boardId: string,
     recording: Omit<
@@ -279,7 +301,8 @@ export interface RefereeAssignmentRef {
   readonly context:
     | { type: "TOURNAMENT"; tournamentId: string; matchId: string }
     | { type: "TEAM_GAME"; gameId: string }
-    | { type: "PRIVATE"; fixtureId: string };
+    | { type: "PRIVATE"; fixtureId: string }
+    | { type: "PLAY"; eventId: string };
 }
 
 export interface RefereeBoardStore {
@@ -306,6 +329,12 @@ export interface RefereeBoardStore {
     > | null;
   }>;
   displayNames(userIds: readonly string[], privateFixtureId?: string): Promise<Map<string, string>>;
+  preMatchTeamRoster?(
+    matchId: string,
+    actor: string,
+    now: Date,
+  ): Promise<{ lineup: LineupRow[]; ready: boolean }>;
+  appointmentCandidates?(teamIds: readonly string[]): Promise<MatchRefereeCandidate[]>;
 }
 
 export interface RefereeFixture {
@@ -316,7 +345,10 @@ export interface RefereeFixture {
   readonly tournamentStatus: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
   readonly teamGameId?: string;
   readonly privateFixtureId?: string;
+  readonly playEventId?: string;
+  readonly playAppointmentCandidates?: MatchRefereeCandidate[];
   readonly privateConsentAttested?: boolean;
+  readonly privateShareToken?: string;
   readonly abandonedAt?: Date | null;
   readonly isOrganizer: boolean;
   readonly homeEntryId: string | null;
@@ -342,5 +374,5 @@ export interface RefereeFixturePort {
     tournamentMatchId: string,
   ): Promise<RefereeFixture | null>;
   /** Shared private-fixture reads are separate from the owner-only write/Board lookup. */
-  loadShared?(viewerUserId: string | null, fixtureId: string): Promise<RefereeFixture | null>;
+  loadShared?(viewerUserId: string | null, shareKey: string): Promise<RefereeFixture | null>;
 }

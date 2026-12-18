@@ -59,6 +59,8 @@ model OfficiatingMatch {
   tournamentMatchId          String?                 @unique
   teamGameId                 String?                 @unique
   privateFixtureId           String?                 @unique
+  playEventId                String?                 @unique
+  playFrozenLineup           Json?
   enabled                    Boolean                 @default(false)
   phase                      OfficiatingPhase        @default(READY)
   // Server anchor: while a period runs, the clock is elapsedBeforePeriodSeconds + (now - periodStartedAt).
@@ -72,6 +74,10 @@ model OfficiatingMatch {
   knockoutDecisionDeadlineAt DateTime?
   reviewDeadlineAt           DateTime?
   // Rules frozen at kickoff (both null until kickoff). See RulesSnapshot in the officiating domain.
+  preparation                Json?
+  regulationRules            Json?
+  halfTimeEndsAt             DateTime?
+  regulationSecondHalfOffsetSeconds Int?
   rulesRevision              Int?
   periodSeconds              Int?
   shootoutLedger             Json?
@@ -107,6 +113,7 @@ model OfficiatingMatch {
   // Restrict: a TeamGame with a Referee Board history is never deleted with its board.
   teamGame                   TeamGame?               @relation(fields: [teamGameId], references: [id], onDelete: Restrict)
   privateFixture             OfficiatingPrivateFixture? @relation(fields: [privateFixtureId], references: [id], onDelete: Restrict)
+  playEvent                  Event?                   @relation(fields: [playEventId], references: [id], onDelete: Restrict)
   assignments                OfficiatingAssignment[]
   events                     OfficiatingEvent[]
   report                     OfficiatingReport?
@@ -325,6 +332,7 @@ enum OfficiatingPrivateParticipantRole {
 }
 
 model OfficiatingPrivateFixture {
+  shareToken    String                          @unique @default(dbgenerated("(gen_random_uuid())::text"))
   id            String                          @id @default(cuid())
   ownerUserId   String
   homeName      String
@@ -347,10 +355,14 @@ model OfficiatingPrivateParticipant {
   role        OfficiatingPrivateParticipantRole
   number      Int
   nickname    String?
+  registeredUserId String?
+  registeredUser   User? @relation("OfficiatingPrivateRegisteredParticipant", fields: [registeredUserId], references: [id], onDelete: SetNull)
   fixture     OfficiatingPrivateFixture         @relation(fields: [fixtureId], references: [id], onDelete: Restrict)
   events      OfficiatingEvent[]                @relation("PrivateEventPlayer")
   incoming    OfficiatingEvent[]                @relation("PrivateEventIncoming")
   assists     OfficiatingEvent[]                @relation("PrivateEventAssist")
 
   @@unique([fixtureId, side, number])
+  @@unique([fixtureId, registeredUserId])
+  @@index([registeredUserId])
 }

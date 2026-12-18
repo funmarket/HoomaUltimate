@@ -1,3 +1,4 @@
+import { preparationCommand } from "./helpers/officiating-preparation.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -43,7 +44,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     const username = `tg_${role}_${suffix}`;
     const response = await fetch(`${origin}/api/public/v1/auth/register`, {
       method: "POST",
-      headers: { origin: config.WEB_ORIGIN, "content-type": "application/json" },
+      headers: {
+        origin: config.WEB_ORIGIN,
+        "content-type": "application/json",
+      },
       body: JSON.stringify({
         loginUsername: username,
         displayUsername: username,
@@ -57,11 +61,20 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     const { userId } = await db.webCredential.findUniqueOrThrow({
       where: { loginUsername: username },
     });
-    return { cookie, userId };
+    return { cookie, userId, username };
   };
   const homeCoach = await session("home");
   const awayCoach = await session("away");
   const referee = await session("referee");
+  await db.user.update({
+    where: { id: referee.userId },
+    data: { identities: ["REFEREE"] },
+  });
+  await db.userPresentation.update({
+    where: { userId: referee.userId },
+    data: { refereeDirectoryOptIn: true },
+  });
+  const generalReferee = await session("general_referee");
   const reviewer = await session("reviewer");
   const replacement = await session("replacement");
   const outsider = await session("outsider");
@@ -87,10 +100,18 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   const gameIds: string[] = [];
   t.after(async () => {
     await db.$transaction([
-      db.teamGameOfficialResult.deleteMany({ where: { gameId: { in: gameIds } } }),
-      db.officiatingMatch.deleteMany({ where: { teamGameId: { in: gameIds } } }),
-      db.teamGameOfficiatingAgreement.deleteMany({ where: { gameId: { in: gameIds } } }),
-      db.team.deleteMany({ where: { id: { in: teams.map((team) => team.id) } } }),
+      db.teamGameOfficialResult.deleteMany({
+        where: { gameId: { in: gameIds } },
+      }),
+      db.officiatingMatch.deleteMany({
+        where: { teamGameId: { in: gameIds } },
+      }),
+      db.teamGameOfficiatingAgreement.deleteMany({
+        where: { gameId: { in: gameIds } },
+      }),
+      db.team.deleteMany({
+        where: { id: { in: teams.map((team) => team.id) } },
+      }),
     ]);
   });
 
@@ -104,7 +125,9 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       },
     });
     await new PrismaTeamChallengeAcceptanceRepository(db).accept(challenge.id, homeCoach.userId);
-    const initial = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
+    const initial = await db.teamGame.findFirstOrThrow({
+      where: { challengeId: challenge.id },
+    });
     gameIds.push(initial.id);
     return db.teamGame.update({
       where: { id: initial.id },
@@ -170,7 +193,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     assert.deepEqual(state.agreed, { HOME: true, AWAY: false });
     assert.equal((await readBoard(referee)).assignment, null);
     await setup(homeCoach, { command: "APPROVE", expectedRevision: state.revision }, 409);
-    state = await setup(awayCoach, { command: "APPROVE", expectedRevision: state.revision });
+    state = await setup(awayCoach, {
+      command: "APPROVE",
+      expectedRevision: state.revision,
+    });
     let board = await readBoard(referee);
     assert.equal(board.assignment?.status, "PENDING");
     if (testLateEdit) {
@@ -187,13 +213,19 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
         refereeUserId: referee.userId,
         reviewerUserId: reviewer.userId,
       });
-      state = await setup(awayCoach, { command: "APPROVE", expectedRevision: state.revision });
+      state = await setup(awayCoach, {
+        command: "APPROVE",
+        expectedRevision: state.revision,
+      });
       board = await readBoard(referee);
     }
     board = await command(referee, "appointment/response", {
       decision: "ACCEPT",
       expectedRevision: board.revision,
     });
+    board = await command(referee, "period", preparationCommand(board.revision));
+    assert.equal(board.preparation?.roster.HOME.length, 5);
+    assert.equal(board.preparation?.roster.AWAY.length, 5);
     await call(
       referee,
       `${path}/period`,
@@ -204,8 +236,14 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
       ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState).canKickoff,
       false,
     );
-    state = await setup(homeCoach, { command: "READY", expectedRevision: state.revision });
-    state = await setup(awayCoach, { command: "READY", expectedRevision: state.revision });
+    state = await setup(homeCoach, {
+      command: "READY",
+      expectedRevision: state.revision,
+    });
+    state = await setup(awayCoach, {
+      command: "READY",
+      expectedRevision: state.revision,
+    });
     assert.deepEqual(state.ready, { HOME: true, AWAY: true });
     assert.equal(state.canKickoff, false, "a coach is not the assigned referee");
     assert.equal(
@@ -246,7 +284,10 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
         ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState).canKickoff,
         false,
       );
-      state = await setup(homeCoach, { command: "READY", expectedRevision: state.revision });
+      state = await setup(homeCoach, {
+        command: "READY",
+        expectedRevision: state.revision,
+      });
     }
     board = await command(referee, "period", {
       command: "KICKOFF",
@@ -258,6 +299,312 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     assert.equal(board.tournamentId, null);
     return { path, setup, command, board };
   }
+
+  const generalGame = await fixture();
+  const generalPath = `/games/${generalGame.id}/referee/setup`;
+  const boardPath = `/games/${generalGame.id}/referee`;
+  const generalProposal = {
+    command: "PROPOSE",
+    expectedRevision: 0,
+    refereeUsername: generalReferee.username,
+    reviewerUsername: `@${reviewer.username}`,
+  };
+  await call(outsider, generalPath, generalProposal, 404);
+  await call(
+    homeCoach,
+    generalPath,
+    {
+      ...generalProposal,
+      refereeUsername: `missing_${suffix}`,
+    },
+    409,
+  );
+  assert.equal(
+    ((await call(homeCoach, generalPath, undefined)) as TeamGameOfficiatingSetupState).revision,
+    0,
+  );
+  await call(
+    homeCoach,
+    generalPath,
+    { ...generalProposal, reviewerUsername: homeCoach.username },
+    409,
+  );
+  await call(
+    homeCoach,
+    generalPath,
+    { ...generalProposal, reviewerUsername: generalReferee.username },
+    409,
+  );
+  let generalState = (await call(
+    homeCoach,
+    generalPath,
+    generalProposal,
+  )) as TeamGameOfficiatingSetupState;
+  generalState = (await call(awayCoach, generalPath, {
+    command: "APPROVE",
+    expectedRevision: generalState.revision,
+  })) as TeamGameOfficiatingSetupState;
+  assert.equal(generalState.refereeUserId, generalReferee.userId);
+  assert.equal(generalState.reviewerUserId, reviewer.userId);
+  assert.ok(generalState.reviewerName?.includes(`@${reviewer.username}`));
+  assert.equal(
+    ((await call(homeCoach, generalPath, undefined)) as TeamGameOfficiatingSetupState)
+      .refereeUserId,
+    generalReferee.userId,
+    "an active account selected by username persists on readback without directory opt-in",
+  );
+  let generalBoard = officiatingStateSchema.parse(await call(generalReferee, boardPath));
+  assert.equal(generalBoard.assignment?.officialName, "general_referee");
+  generalBoard = officiatingStateSchema.parse(
+    await call(generalReferee, `${boardPath}/appointment/response`, {
+      decision: "ACCEPT",
+      expectedRevision: generalBoard.revision,
+    }),
+  );
+  const replacementReferee = await session("replacement_referee");
+  generalState = (await call(homeCoach, generalPath, {
+    command: "PROPOSE",
+    expectedRevision: generalState.revision,
+    refereeUsername: replacementReferee.username,
+    reviewerUserId: reviewer.userId,
+  })) as TeamGameOfficiatingSetupState;
+  generalState = (await call(awayCoach, generalPath, {
+    command: "APPROVE",
+    expectedRevision: generalState.revision,
+  })) as TeamGameOfficiatingSetupState;
+  assert.equal(generalState.refereeUserId, replacementReferee.userId);
+  assert.equal(
+    ((await call(homeCoach, generalPath, undefined)) as TeamGameOfficiatingSetupState)
+      .refereeUserId,
+    replacementReferee.userId,
+  );
+  await call(
+    generalReferee,
+    `${boardPath}/period`,
+    { command: "KICKOFF", expectedRevision: generalBoard.revision },
+    404,
+  );
+  generalBoard = officiatingStateSchema.parse(await call(replacementReferee, boardPath));
+  assert.equal(generalBoard.assignment?.status, "PENDING");
+  generalBoard = officiatingStateSchema.parse(
+    await call(replacementReferee, `${boardPath}/appointment/response`, {
+      decision: "ACCEPT",
+      expectedRevision: generalBoard.revision,
+    }),
+  );
+  generalState = (await call(homeCoach, generalPath)) as TeamGameOfficiatingSetupState;
+  generalState = (await call(homeCoach, generalPath, {
+    command: "READY",
+    expectedRevision: generalState.revision,
+  })) as TeamGameOfficiatingSetupState;
+  generalState = (await call(awayCoach, generalPath, {
+    command: "READY",
+    expectedRevision: generalState.revision,
+  })) as TeamGameOfficiatingSetupState;
+  const raceRequest = (user: typeof homeCoach, path: string, body: object) =>
+    fetch(`${origin}/api/v1/teams${path}`, {
+      method: "POST",
+      headers: {
+        origin: config.WEB_ORIGIN,
+        "content-type": "application/json",
+        cookie: user.cookie,
+      },
+      body: JSON.stringify(body),
+    });
+  generalBoard = officiatingStateSchema.parse(
+    await call(
+      replacementReferee,
+      `${boardPath}/period`,
+      preparationCommand(generalBoard.revision),
+    ),
+  );
+  const [kickoffRace, proposalRace] = await Promise.all([
+    raceRequest(replacementReferee, `${boardPath}/period`, {
+      command: "KICKOFF",
+      expectedRevision: generalBoard.revision,
+    }),
+    raceRequest(homeCoach, generalPath, {
+      command: "PROPOSE",
+      expectedRevision: generalState.revision,
+      refereeUsername: generalReferee.username,
+      reviewerUserId: reviewer.userId,
+    }),
+  ]);
+  assert.equal(
+    [kickoffRace.status, proposalRace.status].filter((status) => status === 200).length,
+    1,
+  );
+  assert.ok(
+    [403, 404, 409].includes(kickoffRace.status === 200 ? proposalRace.status : kickoffRace.status),
+  );
+  if (proposalRace.status === 200) {
+    generalState = (await proposalRace.json()) as TeamGameOfficiatingSetupState;
+    generalState = (await call(homeCoach, generalPath, {
+      command: "PROPOSE",
+      expectedRevision: generalState.revision,
+      refereeUsername: replacementReferee.username,
+      reviewerUserId: reviewer.userId,
+    })) as TeamGameOfficiatingSetupState;
+    generalState = (await call(awayCoach, generalPath, {
+      command: "APPROVE",
+      expectedRevision: generalState.revision,
+    })) as TeamGameOfficiatingSetupState;
+    generalBoard = officiatingStateSchema.parse(await call(replacementReferee, boardPath));
+    generalBoard = officiatingStateSchema.parse(
+      await call(replacementReferee, `${boardPath}/appointment/response`, {
+        decision: "ACCEPT",
+        expectedRevision: generalBoard.revision,
+      }),
+    );
+    generalState = (await call(homeCoach, generalPath, {
+      command: "READY",
+      expectedRevision: generalState.revision,
+    })) as TeamGameOfficiatingSetupState;
+    generalState = (await call(awayCoach, generalPath, {
+      command: "READY",
+      expectedRevision: generalState.revision,
+    })) as TeamGameOfficiatingSetupState;
+    generalBoard = officiatingStateSchema.parse(
+      await call(replacementReferee, `${boardPath}/period`, {
+        command: "KICKOFF",
+        expectedRevision: generalBoard.revision,
+      }),
+    );
+  } else generalBoard = officiatingStateSchema.parse(await kickoffRace.json());
+
+  await call(
+    homeCoach,
+    generalPath,
+    {
+      command: "PROPOSE",
+      expectedRevision: generalState.revision,
+      refereeUsername: generalReferee.username,
+      reviewerUserId: reviewer.userId,
+    },
+    409,
+  );
+  assert.equal(
+    ((await call(homeCoach, generalPath, undefined)) as TeamGameOfficiatingSetupState)
+      .refereeUserId,
+    replacementReferee.userId,
+    "post-kickoff reassignment is refused without changing the appointed official",
+  );
+
+  // The isolated reassignment journey must not contribute a second live match
+  // to the career and team aggregate assertions below.
+  assert.ok(generalGame.challengeId);
+  await db.$transaction([
+    db.officiatingMatch.deleteMany({ where: { teamGameId: generalGame.id } }),
+    db.teamGameOfficiatingAgreement.delete({ where: { gameId: generalGame.id } }),
+    db.teamChallenge.delete({ where: { id: generalGame.challengeId } }),
+  ]);
+
+  const pickerGame = await fixture();
+  const pickerPath = `/games/${pickerGame.id}/referee/setup`;
+  await db.teamPlayer.create({
+    data: { teamId: home!.id, userId: outsider.userId },
+  });
+  await db.teamResponsibilityAssignment.create({
+    data: { teamId: home!.id, userId: replacement.userId, role: "ASSISTANT" },
+  });
+  const contextual = (await call(homeCoach, pickerPath)) as TeamGameOfficiatingSetupState;
+  assert.ok(
+    contextual.appointmentCandidates?.some(
+      (candidate) => candidate.username === homeCoach.username && candidate.roles.includes("COACH"),
+    ),
+  );
+  assert.ok(
+    contextual.appointmentCandidates?.some(
+      (candidate) =>
+        candidate.username === replacement.username && candidate.roles.includes("MANAGER"),
+    ),
+  );
+  assert.ok(
+    contextual.appointmentCandidates?.some(
+      (candidate) => candidate.username === outsider.username && candidate.roles.includes("PLAYER"),
+    ),
+  );
+  assert.ok(contextual.appointmentCandidates?.every((candidate) => !("userId" in candidate)));
+  const proposalBody = {
+    command: "PROPOSE",
+    expectedRevision: 0,
+    refereeUsername: `tg_referee_${suffix}`,
+    reviewerUserId: reviewer.userId,
+  };
+  await call(outsider, pickerPath, proposalBody, 404);
+  assert.equal(
+    await db.teamGameOfficiatingAgreement.findUnique({
+      where: { gameId: pickerGame.id },
+    }),
+    null,
+    "an ordinary roster player cannot create the proposal",
+  );
+  let pickerRevision = 0;
+  for (const candidate of [homeCoach, replacement, outsider]) {
+    const proposed = (await call(homeCoach, pickerPath, {
+      ...proposalBody,
+      refereeUsername: candidate.username,
+      expectedRevision: pickerRevision,
+    })) as TeamGameOfficiatingSetupState;
+    const approved = (await call(awayCoach, pickerPath, {
+      command: "APPROVE",
+      expectedRevision: proposed.revision,
+    })) as TeamGameOfficiatingSetupState;
+    assert.equal(approved.refereeUserId, candidate.userId);
+    pickerRevision = approved.revision;
+  }
+  await db.userPresentation.update({
+    where: { userId: referee.userId },
+    data: { refereeDirectoryOptIn: false },
+  });
+  const selected = (await call(homeCoach, pickerPath, {
+    ...proposalBody,
+    expectedRevision: pickerRevision,
+  })) as TeamGameOfficiatingSetupState;
+  assert.equal(
+    selected.refereeUserId,
+    referee.userId,
+    "directory opt-out does not disable appointment by active username",
+  );
+  assert.equal(selected.reviewerUserId, reviewer.userId);
+  assert.deepEqual(selected.agreed, { HOME: true, AWAY: false });
+  const reloaded = (await call(homeCoach, pickerPath, undefined)) as TeamGameOfficiatingSetupState;
+  assert.equal(
+    reloaded.refereeUserId,
+    referee.userId,
+    "the selected canonical referee survives reload",
+  );
+  assert.equal(reloaded.reviewerUserId, reviewer.userId);
+  assert.deepEqual(reloaded.agreed, { HOME: true, AWAY: false });
+  const staleGame = await fixture();
+  const stalePath = `/games/${staleGame.id}/referee/setup`;
+  const sanction = await db.userSanction.create({
+    data: {
+      targetUserId: referee.userId,
+      actorUserId: reviewer.userId,
+      actionType: "ACCOUNT_DISABLED",
+      reason: "Integration fixture: disabled referee account",
+    },
+  });
+  t.after(async () => {
+    await db.userSanction.delete({ where: { id: sanction.id } });
+  });
+  await call(homeCoach, stalePath, { ...proposalBody, expectedRevision: 0 }, 409);
+  assert.equal(
+    await db.teamGameOfficiatingAgreement.findUnique({
+      where: { gameId: staleGame.id },
+    }),
+    null,
+    "account disablement prevents persistence",
+  );
+  await db.userSanction.update({
+    where: { id: sanction.id },
+    data: { clearedAt: new Date(), clearedByUserId: reviewer.userId },
+  });
+  await db.userPresentation.update({
+    where: { userId: referee.userId },
+    data: { refereeDirectoryOptIn: true },
+  });
 
   const played = await fixture();
   const journey = await start(played.id, true);
@@ -374,9 +721,19 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.equal(corrected.playerUserId, scorer);
   assert.equal(corrected.corrected, true);
   assert.equal(playedBoard.timeline.filter((event) => event.kind === "GOAL").length, 1);
-  assert.equal(await db.officiatingEvent.count({ where: { correctsEventId: original.id } }), 1);
+  assert.equal(
+    await db.officiatingEvent.count({
+      where: { correctsEventId: original.id },
+    }),
+    1,
+  );
   await journey.command(referee, "events", correction);
-  assert.equal(await db.officiatingEvent.count({ where: { correctsEventId: original.id } }), 1);
+  assert.equal(
+    await db.officiatingEvent.count({
+      where: { correctsEventId: original.id },
+    }),
+    1,
+  );
   const liveTeam = (await call(homeCoach, `/officiating/records/teams/${teams[0]!.id}`)) as Record<
     string,
     number
@@ -392,9 +749,9 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.ok(playedBoard.pausedAt);
   assert.equal(playedBoard.clockRunning, false);
   assert.equal(playedBoard.score.home, 1);
-  const reloaded = officiatingStateSchema.parse(await call(referee, journey.path));
-  assert.equal(reloaded.clockSeconds, playedBoard.clockSeconds);
-  assert.equal(reloaded.pausedAt, playedBoard.pausedAt);
+  const reloadedBoard = officiatingStateSchema.parse(await call(referee, journey.path));
+  assert.equal(reloadedBoard.clockSeconds, playedBoard.clockSeconds);
+  assert.equal(reloadedBoard.pausedAt, playedBoard.pausedAt);
   playedBoard = await journey.command(referee, "period", {
     command: "RESUME",
     expectedRevision: playedBoard.revision,
@@ -504,7 +861,9 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     where: { gameId: played.id },
     include: { facts: true },
   });
-  const report = await db.officiatingReport.findUniqueOrThrow({ where: { id: result.reportRef } });
+  const report = await db.officiatingReport.findUniqueOrThrow({
+    where: { id: result.reportRef },
+  });
   assert.equal(report.confirmedByUserId, referee.userId);
   assert.equal(report.status, "CONFIRMED");
   assert.equal(result.homeScore, 1);
@@ -577,7 +936,11 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     assert.equal(deadline.getTime() - anchor.getTime(), 180 * 60 * 1000);
     await expireRefereeBoards(db, new Date(deadline.getTime() - 1));
     assert.equal(
-      (await db.officiatingMatch.findUniqueOrThrow({ where: { id: boardRow.id } })).timedOutAt,
+      (
+        await db.officiatingMatch.findUniqueOrThrow({
+          where: { id: boardRow.id },
+        })
+      ).timedOutAt,
       null,
     );
     await Promise.all([expireRefereeBoards(db, deadline), expireRefereeBoards(db, deadline)]);
@@ -587,11 +950,21 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     assert.equal(expired.phase, "FULL_TIME");
     assert.equal(expired.viewer.canControl, false);
     assert.equal(expired.report?.status, "SUBMITTED");
-    assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: expiringGame.id } }), 0);
+    assert.equal(
+      await db.teamGameOfficialResult.count({
+        where: { gameId: expiringGame.id },
+      }),
+      0,
+    );
     const reviewDeadline = new Date(expired.reviewDeadlineAt!);
     assert.equal(reviewDeadline.getTime() - deadline.getTime(), 2 * 60 * 60 * 1000);
     await expireRefereeBoards(db, new Date(reviewDeadline.getTime() - 1));
-    assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: expiringGame.id } }), 0);
+    assert.equal(
+      await db.teamGameOfficialResult.count({
+        where: { gameId: expiringGame.id },
+      }),
+      0,
+    );
     if (pause) {
       // The referee and the deadline Worker share the owner lock, even when racing to seal.
       await Promise.all([

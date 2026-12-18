@@ -10,6 +10,7 @@ export type TournamentErrorCode =
   | "TOURNAMENT_ENTRY_NOT_FOUND"
   | "TOURNAMENT_ENTRY_EXISTS"
   | "TOURNAMENT_ENTRY_NOT_DECIDABLE"
+  | "TOURNAMENT_ENTRY_REVISION_CONFLICT"
   | "TOURNAMENT_PENDING_ENTRIES"
   | "TOURNAMENT_NOT_ENOUGH_TEAMS"
   | "TOURNAMENT_SEED_ORDER_INVALID"
@@ -23,12 +24,14 @@ export type TournamentErrorCode =
   | "TOURNAMENT_FIXTURE_OFFICIATED"
   | "TOURNAMENT_LINEUP_FROZEN"
   | "TOURNAMENT_LINEUP_LOCKED"
-  | "TOURNAMENT_LINEUP_INVALID";
+  | "TOURNAMENT_LINEUP_INVALID"
+  | "TOURNAMENT_LINEUP_OPPOSING_SIDE";
 
 export class TournamentError extends Error {
   constructor(
     public readonly code: TournamentErrorCode,
     message: string,
+    public readonly conflictingPlayerIds?: readonly string[],
   ) {
     super(message);
     this.name = "TournamentError";

@@ -169,12 +169,14 @@ const TOURNAMENT_STATUS: Record<TournamentErrorCode, number> = {
   TOURNAMENT_FIXTURE_OFFICIATED: 409,
   TOURNAMENT_LINEUP_FROZEN: 409,
   TOURNAMENT_LINEUP_LOCKED: 409,
-  TOURNAMENT_LINEUP_INVALID: 422,
+  TOURNAMENT_LINEUP_INVALID: 400,
+  TOURNAMENT_LINEUP_OPPOSING_SIDE: 409,
   TOURNAMENT_NOT_IN_PROGRESS: 409,
   TOURNAMENT_NOT_CANCELLABLE: 409,
   TOURNAMENT_FULL: 409,
   TOURNAMENT_ENTRY_EXISTS: 409,
   TOURNAMENT_ENTRY_NOT_DECIDABLE: 409,
+  TOURNAMENT_ENTRY_REVISION_CONFLICT: 409,
   TOURNAMENT_PENDING_ENTRIES: 409,
   TOURNAMENT_NOT_ENOUGH_TEAMS: 409,
   TOURNAMENT_MATCH_NOT_READY: 409,
@@ -369,9 +371,15 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     return;
   }
   if (error instanceof TournamentError) {
-    response
-      .status(TOURNAMENT_STATUS[error.code])
-      .json({ error: { code: error.code, message: error.message } });
+    response.status(TOURNAMENT_STATUS[error.code]).json({
+      error: {
+        code: error.code,
+        message: error.message,
+        ...(error.conflictingPlayerIds?.length && {
+          details: { conflictingPlayerIds: error.conflictingPlayerIds },
+        }),
+      },
+    });
     return;
   }
   if (error instanceof RideError) {

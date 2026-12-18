@@ -15,6 +15,7 @@ import type {
   TournamentViewerTeamStats,
 } from "@hooma/contracts/tournaments";
 import { useIdentityScope } from "../identity-scope";
+import { useHoomaTranslation } from "@hooma/ui";
 import { instantToZonedInput } from "../time/zoned-wall-time";
 import { fixtureRoundLabel, formatKickoff, viewerTimeZone } from "./tournament-format";
 import { RefereeBoardPanel, type FixturePresentation } from "../officiating/RefereeBoardPanel";
@@ -215,6 +216,7 @@ function ResultHistory({
   revisions: number;
   load: (signal: AbortSignal) => Promise<TournamentResultRevision[]>;
 }) {
+  const { language } = useHoomaTranslation();
   const [history, setHistory] = useState<TournamentResultRevision[] | null>(null);
   const [failed, setFailed] = useState(false);
   const read = useRef(load);
@@ -242,12 +244,24 @@ function ResultHistory({
           </strong>
           <span>
             {revision.revision === 1 ? "Original result" : revision.reason} ·{" "}
-            {formatKickoff(revision.recordedAt)}
+            {formatKickoff(revision.recordedAt)} ·{" "}
+            {resultSourceLabel(revision.source, language === "ar")}
           </span>
         </li>
       ))}
     </ol>
   );
+}
+
+function resultSourceLabel(source: TournamentMatch["resultSource"], isArabic: boolean) {
+  switch (source) {
+    case "OFFICIAL":
+      return isArabic ? "نتيجة ثبّتها الحكم" : "Referee-confirmed result";
+    case "MANUAL":
+      return isArabic ? "نتيجة مدخّلة يدويًا" : "Manually recorded score";
+    default:
+      return isArabic ? "مصدر النتيجة غير مسجّل" : "Score source not recorded";
+  }
 }
 
 /** One fixture in the Teams match-card presentation; scheduling and results stay secondary tools. */
@@ -286,6 +300,8 @@ export function TournamentFixture({
 }) {
   const [tool, setTool] = useState<Tool>(null);
   const account = useIdentityScope();
+  const { language } = useHoomaTranslation();
+  const isArabic = language === "ar";
   const location = useLocation();
   const navigate = useNavigate();
   function openTeam(event: MouseEvent<HTMLAnchorElement>) {
@@ -357,8 +373,12 @@ export function TournamentFixture({
         statusTone={
           !played && presentation?.live ? "accent" : presentation?.paused ? "gold" : status.tone
         }
-        phaseLabel={presentation?.phaseLabel}
-        clockLabel={presentation?.clockLabel}
+        phaseLabel={
+          played && match.resultSource !== "OFFICIAL" ? undefined : presentation?.phaseLabel
+        }
+        clockLabel={
+          played && match.resultSource !== "OFFICIAL" ? undefined : presentation?.clockLabel
+        }
         scoreVisible={played || Boolean(presentation)}
         paused={presentation?.paused}
         home={home}
@@ -470,6 +490,12 @@ export function TournamentFixture({
             })
           : null}
       </TeamMatchCard>
+      {played ? (
+        <p className="tournaments-match-provenance" dir={isArabic ? "rtl" : "ltr"}>
+          {resultSourceLabel(match.resultSource, isArabic)}
+        </p>
+      ) : null}
+      {presentation?.viewerRole === "OFFICIAL" ? board : null}
       {loadTeamFacts && (match.completedAt || Boolean(referee)) ? (
         <TournamentTeamTotals
           key={`${match.id}:${Boolean(presentation?.live)}:${Boolean(match.completedAt)}`}
@@ -480,7 +506,7 @@ export function TournamentFixture({
           awayName={away?.name ?? "Away"}
         />
       ) : null}
-      {board}
+      {presentation?.viewerRole !== "OFFICIAL" ? board : null}
     </>
   );
   return referee && (running || tournament.status === "COMPLETED") && ready && !bye ? (

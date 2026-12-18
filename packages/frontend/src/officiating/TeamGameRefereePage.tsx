@@ -3,9 +3,11 @@ import type {
   TeamGameOfficiatingSetup,
   TeamGameOfficiatingSetupState,
 } from "@hooma/contracts/officiating";
+import "../forms/hooma-form.css";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { createRefereeBoardApi, createTeamGameOfficiatingApi } from "./api";
+import { MatchRefereeCandidates } from "./MatchRefereeCandidates";
 import { RefereeBoardPanel } from "./RefereeBoardPanel";
 
 type SetupCommand = TeamGameOfficiatingSetup extends infer Command
@@ -26,7 +28,11 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [referee, setReferee] = useState("");
+  const [refereeUsername, setRefereeUsername] = useState("");
+  const [referees, setReferees] = useState<
+    Array<{ username: string; displayName: string; photoUrl: string | null }>
+  >([]);
+  const [directoryError, setDirectoryError] = useState("");
   const [reviewer, setReviewer] = useState("");
   const [reason, setReason] = useState("");
   const pending = useRef(false);
@@ -57,7 +63,10 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
     setBusy(true);
     setError("");
     try {
-      const result = await setupApi.apply({ ...command, expectedRevision: state.revision });
+      const result = await setupApi.apply({
+        ...command,
+        expectedRevision: state.revision,
+      });
       if (scope.current === viewer) {
         setState(result);
         setReason("");
@@ -71,12 +80,28 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
     }
   }
 
+  useEffect(() => {
+    if (!viewer || !(state?.canStartSetup || state?.canReplaceReviewer)) return;
+    const controller = new AbortController();
+    setDirectoryError("");
+    void boardApi.refereeDirectory(undefined, controller.signal).then(
+      (page) => {
+        if (!controller.signal.aborted) setReferees(page.items);
+      },
+      (failure: unknown) => {
+        if (!controller.signal.aborted)
+          setDirectoryError(protectedError(failure, "Unable to load opted-in referees"));
+      },
+    );
+    return () => controller.abort();
+  }, [viewer, state?.canStartSetup, state?.canReplaceReviewer, boardApi, protectedError]);
+
   function submitProposal(event: FormEvent) {
     event.preventDefault();
     void apply({
       command: "PROPOSE",
-      refereeUserId: referee.trim(),
-      reviewerUserId: reviewer.trim(),
+      refereeUsername: refereeUsername.trim(),
+      reviewerUsername: reviewer.trim(),
     });
   }
 
@@ -111,6 +136,13 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
           </button>
         ) : null}
         {viewer && !state && !error ? <p role="status">Loading officiating…</p> : null}
+        <datalist id="team-game-referee-directory">
+          {referees.map((item) => (
+            <option key={item.username} value={item.username}>
+              {item.displayName}
+            </option>
+          ))}
+        </datalist>
         {state ? (
           <>
             {state.status === "SETUP" ? (
@@ -127,20 +159,33 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
             ) : null}
             {state.canStartSetup ? (
               <form onSubmit={submitProposal} className="team-match__composer">
-                <label>
-                  Referee HOOMA user ID
+                <MatchRefereeCandidates
+                  candidates={state.appointmentCandidates}
+                  username={refereeUsername}
+                  onChange={setRefereeUsername}
+                  disabled={busy}
+                />
+                <label className="hooma-field">
+                  <span>Referee HOOMA username</span>
                   <input
                     required
-                    maxLength={64}
-                    value={referee}
-                    onChange={(event) => setReferee(event.target.value)}
+                    maxLength={65}
+                    list="team-game-referee-directory"
+                    autoComplete="off"
+                    value={refereeUsername}
+                    onChange={(event) => setRefereeUsername(event.target.value)}
+                    placeholder="Choose a listed referee or enter a username"
                   />
                 </label>
-                <label>
-                  Independent reviewer HOOMA user ID
+                {directoryError ? <p role="alert">{directoryError}</p> : null}
+                <label className="hooma-field">
+                  <span>Independent reviewer HOOMA username</span>
                   <input
                     required
-                    maxLength={64}
+                    maxLength={65}
+                    autoComplete="off"
+                    list="team-game-referee-directory"
+                    placeholder="@username"
                     value={reviewer}
                     onChange={(event) => setReviewer(event.target.value)}
                   />
@@ -152,7 +197,8 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
             ) : null}
             {state.status === "SETUP" && state.refereeUserId ? (
               <p>
-                Proposed referee: {state.refereeUserId} · Reviewer: {state.reviewerUserId}
+                Proposed referee: {state.refereeName ?? "Name unavailable"} · Reviewer:{" "}
+                {state.reviewerName ?? "Name unavailable"}
               </p>
             ) : null}
             {state.canStartSetup && pendingOtherSide ? (
@@ -189,14 +235,20 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                 className="team-match__composer"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void apply({ command: "PROPOSE_REVIEWER", reviewerUserId: reviewer.trim() });
+                  void apply({
+                    command: "PROPOSE_REVIEWER",
+                    reviewerUsername: reviewer.trim(),
+                  });
                 }}
               >
-                <label>
-                  Replacement reviewer HOOMA user ID
+                <label className="hooma-field">
+                  <span>Replacement reviewer HOOMA username</span>
                   <input
                     required
-                    maxLength={64}
+                    maxLength={65}
+                    autoComplete="off"
+                    list="team-game-referee-directory"
+                    placeholder="@username"
                     value={reviewer}
                     onChange={(event) => setReviewer(event.target.value)}
                   />
@@ -213,7 +265,7 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
                 disabled={busy}
                 onClick={() => void apply({ command: "APPROVE_REVIEWER" })}
               >
-                Approve replacement {state.replacement.reviewerUserId}
+                Approve replacement {state.replacement.reviewerName ?? "reviewer"}
               </button>
             ) : null}
             {state.abandonment ? <p>Closure requested: {state.abandonment.requestReason}</p> : null}
@@ -251,7 +303,6 @@ export function TeamGameRefereePage({ gameId }: { readonly gameId: string }) {
             {canShowBoard ? (
               <RefereeBoardPanel
                 api={boardApi}
-                teamGameKickoffReady={state.canKickoff}
                 onSetupChanged={() => setRefresh((value) => value + 1)}
                 tournamentId={gameId}
                 matchId={gameId}

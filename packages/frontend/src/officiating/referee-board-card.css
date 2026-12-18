@@ -1,7 +1,7 @@
 /* The portrait Referee Board. Phone first (320–430 CSS px); wider screens only widen the same single column. */
 .referee-board-card {
-  --rb-accent: #3ddc7a;
-  --rb-amber: #f5c518;
+  --rb-accent: var(--hooma-palette-accent);
+  --rb-amber: var(--hooma-paper-warning, var(--app-warning));
   --rb-line: color-mix(in srgb, currentColor 22%, transparent);
   display: grid;
   gap: 12px;
@@ -37,7 +37,7 @@
 
 .referee-board-card__title h2 {
   margin: 0;
-  font-family: var(--font-ui, system-ui, sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   font-size: 1.25rem;
   font-weight: 800;
   line-height: 1.2;
@@ -95,15 +95,13 @@
   gap: 6px;
   padding: 16px 8px 14px;
   border-radius: 14px;
-  /* Governed tokens only: the hero follows the Light and Dark appearance, never a fixed dark surface. */
+  --rb-accent: var(--hooma-accent-on-artwork);
+  --rb-amber: #f5c518;
+  /* Reuse the approved football artwork with its readable on-artwork ink in both themes. */
   background:
-    radial-gradient(
-      120% 90% at 50% 0%,
-      color-mix(in srgb, var(--hooma-palette-accent, currentColor) 22%, transparent),
-      transparent 60%
-    ),
-    var(--hooma-palette-raised, transparent);
-  color: var(--hooma-palette-text-strong, inherit);
+    linear-gradient(180deg, rgb(0 0 0 / 65%), rgb(0 0 0 / 35%)),
+    url("/teams/lineup-stadium.webp") center / cover no-repeat;
+  color: var(--hooma-on-artwork);
   overflow: hidden;
 }
 
@@ -145,6 +143,7 @@
 }
 
 .referee-board-card__team-name {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   font-size: 0.9rem;
   font-weight: 700;
   text-align: center;
@@ -152,6 +151,7 @@
 }
 
 .referee-board-card__score {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   font-size: clamp(36px, 10vw, 42px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -160,6 +160,7 @@
 }
 
 .referee-board-card__clock {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   min-width: 128px;
   padding: 6px 16px;
   border: 2px solid var(--rb-accent);
@@ -188,7 +189,8 @@
 }
 
 .referee-board-card__stoppage-copy span {
-  font-size: 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
   opacity: 0.75;
 }
 
@@ -392,5 +394,73 @@
 .referee-board-card__timing dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.referee-board-card__minimum {
+  display: inline-block;
+  margin-inline-start: 0.5ch;
+  font-size: 0.65em;
+  font-weight: 700;
+  color: var(--rb-amber);
+}
+.referee-board-card__controls
+  > :is(
+    .referee-board-card__added,
+    .referee-board-card__period-toggle,
+    .referee-board-card__period-actions
+  ) {
+  grid-column: 1 / -1;
+}
+.referee-board-card__controls > .referee-board-card__emergency {
+  color: var(--rb-amber);
+  border-color: var(--rb-amber);
+}
+.referee-board-card__added,
+.referee-board-card__interval {
+  display: grid;
+  gap: 8px;
+  text-align: start;
+}
+.referee-board-card__added p,
+.referee-board-card__interval p {
+  margin: 0;
+}
+.referee-board-card__stepper {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.referee-board-card__stepper button {
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  padding-inline: 8px;
+}
+.referee-board-card__stepper output,
+.referee-board-card__interval bdi {
+  min-inline-size: 3ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.referee-board-card__period-actions > button {
+  inline-size: 100%;
+}
+
+.referee-board-card__events-grid > button {
+  min-inline-size: 48px;
+  overflow-wrap: anywhere;
+}
+
+.referee-board-card__header > *,
+.referee-board-card__team-name {
+  min-inline-size: 0;
+}
+
+.referee-board-card__on-field {
+  color: #e4ece7;
+  font-size: 0.75rem;
+  text-align: center;
   overflow-wrap: anywhere;
 }

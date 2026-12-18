@@ -1,9 +1,15 @@
 import { extraTimeRulesSchema } from "@hooma/contracts/officiating";
-import { Prisma, type PrismaClient } from "@hooma/database";
+import {
+  TOURNAMENT_INVITATION_NOTIFICATION_TOPIC,
+  type TournamentInvitationNotification,
+} from "@hooma/contracts/notifications";
+import { publicTeamWhere } from "../../teams/infrastructure/public-team-visibility.js";
+import { Prisma, teamCapabilityTeamFilters, type PrismaClient } from "@hooma/database";
 import type {
   TournamentCreate,
   TournamentFrozenLineup,
   TournamentEntryDecision,
+  TournamentInvitationDecision,
   TournamentListQuery,
   TournamentMatch,
   TournamentMatchResult,
@@ -38,6 +44,7 @@ const entrySelect = {
   id: true,
   teamId: true,
   registeredByUserId: true,
+  revision: true,
   status: true,
   seed: true,
   createdAt: true,
@@ -58,6 +65,7 @@ const matchSelect = {
   winnerEntryId: true,
   advancementMethod: true,
   completedAt: true,
+  revisions: { orderBy: { revision: "desc" }, take: 1, select: { source: true } },
   _count: { select: { revisions: true } },
 } satisfies Prisma.TournamentMatchSelect;
 
@@ -107,15 +115,17 @@ function serializeEntry(row: EntryRow): TournamentEntryRecord {
     teamId: row.teamId,
     registeredByUserId: row.registeredByUserId,
     status: row.status,
+    revision: row.revision,
     seed: row.seed,
     createdAt: row.createdAt.toISOString(),
   };
 }
 
-function serializeMatch({ _count, ...row }: MatchRow): TournamentMatch {
+function serializeMatch({ _count, revisions, ...row }: MatchRow): TournamentMatch {
   return {
     ...row,
     resultRevisions: _count.revisions,
+    resultSource: revisions[0]?.source ?? null,
     scheduledAt: row.scheduledAt?.toISOString() ?? null,
     completedAt: row.completedAt?.toISOString() ?? null,
   };
@@ -123,6 +133,7 @@ function serializeMatch({ _count, ...row }: MatchRow): TournamentMatch {
 
 interface LockedTournament {
   readonly id: string;
+  readonly organizerUserId: string;
   readonly status: "REGISTRATION_OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
   readonly maxTeams: number;
   readonly competition: "KNOCKOUT" | "LEAGUE";
@@ -134,7 +145,7 @@ async function lockTournament(
   tournamentId: string,
 ): Promise<LockedTournament> {
   const rows = await tx.$queryRaw<LockedTournament[]>(
-    Prisma.sql`SELECT id, status, "maxTeams" AS "maxTeams", competition::text AS competition FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`,
+    Prisma.sql`SELECT id, status, "organizerUserId", "maxTeams" AS "maxTeams", competition::text AS competition FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`,
   );
   const row = rows[0];
   if (!row) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
@@ -349,6 +360,29 @@ function requireStatus(
   }
 }
 
+async function requireEntryCapacity(tx: Prisma.TransactionClient, tournament: LockedTournament) {
+  const accepted = await tx.tournamentEntry.count({
+    where: { tournamentId: tournament.id, status: "ACCEPTED" },
+  });
+  if (accepted >= tournament.maxTeams) {
+    throw new TournamentError("TOURNAMENT_FULL", "This tournament has no places left");
+  }
+}
+
+async function enqueueInvitationNotice(
+  tx: Prisma.TransactionClient,
+  input: Omit<TournamentInvitationNotification, "occurredAt">,
+) {
+  await tx.outboxEvent.create({
+    data: {
+      topic: TOURNAMENT_INVITATION_NOTIFICATION_TOPIC,
+      aggregateType: "TournamentEntry",
+      aggregateId: input.entryId,
+      payload: { ...input, occurredAt: new Date().toISOString() },
+    },
+  });
+}
+
 export class PrismaTournamentRepository implements TournamentRepository {
   /**
    * `guard` is Officiating's implementation of the consumer-owned port. Lock order inside every transaction here:
@@ -503,15 +537,153 @@ export class PrismaTournamentRepository implements TournamentRepository {
       if (existing.status === "PENDING" || existing.status === "ACCEPTED") {
         return serializeEntry(existing);
       }
+      if (existing.status === "INVITED") {
+        throw new TournamentError(
+          "TOURNAMENT_ENTRY_EXISTS",
+          "Respond to this team's invitation instead",
+        );
+      }
       if (existing.status === "REJECTED") {
         throw new TournamentError("TOURNAMENT_ENTRY_EXISTS", "This team's entry was declined");
       }
       const reopened = await tx.tournamentEntry.update({
         where: { id: existing.id },
-        data: { status: "PENDING", registeredByUserId: userId, decidedAt: null },
+        data: {
+          status: "PENDING",
+          registeredByUserId: userId,
+          decidedAt: null,
+          revision: { increment: 1 },
+        },
         select: entrySelect,
       });
       return serializeEntry(reopened);
+    });
+  }
+
+  invite(
+    tournamentId: string,
+    teamId: string,
+    organizerId: string,
+  ): Promise<TournamentEntryRecord> {
+    return this.db.$transaction(async (tx) => {
+      const tournament = await lockTournament(tx, tournamentId);
+      if (tournament.organizerUserId !== organizerId) {
+        throw new TournamentError("TOURNAMENT_FORBIDDEN", "Only the organizer may invite teams");
+      }
+      requireStatus(tournament, "REGISTRATION_OPEN", "TOURNAMENT_NOT_OPEN");
+      if (
+        !(await tx.team.findFirst({
+          where: { id: teamId, ...publicTeamWhere() },
+          select: { id: true },
+        }))
+      ) {
+        throw new TournamentError(
+          "TOURNAMENT_TEAM_NOT_AVAILABLE",
+          "This team is not eligible for an invitation",
+        );
+      }
+      const existing = await tx.tournamentEntry.findUnique({
+        where: { tournamentId_teamId: { tournamentId, teamId } },
+        select: entrySelect,
+      });
+      if (existing && existing.status !== "WITHDRAWN") {
+        throw new TournamentError(
+          "TOURNAMENT_ENTRY_EXISTS",
+          "This team already has a request, invitation, or entry",
+        );
+      }
+      const data = { status: "INVITED" as const, registeredByUserId: organizerId };
+      const saved = existing
+        ? await tx.tournamentEntry.update({
+            where: { id: existing.id },
+            data: { ...data, decidedAt: null, revision: { increment: 1 } },
+            select: entrySelect,
+          })
+        : await tx.tournamentEntry.create({
+            data: { ...data, tournamentId, teamId, revision: 1 },
+            select: entrySelect,
+          });
+      await enqueueInvitationNotice(tx, {
+        type: "TOURNAMENT_TEAM_INVITED",
+        tournamentId,
+        entryId: saved.id,
+        revision: saved.revision,
+        actorUserId: organizerId,
+      });
+      return serializeEntry(saved);
+    });
+  }
+
+  respondToInvitation(
+    tournamentId: string,
+    entryId: string,
+    managerId: string,
+    input: TournamentInvitationDecision,
+  ): Promise<TournamentEntryRecord> {
+    return this.db.$transaction(async (tx) => {
+      const tournament = await lockTournament(tx, tournamentId);
+      const entry = await tx.tournamentEntry.findFirst({
+        where: { id: entryId, tournamentId },
+        select: entrySelect,
+      });
+      if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
+      const managedTeam = await tx.team.findFirst({
+        where: {
+          id: entry.teamId,
+          status: "ACTIVE",
+          OR: teamCapabilityTeamFilters(managerId, "MANAGE_TEAM_EVENTS"),
+        },
+        select: { id: true },
+      });
+      if (!managedTeam) {
+        throw new TournamentError(
+          "TOURNAMENT_TEAM_MANAGER_REQUIRED",
+          "Only an authorized manager of the invited team can respond",
+        );
+      }
+      requireStatus(tournament, "REGISTRATION_OPEN", "TOURNAMENT_NOT_OPEN");
+      if (input.expectedRevision !== entry.revision) {
+        throw new TournamentError(
+          "TOURNAMENT_ENTRY_REVISION_CONFLICT",
+          "This invitation changed; refresh before responding",
+        );
+      }
+      if (entry.status !== "INVITED") {
+        throw new TournamentError(
+          "TOURNAMENT_ENTRY_NOT_DECIDABLE",
+          "This entry is not an open invitation",
+        );
+      }
+      if (input.decision === "ACCEPTED") {
+        if (
+          !(await tx.team.findFirst({
+            where: { id: entry.teamId, ...publicTeamWhere() },
+            select: { id: true },
+          }))
+        ) {
+          throw new TournamentError(
+            "TOURNAMENT_TEAM_NOT_AVAILABLE",
+            "This team can no longer enter the tournament",
+          );
+        }
+        await requireEntryCapacity(tx, tournament);
+      }
+      const saved = await tx.tournamentEntry.update({
+        where: { id: entryId },
+        data: { status: input.decision, decidedAt: new Date(), revision: { increment: 1 } },
+        select: entrySelect,
+      });
+      await enqueueInvitationNotice(tx, {
+        type:
+          input.decision === "ACCEPTED"
+            ? "TOURNAMENT_TEAM_INVITE_ACCEPTED"
+            : "TOURNAMENT_TEAM_INVITE_DECLINED",
+        tournamentId,
+        entryId: saved.id,
+        revision: saved.revision,
+        actorUserId: managerId,
+      });
+      return serializeEntry(saved);
     });
   }
 
@@ -535,17 +707,10 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "This entry was already decided",
         );
       }
-      if (decision === "ACCEPTED") {
-        const accepted = await tx.tournamentEntry.count({
-          where: { tournamentId, status: "ACCEPTED" },
-        });
-        if (accepted >= tournament.maxTeams) {
-          throw new TournamentError("TOURNAMENT_FULL", "This tournament has no places left");
-        }
-      }
+      if (decision === "ACCEPTED") await requireEntryCapacity(tx, tournament);
       const updated = await tx.tournamentEntry.update({
         where: { id: entryId },
-        data: { status: decision, decidedAt: new Date() },
+        data: { status: decision, decidedAt: new Date(), revision: { increment: 1 } },
         select: entrySelect,
       });
       return serializeEntry(updated);
@@ -565,15 +730,15 @@ export class PrismaTournamentRepository implements TournamentRepository {
       });
       if (!entry) throw new TournamentError("TOURNAMENT_ENTRY_NOT_FOUND", "Entry not found");
       if (entry.status === "WITHDRAWN") return serializeEntry(entry);
-      if (entry.status === "REJECTED") {
+      if (entry.status !== "PENDING" && entry.status !== "ACCEPTED") {
         throw new TournamentError(
           "TOURNAMENT_ENTRY_NOT_DECIDABLE",
-          "This entry was already declined",
+          "This entry cannot be withdrawn",
         );
       }
       const updated = await tx.tournamentEntry.update({
         where: { id: entryId },
-        data: { status: "WITHDRAWN", decidedAt: new Date() },
+        data: { status: "WITHDRAWN", decidedAt: new Date(), revision: { increment: 1 } },
         select: entrySelect,
       });
       return serializeEntry(updated);
@@ -599,7 +764,9 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "Decide every pending entry before starting",
         );
       }
-      const accepted = entries.map((entry) => entry.id);
+      const accepted = entries
+        .filter((entry) => entry.status === "ACCEPTED")
+        .map((entry) => entry.id);
       if (accepted.length < 2) {
         throw new TournamentError("TOURNAMENT_NOT_ENOUGH_TEAMS", "At least two teams are required");
       }
@@ -935,6 +1102,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         winnerEntryId: true,
         advancementMethod: true,
         reason: true,
+        source: true,
         recordedAt: true,
       },
     });
@@ -1010,19 +1178,53 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "This side's lineup is already frozen",
         );
       }
-      // Membership is validated after the tournament lock, so it is checked in the same serialized section as the insert.
+      // Membership and opposing-side overlap are checked after taking the Tournament lock.
+      // This does not restrict the player's membership or lineups in any other match.
       await verifySide();
-      await tx.tournamentMatchLineup.createMany({
-        data: players.map((player) => ({
+      const conflicts = await tx.tournamentMatchLineup.findMany({
+        where: {
           matchId,
-          entryId,
-          userId: player.userId,
-          role: player.role,
-          frozenByUserId,
-        })),
+          entryId: { not: entryId },
+          userId: { in: players.map(({ userId }) => userId) },
+        },
+        select: { userId: true },
+        orderBy: { userId: "asc" },
       });
+      if (conflicts.length) throw lineupOpposingSideError(conflicts.map(({ userId }) => userId));
+      try {
+        await tx.tournamentMatchLineup.createMany({
+          data: players.map((player) => ({
+            matchId,
+            entryId,
+            userId: player.userId,
+            role: player.role,
+            frozenByUserId,
+          })),
+        });
+      } catch (error) {
+        // The database key stays as a final invariant, including if an older writer races this one.
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002" &&
+          Array.isArray(error.meta?.target) &&
+          error.meta.target.length === 2 &&
+          error.meta.target.includes("matchId") &&
+          error.meta.target.includes("userId")
+        ) {
+          throw lineupOpposingSideError();
+        }
+        throw error;
+      }
     });
   }
+}
+
+function lineupOpposingSideError(conflictingPlayerIds?: readonly string[]) {
+  return new TournamentError(
+    "TOURNAMENT_LINEUP_OPPOSING_SIDE",
+    "A player can only appear on one side in this match. Remove any player already in the opposing lineup from your starters or bench.",
+    conflictingPlayerIds,
+  );
 }
 
 /**

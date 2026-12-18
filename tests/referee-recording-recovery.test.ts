@@ -182,6 +182,23 @@ test("recording preparation and closure recover after committed responses are lo
     assert.equal(frozen?.recoveryPrivateKey, null);
     // Sealing is online-only and must not create a new epoch or enqueue a command.
     const beforeSeal = await pendingRecordedCommands(accountId, matchId);
+    const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { onLine: false },
+    });
+    try {
+      await assert.rejects(
+        reloadedApi.period(tournamentId, matchId, { command: "SEAL_REPORT", expectedRevision: 1 }),
+        /Reconnect before submitting or sealing/,
+      );
+      assert.equal(sealRequests, 0, "an offline seal must never reach the server");
+      await assert.rejects(reloadedApi.closeRecording(tournamentId, matchId), /Reconnect/);
+      assert.deepEqual(await pendingRecordedCommands(accountId, matchId), beforeSeal);
+    } finally {
+      if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
+      else Reflect.deleteProperty(globalThis, "navigator");
+    }
     for (const refusal of [403, 409]) {
       rejectSeal = refusal;
       await assert.rejects(
@@ -304,6 +321,7 @@ for (const refuseSecond of [false, true]) {
     let sealRequests = 0;
     let ackCount = 0;
     let invalidAck = true;
+    let invalidCommandReceipt = !refuseSecond;
     const response = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), {
         status,
@@ -327,6 +345,11 @@ for (const refuseSecond of [false, true]) {
         assert.equal(body.recordedAt, expected.recordedAt);
         if (body.payloadDigest !== devicePayloadDigest(body.command)) {
           assert.equal(body.sequence, 1);
+          assert.equal(
+            body.receiptOnly,
+            true,
+            "legacy identity checks never replay a sporting action",
+          );
           assert.equal(body.payloadDigest, legacy.payloadDigest);
           return response(
             {
@@ -358,7 +381,16 @@ for (const refuseSecond of [false, true]) {
           loseResponse = false;
           throw new TypeError("lost committed response");
         }
-        return response(board());
+        const proof = {
+          ...receipts.get(body.sequence),
+          epoch: recording,
+          boardRevision: body.sequence,
+        };
+        if (invalidCommandReceipt) {
+          invalidCommandReceipt = false;
+          return response({ ...board(), deviceCommandReceipt: { ...proof, sequence: 99 } });
+        }
+        return response({ ...board(), deviceCommandReceipt: proof });
       }
       if (url.endsWith("/recording/ack")) {
         ackCount++;
@@ -474,6 +506,17 @@ for (const refuseSecond of [false, true]) {
       await assert.rejects(reload().flushRecording(tournamentId, match), /Throttled/);
       assert.deepEqual(await pendingRecordedCommands(accountId, match), [legacy, second, third]);
       assert.equal((await readRecordingSession(accountId, match))?.blocked, undefined);
+      await assert.rejects(
+        reload().flushRecording(tournamentId, match),
+        /No matching server receipt/,
+      );
+      assert.deepEqual(await pendingRecordedCommands(accountId, match), [legacy, second, third]);
+      assert.equal(
+        timeline.length,
+        1,
+        "invalid receipt never releases a command or the later sequences",
+      );
+      assert.equal(ackCount, 0);
       await assert.rejects(
         reload().flushRecording(tournamentId, match),
         /did not confirm synchronization/,

@@ -1,6 +1,7 @@
 import {
   notificationTypesForView,
   teamContextNotificationTypes,
+  tournamentInvitationNotificationTypes,
 } from "@hooma/contracts/notifications";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
@@ -29,6 +30,7 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
     "PITCH_AVAILABILITY",
     "PITCH_APPLICATION",
     "ARENA",
+    "TOURNAMENT",
   ];
   if (allowed.includes(value)) return value as UserNotificationContextType;
   throw new Error(`Unsupported notification context type: ${value}`);
@@ -65,6 +67,7 @@ function recipientNotificationWhere(
           },
           { type: "PITCH_GAME_SHARED" },
           { contextType: "TEAM", type: { in: [...teamContextNotificationTypes] } },
+          { contextType: "TOURNAMENT", type: { in: [...tournamentInvitationNotificationTypes] } },
         ],
       },
       {

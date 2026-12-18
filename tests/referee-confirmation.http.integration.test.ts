@@ -1,3 +1,4 @@
+import { preparationCommand } from "./helpers/officiating-preparation.js";
 import assert from "node:assert/strict";
 import {
   constants,
@@ -466,6 +467,15 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       },
     );
     assert.equal(freezeAway.status, 204);
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
+    const savedPrep = await call(
+      "POST",
+      `${board}/period`,
+      official.cookie,
+      preparationCommand(state.revision),
+    );
+    assert.equal(savedPrep.status, 200, savedPrep.text);
+    state = savedPrep.json;
     assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, true);
 
     // Play: authenticated original-device replay of kickoff, one home goal, both periods and full time.
@@ -591,6 +601,22 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       recordedAt: clientClockAnchor,
       command: fullTimeCommand,
     };
+    const noReceipt = await call("POST", `${board}/recording/commands`, official.cookie, {
+      ...fullTimeReplay,
+      receiptOnly: true,
+    });
+    assert.equal(noReceipt.status, 409, noReceipt.text);
+    assert.notEqual((await call("GET", board, official.cookie)).json.phase, "FULL_TIME");
+    const offlineSeal = {
+      kind: "PERIOD" as const,
+      payload: { command: "SEAL_REPORT", expectedRevision: endRevision },
+    };
+    const refusedSeal = await call("POST", `${board}/recording/commands`, official.cookie, {
+      ...fullTimeReplay,
+      payloadDigest: devicePayloadDigest(offlineSeal),
+      command: offlineSeal,
+    });
+    assert.equal(refusedSeal.status, 400, refusedSeal.text);
     const [ended, retry] = await Promise.all([
       call("POST", `${board}/recording/commands`, official.cookie, fullTimeReplay),
       call("POST", `${board}/recording/commands`, official.cookie, fullTimeReplay),
@@ -600,6 +626,13 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     for (const response of [ended, retry]) {
       assert.equal(response.status, 200);
       assert.equal(response.json.phase, "FULL_TIME");
+      assert.deepEqual(response.json.deviceCommandReceipt, {
+        epoch: prepared.json.epoch,
+        sequence: deviceSequence,
+        idempotencyKey: fullTimeReplay.idempotencyKey,
+        payloadDigest: fullTimeReplay.payloadDigest,
+        boardRevision: ended.json.revision,
+      });
       assert.equal(response.json.report.status, "SUBMITTED");
       assert.equal(response.json.score.home, 1);
       assert.equal(response.json.clockRunning, false);
@@ -703,13 +736,12 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       lastSequence: deviceSequence + 1,
     });
     assert.equal(mismatchedClose.status, 409);
-    const readClosedReceipt = await call(
-      "POST",
-      `${board}/recording/commands`,
-      official.cookie,
-      fullTimeReplay,
-    );
+    const readClosedReceipt = await call("POST", `${board}/recording/commands`, official.cookie, {
+      ...fullTimeReplay,
+      receiptOnly: true,
+    });
     assert.equal(readClosedReceipt.status, 200, readClosedReceipt.text);
+    assert.deepEqual(readClosedReceipt.json.deviceCommandReceipt, ended.json.deviceCommandReceipt);
     assert.equal(readClosedReceipt.json.score.home, 1);
     const conflictingClosedReceipt = await call(
       "POST",
@@ -756,6 +788,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(played.homeScore, 1);
     assert.equal(played.awayScore, 0);
     assert.equal(played.winnerEntryId, match.homeEntryId);
+    assert.equal(played.resultSource, "OFFICIAL");
     const finalViewerTotals = await call(
       "GET",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/viewer-stats`,

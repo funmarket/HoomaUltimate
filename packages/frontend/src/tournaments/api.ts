@@ -6,6 +6,7 @@ import type {
   TournamentDrawPreviewInput,
   TournamentEntry,
   TournamentEntryDecision,
+  TournamentInvitationDecision,
   TournamentMatch,
   TournamentMatchResult,
   TournamentMatchSchedule,
@@ -48,6 +49,22 @@ export function createTournamentsApi(transport: HoomaTransport) {
         transport,
         `${path(tournamentId)}/entries`,
         json("POST", { teamId }),
+      ),
+    invite: (tournamentId: string, teamId: string) =>
+      request<TournamentEntry>(
+        transport,
+        `${path(tournamentId)}/invitations`,
+        json("POST", { teamId }),
+      ),
+    respondToInvitation: (
+      tournamentId: string,
+      entryId: string,
+      input: TournamentInvitationDecision,
+    ) =>
+      request<TournamentEntry>(
+        transport,
+        `${path(tournamentId)}/entries/${encodeURIComponent(entryId)}/invitation-response`,
+        json("POST", input),
       ),
     decide: (
       tournamentId: string,

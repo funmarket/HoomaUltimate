@@ -1,6 +1,7 @@
 import type {
   TournamentCreate,
   TournamentFrozenLineup,
+  TournamentInvitationDecision,
   TournamentEntryDecision,
   TournamentListQuery,
   TournamentMatch,
@@ -20,7 +21,8 @@ export interface TournamentEntryRecord {
   readonly id: string;
   readonly teamId: string;
   readonly registeredByUserId: string;
-  readonly status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+  readonly status: "INVITED" | "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+  readonly revision: number;
   readonly seed: number | null;
   readonly createdAt: string;
 }
@@ -102,6 +104,13 @@ export interface TournamentRepository {
   /** A Team's accepted entries, most recent first and bounded; official counts only. */
   listTeamEntries(teamId: string): Promise<TeamEntryHistoryRecord[]>;
   register(tournamentId: string, teamId: string, userId: string): Promise<TournamentEntryRecord>;
+  invite(tournamentId: string, teamId: string, organizerId: string): Promise<TournamentEntryRecord>;
+  respondToInvitation(
+    tournamentId: string,
+    entryId: string,
+    managerId: string,
+    input: TournamentInvitationDecision,
+  ): Promise<TournamentEntryRecord>;
   decide(
     tournamentId: string,
     entryId: string,

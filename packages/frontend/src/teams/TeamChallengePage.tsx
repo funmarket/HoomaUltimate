@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { HoomaApiError } from "../api";
 import type { TeamChallengeSummary } from "../api";
@@ -16,6 +16,27 @@ export function TeamChallengePage({ challengeId }: { readonly challengeId: strin
   const { api, protectedError } = useHoomaFrontend();
   const [state, setState] = useState<ChallengeState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [responding, setResponding] = useState(false);
+  const [responseError, setResponseError] = useState("");
+  const pending = useRef(false);
+
+  async function respond(decision: "accept" | "decline") {
+    if (pending.current || state.kind !== "ready" || !state.challenge.canRespond) return;
+    pending.current = true;
+    setResponding(true);
+    setResponseError("");
+    try {
+      if (decision === "accept") await api.teams.acceptChallenge(challengeId);
+      else await api.teams.declineChallenge(challengeId);
+      setState({ kind: "loading" });
+      setAttempt((value) => value + 1);
+    } catch (reason) {
+      setResponseError(protectedError(reason, "Unable to respond to this challenge"));
+    } finally {
+      pending.current = false;
+      setResponding(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -69,6 +90,31 @@ export function TeamChallengePage({ challengeId }: { readonly challengeId: strin
                 {state.challenge.challengedTeam.name}
               </h2>
               <p>{friendlyDate(state.challenge.proposedAt)}</p>
+              {state.challenge.canRespond && state.challenge.status === "PENDING" ? (
+                <div className="challenge-actions">
+                  <button
+                    className="hooma-outline-control hooma-action hooma-outline-control--primary"
+                    type="button"
+                    onClick={() => void respond("accept")}
+                    disabled={responding}
+                  >
+                    Accept challenge
+                  </button>
+                  <button
+                    className="hooma-outline-control hooma-action hooma-outline-control--danger"
+                    type="button"
+                    onClick={() => void respond("decline")}
+                    disabled={responding}
+                  >
+                    Decline challenge
+                  </button>
+                </div>
+              ) : null}
+              {responseError ? (
+                <p className="error" role="alert">
+                  {responseError}
+                </p>
+              ) : null}
               {state.challenge.status === "ACCEPTED" ? (
                 <>
                   <p className="muted">The saved match is not available yet.</p>
@@ -76,9 +122,9 @@ export function TeamChallengePage({ challengeId }: { readonly challengeId: strin
                     Try again
                   </button>
                 </>
-              ) : (
+              ) : state.challenge.status === "PENDING" ? (
                 <p className="muted">A match opens here once this challenge is accepted.</p>
-              )}
+              ) : null}
             </div>
           </article>
         ) : null}

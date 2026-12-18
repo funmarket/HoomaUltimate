@@ -8,6 +8,7 @@ function source(path) {
 
 const card = source("packages/frontend/src/officiating/RefereeBoardCard.tsx");
 const panel = source("packages/frontend/src/officiating/RefereeBoardPanel.tsx");
+const copy = source("packages/frontend/src/officiating/referee-period-timing.ts");
 
 test("The Board card is presentational: no requests, transport or domain contracts", () => {
   for (const file of [card]) {
@@ -28,16 +29,26 @@ test("The approved live controls are present: four events, stoppage, added time,
     /EVENT_ORDER: ReadonlyArray<RefereeEventKind> = \["GOAL", "FOUL", "CARD", "SUB"\]/,
   );
   assert.match(card, /REFEREE_EVENT_LABEL\[kind\]/);
-  for (const label of ["Added time", "Period controls", "End stoppage", "Start stoppage"]) {
-    assert.ok(card.includes(label), `${label} is rendered`);
+  for (const [key, label] of Object.entries({
+    added: "Added time",
+    periods: "Period controls",
+    endStop: "End stoppage",
+    startStop: "Start stoppage",
+    live: "LIVE MATCH",
+    events: "Match events",
+  })) {
+    assert.ok(copy.includes(`${key}: "${label}"`), `${label} has English copy`);
+    assert.ok(card.includes(`copy.${key}`), `${label} is rendered by the Board`);
   }
-  assert.match(card, /LIVE MATCH/);
-  assert.match(card, /Match events/);
 });
 
 test("Pause and Resume sit beside Added time in the live control row", () => {
   const controls = card.slice(card.indexOf('className="referee-board-card__controls"'));
-  assert.match(controls, /\{clockControl\}[\s\S]*Added time/);
+  assert.match(controls, /copy\.added[\s\S]*\{clockControl\}[\s\S]*copy\.periods/);
+  assert.ok(
+    card.indexOf('className="referee-board-card__timeline"') <
+      card.indexOf('className="referee-board-card__controls"'),
+  );
   assert.doesNotMatch(
     card.slice(0, card.indexOf('className="referee-board-card__controls"')),
     /\{clockControl\}/,
@@ -69,7 +80,8 @@ test("The panel wires the Board card to the server handlers and no superseded ca
 
 test("The whistle and the official report seal use separate controls", () => {
   assert.match(panel, /command: "FULL_TIME"/);
-  assert.match(panel, /Final whistle/);
+  assert.match(copy, /final: "Final whistle"/);
+  assert.match(panel, /\{copy.final\}/);
   assert.match(panel, /command: "SEAL_REPORT"/);
   assert.match(panel, /Seal Official Report/);
   assert.doesNotMatch(panel, /submitReport|confirmReport|returnReport/);
@@ -82,11 +94,12 @@ test("Resume remains visible while paused and calls the revision-checked RESUME 
 });
 
 test("Organizer can appoint another HOOMA official through the canonical revision-checked API", () => {
-  assert.ok(panel.includes('mode: "DIRECTORY"'));
+  assert.ok(panel.includes('mode: "USERNAME"'));
   assert.match(
     panel,
-    /api\.appoint\(tournamentId, matchId, \{\s*mode: "DIRECTORY",\s*username,\s*expectedRevision: revision,/,
+    /api\.appoint\(tournamentId, matchId, \{\s*mode: "USERNAME",\s*username,\s*expectedRevision: revision,/,
   );
+  assert.match(panel, /state\.enabled \?/);
   assert.ok(panel.includes('mode: "SELF"'));
   assert.ok(panel.includes("api.refereeDirectory(cursor, controller.signal)"));
   assert.ok(panel.includes('decision: "DECLINE"'));
@@ -98,7 +111,10 @@ test("Tournament fixture uses the Board's single clock and retains completed rep
   const fixture = source("packages/frontend/src/tournaments/TournamentFixture.tsx");
   assert.match(fixture, /running \|\| tournament.status === "COMPLETED"/);
   assert.match(fixture, /renderFixture=\{renderFixture\}/);
-  assert.match(panel, /hideHero=\{Boolean\(renderFixture && presentation && !inConsole\)\}/);
+  assert.match(
+    panel,
+    /hideHero=\{Boolean\(renderFixture && presentation && !inConsole && !canControl\)\}/,
+  );
   assert.match(panel, /state.viewer.canControl && !state.fixture.completed/);
 });
 
@@ -111,10 +127,24 @@ test("Real Tournament team destinations require a resolved Team", () => {
 
 test("TeamGame kickoff uses owner readiness and completed tracked fixtures retain the Board", () => {
   const page = source("packages/frontend/src/officiating/TeamGameRefereePage.tsx");
-  assert.match(page, /teamGameKickoffReady=\{state.canKickoff\}/);
   assert.match(page, /state.status !== "CLOSED" \|\| \(state.ready.HOME && state.ready.AWAY\)/);
-  assert.match(
-    panel,
-    /state.teamGameId \? teamGameKickoffReady === true : state.viewer.canKickoff === true/,
-  );
+  assert.match(panel, /preparation=\{state.preparation\}/);
+  const preparation = source("packages/frontend/src/officiating/RefereePreparation.tsx");
+  assert.match(preparation, /disabled=\{busy \|\| editing \|\| !state.viewer.canKickoff\}/);
+  const service = source("apps/api/src/modules/officiating/application/referee-board.service.ts");
+  assert.match(service, /preMatchTeamRoster\?\.\(fixture.teamGameId, viewerUserId, now\)/);
+});
+
+test("Organizer setup is visible before kickoff and the live hero uses stadium artwork", () => {
+  assert.ok(panel.includes('phase === "READY"'));
+  assert.ok(panel.includes('"Change referee"'));
+  assert.ok(panel.includes('"Assign referee"'));
+  assert.match(panel, /state\.viewer\.canManage/);
+  assert.match(panel, /phase === "READY" && \(state\.enabled \|\| state\.viewer\.canActivate\)/);
+  const css = source("packages/frontend/src/officiating/referee-board-card.css");
+  assert.match(css, /url\("\/teams\/lineup-stadium\.webp"\)/);
+  assert.match(css, /--rb-accent: var\(--hooma-palette-accent\)/);
+  assert.match(css, /--rb-accent: var\(--hooma-accent-on-artwork\)/);
+  assert.match(css, /color: var\(--hooma-on-artwork\)/);
+  assert.match(css, /font-family: var\(--hooma-sport-title-font/);
 });

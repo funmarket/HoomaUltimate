@@ -3,7 +3,7 @@ import type { OfficiatingState } from "@hooma/contracts/officiating";
 import { HoomaApiError } from "../http";
 import { useIdentityScope } from "../identity-scope";
 import type { RefereeBoardApi } from "./api";
-import { RecordedOfflineError } from "./api";
+import { isRecordingOnline, RecordedOfflineError } from "./api";
 import { RecordingBlockedError } from "./recording-outbox";
 
 /**
@@ -29,7 +29,10 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   const [readError, setReadError] = useState("");
   const [commandError, setCommandError] = useState("");
   const [syncError, setSyncError] = useState("");
-  const [syncBlocked, setSyncBlocked] = useState(false);
+  const [blockedCode, setBlockedCode] = useState<string | null>(null);
+  const [online, setOnline] = useState(isRecordingOnline);
+  const [syncing, setSyncing] = useState(false);
+  const syncRequest = useRef(0);
   const [busy, setBusy] = useState(false);
   const [queuedCount, setQueuedCount] = useState(0);
 
@@ -74,25 +77,37 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   const resume = useCallback(
     async (signal?: AbortSignal) => {
       const forContext = contextRef.current;
+      const attempt = ++syncRequest.current;
+      const isCurrent = () =>
+        !signal?.aborted && contextRef.current === forContext && syncRequest.current === attempt;
+      const connected = isRecordingOnline();
+      setOnline(connected);
+      setSyncing(connected);
       try {
+        if (!connected) return;
         const flushed = await api.flushRecording(tournamentId, matchId, account ?? undefined);
-        if (!signal?.aborted && contextRef.current === forContext) {
+        if (isCurrent()) {
           if (flushed) apply(flushed, forContext);
           setSyncError("");
-          setSyncBlocked(false);
+          setBlockedCode(null);
         }
       } catch (cause) {
-        if (!signal?.aborted && contextRef.current === forContext) {
+        if (isCurrent()) {
           setSyncError(messageOf(cause));
-          if (cause instanceof RecordingBlockedError) setSyncBlocked(true);
+          if (cause instanceof RecordingBlockedError) setBlockedCode(cause.block.code ?? "REFUSED");
+        }
+      } finally {
+        if (isCurrent()) {
+          try {
+            await refreshQueuedCount();
+            if (connected && isCurrent()) await load(signal);
+          } catch (cause) {
+            if (isCurrent()) setSyncError(messageOf(cause));
+          } finally {
+            if (isCurrent()) setSyncing(false);
+          }
         }
       }
-      try {
-        await refreshQueuedCount();
-      } catch (cause) {
-        if (!signal?.aborted && contextRef.current === forContext) setSyncError(messageOf(cause));
-      }
-      if (!signal?.aborted) await load(signal);
     },
     [account, api, apply, load, matchId, refreshQueuedCount, tournamentId],
   );
@@ -106,7 +121,8 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     setReadError("");
     setCommandError("");
     setSyncError("");
-    setSyncBlocked(false);
+    setBlockedCode(null);
+    setSyncing(false);
     setBusy(false);
     setQueuedCount(0);
     const controller = new AbortController();
@@ -129,7 +145,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     void api.prepareRecording(tournamentId, matchId, account).catch((cause: unknown) => {
       if (active && contextRef.current === contextKey) {
         setSyncError(messageOf(cause));
-        if (cause instanceof RecordingBlockedError) setSyncBlocked(true);
+        if (cause instanceof RecordingBlockedError) setBlockedCode(cause.block.code ?? "REFUSED");
       }
     });
     return () => {
@@ -152,11 +168,14 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
       if (document.visibilityState === "visible") void resume();
     };
     const onOnline = () => void resume();
+    const onOffline = () => setOnline(false);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
     };
   }, [resume]);
 
@@ -204,12 +223,13 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         const next = await command(current);
         if (contextRef.current !== forContext) return "stale";
         apply(next, forContext);
+        setSyncError("");
         await refreshQueuedCount();
         return "applied";
       } catch (cause) {
         if (contextRef.current !== forContext) return "stale";
         if (cause instanceof RecordingBlockedError) {
-          setSyncBlocked(true);
+          setBlockedCode(cause.block.code ?? "REFUSED");
           setSyncError(cause.message);
           await refreshQueuedCount();
           return "queued";
@@ -241,13 +261,19 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     state: currentScope ? state : null,
     error: currentScope ? syncError || commandError || readError : "",
     syncError: currentScope ? syncError : "",
-    syncBlocked: currentScope && syncBlocked,
+    syncBlocked: currentScope && blockedCode !== null,
+    syncStale:
+      currentScope &&
+      (blockedCode === "OFFICIATING_REVISION_CONFLICT" ||
+        blockedCode === "OFFICIATING_DEVICE_CONFLICT"),
+    online,
+    syncing: currentScope && syncing,
     busy: currentScope && busy,
     queuedCount: currentScope ? queuedCount : 0,
     act,
     reload: () => resume(),
     closeRecording: async () => {
-      if (busy || !account) return;
+      if (busy || syncing || !online || !account) return;
       setBusy(true);
       setCommandError("");
       try {
@@ -257,7 +283,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         await load();
       } catch (cause) {
         setSyncError(messageOf(cause));
-        if (cause instanceof RecordingBlockedError) setSyncBlocked(true);
+        if (cause instanceof RecordingBlockedError) setBlockedCode(cause.block.code ?? "REFUSED");
         await load();
       } finally {
         setBusy(false);

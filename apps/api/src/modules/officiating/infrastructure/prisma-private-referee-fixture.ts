@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { PrismaClient } from "@hooma/database";
-import type { PrivateRefereeFixtureCreate } from "@hooma/contracts/officiating";
+import type { Prisma, PrismaClient } from "@hooma/database";
+import type {
+  PrivateRefereeFixtureCreate,
+  PrivateRefereeParticipantAdd,
+} from "@hooma/contracts/officiating";
 import type { RefereeFixturePort } from "../application/referee-board.store.js";
 import { OfficiatingError } from "../domain/officiating-error.js";
 import { numberPrivateParticipants } from "../domain/private-participants.js";
@@ -18,22 +21,6 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
         "OFFICIATING_NOT_READY",
         "Participant or guardian consent is required",
       );
-    const participants = [
-      ...numberPrivateParticipants(input.home).map((player) => ({
-        ...player,
-        side: "HOME" as const,
-      })),
-      ...numberPrivateParticipants(input.away).map((player) => ({
-        ...player,
-        side: "AWAY" as const,
-      })),
-    ];
-    if (
-      !["HOME", "AWAY"].every((side) =>
-        participants.some((player) => player.side === side && player.role === "STARTER"),
-      )
-    )
-      throw new OfficiatingError("OFFICIATING_NOT_READY", "Each side needs a starter");
     return this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${ownerUserId} FOR UPDATE`;
       const owner = await tx.user.findUnique({
@@ -49,6 +36,35 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
           "A registered HOOMA referee is required",
         );
       const now = this.now();
+      const accounts = await this.registeredUsers(
+        tx,
+        [...input.home, ...input.away].map((player) => player.registeredUsername),
+        now,
+      );
+      const registered = new Set<string>();
+      const participants: Prisma.OfficiatingPrivateParticipantUncheckedCreateWithoutFixtureInput[] =
+        [];
+      for (const [side, players] of [
+        ["HOME", input.home],
+        ["AWAY", input.away],
+      ] as const) {
+        const numbered = numberPrivateParticipants(players);
+        for (const [index, player] of numbered.entries()) {
+          const registeredUserId = resolvedParticipant(
+            accounts,
+            players[index]?.registeredUsername,
+          );
+          if (registeredUserId && registered.has(registeredUserId)) throw duplicatePlayer();
+          if (registeredUserId) registered.add(registeredUserId);
+          participants.push({ ...player, side, registeredUserId, id: `external-${randomUUID()}` });
+        }
+      }
+      if (
+        !["HOME", "AWAY"].every((side) =>
+          participants.some((player) => player.side === side && player.role === "STARTER"),
+        )
+      )
+        throw new OfficiatingError("OFFICIATING_NOT_READY", "Each side needs a starter");
       const fixture = await tx.officiatingPrivateFixture.create({
         data: {
           ownerUserId,
@@ -57,10 +73,7 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
           scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
           consentedAt: now,
           participants: {
-            create: participants.map((player) => ({
-              ...player,
-              id: `external-${randomUUID()}`,
-            })),
+            create: participants,
           },
           board: {
             create: {
@@ -76,10 +89,118 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
             },
           },
         },
-        select: { id: true },
+        select: { id: true, shareToken: true },
       });
       return fixture;
     });
+  }
+
+  private async registeredUsers(
+    tx: Prisma.TransactionClient,
+    usernames: (string | undefined)[],
+    now: Date,
+  ) {
+    const names = [...new Set(usernames.flatMap((name) => (name ? [name.toLowerCase()] : [])))];
+    if (!names.length) return new Map<string, string>();
+    const accounts = await tx.userPresentation.findMany({
+      where: {
+        username: { in: names },
+        user: {
+          sanctionsReceived: {
+            none: {
+              actionType: "ACCOUNT_DISABLED",
+              clearedAt: null,
+              OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+            },
+          },
+        },
+      },
+      select: { username: true, userId: true },
+    });
+    return new Map(accounts.map((account) => [account.username, account.userId]));
+  }
+
+  async addParticipant(
+    ownerUserId: string,
+    fixtureId: string,
+    input: PrivateRefereeParticipantAdd,
+  ) {
+    if (input.consentAttested !== true)
+      throw new OfficiatingError(
+        "OFFICIATING_NOT_READY",
+        "Participant or guardian consent is required",
+      );
+    return this.db.$transaction(async (tx) => {
+      await this.lockOwnedFixture(tx, ownerUserId, fixtureId);
+      const board = await tx.officiatingMatch.findUniqueOrThrow({
+        where: { privateFixtureId: fixtureId },
+        select: {
+          id: true,
+          kickedOffAt: true,
+          revision: true,
+          assignments: {
+            where: { status: "ACTIVE", officialUserId: ownerUserId },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      });
+      if (!board.assignments.length)
+        throw new OfficiatingError(
+          "OFFICIATING_FORBIDDEN",
+          "Only the assigned referee may add players",
+        );
+      if (board.kickedOffAt)
+        throw new OfficiatingError(
+          "OFFICIATING_INVALID_TRANSITION",
+          "The participant list is frozen at kickoff",
+        );
+      if (board.revision !== input.expectedRevision)
+        throw new OfficiatingError(
+          "OFFICIATING_REVISION_CONFLICT",
+          "The fixture changed. Reload before adding a player",
+        );
+      const existing = await tx.officiatingPrivateParticipant.findMany({
+        where: { fixtureId },
+        select: { number: true, role: true, side: true, registeredUserId: true },
+      });
+      const side = existing.filter((player) => player.side === input.side);
+      if (side.length >= 50)
+        throw new OfficiatingError(
+          "OFFICIATING_PARTICIPANT_INVALID",
+          "This side already has 50 players",
+        );
+      const player = numberPrivateParticipants([...side, input]).at(-1)!;
+      const accounts = await this.registeredUsers(tx, [input.registeredUsername], this.now());
+      const registeredUserId = resolvedParticipant(accounts, input.registeredUsername);
+      if (registeredUserId && existing.some((row) => row.registeredUserId === registeredUserId))
+        throw duplicatePlayer();
+      const created = await tx.officiatingPrivateParticipant.create({
+        data: {
+          ...player,
+          id: `external-${randomUUID()}`,
+          fixtureId,
+          side: input.side,
+          registeredUserId,
+        },
+        select: { id: true },
+      });
+      await tx.officiatingMatch.update({
+        where: { id: board.id },
+        data: { revision: { increment: 1 } },
+      });
+      return created;
+    });
+  }
+
+  private async lockOwnedFixture(
+    tx: Prisma.TransactionClient,
+    ownerUserId: string,
+    fixtureId: string,
+  ) {
+    const [fixture] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "OfficiatingPrivateFixture" WHERE id = ${fixtureId} AND "ownerUserId" = ${ownerUserId} FOR UPDATE`;
+    if (!fixture) throw new OfficiatingError("OFFICIATING_FIXTURE_NOT_FOUND", "Fixture not found");
   }
 
   async load(viewerUserId: string, ownerContextId: string, fixtureId: string) {
@@ -118,12 +239,18 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
   }
 
   /** Read-only share lookup; the write-side load above remains owner-only. */
-  async loadShared(viewerUserId: string | null, fixtureId: string) {
-    const fixture = await this.db.officiatingPrivateFixture.findUnique({
-      where: { id: fixtureId },
+  async loadShared(viewerUserId: string | null, shareKey: string) {
+    const fixture = await this.db.officiatingPrivateFixture.findFirst({
+      where: {
+        OR: [
+          { shareToken: shareKey },
+          ...(viewerUserId ? [{ id: shareKey, ownerUserId: viewerUserId }] : []),
+        ],
+      },
       select: {
         id: true,
         ownerUserId: true,
+        shareToken: true,
         homeName: true,
         awayName: true,
         scheduledAt: true,
@@ -144,6 +271,7 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
       privateFixtureId: fixture.id,
       privateConsentAttested: Boolean(fixture.consentedAt),
       isOrganizer: viewerUserId === fixture.ownerUserId,
+      ...(viewerUserId === fixture.ownerUserId && { privateShareToken: fixture.shareToken }),
       homeEntryId: "HOME",
       awayEntryId: "AWAY",
       homeName: fixture.homeName,
@@ -164,13 +292,10 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
   /** Redact only the mutable display label; the identifier, shirt number, timeline and report never change. */
   async anonymize(ownerUserId: string, fixtureId: string, participantId: string) {
     return this.db.$transaction(async (tx) => {
-      const [fixture] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM "OfficiatingPrivateFixture" WHERE id = ${fixtureId} AND "ownerUserId" = ${ownerUserId} FOR UPDATE`;
-      if (!fixture)
-        throw new OfficiatingError("OFFICIATING_FIXTURE_NOT_FOUND", "Fixture not found");
+      await this.lockOwnedFixture(tx, ownerUserId, fixtureId);
       const saved = await tx.officiatingPrivateParticipant.updateMany({
         where: { id: participantId, fixtureId },
-        data: { nickname: null },
+        data: { nickname: null, registeredUserId: null },
       });
       if (!saved.count)
         throw new OfficiatingError(
@@ -180,4 +305,22 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
       return { anonymized: true };
     });
   }
+}
+
+function duplicatePlayer() {
+  return new OfficiatingError(
+    "OFFICIATING_COMMAND_CONFLICT",
+    "This HOOMA player is already on the fixture roster",
+  );
+}
+
+function resolvedParticipant(accounts: Map<string, string>, username: string | undefined) {
+  if (!username) return null;
+  const account = accounts.get(username.toLowerCase());
+  if (!account)
+    throw new OfficiatingError(
+      "OFFICIATING_PARTICIPANT_INVALID",
+      "Choose an active HOOMA username",
+    );
+  return account;
 }

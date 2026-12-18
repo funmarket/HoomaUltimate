@@ -126,6 +126,10 @@
       "types": "./src/officiating/TeamGameRefereePage.tsx",
       "default": "./dist/officiating/TeamGameRefereePage.js"
     },
+    "./referee-center": {
+      "types": "./src/officiating/RefereeCenterPage.tsx",
+      "default": "./dist/officiating/RefereeCenterPage.js"
+    },
     "./private-referee": {
       "types": "./src/officiating/PrivateRefereePage.tsx",
       "default": "./dist/officiating/PrivateRefereePage.js"

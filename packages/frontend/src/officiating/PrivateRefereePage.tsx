@@ -1,22 +1,21 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type {
-  PrivateRefereeFixtureCreate,
-  PrivateRefereeShare,
-} from "@hooma/contracts/officiating";
+import { useHoomaTranslation } from "@hooma/ui";
+import type { PrivateRefereeShare } from "@hooma/contracts/officiating";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { createRefereeBoardApi } from "./api";
 import { RefereeBoardPanel } from "./RefereeBoardPanel";
+import {
+  emptyPrivatePlayer,
+  privatePlayerInput,
+  PrivatePlayerFields,
+  type PrivatePlayerDraft,
+} from "./PrivateFixtureRoster";
 import "../forms/hooma-form.css";
 import "./private-referee.css";
 
-type DraftPlayer = {
-  key: number;
-  nickname: string;
-  number: string;
-  role: "STARTER" | "BENCH";
-};
+type DraftPlayer = PrivatePlayerDraft & { key: number };
 
 export function PrivateRefereePage({ fixtureId }: { fixtureId: string }) {
   const account = useIdentityScope() ?? null;
@@ -37,23 +36,33 @@ function PrivateRefereeWorkspace({
   account: string | null;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
+  const { language } = useHoomaTranslation();
+  const isArabic = language === "ar";
   const api = useMemo(() => createRefereeBoardApi(transport, "PRIVATE"), [transport]);
   const navigate = useNavigate();
   const nextKey = useRef(2);
-  const [home, setHome] = useState<DraftPlayer[]>([
-    { key: 0, nickname: "", number: "", role: "STARTER" },
-  ]);
-  const [away, setAway] = useState<DraftPlayer[]>([
-    { key: 1, nickname: "", number: "", role: "STARTER" },
-  ]);
+  const [home, setHome] = useState<DraftPlayer[]>([{ key: 0, ...emptyPrivatePlayer() }]);
+  const [away, setAway] = useState<DraftPlayer[]>([{ key: 1, ...emptyPrivatePlayer() }]);
   const [homeName, setHomeName] = useState("");
   const [awayName, setAwayName] = useState("");
+  const [scheduledAt, setScheduledAt] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [share, setShare] = useState<PrivateRefereeShare | null>(null);
   const [shareLoading, setShareLoading] = useState(fixtureId !== "new");
   const [shareMessage, setShareMessage] = useState("");
+  const [shareVersion, setShareVersion] = useState(0);
+  const [shareError, setShareError] = useState("");
+  const refreshShare = useCallback(() => setShareVersion((version) => version + 1), []);
+  useEffect(() => {
+    if (fixtureId === "new") return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refreshShare();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [fixtureId, refreshShare]);
   const mounted = useRef(true);
   const pending = useRef(false);
   useEffect(() => {
@@ -66,25 +75,28 @@ function PrivateRefereeWorkspace({
   useEffect(() => {
     if (fixtureId === "new") return;
     let active = true;
-    setShareLoading(true);
+    const controller = new AbortController();
+    setShareError("");
     api
-      .readPrivateFixtureShare(fixtureId, account !== null)
+      .readPrivateFixtureShare(fixtureId, account !== null, controller.signal)
       .then((result) => {
         if (active) setShare(result);
       })
       .catch((cause) => {
-        if (active) setError(protectedError(cause, "Unable to load this match"));
+        if (active) setShareError(protectedError(cause, "Unable to load this match"));
       })
       .finally(() => {
         if (active) setShareLoading(false);
       });
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [account, api, fixtureId, protectedError]);
+  }, [account, api, fixtureId, protectedError, shareVersion]);
 
   async function shareFixture() {
-    const url = `${window.location.origin}/referee/private/${encodeURIComponent(fixtureId)}`;
+    const shareKey = (share?.access === "FULL" ? share.management?.shareToken : null) ?? fixtureId;
+    const url = `${window.location.origin}/referee/private/${encodeURIComponent(shareKey)}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: "HOOMA match report", url });
@@ -98,14 +110,6 @@ function PrivateRefereeWorkspace({
     }
   }
 
-  function inputPlayers(players: DraftPlayer[]): PrivateRefereeFixtureCreate["home"] {
-    return players.map((player) => ({
-      role: player.role,
-      ...(player.nickname.trim() && { nickname: player.nickname.trim() }),
-      ...(player.number && { number: Number(player.number) }),
-    }));
-  }
-
   async function create(event: FormEvent) {
     event.preventDefault();
     if (!consent || pending.current) return;
@@ -116,9 +120,10 @@ function PrivateRefereeWorkspace({
       const result = await api.createPrivateFixture({
         homeName: homeName.trim(),
         awayName: awayName.trim(),
-        home: inputPlayers(home),
-        away: inputPlayers(away),
+        home: home.map(privatePlayerInput),
+        away: away.map(privatePlayerInput),
         consentAttested: true,
+        ...(scheduledAt && { scheduledAt: new Date(scheduledAt).toISOString() }),
       });
       if (mounted.current)
         navigate(`/referee/private/${encodeURIComponent(result.id)}`, {
@@ -144,42 +149,11 @@ function PrivateRefereeWorkspace({
         <legend>{name} players</legend>
         {players.map((player, index) => (
           <div className="private-referee__player" key={player.key}>
-            <label className="hooma-field">
-              Nickname (optional)
-              <input
-                dir="auto"
-                value={player.nickname}
-                maxLength={80}
-                aria-label={`${name} player ${index + 1} nickname`}
-                onChange={(e) => update(player.key, { nickname: e.target.value })}
-              />
-            </label>
-            <label className="hooma-field">
-              Shirt number (optional)
-              <input
-                type="number"
-                min={1}
-                max={999}
-                step={1}
-                value={player.number}
-                aria-label={`${name} player ${index + 1} shirt number`}
-                onChange={(e) => update(player.key, { number: e.target.value })}
-              />
-            </label>
-            <label className="hooma-field">
-              Role
-              <select
-                value={player.role}
-                onChange={(e) =>
-                  update(player.key, {
-                    role: e.target.value === "BENCH" ? "BENCH" : "STARTER",
-                  })
-                }
-              >
-                <option value="STARTER">Starter</option>
-                <option value="BENCH">Bench</option>
-              </select>
-            </label>
+            <PrivatePlayerFields
+              label={`${name} player ${index + 1}`}
+              player={player}
+              update={(patch) => update(player.key, patch)}
+            />
             <button
               className="referee-board-panel__action"
               type="button"
@@ -199,9 +173,7 @@ function PrivateRefereeWorkspace({
               ...players,
               {
                 key: nextKey.current++,
-                nickname: "",
-                number: "",
-                role: "STARTER",
+                ...emptyPrivatePlayer(),
               },
             ])
           }
@@ -214,16 +186,24 @@ function PrivateRefereeWorkspace({
 
   return (
     <div className="hooma-lane--content private-referee">
-      <Link to="/profile?refereeCenter=1">Back to Referee Center</Link>
+      {account && (fixtureId === "new" || (share?.access === "FULL" && share.management)) ? (
+        <Link to="/referee/center/my-games">Back to Referee Center</Link>
+      ) : null}
       {fixtureId !== "new" ? (
-        <section className="panel private-referee__share" aria-labelledby="shared-match-title">
+        <section
+          className="panel private-referee__share"
+          aria-labelledby="shared-match-title"
+          dir="ltr"
+        >
           {shareLoading ? <p>Loading match…</p> : null}
           {share ? (
             <>
               <div className="private-referee__share-heading">
                 <div>
                   <h1 id="shared-match-title">
-                    {share.homeName} <span aria-hidden="true">vs</span> {share.awayName}
+                    <bdi>{share.homeName}</bdi>{" "}
+                    <span aria-hidden="true">{isArabic ? "ضد" : "vs"}</span>{" "}
+                    <bdi>{share.awayName}</bdi>
                   </h1>
                   {share.scheduledAt ? <p>{new Date(share.scheduledAt).toLocaleString()}</p> : null}
                 </div>
@@ -245,17 +225,31 @@ function PrivateRefereeWorkspace({
               ) : (
                 <p>Match not started</p>
               )}
-              {share.access === "TEASER" ? (
+              {shareError ? null : share.access === "TEASER" ? (
                 <div className="private-referee__account-gate">
                   {share.redactedLabels.length ? (
-                    <p>Participant labels: {share.redactedLabels.join(", ")}</p>
+                    <p dir={isArabic ? "rtl" : "ltr"}>
+                      {isArabic ? "أرقام اللاعبين:" : "Participant labels:"}{" "}
+                      <bdi>{share.redactedLabels.join(", ")}</bdi>
+                    </p>
                   ) : null}
-                  <p>Sign in or create a free HOOMA account to view full match stats</p>
-                  <Link
-                    to={`/profile?returnTo=${encodeURIComponent(`/referee/private/${fixtureId}`)}`}
-                  >
-                    Sign in or create a free account
-                  </Link>
+                  <p dir={isArabic ? "rtl" : "ltr"}>
+                    {isArabic
+                      ? "سجّل الدخول أو اعمل حساب مجاني باش تشوف إحصائيات الماتش الكل"
+                      : "Sign in or create a free HOOMA account to view full match stats"}
+                  </p>
+                  <div className="private-referee__gate-actions">
+                    <Link
+                      to={`/login?returnTo=${encodeURIComponent(`/referee/private/${fixtureId}`)}`}
+                    >
+                      Sign in
+                    </Link>
+                    <Link
+                      to={`/register?returnTo=${encodeURIComponent(`/referee/private/${fixtureId}`)}`}
+                    >
+                      Create a free account
+                    </Link>
+                  </div>
                 </div>
               ) : (
                 <>
@@ -294,7 +288,11 @@ function PrivateRefereeWorkspace({
                           {event.kind === "SUB"
                             ? "Substitution"
                             : event.kind === "CARD"
-                              ? `${event.cardKind === "YELLOW" ? "Yellow" : "Red"} card`
+                              ? event.cardKind === "YELLOW"
+                                ? "Yellow card"
+                                : event.cardKind === "RED"
+                                  ? "Red card"
+                                  : "Warning"
                               : event.kind === "FOUL"
                                 ? "Foul"
                                 : "Goal"}
@@ -315,15 +313,26 @@ function PrivateRefereeWorkspace({
                     ))}
                     {!share.events.length ? <p>No match events recorded.</p> : null}
                   </div>
-                  {share.viewerIsOwner ? (
-                    <RefereeBoardPanel api={api} tournamentId={fixtureId} matchId={fixtureId} />
-                  ) : null}
                 </>
               )}
               {shareMessage ? <p role="status">{shareMessage}</p> : null}
             </>
-          ) : !shareLoading ? (
-            <p role="alert">{error || "This match could not be found."}</p>
+          ) : null}
+          {shareError ? (
+            <div>
+              <p role="alert">{shareError}</p>
+              <button type="button" className="referee-board-panel__action" onClick={refreshShare}>
+                Retry
+              </button>
+            </div>
+          ) : null}
+          {share?.access === "FULL" && share.management ? (
+            <RefereeBoardPanel
+              api={api}
+              tournamentId={share.management.fixtureId}
+              matchId={share.management.fixtureId}
+              onPrivateChange={refreshShare}
+            />
           ) : null}
         </section>
       ) : account ? (
@@ -353,6 +362,14 @@ function PrivateRefereeWorkspace({
               onChange={(event) => setAwayName(event.target.value)}
             />
           </label>
+          <label className="hooma-field">
+            Kickoff date and time (optional)
+            <input
+              type="datetime-local"
+              value={scheduledAt}
+              onChange={(event) => setScheduledAt(event.target.value)}
+            />
+          </label>
           {sideForm("Home", home, setHome)}
           {sideForm("Away", away, setAway)}
           <label className="private-referee__consent">
@@ -362,8 +379,8 @@ function PrivateRefereeWorkspace({
               onChange={(event) => setConsent(event.target.checked)}
               required
             />
-            I confirm the players, or their guardians if minors, consented to participate and have
-            match events recorded.
+            I confirm the players, or their guardians if minors, agree to participate and to let
+            signed-in HOOMA users see their chosen labels and recorded match events.
           </label>
           {error ? <p role="alert">{error}</p> : null}
           <button className="referee-board-panel__action" type="submit" disabled={busy || !consent}>

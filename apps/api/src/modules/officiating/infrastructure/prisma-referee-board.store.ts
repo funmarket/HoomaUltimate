@@ -1,8 +1,13 @@
+import { writeRefereeAppointment } from "../application/referee-board.service.js";
+import { playOrganizer, playLineup } from "./prisma-play-referee-fixture.js";
+import { readTeamRefereeCandidates } from "./prisma-referee-roster.reader.js";
 import { OfficiatingError } from "../domain/officiating-error.js";
 import { privateParticipantLabel } from "../domain/private-participants.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   extraTimeRulesSchema,
+  officiatingPreparationRecordSchema,
+  regulationRulesSchema,
   officiatingStoppageReasonSchema,
   shootoutLedgerSchema,
 } from "@hooma/contracts/officiating";
@@ -33,6 +38,12 @@ type FinalizeResult = (
 
 export interface TeamGameBoardContext {
   lock(tx: Tx, gameId: string): Promise<void>;
+  preMatch(
+    db: Tx,
+    gameId: string,
+    actor: string,
+    now: Date,
+  ): Promise<{ lineup: LineupRow[]; ready: boolean }>;
   lineup(db: Tx, gameId: string): Promise<LineupRow[]>;
   kickoff(tx: Tx, gameId: string, officialId: string, now: Date): Promise<LineupRow[]>;
   assertReviewer(tx: Tx, gameId: string, userId: string): Promise<void>;
@@ -44,10 +55,15 @@ type BoardRecord = {
   tournamentMatchId: string | null;
   teamGameId: string | null;
   privateFixtureId: string | null;
+  playEventId: string | null;
   enabled: boolean;
   rulesRevision: number | null;
   periodSeconds: number | null;
   extraTimeRules: Prisma.JsonValue;
+  preparation: Prisma.JsonValue;
+  regulationRules: Prisma.JsonValue;
+  halfTimeEndsAt: Date | null;
+  regulationSecondHalfOffsetSeconds: number | null;
   phase: BoardRow["phase"];
   periodStartedAt: Date | null;
   elapsedBeforePeriodSeconds: number;
@@ -142,8 +158,12 @@ const OPEN_STATUSES: AssignmentStatus[] = ["PENDING", "ACTIVE"];
 
 function toBoard(record: BoardRecord): BoardRow {
   if (
-    [record.tournamentMatchId, record.teamGameId, record.privateFixtureId].filter(Boolean)
-      .length !== 1
+    [
+      record.tournamentMatchId,
+      record.teamGameId,
+      record.privateFixtureId,
+      record.playEventId,
+    ].filter(Boolean).length !== 1
   ) {
     throw new OfficiatingError(
       "OFFICIATING_MATCH_CONTEXT_INVALID",
@@ -153,11 +173,20 @@ function toBoard(record: BoardRecord): BoardRow {
   return {
     id: record.id,
     enabled: record.enabled,
+    preparation:
+      record.preparation === null
+        ? null
+        : officiatingPreparationRecordSchema.parse(record.preparation),
+    halfTimeEndsAt: record.halfTimeEndsAt,
+    regulationSecondHalfOffsetSeconds: record.regulationSecondHalfOffsetSeconds,
     rules:
       record.rulesRevision !== null && record.periodSeconds !== null
         ? {
             revision: record.rulesRevision,
             periodSeconds: record.periodSeconds,
+            ...(record.regulationRules !== null && {
+              regulation: regulationRulesSchema.parse(record.regulationRules),
+            }),
             ...(record.extraTimeRules !== null && {
               extraTime: extraTimeRulesSchema.parse(record.extraTimeRules),
             }),
@@ -263,8 +292,10 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
     private readonly teamGame?: TeamGameBoardContext,
     private readonly finalizeResult?: FinalizeResult,
     private readonly privateFixtures = false,
+    private readonly playEvents = false,
   ) {
-    if (teamGame && privateFixtures) throw new Error("Choose one Board context");
+    if ([teamGame, privateFixtures, playEvents].filter(Boolean).length > 1)
+      throw new Error("Choose one Board context");
   }
 
   transaction<T>(work: (tx: FixtureTx) => Promise<T>): Promise<T> {
@@ -272,7 +303,7 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
     if (current) return work(current);
     return this.db.$transaction((tx) => {
       const resultWriter = this.finalizeResult;
-      const fixture = fixtureTx(tx, this.teamGame, this.privateFixtures);
+      const fixture = fixtureTx(tx, this.teamGame, this.privateFixtures, this.playEvents);
       const context = resultWriter
         ? {
             ...fixture,
@@ -284,6 +315,17 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
     });
   }
 
+  preMatchTeamRoster(matchId: string, actor: string, now: Date) {
+    return (
+      this.teamGame?.preMatch(this.db, matchId, actor, now) ??
+      Promise.resolve({ lineup: [], ready: false })
+    );
+  }
+
+  appointmentCandidates(teamIds: readonly string[]) {
+    return readTeamRefereeCandidates(this.db, teamIds);
+  }
+
   async listAssignments(officialUserId: string, cursor?: string) {
     const rows = await this.db.officiatingAssignment.findMany({
       where: {
@@ -293,7 +335,9 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
           ? { privateFixture: { ownerUserId: officialUserId } }
           : this.teamGame
             ? { teamGameId: { not: null } }
-            : { tournamentMatchId: { not: null } },
+            : this.playEvents
+              ? { playEventId: { not: null } }
+              : { tournamentMatchId: { not: null } },
         ...(cursor ? { id: { gt: cursor } } : {}),
       },
       orderBy: { id: "asc" },
@@ -305,6 +349,7 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
           select: {
             teamGameId: true,
             privateFixtureId: true,
+            playEventId: true,
             match: { select: { id: true, tournamentId: true } },
           },
         },
@@ -330,6 +375,12 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
           status: row.status,
           context: { type: "PRIVATE", fixtureId: board.privateFixtureId },
         });
+      } else if (board.playEventId) {
+        items.push({
+          id: row.id,
+          status: row.status,
+          context: { type: "PLAY", eventId: board.playEventId },
+        });
       } else if (board.teamGameId) {
         items.push({
           id: row.id,
@@ -347,16 +398,20 @@ export class PrismaRefereeBoardStore implements RefereeBoardStore {
         ? { privateFixtureId: tournamentMatchId }
         : this.teamGame
           ? { teamGameId: tournamentMatchId }
-          : { tournamentMatchId },
+          : this.playEvents
+            ? { playEventId: tournamentMatchId }
+            : { tournamentMatchId },
     });
     const lineup = this.privateFixtures
       ? await privateLineup(this.db, tournamentMatchId)
       : this.teamGame
         ? await this.teamGame.lineup(this.db, tournamentMatchId)
-        : await this.db.tournamentMatchLineup.findMany({
-            where: { matchId: tournamentMatchId },
-            select: { userId: true, entryId: true, role: true },
-          });
+        : this.playEvents
+          ? await playLineup(this.db, tournamentMatchId)
+          : await this.db.tournamentMatchLineup.findMany({
+              where: { matchId: tournamentMatchId },
+              select: { userId: true, entryId: true, role: true },
+            });
     if (!record) {
       return {
         board: null,
@@ -545,9 +600,48 @@ async function privateLineup(db: Db | Tx, fixtureId: string): Promise<LineupRow[
   }));
 }
 
-function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext, privateFixtures = false): FixtureTx {
+/** Run from the Event creation transaction so a refused invitation rolls back the Event too. */
+export async function appointRefereeOnPlayCreation(
+  transaction: Tx,
+  eventId: string,
+  organizerId: string,
+  username: string,
+): Promise<void> {
+  const tx = fixtureTx(transaction, undefined, false, true);
+  const board = await tx.lockBoard(eventId, eventId);
+  if (!(await tx.isFixtureOrganizer(eventId, organizerId))) {
+    throw new OfficiatingError("OFFICIATING_FORBIDDEN", "Only the organizer may appoint a referee");
+  }
+  const expectedRevision = 0;
+  if (board.revision !== expectedRevision) {
+    throw new OfficiatingError("OFFICIATING_REVISION_CONFLICT", "The referee setup changed");
+  }
+  await writeRefereeAppointment(
+    tx,
+    board,
+    organizerId,
+    { mode: "USERNAME", username, expectedRevision },
+    new Date(),
+  );
+}
+
+function fixtureTx(
+  tx: Tx,
+  teamGame?: TeamGameBoardContext,
+  privateFixtures = false,
+  playEvents = false,
+): FixtureTx {
   let deviceCommandAt: Date | null = null;
   return {
+    async isFixtureOrganizer(tournamentId, userId) {
+      if (playEvents) return playOrganizer(tx, tournamentId, userId, true);
+      return Boolean(
+        await tx.tournament.findFirst({
+          where: { id: tournamentId, organizerUserId: userId },
+          select: { id: true },
+        }),
+      );
+    },
     setDeviceCommandTime(at) {
       deviceCommandAt = at;
     },
@@ -558,6 +652,14 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext, privateFixtures = fa
       // Always lock the context owner first. TeamGame setup creates the board only after both coaches agree.
       if (privateFixtures) {
         await tx.$queryRaw`SELECT id FROM "OfficiatingPrivateFixture" WHERE id = ${tournamentMatchId} FOR UPDATE`;
+      } else if (playEvents) {
+        await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${tournamentMatchId} AND type = 'PLAY' FOR UPDATE`;
+        const event = await tx.event.findFirst({
+          where: { id: tournamentMatchId, type: "PLAY", status: "PUBLISHED" },
+          select: { id: true },
+        });
+        if (!event)
+          throw new OfficiatingError("OFFICIATING_FIXTURE_NOT_FOUND", "Active Play game not found");
       } else if (teamGame) await teamGame.lock(tx, tournamentMatchId);
       else await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
       const created = privateFixtures
@@ -570,12 +672,19 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext, privateFixtures = fa
               where: { teamGameId: tournamentMatchId },
               select: { id: true },
             })
-          : await tx.officiatingMatch.upsert({
-              where: { tournamentMatchId },
-              create: { tournamentMatchId },
-              update: {},
-              select: { id: true },
-            });
+          : playEvents
+            ? await tx.officiatingMatch.upsert({
+                where: { playEventId: tournamentMatchId },
+                create: { playEventId: tournamentMatchId },
+                update: {},
+                select: { id: true },
+              })
+            : await tx.officiatingMatch.upsert({
+                where: { tournamentMatchId },
+                create: { tournamentMatchId },
+                update: {},
+                select: { id: true },
+              });
       if (!created)
         throw new OfficiatingError(
           "OFFICIATING_NOT_ENABLED",
@@ -588,14 +697,50 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext, privateFixtures = fa
       });
       return toBoard(record);
     },
+    ...(!playEvents &&
+      !privateFixtures &&
+      !teamGame && {
+        async tournamentKickoffFixture(tournamentId: string, matchId: string) {
+          const match = await tx.tournamentMatch.findFirst({
+            where: { id: matchId, tournamentId },
+            select: {
+              homeEntryId: true,
+              awayEntryId: true,
+              completedAt: true,
+              tournament: { select: { status: true, extraTimeRules: true } },
+            },
+          });
+          return {
+            ready: Boolean(
+              match && !match.completedAt && match.tournament.status === "IN_PROGRESS",
+            ),
+            home: match?.homeEntryId ?? null,
+            away: match?.awayEntryId ?? null,
+            ...(match?.tournament.extraTimeRules != null && {
+              extraTime: extraTimeRulesSchema.parse(match.tournament.extraTimeRules),
+            }),
+          };
+        },
+      }),
     async frozenLineup(tournamentMatchId) {
       if (privateFixtures) return privateLineup(tx, tournamentMatchId);
       if (teamGame) return teamGame.lineup(tx, tournamentMatchId);
+      if (playEvents) return playLineup(tx, tournamentMatchId);
       return tx.tournamentMatchLineup.findMany({
         where: { matchId: tournamentMatchId },
         select: { userId: true, entryId: true, role: true },
       });
     },
+    ...(playEvents && {
+      async prepareKickoff(eventId: string) {
+        const lineup = await playLineup(tx, eventId);
+        await tx.officiatingMatch.update({
+          where: { playEventId: eventId },
+          data: { playFrozenLineup: lineup.map((row) => ({ ...row })) },
+        });
+        return lineup;
+      },
+    }),
     ...(privateFixtures && {
       async prepareKickoff(fixtureId: string, actor: string) {
         const fixture = await tx.officiatingPrivateFixture.findUnique({
@@ -630,9 +775,10 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext, privateFixtures = fa
     }),
     async saveBoard(boardId, patch) {
       // Persist the frozen rule snapshot alongside the clock in the same write.
-      const { rules, shootoutLedger, ...rest } = patch;
+      const { rules, shootoutLedger, preparation, ...rest } = patch;
       const data = {
         ...rest,
+        ...(preparation !== undefined && { preparation: preparation ?? Prisma.DbNull }),
         ...(shootoutLedger !== undefined && {
           shootoutLedger: shootoutLedger ?? Prisma.DbNull,
         }),
@@ -641,6 +787,7 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext, privateFixtures = fa
               rulesRevision: rules?.revision ?? null,
               periodSeconds: rules?.periodSeconds ?? null,
               extraTimeRules: rules?.extraTime ?? Prisma.DbNull,
+              regulationRules: rules?.regulation ?? Prisma.DbNull,
             }
           : {}),
       };
@@ -829,14 +976,31 @@ function fixtureTx(tx: Tx, teamGame?: TeamGameBoardContext, privateFixtures = fa
       });
       return presentation?.userId ?? null;
     },
+    async officialByUsername(username) {
+      const presentation = await tx.userPresentation.findUnique({
+        where: { username },
+        select: { userId: true },
+      });
+      return presentation?.userId ?? null;
+    },
     async officialEligibility(userId) {
       const user = await tx.user.findUnique({
         where: { id: userId },
-        select: { id: true },
+        select: {
+          id: true,
+          sanctionsReceived: {
+            where: {
+              actionType: "ACCOUNT_DISABLED",
+              clearedAt: null,
+              OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+            },
+            select: { id: true },
+            take: 1,
+          },
+        },
       });
       if (!user) return "MISSING";
-      // An official needs a canonical display identity to be shown on the board. Sanctions and conflict-of-interest
-      // rules are not yet decided, so they are not enforced here.
+      if (user.sanctionsReceived.length) return "INELIGIBLE";
       const presentation = await tx.userPresentation.findUnique({
         where: { userId },
         select: { userId: true },
@@ -950,6 +1114,9 @@ export function teamGameBoardCommands(tx: Tx) {
         enabled: refereeId !== null,
         revision: board.revision + 1,
       });
+    },
+    resolveUsername(username: string) {
+      return boardData.officialByUsername(username);
     },
     eligible(userId: string) {
       return boardData.officialEligibility(userId);

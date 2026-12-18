@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { TournamentFrozenLineup } from "@hooma/contracts/tournaments";
+import { HoomaApiError } from "../http";
 
 /** The two lineup commands this form uses. Both are real server calls; the form simulates nothing. */
 export interface LineupFreezeApi {
@@ -119,9 +120,40 @@ export function TournamentLineupFreeze({
       setPlayers(null);
       setReadAttempt((attempt) => attempt + 1);
     } catch (caught) {
-      setError(messageOf(caught, "The lineup could not be saved. Try again."));
-      setPlayers(null);
-      setReadAttempt((attempt) => attempt + 1);
+      if (
+        caught instanceof HoomaApiError &&
+        caught.code === "TOURNAMENT_LINEUP_OPPOSING_SIDE" &&
+        caught.details &&
+        typeof caught.details === "object" &&
+        "conflictingPlayerIds" in caught.details &&
+        Array.isArray(caught.details.conflictingPlayerIds)
+      ) {
+        const ids = caught.details.conflictingPlayerIds;
+        const names = (players ?? [])
+          .filter(({ userId }) => ids.includes(userId))
+          .map(({ name }) => name);
+        setError(
+          names.length
+            ? `A player can only appear on one side in this match. Remove ${names.join(", ")} from your starters or bench to save.`
+            : caught.message,
+        );
+      } else {
+        setError(messageOf(caught, "The lineup could not be saved. Try again."));
+        // A lost response can hide a successful freeze. Reconcile without clearing the draft.
+        if (
+          !(caught instanceof HoomaApiError) ||
+          caught.status >= 500 ||
+          caught.code === "TOURNAMENT_LINEUP_FROZEN"
+        ) {
+          const saved = await api
+            .readFrozenLineup(tournamentId, matchId, entryId)
+            .catch(() => null);
+          if (saved) {
+            setPlayers(null);
+            setReadAttempt((attempt) => attempt + 1);
+          }
+        }
+      }
     } finally {
       setBusy(false);
     }

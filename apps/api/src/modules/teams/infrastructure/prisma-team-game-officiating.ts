@@ -1,4 +1,5 @@
 import type {
+  MatchRefereeCandidate,
   TeamGameOfficiatingSetup,
   TeamGameOfficiatingSetupState,
 } from "@hooma/contracts/officiating";
@@ -24,6 +25,8 @@ export interface TeamGameBoardSetupPort {
     reportStatus: string | null;
   } | null>;
   eligible(tx: Tx, userId: string): Promise<boolean>;
+  resolveUsername(tx: Tx, username: string): Promise<string | null>;
+  candidates(teamIds: readonly string[]): Promise<MatchRefereeCandidate[]>;
   appoint(tx: Tx, gameId: string, referee: string | null, actor: string, now: Date): Promise<void>;
 }
 
@@ -52,7 +55,10 @@ function forbidden(): never {
 }
 
 async function challengeGame(tx: Tx, id: string): Promise<Game> {
-  const game = await tx.teamGame.findUnique({ where: { id }, select: gameSelect });
+  const game = await tx.teamGame.findUnique({
+    where: { id },
+    select: gameSelect,
+  });
   if (
     !game ||
     game.kind !== "CHALLENGE" ||
@@ -81,7 +87,11 @@ async function viewerFor(tx: Tx, game: Game, userId: string) {
   const referee = agreement?.refereeUserId === userId;
   const reviewer = agreement?.reviewerUserId === userId && sides.length === 0;
   if (!sides.length && !referee && !reviewer) throw notFound();
-  return { coachSide: sides.length === 1 ? sides[0]! : null, referee, reviewer };
+  return {
+    coachSide: sides.length === 1 ? sides[0]! : null,
+    referee,
+    reviewer,
+  };
 }
 
 export class PrismaTeamGameOfficiating {
@@ -186,6 +196,23 @@ export class PrismaTeamGameOfficiating {
     return [...lineups.HOME.players, ...lineups.AWAY.players];
   }
 
+  async preMatch(db: Tx, gameId: string, actor: string, now: Date) {
+    const game = await challengeGame(db, gameId);
+    if (game.officiatingAgreement?.refereeUserId !== actor) return { lineup: [], ready: false };
+    const lineups = await readOfficiatingLineups(db, game);
+    let ready = false;
+    try {
+      await this.kickoffRoster(db, game, actor, now, lineups);
+      ready = true;
+    } catch (error) {
+      if (!(error instanceof TeamError && error.statusCode === 409)) throw error;
+    }
+    const lineup = [...(lineups.HOME?.players ?? []), ...(lineups.AWAY?.players ?? [])].map(
+      ({ side, ...row }) => ({ ...row, entryId: side }),
+    );
+    return { lineup, ready };
+  }
+
   async freezeAtKickoff(tx: Tx, gameId: string, officialId: string, now: Date) {
     const game = await challengeGame(tx, gameId);
     const roster = await this.kickoffRoster(tx, game, officialId, now);
@@ -223,6 +250,21 @@ export class PrismaTeamGameOfficiating {
           closeReason: agreement.abandonmentReason,
         }
       : null;
+    const nomineeIds = [
+      agreement?.refereeUserId,
+      agreement?.reviewerUserId,
+      agreement?.replacementReviewerId,
+    ].filter((id): id is string => Boolean(id));
+    const names = new Map(
+      nomineeIds.length
+        ? (
+            await this.db.userPresentation.findMany({
+              where: { userId: { in: nomineeIds } },
+              select: { userId: true, displayName: true, username: true },
+            })
+          ).map((row) => [row.userId, `${row.displayName} (@${row.username})`])
+        : [],
+    );
     return {
       revision: agreement?.revision ?? 0,
       status:
@@ -230,6 +272,8 @@ export class PrismaTeamGameOfficiating {
       coachSide,
       refereeUserId: agreement?.refereeUserId ?? null,
       reviewerUserId: agreement?.reviewerUserId ?? null,
+      refereeName: names.get(agreement?.refereeUserId ?? "") ?? null,
+      reviewerName: names.get(agreement?.reviewerUserId ?? "") ?? null,
       agreed: {
         HOME: Boolean(agreement?.homeApprovedBy),
         AWAY: Boolean(agreement?.awayApprovedBy),
@@ -242,7 +286,11 @@ export class PrismaTeamGameOfficiating {
       },
       replacement:
         agreement?.replacementReviewerId && agreement.replacementSide
-          ? { reviewerUserId: agreement.replacementReviewerId, side: agreement.replacementSide }
+          ? {
+              reviewerUserId: agreement.replacementReviewerId,
+              reviewerName: names.get(agreement.replacementReviewerId) ?? null,
+              side: agreement.replacementSide,
+            }
           : null,
       abandonment,
       canRequestAbandon:
@@ -250,6 +298,12 @@ export class PrismaTeamGameOfficiating {
       canCloseAbandoned: open && started && !inReview && Boolean(abandonment) && reviewer,
       canReplaceReviewer: open && started && !inReview && coachSide !== null,
       canStartSetup: this.enabled && open && !started && coachSide !== null,
+      ...(this.enabled &&
+        open &&
+        !started &&
+        coachSide !== null && {
+          appointmentCandidates: await this.board.candidates([game.homeTeamId, game.awayTeamId]),
+        }),
       canReady: open && !started && coachSide !== null && Boolean(lineups?.[coachSide]),
       canKickoff,
     };
@@ -277,10 +331,16 @@ export class PrismaTeamGameOfficiating {
         if (!side) forbidden();
         if (!this.enabled || agreement?.frozenRoster)
           refuse("New tracked officiating is unavailable");
-        await this.assertNominees(tx, game, input.refereeUserId, input.reviewerUserId);
+        const refereeUserId = input.refereeUsername
+          ? await this.resolveNomineeUsername(tx, input.refereeUsername, "referee")
+          : input.refereeUserId!;
+        const reviewerUserId = input.reviewerUsername
+          ? await this.resolveNomineeUsername(tx, input.reviewerUsername, "reviewer")
+          : input.reviewerUserId!;
+        await this.assertNominees(tx, game, refereeUserId, reviewerUserId);
         const proposal = {
-          refereeUserId: input.refereeUserId,
-          reviewerUserId: input.reviewerUserId,
+          refereeUserId,
+          reviewerUserId,
           homeApprovedBy: side === "HOME" ? actor : null,
           awayApprovedBy: side === "AWAY" ? actor : null,
           homeReadyDigest: null,
@@ -308,21 +368,30 @@ export class PrismaTeamGameOfficiating {
           state.inReview ||
           state.reportStatus === "CONFIRMING" ||
           state.reportStatus === "CONFIRMED" ||
-          (await tx.teamGameOfficialResult.findFirst({ where: { gameId }, select: { id: true } }))
+          (await tx.teamGameOfficialResult.findFirst({
+            where: { gameId },
+            select: { id: true },
+          }))
         ) {
           refuse("Resolve the official result before changing match review or closing the match");
         }
         if (input.command === "REQUEST_ABANDON") {
           if (!side && !viewer.referee) forbidden();
           if (agreement.abandonmentRequestedBy) refuse("Closure has already been requested");
-          await update({ abandonmentRequestedBy: actor, abandonmentRequestReason: input.reason });
+          await update({
+            abandonmentRequestedBy: actor,
+            abandonmentRequestReason: input.reason,
+          });
           return;
         }
         if (input.command === "CLOSE_ABANDON") {
           if (!viewer.reviewer) forbidden();
           if (!agreement.abandonmentRequestedBy)
             refuse("Request closure before abandoning the match");
-          await tx.teamGame.update({ where: { id: gameId }, data: { status: "ABANDONED" } });
+          await tx.teamGame.update({
+            where: { id: gameId },
+            data: { status: "ABANDONED" },
+          });
           await tx.teamGameGuestInvite.updateMany({
             where: { gameId, status: "PENDING" },
             data: { status: "CANCELLED", respondedAt: now },
@@ -331,16 +400,22 @@ export class PrismaTeamGameOfficiating {
             where: { gameId, status: "PENDING" },
             data: { status: "WITHDRAWN", respondedAt: now },
           });
-          await update({ abandonedBy: actor, abandonmentReason: input.reason, abandonedAt: now });
+          await update({
+            abandonedBy: actor,
+            abandonmentReason: input.reason,
+            abandonedAt: now,
+          });
           return;
         }
         if (!side) forbidden();
         if (input.command === "PROPOSE_REVIEWER") {
-          if (input.reviewerUserId === agreement.reviewerUserId)
-            refuse("Select a different reviewer");
-          await this.assertNominees(tx, game, agreement.refereeUserId, input.reviewerUserId);
+          const reviewerUserId = input.reviewerUsername
+            ? await this.resolveNomineeUsername(tx, input.reviewerUsername, "reviewer")
+            : input.reviewerUserId!;
+          if (reviewerUserId === agreement.reviewerUserId) refuse("Select a different reviewer");
+          await this.assertNominees(tx, game, agreement.refereeUserId, reviewerUserId);
           await update({
-            replacementReviewerId: input.reviewerUserId,
+            replacementReviewerId: reviewerUserId,
             replacementProposedBy: actor,
             replacementSide: side,
           });
@@ -413,6 +488,16 @@ export class PrismaTeamGameOfficiating {
       );
     });
     return this.state(actor, gameId);
+  }
+
+  private async resolveNomineeUsername(
+    tx: Tx,
+    username: string,
+    role: "referee" | "reviewer",
+  ): Promise<string> {
+    const userId = await this.board.resolveUsername(tx, username);
+    if (!userId) refuse(`That HOOMA username is unavailable. Choose another ${role}.`);
+    return userId;
   }
 
   private async assertNominees(tx: Tx, game: Game, referee: string, reviewer: string) {

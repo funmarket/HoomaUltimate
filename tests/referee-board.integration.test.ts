@@ -1,3 +1,4 @@
+import { preparationCommand } from "./helpers/officiating-preparation.js";
 import assert from "node:assert/strict";
 import { constants, generateKeyPairSync, privateDecrypt } from "node:crypto";
 import test from "node:test";
@@ -88,9 +89,17 @@ async function setup(
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const organizer = await db.user.create({ data: {} });
   const official = await db.user.create({ data: {} });
+  const replacementOfficial = await db.user.create({ data: {} });
   const outsider = await db.user.create({ data: {} });
-  await db.userPresentation.create({
-    data: { userId: official.id, username: `ref-${suffix}`, displayName: "Amine B." },
+  await db.userPresentation.createMany({
+    data: [
+      { userId: official.id, username: `ref-${suffix}`, displayName: "Amine B." },
+      {
+        userId: replacementOfficial.id,
+        username: `candidate-${suffix}`,
+        displayName: "Sara K.",
+      },
+    ],
   });
   const homeManager = await db.user.create({ data: {} });
   const awayManager = await db.user.create({ data: {} });
@@ -168,6 +177,9 @@ async function setup(
     match,
     organizer,
     official,
+    officialUsername: `ref-${suffix}`,
+    replacementOfficial,
+    replacementUsername: `candidate-${suffix}`,
     outsider,
     homeManager,
     awayManager,
@@ -187,6 +199,7 @@ async function setup(
             in: [
               organizer.id,
               official.id,
+              replacementOfficial.id,
               outsider.id,
               homeManager.id,
               awayManager.id,
@@ -198,6 +211,167 @@ async function setup(
     },
   };
 }
+
+test("Tournament organizer can resolve and replace a referee by username before kickoff", async () => {
+  const f = await setup();
+  try {
+    const service = f.board();
+    await db.teamResponsibilityAssignment.createMany({
+      data: [
+        { teamId: f.teams.home.id, userId: f.homeManager.id, role: "COACH" },
+        { teamId: f.teams.away.id, userId: f.awayManager.id, role: "ASSISTANT" },
+      ],
+    });
+    await db.userPresentation.createMany({
+      data: [
+        { userId: f.homeManager.id, username: `coach-${f.match.id}`, displayName: "Coach" },
+        { userId: f.awayManager.id, username: `manager-${f.match.id}`, displayName: "Manager" },
+        { userId: f.players.home1.id, username: `player-${f.match.id}`, displayName: "Player" },
+      ],
+    });
+    let state = await service.setActivation(f.organizer.id, f.tournament.id, f.match.id, {
+      enabled: true,
+      expectedRevision: 0,
+    });
+    assert.deepEqual(
+      state.appointmentCandidates?.map(({ displayName, roles }) => [displayName, roles]),
+      [
+        ["Coach", ["COACH"]],
+        ["Manager", ["MANAGER"]],
+        ["Player", ["PLAYER"]],
+      ],
+    );
+    assert.equal(
+      (await service.state(f.outsider.id, f.tournament.id, f.match.id)).appointmentCandidates,
+      undefined,
+    );
+    for (const candidate of state.appointmentCandidates ?? []) {
+      state = await service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
+        mode: "USERNAME",
+        username: candidate.username,
+        expectedRevision: state.revision,
+      });
+      assert.equal(state.assignment?.officialName, candidate.displayName);
+    }
+    state = await service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
+      mode: "USERNAME",
+      username: f.officialUsername,
+      expectedRevision: state.revision,
+    });
+    assert.equal(state.assignment?.officialName, "Amine B.");
+    state = await service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
+      mode: "USERNAME",
+      username: f.replacementUsername,
+      expectedRevision: state.revision,
+    });
+    assert.equal(state.assignment?.status, "PENDING");
+    assert.equal(state.assignment?.officialName, "Sara K.");
+    const reloaded = await f.board().state(f.organizer.id, f.tournament.id, f.match.id);
+    assert.equal(reloaded.assignment?.id, state.assignment?.id);
+    assert.equal(reloaded.assignment?.officialName, "Sara K.");
+    await assert.rejects(
+      service.appoint(f.outsider.id, f.tournament.id, f.match.id, {
+        mode: "USERNAME",
+        username: f.replacementUsername,
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    await assert.rejects(
+      service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
+        mode: "USERNAME",
+        username: `missing-${f.match.id}`,
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_OFFICIAL_NOT_ELIGIBLE" },
+    );
+    const disabled = await db.userSanction.create({
+      data: {
+        targetUserId: f.official.id,
+        actorUserId: f.organizer.id,
+        actionType: "ACCOUNT_DISABLED",
+        reason: "Integration fixture",
+      },
+    });
+    try {
+      await assert.rejects(
+        service.appoint(f.organizer.id, f.tournament.id, f.match.id, {
+          mode: "USERNAME",
+          username: f.officialUsername,
+          expectedRevision: state.revision,
+        }),
+        { code: "OFFICIATING_OFFICIAL_NOT_ELIGIBLE" },
+      );
+    } finally {
+      await db.userSanction.delete({ where: { id: disabled.id } });
+    }
+    const unchanged = await service.state(f.organizer.id, f.tournament.id, f.match.id);
+    assert.equal(unchanged.assignment?.id, state.assignment?.id);
+    assert.equal(unchanged.revision, state.revision);
+    const t = f.tournament.id;
+    const m = f.match.id;
+    await f.tournaments.freezeLineup(f.homeManager.id, t, m, f.match.homeEntryId!, {
+      starterUserIds: [f.players.home1.id],
+      benchUserIds: [],
+    });
+    await f.tournaments.freezeLineup(f.awayManager.id, t, m, f.match.awayEntryId!, {
+      starterUserIds: [f.players.away1.id],
+      benchUserIds: [],
+    });
+    state = await service.respond(f.replacementOfficial.id, t, m, {
+      decision: "ACCEPT",
+      expectedRevision: state.revision,
+    });
+    await assert.rejects(
+      service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
+      { code: "OFFICIATING_FORBIDDEN" },
+    );
+    state = await service.period(
+      f.replacementOfficial.id,
+      t,
+      m,
+      preparationCommand(state.revision),
+    );
+    const [kickoff, replacement] = await Promise.allSettled([
+      service.period(f.replacementOfficial.id, t, m, {
+        command: "KICKOFF",
+        expectedRevision: state.revision,
+      }),
+      service.appoint(f.organizer.id, t, m, {
+        mode: "USERNAME",
+        username: f.officialUsername,
+        expectedRevision: state.revision,
+      }),
+    ]);
+    assert.equal(
+      [kickoff, replacement].filter((result) => result.status === "fulfilled").length,
+      1,
+    );
+    let final = await service.state(f.organizer.id, t, m);
+    if (replacement.status === "fulfilled") {
+      final = await service.respond(f.official.id, t, m, {
+        decision: "ACCEPT",
+        expectedRevision: final.revision,
+      });
+      final = await service.period(f.official.id, t, m, {
+        command: "KICKOFF",
+        expectedRevision: final.revision,
+      });
+    }
+    assert.notEqual(final.phase, "READY");
+    await assert.rejects(
+      service.appoint(f.organizer.id, t, m, {
+        mode: "USERNAME",
+        username: f.replacementUsername,
+        expectedRevision: final.revision,
+      }),
+      { code: "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE" },
+    );
+    assert.equal((await service.state(f.organizer.id, t, m)).revision, final.revision);
+  } finally {
+    await f.cleanup();
+  }
+});
 
 test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, events, periods, no Tournament write", async () => {
   const f = await setup();
@@ -287,15 +461,12 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     assert.equal(state.viewer.role, "OFFICIAL");
     assert.equal(state.viewer.canControl, true);
 
-    // One authorized official per fixture: a second appointment is refused while one is active.
-    await assert.rejects(
-      service.appoint(f.organizer.id, t, m, { mode: "SELF", expectedRevision: 3 }),
-      { code: "OFFICIATING_ASSIGNMENT_CONFLICT" },
-    );
+    // Replacement behavior is covered with two distinct officials in the focused reassignment journey.
 
+    state = await service.period(f.official.id, t, m, preparationCommand(state.revision));
     // Kickoff needs a frozen lineup for each side. Without one it is refused, and the board does not move.
     await assert.rejects(
-      service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: 3 }),
+      service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
       { code: "OFFICIATING_NOT_READY" },
     );
     assert.equal((await service.state(f.official.id, t, m)).phase, "READY");
@@ -354,15 +525,39 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
       "time passing does not kick off",
     );
 
-    state = await service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: 3 });
+    const preparedRevision = state.revision;
+    state = await service.period(f.official.id, t, m, {
+      command: "KICKOFF",
+      expectedRevision: preparedRevision,
+    });
+    await assert.rejects(
+      service.appoint(f.organizer.id, t, m, {
+        mode: "USERNAME",
+        username: f.replacementUsername,
+        expectedRevision: state.revision,
+      }),
+      { code: "OFFICIATING_REPLACEMENT_UNAVAILABLE_LIVE" },
+    );
+    const afterRejectedReplacement = await service.state(f.organizer.id, t, m);
+    assert.equal(afterRejectedReplacement.assignment?.officialUserId, f.official.id);
+    assert.equal(afterRejectedReplacement.revision, state.revision);
     assert.equal(state.phase, "FIRST_HALF");
     assert.equal(state.clockRunning, true);
     // The rule set is frozen with the kickoff anchor, in the same transaction and under the same lock.
-    assert.deepEqual(state.rules, { revision: 1, periodSeconds: 2700 });
+    assert.deepEqual(state.rules, {
+      revision: preparedRevision,
+      periodSeconds: 2700,
+      regulation: {
+        template: "STANDARD",
+        clockMode: "CONTINUOUS",
+        resolution: "KNOCKOUT",
+        halfTimeMinutes: 0,
+      },
+    });
     assert.deepEqual(
       (await db.officiatingMatch.findUniqueOrThrow({ where: { tournamentMatchId: m } }))
         .rulesRevision,
-      1,
+      preparedRevision,
     );
     await assert.rejects(
       service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
@@ -728,9 +923,10 @@ test("Concurrent commands on one revision: exactly one is recorded, the other is
       starterUserIds: [f.players.away1.id],
       benchUserIds: [],
     });
+    const prepared = await service.period(f.organizer.id, t, m, preparationCommand(2));
     const kicked = await service.period(f.organizer.id, t, m, {
       command: "KICKOFF",
-      expectedRevision: 2,
+      expectedRevision: prepared.revision,
     });
 
     const race = (key: string) =>
@@ -1004,6 +1200,7 @@ async function reachFullTime(
     starterUserIds: [f.players.away1.id],
     benchUserIds: [],
   });
+  state = await service.period(f.official.id, t, m, preparationCommand(state.revision));
   state = await service.period(f.official.id, t, m, {
     command: "KICKOFF",
     expectedRevision: state.revision,
@@ -2333,6 +2530,8 @@ test("device replay persists acceptance separately from ACK and only closed evid
       },
     };
     const kickRecordedAt = new Date(new Date(session.serverClockAnchor).getTime() + 60_000);
+    f.clock.advance(120);
+    const acceptedAt = f.clock.now();
     const afterKick = await service.replayDeviceCommand(f.official.id, t, m, {
       epoch: session.epoch,
       token: session.token,
@@ -2343,7 +2542,32 @@ test("device replay persists acceptance separately from ACK and only closed evid
       command: kickCommand,
     });
     assert.deepEqual(afterKick.penaltySeries?.goals, { HOME: 1, AWAY: 0 });
-    const cutoff = new Date(kickRecordedAt.getTime() + 30 * 60 * 1000);
+    assert.equal(afterKick.lastShootoutActivityAt, acceptedAt.toISOString());
+    const persisted = await db.officiatingMatch.findUniqueOrThrow({
+      where: { tournamentMatchId: m },
+      select: { shootoutLedger: true },
+    });
+    assert.equal(
+      (persisted.shootoutLedger as { records: { at: string }[] }).records[0]?.at,
+      kickRecordedAt.toISOString(),
+    );
+
+    // A duplicate sporting command in a fresh envelope can reconcile a receipt without counting as activity.
+    f.clock.advance(60);
+    const duplicate = await service.replayDeviceCommand(f.official.id, t, m, {
+      epoch: session.epoch,
+      token: session.token,
+      sequence: 3,
+      idempotencyKey: "device-duplicate-kick-0001",
+      payloadDigest: devicePayloadDigest(kickCommand),
+      recordedAt: f.clock.now().toISOString(),
+      command: kickCommand,
+    });
+    assert.equal(duplicate.revision, afterKick.revision);
+    assert.equal(duplicate.penaltySeries?.kicks.length, 1);
+    assert.equal(duplicate.lastShootoutActivityAt, acceptedAt.toISOString());
+
+    const cutoff = new Date(acceptedAt.getTime() + 30 * 60 * 1000);
     assert.equal(
       await service.expire({ type: "TOURNAMENT", tournamentId: t, matchId: m }, cutoff, "KNOCKOUT"),
       false,
@@ -2353,23 +2577,26 @@ test("device replay persists acceptance separately from ACK and only closed evid
     const ack = await service.acknowledgeDeviceFlush(f.official.id, t, m, {
       epoch: session.epoch,
       token: session.token,
-      acknowledgedSequence: 2,
+      acknowledgedSequence: 3,
       outboxRemainingCount: 0,
     });
     assert.equal(ack.syncState, "SYNCED");
     const closed = await service.closeDeviceRecording(f.official.id, t, m, {
       epoch: session.epoch,
       token: session.token,
-      lastSequence: 2,
+      lastSequence: 3,
     });
     assert.equal(closed.syncState, "CLOSED");
-    assert.equal(closed.closureReceipt?.lastSequence, 2);
+    assert.equal(closed.closureReceipt?.lastSequence, 3);
     assert.equal(closed.closureReceipt?.boardRevision, afterKick.revision);
-    f.clock.advance(30 * 60);
-    assert.equal(
-      await service.expire({ type: "TOURNAMENT", tournamentId: t, matchId: m }, cutoff, "KNOCKOUT"),
-      true,
-    );
+    const context = { type: "TOURNAMENT" as const, tournamentId: t, matchId: m };
+    assert.equal(await service.expire(context, new Date(cutoff.getTime() - 1), "KNOCKOUT"), false);
+    f.clock.advance(29 * 60);
+    const interruptions = await Promise.all([
+      service.expire(context, cutoff, "KNOCKOUT"),
+      service.expire(context, cutoff, "KNOCKOUT"),
+    ]);
+    assert.equal(interruptions.filter(Boolean).length, 1);
     const interrupted = await service.state(f.organizer.id, t, m);
     assert.equal(interrupted.shootoutInterruptedAt, cutoff.toISOString());
     assert.deepEqual(interrupted.penaltySeries?.goals, { HOME: 1, AWAY: 0 });

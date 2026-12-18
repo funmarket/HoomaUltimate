@@ -109,3 +109,41 @@
     grid-column: 2;
   }
 }
+
+.private-referee__roster {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.private-referee__roster h3 {
+  margin-block: 12px 4px;
+}
+
+.private-referee__share-heading > div,
+.private-referee__events > p > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.private-referee__gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.private-referee__gate-actions > a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.private-referee__gate-actions > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+}
+
+.private-referee__share-heading > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

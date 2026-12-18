@@ -82,7 +82,7 @@ test("every Team notification type is visible in the inbox through one Team-cont
 });
 
 test("Ride lifecycle notices use the new inbox view and authorized Ride destinations", () => {
-  assert.equal(notificationInboxClientView, "14");
+  assert.equal(notificationInboxClientView, "15");
   assert.deepEqual(
     notificationTypesForView("13").filter((type) => type.startsWith("RIDE_")),
     ["RIDE_WHISTLE"],
@@ -123,4 +123,32 @@ test("Ride lifecycle notices use the new inbox view and authorized Ride destinat
       .success,
     false,
   );
+});
+
+test("Tournament invitations link to exactly the entry and remain hidden in older inbox clients", () => {
+  const type = "TOURNAMENT_TEAM_INVITED";
+  const contextId = "cup-1:entry-2";
+  const actionHref = "/tournaments/cup-1?entry=entry-2";
+  const item = { ...notice, type, contextType: "TOURNAMENT", contextId, actionHref };
+  assert.ok(!notificationTypesForView("14").includes(type));
+  assert.ok(notificationTypesForView("15").includes(type));
+  assert.equal(notificationActionHref(type, "TOURNAMENT", contextId), actionHref);
+  assert.equal(notificationActionHref(type, "TEAM", contextId), null);
+  assert.equal(notificationActionHref(type, "TOURNAMENT", "cup-1:../entry-2"), null);
+  assert.equal(
+    userNotificationPageSchema.safeParse({ unreadCount: 1, items: [item] }).success,
+    true,
+  );
+  for (const href of [
+    "/tournaments/cup-1?entry=entry-3",
+    "/tournaments/cup-1?entry=entry-2&redirect=https://example.invalid",
+  ]) {
+    assert.equal(
+      userNotificationPageSchema.safeParse({
+        unreadCount: 1,
+        items: [{ ...item, actionHref: href }],
+      }).success,
+      false,
+    );
+  }
 });
