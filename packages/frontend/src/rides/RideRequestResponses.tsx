@@ -182,7 +182,11 @@ export function RideRequestResponsePanel({
     }
   }
 
-  async function run(action: () => Promise<unknown>, failure: string, accepted = false) {
+  async function run(
+    action: () => Promise<unknown>,
+    failure: string,
+    recovery?: { readonly acceptedResponseId: string } | { readonly reconcileDriverResponse: true },
+  ) {
     const generation = ++mutationGeneration.current;
     setBusy(true);
     setActionError("");
@@ -190,10 +194,57 @@ export function RideRequestResponsePanel({
       await action();
       if (generation !== mutationGeneration.current) return;
       setLoaded(false);
-      if (accepted) onAccepted?.();
+      if (recovery && "acceptedResponseId" in recovery) onAccepted?.();
       onChanged();
     } catch (reason) {
-      if (generation === mutationGeneration.current)
+      if (
+        generation === mutationGeneration.current &&
+        recovery &&
+        "acceptedResponseId" in recovery
+      ) {
+        try {
+          const state = await loadRideDiscoveryPages(
+            (cursor) => api.listRequestResponses(requestId, cursor),
+            pageDepth.current,
+          );
+          if (generation !== mutationGeneration.current) return;
+          setResponses(state.items);
+          setNextCursor(state.nextCursor);
+          if (
+            state.items.some(
+              (row) => row.id === recovery.acceptedResponseId && row.status === "ACCEPTED",
+            )
+          ) {
+            setActionError("");
+            onAccepted?.();
+            onChanged();
+            return;
+          }
+        } catch {
+          // Keep the original mutation failure when authoritative readback also fails.
+        }
+        if (generation === mutationGeneration.current)
+          setActionError(protectedError(reason, failure));
+      } else if (
+        generation === mutationGeneration.current &&
+        recovery &&
+        "reconcileDriverResponse" in recovery
+      ) {
+        try {
+          const state = await api.getMyRequestResponse(requestId);
+          if (generation !== mutationGeneration.current) return;
+          setDriverState(state);
+          if (state.response) {
+            setActionError("");
+            onChanged();
+            return;
+          }
+        } catch {
+          // Readback failure leaves the original mutation error visible.
+        }
+        if (generation === mutationGeneration.current)
+          setActionError(protectedError(reason, failure));
+      } else if (generation === mutationGeneration.current)
         setActionError(protectedError(reason, failure));
     } finally {
       if (generation === mutationGeneration.current) setBusy(false);
@@ -240,7 +291,7 @@ export function RideRequestResponsePanel({
                     void run(
                       () => api.acceptRequestResponse(requestId, response.id),
                       "Unable to accept this driver",
-                      true,
+                      { acceptedResponseId: response.id },
                     )
                   }
                 >
@@ -427,7 +478,11 @@ export function RideRequestResponsePanel({
         className="ride-button ride-button--primary"
         type="button"
         disabled={busy}
-        onClick={() => void run(() => api.respondToRequest(requestId), "Unable to offer a lift")}
+        onClick={() =>
+          void run(() => api.respondToRequest(requestId), "Unable to offer a lift", {
+            reconcileDriverResponse: true,
+          })
+        }
       >
         Offer a lift
       </button>

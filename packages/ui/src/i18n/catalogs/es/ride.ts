@@ -17,6 +17,8 @@ const ride = {
   requestRide: "Pedir un viaje",
   requestRideCopy: "Busco con quién hacer el viaje.",
   loadingActivity: "Cargando viajes…",
+  retryOffers: "Reintentar ofertas",
+  retryRequests: "Reintentar solicitudes",
   activityUnavailable: "Viajes no disponibles. Inténtalo en un momento.",
   offers: "OFERTAS DE VIAJE",
   requests: "SOLICITUDES DE VIAJE",

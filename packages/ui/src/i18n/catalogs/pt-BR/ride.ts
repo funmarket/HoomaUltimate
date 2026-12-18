@@ -17,6 +17,8 @@ const ride = {
   requestRide: "Pedir carona",
   requestRideCopy: "Procuro alguém pra ir junto.",
   loadingActivity: "Carregando caronas…",
+  retryOffers: "Tentar ofertas novamente",
+  retryRequests: "Tentar solicitações novamente",
   activityUnavailable: "Caronas indisponíveis. Tente daqui a pouco.",
   offers: "OFERTAS DE CARONA",
   requests: "PEDIDOS DE CARONA",

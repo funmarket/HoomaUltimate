@@ -1,6 +1,10 @@
 const MAX_TIMEOUT_MS = 2_147_000_000;
 const RIDE_REFRESH_INTERVAL_MS = 30_000;
 
+function isDocumentHidden() {
+  return document.visibilityState === "hidden";
+}
+
 export type RideOperationIdentity = {
   readonly resourceId: string;
   readonly generation: number;
@@ -24,24 +28,46 @@ export function startRideLifecycleRefresh(refresh: () => void | Promise<void>): 
   let active = true;
   let inFlight = false;
   let timer = 0;
+  let refreshWhenReady = false;
   const schedule = () => {
     window.clearTimeout(timer);
+    timer = 0;
+    if (!active || isDocumentHidden() || inFlight) return;
     timer = window.setTimeout(() => void run(), RIDE_REFRESH_INTERVAL_MS);
   };
   const run = async () => {
-    if (!active || inFlight) return;
+    if (!active || isDocumentHidden()) return;
+    if (inFlight) {
+      refreshWhenReady = true;
+      return;
+    }
+    window.clearTimeout(timer);
+    timer = 0;
     inFlight = true;
     try {
       await refresh();
     } finally {
       inFlight = false;
-      if (active) schedule();
+      if (active && !isDocumentHidden()) {
+        if (refreshWhenReady) {
+          refreshWhenReady = false;
+          void run();
+        } else {
+          schedule();
+        }
+      }
     }
   };
   const onVisibility = () => {
-    if (document.visibilityState === "visible") run();
+    if (document.visibilityState === "visible") {
+      void run();
+    } else {
+      refreshWhenReady = false;
+      window.clearTimeout(timer);
+      timer = 0;
+    }
   };
-  schedule();
+  if (document.visibilityState !== "hidden") schedule();
   document.addEventListener("visibilitychange", onVisibility);
   return () => {
     active = false;

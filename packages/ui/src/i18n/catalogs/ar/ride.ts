@@ -17,6 +17,8 @@ const ride = {
   requestRide: "اطلب توصيلة",
   requestRideCopy: "نلوج على حد نمشي معاه.",
   loadingActivity: "جارٍ تحميل المشاوير…",
+  retryOffers: "إعادة محاولة العروض",
+  retryRequests: "إعادة محاولة الطلبات",
   activityUnavailable: "المشاوير مش متاحة توّا. عاود بعد شوية.",
   offers: "عروض التوصيل",
   requests: "طلبات التوصيل",
