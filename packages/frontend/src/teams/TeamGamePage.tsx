@@ -1,3 +1,4 @@
+import type { TeamGameSpectatorSummary } from "@hooma/contracts";
 import { request } from "../http";
 import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -12,6 +13,7 @@ import { TeamGameTacticsPanel } from "./TeamGameTacticsPanel";
 type GameState =
   | { readonly kind: "loading" }
   | { readonly kind: "ready"; readonly game: TeamGameDetail }
+  | { readonly kind: "spectator"; readonly game: TeamGameSpectatorSummary }
   | { readonly kind: "unavailable" }
   | { readonly kind: "failed"; readonly message: string };
 
@@ -26,21 +28,44 @@ const STATUS_LABEL: Record<TeamGameDetail["status"], string> = {
 /** Teams-owned saved match opened from Games or Coach Control; reads only, never creates a game. */
 export function TeamGamePage({ gameId }: { readonly gameId: string }) {
   const { api, protectedError } = useHoomaFrontend();
-  const [state, setState] = useState<GameState>({ kind: "loading" });
+  const [resolved, setResolved] = useState<{
+    api: typeof api;
+    gameId: string;
+    state: GameState;
+  } | null>(null);
+  const state: GameState =
+    resolved?.api === api && resolved.gameId === gameId ? resolved.state : { kind: "loading" };
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
+    function setState(state: GameState) {
+      if (active) setResolved({ api, gameId, state });
+    }
     setState({ kind: "loading" });
     void api.teams
       .game(gameId)
       .then((game) => {
         if (active) setState({ kind: "ready", game });
       })
-      .catch((reason: unknown) => {
+      .catch(async (reason: unknown) => {
         if (!active) return;
         if (reason instanceof HoomaApiError && (reason.status === 404 || reason.status === 403)) {
-          setState({ kind: "unavailable" });
+          try {
+            setState({ kind: "spectator", game: await api.teams.spectatorGame(gameId) });
+          } catch (spectatorError) {
+            if (
+              spectatorError instanceof HoomaApiError &&
+              (spectatorError.status === 404 || spectatorError.status === 403)
+            ) {
+              setState({ kind: "unavailable" });
+            } else {
+              setState({
+                kind: "failed",
+                message: protectedError(spectatorError, "Unable to load this match"),
+              });
+            }
+          }
           return;
         }
         setState({
@@ -70,8 +95,42 @@ export function TeamGamePage({ gameId }: { readonly gameId: string }) {
           </div>
         ) : null}
         {state.kind === "ready" ? <MatchDetails game={state.game} /> : null}
+        {state.kind === "spectator" ? <SpectatorMatch game={state.game} /> : null}
       </section>
     </div>
+  );
+}
+
+function SpectatorMatch({ game }: { readonly game: TeamGameSpectatorSummary }) {
+  return (
+    <article className="team-game-card">
+      <div>
+        <span className="eyebrow">{STATUS_LABEL[game.status]}</span>
+        <h2>
+          {game.homeTeam.name} <em>vs</em> {game.awayTeam.name}
+        </h2>
+        {game.officialScore ? (
+          <p className="team-match__scoreline" data-sporting-status="FINAL">
+            Final ·{" "}
+            <strong>
+              {game.officialScore.homeScore} : {game.officialScore.awayScore}
+            </strong>
+          </p>
+        ) : null}
+        <div className="team-match__facts">
+          <p>{friendlyDate(game.scheduledAt)}</p>
+          <p>{game.format.replaceAll("_", " ")}</p>
+          {game.place ? (
+            <a
+              className="team-game-pitch-link"
+              href={`/pitch/${encodeURIComponent(game.place.id)}`}
+            >
+              {game.place.name}
+            </a>
+          ) : null}
+        </div>
+      </div>
+    </article>
   );
 }
 

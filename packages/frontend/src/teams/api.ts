@@ -1,5 +1,7 @@
 import type {
   TeamCapabilityInput,
+  TeamGameSpectatorPage,
+  TeamGameSpectatorSummary,
   TeamChallengeCreateInput,
   TeamCreateInput,
   TeamLineupInput,
@@ -119,6 +121,17 @@ export function createTeamsApi(transport: HoomaTransport) {
     outgoingChallenges: () =>
       request<TeamChallengeSummary[]>(transport, "/api/v1/teams/challenges/outgoing"),
     games: () => request<TeamGameSummary[]>(transport, "/api/v1/teams/games"),
+    discoverGames: (cursor: string | null, signal: AbortSignal) =>
+      request<TeamGameSpectatorPage>(
+        transport,
+        `/api/v1/teams/games/discover${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+        { signal },
+      ),
+    spectatorGame: (gameId: string) =>
+      request<TeamGameSpectatorSummary>(
+        transport,
+        `/api/v1/teams/games/discover/${encodeURIComponent(gameId)}`,
+      ),
     game: (id: string) =>
       request<TeamGameDetail>(transport, `/api/v1/teams/games/${encodeURIComponent(id)}`),
     challenge: (id: string) =>

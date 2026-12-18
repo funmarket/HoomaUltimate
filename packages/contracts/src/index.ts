@@ -483,3 +483,5 @@ export * from "./gear-up.js";
 
 export * from "./donations.js";
 export * from "./fundraising.js";
+
+export type { TeamGameSpectatorPage, TeamGameSpectatorSummary } from "./team-game-spectator.js";

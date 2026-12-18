@@ -626,3 +626,143 @@ test("independent Teams are public, directly managed, and optionally linked unde
     await new Promise<void>((resolve) => server.once("close", resolve));
   }
 });
+
+test("spectators see only eligible games and a minimal read-only projection", async () => {
+  await resetDatabase();
+  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const route = `${base}/api/v1/teams/games`;
+  try {
+    const coach = await register(base, "spectator_owner");
+    const outsider = await register(base, "spectator_unrelated");
+    const headers = memberHeaders(outsider.cookie);
+    const community = await db.community.create({
+      data: {
+        name: "Private",
+        slug: "spectator-private-group",
+        visibility: "PRIVATE",
+        createdByUserId: coach.userId,
+      },
+    });
+    const makeTeam = (slug: string, communityId: string | null = null) =>
+      db.team.create({ data: { slug, name: slug, communityId, createdByUserId: coach.userId } });
+    const home = await makeTeam("spectator-home");
+    const away = await makeTeam("spectator-away");
+    const privateTeam = await makeTeam("spectator-private", community.id);
+    await db.teamResponsibilityAssignment.create({
+      data: { teamId: home.id, userId: coach.userId, role: "COACH" },
+    });
+    async function makeGame(awayTeamId: string, completed = false) {
+      const challenge = await db.teamChallenge.create({
+        data: {
+          challengerTeamId: home.id,
+          challengedTeamId: awayTeamId,
+          createdByUserId: coach.userId,
+          format: "FIVE_V_FIVE",
+          status: "ACCEPTED",
+          message: "PRIVATE_CHALLENGE_MESSAGE",
+        },
+      });
+      return db.teamGame.create({
+        data: {
+          challengeId: challenge.id,
+          homeTeamId: home.id,
+          awayTeamId,
+          format: "FIVE_V_FIVE",
+          status: completed ? "COMPLETED" : "SCHEDULING",
+          venueName: "PRIVATE_VENUE",
+          address: "PRIVATE_ADDRESS",
+          createdAt: new Date("2026-01-01T12:00:00.000Z"),
+        },
+      });
+    }
+    const played = await makeGame(away.id, true);
+    const hidden = await makeGame(privateTeam.id);
+    const internal = await db.teamGame.create({
+      data: { kind: "INTERNAL", homeTeamId: home.id, awayTeamId: home.id, format: "FIVE_V_FIVE" },
+    });
+    await db.teamGameOfficialResult.createMany({
+      data: [
+        {
+          gameId: played.id,
+          revision: 1,
+          reportRef: "spectator-result-v1",
+          homeScore: 1,
+          awayScore: 0,
+          recordedByUserId: coach.userId,
+        },
+        {
+          gameId: played.id,
+          revision: 2,
+          reportRef: "spectator-result-v2",
+          homeScore: 2,
+          awayScore: 1,
+          recordedByUserId: coach.userId,
+        },
+      ],
+    });
+    const rest = [];
+    for (let i = 0; i < 30; i++) rest.push(await makeGame(away.id));
+
+    assert.equal((await fetch(`${route}/discover`)).status, 401);
+    assert.equal((await fetch(`${route}/discover/${played.id}`)).status, 401);
+    const first = await fetch(`${route}/discover`, { headers });
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get("cache-control"), "private, no-store");
+    const page = await first.json();
+    assert.equal(page.games.length, 30);
+    assert.ok(page.nextCursor);
+    const next = await fetch(`${route}/discover?cursor=${encodeURIComponent(page.nextCursor)}`, {
+      headers,
+    });
+    assert.equal(next.status, 200);
+    const finalPage = await next.json();
+    assert.deepEqual(
+      [...page.games, ...finalPage.games].map((game: { id: string }) => game.id).sort(),
+      [played.id, ...rest.map((game) => game.id)].sort(),
+    );
+    assert.equal(finalPage.nextCursor, null);
+    assert.equal((await fetch(`${route}/discover?cursor=invalid`, { headers })).status, 400);
+    for (const id of [hidden.id, internal.id])
+      assert.equal((await fetch(`${route}/discover/${id}`, { headers })).status, 404);
+    assert.equal((await fetch(`${route}/${played.id}`, { headers })).status, 404);
+    assert.equal(
+      (await fetch(`${route}/${played.id}`, { headers: memberHeaders(coach.cookie) })).status,
+      200,
+    );
+    const detail = await fetch(`${route}/discover/${played.id}`, { headers });
+    assert.equal(detail.status, 200);
+    const summary = await detail.json();
+    assert.deepEqual(Object.keys(summary).sort(), [
+      "awayTeam",
+      "format",
+      "homeTeam",
+      "id",
+      "officialScore",
+      "place",
+      "scheduledAt",
+      "status",
+    ]);
+    assert.deepEqual(summary.officialScore, { homeScore: 2, awayScore: 1 });
+    assert.equal(summary.place, null);
+    assert.doesNotMatch(
+      JSON.stringify([summary, page, finalPage]),
+      /PRIVATE_|recordedByUserId|reportRef|badgeMediaId/,
+    );
+    await db.team.update({ where: { id: away.id }, data: { status: "ARCHIVED" } });
+    assert.equal((await fetch(`${route}/discover/${played.id}`, { headers })).status, 404);
+    assert.deepEqual(await (await fetch(`${route}/discover`, { headers })).json(), {
+      games: [],
+      nextCursor: null,
+    });
+  } finally {
+    await db.teamGameOfficialResult.deleteMany({
+      where: { reportRef: { in: ["spectator-result-v1", "spectator-result-v2"] } },
+    });
+    await resetDatabase();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
