@@ -6,6 +6,8 @@ import type {
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
+import { RideInputError } from "./ride-input-error";
+import { useRideText } from "./use-ride-text";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import {
   RideCompensationFields,
@@ -67,6 +69,7 @@ function shortcutFromQuery(): string {
 
 export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) {
   const { transport, protectedError } = useHoomaFrontend();
+  const { t } = useRideText();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(offerId);
   const [rideContext, setRideContext] = useState(initialRideContext());
@@ -236,10 +239,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
       }
     } catch (reason) {
       setError(
-        protectedError(
-          reason,
-          editing ? "Unable to update Ride offer" : "Unable to create Ride offer",
-        ),
+        reason instanceof RideInputError
+          ? t(reason.messageKey, reason.variables)
+          : protectedError(
+              reason,
+              editing ? "Unable to update Ride offer" : "Unable to create Ride offer",
+            ),
       );
     } finally {
       savingRef.current = false;

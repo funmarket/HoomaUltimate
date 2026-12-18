@@ -18,6 +18,8 @@ import type {
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
+import { RideInputError } from "./ride-input-error";
+import { useRideText } from "./use-ride-text";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import {
   RideCompensationFields,
@@ -76,7 +78,7 @@ function writableAudienceChoice(
   choice: RideRequestAudienceChoice,
 ): WritableRideRequestAudienceChoice {
   if (choice === "SAVED") {
-    throw new Error("Choose a new Ride request audience before replacing the saved audience");
+    throw new RideInputError("rideAudienceReplaceRequired");
   }
   return choice;
 }
@@ -196,6 +198,7 @@ function shortcutEndpointPolicy(
 
 export function RideRequestCreatePage({ requestId }: { readonly requestId?: string }) {
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
+  const { t } = useRideText();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(requestId);
   const [rideContext, setRideContext] = useState(initialRideContext());
@@ -702,10 +705,12 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
       setAudienceDirty(false);
     } catch (reason) {
       setError(
-        protectedError(
-          reason,
-          editing ? "Unable to update Ride request" : "Unable to create Ride request",
-        ),
+        reason instanceof RideInputError
+          ? t(reason.messageKey, reason.variables)
+          : protectedError(
+              reason,
+              editing ? "Unable to update Ride request" : "Unable to create Ride request",
+            ),
       );
     } finally {
       savingRef.current = false;

@@ -65,7 +65,7 @@ test("Ride compensation builders reject invalid cash amounts before API submit",
         currency: "TND",
         basis: "PER_SEAT",
       }),
-    /positive/,
+    { messageKey: "rideAmountNotPositive" },
   );
   assert.throws(
     () =>
@@ -75,6 +75,6 @@ test("Ride compensation builders reject invalid cash amounts before API submit",
         currency: "TND",
         basis: "PER_SEAT",
       }),
-    /valid amount/,
+    { messageKey: "rideAmountInvalid" },
   );
 });

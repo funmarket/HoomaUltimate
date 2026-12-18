@@ -1,5 +1,6 @@
 import type { CashCurrency } from "@hooma/contracts/money";
 import { SUPPORTED_CASH_CURRENCIES, currencyMinorUnitExponent } from "@hooma/contracts/money";
+import { RideInputError } from "./ride-input-error";
 
 export { SUPPORTED_CASH_CURRENCIES, currencyMinorUnitExponent };
 export type { CashCurrency };
@@ -8,19 +9,19 @@ export function amountToMinorUnits(rawAmount: string, currency: CashCurrency): n
   const amount = rawAmount.trim();
   const exponent = currencyMinorUnitExponent[currency];
   const match = /^(\d+)(?:\.(\d+))?$/.exec(amount);
-  if (!match) throw new Error("Enter a valid amount");
+  if (!match) throw new RideInputError("rideAmountInvalid");
 
   const whole = match[1] ?? "0";
   const fractional = match[2] ?? "";
   if (fractional.length > exponent) {
-    throw new Error(`Enter up to ${exponent} decimal places for ${currency}`);
+    throw new RideInputError("rideAmountDecimals", { places: exponent, currency });
   }
 
   const wholeMinor = BigInt(whole) * 10n ** BigInt(exponent);
   const fractionalMinor = BigInt(fractional.padEnd(exponent, "0") || "0");
   const minorUnits = wholeMinor + fractionalMinor;
-  if (minorUnits <= 0n) throw new Error("Amount must be positive");
-  if (minorUnits > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Amount is too large");
+  if (minorUnits <= 0n) throw new RideInputError("rideAmountNotPositive");
+  if (minorUnits > BigInt(Number.MAX_SAFE_INTEGER)) throw new RideInputError("rideAmountTooLarge");
   return Number(minorUnits);
 }
 
