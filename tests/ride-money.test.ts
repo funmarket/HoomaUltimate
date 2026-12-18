@@ -49,9 +49,9 @@ test("Ride input errors carry catalog keys and are present in every Ride locale"
     "rideAudienceReplaceRequired",
   ];
   for (const locale of locales) {
-    const catalog = (await import(
-      `../packages/ui/src/i18n/catalogs/${locale}/ride.ts`
-    )) as { default: Record<string, string> };
+    const catalog = (await import(`../packages/ui/src/i18n/catalogs/${locale}/ride.ts`)) as {
+      default: Record<string, string>;
+    };
     for (const key of keys) {
       assert.equal(typeof catalog.default[key], "string", `${locale} is missing ${key}`);
     }

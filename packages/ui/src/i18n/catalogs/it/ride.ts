@@ -23,7 +23,8 @@ const ride = {
   rideAmountDecimals: "Inserisci fino a {{places}} decimali per {{currency}}",
   rideAmountNotPositive: "L'importo deve essere positivo",
   rideAmountTooLarge: "L'importo è troppo alto",
-  rideAudienceReplaceRequired: "Scegli un nuovo pubblico per la richiesta di passaggio prima di sostituire quello salvato",
+  rideAudienceReplaceRequired:
+    "Scegli un nuovo pubblico per la richiesta di passaggio prima di sostituire quello salvato",
   activityUnavailable: "Viaggi non disponibili. Riprova tra poco.",
   offers: "OFFERTE DI PASSAGGIO",
   requests: "RICHIESTE DI PASSAGGIO",

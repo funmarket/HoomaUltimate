@@ -21,7 +21,8 @@ const ride = {
   rideAmountDecimals: "Enter up to {{places}} decimal places for {{currency}}",
   rideAmountNotPositive: "Amount must be positive",
   rideAmountTooLarge: "Amount is too large",
-  rideAudienceReplaceRequired: "Choose a new Ride request audience before replacing the saved audience",
+  rideAudienceReplaceRequired:
+    "Choose a new Ride request audience before replacing the saved audience",
   activityUnavailable: "Ride activity unavailable. Try again shortly.",
   offers: "RIDE OFFERS",
   requests: "RIDE REQUESTS",

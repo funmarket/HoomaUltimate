@@ -23,7 +23,8 @@ const ride = {
   rideAmountDecimals: "Informe até {{places}} casas decimais para {{currency}}",
   rideAmountNotPositive: "O valor deve ser positivo",
   rideAmountTooLarge: "O valor é muito alto",
-  rideAudienceReplaceRequired: "Escolha um novo público para o pedido de carona antes de substituir o salvo",
+  rideAudienceReplaceRequired:
+    "Escolha um novo público para o pedido de carona antes de substituir o salvo",
   activityUnavailable: "Caronas indisponíveis. Tente daqui a pouco.",
   offers: "OFERTAS DE CARONA",
   requests: "PEDIDOS DE CARONA",

@@ -23,7 +23,8 @@ const ride = {
   rideAmountDecimals: "Gib bis zu {{places}} Dezimalstellen für {{currency}} ein",
   rideAmountNotPositive: "Der Betrag muss positiv sein",
   rideAmountTooLarge: "Der Betrag ist zu hoch",
-  rideAudienceReplaceRequired: "Wähle eine neue Zielgruppe für die Fahrtanfrage, bevor du die gespeicherte ersetzt",
+  rideAudienceReplaceRequired:
+    "Wähle eine neue Zielgruppe für die Fahrtanfrage, bevor du die gespeicherte ersetzt",
   activityUnavailable: "Fahrten nicht verfügbar. Versuch es gleich noch mal.",
   offers: "FAHRTANGEBOTE",
   requests: "MITFAHRANFRAGEN",
