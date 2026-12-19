@@ -16,6 +16,7 @@ import {
 } from "@hooma/contracts/rides";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
+import type { RideParticipationService } from "../application/ride-participation.service.js";
 import type { RideService } from "../application/ride.service.js";
 
 function numberQuery(value: unknown, fallback: number): number {
@@ -130,7 +131,10 @@ export function createRidePublicRouter(service: RideService): Router {
   return router;
 }
 
-export function createRideMemberRouter(service: RideService): Router {
+export function createRideMemberRouter(
+  service: RideService,
+  participations: RideParticipationService,
+): Router {
   const router = Router();
 
   router.post(
@@ -319,7 +323,7 @@ export function createRideMemberRouter(service: RideService): Router {
       response
         .status(201)
         .json(
-          await service.requestParticipation(
+          await participations.requestParticipation(
             getAuth(request).userId,
             String(request.params.offerId),
             rideParticipationRequestSchema.parse(request.body),
@@ -341,7 +345,10 @@ export function createRideMemberRouter(service: RideService): Router {
     "/offers/:offerId/participations/me",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.getMyParticipation(getAuth(request).userId, String(request.params.offerId)),
+        await participations.getMyParticipation(
+          getAuth(request).userId,
+          String(request.params.offerId),
+        ),
       );
     }),
   );
@@ -350,7 +357,7 @@ export function createRideMemberRouter(service: RideService): Router {
     "/offers/:offerId/participations/:participationId/accept",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.acceptParticipation(
+        await participations.acceptParticipation(
           getAuth(request).userId,
           String(request.params.offerId),
           String(request.params.participationId),
@@ -363,7 +370,7 @@ export function createRideMemberRouter(service: RideService): Router {
     "/offers/:offerId/participations/:participationId/reject",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.rejectParticipation(
+        await participations.rejectParticipation(
           getAuth(request).userId,
           String(request.params.offerId),
           String(request.params.participationId),
@@ -376,7 +383,7 @@ export function createRideMemberRouter(service: RideService): Router {
     "/offers/:offerId/participations/:participationId/cancel",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.cancelParticipation(
+        await participations.cancelParticipation(
           getAuth(request).userId,
           String(request.params.offerId),
           String(request.params.participationId),
@@ -389,7 +396,7 @@ export function createRideMemberRouter(service: RideService): Router {
     "/offers/:offerId/participations/:participationId/complete",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.completeJourney(
+        await participations.completeJourney(
           getAuth(request).userId,
           String(request.params.offerId),
           String(request.params.participationId),
@@ -402,7 +409,7 @@ export function createRideMemberRouter(service: RideService): Router {
     "/offers/:offerId/participations/:participationId/pickup",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.confirmPickup(
+        await participations.confirmPickup(
           getAuth(request).userId,
           String(request.params.offerId),
           String(request.params.participationId),
@@ -415,7 +422,7 @@ export function createRideMemberRouter(service: RideService): Router {
     "/offers/:offerId/participations/:participationId/pickup",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.clearPickupConfirmation(
+        await participations.clearPickupConfirmation(
           getAuth(request).userId,
           String(request.params.offerId),
           String(request.params.participationId),
@@ -428,7 +435,7 @@ export function createRideMemberRouter(service: RideService): Router {
     "/offers/:offerId/participations/:participationId/meeting-point",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.upsertMeetingPoint(
+        await participations.upsertMeetingPoint(
           getAuth(request).userId,
           String(request.params.offerId),
           String(request.params.participationId),
@@ -443,7 +450,7 @@ export function createRideMemberRouter(service: RideService): Router {
     asyncHandler(async (request, response) => {
       response.set("cache-control", "private, no-store");
       response.json(
-        await service.getMeetingPoint(
+        await participations.getMeetingPoint(
           getAuth(request).userId,
           String(request.params.participationId),
         ),
@@ -454,7 +461,7 @@ export function createRideMemberRouter(service: RideService): Router {
   router.get(
     "/participations/:participationId/meeting-point/map",
     asyncHandler(async (request, response) => {
-      const preview = await service.getMeetingPointMapPreview(
+      const preview = await participations.getMeetingPointMapPreview(
         getAuth(request).userId,
         String(request.params.participationId),
       );

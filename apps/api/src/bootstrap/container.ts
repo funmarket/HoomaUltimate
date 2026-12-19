@@ -171,12 +171,14 @@ import { RideMeetingPointDirectionsService } from "../modules/rides/application/
 import { RidePlannedRouteService } from "../modules/rides/application/ride-planned-route.service.js";
 import { RidePickupDirectionsService } from "../modules/rides/application/ride-pickup-directions.service.js";
 import { RideService } from "../modules/rides/application/ride.service.js";
+import { RideParticipationService } from "../modules/rides/application/ride-participation.service.js";
 import { RideDriverProfileService } from "../modules/rides/application/ride-driver-profile.service.js";
 import { PrismaRideCommunityInteractionRepository } from "../modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
 import {
   PrismaRideOfferRepository,
   PrismaRideRequestRepository,
 } from "../modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideParticipationRepository } from "../modules/rides/infrastructure/prisma-ride-participation.repository.js";
 import { PrismaRideRequestResponseRepository } from "../modules/rides/infrastructure/prisma-ride-request-response.repository.js";
 import { PrismaRideReferenceReader } from "../modules/rides/infrastructure/prisma-ride-reference.readers.js";
 import { PrismaRideVehiclePhotoRepository } from "../modules/rides/infrastructure/prisma-ride-vehicle-photo.repository.js";
@@ -692,6 +694,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const helpTaxonomyService = new HelpTaxonomyService(helpTaxonomyRepository);
   const rideOfferRepository = new PrismaRideOfferRepository(database);
+  const rideParticipationRepository = new PrismaRideParticipationRepository(database);
   const rideRequestRepository = new PrismaRideRequestRepository(database);
   const rideReferenceReader = new PrismaRideReferenceReader(database);
   const rideVehiclePhotoRepository = new PrismaRideVehiclePhotoRepository(database);
@@ -707,8 +710,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const rideService = new RideService(
     rideOfferRepository,
     rideRequestRepository,
-    rideOfferRepository,
-    rideOfferRepository,
+    rideParticipationRepository,
     rideReferenceReader,
     rideReferenceReader,
     rideReferenceReader,
@@ -719,9 +721,14 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     locationProvider,
     rideReferenceReader,
   );
+  const rideParticipationService = new RideParticipationService(
+    rideOfferRepository,
+    rideParticipationRepository,
+    rideParticipationRepository,
+  );
   const rideDirectionsService = new RideDirectionsService(rideService, drivingRoutingProvider);
   const rideMeetingPointDirectionsService = new RideMeetingPointDirectionsService(
-    rideService,
+    rideParticipationService,
     drivingRoutingProvider,
   );
   const ridePlannedRouteService = new RidePlannedRouteService(rideService, drivingRoutingProvider);
@@ -786,7 +793,14 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     gamerService,
     canonicalUserReader,
     athletesService,
-    rideService,
+    {
+      requireWhistleRead: (viewerUserId, rideRequestId) =>
+        rideService.requireWhistleRead(viewerUserId, rideRequestId),
+      requireWhistlePost: (actorUserId, rideRequestId) =>
+        rideService.requireWhistlePost(actorUserId, rideRequestId),
+      requireParticipationWhistle: (viewerUserId, participationId) =>
+        rideParticipationService.requireParticipationWhistle(viewerUserId, participationId),
+    },
     whistleBoard,
     createRideEligibility(database),
     requestDeviceTimeZone,
@@ -904,6 +918,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     helpTaxonomyService,
     locationProvider,
     rideService,
+    rideParticipationService,
     rideDriverProfileService,
     rideDriverCardService,
     rideRequestResponseService,

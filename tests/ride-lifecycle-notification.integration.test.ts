@@ -9,10 +9,8 @@ import { getDatabaseClient } from "@hooma/database";
 import { PrismaUserNotificationRepository } from "../apps/api/src/modules/notifications/infrastructure/prisma-user-notification.repository.js";
 import { UserNotificationService } from "../apps/api/src/modules/notifications/application/user-notification.service.js";
 import { PrismaRideRequestResponseRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request-response.repository.js";
-import {
-  PrismaRideOfferRepository,
-  PrismaRideRequestRepository,
-} from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideRequestRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideParticipationRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-participation.repository.js";
 import { expireDueRides } from "../apps/worker/src/rides/ride-expiry.js";
 import { createRideLifecycleNotificationHandler } from "../apps/worker/src/notifications/ride-lifecycle-notification.js";
 
@@ -149,7 +147,7 @@ test("Ride actions enqueue notices and delayed delivery follows the recorded att
   const deliver = createRideLifecycleNotificationHandler(db);
   const responses = new PrismaRideRequestResponseRepository(db);
   const requests = new PrismaRideRequestRepository(db);
-  const offers = new PrismaRideOfferRepository(db);
+  const participations = new PrismaRideParticipationRepository(db);
   try {
     const response = await responses.submit({ rideRequestId: request.id, driverUserId: driver.id });
     await responses.submit({ rideRequestId: request.id, driverUserId: otherDriver.id });
@@ -162,18 +160,18 @@ test("Ride actions enqueue notices and delayed delivery follows the recorded att
     });
     await requests.updateStatus(request.id, owner.id, "COMPLETED");
 
-    const seat = await offers.requestParticipation(offer.id, owner.id, {
+    const seat = await participations.requestParticipation(offer.id, owner.id, {
       seatCount: 1,
       termsVersion: offer.termsVersion,
     });
     assert.ok(seat);
-    await offers.updateParticipationStatus({
+    await participations.updateParticipationStatus({
       rideOfferId: offer.id,
       participationId: seat.id,
       actorUserId: owner.id,
       status: "CANCELLED",
     });
-    await offers.requestParticipation(offer.id, owner.id, {
+    await participations.requestParticipation(offer.id, owner.id, {
       seatCount: 1,
       termsVersion: offer.termsVersion,
     });
