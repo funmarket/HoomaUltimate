@@ -443,10 +443,17 @@ export function createRefereeBoardApi(
     // Kick off always tries the live API first. A refused Kick off left by an earlier attempt is
     // discarded, and nothing queued behind it can lock the start of the match while online.
     if (command.kind === "PERIOD" && command.payload.command === "KICKOFF" && isRecordingOnline()) {
-      await discardRefusedKickoff(owner, matchId).catch(() => false);
-      const latest = await readRecordingSession(owner, matchId);
-      if (!latest?.blocked && (await pendingRecordedCommands(owner, matchId)).length === 0)
-        return normal();
+      // Local recording storage is secondary: if it cannot be read, Kick off still goes live.
+      const clear = await (async () => {
+        try {
+          await discardRefusedKickoff(owner, matchId);
+          const latest = await readRecordingSession(owner, matchId);
+          return !latest?.blocked && (await pendingRecordedCommands(owner, matchId)).length === 0;
+        } catch {
+          return true;
+        }
+      })();
+      if (clear) return normal();
     }
     let stored = await readRecordingSession(owner, matchId);
     if (stored?.blocked)

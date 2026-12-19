@@ -139,3 +139,28 @@ test("discard never removes a sporting event or a device-identity conflict", asy
   assert.equal(await api.discardRefusedKickoff(conflictMatch), false);
   assert.ok((await readRecordingSession(account, conflictMatch))?.blocked);
 });
+
+test("Kick off still goes live when local recording storage is unavailable", async () => {
+  const original = globalThis.fetch;
+  const originalOpen = indexedDB.open;
+  let periodCalls = 0;
+  globalThis.fetch = async (input) => {
+    if (String(input).endsWith("/period")) periodCalls++;
+    return json({ revision: 1, viewer: { role: "OFFICIAL" } });
+  };
+  indexedDB.open = () => {
+    throw new Error("IndexedDB unavailable");
+  };
+  try {
+    const api = createRefereeBoardApi({ baseUrl: "http://kickoff.test" });
+    api.setRecordingAccount(account);
+    await api.period(tournamentId, randomUUID(), {
+      command: "KICKOFF",
+      expectedRevision: 0,
+    } as never);
+    assert.equal(periodCalls, 1);
+  } finally {
+    indexedDB.open = originalOpen;
+    globalThis.fetch = original;
+  }
+});
