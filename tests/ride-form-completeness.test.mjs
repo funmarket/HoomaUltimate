@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+const requestPayload = await readFile(
+  "packages/frontend/src/rides/ride-request-payload.ts",
+  "utf8",
+);
+const offerPayload = await readFile("packages/frontend/src/rides/ride-offer-payload.ts", "utf8");
+const shortcutSpecs = await readFile("packages/frontend/src/rides/shortcut-specs.ts", "utf8");
 const featureGrid = await readFile("packages/frontend/src/rides/RideFeatureGrid.tsx", "utf8");
 const offerCreatePage = await readFile(
   "packages/frontend/src/rides/RideOfferCreatePage.tsx",
@@ -35,16 +41,24 @@ const webRouter = await readFile("apps/web/src/app/router/HoomaRouter.tsx", "utf
 
 test("Ride create forms build explicit context compensation and audience contract input", () => {
   assert.match(offerCreatePage, /context:\s*rideContext/);
-  assert.match(offerCreatePage, /compensationTerms:\s*buildRideOfferCompensationTerms/);
-  assert.match(requestCreatePage, /context:\s*rideContext/);
-  assert.match(requestCreatePage, /compensationTerms:\s*buildRideRequestCompensationTerms/);
-  assert.match(requestCreatePage, /buildRideRequestAudience\(/);
-  assert.match(requestCreatePage, /scope:\s*"GLOBAL"/);
-  assert.match(requestCreatePage, /selection:\s*"ONE"/);
-  assert.match(requestCreatePage, /selection:\s*"ALL_CURRENT"/);
-  assert.doesNotMatch(requestCreatePage, /communityIds/);
-  assert.doesNotMatch(offerCreatePage, /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/);
-  assert.doesNotMatch(requestCreatePage, /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/);
+  assert.match(offerPayload, /context:\s*draft\.context/);
+  assert.match(offerPayload, /compensationTerms:\s*buildRideOfferCompensationTerms/);
+  assert.match(requestCreatePage, /rideContext/);
+  assert.match(requestPayload, /context:\s*draft\.context/);
+  assert.match(requestPayload, /compensationTerms:\s*buildRideRequestCompensationTerms/);
+  assert.match(requestPayload, /buildRideRequestAudience\(/);
+  assert.match(requestPayload, /scope:\s*"GLOBAL"/);
+  assert.match(requestPayload, /selection:\s*"ONE"/);
+  assert.match(requestPayload, /selection:\s*"ALL_CURRENT"/);
+  assert.doesNotMatch(`${requestCreatePage}${requestPayload}`, /communityIds/);
+  assert.doesNotMatch(
+    `${offerCreatePage}${offerPayload}`,
+    /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/,
+  );
+  assert.doesNotMatch(
+    `${requestCreatePage}${requestPayload}`,
+    /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/,
+  );
 });
 
 test("Ride request Share with is one labelled select with exactly three writable audience choices", () => {
@@ -94,7 +108,7 @@ test("Ride owners can edit the same Offer and Request from My Rides", () => {
   assert.match(offerCreatePage, /\.manageOffer\(offerId\)/);
   assert.match(offerCreatePage, /api\.updateOffer\(\s*offerId,/);
   assert.match(requestCreatePage, /\.manageRequest\(requestId\)/);
-  assert.match(requestCreatePage, /api\.updateRequest\(requestId/);
+  assert.match(requestCreatePage, /api\.updateRequest\(\s*requestId/);
   assert.match(webRouter, /\/rides\/offers\/:offerId\/edit/);
   assert.match(webRouter, /\/rides\/requests\/:requestId\/edit/);
 });
@@ -102,7 +116,7 @@ test("Ride owners can edit the same Offer and Request from My Rides", () => {
 test("Ride request edit preserves saved Community audience unless the owner changes it", () => {
   assert.match(requestCreatePage, /audienceDirty/);
   assert.match(requestCreatePage, /editing && !audienceDirty/);
-  assert.match(requestCreatePage, /\.\.\.\(audienceDirty/);
+  assert.match(requestCreatePage, /audienceDirty \? audience : null/);
 });
 
 test("Ride compensation fields are shared, mode-aware, and prevent stale cash submission", () => {
@@ -192,7 +206,7 @@ test("On My Way is the only GENERAL offer preset; retired Split Gas and Ride Ser
   );
   // Each shortcut states its purpose once, in the page header; no in-form guidance paragraph.
   assert.ok(offerCreatePage.includes("OFFER_SHORTCUT_COPY"));
-  assert.ok(offerCreatePage.includes('"on-my-way",'));
+  assert.ok(shortcutSpecs.includes('"on-my-way",'));
   assert.doesNotMatch(offerCreatePage, /shortcutGuide/);
   assert.doesNotMatch(offerCreatePage, /TRIP<\/p>/);
   assert.ok(offerCreatePage.includes("createAnotherHref"));
@@ -200,7 +214,7 @@ test("On My Way is the only GENERAL offer preset; retired Split Gas and Ride Ser
   // The Split the cost preset is form-only and offered on a new Share a Seat form alone.
   assert.match(offerCreatePage, /splitTotal=\{!editing && shortcut === ""\}/);
   // Retired shortcuts leave no card, role switch, preset, copy or prompt behind in either form.
-  for (const source of [featureGrid, offerCreatePage, requestCreatePage]) {
+  for (const source of [featureGrid, offerCreatePage, requestCreatePage, shortcutSpecs]) {
     assert.doesNotMatch(source, /split-gas|ride-services|Split Gas|SPLIT_GAS|Ride Services/);
   }
 });

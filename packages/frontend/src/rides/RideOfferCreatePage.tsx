@@ -16,6 +16,8 @@ import {
 import { contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
+import { buildRideOfferCreateInput, buildRideOfferUpdateInput } from "./ride-offer-payload";
+import { OFFER_SHORTCUT_COPY, ORDINARY_OFFER_COPY, readShortcut } from "./shortcut-specs";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
 import {
@@ -34,43 +36,12 @@ import {
   toIsoDateTime,
 } from "./ride-view-model";
 
-/**
- * Presentation-only copy from a Drive shortcut marker: each shortcut's title, eyebrow and purpose on
- * a new offer. It never changes the form rules or the server contract.
- */
-const OFFER_SHORTCUT_COPY = new Map<
-  string,
-  { readonly title: string; readonly eyebrow: string; readonly purpose: string }
->([
-  [
-    "on-my-way",
-    {
-      title: "On My Way",
-      eyebrow: "ALREADY-PLANNED JOURNEY",
-      purpose: "You are already planning a journey. Share the seats you have available for it.",
-    },
-  ],
-]);
-/** The ordinary driver offer (Share a Seat). */
-const ORDINARY_OFFER_COPY = {
-  title: "Share a Seat",
-  eyebrow: "DRIVER OFFER",
-  purpose:
-    "Share available seats in your vehicle. Use the existing driver journey without adding a separate service.",
-} as const;
-
-/** Only a shortcut this form still names is honoured. A retired or unknown value opens the ordinary offer. */
-function shortcutFromQuery(): string {
-  const requested = new URLSearchParams(window.location.search).get("shortcut") ?? "";
-  return OFFER_SHORTCUT_COPY.has(requested) ? requested : "";
-}
-
 export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(offerId);
   const [rideContext, setRideContext] = useState(initialRideContext());
-  const [shortcut] = useState(shortcutFromQuery);
+  const [shortcut] = useState(() => readShortcut(OFFER_SHORTCUT_COPY));
   // Each shortcut names its own journey: its own copy and origin and destination prompts.
   const offerCopy = OFFER_SHORTCUT_COPY.get(shortcut) ?? ORDINARY_OFFER_COPY;
   const destinationPrompt = shortcut === "" ? "Address or approved place" : "Where are you going?";
@@ -192,30 +163,30 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     setSaving(true);
     setError("");
     try {
-      // Offers never choose a Match Day leg here, so the payload omits matchDayLeg (immutable once set).
-      const sharedInput: Omit<RideOfferCreateInput, "matchDayLeg" | "originLocation"> = {
+      const draft = {
         context: rideContext,
-        destination: destinationInput(destination),
-        originAreaLabel: originAreaLabel.trim(),
-        departureAt: toIsoDateTime(departureAt),
-        totalSeats: Number(totalSeats),
-        compensationTerms: buildRideOfferCompensationTerms(compensation),
-        vehicleMake: vehicleMake.trim() || null,
-        vehicleModel: vehicleModel.trim() || null,
-        vehicleYear: vehicleYear ? Number(vehicleYear) : null,
-        vehicleColor: vehicleColor.trim() || null,
-        note: note.trim() || null,
-        waypoints: waypointInputsFromDrafts(stops),
+        destination,
+        originAreaLabel,
+        departureAt,
+        totalSeats,
+        compensation,
+        vehicleMake,
+        vehicleModel,
+        vehicleYear,
+        vehicleColor,
+        note,
+        stops,
       };
-
       // An unchanged origin is not sent on edit, so a canonical Place or Event origin keeps its
       // reference. Only an explicit change replaces the origin, and the server then clears the reference.
       const saved = offerId
         ? await api.updateOffer(
             offerId,
-            originLocationEdited ? { ...sharedInput, originLocation } : sharedInput,
+            buildRideOfferUpdateInput(draft, originLocationEdited ? { originLocation } : null),
           )
-        : await api.createOffer({ ...sharedInput, originLocation, registeredVehicleReviewedAt });
+        : await api.createOffer(
+            buildRideOfferCreateInput(draft, originLocation, registeredVehicleReviewedAt),
+          );
       const shouldCopyPhoto = copyDefaultVehiclePhoto && !vehiclePhotoFile;
       if (shouldCopyPhoto || (!offerId && vehiclePhotoFile)) setInitialPhotoUpload(true);
       setExistingOffer(saved);
