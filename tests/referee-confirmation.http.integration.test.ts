@@ -16,6 +16,35 @@ import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { createTournamentsApi } from "../packages/frontend/src/tournaments/api.js";
 
+async function hashCanonical(value: unknown): Promise<string> {
+  const canonical = stableJson(value);
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function withoutExpectedRevision(value: unknown, legacy = false): unknown {
+  if (Array.isArray(value)) return value.map((item) => withoutExpectedRevision(item, legacy));
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([key, item]) => key !== "expectedRevision" && (legacy || item !== undefined))
+      .map(([key, item]) => [key, withoutExpectedRevision(item, legacy)]),
+  );
+}
+
+function stableJson(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`).join(",")}}`;
+}
+
+async function clientPayloadDigest(value: unknown): Promise<string> {
+  return hashCanonical(withoutExpectedRevision(value));
+}
+
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for the official report HTTP journey");
 
@@ -414,7 +443,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
         token: deviceSession.token,
         sequence: deviceSequence,
         idempotencyKey: `device-command-${suffix}-${deviceSequence}`,
-        payloadDigest: devicePayloadDigest(command),
+        payloadDigest: await clientPayloadDigest(command),
         recordedAt: clientClockAnchor,
         command,
       });
