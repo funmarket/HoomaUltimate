@@ -50,7 +50,7 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
   assert.match(directory, /href=\{`\/profile\/\$\{encodeURIComponent\(referee\.username\)\}`\}/);
   assert.match(
     directory,
-    /\{referee\.username === ownUsername \? \(\s*<a[^>]*href="\/referee\/center\/desk">[\s\S]*?<\/a>\s*\) : \(\s*<a[^>]*href=\{refereeHireHref\(referee\.username\)\}/,
+    /\{referee\.username === ownUsername \? \(\s*<a[^>]*href="\/referee\/center\/desk"\s*>[\s\S]*?<\/a>\s*\) : \(\s*<a[^>]*href=\{refereeHireHref\(referee\.username\)\}/,
   );
   assert.doesNotMatch(page, /hidden=\{activeView/);
   assert.match(router, /path="\/play" element=\{<PlayRoute \/>\}/);

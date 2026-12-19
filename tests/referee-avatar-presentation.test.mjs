@@ -5,14 +5,13 @@ import test from "node:test";
 const read = async (path) =>
   (await readFile(new URL(`../${path}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 
-for (const [name, component, stylesheet, selector, avatarSize, statusSelector] of [
+for (const [name, component, stylesheet, selector, avatarSize] of [
   [
     "Play referee directory",
     "packages/frontend/src/events/RefereeDirectory.tsx",
     "packages/frontend/src/events/play.css",
-    ".play-referee-directory__card",
+    ".play-referee-directory__profile",
     "48px",
-    ".play-referee-directory__status",
   ],
   [
     "Profile referee card",
@@ -37,13 +36,13 @@ for (const [name, component, stylesheet, selector, avatarSize, statusSelector] o
       return css.slice(index, css.indexOf("}", index));
     };
     const card = rule(selector);
-    const grid = `grid-template-columns: ${avatarSize} minmax(0, 1fr)${statusSelector ? " auto" : ""};`;
+    const grid = `grid-template-columns: ${avatarSize} minmax(0, 1fr);`;
     assert.ok(card.includes(grid), grid);
     assert.match(card, /min-width: 0;/);
     assert.match(card, /overflow: hidden;/);
     assert.match(card, /overflow-wrap: anywhere;/);
 
-    const fallback = `${selector} > span${statusSelector ? `:not(${statusSelector})` : ""}`;
+    const fallback = `${selector} > span`;
     const image = rule(`${selector} > img,\n${fallback}`);
     for (const declaration of [
       "display: block;",
@@ -60,10 +59,17 @@ for (const [name, component, stylesheet, selector, avatarSize, statusSelector] o
     const text = rule(`${selector} > div`);
     assert.match(text, /min-width: 0;/);
     assert.match(text, /overflow: hidden;/);
-    if (statusSelector) {
-      assert.ok(source.includes(statusSelector.slice(1)));
-      assert.match(rule(statusSelector), /max-inline-size: 6\.5rem;/);
-      assert.match(card, /min-height: 48px;/);
-    }
   });
 }
+
+test("Referees keep the public identity and actions separate inside the taller banner", async () => {
+  const [source, css] = await Promise.all([
+    read("packages/frontend/src/events/RefereeDirectory.tsx"),
+    read("packages/frontend/src/events/play.css"),
+  ]);
+  assert.match(css, /\.play-referee-directory__card \{[^}]*min-block-size: 190px/);
+  assert.doesNotMatch(source, /Listed referee|__status/);
+  assert.match(source, /<\/a>\s*\{referee.username === ownUsername/);
+  assert.match(source, /href="\/referee\/center\/desk"/);
+  assert.ok(source.includes("href={refereeHireHref(referee.username)}"));
+});
