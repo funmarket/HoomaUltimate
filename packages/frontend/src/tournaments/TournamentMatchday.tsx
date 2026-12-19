@@ -79,13 +79,13 @@ export function TournamentMatchday({
       <TeamMatchCard
         key={match.id}
         eyebrow={`${fixtureRoundLabel(match.round, totalRounds, detail.competition)} · ${match.position}`}
-        statusLabel={played ? "Final" : match.scheduledAt ? "To play" : "Kick-off not set"}
+        statusLabel={played ? "Final" : match.scheduledAt ? "To play" : "Not scheduled"}
         statusTone={played ? "accent" : "neutral"}
         home={side(match.homeEntryId)}
         away={side(match.awayEntryId)}
         openLabel="To be decided"
         centerLabel={played ? `${match.homeScore}-${match.awayScore}` : "VS"}
-        dateLabel={match.scheduledAt ? formatKickoff(match.scheduledAt) : "Kick-off not set"}
+        dateLabel={match.scheduledAt ? formatKickoff(match.scheduledAt) : "Not scheduled"}
         venue={match.venueLabel}
       >
         <button
@@ -112,8 +112,8 @@ export function TournamentMatchday({
         </section>
       ))}
       {undated.length > 0 ? (
-        <section aria-label="Kick-off not set">
-          <h3>Kick-off not set</h3>
+        <section aria-label="Not scheduled">
+          <h3>Not scheduled</h3>
           {undated.map(card)}
         </section>
       ) : null}

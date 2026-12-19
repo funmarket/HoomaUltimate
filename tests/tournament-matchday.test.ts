@@ -114,7 +114,7 @@ test("an undated fixture is listed as a card, not only counted", () => {
   const markup = renderToStaticMarkup(
     React.createElement(TournamentMatchday, { detail: withUndated, onOpen: () => {} }),
   );
-  assert.match(markup, /aria-label="Kick-off not set"/, "the undated section is present");
+  assert.match(markup, /aria-label="Not scheduled"/, "the undated section is present");
   assert.equal(
     (markup.match(/class="team-match-card"/g) ?? []).length,
     3,

@@ -442,7 +442,7 @@ export function TournamentFixture({
               ? "Advances to the next round"
               : match.scheduledAt
                 ? formatKickoff(match.scheduledAt)
-                : "Kick-off not set"
+                : "Not scheduled"
           }
           venue={
             match.venue?.kind === "PITCH"
