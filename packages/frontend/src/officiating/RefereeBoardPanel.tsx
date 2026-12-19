@@ -126,6 +126,12 @@ export function RefereeBoardPanel({
     closeRecording,
   } = useRefereeBoard(api, tournamentId, matchId);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
+  const [prepNotice, setPrepNotice] = useState("");
+  useEffect(() => {
+    if (!prepNotice) return;
+    const timer = window.setTimeout(() => setPrepNotice(""), 8000);
+    return () => window.clearTimeout(timer);
+  }, [prepNotice]);
   const eventTrigger = useRef<HTMLButtonElement | null>(null);
   const popup = useRef<HTMLDivElement>(null);
   const restoreEventFocus = useRef(false);
@@ -843,6 +849,7 @@ export function RefereeBoardPanel({
                     }),
                   )
                 }
+                notify={setPrepNotice}
                 refresh={() => {
                   onSetupChanged?.();
                   void reload();
@@ -1281,6 +1288,11 @@ export function RefereeBoardPanel({
         }
       />
 
+      {prepNotice ? (
+        <p className="referee-board-panel__status" role="status">
+          {prepNotice}
+        </p>
+      ) : null}
       {error && error !== syncError ? (
         <p className="referee-board-panel__status" role="alert">
           {error}
