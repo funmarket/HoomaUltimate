@@ -112,10 +112,34 @@
   text-align: start;
   cursor: pointer;
 }
+.referee-board-panel__appointment-more > summary,
+.referee-board-panel__appointment-action {
+  min-block-size: 48px;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  color: inherit;
+  font: inherit;
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+.referee-board-panel__appointment-more > summary {
+  align-content: center;
+}
 .referee-board-panel__appointment-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  justify-items: start;
+  padding-inline-start: 12px;
+}
+.referee-board-panel__appointment-action {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.referee-board-panel__appointment-action:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 .referee-board-panel__candidates {
   display: flex;

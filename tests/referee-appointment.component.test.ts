@@ -125,9 +125,29 @@ test("the localized referee title opens an appointment picker and restores focus
       assert.equal(title.closest("section")?.dir, arabic ? "rtl" : "ltr");
       assert.equal(title.getAttribute("aria-expanded"), "false");
       assert.equal(container.querySelector("details[open]"), null);
+      const appointment = title.closest("section");
+      assert.ok(appointment);
+      const remove = arabic ? "نحّي الحكم" : "Remove referee";
+      const turnOff = arabic ? "سكّر لوحة الحكم" : "Turn Referee Board off";
+      assert.ok(!appointment.textContent?.includes(remove), "remove is absent while collapsed");
+      assert.ok(!appointment.textContent?.includes(turnOff), "turn-off is absent while collapsed");
       await act(async () => {
         fireEvent.click(title);
       });
+      const more = appointment.querySelector<HTMLDetailsElement>(
+        ".referee-board-panel__appointment-more",
+      );
+      assert.ok(more);
+      const summary = more.querySelector("summary");
+      assert.equal(summary?.textContent, arabic ? "المزيد" : "More");
+      assert.equal(more.open, false);
+      assert.ok(summary);
+      assert.equal(
+        [...more.querySelectorAll("button")].map((action) => action.textContent).join("|"),
+        [remove, turnOff].join("|"),
+      );
+      fireEvent.click(summary);
+      assert.equal(more.open, true);
       const directory = container.querySelector<HTMLSelectElement>("select");
       assert.ok(directory);
       assert.ok(
@@ -146,6 +166,7 @@ test("the localized referee title opens an appointment picker and restores focus
         ["cup", "match", { mode: "USERNAME", username: "amina", expectedRevision: 4 }],
       ]);
       assert.equal(container.querySelector("select"), null);
+      assert.equal(appointment.querySelector(".referee-board-panel__appointment-more"), null);
       assert.match(container.textContent ?? "", /Amina/);
       cleanup();
     }
