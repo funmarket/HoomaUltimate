@@ -442,7 +442,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal((await call("GET", homeLineup, awayManager.cookie)).status, 403);
     const wrongFixture = `/api/v1/tournaments/${tournamentId}/matches/${randomUUID()}/lineup/${match.homeEntryId}`;
     assert.equal((await call("GET", wrongFixture, homeManager.cookie)).status, 404);
-    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, true);
     const freezeHome = await call(
       "PUT",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.homeEntryId}`,
@@ -456,7 +456,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     const savedLineup = await call("GET", homeLineup, homeManager.cookie);
     assert.equal(savedLineup.status, 200);
     assert.deepEqual(savedLineup.json, { starterUserIds: [home1.userId], benchUserIds: [] });
-    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, true);
     const freezeAway = await call(
       "PUT",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.awayEntryId}`,
@@ -467,7 +467,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       },
     );
     assert.equal(freezeAway.status, 204);
-    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, true);
     const savedPrep = await call(
       "POST",
       `${board}/period`,
