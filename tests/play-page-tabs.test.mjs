@@ -50,11 +50,7 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
   assert.match(directory, /href=\{`\/profile\/\$\{encodeURIComponent\(referee\.username\)\}`\}/);
   assert.match(
     directory,
-    /\{referee\.username === ownUsername \? \(\s*<a[^>]*href="\/referee\/center\/desk"\s*>[\s\S]*?<\/a>\s*\) : \(\s*<a[^>]*href=\{refereeHireHref\(referee\.username\)\}/,
-  );
-  assert.match(
-    directory,
-    /<article className="play-player-card"[\s\S]*?<div className="play-player-card__actions">[\s\S]*?t\("sendRefereeInvitation"\)[\s\S]*?<\/article>/,
+    /\{referee\.username === ownUsername \? \(\s*<a[^>]*href="\/referee\/center\/desk">[\s\S]*?<\/a>\s*\) : \(\s*<a[^>]*href=\{refereeHireHref\(referee\.username\)\}/,
   );
   assert.doesNotMatch(page, /hidden=\{activeView/);
   assert.match(router, /path="\/play" element=\{<PlayRoute \/>\}/);

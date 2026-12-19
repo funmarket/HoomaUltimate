@@ -7,6 +7,14 @@ const read = async (path) =>
 
 for (const [name, component, stylesheet, selector, avatarSize, statusSelector] of [
   [
+    "Play referee directory",
+    "packages/frontend/src/events/RefereeDirectory.tsx",
+    "packages/frontend/src/events/play.css",
+    ".play-referee-directory__card",
+    "48px",
+    ".play-referee-directory__status",
+  ],
+  [
     "Profile referee card",
     "apps/web/src/profile/ProfilePage.tsx",
     "apps/web/src/profile/profile.css",
@@ -59,28 +67,3 @@ for (const [name, component, stylesheet, selector, avatarSize, statusSelector] o
     }
   });
 }
-
-test("Play referee directory uses the bounded Players card artwork and portrait", async () => {
-  const [directory, css] = await Promise.all([
-    read("packages/frontend/src/events/RefereeDirectory.tsx"),
-    read("packages/frontend/src/events/play-player-listing.css"),
-  ]);
-  assert.match(directory, /<article className="play-player-card"/);
-  assert.match(
-    directory,
-    /<span className="play-player-card__portrait" aria-hidden="true">\s*<UserAvatar\b/,
-  );
-  assert.match(directory, /<strong dir="auto">/);
-  assert.match(directory, /<bdi dir="ltr">/);
-  assert.match(
-    css,
-    /\.play-player-card__profile-link \{[^}]*grid-template-columns: clamp\(76px, 22vw, 92px\) minmax\(0, 1fr\)/,
-  );
-  assert.match(css, /\.play-player-card__portrait \{[^}]*aspect-ratio: 1;[^}]*overflow: hidden;/);
-  assert.match(
-    css,
-    /\.play-player-card__portrait img \{[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover;/,
-  );
-  assert.match(css, /\.play-player-card__identity small \{[^}]*overflow-wrap: anywhere;/);
-  assert.match(css, /a\.play-player-card__action \{[^}]*min-height: 48px;/);
-});
