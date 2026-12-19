@@ -126,7 +126,7 @@ test("TeamGame kickoff uses owner readiness and completed tracked fixtures retai
   assert.match(page, /state.status !== "CLOSED" \|\| \(state.ready.HOME && state.ready.AWAY\)/);
   assert.match(panel, /preparation=\{state.preparation\}/);
   const preparation = source("packages/frontend/src/officiating/RefereePreparation.tsx");
-  assert.match(preparation, /disabled=\{busy \|\| !state.viewer.canKickoff\}/);
+  assert.match(preparation, /disabled=\{busy \|\| !canStart\}/);
   const service = source("apps/api/src/modules/officiating/application/referee-board.service.ts");
   assert.match(service, /preMatchTeamRoster\?\.\(fixture.teamGameId, viewerUserId, now\)/);
 });
