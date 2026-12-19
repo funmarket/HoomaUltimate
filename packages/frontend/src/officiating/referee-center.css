@@ -167,3 +167,30 @@
 .referee-center__counts dt {
   text-align: start;
 }
+
+.referee-center__hire-recipient {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 16px;
+  background:
+    linear-gradient(var(--hooma-artwork-scrim), var(--hooma-artwork-scrim)),
+    url("/teams/lineup-stadium.webp") center / cover no-repeat,
+    var(--hooma-palette-surface);
+  color: var(--hooma-on-artwork);
+  overflow-wrap: anywhere;
+}
+
+.referee-center__hire-hint {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+}
+
+.referee-center__hire-field {
+  --hooma-field-fill: var(--hooma-palette-surface);
+}
+
+.referee-center__hire-field textarea {
+  min-block-size: 88px;
+}

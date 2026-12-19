@@ -31,6 +31,13 @@
   --hooma-action-hover: var(--hooma-palette-focus);
 }
 
+.hooma-outline-control--matchday {
+  --hooma-action-border: color-mix(in srgb, var(--app-accent) 65%, var(--hooma-palette-outline));
+  --hooma-outline-surface: color-mix(in srgb, var(--app-accent) 5%, transparent);
+  background: var(--hooma-outline-surface);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--hooma-action-border) 36%, transparent);
+}
+
 .hooma-outline-control--danger {
   --hooma-action-border: var(--hooma-palette-danger);
   --hooma-action-hover: var(--hooma-palette-danger);
