@@ -1121,3 +1121,9 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Ride now writes recipient-scoped intents in the same transaction as each supported response, Request, or seat transition. Expiry queues notices for the actual rows updated. The shared inbox retains Arena's released view and appends Ride lifecycle types in view 14.
 - The Worker checks the recorded participants on the current or archived numbered seat attempt. A response can be delivered after selection or fulfilment without giving the recipient access to private Ride data. Retries preserve read state. Private Offer-seat Whistle remains silent.
 - The current Ride Request state machine has no selected-driver withdrawal. This change covers existing transitions and leaves that separate policy unresolved.
+
+## Global design foundation direction (19 December 2026)
+
+- `requirements.md` §3.0 now records the shared token contract for spacing, radius, elevation, motion, focus and touch, aligned to Rev47 and the 19 December owner direction. No token value or palette role was changed.
+- `docs/DECISIONS.md` ADR-090 records the design direction, the Plei/Uber/REFSIX reference scope, the verified-facts gamification rule, and the open owner decisions (Drive home change, product name, gamification scope, accent value).
+- Not started: the token consolidation into `packages/ui`, the Drive copy changes, and any surface redesign. Each waits on its owner decision or its own slice.

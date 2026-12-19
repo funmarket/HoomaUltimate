@@ -881,6 +881,16 @@ After 30 minutes without a newly accepted real shootout action, the Worker marks
 
 **Persistence:** additive forward migration `20261215130000_officiating_device_recording`; applied migration history is immutable. No hosted migration, merge or deployment is authorized by this decision.
 
+## ADR-090 — Global design direction: fewer boxes, shared token families, and gamification from verified facts (19 December 2026)
+
+**Decision (Product Owner direction, 19 December 2026):** HOOMA's visual direction is fewer boxes and stronger typography, consistent with Rev47 and §3.0. Surfaces are flat by default, selection is a word or icon rather than a boxed control, and each screen has one clear next action. The shared token families in §3.0 (spacing, radius, elevation, motion, focus and touch) become the single target for new and remodeled surfaces. Interaction references are Plei, Uber and REFSIX for flow and feel only; no benchmark's layout, colours or proprietary wording is copied. Gamification must come from confirmed participation and official results. It uses streaks, quests and achievements over verified facts; it has no XP, coins, purchasable advantage, fabricated counters, or ranking that is not derived from official results.
+
+**Scope of this decision:** it records direction and token targets only. It does not authorize any protected surface change (Home, gateways, the Teams SVG menu and banner, Coach Control Room, lineup tools, Player Card, Pitch artwork), any new feature scope, any route, payload, authorization or persistence change, or any merge, deployment or hosted migration.
+
+**Open owner decisions (not decided here):** the Drive home change to `requirements.md` §18 (which currently allows only the five shortcut cards); the single product name for the `/rides` surface ("Drive" versus the current "Ride" Home tile label); the gamification scope (quests, streaks and achievements first; divisions and progression cards after verified-facts data is in place); and the canonical accent value and any new palette role.
+
+**Persistence:** none. Documentation only; implementation follows per slice with its own verification.
+
 ## Ride M4 — agreed drop-off, terms version and edit lock (13 December 2026)
 
 **Decision:** a Ride Offer's terms are versioned (`RideOffer.termsVersion`) and locked while a live seat exists; each booking snapshots its own agreed drop-off, and declared stops may carry a private point shown only to the driver and accepted passengers. Share a Seat and On My Way share this capability; Requests are excluded.
