@@ -70,22 +70,59 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.tournaments-entries li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
+.tournaments-entries > li {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--teams-line);
+  border-inline-start: 2px solid var(--teams-accent);
+  border-radius: 16px;
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--teams-accent) 7%, var(--teams-panel)),
+    var(--teams-panel) 60%
+  );
 }
+
+.tournaments-entry-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tournaments-entry-identity:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 3px;
+}
+
 .tournaments-entry-crest {
   width: 48px;
   height: 48px;
   font-size: 15px;
 }
+
 .tournaments-entry-name {
-  flex: 1 1 8rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.tournaments-entry-name > strong {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: 1.15rem;
+}
+
+.tournaments-entry-view {
+  min-block-size: 30px;
+  padding: 4px 9px;
+  pointer-events: none;
+}
+
 .tournaments-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1168,23 +1205,6 @@
   }
 }
 
-.tournaments-entry-crest-link {
-  display: inline-flex;
-  border-radius: 50%;
-}
-.tournaments-entry-crest-link:focus-visible,
-.tournaments-entry-name a:focus-visible {
-  outline: 2px solid var(--teams-accent);
-  outline-offset: 3px;
-}
-.tournaments-entry-name a {
-  color: inherit;
-  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-  font-size: 1.15rem;
-  font-weight: 800;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
 .tournaments-entry-meta {
   display: flex;
   flex-wrap: wrap;
