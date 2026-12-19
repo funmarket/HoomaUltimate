@@ -382,18 +382,25 @@
   width: 100%;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid rgba(49, 215, 255, 0.32);
+  border: 1px solid var(--hooma-field-outline);
   border-radius: 3px 10px 3px 10px;
-  background: #09100f;
-  color: var(--uc-text);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-field-ink);
   font: inherit;
   font-size: 16px;
 }
+.user-card__actions .whistle-composer--compact input::placeholder {
+  color: var(--hooma-field-hint);
+}
+.user-card__actions .whistle-composer--compact input:focus {
+  border-color: var(--hooma-palette-focus);
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
 
 .user-card__actions .whistle-composer--compact small {
-  color: var(--uc-text);
+  color: var(--hooma-palette-muted);
   font-size: 12px;
-  opacity: 0.8;
 }
 
 .user-card__actions .whistle-room {

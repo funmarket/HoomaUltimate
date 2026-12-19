@@ -1,3 +1,4 @@
+import type { WhistleDraft, HoomaGPreset } from "@hooma/contracts/whistle";
 import { useCallback, useMemo, useState } from "react";
 import {
   useWhistleConversation,
@@ -62,11 +63,23 @@ function DirectWhistle({
     [profileApi, username],
   );
   const send = useCallback(
-    (body: string) => profileApi.sendDirectWhistle(username, body),
+    (body: WhistleDraft) => profileApi.sendDirectWhistle(username, body),
     [profileApi, username],
   );
-  const { feed, body, setBody, loading, loadingOlder, sending, error, loadOlder, submit } =
-    useWhistleConversation({ list, send, enabled: open });
+  const sendHoomaG = useCallback((hoomaG: HoomaGPreset) => send({ hoomaG }), [send]);
+  const {
+    feed,
+    body,
+    setBody,
+    loading,
+    loadingOlder,
+    sending,
+    error,
+    loadOlder,
+    submit,
+    sendPreset,
+    animatedWhistleId,
+  } = useWhistleConversation({ list, send, sendHoomaG, enabled: open });
 
   if (!open && !compact) {
     return (
@@ -98,6 +111,7 @@ function DirectWhistle({
         </div>
       ) : null}
       <WhistleRoom
+        animatedWhistleId={animatedWhistleId}
         items={feed.items}
         loading={loading}
         emptyText="No Whistles between you today."
@@ -107,6 +121,8 @@ function DirectWhistle({
       />
 
       <WhistleComposer
+        onSelectPreset={sendPreset}
+        pickerError={error}
         label={`Whistle ${recipientName}`}
         placeholder={`Whistle ${recipientName}`}
         value={body}

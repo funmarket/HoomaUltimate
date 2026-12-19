@@ -1,5 +1,6 @@
+import type { HoomaGPreset } from "@hooma/contracts/whistle";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { HoomaApiError, type WhistleList } from "../api";
+import { HoomaApiError, type WhistleList, type WhistleSendReceipt } from "../api";
 import { useHoomaFrontend } from "../context";
 import { emptyWhistleList, mergeNewestWhistlePage, mergeOlderWhistlePage } from "./history";
 import { countWhistleGraphemes, MAX_WHISTLE_GRAPHEMES } from "./WhistleComposer";
@@ -11,6 +12,7 @@ const WHISTLE_HIDDEN_REFRESH_INTERVAL_MS = 60_000;
 export function useWhistleConversation({
   list,
   send,
+  sendHoomaG,
   enabled = true,
   canCompose = true,
   initiallyAuthorized = true,
@@ -18,6 +20,7 @@ export function useWhistleConversation({
 }: {
   readonly list: (cursor?: string) => Promise<WhistleList>;
   readonly send?: (body: string) => Promise<unknown>;
+  readonly sendHoomaG?: (preset: HoomaGPreset) => Promise<WhistleSendReceipt>;
   readonly enabled?: boolean;
   readonly canCompose?: boolean;
   readonly initiallyAuthorized?: boolean;
@@ -26,6 +29,7 @@ export function useWhistleConversation({
   const { protectedError } = useHoomaFrontend();
   const [feed, setFeed] = useState(emptyWhistleList);
   const [body, setBody] = useState("");
+  const [animatedWhistleId, setAnimatedWhistleId] = useState<string>();
   const [loading, setLoading] = useState(enabled);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [sending, setSending] = useState(false);
@@ -51,6 +55,7 @@ export function useWhistleConversation({
         setDeniedStatus(reason.status);
         setFeed(emptyWhistleList());
         setBody("");
+        setAnimatedWhistleId(undefined);
       }
       setError(protectedError(reason, fallback));
     },
@@ -58,7 +63,7 @@ export function useWhistleConversation({
   );
 
   const load = useCallback(
-    (quiet = false): Promise<void> => {
+    (quiet = false, keepSendError = false): Promise<void> => {
       if (!enabled) return Promise.resolve();
       if (listRequest.current) return listRequest.current;
       const current = generation.current;
@@ -77,7 +82,7 @@ export function useWhistleConversation({
           setFeed((previous) => mergeNewestWhistlePage(previous, next));
           setAuthorized(true);
           setDeniedStatus(null);
-          setError("");
+          if (!keepSendError) setError("");
         })
         .catch((reason: unknown) => {
           if (current === generation.current && version === readVersion.current)
@@ -98,6 +103,7 @@ export function useWhistleConversation({
     serverClock.current = null;
     setFeed(emptyWhistleList());
     setBody("");
+    setAnimatedWhistleId(undefined);
     setError("");
     setLoading(enabled);
     setLoadingOlder(false);
@@ -110,7 +116,7 @@ export function useWhistleConversation({
       olderPending.current = false;
       sendPending.current = false;
     };
-  }, [enabled, initiallyAuthorized, load, send]);
+  }, [enabled, initiallyAuthorized, load, send, sendHoomaG]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -225,6 +231,69 @@ export function useWhistleConversation({
     void load(true);
   }
 
+  async function sendPreset(preset: HoomaGPreset): Promise<boolean> {
+    if (
+      !enabled ||
+      !authorized ||
+      !canCompose ||
+      !sendHoomaG ||
+      sendPending.current ||
+      feed.remainingToday <= 0 ||
+      loading ||
+      !feed.resetsAt
+    )
+      return false;
+    const current = generation.current;
+    sendPending.current = true;
+    setSending(true);
+    setError("");
+    let ambiguous = false;
+    const reportUnconfirmed = () => {
+      ambiguous = true;
+      setError("No send confirmation. Check the conversation before trying again.");
+    };
+    try {
+      const receipt = await sendHoomaG(preset);
+      if (generation.current !== current) return false;
+      const item = receipt.whistle;
+      if (!item || item.hoomaG !== preset) {
+        reportUnconfirmed();
+        return false;
+      }
+      setAnimatedWhistleId(item.id);
+      setFeed((previous) => ({
+        ...previous,
+        items: previous.items.some(({ id }) => id === item.id)
+          ? previous.items
+          : [...previous.items, item],
+        remainingToday: receipt.remainingToday,
+        resetsAt: receipt.resetsAt,
+      }));
+      return true;
+    } catch (reason) {
+      if (generation.current === current) {
+        if (reason instanceof HoomaApiError && reason.status < 500) {
+          handleError(reason, "Could not send HOOMA-G");
+        } else {
+          reportUnconfirmed();
+        }
+      }
+      return false;
+    } finally {
+      if (generation.current === current) {
+        readVersion.current += 1;
+        listRequest.current = null;
+        // An accepted send can lose its response. Read the conversation once, never resend or
+        // animate a message inferred from history. Keep the draft and picker open.
+        if (ambiguous) await load(true, true);
+        if (generation.current === current) {
+          sendPending.current = false;
+          setSending(false);
+        }
+      }
+    }
+  }
+
   return {
     feed,
     body,
@@ -238,5 +307,7 @@ export function useWhistleConversation({
     load,
     loadOlder,
     submit,
+    sendPreset,
+    animatedWhistleId,
   };
 }

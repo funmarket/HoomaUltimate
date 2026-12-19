@@ -85,3 +85,28 @@ test("all Whistle conversations use one compact scrollable room instead of messa
   assert.match(css, /\.whistle-message \{/);
   assert.doesNotMatch(css, /\.whistle-card \{/);
 });
+
+test("the compact User Card Whistle input follows the active palette", () => {
+  const card = readFileSync("apps/web/src/profile/user-card.css", "utf8");
+  assert.match(
+    card,
+    /\.whistle-composer--compact input \{[^}]*background: var\(--hooma-palette-surface\)/s,
+  );
+  assert.match(card, /\.whistle-composer--compact input \{[^}]*color: var\(--hooma-field-ink\)/s);
+  assert.match(card, /input::placeholder \{[^}]*color: var\(--hooma-field-hint\)/s);
+  assert.match(card, /input:focus \{[^}]*outline: 2px solid var\(--hooma-palette-focus\)/s);
+});
+
+test("Whistle uses the supplied classic SVG on the shared theme-aware icon", () => {
+  const icons = readFileSync("packages/ui/src/account/account-menu-icons.tsx", "utf8");
+  const icon = icons
+    .split("export function AccountMenuWhistleIcon()")[1]
+    ?.split("export function")[0];
+  assert.ok(icon?.includes('viewBox="0 0 24 24"'));
+  assert.ok(icon?.includes('stroke="currentColor"'));
+  assert.ok(icon?.includes('strokeWidth="1.7"'));
+  assert.ok(icon?.includes('d="M3 6h12a7 7 0 1 1-6.3 10H3v-4l5-2H3Z"'));
+  assert.ok(icon?.includes('<circle cx="15" cy="13" r="2.5" />'));
+  assert.match(action, /<AccountMenuWhistleIcon\s*\/>/);
+  assert.doesNotMatch(action, /<svg/);
+});

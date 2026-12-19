@@ -1,3 +1,4 @@
+import { whistleSendPayload, type WhistleDraft } from "@hooma/contracts/whistle";
 import type { PlayerMatchRecords, RefereeAssignmentPage } from "@hooma/contracts/officiating";
 import type {
   ProfileVisibility,
@@ -81,14 +82,14 @@ export function createProfileApi(transport: HoomaTransport) {
         transport,
         whistleListPath(`/api/v1/whistles/users/${encodeURIComponent(username)}`, cursor),
       ),
-    sendDirectWhistle: (username: string, body: string, notificationId?: string) =>
+    sendDirectWhistle: (username: string, body: WhistleDraft, notificationId?: string) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
         resetsAt: string;
       }>(transport, `/api/v1/whistles/users/${encodeURIComponent(username)}`, {
         method: "POST",
-        body: JSON.stringify({ body, notificationId }),
+        body: JSON.stringify({ ...whistleSendPayload(body), notificationId }),
       }),
   };
 }
