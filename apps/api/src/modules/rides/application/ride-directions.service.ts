@@ -9,7 +9,7 @@ export type RideDirectionsTarget =
   | { readonly kind: "offer"; readonly id: string }
   | { readonly kind: "request"; readonly id: string };
 
-/** The narrow Ride reads this service needs; `RideService` provides them. */
+/** The narrow Ride reads this service needs; `RideOfferService`, `RideRequestService` and `RideLocationService` provide them. */
 export type RideDestinationReader = {
   getPublicOfferMapLocation(rideOfferId: string): Promise<PublicRideMapLocation | null>;
   getPublicRequest(rideRequestId: string): Promise<{

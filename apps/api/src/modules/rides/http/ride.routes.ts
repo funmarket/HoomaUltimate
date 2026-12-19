@@ -22,7 +22,9 @@ import { getAuth } from "../../identity/http/auth-request.js";
 import type { RideParticipationService } from "../application/ride-participation.service.js";
 import type { RideOfferService } from "../application/ride-offer.service.js";
 import type { RideRequestService } from "../application/ride-request.service.js";
-import type { RideService } from "../application/ride.service.js";
+import type { RideLocationService } from "../application/ride-location.service.js";
+import type { RideMineService } from "../application/ride-mine.service.js";
+import type { RideVehiclePhotoService } from "../application/ride-vehicle-photo.service.js";
 
 function numberQuery(value: unknown, fallback: number): number {
   const parsed = Number(value ?? fallback);
@@ -71,11 +73,24 @@ function listQuery(query: {
   };
 }
 
-export function createRidePublicRouter(
-  service: RideService,
-  offers: RideOfferService,
-  requests: RideRequestService,
-): Router {
+export interface RidePublicRouterServices {
+  readonly offers: RideOfferService;
+  readonly requests: RideRequestService;
+  readonly vehiclePhotos: RideVehiclePhotoService;
+  readonly locations: RideLocationService;
+}
+
+export interface RideMemberRouterServices extends RidePublicRouterServices {
+  readonly participations: RideParticipationService;
+  readonly mine: RideMineService;
+}
+
+export function createRidePublicRouter({
+  offers,
+  requests,
+  vehiclePhotos,
+  locations,
+}: RidePublicRouterServices): Router {
   const router = Router();
 
   router.get(
@@ -88,7 +103,7 @@ export function createRidePublicRouter(
   router.get(
     "/offers/:offerId/photo",
     asyncHandler(async (request, response) => {
-      const photo = await service.getPublicOfferVehiclePhoto(String(request.params.offerId));
+      const photo = await vehiclePhotos.getPublicOfferVehiclePhoto(String(request.params.offerId));
       response
         .type(photo.contentType)
         .set("content-length", String(photo.sizeBytes))
@@ -101,14 +116,14 @@ export function createRidePublicRouter(
     asyncHandler(async (request, response) => {
       response
         .set("cache-control", "public, max-age=0, must-revalidate")
-        .json(await service.getPublicOfferMapLocation(String(request.params.offerId)));
+        .json(await locations.getPublicOfferMapLocation(String(request.params.offerId)));
     }),
   );
 
   router.get(
     "/offers/:offerId/map",
     asyncHandler(async (request, response) => {
-      const preview = await service.getPublicOfferMapPreview(String(request.params.offerId));
+      const preview = await locations.getPublicOfferMapPreview(String(request.params.offerId));
       response
         .set("cache-control", "public, max-age=0, must-revalidate")
         .type(preview.contentType)
@@ -140,12 +155,14 @@ export function createRidePublicRouter(
   return router;
 }
 
-export function createRideMemberRouter(
-  service: RideService,
-  offers: RideOfferService,
-  participations: RideParticipationService,
-  requests: RideRequestService,
-): Router {
+export function createRideMemberRouter({
+  offers,
+  requests,
+  vehiclePhotos,
+  locations,
+  participations,
+  mine,
+}: RideMemberRouterServices): Router {
   const router = Router();
 
   router.post(
@@ -155,7 +172,7 @@ export function createRideMemberRouter(
       response
         .set("cache-control", "private, no-store")
         .json(
-          await service.searchRideLocations(
+          await locations.searchRideLocations(
             query,
             acceptedLanguages(request.header("accept-language")),
           ),
@@ -169,7 +186,7 @@ export function createRideMemberRouter(
       response
         .set("cache-control", "private, no-store")
         .json(
-          await service.reverseRideLocation(
+          await locations.reverseRideLocation(
             latitude,
             longitude,
             acceptedLanguages(request.header("accept-language")),
@@ -183,7 +200,7 @@ export function createRideMemberRouter(
     asyncHandler(async (request, response) => {
       response.set("cache-control", "private, no-store");
       response.json(
-        await service.getMyRides(getAuth(request).userId, rideMineQuerySchema.parse(request.query)),
+        await mine.getMyRides(getAuth(request).userId, rideMineQuerySchema.parse(request.query)),
       );
     }),
   );
@@ -270,7 +287,7 @@ export function createRideMemberRouter(
   router.get(
     "/offers/:offerId/photo",
     asyncHandler(async (request, response) => {
-      const photo = await service.getAuthorizedOfferVehiclePhoto(
+      const photo = await vehiclePhotos.getAuthorizedOfferVehiclePhoto(
         getAuth(request).userId,
         String(request.params.offerId),
       );
@@ -332,7 +349,7 @@ export function createRideMemberRouter(
     asyncHandler(async (request, response) => {
       const body = Buffer.isBuffer(request.body) ? new Uint8Array(request.body) : new Uint8Array();
       response.json(
-        await service.replaceOfferVehiclePhoto(
+        await vehiclePhotos.replaceOfferVehiclePhoto(
           getAuth(request).userId,
           String(request.params.offerId),
           {
@@ -347,7 +364,7 @@ export function createRideMemberRouter(
   router.delete(
     "/offers/:offerId/photo",
     asyncHandler(async (request, response) => {
-      await service.deleteOfferVehiclePhoto(
+      await vehiclePhotos.deleteOfferVehiclePhoto(
         getAuth(request).userId,
         String(request.params.offerId),
       );
