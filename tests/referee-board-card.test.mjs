@@ -121,13 +121,6 @@ test("Real Tournament team destinations require a resolved Team", () => {
   assert.match(fixture, /onTeamClick=\{openTeam\}/);
 });
 
-test("a Discard refused Kick off that discards nothing says so visibly", () => {
-  const panel = source("packages/frontend/src/officiating/RefereeBoardPanel.tsx");
-  assert.match(panel, /discardRefusedKickoff\(\)\.then\(\(discarded\)/);
-  assert.match(panel, /Nothing was discarded\./);
-  assert.match(panel, /role="status"[\s\S]{0,80}\{discardNotice\}/);
-});
-
 test("TeamGame kickoff uses owner readiness and completed tracked fixtures retain the Board", () => {
   const page = source("packages/frontend/src/officiating/TeamGameRefereePage.tsx");
   assert.match(page, /state.status !== "CLOSED" \|\| \(state.ready.HOME && state.ready.AWAY\)/);

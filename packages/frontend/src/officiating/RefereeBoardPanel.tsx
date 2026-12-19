@@ -111,24 +111,10 @@ export function RefereeBoardPanel({
   const isArabic = language === "ar";
   const copy = isArabic ? liveRefereeArabic : liveRefereeEnglish;
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
-  const {
-    state,
-    error,
-    syncError,
-    syncBlocked,
-    syncStale,
-    online,
-    syncing,
-    busy,
-    queuedCount,
-    act,
-    reload,
-    discardRefusedKickoff,
-    closeRecording,
-  } = useRefereeBoard(api, tournamentId, matchId);
+  const { state, error, syncError, online, syncing, busy, queuedCount, act, reload } =
+    useRefereeBoard(api, tournamentId, matchId);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
   const [prepNotice, setPrepNotice] = useState("");
-  const [discardNotice, setDiscardNotice] = useState("");
   useEffect(() => {
     if (!prepNotice) return;
     const timer = window.setTimeout(() => setPrepNotice(""), 8000);
@@ -318,13 +304,7 @@ export function RefereeBoardPanel({
     Number(homePenalties) !== Number(awayPenalties);
   const canRecord = canControl && live;
   const canCorrectReview = Boolean(state.viewer.canCorrectReview);
-  const canSeal =
-    online &&
-    !syncing &&
-    Boolean(state.viewer.canSealReport) &&
-    !state.deviceEvidencePending &&
-    !syncBlocked &&
-    queuedCount === 0;
+  const canSeal = online && !syncing && Boolean(state.viewer.canSealReport) && queuedCount === 0;
   const canRecordShootout = Boolean(state.viewer.canRecordExtraTimeShootout);
   const awaitingKnockoutDecision = Boolean(
     state.knockoutDecisionDeadlineAt && (!state.report || state.report.status === "RETURNED"),
@@ -453,17 +433,9 @@ export function RefereeBoardPanel({
         }
       : undefined;
 
-  // A refused local recording remains visible to its original account even if
-  // the fixture has closed or the server no longer grants referee controls.
-  const blockedNotice = syncBlocked ? (
-    <p className="referee-board-panel__status" role="alert">
-      {syncError}
-    </p>
-  ) : null;
-
   // Manually completed fixtures without an officiated report have no Board to display.
   if (state.fixture.completed && !state.kickedOffAt && !state.report) {
-    return renderFixture ? renderFixture(blockedNotice) : blockedNotice;
+    return renderFixture ? renderFixture(null) : null;
   }
 
   // Ordinary viewers receive only the authorized timeline projection, never Board controls.
@@ -478,7 +450,6 @@ export function RefereeBoardPanel({
     if (!renderFixture)
       return (
         <>
-          {blockedNotice}
           {presentation?.started ? (
             <section className="referee-board-card" dir="ltr" aria-label={copy.score}>
               <RefereeBoardScoreboard
@@ -503,7 +474,6 @@ export function RefereeBoardPanel({
       );
     return renderFixture(
       <>
-        {blockedNotice}
         {presentation?.started && !viewerEventsInFixture ? (
           <section
             className="referee-board-card__timeline tournament-match-events"
@@ -681,9 +651,7 @@ export function RefereeBoardPanel({
           {receipt
             ? `Recorded: ${receipt.kind.toLowerCase()}${receipt.playerName ? ` ${receipt.playerName}` : ""} at ${Math.floor(receipt.clockSeconds / 60)}′, revision ${receipt.revision}.`
             : queuedCount > 0
-              ? syncBlocked
-                ? "Saved on this device; synchronization is blocked."
-                : "Saved on this device · waiting to sync"
+              ? "Saved on this device · waiting to sync"
               : busy
                 ? "Recording…"
                 : "Not confirmed by the server yet. Check sync before recording again."}
@@ -695,22 +663,18 @@ export function RefereeBoardPanel({
           role={syncError && online ? "alert" : "status"}
         >
           <p>
-            {syncStale
-              ? "Stale recording. Your commands remain saved."
-              : syncBlocked || (syncError && online && !syncing)
-                ? "Synchronization failed. Unconfirmed changes remain saved."
-                : !online
-                  ? "Offline. Pending commands will sync when you reconnect."
-                  : syncing
-                    ? "Synchronizing recorded commands…"
-                    : "Pending synchronization."}
+            {!online
+              ? "Offline. Pending commands will sync when you reconnect."
+              : syncing
+                ? "Synchronizing recorded commands…"
+                : syncError
+                  ? "Synchronization failed. Unconfirmed changes remain saved."
+                  : "Pending synchronization."}
           </p>
           {queuedCount > 0 ? (
             <p>
-              {queuedCount} recorded command{queuedCount === 1 ? "" : "s"}{" "}
-              {syncBlocked
-                ? "preserved; synchronization blocked."
-                : "waiting to synchronize in order."}
+              {queuedCount} recorded command{queuedCount === 1 ? "" : "s"} waiting to synchronize in
+              order.
             </p>
           ) : null}
           {syncError ? <p>{syncError}</p> : null}
@@ -720,31 +684,8 @@ export function RefereeBoardPanel({
             disabled={busy || syncing || !online}
             onClick={() => void reload()}
           >
-            {syncBlocked ? "Refresh match" : "Retry synchronization"}
+            Retry synchronization
           </button>
-          {syncBlocked && queuedCount > 0 && !state.kickedOffAt ? (
-            <button
-              type="button"
-              className="referee-board-panel__action"
-              disabled={busy || syncing || !online}
-              onClick={() =>
-                void discardRefusedKickoff().then((discarded) => {
-                  setDiscardNotice(
-                    discarded
-                      ? ""
-                      : "Nothing was discarded. The saved block is not a refused Kick off, so it stays until the organiser resolves it.",
-                  );
-                })
-              }
-            >
-              Discard refused Kick off
-            </button>
-          ) : null}
-          {discardNotice ? (
-            <p className="referee-board-panel__status" role="status">
-              {discardNotice}
-            </p>
-          ) : null}
         </div>
       ) : null}
 
@@ -923,26 +864,14 @@ export function RefereeBoardPanel({
                     ? "Official result recorded"
                     : state.shootoutInterruptedAt
                       ? "Shootout interrupted after 30 minutes without a recorded action. The genuine score and partial kick log are held for organizer resolution."
-                      : state.deviceEvidencePending
-                        ? "Original referee device evidence is still awaiting synchronization and closure. The recorded score remains provisional."
-                        : canRecordShootout
-                          ? "Extra time ended level. Record the penalty shootout result."
-                          : awaitingKnockoutDecision
-                            ? `Knockout decision window ends ${new Date(state.knockoutDecisionDeadlineAt!).toLocaleTimeString()}. The recorded score remains provisional.`
-                            : missingShootout
-                              ? "Provisional result. A recorded shootout is required to seal this knockout."
-                              : "Provisional result. Official records update when the report seals."}
+                      : canRecordShootout
+                        ? "Extra time ended level. Record the penalty shootout result."
+                        : awaitingKnockoutDecision
+                          ? `Knockout decision window ends ${new Date(state.knockoutDecisionDeadlineAt!).toLocaleTimeString()}. The recorded score remains provisional.`
+                          : missingShootout
+                            ? "Provisional result. A recorded shootout is required to seal this knockout."
+                            : "Provisional result. Official records update when the report seals."}
                 </p>
-                {state.deviceEvidencePending && state.viewer.role === "OFFICIAL" ? (
-                  <button
-                    type="button"
-                    className="referee-board-panel__action"
-                    disabled={busy || syncing || !online}
-                    onClick={() => void closeRecording()}
-                  >
-                    Synchronize and close original device recording
-                  </button>
-                ) : null}
                 <PenaltyShootoutControls
                   key={contextKey}
                   state={state}
@@ -1660,28 +1589,16 @@ export function RefereeBoardPanel({
               disabled={busy || syncing || !online}
               onClick={() => void reload()}
             >
-              {syncBlocked
-                ? isArabic
-                  ? "حدّث الماتش"
-                  : "Refresh match"
-                : isArabic
-                  ? "عاود المزامنة"
-                  : "Retry sync"}
+              {isArabic ? "عاود المزامنة" : "Retry sync"}
             </button>
           ) : null}
           <button
             type="button"
             className="referee-board-panel__action"
-            disabled={busy || (eventAwaiting && !syncBlocked)}
+            disabled={busy}
             onClick={closeEventSheet}
           >
-            {eventAwaiting && syncBlocked
-              ? isArabic
-                ? "ارجع للوحة الحكم"
-                : "Back to Board"
-              : isArabic
-                ? "إلغاء"
-                : "Cancel"}
+            {isArabic ? "إلغاء" : "Cancel"}
           </button>
         </div>
       </>

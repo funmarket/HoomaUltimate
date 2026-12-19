@@ -12,7 +12,6 @@ import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
-import { payloadDigest as clientPayloadDigest } from "../packages/frontend/src/officiating/recording-outbox.js";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { createTournamentsApi } from "../packages/frontend/src/tournaments/api.js";
@@ -415,7 +414,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
         token: deviceSession.token,
         sequence: deviceSequence,
         idempotencyKey: `device-command-${suffix}-${deviceSequence}`,
-        payloadDigest: await clientPayloadDigest(command),
+        payloadDigest: devicePayloadDigest(command),
         recordedAt: clientClockAnchor,
         command,
       });

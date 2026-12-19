@@ -4,7 +4,6 @@ import { HoomaApiError } from "../http";
 import { useIdentityScope } from "../identity-scope";
 import type { RefereeBoardApi } from "./api";
 import { isRecordingOnline, RecordedOfflineError } from "./api";
-import { RecordingBlockedError } from "./recording-outbox";
 
 /**
  * How a command ended. `refused` means the server answered and recorded nothing, so the caller may release its
@@ -30,7 +29,6 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
   const [readError, setReadError] = useState("");
   const [commandError, setCommandError] = useState("");
   const [syncError, setSyncError] = useState("");
-  const [blockedCode, setBlockedCode] = useState<string | null>(null);
   const [online, setOnline] = useState(isRecordingOnline);
   const [syncing, setSyncing] = useState(false);
   const syncRequest = useRef(0);
@@ -90,12 +88,10 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         if (isCurrent()) {
           if (flushed) apply(flushed, forContext);
           setSyncError("");
-          setBlockedCode(null);
         }
       } catch (cause) {
         if (isCurrent()) {
           setSyncError(messageOf(cause));
-          if (cause instanceof RecordingBlockedError) setBlockedCode(cause.block.code ?? "REFUSED");
         }
       } finally {
         if (isCurrent()) {
@@ -122,7 +118,6 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     setReadError("");
     setCommandError("");
     setSyncError("");
-    setBlockedCode(null);
     setSyncing(false);
     setBusy(false);
     setQueuedCount(0);
@@ -133,35 +128,6 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
       requestId.current++;
     };
   }, [contextKey, resume]);
-
-  useEffect(() => {
-    if (
-      !account ||
-      state?.viewer.role !== "OFFICIAL" ||
-      state.fixture.completed ||
-      state.phase === "FULL_TIME"
-    )
-      return;
-    let active = true;
-    void api.prepareRecording(tournamentId, matchId, account).catch((cause: unknown) => {
-      if (active && contextRef.current === contextKey) {
-        setSyncError(messageOf(cause));
-        if (cause instanceof RecordingBlockedError) setBlockedCode(cause.block.code ?? "REFUSED");
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [
-    account,
-    api,
-    contextKey,
-    matchId,
-    state?.fixture.completed,
-    state?.phase,
-    state?.viewer.role,
-    tournamentId,
-  ]);
 
   // Resume and reconnection re-read the persisted state once. A successful read clears an earlier connection error.
   useEffect(() => {
@@ -229,12 +195,6 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         return "applied";
       } catch (cause) {
         if (contextRef.current !== forContext) return "stale";
-        if (cause instanceof RecordingBlockedError) {
-          setBlockedCode(cause.block.code ?? "REFUSED");
-          setSyncError(cause.message);
-          await refreshQueuedCount();
-          return "queued";
-        }
         if (cause instanceof RecordedOfflineError) {
           setSyncError(cause.message);
           await refreshQueuedCount();
@@ -262,47 +222,12 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     state: currentScope ? state : null,
     error: currentScope ? syncError || commandError || readError : "",
     syncError: currentScope ? syncError : "",
-    syncBlocked: currentScope && blockedCode !== null,
-    syncStale:
-      currentScope &&
-      (blockedCode === "OFFICIATING_REVISION_CONFLICT" ||
-        blockedCode === "OFFICIATING_DEVICE_CONFLICT"),
     online,
     syncing: currentScope && syncing,
     busy: currentScope && busy,
     queuedCount: currentScope ? queuedCount : 0,
     act,
     reload: () => resume(),
-    /** True when a refused Kick off was discarded and the board is unblocked. */
-    discardRefusedKickoff: async (): Promise<boolean> => {
-      if (busy || !account) return false;
-      const discarded = await api.discardRefusedKickoff(matchId, account);
-      if (discarded) {
-        setBlockedCode(null);
-        setSyncError("");
-        setCommandError("");
-        await refreshQueuedCount();
-        await resume();
-      }
-      return discarded;
-    },
-    closeRecording: async () => {
-      if (busy || syncing || !online || !account) return;
-      setBusy(true);
-      setCommandError("");
-      try {
-        await api.closeRecording(tournamentId, matchId);
-        await refreshQueuedCount();
-        setSyncError("");
-        await load();
-      } catch (cause) {
-        setSyncError(messageOf(cause));
-        if (cause instanceof RecordingBlockedError) setBlockedCode(cause.block.code ?? "REFUSED");
-        await load();
-      } finally {
-        setBusy(false);
-      }
-    },
   };
 }
 
