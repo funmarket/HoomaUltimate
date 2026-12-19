@@ -102,8 +102,80 @@
   margin: 0;
   font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
 }
-.referee-board-panel__appointment-title,
-.referee-board-panel__appointment-options button {
+.referee-board-panel__appointment-title {
+  min-height: 48px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.referee-board-panel__appointment-actions {
+  display: grid;
+  gap: 8px;
+}
+.referee-board-panel__appointment-actions .referee-board-panel__action {
+  width: 100%;
+}
+.referee-board-panel__choices-group {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.referee-board-panel__choices-group > span {
+  font-weight: 700;
+}
+.referee-board-panel__choices {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+.referee-board-panel__choices button {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+.referee-board-panel__choices button small {
+  font-weight: 400;
+  opacity: 0.75;
+}
+.referee-board-panel__choices button[aria-pressed="true"] {
+  border-color: currentColor;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.referee-board-panel__choices button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.referee-board-panel__row {
+  display: grid;
+  gap: 8px;
+}
+
+.referee-board-panel__appointment {
+  min-width: 0;
+}
+.referee-board-panel__appointment-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.referee-board-panel__appointment h2 {
+  margin: 0;
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+.referee-board-panel__appointment-title {
   min-height: 48px;
   border: 0;
   padding: 0;
@@ -315,4 +387,16 @@
   min-block-size: 48px;
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+/* Phones are touch screens: no visible scrollbars on the Referee console or panel popups. */
+@media (pointer: coarse) {
+  .referee-console,
+  .referee-board-panel__popup {
+    scrollbar-width: none;
+  }
+  .referee-console::-webkit-scrollbar,
+  .referee-board-panel__popup::-webkit-scrollbar {
+    display: none;
+  }
 }

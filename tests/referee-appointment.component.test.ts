@@ -124,28 +124,31 @@ test("the localized referee title opens an appointment picker and restores focus
       assert.match(title.textContent ?? "", arabic ? /بدّل الحكم/ : /Change referee/);
       assert.equal(title.closest("section")?.dir, arabic ? "rtl" : "ltr");
       assert.equal(title.getAttribute("aria-expanded"), "false");
-      assert.equal(container.querySelector("details[open]"), null);
+      assert.equal(container.querySelector("details"), null, "no overflow menu");
       await act(async () => {
         fireEvent.click(title);
       });
-      const directory = container.querySelector<HTMLSelectElement>("select");
-      assert.ok(directory);
+      const group = container.querySelector<HTMLElement>(".referee-board-panel__choices-group");
+      assert.ok(group, "touch choices for the referee directory are present");
+      assert.equal(container.querySelector("select"), null, "no native select in the panel");
       assert.ok(
-        directory
-          .closest("label")
-          ?.textContent?.includes(
-            arabic ? "اختار حكم باش تبعثلو دعوة" : "Choose a referee to invite",
-          ),
+        group
+          .getAttribute("aria-label")
+          ?.includes(arabic ? "اختار حكم باش تبعثلو دعوة" : "Choose a referee to invite"),
       );
+      const amina = [...group.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) => button.textContent === "Amina",
+      );
+      assert.ok(amina, "Amina is offered as a tappable choice");
       await act(async () => {
-        fireEvent.change(directory, { target: { value: "amina" } });
+        fireEvent.click(amina);
       });
       assert.equal(title.getAttribute("aria-expanded"), "false");
       assert.ok(document.activeElement === title, "focus returns to the title");
       assert.deepEqual(calls, [
         ["cup", "match", { mode: "USERNAME", username: "amina", expectedRevision: 4 }],
       ]);
-      assert.equal(container.querySelector("select"), null);
+      assert.equal(container.querySelector(".referee-board-panel__choices-group"), null);
       assert.match(container.textContent ?? "", /Amina/);
       cleanup();
     }
