@@ -174,7 +174,7 @@ export function TournamentsPage() {
         </header>
         <button
           type="button"
-          className="hooma-outline-control hooma-action hooma-outline-control--primary"
+          className="hooma-outline-control hooma-outline-control--matchday tournaments-intro__create"
           aria-haspopup="dialog"
           onClick={() => {
             setSetupError("");
@@ -186,19 +186,19 @@ export function TournamentsPage() {
         </button>
       </div>
       <div className="hooma-lane--content tournaments-stack">
-        <header className="tournaments-discover">
-          <h2>Discover</h2>
-          <label className="hooma-field">
-            <span>Status</span>
-            <select value={filter} onChange={(event) => setFilter(event.target.value as Filter)}>
-              {FILTERS.map((item) => (
-                <option key={item.key} value={item.key}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </header>
+        <div className="teams-tabs tournaments-status" role="group" aria-label="Tournament status">
+          {FILTERS.map((item) => (
+            <button
+              key={item.key}
+              className={item.key === filter ? "teams-tab active" : "teams-tab"}
+              type="button"
+              aria-pressed={item.key === filter}
+              onClick={() => setFilter(item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
         {error ? (
           <div className="error-box" role="alert">
             {error}{" "}

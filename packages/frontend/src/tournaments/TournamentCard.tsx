@@ -15,7 +15,7 @@ export function TournamentCard({
     <article className="team-match-card tournament-card tournament-card--hub">
       <Link className="team-match-card__link" to={to} aria-label={tournament.name} />
       <div className="team-match-card__top">
-        <span className="team-match-card__eyebrow">
+        <span className="team-match-card__eyebrow tournament-card__format">
           {competitionLabel(tournament.competition)} · {formatLabel(tournament.format)}
         </span>
         <span
