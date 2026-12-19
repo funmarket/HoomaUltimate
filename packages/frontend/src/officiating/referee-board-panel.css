@@ -54,7 +54,6 @@
   max-inline-size: 440px;
   max-block-size: min(62dvh, 520px);
   overflow-y: auto;
-  scrollbar-width: none;
   overscroll-behavior: contain;
   padding: 12px;
   border: 1px solid var(--hooma-palette-outline);
@@ -63,10 +62,6 @@
   color: var(--hooma-palette-text);
   display: grid;
   gap: 8px;
-}
-
-.referee-board-panel__popup::-webkit-scrollbar {
-  display: none;
 }
 
 .referee-board-panel__popup-fields {

@@ -1279,15 +1279,20 @@ export class RefereeBoardService {
           );
         const { periodSeconds, ...regulation } = selected;
         const tournament = await tx.tournamentKickoffFixture?.(tournamentId, tournamentMatchId);
+        const hasSides = Boolean(
+          tournament
+            ? tournament.home && tournament.away
+            : fixture.homeEntryId && fixture.awayEntryId,
+        );
+        if (!hasSides)
+          throw new OfficiatingError(
+            "OFFICIATING_NOT_READY",
+            "Set a home and away side before kickoff.",
+          );
         // Context owners validate and freeze available sheets under their existing locks.
         // Empty sheets do not prevent kickoff; attribution still requires a frozen participant.
         await tx.prepareKickoff?.(tournamentMatchId, actorUserId, now);
         const contextReady =
-          Boolean(
-            tournament
-              ? tournament.home && tournament.away
-              : fixture.homeEntryId && fixture.awayEntryId,
-          ) &&
           (tx.prepareKickoff !== undefined ||
             (tournament ? tournament.ready : fixture.tournamentStatus === "IN_PROGRESS")) &&
           !fixture.completed;

@@ -141,10 +141,7 @@ export function kickoff(
     );
   }
   if (!contextReady) {
-    throw new OfficiatingError(
-      "OFFICIATING_NOT_READY",
-      "Both sides must be decided before kickoff",
-    );
+    throw new OfficiatingError("OFFICIATING_NOT_READY", "This fixture isn't eligible to start.");
   }
   return {
     ...state,
