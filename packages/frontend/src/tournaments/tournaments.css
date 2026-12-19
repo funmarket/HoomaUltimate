@@ -525,12 +525,15 @@
   opacity: 0.9;
 }
 .tournament-card__open {
+  --hooma-action-border: color-mix(
+    in srgb,
+    var(--hooma-accent-on-artwork) 55%,
+    var(--hooma-palette-outline)
+  );
   justify-self: start;
-  padding: 8px 14px;
-  border: 1px solid var(--teams-accent);
-  border-radius: 999px;
-  color: var(--hooma-on-artwork);
-  font-weight: 800;
+  min-block-size: 0;
+  padding: 5px 11px;
+  pointer-events: none;
 }
 
 /* Round view: lighter controls */

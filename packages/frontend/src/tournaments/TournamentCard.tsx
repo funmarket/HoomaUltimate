@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { TournamentSummary } from "@hooma/contracts/tournaments";
 import { formatLabel, statusLabel, statusTone, competitionLabel } from "./tournament-format";
@@ -27,8 +28,11 @@ export function TournamentCard({
       <p className="tournament-card__meta">
         {tournament.acceptedTeams} of {tournament.maxTeams} teams
       </p>
-      <span className="tournament-card__open" aria-hidden="true">
-        Open competition ›
+      <span
+        className="hooma-outline-control hooma-outline-control--matchday tournament-card__open"
+        aria-hidden="true"
+      >
+        Open competition <ArrowRight />
       </span>
     </article>
   );
