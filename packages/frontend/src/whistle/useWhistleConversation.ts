@@ -63,7 +63,7 @@ export function useWhistleConversation({
   );
 
   const load = useCallback(
-    (quiet = false): Promise<void> => {
+    (quiet = false, keepSendError = false): Promise<void> => {
       if (!enabled) return Promise.resolve();
       if (listRequest.current) return listRequest.current;
       const current = generation.current;
@@ -82,7 +82,7 @@ export function useWhistleConversation({
           setFeed((previous) => mergeNewestWhistlePage(previous, next));
           setAuthorized(true);
           setDeniedStatus(null);
-          setError("");
+          if (!keepSendError) setError("");
         })
         .catch((reason: unknown) => {
           if (current === generation.current && version === readVersion.current)
@@ -247,12 +247,17 @@ export function useWhistleConversation({
     sendPending.current = true;
     setSending(true);
     setError("");
+    let ambiguous = false;
+    const reportUnconfirmed = () => {
+      ambiguous = true;
+      setError("No send confirmation. Check the conversation before trying again.");
+    };
     try {
       const receipt = await sendHoomaG(preset);
       if (generation.current !== current) return false;
       const item = receipt.whistle;
       if (!item || item.hoomaG !== preset) {
-        setError("No send confirmation. Check the conversation before trying again.");
+        reportUnconfirmed();
         return false;
       }
       setAnimatedWhistleId(item.id);
@@ -270,7 +275,7 @@ export function useWhistleConversation({
         if (reason instanceof HoomaApiError && reason.status < 500) {
           handleError(reason, "Could not send HOOMA-G");
         } else {
-          setError("No send confirmation. Check the conversation before trying again.");
+          reportUnconfirmed();
         }
       }
       return false;
@@ -278,8 +283,13 @@ export function useWhistleConversation({
       if (generation.current === current) {
         readVersion.current += 1;
         listRequest.current = null;
-        sendPending.current = false;
-        setSending(false);
+        // An accepted send can lose its response. Read the conversation once, never resend or
+        // animate a message inferred from history. Keep the draft and picker open.
+        if (ambiguous) await load(true, true);
+        if (generation.current === current) {
+          sendPending.current = false;
+          setSending(false);
+        }
       }
     }
   }

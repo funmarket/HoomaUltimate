@@ -80,7 +80,7 @@ export function WhistleComposer({
       type="submit"
       label={sending ? (text?.sending ?? "Sending…") : (text?.send ?? "Whistle")}
       trailing={`${remaining}/11`}
-      disabled={!value.trim() || overLimit || sending || remaining <= 0}
+      disabled={pickerOpen || !value.trim() || overLimit || sending || remaining <= 0}
     />
   );
   const quota = (
