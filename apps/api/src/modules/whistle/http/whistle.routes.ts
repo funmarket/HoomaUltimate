@@ -1,4 +1,8 @@
-import { whistleBoardQuerySchema } from "@hooma/contracts/whistle";
+import {
+  whistleBoardQuerySchema,
+  whistleSendSchema,
+  type WhistleDraft,
+} from "@hooma/contracts/whistle";
 import { WhistleBoardError } from "../domain/whistle-board-error.js";
 import { AppError } from "../../../http/errors/app-error.js";
 import { Router } from "express";
@@ -19,10 +23,9 @@ const contextSchema = z.enum([
   "ULTRAS",
   "GAMER_SQUAD",
 ]);
-const createSchema = z.object({ body: z.string().min(1) });
-const directCreateSchema = createSchema.extend({
-  notificationId: z.string().min(1).max(128).optional(),
-});
+function draft(input: z.infer<typeof whistleSendSchema>): WhistleDraft {
+  return input.hoomaG ? { hoomaG: input.hoomaG } : input.body;
+}
 const listQuerySchema = z.object({ cursor: z.string().min(1).optional() });
 
 export function createWhistleRouter(
@@ -65,7 +68,7 @@ export function createWhistleRouter(
   router.post(
     "/users/:username",
     asyncHandler(async (req, res) => {
-      const input = directCreateSchema.parse(req.body);
+      const input = whistleSendSchema.parse(req.body);
       const userId = getAuth(req).userId;
       const notice = input.notificationId
         ? await resolveNotice(userId, input.notificationId)
@@ -73,7 +76,7 @@ export function createWhistleRouter(
       res
         .status(201)
         .json(
-          await service.createDirectUser(userId, String(req.params.username), input.body, notice),
+          await service.createDirectUser(userId, String(req.params.username), draft(input), notice),
         );
     }),
   );
@@ -95,14 +98,14 @@ export function createWhistleRouter(
   router.post(
     "/gamers/:profileId",
     asyncHandler(async (req, res) => {
-      const input = createSchema.parse(req.body);
+      const input = whistleSendSchema.parse(req.body);
       res
         .status(201)
         .json(
           await service.createDirectGamer(
             getAuth(req).userId,
             String(req.params.profileId),
-            input.body,
+            draft(input),
           ),
         );
     }),
@@ -141,20 +144,20 @@ export function createWhistleRouter(
     asyncHandler(async (req, res) => {
       if (req.params.contextType === "BOARD_ACTIVITY") {
         res.setHeader("Cache-Control", "private, no-store");
-        const input = createSchema.parse(req.body);
+        const input = whistleSendSchema.parse(req.body);
         res
           .status(201)
           .json(
             await service.createBoardWhistle(
               getAuth(req).userId,
               String(req.params.contextId),
-              input.body,
+              draft(input),
             ),
           );
         return;
       }
       const contextType = contextSchema.parse(req.params.contextType) as WhistleContextType;
-      const input = directCreateSchema.parse(req.body);
+      const input = whistleSendSchema.parse(req.body);
       const notice = input.notificationId
         ? await resolveNotice(getAuth(req).userId, input.notificationId)
         : undefined;
@@ -165,7 +168,7 @@ export function createWhistleRouter(
             getAuth(req).userId,
             contextType,
             String(req.params.contextId),
-            input.body,
+            draft(input),
             notice,
           ),
         );

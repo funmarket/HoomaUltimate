@@ -1,3 +1,6 @@
+import { hoomaGPresetSchema } from "@hooma/contracts/whistle";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { hoomaGCaption, hoomaGImage } from "./hooma-g";
 import { UserAvatar } from "@hooma/ui/media";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
@@ -5,6 +8,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { WhistleListItem } from "../api";
 
 type WhistleRoomProps = {
+  readonly animatedWhistleId?: string | undefined;
   readonly items: readonly WhistleListItem[];
   readonly loading?: boolean;
   readonly emptyText: string;
@@ -37,6 +41,7 @@ function relativeTime(value: string): string {
 }
 
 export function WhistleRoom({
+  animatedWhistleId,
   items,
   loading = false,
   emptyText,
@@ -45,6 +50,7 @@ export function WhistleRoom({
   onLoadOlder,
   text,
 }: WhistleRoomProps) {
+  const { language } = useHoomaTranslation();
   const { transport } = useHoomaFrontend();
   const roomRef = useRef<HTMLDivElement>(null);
   const wasPinnedRef = useRef(true);
@@ -144,6 +150,7 @@ export function WhistleRoom({
         ) : null}
         {chronologicalItems.map((whistle) => {
           const presentation = whistle.author?.presentation;
+          const preset = hoomaGPresetSchema.safeParse(whistle.hoomaG).data;
           const author = authorName(whistle);
           return (
             <article className="whistle-message" key={whistle.id}>
@@ -167,7 +174,27 @@ export function WhistleRoom({
                   )}
                   <time dateTime={whistle.createdAt}>{relativeTime(whistle.createdAt)}</time>
                 </div>
-                <p className="whistle-message__body">{whistle.body}</p>
+                <p className="whistle-message__body" dir="auto">
+                  {preset ? (
+                    <>
+                      <img
+                        className={
+                          whistle.id === animatedWhistleId
+                            ? "whistle-hooma-g-ball is-confirmed"
+                            : "whistle-hooma-g-ball"
+                        }
+                        src={hoomaGImage(preset)}
+                        alt=""
+                        width={preset === "save" ? 44 : 30}
+                        height="30"
+                        loading="lazy"
+                      />{" "}
+                      {hoomaGCaption(preset, language)}
+                    </>
+                  ) : (
+                    whistle.body
+                  )}
+                </p>
               </div>
             </article>
           );

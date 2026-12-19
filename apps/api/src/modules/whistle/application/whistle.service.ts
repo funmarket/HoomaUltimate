@@ -3,7 +3,14 @@ import type { RideNotificationEligibility } from "./ride-notification-eligibilit
 import { nextLocalMidnight } from "@hooma/domain/time";
 import { MATCH_WHISTLE_MAX_GRAPHEMES } from "@hooma/domain/matchday";
 import { randomUUID } from "node:crypto";
-import type { WhistleBoardQuery, WhistleNotificationAction } from "@hooma/contracts/whistle";
+import {
+  HOOMA_G_ENGLISH,
+  hoomaGPresetSchema,
+  type HoomaGPreset,
+  type WhistleDraft,
+  type WhistleBoardQuery,
+  type WhistleNotificationAction,
+} from "@hooma/contracts/whistle";
 import { AppError } from "../../../http/errors/app-error.js";
 import type { AthletesMemberContentAuthorizer } from "../../athletes/application/athletes-content-authorizer.js";
 import type { CommunityMemberAuthorizer } from "../../communities/application/community-member.authorizer.js";
@@ -68,6 +75,7 @@ export type WhistleListItem = {
   id: string;
   authorUserId: string;
   body: string;
+  hoomaG?: HoomaGPreset;
   createdAt: string;
   expiresAt: string;
   author: WhistleMetadataRecord["author"];
@@ -123,7 +131,7 @@ export class WhistleService {
     }));
   }
 
-  async createBoardWhistle(userId: string, activityId: string, body: string) {
+  async createBoardWhistle(userId: string, activityId: string, body: WhistleDraft) {
     const { row, descriptor } = await this.requireBoardActivity(userId, activityId);
     if (!descriptor.canReply)
       throw new AppError(409, "WHISTLE_REPLY_UNAVAILABLE", "Whistle reply is unavailable");
@@ -247,7 +255,7 @@ export class WhistleService {
     userId: string,
     contextType: WhistleContextType,
     contextId: string,
-    rawBody: string,
+    rawBody: WhistleDraft,
     replyTo?: Parameters<WhistleService["resolveNotificationConversation"]>[1],
   ) {
     if (replyTo) {
@@ -274,7 +282,7 @@ export class WhistleService {
     return this.listAuthorized(userId, "GAMER_DIRECT", contextId, cursor);
   }
 
-  async createDirectGamer(userId: string, otherProfileId: string, rawBody: string) {
+  async createDirectGamer(userId: string, otherProfileId: string, rawBody: WhistleDraft) {
     const contextId = await this.gamers.resolveDirectWhistleContext(userId, otherProfileId);
     return this.createAuthorized(userId, "GAMER_DIRECT", contextId, rawBody);
   }
@@ -287,7 +295,7 @@ export class WhistleService {
   async createDirectUser(
     userId: string,
     targetUsername: string,
-    rawBody: string,
+    rawBody: WhistleDraft,
     replyTo?: Parameters<WhistleService["resolveNotificationConversation"]>[1],
   ) {
     const directContext = await this.resolveDirectUserContext(userId, targetUsername);
@@ -456,19 +464,35 @@ export class WhistleService {
     );
   }
 
-  private async readMessages(rows: WhistleMetadataRecord[]): Promise<WhistleListItem[]> {
-    const bodies = await this.transientStore.getBodies(rows.map((row) => row.id));
+  private async readMessages(
+    rows: WhistleMetadataRecord[],
+    includePresets = false,
+  ): Promise<WhistleListItem[]> {
+    const ids = rows.map((row) => row.id);
+    if (includePresets && this.transientStore.getMessages) {
+      const messages = await this.transientStore.getMessages(ids);
+      return rows.flatMap((row) => {
+        const item = messages.get(row.id);
+        return item ? [this.presentMessage(row, item.body, item.hoomaG)] : [];
+      });
+    }
+    const bodies = await this.transientStore.getBodies(ids);
     return rows.flatMap((row) => {
       const body = bodies.get(row.id);
       return body === undefined ? [] : [this.presentMessage(row, body)];
     });
   }
 
-  private presentMessage(row: WhistleMetadataRecord, body: string): WhistleListItem {
+  private presentMessage(
+    row: WhistleMetadataRecord,
+    body: string,
+    hoomaG?: HoomaGPreset,
+  ): WhistleListItem {
     return {
       id: row.id,
       authorUserId: row.authorUserId,
       body,
+      ...(hoomaG && { hoomaG }),
       createdAt: row.createdAt.toISOString(),
       expiresAt: row.expiresAt.toISOString(),
       author: row.author,
@@ -493,7 +517,7 @@ export class WhistleService {
     const hasMore = rows.length > LIST_PAGE_SIZE;
     const pageRows = rows.slice(0, LIST_PAGE_SIZE);
     const [items, quota] = await Promise.all([
-      this.readMessages(pageRows),
+      this.readMessages(pageRows, true),
       this.repository.quota(userId, now, this.deviceTimeZone()),
     ]);
 
@@ -511,10 +535,13 @@ export class WhistleService {
     userId: string,
     contextType: WhistleContextType,
     contextId: string,
-    rawBody: string,
+    rawBody: WhistleDraft,
     notification: { readonly recipientUserId?: string; readonly publicParticipants?: boolean } = {},
   ) {
-    const body = rawBody.trim();
+    const hoomaG =
+      typeof rawBody === "string" ? undefined : hoomaGPresetSchema.parse(rawBody.hoomaG);
+    const body =
+      typeof rawBody === "string" ? rawBody.trim() : `⚽ ${HOOMA_G_ENGLISH[rawBody.hoomaG]}`;
     const graphemes = graphemeCount(body);
     if (graphemes < 1) throw new AppError(400, "WHISTLE_EMPTY", "Whistle cannot be empty");
     if (graphemes > 33) {
@@ -526,31 +553,36 @@ export class WhistleService {
     const expiresAt = nextLocalMidnight(now, quota.timeZone);
     const id = randomUUID();
 
-    const metadata = await this.persistBody(id, body, expiresAt, () =>
-      this.repository.createWithDailyQuota({
-        id,
-        authorUserId: userId,
-        contextType,
-        contextId,
-        createdAt: now,
-        expiresAt,
-        timeZone: quota.timeZone,
-        dailyLimit: DAILY_LIMIT,
-        ...(notification.recipientUserId &&
-        notification.recipientUserId !== userId &&
-        (contextType === "RIDE" ||
-          contextType === "USER_DIRECT" ||
-          contextType === "RIDE_REQUEST_RESPONSE")
-          ? { notificationRecipientUserId: notification.recipientUserId }
-          : {}),
-        ...(notification.publicParticipants && contextType === "RIDE"
-          ? { notifyPublicParticipants: true }
-          : {}),
-      }),
+    const metadata = await this.persistBody(
+      id,
+      body,
+      expiresAt,
+      () =>
+        this.repository.createWithDailyQuota({
+          id,
+          authorUserId: userId,
+          contextType,
+          contextId,
+          createdAt: now,
+          expiresAt,
+          timeZone: quota.timeZone,
+          dailyLimit: DAILY_LIMIT,
+          ...(notification.recipientUserId &&
+          notification.recipientUserId !== userId &&
+          (contextType === "RIDE" ||
+            contextType === "USER_DIRECT" ||
+            contextType === "RIDE_REQUEST_RESPONSE")
+            ? { notificationRecipientUserId: notification.recipientUserId }
+            : {}),
+          ...(notification.publicParticipants && contextType === "RIDE"
+            ? { notifyPublicParticipants: true }
+            : {}),
+        }),
+      hoomaG,
     );
     // No fallible notification or quota I/O after the database commit.
     return {
-      whistle: this.presentMessage(metadata, body),
+      whistle: this.presentMessage(metadata, body, hoomaG),
       remainingToday: Math.max(0, DAILY_LIMIT - metadata.quotaUsed),
       resetsAt: metadata.resetsAt.toISOString(),
     };
@@ -561,8 +593,9 @@ export class WhistleService {
     body: string,
     expiresAt: Date,
     commit: () => Promise<T | null>,
+    hoomaG?: HoomaGPreset,
   ): Promise<T> {
-    await this.transientStore.putBody(id, body, expiresAt);
+    await this.transientStore.putBody(id, body, expiresAt, hoomaG);
     // A transaction error can have an ambiguous commit outcome. Never compensate
     // by deleting this body; unreferenced Redis bodies expire at their original expiry.
     let metadata: T | null;

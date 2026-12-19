@@ -1,3 +1,4 @@
+import { hoomaGPresetSchema, type HoomaGPreset } from "@hooma/contracts/whistle";
 import { AppError } from "../../../http/errors/app-error.js";
 import {
   type RedisClient,
@@ -40,18 +41,56 @@ export class RedisWhistleStore implements WhistleTransientStore {
     }
   }
 
-  async putBody(whistleId: string, body: string, expiresAt: Date): Promise<void> {
-    const result = await this.command([
-      "SET",
-      this.bodyKey(whistleId),
-      body,
-      "PXAT",
-      String(expiresAt.getTime()),
-      "NX",
-    ]);
+  private presetKey(id: string) {
+    return `whistle:preset:${id}`;
+  }
+
+  async putBody(
+    whistleId: string,
+    body: string,
+    expiresAt: Date,
+    hoomaG?: HoomaGPreset,
+  ): Promise<void> {
+    const ttl = String(expiresAt.getTime());
+    const result = hoomaG
+      ? await this.command([
+          "EVAL",
+          `local saved = redis.call("SET", KEYS[1], ARGV[1], "PXAT", ARGV[3], "NX")
+           if not saved then return false end
+           redis.call("SET", KEYS[2], ARGV[2], "PXAT", ARGV[3])
+           return "OK"`,
+          "2",
+          this.bodyKey(whistleId),
+          this.presetKey(whistleId),
+          body,
+          hoomaG,
+          ttl,
+        ])
+      : await this.command(["SET", this.bodyKey(whistleId), body, "PXAT", ttl, "NX"]);
     if (result !== "OK") {
       throw new AppError(503, "WHISTLE_BODY_STORE_FAILED", "Could not store Whistle body");
     }
+  }
+
+  async getMessages(ids: readonly string[]) {
+    if (!ids.length) return new Map<string, { body: string; hoomaG?: HoomaGPreset }>();
+    const values = await this.command([
+      "MGET",
+      ...ids.map((id) => this.bodyKey(id)),
+      ...ids.map((id) => this.presetKey(id)),
+    ]);
+    if (!Array.isArray(values) || values.length !== ids.length * 2)
+      throw new AppError(503, "WHISTLE_REDIS_PROTOCOL", "Invalid Whistle body response");
+    const messages = new Map<string, { body: string; hoomaG?: HoomaGPreset }>();
+    for (let index = 0; index < ids.length; index += 1) {
+      const body = values[index];
+      if (body === null) continue;
+      if (typeof body !== "string")
+        throw new AppError(503, "WHISTLE_REDIS_PROTOCOL", "Invalid Whistle body response");
+      const preset = hoomaGPresetSchema.safeParse(values[ids.length + index]);
+      messages.set(ids[index]!, { body, ...(preset.success && { hoomaG: preset.data }) });
+    }
+    return messages;
   }
 
   async getBodies(whistleIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
@@ -107,6 +146,6 @@ export class RedisWhistleStore implements WhistleTransientStore {
   }
 
   async deleteBody(whistleId: string): Promise<void> {
-    await this.command(["DEL", this.bodyKey(whistleId)]);
+    await this.command(["DEL", this.bodyKey(whistleId), this.presetKey(whistleId)]);
   }
 }

@@ -1351,6 +1351,8 @@ Requirements:
 - after context authorization, Whistle bodies are shown directly in the authorized feed;
 - there is no Reveal action, per-viewer reveal window, seen key or ability to restart a viewing timer.
 
+- HOOMA-G sends one approved football preset through the existing Whistle path, without sending or clearing a typed draft. It uses the same allowance, authorization and expiry as plain text. The picker closes on a confirmed send. Viewers see the preset quote in their app language; older clients see the plain English fallback, and typed text is unchanged.
+
 ## 21.5 Context authorization
 
 A Whistle is accessible only through its approved server-side authorization contract.

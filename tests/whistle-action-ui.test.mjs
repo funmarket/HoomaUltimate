@@ -85,3 +85,14 @@ test("all Whistle conversations use one compact scrollable room instead of messa
   assert.match(css, /\.whistle-message \{/);
   assert.doesNotMatch(css, /\.whistle-card \{/);
 });
+
+test("the compact User Card Whistle input follows the active palette", () => {
+  const card = readFileSync("apps/web/src/profile/user-card.css", "utf8");
+  assert.match(
+    card,
+    /\.whistle-composer--compact input \{[^}]*background: var\(--hooma-palette-surface\)/s,
+  );
+  assert.match(card, /\.whistle-composer--compact input \{[^}]*color: var\(--hooma-field-ink\)/s);
+  assert.match(card, /input::placeholder \{[^}]*color: var\(--hooma-field-hint\)/s);
+  assert.match(card, /input:focus \{[^}]*outline: 2px solid var\(--hooma-palette-focus\)/s);
+});
