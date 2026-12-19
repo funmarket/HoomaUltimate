@@ -9,10 +9,14 @@ const requestPayload = await readFile(
 const offerPayload = await readFile("packages/frontend/src/rides/ride-offer-payload.ts", "utf8");
 const shortcutSpecs = await readFile("packages/frontend/src/rides/shortcut-specs.ts", "utf8");
 const featureGrid = await readFile("packages/frontend/src/rides/RideFeatureGrid.tsx", "utf8");
-const offerCreatePage = await readFile(
-  "packages/frontend/src/rides/RideOfferCreatePage.tsx",
-  "utf8",
-);
+// The offer form is one engine: the page plus its draft hook.
+const offerCreatePage = (
+  await Promise.all(
+    ["RideOfferCreatePage.tsx", "use-ride-offer-draft.ts"].map((file) =>
+      readFile(`packages/frontend/src/rides/${file}`, "utf8"),
+    ),
+  )
+).join("\n");
 // The request form is one engine: the page plus its draft hook, audience hook, pickup hook and sections.
 const requestCreatePage = (
   await Promise.all(

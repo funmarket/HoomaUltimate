@@ -7,7 +7,7 @@ import test from "node:test";
 
 const rides = "packages/frontend/src/rides/";
 const read = (name) => readFile(`${rides}${name}`, "utf8");
-const [requestPayload, offerPayload, specs, requestPage, requestDraft, offerPage] =
+const [requestPayload, offerPayload, specs, requestPage, requestDraft, offerPage, offerDraft] =
   await Promise.all([
     read("ride-request-payload.ts"),
     read("ride-offer-payload.ts"),
@@ -15,6 +15,7 @@ const [requestPayload, offerPayload, specs, requestPage, requestDraft, offerPage
     read("RideRequestCreatePage.tsx"),
     read("use-ride-request-draft.ts"),
     read("RideOfferCreatePage.tsx"),
+    read("use-ride-offer-draft.ts"),
   ]);
 
 test("request and offer payload builders live in their payload modules", () => {
@@ -34,9 +35,9 @@ test("pages call the builders and do not assemble the wire payload inline", () =
     assert.doesNotMatch(source, /satisfies RideRequest(Create|Update)Input/);
     assert.doesNotMatch(source, /compensationTerms:/);
   }
-  assert.match(offerPage, /buildRideOfferCreateInput\(/);
-  assert.match(offerPage, /buildRideOfferUpdateInput\(/);
-  assert.doesNotMatch(offerPage, /compensationTerms:/);
+  assert.match(offerDraft, /buildRideOfferCreateInput\(/);
+  assert.match(offerDraft, /buildRideOfferUpdateInput\(/);
+  for (const source of [offerPage, offerDraft]) assert.doesNotMatch(source, /compensationTerms:/);
 });
 
 test("shortcut endpoint policy has one owner and stores only the three endpoint restrictions", () => {
@@ -53,6 +54,6 @@ test("shortcut endpoint policy has one owner and stores only the three endpoint 
 test("shortcut query parsing has one owner shared by both pages", () => {
   assert.match(specs, /export function readShortcut/);
   assert.match(requestDraft, /readShortcut\(REQUEST_SHORTCUT_COPY\)/);
-  assert.match(offerPage, /readShortcut\(OFFER_SHORTCUT_COPY\)/);
-  assert.doesNotMatch(offerPage, /function shortcutFromQuery/);
+  assert.match(offerDraft, /readShortcut\(OFFER_SHORTCUT_COPY\)/);
+  assert.doesNotMatch(offerDraft, /function shortcutFromQuery/);
 });
