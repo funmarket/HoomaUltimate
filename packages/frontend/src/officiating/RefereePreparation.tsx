@@ -15,6 +15,7 @@ const english = {
   rules: "Match rules",
   onFile: "Ready",
   sheets: "Team sheets",
+  sheetsOptional: "Optional · you can still kick off",
   missing: "Not ready",
   toss: "Actual coin toss",
   missingToss: "Not recorded",
@@ -31,7 +32,7 @@ const english = {
   cancel: "Cancel",
   kickoff: "Kick off",
   refresh: "Refresh readiness",
-  pending: "Waiting for the match setup. Refresh when both sides are ready.",
+  pending: "Waiting for the match setup. Refresh to check if kickoff is available.",
   running: "Running clock",
   half: "Break",
   min: "min",
@@ -63,6 +64,7 @@ const arabic: typeof english = {
   rules: "قوانين الماتش",
   onFile: "جاهزة",
   sheets: "التشكيلات",
+  sheetsOptional: "اختيارية، تنجّم تبدأ الماتش",
   missing: "مازالت",
   toss: "القرعة في الميدان",
   missingToss: "ما تسجّلتش",
@@ -79,7 +81,7 @@ const arabic: typeof english = {
   cancel: "إلغاء",
   kickoff: "ابدأ الماتش",
   refresh: "ثبّت في الجاهزية",
-  pending: "الماتش موش جاهز. ثبّت من جديد كي الفريقين يجهزوا.",
+  pending: "الماتش موش جاهز. ثبّت من جديد توّا.",
   running: "الوقت ما يوقفش",
   half: "الراحة",
   min: "دق",
@@ -222,7 +224,9 @@ export function RefereePreparation({
                   : "Team only · not required"
                 : preparation.rosterReady
                   ? copy.onFile
-                  : copy.missing}
+                  : !state.playEventId && !state.privateFixtureId
+                    ? copy.sheetsOptional
+                    : copy.missing}
             </dd>
           </div>
           <div>
@@ -462,8 +466,12 @@ export function RefereePreparation({
         <button
           type="button"
           className="referee-board-panel__action referee-prep__kickoff"
-          disabled={busy || editing || !state.viewer.canKickoff}
-          onClick={kickOff}
+          disabled={busy || !state.viewer.canKickoff}
+          onClick={() => {
+            // Kickoff uses the preparation already saved on the Board.
+            setEditing(false);
+            kickOff();
+          }}
         >
           {copy.kickoff}
         </button>

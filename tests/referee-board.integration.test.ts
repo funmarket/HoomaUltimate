@@ -373,6 +373,76 @@ test("Tournament organizer can resolve and replace a referee by username before 
   }
 });
 
+for (const sheets of [0, 1, 2]) {
+  test(`Tournament kickoff accepts ${sheets} team sheets and preserves attribution`, async () => {
+    const f = await setup();
+    try {
+      const t = f.tournament.id;
+      const m = f.match.id;
+      const actor = f.official.id;
+      const service = f.board();
+      const scheduledAt = "2030-12-13T18:00:00.000Z";
+      await f.tournaments.schedule(f.organizer.id, t, m, { scheduledAt });
+      const home = { starterUserIds: [f.players.home1.id], benchUserIds: [] };
+      const away = { starterUserIds: [f.players.away1.id], benchUserIds: [] };
+      if (sheets > 0)
+        await f.tournaments.freezeLineup(f.homeManager.id, t, m, f.match.homeEntryId!, home);
+      if (sheets > 1)
+        await f.tournaments.freezeLineup(f.awayManager.id, t, m, f.match.awayEntryId!, away);
+      let state = await service.setActivation(f.organizer.id, t, m, {
+        enabled: true,
+        expectedRevision: 0,
+      });
+      state = await service.appoint(f.organizer.id, t, m, {
+        mode: "USERNAME",
+        username: f.officialUsername,
+        expectedRevision: state.revision,
+      });
+      state = await service.respond(actor, t, m, {
+        decision: "ACCEPT",
+        expectedRevision: state.revision,
+      });
+      state = await service.period(actor, t, m, preparationCommand(state.revision));
+      assert.equal(state.preparation?.rosterReady, sheets === 2);
+      assert.equal(state.viewer.canKickoff, true);
+      state = await service.period(actor, t, m, {
+        command: "KICKOFF",
+        expectedRevision: state.revision,
+      });
+      assert.equal(state.phase, "FIRST_HALF");
+      assert.equal(state.fixture.scheduledAt, scheduledAt);
+      assert.equal(state.lineup.home.players.length, sheets > 0 ? 1 : 0);
+      assert.equal(state.lineup.away.players.length, sheets > 1 ? 1 : 0);
+      state = await service.recordEvent(actor, t, m, {
+        kind: "GOAL",
+        side: "HOME",
+        commandKey: "optional-sheets-goal-01",
+        expectedRevision: state.revision,
+        playerUserId: sheets > 0 ? f.players.home1.id : null,
+      });
+      assert.equal(state.score.home, 1);
+      if (sheets < 2) {
+        await assert.rejects(
+          f.tournaments.freezeLineup(f.awayManager.id, t, m, f.match.awayEntryId!, away),
+          { code: "TOURNAMENT_LINEUP_LOCKED" },
+        );
+        await assert.rejects(
+          service.recordEvent(actor, t, m, {
+            kind: "GOAL",
+            side: "AWAY",
+            playerUserId: f.players.away1.id,
+            commandKey: "optional-sheets-goal-02",
+            expectedRevision: state.revision,
+          }),
+          { code: "OFFICIATING_PARTICIPANT_INVALID" },
+        );
+      }
+    } finally {
+      await f.cleanup();
+    }
+  });
+}
+
 test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, events, periods, no Tournament write", async () => {
   const f = await setup();
   try {
@@ -464,11 +534,8 @@ test("Referee Board journey: lineup, appointment, kickoff, clock, stoppage, even
     // Replacement behavior is covered with two distinct officials in the focused reassignment journey.
 
     state = await service.period(f.official.id, t, m, preparationCommand(state.revision));
-    // Kickoff needs a frozen lineup for each side. Without one it is refused, and the board does not move.
-    await assert.rejects(
-      service.period(f.official.id, t, m, { command: "KICKOFF", expectedRevision: state.revision }),
-      { code: "OFFICIATING_NOT_READY" },
-    );
+    assert.equal(state.preparation?.rosterReady, false);
+    assert.equal(state.viewer.canKickoff, true);
     assert.equal((await service.state(f.official.id, t, m)).phase, "READY");
     assert.equal(
       (await service.state(f.official.id, t, m)).rules,

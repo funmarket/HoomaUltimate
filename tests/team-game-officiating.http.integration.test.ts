@@ -163,7 +163,7 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     return JSON.parse(raw) as unknown;
   }
 
-  async function start(gameId: string, testLateEdit: boolean) {
+  async function start(gameId: string, testLateEdit: boolean, sheetCount = 2) {
     const path = `/games/${gameId}/referee`;
     const setup = async (actor: typeof homeCoach, input: object, status = 200) =>
       (await call(actor, `${path}/setup`, input, status)) as TeamGameOfficiatingSetupState;
@@ -226,16 +226,7 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     board = await command(referee, "period", preparationCommand(board.revision));
     assert.equal(board.preparation?.roster.HOME.length, 5);
     assert.equal(board.preparation?.roster.AWAY.length, 5);
-    await call(
-      referee,
-      `${path}/period`,
-      { command: "KICKOFF", expectedRevision: board.revision },
-      409,
-    );
-    assert.equal(
-      ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState).canKickoff,
-      false,
-    );
+    assert.equal(board.viewer.canKickoff, true, "lineup confirmations do not gate kickoff");
     state = await setup(homeCoach, {
       command: "READY",
       expectedRevision: state.revision,
@@ -274,27 +265,36 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
         200,
         "PUT",
       );
-      await call(
-        referee,
-        `${path}/period`,
-        { command: "KICKOFF", expectedRevision: board.revision },
-        409,
-      );
-      assert.equal(
-        ((await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState).canKickoff,
-        false,
-      );
-      state = await setup(homeCoach, {
-        command: "READY",
-        expectedRevision: state.revision,
+      const afterEdit = (await call(referee, `${path}/setup`)) as TeamGameOfficiatingSetupState;
+      assert.equal(afterEdit.ready.HOME, false, "the old digest is stale");
+      assert.equal(afterEdit.canKickoff, true);
+    }
+    if (sheetCount < 2) {
+      const scheduledAt = new Date(Date.now() + 60 * 60 * 1000);
+      await db.teamGame.update({
+        where: { id: gameId },
+        data: { scheduledAt, endsAt: new Date(scheduledAt.getTime() + 60 * 60 * 1000) },
       });
+      await db.teamGameFormation.updateMany({
+        where: { gameId, ...(sheetCount === 1 ? { side: "AWAY" as const } : {}) },
+        data: { published: false },
+      });
+      // The Board already has an accepted referee. A missing coach acknowledgment must not gate kickoff.
+      await db.teamGameOfficiatingAgreement.update({
+        where: { gameId },
+        data: { homeApprovedBy: null, awayApprovedBy: null },
+      });
+      board = await readBoard(referee);
+      assert.equal(board.preparation?.rosterReady, false);
+      assert.equal(board.viewer.canKickoff, true);
     }
     board = await command(referee, "period", {
       command: "KICKOFF",
       expectedRevision: board.revision,
     });
-    assert.equal(board.lineup.home.players.length, 5);
-    assert.equal(board.lineup.away.players.length, 5);
+    assert.equal(board.lineup.home.players.length, sheetCount > 0 ? 5 : 0);
+    assert.equal(board.lineup.away.players.length, sheetCount > 1 ? 5 : 0);
+    assert.equal(board.phase, "FIRST_HALF");
     assert.equal(board.teamGameId, gameId);
     assert.equal(board.tournamentId, null);
     return { path, setup, command, board };
@@ -880,7 +880,7 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: played.id } }), 1);
 
   const resumableGame = await fixture();
-  const resumable = await start(resumableGame.id, false);
+  const resumable = await start(resumableGame.id, false, 0);
   let resumableState = officiatingStateSchema.parse(await call(referee, resumable.path));
   resumableState = await resumable.command(referee, "period", {
     command: "PAUSE",
@@ -1077,4 +1077,15 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     },
     409,
   );
+
+  const oneSheetGame = await fixture();
+  const oneSheet = await start(oneSheetGame.id, false, 1);
+  const oneSheetGoal = await oneSheet.command(referee, "events", {
+    kind: "GOAL",
+    side: "AWAY",
+    playerUserId: null,
+    expectedRevision: oneSheet.board.revision,
+    commandKey: "one-sheet-away-team-goal",
+  });
+  assert.equal(oneSheetGoal.score.away, 1);
 });

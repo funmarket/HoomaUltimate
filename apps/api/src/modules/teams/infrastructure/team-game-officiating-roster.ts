@@ -98,16 +98,19 @@ export async function readOfficiatingLineups(
           ]
         : [],
     );
-    if (
-      valid.length !== rows.length ||
-      new Set(valid.map(({ player }) => player.userId)).size !== rows.length
-    )
-      continue;
+    // Missing or ineligible participants do not invalidate the other eligible rows.
+    const seen = new Set<string>();
+    const eligible = valid.filter(({ player }) => {
+      if (seen.has(player.userId)) return false;
+      seen.add(player.userId);
+      return true;
+    });
+    if (!eligible.length) continue;
     choices[side] = {
       digest: createHash("sha256")
-        .update(JSON.stringify([formation.id, formation.updatedAt, valid]))
+        .update(JSON.stringify([formation.id, formation.updatedAt, eligible]))
         .digest("hex"),
-      players: valid.map(({ player }) => player),
+      players: eligible.map(({ player }) => player),
     };
   }
   return choices;
