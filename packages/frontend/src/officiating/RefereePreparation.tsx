@@ -34,6 +34,12 @@ const english = {
   kickoff: "Kick off",
   refresh: "Refresh readiness",
   pending: "Waiting for the match setup. Refresh to check if kickoff is available.",
+  kickoffBlocked: {
+    CONTEXT_NOT_READY: "Kick off opens once this match's setup is confirmed.",
+    ENTRIES_MISSING: "Kick off opens when both teams are on the match.",
+    ROSTER_NOT_READY: "Choose the starting players for both teams to kick off.",
+    CONFIRMATION_DISABLED: "Kick off is not enabled for tournament matches yet.",
+  },
   running: "Running clock",
   half: "Break",
   min: "min",
@@ -83,6 +89,12 @@ const arabic: typeof english = {
   kickoff: "ابدأ الماتش",
   refresh: "ثبّت في الجاهزية",
   pending: "الماتش موش جاهز. ثبّت من جديد توّا.",
+  kickoffBlocked: {
+    CONTEXT_NOT_READY: "الإطلاق يتفتح كي يتأكد تحضير الماتش.",
+    ENTRIES_MISSING: "الإطلاق يتفتح كي يكون الفريقين في الماتش.",
+    ROSTER_NOT_READY: "اختار اللاعبين الأساسيين للفريقين باش تبدأ.",
+    CONFIRMATION_DISABLED: "الإطلاق ما هوش مفعّل لماتشات البطولة توّا.",
+  },
   running: "الوقت ما يوقفش",
   half: "الراحة",
   min: "دق",
@@ -493,7 +505,11 @@ export function RefereePreparation({
         ) : null}
         {!preparation.kickoffAvailable && (
           <div>
-            <p>{copy.pending}</p>
+            <p>
+              {preparation.kickoffBlockedBy
+                ? copy.kickoffBlocked[preparation.kickoffBlockedBy]
+                : copy.pending}
+            </p>
             <button type="button" className="referee-prep__text-action" onClick={refresh}>
               {copy.refresh}
             </button>

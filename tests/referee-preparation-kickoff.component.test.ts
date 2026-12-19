@@ -27,10 +27,11 @@ const toss = {
   firstKickoff: "HOME",
   secondKickoff: "AWAY",
 };
-const preparation = (saved: boolean) => ({
+const preparation = (saved: boolean, blockedBy: string | null = null) => ({
   officialAccepted: true,
   rosterReady: false,
-  kickoffAvailable: true,
+  kickoffAvailable: blockedBy === null,
+  kickoffBlockedBy: blockedBy,
   templates: [rules],
   toss: saved ? toss : null,
   selectedTemplate: "STANDARD",
@@ -48,6 +49,7 @@ async function mount(options: {
   saved: boolean;
   canKickoff: boolean;
   save?: (input: { winner: string }) => Promise<string>;
+  blockedBy?: string | null;
 }) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   for (const [key, value] of Object.entries({
@@ -69,7 +71,7 @@ async function mount(options: {
   const notices: string[] = [];
   const screen = rtl.render(
     React.createElement(RefereePreparation, {
-      preparation: preparation(options.saved),
+      preparation: preparation(options.saved, options.blockedBy ?? null),
       state: state(options.canKickoff),
       isArabic: false,
       busy: false,
@@ -193,6 +195,25 @@ test("A save that throws never stops Kick off", async () => {
     rtl.fireEvent.click(screen.getByRole("button", { name: "Kick off" }));
     await rtl.waitFor(() => assert.deepEqual(log, ["save:AWAY", "kickoff"]));
     assert.equal(notices.length, 1);
+  } finally {
+    rtl.cleanup();
+    dom.window.close();
+  }
+});
+
+test("A blocked Kick off names its reason and stays disabled", async () => {
+  const { rtl, screen, log, dom } = await mount({
+    saved: false,
+    canKickoff: false,
+    blockedBy: "ENTRIES_MISSING",
+  });
+  try {
+    assert.ok(screen.getByText("Kick off opens when both teams are on the match."));
+    assert.equal(
+      (screen.getByRole("button", { name: "Kick off" }) as HTMLButtonElement).disabled,
+      true,
+    );
+    assert.deepEqual(log, []);
   } finally {
     rtl.cleanup();
     dom.window.close();
