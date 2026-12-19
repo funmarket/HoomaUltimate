@@ -172,6 +172,7 @@ import { RidePlannedRouteService } from "../modules/rides/application/ride-plann
 import { RidePickupDirectionsService } from "../modules/rides/application/ride-pickup-directions.service.js";
 import { RideService } from "../modules/rides/application/ride.service.js";
 import { RideJourneyValidator } from "../modules/rides/application/ride-journey.validator.js";
+import { RideOfferService } from "../modules/rides/application/ride-offer.service.js";
 import { RideRequestService } from "../modules/rides/application/ride-request.service.js";
 import { RideParticipationService } from "../modules/rides/application/ride-participation.service.js";
 import { RideDriverProfileService } from "../modules/rides/application/ride-driver-profile.service.js";
@@ -712,12 +713,16 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     rideReferenceReader,
     approvedPitchReader,
   );
+  const rideOfferService = new RideOfferService(
+    rideOfferRepository,
+    rideJourneyValidator,
+    userPresentationReader,
+  );
   const rideService = new RideService(
     rideOfferRepository,
     rideRequestRepository,
     rideParticipationRepository,
-    rideJourneyValidator,
-    userPresentationReader,
+    rideOfferService,
     rideVehiclePhotoRepository,
     storage,
     locationProvider,
@@ -745,7 +750,15 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     rideParticipationService,
     drivingRoutingProvider,
   );
-  const ridePlannedRouteService = new RidePlannedRouteService(rideService, drivingRoutingProvider);
+  const ridePlannedRouteService = new RidePlannedRouteService(
+    {
+      getMyOffer: (driverUserId, rideOfferId) =>
+        rideOfferService.getMyOffer(driverUserId, rideOfferId),
+      getPublicOfferMapLocation: (rideOfferId) =>
+        rideService.getPublicOfferMapLocation(rideOfferId),
+    },
+    drivingRoutingProvider,
+  );
   const rideDriverProfileService = new RideDriverProfileService(
     new PrismaRideDriverProfileRepository(database, new PrismaAuditWriter(database)),
     storage,
@@ -932,6 +945,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     helpTaxonomyService,
     locationProvider,
     rideService,
+    rideOfferService,
     rideRequestService,
     rideParticipationService,
     rideDriverProfileService,

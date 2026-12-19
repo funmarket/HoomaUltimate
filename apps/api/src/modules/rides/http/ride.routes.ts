@@ -17,6 +17,7 @@ import {
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { RideParticipationService } from "../application/ride-participation.service.js";
+import type { RideOfferService } from "../application/ride-offer.service.js";
 import type { RideRequestService } from "../application/ride-request.service.js";
 import type { RideService } from "../application/ride.service.js";
 
@@ -67,13 +68,17 @@ function listQuery(query: {
   };
 }
 
-export function createRidePublicRouter(service: RideService, requests: RideRequestService): Router {
+export function createRidePublicRouter(
+  service: RideService,
+  offers: RideOfferService,
+  requests: RideRequestService,
+): Router {
   const router = Router();
 
   router.get(
     "/offers",
     asyncHandler(async (request, response) => {
-      response.json(await service.listPublicOffers(listQuery(request.query)));
+      response.json(await offers.listPublicOffers(listQuery(request.query)));
     }),
   );
 
@@ -111,7 +116,7 @@ export function createRidePublicRouter(service: RideService, requests: RideReque
   router.get(
     "/offers/:offerId",
     asyncHandler(async (request, response) => {
-      response.json(await service.getPublicOffer(String(request.params.offerId)));
+      response.json(await offers.getPublicOffer(String(request.params.offerId)));
     }),
   );
 
@@ -134,6 +139,7 @@ export function createRidePublicRouter(service: RideService, requests: RideReque
 
 export function createRideMemberRouter(
   service: RideService,
+  offers: RideOfferService,
   participations: RideParticipationService,
   requests: RideRequestService,
 ): Router {
@@ -185,7 +191,7 @@ export function createRideMemberRouter(
       response
         .status(201)
         .json(
-          await service.createOffer(
+          await offers.createOffer(
             getAuth(request).userId,
             rideOfferCreateSchema.parse(request.body),
           ),
@@ -198,7 +204,7 @@ export function createRideMemberRouter(
     asyncHandler(async (request, response) => {
       response.set("cache-control", "private, no-store");
       response.json(
-        await service.getMyOffer(getAuth(request).userId, String(request.params.offerId)),
+        await offers.getMyOffer(getAuth(request).userId, String(request.params.offerId)),
       );
     }),
   );
@@ -209,7 +215,7 @@ export function createRideMemberRouter(
       response
         .set("cache-control", "private, no-store")
         .json(
-          await service.getPrivateOfferOrigin(
+          await offers.getPrivateOfferOrigin(
             getAuth(request).userId,
             String(request.params.offerId),
           ),
@@ -223,7 +229,7 @@ export function createRideMemberRouter(
       response
         .set("cache-control", "private, no-store")
         .json(
-          await service.getAuthorizedOfferHistory(
+          await offers.getAuthorizedOfferHistory(
             getAuth(request).userId,
             String(request.params.offerId),
           ),
@@ -250,7 +256,7 @@ export function createRideMemberRouter(
     "/offers/:offerId",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.updateOffer(
+        await offers.updateOffer(
           getAuth(request).userId,
           String(request.params.offerId),
           rideOfferUpdateSchema.parse(request.body),
@@ -263,7 +269,7 @@ export function createRideMemberRouter(
     "/offers/:offerId/cancel",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.cancelOffer(getAuth(request).userId, String(request.params.offerId)),
+        await offers.cancelOffer(getAuth(request).userId, String(request.params.offerId)),
       );
     }),
   );
@@ -272,7 +278,7 @@ export function createRideMemberRouter(
     "/offers/:offerId/depart",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.departOffer(getAuth(request).userId, String(request.params.offerId)),
+        await offers.departOffer(getAuth(request).userId, String(request.params.offerId)),
       );
     }),
   );
@@ -281,7 +287,7 @@ export function createRideMemberRouter(
     "/offers/:offerId/complete",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.completeOffer(
+        await offers.completeOffer(
           getAuth(request).userId,
           String(request.params.offerId),
           rideOfferCompleteSchema.parse(request.body ?? {}).early === true,
@@ -339,7 +345,7 @@ export function createRideMemberRouter(
     asyncHandler(async (request, response) => {
       response
         .set("cache-control", "private, no-store")
-        .json(await service.getOfferStops(getAuth(request).userId, String(request.params.offerId)));
+        .json(await offers.getOfferStops(getAuth(request).userId, String(request.params.offerId)));
     }),
   );
 

@@ -282,6 +282,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/rides",
     createRideMemberRouter(
       container.rideService,
+      container.rideOfferService,
       container.rideParticipationService,
       container.rideRequestService,
     ),
