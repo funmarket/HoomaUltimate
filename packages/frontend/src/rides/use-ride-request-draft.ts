@@ -4,7 +4,6 @@ import {
   type DeviceLocationSession,
 } from "../maps/device/device-location-session";
 import type { DeviceLocationFailure } from "../maps/device/device-location";
-import type { MeResponse } from "@hooma/contracts";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   PublicRideRequest,
@@ -19,12 +18,7 @@ import {
   defaultRideCompensationState,
 } from "./RideCompensationFields";
 import { initialRideContext } from "./RideContextSelector";
-import {
-  buildRideRequestCreateInput,
-  buildRideRequestUpdateInput,
-  type RideRequestAudienceChoice,
-  type WritableRideRequestAudienceChoice,
-} from "./ride-request-payload";
+import { buildRideRequestCreateInput, buildRideRequestUpdateInput } from "./ride-request-payload";
 import {
   ORDINARY_REQUEST_COPY,
   REQUEST_SHORTCUT_COPY,
@@ -40,10 +34,6 @@ import {
   emptyDestination,
   type DestinationFormState,
 } from "./ride-view-model";
-
-type HoomaMembership = MeResponse["communities"][number];
-
-const communityAudienceCopy = "Join or create a HOOMA to share this Ride request with a community.";
 
 function requestIsEditable(request: RideRequestForOwner | null): boolean {
   return Boolean(
@@ -70,11 +60,30 @@ function pickMeUpFailure(code: DeviceLocationFailure): string {
   if (code === "TIMEOUT") return "Finding your location took too long. Try again in an open area.";
   return "Your current position is unavailable. Check device location settings, then try again.";
 }
+import { useRideRequestAudience } from "./use-ride-request-audience";
 
 export function useRideRequestDraft(requestId: string | undefined) {
-  const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
+  const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(requestId);
+  const {
+    audienceChoice,
+    setAudienceChoice,
+    audienceDirty,
+    setAudienceDirty,
+    selectedCommunityId,
+    setSelectedCommunityId,
+    memberships,
+    membershipsFailed,
+    loadingMemberships,
+    hasCommunityMemberships,
+    selectedMembership,
+    communityChoiceAvailable,
+    communityAudienceInvalid,
+    communityAudienceBlockReason,
+    audienceHelp,
+    chooseAudience,
+  } = useRideRequestAudience(editing);
   const [rideContext, setRideContext] = useState(initialRideContext());
   // Only a shortcut this form still names is honoured. A retired or unknown value opens the ordinary request.
   const [shortcut] = useState(() => readShortcut(REQUEST_SHORTCUT_COPY));
@@ -223,11 +232,6 @@ export function useRideRequestDraft(requestId: string | undefined) {
   const [passengerCount, setPassengerCount] = useState("1");
   const [compensation, setCompensation] = useState(defaultRideCompensationState);
   const [note, setNote] = useState("");
-  const [audienceChoice, setAudienceChoice] = useState<RideRequestAudienceChoice>("GLOBAL");
-  const [audienceDirty, setAudienceDirty] = useState(false);
-  const [selectedCommunityId, setSelectedCommunityId] = useState("");
-  const [memberships, setMemberships] = useState<HoomaMembership[]>([]);
-  const [membershipsFailed, setMembershipsFailed] = useState(false);
   const [existingRequest, setExistingRequest] = useState<RideRequestForOwner | null>(null);
   // Specialized journeys are read from the stored endpoint policy on edit, and from the shortcut on create.
   const journeyPolicy = editing
@@ -240,7 +244,6 @@ export function useRideRequestDraft(requestId: string | undefined) {
   const [publicRequests, setPublicRequests] = useState<PublicRideRequest[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [previewError, setPreviewError] = useState("");
-  const [loadingMemberships, setLoadingMemberships] = useState(true);
   const [loadingExisting, setLoadingExisting] = useState(editing);
   const [saving, setSaving] = useState(false);
   // A ref, not state: a second submit in the same tick must see the first one already in flight.
@@ -279,41 +282,6 @@ export function useRideRequestDraft(requestId: string | undefined) {
   const placeLabel = matchDayRide ? "Select football pitch" : "Approved place";
   const eventSource = matchDayRide ? ("watch" as const) : ("published" as const);
   const eventLabelText = matchDayRide ? "Watch football event" : "Published event";
-
-  const hasCommunityMemberships = memberships.length > 0;
-  const selectedMembership = memberships.some((community) => community.id === selectedCommunityId);
-  // Community choices are selectable only after the lookup has answered with at least one membership.
-  const communityChoiceAvailable =
-    !loadingMemberships && !membershipsFailed && hasCommunityMemberships;
-  // An edit that leaves the audience untouched sends no audience, so a failed lookup never blocks it.
-  const communityAudienceInvalid =
-    editing && !audienceDirty
-      ? false
-      : audienceChoice === "SAVED" ||
-        (audienceChoice === "ALL_CURRENT" && !communityChoiceAvailable) ||
-        (audienceChoice === "ONE" && (!communityChoiceAvailable || !selectedMembership));
-
-  function communityAudienceBlockReason(): string {
-    if (membershipsFailed)
-      return "Your HOOMAs could not be loaded, so a community audience cannot be saved. Choose Everyone, or reload the page.";
-    if (loadingMemberships)
-      return "Your HOOMAs are still loading, so a community audience cannot be saved yet.";
-    if (!hasCommunityMemberships) return communityAudienceCopy;
-    if (audienceChoice === "ONE") return "Choose one HOOMA before saving this Ride request.";
-    return "Choose a new audience before saving this Ride request.";
-  }
-
-  const audienceHelp = communityAudienceInvalid
-    ? communityAudienceBlockReason()
-    : membershipsFailed
-      ? "Your HOOMAs could not be loaded, so community audiences are unavailable."
-      : audienceChoice === "GLOBAL"
-        ? "Visible in normal Ride request discovery."
-        : audienceChoice === "ONE"
-          ? "Only members of the HOOMA you choose can see it."
-          : audienceChoice === "ALL_CURRENT"
-            ? "Shared with every HOOMA where you are currently a member; the server resolves them when you save."
-            : "";
 
   useEffect(() => {
     if (!requestId) return;
@@ -422,42 +390,7 @@ export function useRideRequestDraft(requestId: string | undefined) {
     return () => window.clearTimeout(timer);
   }, [existingRequest?.expiresAt, expiryVersion]);
 
-  useEffect(() => {
-    let active = true;
-    setLoadingMemberships(true);
-    void hoomaApi.identity
-      .meOptional()
-      .then((me) => {
-        if (!active) return;
-        const rows = me?.communities ?? [];
-        setMemberships(rows);
-        setMembershipsFailed(false);
-        // A chosen HOOMA that is no longer eligible is cleared; another HOOMA is never substituted.
-        setSelectedCommunityId((current) =>
-          rows.some((community) => community.id === current) ? current : "",
-        );
-      })
-      .catch(() => {
-        if (!active) return;
-        // The chosen intent is kept, but no community audience can be saved until the lookup succeeds.
-        setMemberships([]);
-        setMembershipsFailed(true);
-      })
-      .finally(() => {
-        if (active) setLoadingMemberships(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [hoomaApi]);
-
   const readOnly = editing && !requestIsEditable(existingRequest);
-
-  function chooseAudience(choice: WritableRideRequestAudienceChoice) {
-    // Only the explicit choice changes the audience. The chosen HOOMA, if any, is kept until it is ineligible.
-    setAudienceChoice(choice);
-    setAudienceDirty(true);
-  }
 
   /** Only the active mode is sent, so a reference can never override a newly chosen manual point. */
   function pickupSubmission(): RidePickupInput | null {
@@ -579,7 +512,6 @@ export function useRideRequestDraft(requestId: string | undefined) {
 
   return {
     requestId,
-    hoomaApi,
     transport,
     protectedError,
     api,
@@ -635,9 +567,7 @@ export function useRideRequestDraft(requestId: string | undefined) {
     selectedCommunityId,
     setSelectedCommunityId,
     memberships,
-    setMemberships,
     membershipsFailed,
-    setMembershipsFailed,
     existingRequest,
     setExistingRequest,
     journeyPolicy,
@@ -652,7 +582,6 @@ export function useRideRequestDraft(requestId: string | undefined) {
     previewError,
     setPreviewError,
     loadingMemberships,
-    setLoadingMemberships,
     loadingExisting,
     setLoadingExisting,
     saving,

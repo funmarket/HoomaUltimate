@@ -1,15 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type {
-  RidePrivateLocation,
-  RideOfferCreateInput,
-  RideOfferForOwner,
-} from "@hooma/contracts/rides";
+import type { RidePrivateLocation, RideOfferForOwner } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import {
   RideCompensationFields,
-  buildRideOfferCompensationTerms,
   compensationFormStateFromTerms,
   defaultRideCompensationState,
 } from "./RideCompensationFields";
@@ -20,20 +15,13 @@ import { buildRideOfferCreateInput, buildRideOfferUpdateInput } from "./ride-off
 import { OFFER_SHORTCUT_COPY, ORDINARY_OFFER_COPY, readShortcut } from "./shortcut-specs";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
-import {
-  RideStopsEditor,
-  stopDraftsFromStops,
-  waypointInputsFromDrafts,
-  type RideStopDraft,
-} from "./RideStopsEditor";
+import { RideStopsEditor, stopDraftsFromStops, type RideStopDraft } from "./RideStopsEditor";
 import {
   dateTimeInputValue,
   dateTimeInputValueFromIso,
   destinationFormState,
-  destinationInput,
   destinationLabel,
   emptyDestination,
-  toIsoDateTime,
 } from "./ride-view-model";
 
 export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) {
