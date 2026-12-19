@@ -7,13 +7,15 @@ import test from "node:test";
 
 const rides = "packages/frontend/src/rides/";
 const read = (name) => readFile(`${rides}${name}`, "utf8");
-const [requestPayload, offerPayload, specs, requestPage, offerPage] = await Promise.all([
-  read("ride-request-payload.ts"),
-  read("ride-offer-payload.ts"),
-  read("shortcut-specs.ts"),
-  read("RideRequestCreatePage.tsx"),
-  read("RideOfferCreatePage.tsx"),
-]);
+const [requestPayload, offerPayload, specs, requestPage, requestDraft, offerPage] =
+  await Promise.all([
+    read("ride-request-payload.ts"),
+    read("ride-offer-payload.ts"),
+    read("shortcut-specs.ts"),
+    read("RideRequestCreatePage.tsx"),
+    read("use-ride-request-draft.ts"),
+    read("RideOfferCreatePage.tsx"),
+  ]);
 
 test("request and offer payload builders live in their payload modules", () => {
   assert.match(requestPayload, /export function buildRideRequestCreateInput/);
@@ -26,10 +28,12 @@ test("request and offer payload builders live in their payload modules", () => {
 });
 
 test("pages call the builders and do not assemble the wire payload inline", () => {
-  assert.match(requestPage, /buildRideRequestCreateInput\(/);
-  assert.match(requestPage, /buildRideRequestUpdateInput\(/);
-  assert.doesNotMatch(requestPage, /satisfies RideRequest(Create|Update)Input/);
-  assert.doesNotMatch(requestPage, /compensationTerms:/);
+  assert.match(requestDraft, /buildRideRequestCreateInput\(/);
+  assert.match(requestDraft, /buildRideRequestUpdateInput\(/);
+  for (const source of [requestPage, requestDraft]) {
+    assert.doesNotMatch(source, /satisfies RideRequest(Create|Update)Input/);
+    assert.doesNotMatch(source, /compensationTerms:/);
+  }
   assert.match(offerPage, /buildRideOfferCreateInput\(/);
   assert.match(offerPage, /buildRideOfferUpdateInput\(/);
   assert.doesNotMatch(offerPage, /compensationTerms:/);
@@ -43,12 +47,12 @@ test("shortcut endpoint policy has one owner and stores only the three endpoint 
   assert.match(block, /pick-me-up"\) return "CURRENT_LOCATION_PICKUP"/);
   assert.match(block, /return null;/);
   assert.doesNotMatch(block, /match-day/);
-  assert.doesNotMatch(requestPage, /function shortcutEndpointPolicy/);
+  assert.doesNotMatch(requestDraft, /function shortcutEndpointPolicy/);
 });
 
 test("shortcut query parsing has one owner shared by both pages", () => {
   assert.match(specs, /export function readShortcut/);
-  assert.match(requestPage, /readShortcut\(REQUEST_SHORTCUT_COPY\)/);
+  assert.match(requestDraft, /readShortcut\(REQUEST_SHORTCUT_COPY\)/);
   assert.match(offerPage, /readShortcut\(OFFER_SHORTCUT_COPY\)/);
   assert.doesNotMatch(offerPage, /function shortcutFromQuery/);
 });

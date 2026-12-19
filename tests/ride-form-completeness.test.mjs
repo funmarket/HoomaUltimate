@@ -13,10 +13,19 @@ const offerCreatePage = await readFile(
   "packages/frontend/src/rides/RideOfferCreatePage.tsx",
   "utf8",
 );
-const requestCreatePage = await readFile(
-  "packages/frontend/src/rides/RideRequestCreatePage.tsx",
-  "utf8",
-);
+// The request form is one engine: the page plus its draft hook, audience hook, pickup hook and sections.
+const requestCreatePage = (
+  await Promise.all(
+    [
+      "RideRequestCreatePage.tsx",
+      "use-ride-request-draft.ts",
+      "use-ride-request-audience.ts",
+      "use-pick-me-up-pickup.ts",
+      "RideRequestPickupSections.tsx",
+      "RideRequestPanels.tsx",
+    ].map((file) => readFile(`packages/frontend/src/rides/${file}`, "utf8")),
+  )
+).join("\n");
 const compensationFields = await readFile(
   "packages/frontend/src/rides/RideCompensationFields.tsx",
   "utf8",
