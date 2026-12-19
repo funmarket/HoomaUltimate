@@ -175,12 +175,13 @@ export function RefereePreparation({
   const endName = (end: "LEFT" | "RIGHT") => (end === "LEFT" ? copy.left : copy.right);
   /** The draft as the form holds it, or null while it cannot be saved. */
   function draftSelection(): OfficiatingPreparationInput | null {
-    if (!winner || !choice || !winnerAttacks || !rule) return null;
+    if (!rule) return null;
+    // An unset toss is saved as unset; nothing here blocks Save or Kick off.
     const selection = {
       template,
-      winner,
-      choice,
-      winnerAttacks,
+      winner: winner || null,
+      choice: choice || null,
+      winnerAttacks: winnerAttacks || null,
       ...(homeKit || awayKit || hasSavedKit
         ? { kitColours: { HOME: homeKit, AWAY: awayKit } }
         : {}),
@@ -206,6 +207,10 @@ export function RefereePreparation({
   }
   // Save and Kick off are independent. An open draft is saved on a best-effort basis, and kickoff always
   // continues with whatever preparation the Board holds.
+  // A complete draft is saved on the way in, so Kick off needs no earlier Save.
+  const canStart =
+    Boolean(state.viewer.canKickoff) ||
+    (preparation.kickoffAvailable && editing && draftSelection() !== null);
   async function kickOffNow() {
     setEditing(false);
     if (draftChanged) {
@@ -213,9 +218,13 @@ export function RefereePreparation({
       if (!input) {
         notify?.("Using your saved toss.");
       } else {
-        const outcome = await save(input);
-        if (outcome !== undefined && outcome !== "applied")
+        try {
+          const outcome = await save(input);
+          if (outcome !== undefined && outcome !== "applied")
+            notify?.("Your changes could not be confirmed. Using your last saved toss.");
+        } catch {
           notify?.("Your changes could not be confirmed. Using your last saved toss.");
+        }
       }
     }
     kickOff();
@@ -341,8 +350,7 @@ export function RefereePreparation({
             <label>
               {copy.won}
               <select
-                required
-                value={winner}
+                value={winner ?? ""}
                 onChange={(event) =>
                   setWinner(
                     event.target.value === "HOME"
@@ -361,8 +369,7 @@ export function RefereePreparation({
             <label>
               {copy.choice}
               <select
-                required
-                value={choice}
+                value={choice ?? ""}
                 onChange={(event) =>
                   setChoice(
                     event.target.value === "KICKOFF"
@@ -381,8 +388,7 @@ export function RefereePreparation({
             <label>
               {copy.firstEnd}
               <select
-                required
-                value={winnerAttacks}
+                value={winnerAttacks ?? ""}
                 onChange={(event) =>
                   setWinnerAttacks(
                     event.target.value === "LEFT"
@@ -424,11 +430,7 @@ export function RefereePreparation({
               ))}
             </div>
             <div className="referee-prep__actions">
-              <button
-                type="submit"
-                className="referee-board-panel__action"
-                disabled={busy || !winner || !choice || !winnerAttacks}
-              >
+              <button type="submit" className="referee-board-panel__action" disabled={busy}>
                 {copy.save}
               </button>
               {saved && (
@@ -500,7 +502,7 @@ export function RefereePreparation({
         <button
           type="button"
           className="referee-board-panel__action referee-prep__kickoff"
-          disabled={busy || !state.viewer.canKickoff}
+          disabled={busy || !canStart}
           onClick={() => void kickOffNow()}
         >
           {copy.kickoff}

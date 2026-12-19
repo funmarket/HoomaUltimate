@@ -371,9 +371,10 @@ export const officiatingPreparationInputSchema = z
   .object({
     key: commandKey,
     template: officiatingRuleTemplateSchema,
-    winner: officiatingSideSchema,
-    choice: z.enum(["KICKOFF", "END"]),
-    winnerAttacks: z.enum(["LEFT", "RIGHT"]),
+    /** Null keeps the toss unset; the sheet is saved and shown as it is. */
+    winner: officiatingSideSchema.nullable(),
+    choice: z.enum(["KICKOFF", "END"]).nullable(),
+    winnerAttacks: z.enum(["LEFT", "RIGHT"]).nullable(),
     /** Omit to preserve existing colours; send null for a side to clear it. */
     kitColours: officiatingKitColoursSchema.optional(),
   })
@@ -387,9 +388,9 @@ export const regulationRulesSchema = z.object({
 });
 export const officiatingPreparationRecordSchema = z.object({
   template: officiatingRuleTemplateSchema,
-  winner: officiatingSideSchema,
-  choice: z.enum(["KICKOFF", "END"]),
-  winnerAttacks: z.enum(["LEFT", "RIGHT"]),
+  winner: officiatingSideSchema.nullable(),
+  choice: z.enum(["KICKOFF", "END"]).nullable(),
+  winnerAttacks: z.enum(["LEFT", "RIGHT"]).nullable(),
   kitColours: officiatingKitColoursSchema.optional(),
   revision,
   recordedAt: z.string().datetime(),

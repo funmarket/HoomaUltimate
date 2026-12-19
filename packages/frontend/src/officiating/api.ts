@@ -8,8 +8,6 @@ import type {
   OfficiatingRevoke,
   OfficiatingState,
   OfficiatingStoppage,
-  OfficiatingDeviceReceipt,
-  OfficiatingDeviceSession,
   TeamGameOfficiatingSetup,
   TeamGameOfficiatingSetupState,
   PrivateRefereeFixtureCreate,
@@ -17,32 +15,13 @@ import type {
   PrivateRefereeParticipantAdd,
   PrivateRefereeShare,
 } from "@hooma/contracts/officiating";
-import { officiatingDeviceCommandReceiptSchema } from "@hooma/contracts/officiating";
 import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { createProfileApi } from "../profile-api";
-import {
-  enqueueRecordedCommand,
-  blockRecordedCommand,
-  RecordingBlockedError,
-  clearRecordingClosing,
-  decryptPreparedCredential,
-  freezeRecordingSession,
-  markRecordingClosing,
-  pendingRecordingPreparation,
-  pendingRecordedCommands,
-  readRecordingSession,
-  removeRecordedCommand,
-  replayPayloadDigest,
-  resolveLegacyDigestBlock,
-  saveRecordingSession,
-  type RecordedCommand,
-  type StoredRecordingSession,
-  type StoredRecordedCommand,
-} from "./recording-outbox";
+import { queuedActions, queueAction, removeQueuedAction } from "./offline-queue";
 
 export class RecordedOfflineError extends Error {
   constructor(
-    message = "Recorded on this device; synchronization is pending.",
+    message = "Saved on this device; synchronization is pending.",
     readonly localOnly = false,
   ) {
     super(message);
@@ -54,25 +33,6 @@ const base = "/api/v1/tournaments";
 
 export function isRecordingOnline(): boolean {
   return typeof navigator === "undefined" || navigator.onLine !== false;
-}
-
-function requireCommandReceipt(
-  response: OfficiatingState,
-  row: StoredRecordedCommand,
-  digest: string,
-): void {
-  const parsed = officiatingDeviceCommandReceiptSchema.safeParse(response?.deviceCommandReceipt);
-  if (
-    !parsed.success ||
-    parsed.data.epoch !== row.epoch ||
-    parsed.data.sequence !== row.sequence ||
-    parsed.data.idempotencyKey !== row.idempotencyKey ||
-    parsed.data.payloadDigest !== digest ||
-    !Number.isSafeInteger(response.revision) ||
-    response.revision < parsed.data.boardRevision
-  ) {
-    throw new Error("No matching server receipt; the original command was preserved.");
-  }
 }
 
 function json(method: string, body?: unknown): RequestInit {
@@ -88,10 +48,6 @@ export function createRefereeBoardApi(
   context: "TOURNAMENT" | "TEAM_GAME" | "PRIVATE" | "PLAY" = "TOURNAMENT",
 ) {
   let accountId: string | null = null;
-  const preparations = new Map<string, Promise<StoredRecordingSession>>();
-  const flushes = new Map<string, Promise<OfficiatingState | null>>();
-  const sessionKey = (owner: string, matchId: string) =>
-    `${encodeURIComponent(owner)}:${encodeURIComponent(matchId)}`;
   const board = (tournamentId: string, matchId: string) =>
     context === "PLAY"
       ? `/api/v1/events/${encodeURIComponent(matchId)}/referee`
@@ -100,374 +56,70 @@ export function createRefereeBoardApi(
         : context === "TEAM_GAME"
           ? `/api/v1/teams/games/${encodeURIComponent(matchId)}/referee`
           : `${base}/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/referee`;
-  const prepareRecording = async (tournamentId: string, matchId: string, owner = accountId) => {
-    if (!owner) return null;
-    const existing = await readRecordingSession(owner, matchId);
-    if (existing?.blocked) throw new RecordingBlockedError(existing.blocked);
-    if (existing && !existing.frozen && !existing.closing) return existing.session;
-    if (existing?.closing)
-      throw new Error("Recover the previous recording closure before preparing another epoch");
-    if ((await pendingRecordedCommands(owner, matchId)).length)
-      throw new Error(
-        "An earlier recording still has pending commands; recover it before preparing another epoch",
-      );
-    const key = sessionKey(owner, matchId);
-    const inFlight = preparations.get(key);
-    if (inFlight) return (await inFlight).session;
-    const preparation = (async () => {
-      const identity = await pendingRecordingPreparation(owner, matchId);
-      const prepared = await request<OfficiatingDeviceSession>(
-        transport,
-        `${board(tournamentId, matchId)}/recording/prepare`,
-        json("POST", {
-          deviceId: identity.deviceId,
-          clientClockAnchor: identity.clientClockAnchor,
-          recoveryPublicKey: identity.recoveryPublicKey,
-        }),
-      );
-      const receivedAt = Date.now();
-      await decryptPreparedCredential(identity.recoveryPrivateKey, prepared);
-      const serverAnchor = Date.parse(prepared.serverClockAnchor);
-      const serverSample = Date.parse(prepared.serverSampledAt ?? "");
-      // Pair the fresh server sample with its receipt, not the identity's earlier creation.
-      // Encode on the server's existing immutable device timeline; never change the server fence.
-      const deviceTimelineAtReceipt =
-        Date.parse(identity.clientClockAnchor) + (serverSample - serverAnchor);
-      const session = {
-        epoch: prepared.epoch,
-        credentialCiphertext: prepared.credentialCiphertext,
-        serverClockAnchor: prepared.serverClockAnchor,
-        acknowledgedSequence: prepared.acknowledgedSequence,
-        ...(Number.isFinite(deviceTimelineAtReceipt) &&
-          serverSample >= serverAnchor && {
-            clockAdjustmentMs: deviceTimelineAtReceipt - receivedAt,
-          }),
-      };
-      const stored = await saveRecordingSession(
-        owner,
-        matchId,
-        identity.deviceId,
-        session,
-        identity.recoveryPrivateKey,
-      );
-      return stored;
-    })();
-    preparations.set(key, preparation);
-    try {
-      return (await preparation).session;
-    } finally {
-      preparations.delete(key);
-    }
-  };
-  const flushOnce = async (
-    tournamentId: string,
-    matchId: string,
-    owner = accountId,
-  ): Promise<OfficiatingState | null> => {
-    if (!owner) return null;
-    let stored = await readRecordingSession(owner, matchId);
-    let queued = await pendingRecordedCommands(owner, matchId);
-    let current: OfficiatingState | null = null;
-    const legacyDigestRetry = new Set<string>();
-    if (stored?.blocked) {
-      const block = stored.blocked;
-      const row = queued.find(
-        (candidate) =>
-          candidate.epoch === block.epoch &&
-          candidate.sequence === block.sequence &&
-          candidate.idempotencyKey === block.idempotencyKey &&
-          candidate.payloadDigest === block.payloadDigest,
-      );
-      let recovered = false;
-      if (row && (await replayPayloadDigest(row)) !== row.payloadDigest) {
-        const token = await recordingToken(stored);
-        const authoritative = await request<OfficiatingState>(
-          transport,
-          board(tournamentId, matchId),
-        );
+  const sendAction = (tournamentId: string, matchId: string, path: string, body: unknown) =>
+    request<OfficiatingState>(
+      transport,
+      `${board(tournamentId, matchId)}${path}`,
+      json("POST", body),
+    );
+  // Replays this device's offline actions, oldest first, to the same live endpoints. A business refusal is
+  // dropped (its message is shown); a lost connection keeps the rest for the next sync.
+  let flushing: Promise<OfficiatingState | null> | null = null;
+  const flushRecording = (tournamentId: string, matchId: string, owner = accountId) => {
+    if (!owner) return Promise.resolve(null);
+    flushing ??= (async () => {
+      let state: OfficiatingState | null = null;
+      for (const item of await queuedActions(owner, matchId)) {
         try {
-          // First send the exact persisted digest and identity. This only reconciles an existing
-          // server receipt; it cannot create a second event because sequence/key/digest are fixed.
-          current = await request<OfficiatingState>(
-            transport,
-            `${board(tournamentId, matchId)}/recording/commands`,
-            json("POST", {
-              epoch: stored.session.epoch,
-              token,
-              sequence: row.sequence,
-              idempotencyKey: row.idempotencyKey,
-              payloadDigest: row.payloadDigest,
-              receiptOnly: true,
-              recordedAt: row.recordedAt,
-              command: {
-                kind: row.command.kind,
-                payload: { ...row.command.payload, expectedRevision: authoritative.revision },
-              },
-            }),
-          );
-          requireCommandReceipt(current, row, row.payloadDigest);
-          recovered = await resolveLegacyDigestBlock(row, block, true);
-          if (!recovered)
-            throw new Error("The original recording changed during receipt reconciliation");
+          state = await sendAction(tournamentId, matchId, item.path, item.body);
         } catch (cause) {
           if (
             cause instanceof HoomaApiError &&
-            cause.status === 409 &&
-            cause.code === "OFFICIATING_DEVICE_CONFLICT"
-          ) {
-            // No exact legacy receipt was found. Clear only the verified legacy block.
-            // Canonical replay still checks ordering and existing receipts before any write.
-            recovered = await resolveLegacyDigestBlock(row, block, false);
-            if (!recovered) throw new RecordingBlockedError(block);
-            legacyDigestRetry.add(row.id);
-            current = authoritative;
-          } else if (!recovered) {
-            throw new RecordingBlockedError(block);
-          }
+            cause.status < 500 &&
+            ![401, 408, 425, 429].includes(cause.status)
+          )
+            await removeQueuedAction(item.seq!);
+          throw cause;
         }
-        stored = await readRecordingSession(owner, matchId);
-        queued = await pendingRecordedCommands(owner, matchId);
+        await removeQueuedAction(item.seq!);
       }
-      if (!recovered || stored?.blocked) throw new RecordingBlockedError(block);
-    }
-    if (stored?.blocked) throw new RecordingBlockedError(stored.blocked);
-    if (!stored || stored.frozen) {
-      if (queued.length)
-        throw new Error("Pending commands belong to an unavailable recording; they were preserved");
-      return null;
-    }
-    const token = await recordingToken(stored);
-    current ??= await request<OfficiatingState>(transport, board(tournamentId, matchId));
-    for (const row of queued) {
-      const latest = await readRecordingSession(owner, matchId);
-      if (latest?.blocked) throw new RecordingBlockedError(latest.blocked);
-      if (row.epoch !== stored.session.epoch) {
-        throw new Error("An earlier referee recording still has unsent commands");
-      }
-      const payload = {
-        ...row.command.payload,
-        expectedRevision: current.revision,
-      };
-      const command = { kind: row.command.kind, payload } as RecordedCommand;
-      const payloadDigest = await replayPayloadDigest(row);
-      // The server either commits this exact next sequence or verifies its existing
-      // receipt. No local deletion is allowed until that authoritative response.
-      try {
-        current = await request<OfficiatingState>(
-          transport,
-          `${board(tournamentId, matchId)}/recording/commands`,
-          json("POST", {
-            epoch: stored.session.epoch,
-            token,
-            sequence: row.sequence,
-            idempotencyKey: row.idempotencyKey,
-            payloadDigest,
-            recordedAt: row.recordedAt,
-            command,
-          }),
-        );
-        requireCommandReceipt(current, row, payloadDigest);
-      } catch (cause) {
-        // Authentication expiry, timeouts and throttling are retryable transport failures.
-        // A deterministic refusal must survive reload and cannot be replayed automatically.
-        if (
-          cause instanceof HoomaApiError &&
-          cause.status >= 400 &&
-          cause.status < 500 &&
-          ![401, 408, 425, 429].includes(cause.status)
-        ) {
-          const block = await blockRecordedCommand(
-            row,
-            cause.status,
-            cause.code,
-            legacyDigestRetry.has(row.id),
-          );
-          throw new RecordingBlockedError(block);
-        }
-        throw cause;
-      }
-      await removeRecordedCommand(row);
-    }
-    const remaining = await pendingRecordedCommands(owner, matchId);
-    if (remaining.length === 0) {
-      const latest = (await readRecordingSession(owner, matchId)) ?? stored;
-      if (latest.blocked) throw new RecordingBlockedError(latest.blocked);
-      if (latest.session.epoch !== stored.session.epoch || latest.frozen)
-        throw new Error("The original recording changed during synchronization");
-      const receipt = await request<OfficiatingDeviceReceipt>(
-        transport,
-        `${board(tournamentId, matchId)}/recording/ack`,
-        json("POST", {
-          epoch: latest.session.epoch,
-          token: await recordingToken(latest),
-          acknowledgedSequence: latest.lastSequence,
-          outboxRemainingCount: 0,
-        }),
-      );
-      if (
-        receipt.epoch !== latest.session.epoch ||
-        receipt.acceptedSequence !== latest.lastSequence ||
-        receipt.acknowledgedSequence !== latest.lastSequence ||
-        !["SYNCED", "CLOSED"].includes(receipt.syncState)
-      )
-        throw new Error("The server did not confirm synchronization of this recording");
-      // Another tab can enqueue during the network request; do not display a
-      // success for a now-nonempty outbox, even after a valid earlier receipt.
-      if ((await pendingRecordedCommands(owner, matchId)).length)
-        throw new RecordedOfflineError(
-          "More commands are saved on this device; synchronization is pending.",
-        );
-    }
-    if (remaining.length > 0)
-      throw new RecordedOfflineError(
-        "More commands are saved on this device; synchronization is pending.",
-      );
-    return current;
+      return state;
+    })().finally(() => {
+      flushing = null;
+    });
+    return flushing;
   };
-  const flushRecording = async (tournamentId: string, matchId: string, owner = accountId) => {
-    if (!owner) return null;
-    const key = sessionKey(owner, matchId);
-    const running = flushes.get(key);
-    if (running) {
-      await running;
-      // A command may have been enqueued while the previous snapshot was being sent.
-      return flushRecording(tournamentId, matchId, owner);
-    }
-    const next = flushOnce(tournamentId, matchId, owner);
-    flushes.set(key, next);
-    try {
-      return await next;
-    } finally {
-      if (flushes.get(key) === next) flushes.delete(key);
-    }
-  };
-  const closeRecording = async (tournamentId: string, matchId: string) => {
-    if (!isRecordingOnline()) throw new Error("Reconnect before closing the original recording.");
-    const owner = accountId;
-    if (!owner) return null;
-    const before = await readRecordingSession(owner, matchId);
-    if (before?.blocked) throw new RecordingBlockedError(before.blocked);
-    if (!before || before.frozen) {
-      if ((await pendingRecordedCommands(owner, matchId)).length)
-        throw new Error("Pending commands prevent recording closure");
-      return null;
-    }
-    if (!(await markRecordingClosing(owner, matchId, before.session.epoch))) {
-      throw new Error("The local recording changed before closure could be requested");
-    }
-    // Block new local commands before taking the final flush snapshot.
-    await flushRecording(tournamentId, matchId, owner);
-    const stored = await readRecordingSession(owner, matchId);
-    if (
-      !stored ||
-      stored.session.epoch !== before.session.epoch ||
-      (await pendingRecordedCommands(owner, matchId)).length
-    )
-      throw new Error("Pending commands prevent recording closure");
-    const body = {
-      epoch: stored.session.epoch,
-      token: await recordingToken(stored),
-      lastSequence: stored.lastSequence,
-    };
-    let receipt: OfficiatingDeviceReceipt;
-    try {
-      receipt = await request<OfficiatingDeviceReceipt>(
-        transport,
-        `${board(tournamentId, matchId)}/recording/close`,
-        json("POST", body),
-      );
-    } catch (firstFailure) {
-      if (firstFailure instanceof HoomaApiError && firstFailure.status < 500) {
-        await clearRecordingClosing(owner, matchId, stored.session.epoch);
-        throw firstFailure;
-      }
-      try {
-        // Closure is idempotent for this exact epoch/token/sequence, so a retry recovers the committed receipt.
-        receipt = await request<OfficiatingDeviceReceipt>(
-          transport,
-          `${board(tournamentId, matchId)}/recording/close`,
-          json("POST", body),
-        );
-      } catch (retryFailure) {
-        if (retryFailure instanceof HoomaApiError && retryFailure.status < 500) {
-          await clearRecordingClosing(owner, matchId, stored.session.epoch);
-          throw retryFailure;
-        }
-        throw firstFailure;
-      }
-    }
-    if (
-      receipt.syncState !== "CLOSED" ||
-      receipt.epoch !== stored.session.epoch ||
-      receipt.acceptedSequence !== stored.lastSequence ||
-      receipt.acknowledgedSequence !== stored.lastSequence ||
-      receipt.closureReceipt?.epoch !== stored.session.epoch ||
-      receipt.closureReceipt.lastSequence !== stored.lastSequence ||
-      !Number.isSafeInteger(receipt.boardRevision) ||
-      !Number.isSafeInteger(receipt.closureReceipt.boardRevision) ||
-      receipt.closureReceipt.boardRevision < receipt.boardRevision
-    ) {
-      throw new Error("The server did not confirm closure of this recording epoch");
-    }
-    const frozen = await freezeRecordingSession(owner, matchId, receipt.closureReceipt);
-    if (!frozen) throw new Error("The local recording changed before its closure was saved");
-    return receipt;
-  };
-  const runRecorded = async (
+  // Sends one action now, or keeps it on this device when the connection is gone. Kick off is never held back by
+  // queued actions: it goes live first and the queue follows.
+  const actOn = async (
     tournamentId: string,
     matchId: string,
-    command: RecordedCommand,
-    normal: () => Promise<OfficiatingState>,
+    path: string,
+    body: unknown,
+    kickoff = false,
   ): Promise<OfficiatingState> => {
     const owner = accountId;
-    if (!owner) return normal();
-    let stored = await readRecordingSession(owner, matchId);
-    if (stored?.blocked)
-      throw new Error("Synchronization is blocked; this new command was not recorded.");
-    if (stored?.closing) {
-      await closeRecording(tournamentId, matchId);
-      stored = await readRecordingSession(owner, matchId);
-    }
-    if (!stored || stored.frozen) {
-      if ((await pendingRecordedCommands(owner, matchId)).length)
-        throw new Error(
-          "An earlier recording still has pending commands; this new command was not recorded.",
-        );
-      const current = await request<OfficiatingState>(transport, board(tournamentId, matchId));
-      if (current.viewer.role !== "OFFICIAL") return normal();
-      await prepareRecording(tournamentId, matchId, owner);
-      stored = await readRecordingSession(owner, matchId);
-    }
-    if (!stored || stored.frozen)
-      throw new Error("The original referee recording could not be prepared");
-    await enqueueRecordedCommand(owner, matchId, command);
-    if (!isRecordingOnline())
+    if (!owner) return sendAction(tournamentId, matchId, path, body);
+    const save = async (): Promise<never> => {
+      await queueAction(owner, matchId, path, body);
       throw new RecordedOfflineError("Saved on this device · waiting to sync", true);
+    };
+    if (!isRecordingOnline()) return save();
+    if (!kickoff && (await queuedActions(owner, matchId)).length) {
+      try {
+        await flushRecording(tournamentId, matchId, owner);
+      } catch {
+        // Keep this action behind the queued ones; it is replayed in order on the next sync.
+        return save();
+      }
+    }
     try {
-      const state = await flushRecording(tournamentId, matchId, owner);
-      if (!state) throw new Error("The original referee recording is unavailable");
-      return state;
+      return await sendAction(tournamentId, matchId, path, body);
     } catch (cause) {
-      if (cause instanceof RecordedOfflineError || cause instanceof RecordingBlockedError)
-        throw cause;
-      throw new RecordedOfflineError(
-        cause instanceof Error && !(cause instanceof TypeError)
-          ? `Recording preserved; synchronization pending: ${cause.message}`
-          : undefined,
-      );
+      // No connection reached the server, so nothing was applied: keep the action for the next sync.
+      if (cause instanceof TypeError) return save();
+      throw cause;
     }
-  };
-  const recordingToken = async (stored: StoredRecordingSession): Promise<string> => {
-    if (stored.recoveryPrivateKey && stored.session.credentialCiphertext) {
-      return decryptPreparedCredential(stored.recoveryPrivateKey, {
-        epoch: stored.session.epoch,
-        credentialCiphertext: stored.session.credentialCiphertext,
-        serverClockAnchor: stored.session.serverClockAnchor,
-        acknowledgedSequence: stored.session.acknowledgedSequence,
-      });
-    }
-    if (stored.session.token) return stored.session.token;
-    throw new Error("The device recovery credential is unavailable");
   };
   return {
     setRecordingAccount: (id: string | null) => {
@@ -500,11 +152,9 @@ export function createRefereeBoardApi(
         `/api/v1/officiating/private/${encodeURIComponent(fixtureId)}/participants/${encodeURIComponent(participantId)}/anonymize`,
         json("PATCH"),
       ),
-    prepareRecording,
     flushRecording,
     pendingRecordingCount: async (matchId: string, owner = accountId) =>
-      owner ? (await pendingRecordedCommands(owner, matchId)).length : 0,
-    closeRecording,
+      owner ? (await queuedActions(owner, matchId)).length : 0,
     state: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
       request<OfficiatingState>(
         transport,
@@ -536,53 +186,29 @@ export function createRefereeBoardApi(
         json("POST", input),
       ),
     period: (tournamentId: string, matchId: string, input: OfficiatingPeriod) => {
-      const send = () =>
-        request<OfficiatingState>(
-          transport,
-          `${board(tournamentId, matchId)}/period`,
-          json("POST", input),
-        );
-      // Report actions use the existing closure. Opening a new recording would invalidate it.
-      if (input.command === "SAVE_PREPARATION") return send();
+      // Preparation is saved live only; report actions are online-only and need the queue sent first.
+      if (input.command === "SAVE_PREPARATION")
+        return sendAction(tournamentId, matchId, "/period", input);
       if (input.command !== "SEAL_REPORT" && input.command !== "ANNOUNCE_WINNER")
-        return runRecorded(tournamentId, matchId, { kind: "PERIOD", payload: input }, send);
+        return actOn(tournamentId, matchId, "/period", input, input.command === "KICKOFF");
       return (async () => {
         if (!isRecordingOnline())
           throw new Error("Reconnect before submitting or sealing the official report.");
         const owner = accountId;
-        const stored = owner ? await readRecordingSession(owner, matchId) : null;
-        if (stored?.blocked) throw new RecordingBlockedError(stored.blocked);
-        if (owner && (await pendingRecordedCommands(owner, matchId)).length)
-          throw new RecordedOfflineError("Pending recordings must be synchronized before sealing.");
-        if (stored && !stored.frozen)
-          throw new Error("Synchronize and close the original recording before sealing.");
-        return send();
+        if (owner && (await queuedActions(owner, matchId)).length) {
+          await flushRecording(tournamentId, matchId, owner).catch(() => undefined);
+          if ((await queuedActions(owner, matchId)).length)
+            throw new Error("Synchronize the saved actions before sealing.");
+        }
+        return sendAction(tournamentId, matchId, "/period", input);
       })();
     },
     stoppage: (tournamentId: string, matchId: string, input: OfficiatingStoppage) =>
-      runRecorded(tournamentId, matchId, { kind: "STOPPAGE", payload: input }, () =>
-        request<OfficiatingState>(
-          transport,
-          `${board(tournamentId, matchId)}/stoppage`,
-          json("POST", input),
-        ),
-      ),
+      actOn(tournamentId, matchId, "/stoppage", input),
     addedTime: (tournamentId: string, matchId: string, input: OfficiatingAddedTime) =>
-      runRecorded(tournamentId, matchId, { kind: "ADDED_TIME", payload: input }, () =>
-        request<OfficiatingState>(
-          transport,
-          `${board(tournamentId, matchId)}/added-time`,
-          json("POST", input),
-        ),
-      ),
+      actOn(tournamentId, matchId, "/added-time", input),
     recordEvent: (tournamentId: string, matchId: string, input: OfficiatingEvent) =>
-      runRecorded(tournamentId, matchId, { kind: "EVENT", payload: input }, () =>
-        request<OfficiatingState>(
-          transport,
-          `${board(tournamentId, matchId)}/events`,
-          json("POST", input),
-        ),
-      ),
+      actOn(tournamentId, matchId, "/events", input),
   };
 }
 

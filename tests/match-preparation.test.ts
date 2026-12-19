@@ -61,3 +61,8 @@ test("preparation accepts named or unset kit colours for the two sides", () => {
   assert.equal(parseWith({ HOME: null, AWAY: null, referee: "BLACK" }).success, false);
   assert.equal(officiatingPeriodSchema.safeParse(command).success, true);
 });
+
+test("an unset toss is not a match toss, so it never blocks the Board", () => {
+  assert.equal(actualToss({ winner: null, choice: null, winnerAttacks: null }), null);
+  assert.equal(actualToss({ winner: "HOME", choice: "KICKOFF", winnerAttacks: null }), null);
+});

@@ -227,11 +227,8 @@ test("private fixture: canonical report, shared read projections, owner-only wri
     assert.equal(state.privateFixtureId, id);
     assert.equal(state.tournamentMatchId, null);
     assert.equal(state.teamGameId, undefined);
-    assert.equal(state.viewer.canKickoff, false);
-    await assert.rejects(
-      service.period(owner.id, id, id, { command: "KICKOFF", expectedRevision: state.revision }),
-      { code: "OFFICIATING_NOT_READY" },
-    );
+    // Rules and the toss are optional: Kick off is never held back by an unsaved sheet.
+    assert.equal(state.viewer.canKickoff, true);
     assert.equal(state.preparation?.kickoffAvailable, true);
     const save = preparationCommand(state.revision, {
       template: "SHORT",

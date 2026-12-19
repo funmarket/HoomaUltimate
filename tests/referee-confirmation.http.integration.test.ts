@@ -12,10 +12,38 @@ import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
-import { payloadDigest as clientPayloadDigest } from "../packages/frontend/src/officiating/recording-outbox.js";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { createTournamentsApi } from "../packages/frontend/src/tournaments/api.js";
+
+async function hashCanonical(value: unknown): Promise<string> {
+  const canonical = stableJson(value);
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function withoutExpectedRevision(value: unknown, legacy = false): unknown {
+  if (Array.isArray(value)) return value.map((item) => withoutExpectedRevision(item, legacy));
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([key, item]) => key !== "expectedRevision" && (legacy || item !== undefined))
+      .map(([key, item]) => [key, withoutExpectedRevision(item, legacy)]),
+  );
+}
+
+function stableJson(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`).join(",")}}`;
+}
+
+async function clientPayloadDigest(value: unknown): Promise<string> {
+  return hashCanonical(withoutExpectedRevision(value));
+}
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for the official report HTTP journey");
@@ -442,7 +470,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal((await call("GET", homeLineup, awayManager.cookie)).status, 403);
     const wrongFixture = `/api/v1/tournaments/${tournamentId}/matches/${randomUUID()}/lineup/${match.homeEntryId}`;
     assert.equal((await call("GET", wrongFixture, homeManager.cookie)).status, 404);
-    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, true);
     const freezeHome = await call(
       "PUT",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.homeEntryId}`,
@@ -456,7 +484,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     const savedLineup = await call("GET", homeLineup, homeManager.cookie);
     assert.equal(savedLineup.status, 200);
     assert.deepEqual(savedLineup.json, { starterUserIds: [home1.userId], benchUserIds: [] });
-    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, true);
     const freezeAway = await call(
       "PUT",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/lineup/${match.awayEntryId}`,
@@ -467,7 +495,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
       },
     );
     assert.equal(freezeAway.status, 204);
-    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, false);
+    assert.equal((await call("GET", board, official.cookie)).json.viewer.canKickoff, true);
     const savedPrep = await call(
       "POST",
       `${board}/period`,
