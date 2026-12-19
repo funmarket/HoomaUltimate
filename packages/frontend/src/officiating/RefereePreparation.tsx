@@ -175,12 +175,13 @@ export function RefereePreparation({
   const endName = (end: "LEFT" | "RIGHT") => (end === "LEFT" ? copy.left : copy.right);
   /** The draft as the form holds it, or null while it cannot be saved. */
   function draftSelection(): OfficiatingPreparationInput | null {
-    if (!winner || !choice || !winnerAttacks || !rule) return null;
+    if (!rule) return null;
+    // An unset toss is saved as unset; nothing here blocks Save or Kick off.
     const selection = {
       template,
-      winner,
-      choice,
-      winnerAttacks,
+      winner: winner || null,
+      choice: choice || null,
+      winnerAttacks: winnerAttacks || null,
       ...(homeKit || awayKit || hasSavedKit
         ? { kitColours: { HOME: homeKit, AWAY: awayKit } }
         : {}),
@@ -349,8 +350,7 @@ export function RefereePreparation({
             <label>
               {copy.won}
               <select
-                required
-                value={winner}
+                value={winner ?? ""}
                 onChange={(event) =>
                   setWinner(
                     event.target.value === "HOME"
@@ -369,8 +369,7 @@ export function RefereePreparation({
             <label>
               {copy.choice}
               <select
-                required
-                value={choice}
+                value={choice ?? ""}
                 onChange={(event) =>
                   setChoice(
                     event.target.value === "KICKOFF"
@@ -389,8 +388,7 @@ export function RefereePreparation({
             <label>
               {copy.firstEnd}
               <select
-                required
-                value={winnerAttacks}
+                value={winnerAttacks ?? ""}
                 onChange={(event) =>
                   setWinnerAttacks(
                     event.target.value === "LEFT"
@@ -432,11 +430,7 @@ export function RefereePreparation({
               ))}
             </div>
             <div className="referee-prep__actions">
-              <button
-                type="submit"
-                className="referee-board-panel__action"
-                disabled={busy || !winner || !choice || !winnerAttacks}
-              >
+              <button type="submit" className="referee-board-panel__action" disabled={busy}>
                 {copy.save}
               </button>
               {saved && (

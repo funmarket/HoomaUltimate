@@ -118,14 +118,14 @@ test("A failed save warns without blocking and kickoff still runs", async () => 
   }
 });
 
-test("An incomplete draft is skipped with a notice and kickoff still runs", async () => {
+test("An incomplete draft saves as it is and kickoff still runs with no notice", async () => {
   const { rtl, screen, log, notices, dom } = await mount({ saved: true, canKickoff: true });
   try {
     rtl.fireEvent.click(screen.getByRole("button", { name: "Edit preparation" }));
     rtl.fireEvent.change(screen.getAllByRole("combobox")[0]!, { target: { value: "" } });
     rtl.fireEvent.click(screen.getByRole("button", { name: "Kick off" }));
-    await rtl.waitFor(() => assert.deepEqual(log, ["kickoff"]));
-    assert.deepEqual(notices, ["Using your saved toss."]);
+    await rtl.waitFor(() => assert.deepEqual(log, ["save:null", "kickoff"]));
+    assert.deepEqual(notices, []);
   } finally {
     rtl.cleanup();
     dom.window.close();
@@ -145,24 +145,23 @@ test("An untouched form kicks off with no save and no notice", async () => {
   }
 });
 
-test("With no saved preparation Kick off stays disabled", async () => {
+test("With no saved preparation Kick off is enabled and saves the unset sheet first", async () => {
   const { rtl, screen, log, dom } = await mount({ saved: false, canKickoff: false });
   try {
     const button = screen.getByRole("button", { name: "Kick off" }) as HTMLButtonElement;
-    assert.equal(button.disabled, true);
+    assert.equal(button.disabled, false);
     rtl.fireEvent.click(button);
-    assert.deepEqual(log, []);
+    await rtl.waitFor(() => assert.deepEqual(log, ["kickoff"]));
   } finally {
     rtl.cleanup();
     dom.window.close();
   }
 });
 
-test("With no saved preparation a complete draft enables Kick off and saves it first", async () => {
+test("With no saved preparation a complete draft saves first, then kickoff runs", async () => {
   const { rtl, screen, log, dom } = await mount({ saved: false, canKickoff: false });
   try {
     const button = screen.getByRole("button", { name: "Kick off" }) as HTMLButtonElement;
-    assert.equal(button.disabled, true);
     const boxes = screen.getAllByRole("combobox");
     const choose = (index: number, value: string) =>
       rtl.fireEvent.change(boxes[index]!, { target: { value } });
@@ -172,7 +171,6 @@ test("With no saved preparation a complete draft enables Kick off and saves it f
       [...(box as HTMLSelectElement).options].some((option) => option.value === "LEFT"),
     );
     if (attacks) rtl.fireEvent.change(attacks, { target: { value: "LEFT" } });
-    await rtl.waitFor(() => assert.equal(button.disabled, false));
     rtl.fireEvent.click(button);
     await rtl.waitFor(() => assert.deepEqual(log, ["save:HOME", "kickoff"]));
   } finally {

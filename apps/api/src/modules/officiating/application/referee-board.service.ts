@@ -1268,15 +1268,12 @@ export class RefereeBoardService {
       }
       let next: ClockState;
       if (input.command === "KICKOFF") {
-        const prepared = board.preparation;
+        // Rules and the toss are optional: an unsaved sheet starts with the standard template.
         const selected = matchRuleTemplates(fixture).find(
-          (rule) => rule.template === prepared?.template,
+          (rule) => rule.template === (board.preparation?.template ?? "STANDARD"),
         );
-        if (!prepared || !selected)
-          throw new OfficiatingError(
-            "OFFICIATING_NOT_READY",
-            "Save rules and the actual coin toss before kickoff",
-          );
+        if (!selected)
+          throw new OfficiatingError("OFFICIATING_NOT_READY", "This match has no rules template.");
         const { periodSeconds, ...regulation } = selected;
         const tournament = await tx.tournamentKickoffFixture?.(tournamentId, tournamentMatchId);
         const home = tournament ? tournament.home : fixture.homeEntryId;
@@ -1308,7 +1305,7 @@ export class RefereeBoardService {
               ? tournament.extraTime
               : fixture.extraTime
             : undefined,
-          { revision: prepared.revision, periodSeconds, regulation },
+          { revision: board.preparation?.revision ?? board.revision, periodSeconds, regulation },
         );
       } else if (input.command === "END_FIRST_PERIOD") {
         next = endFirstPeriod(board, now);
@@ -2963,6 +2960,7 @@ export class RefereeBoardService {
         recordedAt: event.recordedAt.toISOString(),
       }));
 
+    const preparationToss = board?.preparation ? actualToss(board.preparation) : null;
     return {
       tournamentId: fixture.tournamentId,
       tournamentMatchId: fixture.tournamentMatchId,
@@ -3052,7 +3050,7 @@ export class RefereeBoardService {
       ...(privileged &&
         board?.preparation &&
         !preMatch && {
-          matchToss: actualToss(board.preparation),
+          ...(preparationToss && { matchToss: preparationToss }),
           ...(board.preparation.kitColours && {
             matchKitColours: board.preparation.kitColours,
           }),
@@ -3163,7 +3161,7 @@ export class RefereeBoardService {
           clock.phase !== "FULL_TIME" &&
           !board?.timedOutAt &&
           (!board?.operationalDeadlineAt || board.operationalDeadlineAt > now),
-        canKickoff: kickoffAvailable && Boolean(board?.preparation),
+        canKickoff: kickoffAvailable,
         canCorrectReview:
           role === "OFFICIAL" &&
           !fixture.abandonedAt &&

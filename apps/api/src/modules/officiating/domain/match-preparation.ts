@@ -33,8 +33,9 @@ export function matchRuleTemplates(context: {
 
 export function actualToss(
   input: Pick<OfficiatingPreparationRecord, "winner" | "choice" | "winnerAttacks">,
-): NonNullable<OfficiatingPreparation["toss"]> {
+): NonNullable<OfficiatingPreparation["toss"]> | null {
   const { winner, choice, winnerAttacks } = input;
+  if (!winner || !choice || !winnerAttacks) return null;
   const otherEnd = winnerAttacks === "LEFT" ? "RIGHT" : "LEFT";
   const HOME = winner === "HOME" ? winnerAttacks : otherEnd;
   const AWAY = winner === "AWAY" ? winnerAttacks : otherEnd;
