@@ -322,6 +322,7 @@
 }
 
 .user-card__actions > .profile-whistle--sheet {
+  display: grid;
   grid-column: 1 / -1;
   grid-row: 2;
   gap: 8px;
@@ -361,46 +362,6 @@
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
-}
-
-.user-card__actions .whistle-composer--compact {
-  display: grid;
-  gap: 6px;
-}
-
-.user-card__actions .whistle-composer--compact label > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.user-card__actions .whistle-composer--compact input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--hooma-field-outline);
-  border-radius: 3px 10px 3px 10px;
-  background: var(--hooma-palette-surface);
-  color: var(--hooma-field-ink);
-  font: inherit;
-  font-size: 16px;
-}
-.user-card__actions .whistle-composer--compact input::placeholder {
-  color: var(--hooma-field-hint);
-}
-.user-card__actions .whistle-composer--compact input:focus {
-  border-color: var(--hooma-palette-focus);
-  outline: 2px solid var(--hooma-palette-focus);
-  outline-offset: 2px;
-}
-
-.user-card__actions .whistle-composer--compact small {
-  color: var(--hooma-palette-muted);
-  font-size: 12px;
 }
 
 .user-card__actions .whistle-room {

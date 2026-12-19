@@ -40,7 +40,10 @@ test("Whistle actions use one transparent outlined control with paired appearanc
   assert.match(action, /whistle-action__signal/);
   const base = declarations(".whistle-action.whistle-action");
   assert.match(base, /min-height: 46px/);
-  assert.match(base, /border: 1px solid var\(--hooma-palette-accent\)/);
+  assert.match(
+    base,
+    /border: 1px solid var\(--whistle-ready-edge, var\(--hooma-palette-accent\)\)/,
+  );
   assert.match(base, /border-radius: 999px/);
   assert.match(base, /background: transparent/);
   assert.match(base, /color: var\(--hooma-palette-text\)/);
@@ -62,7 +65,7 @@ test("Whistle rooms and fields consume the shared palette without scheme switche
   assert.match(boardStyle, /color: var\(--hooma-palette-text\)/);
   const field = declarations(".whistle-input-row input");
   assert.match(field, /border: 1px solid var\(--hooma-field-outline\)/);
-  assert.match(field, /background: var\(--hooma-field-fill\)/);
+  assert.match(field, /background: var\(--hooma-palette-surface\)/);
   assert.match(field, /color: var\(--hooma-field-ink\)/);
   assert.match(
     declarations(".whistle-message .whistle-message__body"),
@@ -86,15 +89,25 @@ test("all Whistle conversations use one compact scrollable room instead of messa
   assert.doesNotMatch(css, /\.whistle-card \{/);
 });
 
-test("the compact User Card Whistle input follows the active palette", () => {
+test("the shared Whistle composer owns room spacing and field appearance", () => {
   const card = readFileSync("apps/web/src/profile/user-card.css", "utf8");
+  assert.match(declarations(".panel.hooma-whistle-board"), /display: grid/);
+  assert.match(declarations(".panel.hooma-whistle-board"), /gap: 16px/);
+  assert.match(declarations(".whistle-composer"), /background: var\(--hooma-palette-raised\)/);
   assert.match(
-    card,
-    /\.whistle-composer--compact input \{[^}]*background: var\(--hooma-palette-surface\)/s,
+    declarations(".whistle-input-row input"),
+    /background: var\(--hooma-palette-surface\)/,
   );
-  assert.match(card, /\.whistle-composer--compact input \{[^}]*color: var\(--hooma-field-ink\)/s);
-  assert.match(card, /input::placeholder \{[^}]*color: var\(--hooma-field-hint\)/s);
-  assert.match(card, /input:focus \{[^}]*outline: 2px solid var\(--hooma-palette-focus\)/s);
+  assert.match(declarations(".whistle-input-row input"), /color: var\(--hooma-field-ink\)/);
+  assert.match(
+    declarations(".whistle-input-row input::placeholder"),
+    /color: var\(--hooma-field-hint\)/,
+  );
+  assert.match(
+    declarations(".whistle-input-row input:focus"),
+    /outline: 2px solid var\(--hooma-palette-focus\)/,
+  );
+  assert.doesNotMatch(card, /\.whistle-composer--compact input/);
 });
 
 test("Whistle uses the supplied classic SVG on the shared theme-aware icon", () => {
@@ -109,4 +122,23 @@ test("Whistle uses the supplied classic SVG on the shared theme-aware icon", () 
   assert.ok(icon?.includes('<circle cx="15" cy="13" r="2.5" />'));
   assert.match(action, /<AccountMenuWhistleIcon\s*\/>/);
   assert.doesNotMatch(action, /<svg/);
+});
+
+test("Whistle keeps its neutral fill and emphasizes only its ready outline", () => {
+  const base = declarations(".whistle-action.whistle-action");
+  assert.match(base, /background: transparent/);
+  const ready = declarations(".whistle-composer .whistle-action:enabled");
+  assert.match(
+    ready,
+    /box-shadow: inset 0 0 0 1px var\(--whistle-ready-edge, var\(--hooma-palette-accent\)\)/,
+  );
+  assert.doesNotMatch(ready, /background/);
+  assert.match(declarations(".whistle-hooma-g-trigger"), /color: var\(--hooma-palette-text\)/);
+});
+
+test("HOOMA-G grows chat balls to 44px and keeps the picker at its original size", () => {
+  assert.match(declarations(".whistle-hooma-g-picker__grid"), /--hooma-g-body-size: 2\.25rem/);
+  assert.match(css, /^\.whistle-hooma-g-ball \{\s*--hooma-g-body-size: 44px;/m);
+  assert.match(declarations(".whistle-hooma-g-picker__grid button[data-keeper]"), /span 2/);
+  assert.match(declarations(".whistle-message__body--hooma-g > span"), /min-inline-size: 0/);
 });

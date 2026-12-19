@@ -310,8 +310,8 @@
   .play-event-page:has(> .play-event-card--matchday)
   > .hooma-whistle-board--event
   .whistle-action:enabled {
+  --whistle-ready-edge: var(--app-positive);
   background: #000;
-  border-color: var(--app-positive);
 }
 
 :root[data-theme="dark"]

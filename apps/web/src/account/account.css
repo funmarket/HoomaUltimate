@@ -787,8 +787,7 @@
   grid-row: 2;
   color: var(--hooma-palette-muted);
 }
-.hooma-notification-whistle-room input,
-.hooma-whistle-board-conversation input {
+.hooma-notification-whistle-room input {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -800,8 +799,7 @@
   color: var(--hooma-palette-text);
   font: inherit;
 }
-.hooma-notification-whistle-room input:focus-visible,
-.hooma-my-whistle-board input:focus-visible {
+.hooma-notification-whistle-room input:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
@@ -821,6 +819,11 @@
 .hooma-my-whistle-board > p {
   margin-block: 0 12px;
 }
+.hooma-whistle-board-conversation {
+  display: grid;
+  gap: 8px;
+}
+
 .hooma-whistle-board-conversation .whistle-room {
   height: clamp(160px, 36vh, 320px);
 }

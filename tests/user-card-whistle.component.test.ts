@@ -121,6 +121,14 @@ test("the User Card preserves a typed draft through one-tap HOOMA-G and localize
   rtl.fireEvent.click(await view.findByRole("button", { name: "Whistle" }));
   const input = (await view.findByPlaceholderText("Whistle Tony")) as HTMLInputElement;
   assert.equal(input.getAttribute("type"), "text");
+  await view.findByText("Typed text stays English");
+  const composer = input.closest("form.whistle-composer");
+  assert.ok(composer, "the existing form owns the shared composer surface");
+  assert.ok(composer.contains(view.getByRole("button", { name: "HOOMA-G" })));
+  assert.ok(composer.contains(view.getByRole("button", { name: "Whistle, 9/11 left today" })));
+  assert.ok(composer.contains(view.getByText("0/33 graphemes")));
+  assert.ok(!composer.contains(view.getByRole("log")), "history stays outside the composer");
+  assert.equal(composer.textContent?.match(/9\/11/g)?.length, 1, "only the badge shows quota");
   rtl.fireEvent.change(input, { target: { value: "hello" } });
   assert.equal(input.value, "hello");
   const send = view
