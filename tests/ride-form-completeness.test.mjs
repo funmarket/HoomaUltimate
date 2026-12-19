@@ -12,7 +12,7 @@ const featureGrid = await readFile("packages/frontend/src/rides/RideFeatureGrid.
 // The offer form is one engine: the page plus its draft hook.
 const offerCreatePage = (
   await Promise.all(
-    ["RideOfferCreatePage.tsx", "use-ride-offer-draft.ts"].map((file) =>
+    ["RideOfferCreatePage.tsx", "use-ride-offer-draft.ts", "RideOfferPanels.tsx"].map((file) =>
       readFile(`packages/frontend/src/rides/${file}`, "utf8"),
     ),
   )
