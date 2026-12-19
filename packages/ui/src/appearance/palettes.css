@@ -10,6 +10,8 @@
   --hooma-palette-outline: #707973;
   --hooma-palette-accent: #aef02f;
   --hooma-palette-focus: #b4ddff;
+  --hooma-palette-metallic-action: #61957e;
+  --hooma-palette-on-primary: var(--hooma-palette-canvas);
   --hooma-palette-danger: #ff9494;
   --hooma-palette-sport: #00261b;
   --hooma-palette-violet: #b99cf0;
@@ -46,6 +48,8 @@
     var(--hooma-on-artwork)
   );
   --hooma-palette-focus: #0862b5;
+  --hooma-palette-metallic-action: #46725e;
+  --hooma-palette-on-primary: #ffffff;
   --hooma-palette-danger: #c62828;
   --hooma-palette-sport: var(--hooma-palette-raised);
   --hooma-palette-violet: #7a3cff;

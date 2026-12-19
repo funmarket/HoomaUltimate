@@ -148,7 +148,10 @@
   object-fit: contain;
 }
 
-.referee-center :is(a, button, select):focus-visible {
+.referee-center
+  :is(a, button, select):where(
+    :not(.hooma-touch-action, .hooma-touch-field > select)
+  ):focus-visible {
   outline: 2px solid var(--hooma-palette-accent);
   outline-offset: 2px;
 }
@@ -187,10 +190,36 @@
   color: var(--hooma-palette-muted);
 }
 
-.referee-center__hire-field {
-  --hooma-field-fill: var(--hooma-palette-surface);
+.referee-center__hire .hooma-touch-field > textarea {
+  min-block-size: 82px;
 }
 
-.referee-center__hire-field textarea {
-  min-block-size: 88px;
+.referee-center__hire-actions,
+.referee-center__hire-history {
+  --referee-hire-rule: color-mix(in srgb, var(--hooma-palette-outline) 36%, transparent);
+}
+
+.referee-center__hire-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 7px;
+  border-block: 1px solid var(--referee-hire-rule);
+}
+
+.referee-center__hire-history {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 12px;
+  border: 1px solid var(--referee-hire-rule);
+  border-radius: 10px;
+  background: var(--hooma-palette-surface);
+  overflow-wrap: anywhere;
+}
+
+.referee-center__hire-history strong {
+  color: var(--hooma-palette-text);
 }

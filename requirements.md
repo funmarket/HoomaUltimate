@@ -241,6 +241,8 @@ The owner-approved Global UX Remodeling & Gamification Master Booklet, Rev47 (13
 - **One Global Theme, independent products:** retain existing palettes and paired roles in all six appearances, including System. Light is not a second stylesheet. Reuse canonical presentation primitives with scoped adoption; no blanket CSS override, new theme authority, hidden legacy UI or cross-product loading dependency. All seven interface languages must fit; Arabic content reads RTL without reversing established navigation geometry. Keep device/event time semantics and existing Web/Telegram shared product.
 - **Acceptance:** compare actual affected renders with exact approved references, preserve protected surfaces, check relevant portrait widths (320, 360, 375, 390, 393, 412, 430 CSS px), supported appearances, accessible controls, long labels and real actions. Verify route/handler/contract/authorization/persistence/readback as applicable; use targeted checks and normal exact-head CI. Distinguish fixture, hosted and physical-device evidence. Preserve canonical ownership, security, privacy, media lifecycle and independent loading.
 
+**Default for new controls:** Use the shared `hooma-touch-field` and `hooma-touch-action` styles for new and remodeled surfaces. Keep labels, native controls and meaningful field boundaries. Use a text action for secondary choices, accent and a non-color cue for selection, and the shared primary treatment for the main commitment. Use the metallic outline only where the reference approves it. Do not copy the legacy `hooma-field` and generic outlined-button styles into new controls. Verify the actual phone render beside the approved reference and exercise the original actions. Existing protected surfaces and the explicit approved Matchday variant keep their appearance until a scoped redesign is approved.
+
 Existing legacy defaults in the following sections describe the retained foundation and protected artwork where applicable; they must not be used to impose old boxed styling on new or remodeled surfaces contrary to §3.0. Progressively replace obsolete presentation within each authorized owning slice, not through a global restyling sweep.
 
 ## 3.1 Brand language — retained identity, subject to §3.0
@@ -294,8 +296,8 @@ selection is retired; a saved legacy dark choice falls back to System. Palettes 
 not different layouts, content or application behavior. Legacy shared actions use transparent interiors and thin outlines. This is not the default for new or remodeled surfaces: apply §3.0 compact text/icon actions, selected accent plus a non-color cue, and approved primary commitments. Preserve visible keyboard focus and meaningful semantic danger treatment. Disabled actions use a readable
 muted label and raised neutral fill rather than reducing the entire control's opacity. Shared
 actions preserve native button/link behavior, and existing grouped Teams and Play navigation
-remains intentionally distinct. Editable search and form controls use the page canvas with paired text, hint and border
-roles, even inside a raised or colored surface. A compound search field paints its canvas on the
+remains intentionally distinct. Retained legacy search and form controls use the page canvas with paired text, hint and border
+roles. Rev47 fields instead use the shared surface treatment, with paired semantic ink, hint, outline and focus roles. A compound search field paints its canvas on the
 wrapper so its input and icon share one visible field. Use flat surfaces and keep the existing
 48px phone target. The Teams discovery search panel
 keeps its original layout and uses a football-green surface in dark appearances and a raised

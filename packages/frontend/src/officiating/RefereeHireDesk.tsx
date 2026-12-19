@@ -130,7 +130,7 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
 
   return (
     <section
-      className="referee-center__section"
+      className="referee-center__section referee-center__hire"
       dir={arabic ? "rtl" : "ltr"}
       aria-label={copy("Hire requests", "طلبات الحكّام")}
     >
@@ -143,7 +143,7 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
               <bdi dir="ltr">@{username}</bdi>
             </strong>
           </div>
-          <label className="hooma-field referee-center__hire-field" dir="auto">
+          <label className="hooma-touch-field" dir="auto">
             <span>{copy("Match type", "نوع الماتش")}</span>
             <select
               value={matchType}
@@ -203,13 +203,13 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
           {fixtureReadFailed ? (
             <button
               type="button"
-              className="hooma-outline-control hooma-action"
+              className="hooma-touch-action"
               onClick={() => setFixtureRetry((value) => value + 1)}
             >
               {copy("Could not load games. Retry", "الماتشات ما تحملتش. عاود جرّب")}
             </button>
           ) : null}
-          <button type="button" className="hooma-outline-control hooma-action" onClick={close}>
+          <button type="button" className="hooma-touch-action" onClick={close}>
             {copy("Cancel", "إلغاء")}
           </button>
         </div>
@@ -220,7 +220,7 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
           className="referee-center__section"
           aria-label={copy("Request a referee for a private match", "اطلب حكم لماتش خاص")}
         >
-          <label className="hooma-field referee-center__hire-field" dir="auto">
+          <label className="hooma-touch-field" dir="auto">
             <span>{copy("Match details (optional)", "تفاصيل الماتش (اختياري)")}</span>
             <textarea
               rows={2}
@@ -238,17 +238,17 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
               "الحكم ينظّم الماتش بعد ما يقبل. ما فماش حجز ملعب ولا خلاص.",
             )}
           </p>
-          <div className="referee-center__fixture-meta">
+          <div className="referee-center__hire-actions">
             <button
               type="submit"
-              className="hooma-outline-control hooma-outline-control--matchday"
+              className="hooma-touch-action hooma-touch-action--metallic"
               disabled={busy !== null}
             >
               {copy("Send request", "ابعث الطلب")}
             </button>
             <button
               type="button"
-              className="hooma-outline-control hooma-outline-control--quiet"
+              className="hooma-touch-action"
               onClick={close}
               disabled={busy !== null}
             >
@@ -267,7 +267,7 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
           {copy("Could not load Hire requests.", "ما نجمناش نجيبوا الطلبات.")}{" "}
           <button
             type="button"
-            className="hooma-outline-control hooma-action"
+            className="hooma-touch-action"
             onClick={() => setRetry((value) => value + 1)}
           >
             {copy("Try again", "عاود جرّب")}
@@ -287,7 +287,7 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
                 WITHDRAWN: copy("Withdrawn", "تسحب"),
               }[item.status];
               return (
-                <li className="referee-center__fixture" key={item.id}>
+                <li className="referee-center__hire-history" key={item.id}>
                   <div className="referee-center__fixture-meta">
                     <strong dir="auto">
                       {received ? copy("From", "من") : copy("To", "إلى")}{" "}
@@ -310,7 +310,11 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
                         (decision) => (
                           <button
                             type="button"
-                            className="hooma-outline-control hooma-action"
+                            className={
+                              decision === "ACCEPT"
+                                ? "hooma-touch-action hooma-touch-action--primary"
+                                : "hooma-touch-action hooma-touch-action--danger"
+                            }
                             key={decision}
                             disabled={busy !== null}
                             onClick={() => decide(item, decision)}
@@ -330,7 +334,7 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
                   {item.canCreateFixture ? (
                     <Link
                       dir="auto"
-                      className="hooma-outline-control hooma-action"
+                      className="hooma-touch-action"
                       to={`/referee/private/new?hire=${encodeURIComponent(item.id)}`}
                     >
                       {copy("Set up private match", "حضّر الماتش الخاص")}
@@ -339,7 +343,7 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
                   {item.fixtureId ? (
                     <Link
                       dir="auto"
-                      className="hooma-outline-control hooma-action"
+                      className="hooma-touch-action"
                       to={`/referee/private/${encodeURIComponent(item.fixtureId)}`}
                     >
                       {copy("Open private match", "حلّ الماتش الخاص")}

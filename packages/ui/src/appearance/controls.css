@@ -94,6 +94,87 @@
   cursor: not-allowed;
 }
 
+/* Rev47 defaults for new surfaces; legacy outline controls above remain unchanged. */
+.hooma-touch-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  max-inline-size: 100%;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--hooma-palette-muted);
+  font: 700 0.9375rem / 1.3
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hooma-touch-action:not(:disabled, [aria-disabled="true"]):hover,
+.hooma-touch-action:is(
+  [aria-current="page"],
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [aria-pressed="true"]
+) {
+  color: var(--hooma-palette-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.hooma-touch-action--primary {
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+}
+
+.hooma-touch-action--primary:not(:disabled, [aria-disabled="true"]):hover {
+  color: var(--hooma-palette-on-primary);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 88%, var(--hooma-palette-focus));
+}
+
+.hooma-touch-action--danger,
+.hooma-touch-action--danger:not(:disabled, [aria-disabled="true"]):hover {
+  color: var(--hooma-palette-danger);
+}
+
+.hooma-touch-action--metallic {
+  padding-inline: 18px;
+  border-radius: 999px;
+  color: var(--hooma-palette-text-strong);
+}
+
+.hooma-touch-action--metallic::before {
+  position: absolute;
+  inset: 6px 0;
+  border: 1px solid var(--hooma-palette-metallic-action);
+  border-radius: inherit;
+  box-shadow: inset 0 1px color-mix(in srgb, var(--hooma-palette-metallic-action) 30%, transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.hooma-touch-action:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.hooma-touch-action:is(:disabled, [aria-disabled="true"]) {
+  border-radius: 8px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+  cursor: not-allowed;
+}
+
+.hooma-touch-action--metallic:is(:disabled, [aria-disabled="true"])::before {
+  display: none;
+}
+
 /* Native text controls share palette defaults. Feature layouts can opt in to
    the same paint where a compound field owns its own styling. */
 :where(

@@ -125,6 +125,38 @@
   font-weight: 500;
 }
 
+/* Rev47 native fields, without the generic form-card styling. */
+.hooma-touch-field {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  color: var(--hooma-palette-text-strong);
+  font: 700 0.9375rem / 1.3
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+}
+
+.hooma-touch-field > :is(input, select, textarea) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 82%, transparent);
+  border-radius: 10px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-field-ink);
+  font: 400 1rem / 1.4 var(--font-ui, system-ui);
+}
+
+.hooma-touch-field > textarea {
+  resize: vertical;
+}
+
+.hooma-touch-field > :disabled {
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+}
+
 .watch-event-form-page,
 .place-form-page {
   display: grid;
