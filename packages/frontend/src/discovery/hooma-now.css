@@ -501,21 +501,6 @@ p.hooma-now__state,
   font-size: 18px;
 }
 
-.hooma-now-ride-detail .whistle-composer {
-  border: 0;
-  background: transparent;
-  padding: 0;
-}
-
-.hooma-now-ride-detail .whistle-composer label > span {
-  font-size: 11px;
-}
-
-.hooma-now-ride-detail .whistle-input-row input {
-  padding: 8px 14px;
-  font-size: 14px;
-}
-
 .hooma-now-ride-detail .whistle-action.whistle-action {
   min-height: 40px;
 }
@@ -594,17 +579,6 @@ p.hooma-now__state,
 .hooma-now-ride-detail .panel.hooma-whistle-board {
   gap: 8px;
   padding-top: 12px;
-}
-
-.hooma-now-ride-detail .whistle-input-row input {
-  border: 1px solid var(--hooma-field-outline);
-  /* The Light palette defines no canvas role, so the shared field fill stays black there; use the surface role. */
-  background: var(--hooma-palette-surface);
-  color: var(--hooma-field-ink);
-}
-
-.hooma-now-ride-detail .whistle-input-row input::placeholder {
-  color: var(--hooma-field-hint);
 }
 
 @media (max-width: 520px) {

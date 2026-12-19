@@ -174,7 +174,14 @@ export function WhistleRoom({
                   )}
                   <time dateTime={whistle.createdAt}>{relativeTime(whistle.createdAt)}</time>
                 </div>
-                <p className="whistle-message__body" dir="auto">
+                <p
+                  className={
+                    preset
+                      ? "whistle-message__body whistle-message__body--hooma-g"
+                      : "whistle-message__body"
+                  }
+                  dir="auto"
+                >
                   {preset ? (
                     <>
                       <img
@@ -187,8 +194,8 @@ export function WhistleRoom({
                         alt=""
                         style={hoomaGBallSizing(preset)}
                         loading="lazy"
-                      />{" "}
-                      {hoomaGCaption(preset, language)}
+                      />
+                      <span>{hoomaGCaption(preset, language)}</span>
                     </>
                   ) : (
                     whistle.body

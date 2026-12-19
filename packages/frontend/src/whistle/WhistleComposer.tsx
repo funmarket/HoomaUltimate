@@ -60,6 +60,9 @@ export function WhistleComposer({
   }, [pickerOpen, sending]);
   const count = countWhistleGraphemes(value);
   const overLimit = count > MAX_WHISTLE_GRAPHEMES;
+  const standardLayout = variant === "context" || (variant === "direct" && !!onSelectPreset);
+  const remainingLabel = text?.remaining(remaining) ?? ` · ${remaining}/11 left today`;
+  const sendLabel = sending ? (text?.sending ?? "Sending…") : (text?.send ?? "Whistle");
   const input = (
     <input
       id={labelId}
@@ -78,7 +81,10 @@ export function WhistleComposer({
   const submit = (
     <WhistleAction
       type="submit"
-      label={sending ? (text?.sending ?? "Sending…") : (text?.send ?? "Whistle")}
+      label={sendLabel}
+      aria-label={
+        standardLayout ? `${sendLabel}, ${remainingLabel.replace(/^\s*·\s*/, "")}` : undefined
+      }
       trailing={`${remaining}/11`}
       disabled={pickerOpen || !value.trim() || overLimit || sending || remaining <= 0}
     />
@@ -89,7 +95,7 @@ export function WhistleComposer({
         ? (text?.count(count, MAX_WHISTLE_GRAPHEMES) ??
           `${count}/${MAX_WHISTLE_GRAPHEMES} graphemes`)
         : `${count}/${MAX_WHISTLE_GRAPHEMES}`}
-      {variant !== "context" ? (text?.remaining(remaining) ?? ` · ${remaining}/11 left today`) : ""}
+      {!standardLayout ? remainingLabel : ""}
     </small>
   );
 
@@ -179,10 +185,10 @@ export function WhistleComposer({
       </section>
     ) : null;
 
-  if (variant === "direct") {
+  if (variant === "direct" && !standardLayout) {
     return (
       <form
-        className={`whistle-direct-form${compact ? " whistle-composer--compact" : ""}${onSelectPreset ? " whistle-has-hooma-g" : ""}`}
+        className={`whistle-direct-form${compact ? " whistle-composer--compact" : ""}`}
         {...formHandlers}
       >
         <label htmlFor={labelId}>
@@ -214,17 +220,15 @@ export function WhistleComposer({
 
   return (
     <form
-      className={`whistle-composer${onSelectPreset ? " whistle-has-hooma-g" : ""}`}
+      className={`whistle-composer${compact ? " whistle-composer--compact" : ""}${onSelectPreset ? " whistle-has-hooma-g" : ""}`}
       {...formHandlers}
     >
-      <label htmlFor={labelId}>
+      <label className="whistle-input-row" htmlFor={labelId}>
         <span>{label}</span>
-      </label>
-      <div className="whistle-input-row">
         {input}
-        {controls}
-      </div>
+      </label>
       {quota}
+      {controls}
       {picker}
     </form>
   );

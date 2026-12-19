@@ -622,10 +622,6 @@
   overflow: hidden;
   border-radius: 22px;
 }
-.hooma-whistle-board--event .whistle-composer,
-.hooma-whistle-board--event .whistle-card {
-  border-radius: 18px;
-}
 @media (max-width: 620px) {
   .play-view-tabs--four {
     grid-template-columns: repeat(4, minmax(0, 1fr));
