@@ -134,20 +134,17 @@ test("the localized referee title opens an appointment picker and restores focus
       await act(async () => {
         fireEvent.click(title);
       });
-      const more = appointment.querySelector<HTMLDetailsElement>(
-        ".referee-board-panel__appointment-more",
-      );
-      assert.ok(more);
-      const summary = more.querySelector("summary");
-      assert.equal(summary?.textContent, arabic ? "المزيد" : "More");
-      assert.equal(more.open, false);
-      assert.ok(summary);
+      assert.equal(appointment.querySelector("details"), null);
       assert.equal(
-        [...more.querySelectorAll("button")].map((action) => action.textContent).join("|"),
+        [
+          ...(appointment
+            .querySelector(".referee-board-panel__appointment-actions")
+            ?.querySelectorAll("button") ?? []),
+        ]
+          .map((action) => action.textContent)
+          .join("|"),
         [remove, turnOff].join("|"),
       );
-      fireEvent.click(summary);
-      assert.equal(more.open, true);
       const directory = container.querySelector<HTMLSelectElement>("select");
       assert.ok(directory);
       assert.ok(
@@ -166,7 +163,6 @@ test("the localized referee title opens an appointment picker and restores focus
         ["cup", "match", { mode: "USERNAME", username: "amina", expectedRevision: 4 }],
       ]);
       assert.equal(container.querySelector("select"), null);
-      assert.equal(appointment.querySelector(".referee-board-panel__appointment-more"), null);
       assert.match(container.textContent ?? "", /Amina/);
       cleanup();
     }

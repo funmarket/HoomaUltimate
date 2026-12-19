@@ -685,47 +685,41 @@ export function RefereeBoardPanel({
                     return outcome;
                   }}
                 />
-                <details
-                  key={`more:${appointmentScope}`}
-                  className="referee-board-panel__appointment-more"
-                >
-                  <summary>{isArabic ? "المزيد" : "More"}</summary>
-                  <div className="referee-board-panel__appointment-actions">
-                    {assignment ? (
-                      <button
-                        type="button"
-                        className="referee-board-panel__appointment-action"
-                        disabled={busy}
-                        onClick={() =>
-                          void run((revision) =>
-                            api.revoke(tournamentId, matchId, { expectedRevision: revision }),
-                          ).then((outcome) => {
-                            if (outcome === "applied") closeAppointment();
-                          })
-                        }
-                      >
-                        {isArabic ? "نحّي الحكم" : "Remove referee"}
-                      </button>
-                    ) : null}
+                <div className="referee-board-panel__appointment-actions">
+                  {assignment ? (
                     <button
                       type="button"
                       className="referee-board-panel__appointment-action"
                       disabled={busy}
                       onClick={() =>
                         void run((revision) =>
-                          api.setActivation(tournamentId, matchId, {
-                            enabled: false,
-                            expectedRevision: revision,
-                          }),
+                          api.revoke(tournamentId, matchId, { expectedRevision: revision }),
                         ).then((outcome) => {
                           if (outcome === "applied") closeAppointment();
                         })
                       }
                     >
-                      {isArabic ? "سكّر لوحة الحكم" : "Turn Referee Board off"}
+                      {isArabic ? "نحّي الحكم" : "Remove referee"}
                     </button>
-                  </div>
-                </details>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="referee-board-panel__appointment-action"
+                    disabled={busy}
+                    onClick={() =>
+                      void run((revision) =>
+                        api.setActivation(tournamentId, matchId, {
+                          enabled: false,
+                          expectedRevision: revision,
+                        }),
+                      ).then((outcome) => {
+                        if (outcome === "applied") closeAppointment();
+                      })
+                    }
+                  >
+                    {isArabic ? "سكّر لوحة الحكم" : "Turn Referee Board off"}
+                  </button>
+                </div>
               </>
             ) : null}
           </div>
