@@ -10,6 +10,11 @@ const BUDGETS = [
   ["packages/frontend/src/rides/RideRequestCreatePage.tsx", 300],
   ["packages/frontend/src/rides/RideOfferCreatePage.tsx", 300],
   ["packages/frontend/src/rides/RideMinePage.tsx", 400],
+  ["packages/frontend/src/rides/use-ride-request-draft.ts", 400],
+  ["packages/frontend/src/rides/use-ride-offer-draft.ts", 400],
+  ["packages/frontend/src/rides/RideRequestPickupSections.tsx", 400],
+  ["packages/frontend/src/rides/RideRequestPanels.tsx", 400],
+  ["packages/frontend/src/rides/RideOfferPanels.tsx", 400],
   ["apps/api/src/modules/rides/application/ride.service.ts", 450],
   ["apps/api/src/modules/rides/infrastructure/prisma-ride.repository.ts", 700],
 ];
