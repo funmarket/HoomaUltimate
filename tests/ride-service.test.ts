@@ -60,7 +60,8 @@ import { RideJourneyValidator } from "../apps/api/src/modules/rides/application/
 import { RideOfferService } from "../apps/api/src/modules/rides/application/ride-offer.service.js";
 import { RideRequestService } from "../apps/api/src/modules/rides/application/ride-request.service.js";
 import { RideParticipationService } from "../apps/api/src/modules/rides/application/ride-participation.service.js";
-import { RideService } from "../apps/api/src/modules/rides/application/ride.service.js";
+import { RideLocationService } from "../apps/api/src/modules/rides/application/ride-location.service.js";
+import { RideVehiclePhotoService } from "../apps/api/src/modules/rides/application/ride-vehicle-photo.service.js";
 import type { LocationProvider } from "../apps/api/src/modules/geolocation/application/location-provider.js";
 import { RideError, type RideErrorCode } from "../apps/api/src/modules/rides/domain/ride-error.js";
 import { RidePolicyError } from "../apps/api/src/modules/rides/domain/ride-policy.js";
@@ -69,7 +70,7 @@ const now = new Date("2026-08-30T12:00:00.000Z").toISOString();
 const futureExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 const textDecoder = new TextDecoder();
 
-test("RideService derives driver identity and validates Event destination before creating an offer", async () => {
+test("Ride services derives driver identity and validates Event destination before creating an offer", async () => {
   const fixture = createServiceFixture();
   fixture.events.event = {
     id: "event-1",
@@ -90,7 +91,7 @@ test("RideService derives driver identity and validates Event destination before
   assert.deepEqual(fixture.events.resolvedEventIds, ["event-1"]);
 });
 
-test("RideService rejects unavailable Event and Place destinations before repository writes", async () => {
+test("Ride services rejects unavailable Event and Place destinations before repository writes", async () => {
   const fixture = createServiceFixture();
   await assertRideError(
     () =>
@@ -134,7 +135,7 @@ test("RideService rejects unavailable Event and Place destinations before reposi
   assert.equal(fixture.requests.createCalls, 0);
 });
 
-test("RideService validates Community Ride request audiences before repository writes", async () => {
+test("Ride services validates Community Ride request audiences before repository writes", async () => {
   const fixture = createServiceFixture();
 
   await assertRideError(
@@ -156,7 +157,7 @@ test("RideService validates Community Ride request audiences before repository w
   assert.equal(fixture.requests.createCalls, 1);
 });
 
-test("RideService rejects ALL_CURRENT when the requester has no active HOOMAs", async () => {
+test("Ride services rejects ALL_CURRENT when the requester has no active HOOMAs", async () => {
   const fixture = createServiceFixture();
 
   await assertRideError(
@@ -180,7 +181,7 @@ test("RideService rejects ALL_CURRENT when the requester has no active HOOMAs", 
   assert.equal(fixture.requests.createCalls, 1);
 });
 
-test("RideService authorizes Community Ride feed viewers through Community membership", async () => {
+test("Ride services authorizes Community Ride feed viewers through Community membership", async () => {
   const fixture = createServiceFixture();
 
   await assertRideError(
@@ -196,7 +197,7 @@ test("RideService authorizes Community Ride feed viewers through Community membe
   assert.equal(page.items[0]?.id, "request-1");
 });
 
-test("RideService derives requester identity and exposes request owner/public boundaries", async () => {
+test("Ride services derives requester identity and exposes request owner/public boundaries", async () => {
   const fixture = createServiceFixture();
   fixture.places.place = {
     id: "place-1",
@@ -225,7 +226,7 @@ test("RideService derives requester identity and exposes request owner/public bo
   assert.equal(fixture.requests.updateCalls, 0);
 });
 
-test("RideService blocks status-only Mark matched for driver-selection Requests and keeps it for ordinary ones", async () => {
+test("Ride services blocks status-only Mark matched for driver-selection Requests and keeps it for ordinary ones", async () => {
   const fixture = createServiceFixture();
   const matched = await fixture.requestService.matchRequest("requester-1", "request-1");
   assert.equal(matched?.status, "MATCHED");
@@ -243,7 +244,7 @@ test("RideService blocks status-only Mark matched for driver-selection Requests 
   }
 });
 
-test("RideService enforces offer owner authorization before mutation and status changes", async () => {
+test("Ride services enforces offer owner authorization before mutation and status changes", async () => {
   const fixture = createServiceFixture();
   fixture.offers.ownerOffer = null;
 
@@ -262,7 +263,7 @@ test("RideService enforces offer owner authorization before mutation and status 
   assert.equal(fixture.offers.updateStatusCalls, 0);
 });
 
-test("RideService maps Ride policy failures to stable RideError codes", async () => {
+test("Ride services maps Ride policy failures to stable RideError codes", async () => {
   const fixture = createServiceFixture();
   fixture.participations.requestError = new RidePolicyError(
     "RIDE_DRIVER_CANNOT_PARTICIPATE",
@@ -280,7 +281,7 @@ test("RideService maps Ride policy failures to stable RideError codes", async ()
   );
 });
 
-test("RideService sends driver participation responses through owner authorization", async () => {
+test("Ride services sends driver participation responses through owner authorization", async () => {
   const fixture = createServiceFixture();
 
   const accepted = await fixture.participationService.acceptParticipation(
@@ -304,7 +305,7 @@ test("RideService sends driver participation responses through owner authorizati
   );
 });
 
-test("RideService restores a passenger participation from actor identity without profile data", async () => {
+test("Ride services restores a passenger participation from actor identity without profile data", async () => {
   const fixture = createServiceFixture();
 
   const restored = await fixture.participationService.getMyParticipation("passenger-1", "offer-1");
@@ -326,7 +327,7 @@ test("RideService restores a passenger participation from actor identity without
   );
 });
 
-test("RideService enriches driver owner view through the injected identity reader", async () => {
+test("Ride services enriches driver owner view through the injected identity reader", async () => {
   const fixture = createServiceFixture();
   fixture.offers.ownerOffer = {
     ...ownerOffer(),
@@ -343,7 +344,7 @@ test("RideService enriches driver owner view through the injected identity reade
   assert.deepEqual(fixture.userPresentations.lastUserIds, ["passenger-1"]);
 });
 
-test("RideService allows driver/passenger cancellation only through repository authorization", async () => {
+test("Ride services allows driver/passenger cancellation only through repository authorization", async () => {
   const fixture = createServiceFixture();
 
   const cancelled = await fixture.participationService.cancelParticipation(
@@ -367,7 +368,7 @@ test("RideService allows driver/passenger cancellation only through repository a
   );
 });
 
-test("RideService keeps meeting points private to authorized Ride parties", async () => {
+test("Ride services keeps meeting points private to authorized Ride parties", async () => {
   const fixture = createServiceFixture();
 
   const saved = await fixture.participationService.upsertMeetingPoint(
@@ -398,7 +399,7 @@ test("RideService keeps meeting points private to authorized Ride parties", asyn
   );
 });
 
-test("RideService opens a participation's private Whistle only to the parties the repository confirms", async () => {
+test("Ride services opens a participation's private Whistle only to the parties the repository confirms", async () => {
   const fixture = createServiceFixture();
 
   await fixture.participationService.requireParticipationWhistle("passenger-1", "part-1");
@@ -415,7 +416,7 @@ test("RideService opens a participation's private Whistle only to the parties th
   );
 });
 
-test("RideService normalizes public list limits without hiding repository ownership", async () => {
+test("Ride services normalizes public list limits without hiding repository ownership", async () => {
   const fixture = createServiceFixture();
 
   await fixture.offerService.listPublicOffers({ limit: 999 });
@@ -425,11 +426,11 @@ test("RideService normalizes public list limits without hiding repository owners
   assert.equal(fixture.requests.lastListInput?.limit, 1);
 });
 
-test("RideService rejects corrupt vehicle photo bytes before storage or metadata adoption", async () => {
+test("Ride services rejects corrupt vehicle photo bytes before storage or metadata adoption", async () => {
   const fixture = createServiceFixture();
   await assertRideError(
     () =>
-      fixture.service.replaceOfferVehiclePhoto("driver-1", "offer-1", {
+      fixture.vehiclePhotoService.replaceOfferVehiclePhoto("driver-1", "offer-1", {
         contentType: "image/png",
         body: Uint8Array.of(1, 2, 3),
       }),
@@ -441,7 +442,7 @@ test("RideService rejects corrupt vehicle photo bytes before storage or metadata
   assert.deepEqual(fixture.vehiclePhotos.preparedUploads, []);
 });
 
-test("RideService rejects a corrupt later WebP frame before storage effects", async () => {
+test("Ride services rejects a corrupt later WebP frame before storage effects", async () => {
   const fixture = createServiceFixture();
   const pixels = Buffer.alloc(8 * 8 * 3);
   pixels.fill(255, 0, 8 * 4 * 3);
@@ -454,7 +455,7 @@ test("RideService rejects a corrupt later WebP frame before storage effects", as
   await sharp(body, { failOn: "warning" }).stats();
   await assertRideError(
     () =>
-      fixture.service.replaceOfferVehiclePhoto("driver-1", "offer-1", {
+      fixture.vehiclePhotoService.replaceOfferVehiclePhoto("driver-1", "offer-1", {
         contentType: "image/webp",
         body,
       }),
@@ -466,15 +467,19 @@ test("RideService rejects a corrupt later WebP frame before storage effects", as
   assert.deepEqual(fixture.vehiclePhotos.preparedUploads, []);
 });
 
-test("RideService preserves original valid image bytes and metadata for every supported format", async (t) => {
+test("Ride services preserves original valid image bytes and metadata for every supported format", async (t) => {
   for (const format of ["jpeg", "png", "webp"] as const) {
     const fixture = createServiceFixture();
     const body = await ridePhoto(format);
     const put = t.mock.method(fixture.storage, "put");
-    const result = await fixture.service.replaceOfferVehiclePhoto("driver-1", "offer-1", {
-      contentType: `image/${format}`,
-      body,
-    });
+    const result = await fixture.vehiclePhotoService.replaceOfferVehiclePhoto(
+      "driver-1",
+      "offer-1",
+      {
+        contentType: `image/${format}`,
+        body,
+      },
+    );
     assert.deepEqual(put.mock.calls[0]?.arguments[1], body);
     assert.equal(result.contentType, `image/${format}`);
     assert.equal(result.sizeBytes, body.byteLength);
@@ -482,7 +487,7 @@ test("RideService preserves original valid image bytes and metadata for every su
   }
 });
 
-test("RideService persists reconciliation intent before writing vehicle photo bytes", async () => {
+test("Ride services persists reconciliation intent before writing vehicle photo bytes", async () => {
   const fixture = createServiceFixture();
   const body = await ridePhoto("png");
   fixture.storage.beforePut = (objectKey) => {
@@ -495,7 +500,7 @@ test("RideService persists reconciliation intent before writing vehicle photo by
     ]);
   };
 
-  await fixture.service.replaceOfferVehiclePhoto("driver-1", "offer-1", {
+  await fixture.vehiclePhotoService.replaceOfferVehiclePhoto("driver-1", "offer-1", {
     contentType: "image/png",
     body,
   });
@@ -503,14 +508,14 @@ test("RideService persists reconciliation intent before writing vehicle photo by
   assert.equal(fixture.vehiclePhotos.preparedUploads.length, 1);
 });
 
-test("RideService rejects a storage descriptor that changes the planned object key", async () => {
+test("Ride services rejects a storage descriptor that changes the planned object key", async () => {
   const fixture = createServiceFixture();
   fixture.storage.returnedKey = "ride-offer-vehicles/other-offer/unexpected-photo";
   const body = await ridePhoto("png");
 
   await assertRideError(
     () =>
-      fixture.service.replaceOfferVehiclePhoto("driver-1", "offer-1", {
+      fixture.vehiclePhotoService.replaceOfferVehiclePhoto("driver-1", "offer-1", {
         contentType: "image/png",
         body,
       }),
@@ -533,7 +538,7 @@ async function ridePhoto(format: "jpeg" | "png" | "webp"): Promise<Uint8Array> {
   );
 }
 
-test("RideService cleans up uploaded vehicle photos when metadata persistence fails", async () => {
+test("Ride services cleans up uploaded vehicle photos when metadata persistence fails", async () => {
   const fixture = createServiceFixture();
   fixture.vehiclePhotos.replaceError = new Error("database unavailable after upload");
   const png = await ridePhoto("png");
@@ -541,7 +546,7 @@ test("RideService cleans up uploaded vehicle photos when metadata persistence fa
 
   await assertRideError(
     () =>
-      fixture.service.replaceOfferVehiclePhoto("driver-1", "offer-1", {
+      fixture.vehiclePhotoService.replaceOfferVehiclePhoto("driver-1", "offer-1", {
         contentType: "image/png",
         body: png,
       }),
@@ -560,7 +565,7 @@ test("RideService cleans up uploaded vehicle photos when metadata persistence fa
 
   await assertRideError(
     () =>
-      scheduledFixture.service.replaceOfferVehiclePhoto("driver-1", "offer-1", {
+      scheduledFixture.vehiclePhotoService.replaceOfferVehiclePhoto("driver-1", "offer-1", {
         contentType: "image/webp",
         body: webp,
       }),
@@ -576,10 +581,10 @@ test("RideService cleans up uploaded vehicle photos when metadata persistence fa
   );
 });
 
-test("RideService renders public and exact static Ride map previews through the server boundary", async () => {
+test("Ride services renders public and exact static Ride map previews through the server boundary", async () => {
   const fixture = createServiceFixture();
 
-  const publicPreview = await fixture.service.getPublicOfferMapPreview("offer-1");
+  const publicPreview = await fixture.locationService.getPublicOfferMapPreview("offer-1");
   assert.equal(publicPreview.contentType, "image/svg+xml");
   const publicPreviewBody = textDecoder.decode(publicPreview.body);
   assert.match(publicPreviewBody, /SCHEMATIC PREVIEW/);
@@ -615,11 +620,11 @@ test("RideService renders public and exact static Ride map previews through the 
   );
 });
 
-test("RideService keeps geographic maps in the frontend and uses labeled schematic API fallbacks", async () => {
+test("Ride services keeps geographic maps in the frontend and uses labeled schematic API fallbacks", async () => {
   const provider = new FakeLocationProvider();
   const fixture = createServiceFixture(provider);
 
-  const publicPreview = await fixture.service.getPublicOfferMapPreview("offer-1");
+  const publicPreview = await fixture.locationService.getPublicOfferMapPreview("offer-1");
   assert.equal(publicPreview.contentType, "image/svg+xml");
   assert.match(textDecoder.decode(publicPreview.body), /SCHEMATIC PREVIEW/);
 
@@ -640,7 +645,7 @@ test("RideService keeps geographic maps in the frontend and uses labeled schemat
   assert.match(textDecoder.decode(exactPreview.body), /PRIVATE EXACT PREVIEW/);
 });
 
-test("RideService exposes public destination coordinates only through the map projection", async () => {
+test("Ride services exposes public destination coordinates only through the map projection", async () => {
   const fixture = createServiceFixture();
   fixture.mapLocations.location = {
     label: "Public stadium",
@@ -648,7 +653,7 @@ test("RideService exposes public destination coordinates only through the map pr
     longitude: 10.18,
   };
 
-  assert.deepEqual(await fixture.service.getPublicOfferMapLocation("offer-1"), {
+  assert.deepEqual(await fixture.locationService.getPublicOfferMapLocation("offer-1"), {
     label: "Public stadium",
     latitude: 36.8,
     longitude: 10.18,
@@ -656,21 +661,21 @@ test("RideService exposes public destination coordinates only through the map pr
   assert.equal("latitude" in (await fixture.offerService.getPublicOffer("offer-1")), false);
 });
 
-test("RideService reports unavailable geocoding instead of returning a successful empty search", async () => {
+test("Ride services reports unavailable geocoding instead of returning a successful empty search", async () => {
   const fixture = createServiceFixture();
   await assert.rejects(
-    fixture.service.searchRideLocations("Tunis"),
+    fixture.locationService.searchRideLocations("Tunis"),
     (error: unknown) =>
       error instanceof RideError && error.code === "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
   );
   await assert.rejects(
-    fixture.service.reverseRideLocation(36, 10),
+    fixture.locationService.reverseRideLocation(36, 10),
     (error: unknown) =>
       error instanceof RideError && error.code === "RIDE_LOCATION_PROVIDER_UNAVAILABLE",
   );
 });
 
-test("RideService reverse lookups bypass the provider cache so private pickup coordinates are not cached", async () => {
+test("Ride services reverse lookups bypass the provider cache so private pickup coordinates are not cached", async () => {
   const calls: Array<{ latitude: number; longitude: number; bypassCache?: true }> = [];
   const provider: LocationProvider = {
     async searchLocations() {
@@ -682,11 +687,11 @@ test("RideService reverse lookups bypass the provider cache so private pickup co
     },
   };
   const fixture = createServiceFixture(provider);
-  await fixture.service.reverseRideLocation(36.8, 10.2);
+  await fixture.locationService.reverseRideLocation(36.8, 10.2);
   assert.deepEqual(calls, [{ latitude: 36.8, longitude: 10.2, bypassCache: true }]);
 });
 
-test("RideService forwards the viewer's display languages to the location provider", async () => {
+test("Ride services forwards the viewer's display languages to the location provider", async () => {
   const seen: Array<readonly string[] | undefined> = [];
   const provider: LocationProvider = {
     async searchLocations(_query, options) {
@@ -699,26 +704,26 @@ test("RideService forwards the viewer's display languages to the location provid
     },
   };
   const fixture = createServiceFixture(provider);
-  await fixture.service.searchRideLocations("Tunis", ["ar", "fr"]);
-  await fixture.service.reverseRideLocation(36.8, 10.2, ["ar", "fr"]);
+  await fixture.locationService.searchRideLocations("Tunis", ["ar", "fr"]);
+  await fixture.locationService.reverseRideLocation(36.8, 10.2, ["ar", "fr"]);
   assert.deepEqual(seen, [
     ["ar", "fr"],
     ["ar", "fr"],
   ]);
 });
 
-test("RideService returns map not-found when the repeatable-read destination reader has no public Offer", async () => {
+test("Ride services returns map not-found when the repeatable-read destination reader has no public Offer", async () => {
   const fixture = createServiceFixture();
   fixture.mapLocations.missing = true;
   await assert.rejects(
-    fixture.service.getPublicOfferMapLocation("offer-1"),
+    fixture.locationService.getPublicOfferMapLocation("offer-1"),
     (error: unknown) => error instanceof RideError && error.code === "RIDE_OFFER_NOT_FOUND",
   );
 });
 
-test("RideService returns no public map location when a destination has no canonical coordinates", async () => {
+test("Ride services returns no public map location when a destination has no canonical coordinates", async () => {
   const fixture = createServiceFixture();
-  assert.equal(await fixture.service.getPublicOfferMapLocation("offer-1"), null);
+  assert.equal(await fixture.locationService.getPublicOfferMapLocation("offer-1"), null);
 });
 
 test("Match Day To The Game destination accepts only Watch Events, approved pitches and stadiums with coordinates", async () => {
@@ -1153,20 +1158,18 @@ function createServiceFixture(locationProvider: LocationProvider | null = null) 
   const pitches = new FakeRidePitchEligibilityReader();
   const journey = new RideJourneyValidator(events, places, pitches);
   const offerService = new RideOfferService(offers, journey, userPresentations);
-  const service = new RideService(
+  const locationService = new RideLocationService(offerService, locationProvider, mapLocations);
+  const vehiclePhotoService = new RideVehiclePhotoService(
     offers,
-    requests,
-    participations,
     offerService,
     vehiclePhotos,
     storage,
-    locationProvider,
-    mapLocations,
   );
   const requestService = new RideRequestService(requests, communityMemberships, journey);
   const participationService = new RideParticipationService(offers, participations, meetingPoints);
   return {
-    service,
+    locationService,
+    vehiclePhotoService,
     offerService,
     requestService,
     participationService,
@@ -1741,7 +1744,7 @@ function meetingPoint(): RideMeetingPoint {
   };
 }
 
-test("RideService logs bounded provider diagnostics while returning its generic unavailable error", async () => {
+test("Ride services logs bounded provider diagnostics while returning its generic unavailable error", async () => {
   const { OpenStreetMapLocationProvider } =
     await import("../apps/api/src/modules/geolocation/infrastructure/openstreetmap-location.provider.js");
   const provider = new OpenStreetMapLocationProvider({
@@ -1760,14 +1763,14 @@ test("RideService logs bounded provider diagnostics while returning its generic 
   };
   try {
     await assert.rejects(
-      fixture.service.searchRideLocations("Private street"),
+      fixture.locationService.searchRideLocations("Private street"),
       (error: unknown) =>
         error instanceof RideError &&
         error.code === "RIDE_LOCATION_PROVIDER_UNAVAILABLE" &&
         error.message === "Ride location search is temporarily unavailable",
     );
     await assert.rejects(
-      fixture.service.reverseRideLocation(36, 10),
+      fixture.locationService.reverseRideLocation(36, 10),
       (error: unknown) =>
         error instanceof RideError &&
         error.message === "Ride address lookup is temporarily unavailable",

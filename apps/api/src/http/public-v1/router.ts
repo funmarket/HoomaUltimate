@@ -155,11 +155,12 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
   router.use("/pitch", createPitchOwnerProfilePublicRouter(container.pitchOwnerProfileService));
   router.use(
     "/rides",
-    createRidePublicRouter(
-      container.rideService,
-      container.rideOfferService,
-      container.rideRequestService,
-    ),
+    createRidePublicRouter({
+      offers: container.rideOfferService,
+      requests: container.rideRequestService,
+      vehiclePhotos: container.rideVehiclePhotoService,
+      locations: container.rideLocationService,
+    }),
   );
   router.use("/rides", createRideDirectionsPublicRouter(container.rideDirectionsService));
   router.use("/rides", createRideDriverProfilePublicRouter(container.rideDriverProfileService));

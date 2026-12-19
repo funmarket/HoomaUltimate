@@ -170,7 +170,9 @@ import { RideDirectionsService } from "../modules/rides/application/ride-directi
 import { RideMeetingPointDirectionsService } from "../modules/rides/application/ride-meeting-point-directions.service.js";
 import { RidePlannedRouteService } from "../modules/rides/application/ride-planned-route.service.js";
 import { RidePickupDirectionsService } from "../modules/rides/application/ride-pickup-directions.service.js";
-import { RideService } from "../modules/rides/application/ride.service.js";
+import { RideLocationService } from "../modules/rides/application/ride-location.service.js";
+import { RideMineService } from "../modules/rides/application/ride-mine.service.js";
+import { RideVehiclePhotoService } from "../modules/rides/application/ride-vehicle-photo.service.js";
 import { RideJourneyValidator } from "../modules/rides/application/ride-journey.validator.js";
 import { RideOfferService } from "../modules/rides/application/ride-offer.service.js";
 import { RideRequestService } from "../modules/rides/application/ride-request.service.js";
@@ -718,15 +720,21 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     rideJourneyValidator,
     userPresentationReader,
   );
-  const rideService = new RideService(
+  const rideLocationService = new RideLocationService(
+    rideOfferService,
+    locationProvider,
+    rideReferenceReader,
+  );
+  const rideVehiclePhotoService = new RideVehiclePhotoService(
     rideOfferRepository,
-    rideRequestRepository,
-    rideParticipationRepository,
     rideOfferService,
     rideVehiclePhotoRepository,
     storage,
-    locationProvider,
-    rideReferenceReader,
+  );
+  const rideMineService = new RideMineService(
+    rideOfferRepository,
+    rideRequestRepository,
+    rideParticipationRepository,
   );
   const rideRequestService = new RideRequestService(
     rideRequestRepository,
@@ -741,7 +749,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const rideDirectionsService = new RideDirectionsService(
     {
       getPublicOfferMapLocation: (rideOfferId) =>
-        rideService.getPublicOfferMapLocation(rideOfferId),
+        rideLocationService.getPublicOfferMapLocation(rideOfferId),
       getPublicRequest: (rideRequestId) => rideRequestService.getPublicRequest(rideRequestId),
     },
     drivingRoutingProvider,
@@ -755,7 +763,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       getMyOffer: (driverUserId, rideOfferId) =>
         rideOfferService.getMyOffer(driverUserId, rideOfferId),
       getPublicOfferMapLocation: (rideOfferId) =>
-        rideService.getPublicOfferMapLocation(rideOfferId),
+        rideLocationService.getPublicOfferMapLocation(rideOfferId),
     },
     drivingRoutingProvider,
   );
@@ -768,7 +776,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     },
     {
       copy: async (driverUserId, offerId, photo) => {
-        await rideService.replaceOfferVehiclePhoto(driverUserId, offerId, {
+        await rideVehiclePhotoService.replaceOfferVehiclePhoto(driverUserId, offerId, {
           contentType: photo.contentType,
           body: photo.body,
         });
@@ -944,8 +952,10 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     fundraisingMediaService,
     helpTaxonomyService,
     locationProvider,
-    rideService,
     rideOfferService,
+    rideLocationService,
+    rideVehiclePhotoService,
+    rideMineService,
     rideRequestService,
     rideParticipationService,
     rideDriverProfileService,

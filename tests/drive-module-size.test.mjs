@@ -10,8 +10,16 @@ const BUDGETS = [
   ["packages/frontend/src/rides/RideRequestCreatePage.tsx", 300],
   ["packages/frontend/src/rides/RideOfferCreatePage.tsx", 300],
   ["packages/frontend/src/rides/RideMinePage.tsx", 400],
-  ["apps/api/src/modules/rides/application/ride.service.ts", 450],
+  ["apps/api/src/modules/rides/application/ride-offer.service.ts", 450],
+  ["apps/api/src/modules/rides/application/ride-request.service.ts", 450],
+  ["apps/api/src/modules/rides/application/ride-participation.service.ts", 450],
+  ["apps/api/src/modules/rides/application/ride-journey.validator.ts", 450],
+  ["apps/api/src/modules/rides/application/ride-vehicle-photo.service.ts", 450],
+  ["apps/api/src/modules/rides/application/ride-location.service.ts", 450],
+  ["apps/api/src/modules/rides/application/ride-mine.service.ts", 450],
   ["apps/api/src/modules/rides/infrastructure/prisma-ride.repository.ts", 700],
+  ["apps/api/src/modules/rides/infrastructure/prisma-ride-request.repository.ts", 700],
+  ["apps/api/src/modules/rides/infrastructure/prisma-ride-participation.repository.ts", 700],
 ];
 
 for (const [file, max] of BUDGETS) {

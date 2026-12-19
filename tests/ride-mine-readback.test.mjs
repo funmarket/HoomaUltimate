@@ -11,7 +11,7 @@ const [
   rideRequestRepository,
   rideParticipationRepository,
   rideOfferPublic,
-  rideService,
+  rideMineService,
 ] = await Promise.all([
   readFile("packages/contracts/src/rides.ts", "utf8"),
   readFile("packages/frontend/src/rides/api.ts", "utf8"),
@@ -24,7 +24,7 @@ const [
     "utf8",
   ),
   readFile("apps/api/src/modules/rides/infrastructure/ride-offer-public.ts", "utf8"),
-  readFile("apps/api/src/modules/rides/application/ride.service.ts", "utf8"),
+  readFile("apps/api/src/modules/rides/application/ride-mine.service.ts", "utf8"),
 ]);
 
 test("Ride My Rides has a bounded authenticated server contract", () => {
@@ -46,7 +46,7 @@ test("Ride My Rides has a bounded authenticated server contract", () => {
 
 test("Ride My Rides member route derives actor identity from auth", () => {
   assert.match(routes, /router\.get\(\s*"\/mine"/);
-  assert.match(routes, /service\.getMyRides\(getAuth\(request\)\.userId/);
+  assert.match(routes, /mine\.getMyRides\(getAuth\(request\)\.userId/);
   assert.doesNotMatch(
     routes,
     /driverUserId.*request\.body|requesterUserId.*request\.body|passengerUserId.*request\.body/,
@@ -101,15 +101,12 @@ test("Ride My Rides offer summaries stay nested-bounded", () => {
   assert.match(minePage, /offer\.participationCount/);
 });
 
-test("Ride service composes My Rides without browser memory or meeting point aggregate", () => {
-  assert.match(rideService, /getMyRides\(actorUserId/);
-  assert.match(rideService, /offers\.listForDriver\(actorUserId/);
-  assert.match(rideService, /requests\.listForRequester\(actorUserId/);
-  assert.match(rideService, /participations\.listForPassenger\(actorUserId/);
-  const mineMethod = rideService.slice(
-    rideService.indexOf("async getMyRides"),
-    rideService.indexOf("async replaceOfferVehiclePhoto"),
-  );
+test("Ride Mine service composes My Rides without browser memory or meeting point aggregate", () => {
+  assert.match(rideMineService, /getMyRides\(actorUserId/);
+  assert.match(rideMineService, /offers\.listForDriver\(actorUserId/);
+  assert.match(rideMineService, /requests\.listForRequester\(actorUserId/);
+  assert.match(rideMineService, /participations\.listForPassenger\(actorUserId/);
+  const mineMethod = rideMineService.slice(rideMineService.indexOf("async getMyRides"));
   assert.doesNotMatch(mineMethod, /meetingPoints|getForAuthorizedViewer/);
   assert.doesNotMatch(mineMethod, /userPresentations|findByUserIds/);
 });

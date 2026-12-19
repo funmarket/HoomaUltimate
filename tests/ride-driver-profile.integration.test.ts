@@ -204,7 +204,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
     assert.notEqual(offerPhoto.objectKey, firstKey);
     assert.ok(storage.objects.has(offerPhoto.objectKey));
     assert.equal(
-      (await container.rideService.getPublicOfferVehiclePhoto(offer.id)).key,
+      (await container.rideVehiclePhotoService.getPublicOfferVehiclePhoto(offer.id)).key,
       offerPhoto.objectKey,
       "the existing Ride Offer photo reader resolves the copied snapshot",
     );
@@ -573,9 +573,17 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       const publicAfter = await service.publicProfile(username);
       assert.equal("photos" in publicAfter, false);
       assert.equal("registrationPlate" in (publicAfter.vehicle ?? {}), false);
-      await assert.rejects(container.rideService.getPublicOfferVehiclePhoto(offer.id), /not found/);
+      await assert.rejects(
+        container.rideVehiclePhotoService.getPublicOfferVehiclePhoto(offer.id),
+        /not found/,
+      );
       assert.equal(
-        (await container.rideService.getAuthorizedOfferVehiclePhoto(requester.id, offer.id)).key,
+        (
+          await container.rideVehiclePhotoService.getAuthorizedOfferVehiclePhoto(
+            requester.id,
+            offer.id,
+          )
+        ).key,
         offerPhoto.objectKey,
       );
     } finally {
@@ -663,7 +671,12 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
     assert.ok(storage.objects.has(offerPhoto.objectKey));
     assert.ok(requesterId);
     assert.equal(
-      (await container.rideService.getAuthorizedOfferVehiclePhoto(requesterId, offer.id)).key,
+      (
+        await container.rideVehiclePhotoService.getAuthorizedOfferVehiclePhoto(
+          requesterId,
+          offer.id,
+        )
+      ).key,
       offerPhoto.objectKey,
       "replacing and deleting the default photo leave the Offer-owned snapshot readable",
     );
