@@ -123,6 +123,7 @@ export function RefereeBoardPanel({
     queuedCount,
     act,
     reload,
+    discardRefusedKickoff,
     closeRecording,
   } = useRefereeBoard(api, tournamentId, matchId);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
@@ -720,6 +721,16 @@ export function RefereeBoardPanel({
           >
             {syncBlocked ? "Refresh match" : "Retry synchronization"}
           </button>
+          {syncBlocked && queuedCount > 0 && !state.kickedOffAt ? (
+            <button
+              type="button"
+              className="referee-board-panel__action"
+              disabled={busy || syncing || !online}
+              onClick={() => void discardRefusedKickoff()}
+            >
+              Discard refused Kick off
+            </button>
+          ) : null}
         </div>
       ) : null}
 

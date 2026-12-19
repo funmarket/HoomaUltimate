@@ -406,6 +406,63 @@ export async function blockRecordedCommand(
   }
 }
 
+function isKickoffCommand(command: RecordedCommand): boolean {
+  return command.kind === "PERIOD" && command.payload.command === "KICKOFF";
+}
+
+/**
+ * Drop a Kick off the server refused for a business reason (it throws before committing, so the
+ * sequence was never accepted) and give its sequence back. Only the final queued Kick off can be
+ * discarded, never an identity/digest conflict, so earlier recorded evidence is never reordered.
+ * Pass `row` for an in-flight refusal, or omit it to discard the Kick off a persisted block names.
+ */
+export async function discardRefusedKickoff(
+  accountId: string,
+  matchId: string,
+  row?: StoredRecordedCommand,
+): Promise<boolean> {
+  const key = scopeKey(accountId, matchId);
+  const db = await openDb();
+  try {
+    const tx = db.transaction(["sessions", "commands"], "readwrite");
+    const sessions = tx.objectStore("sessions");
+    const prior = await requestResult<StoredRecordingSession | undefined>(sessions.get(key));
+    const queued = prior
+      ? await requestResult<StoredRecordedCommand[]>(
+          tx.objectStore("commands").index("sessionKey").getAll(key),
+        )
+      : [];
+    const block = prior?.blocked;
+    const target = block
+      ? queued.find(
+          (r) =>
+            r.epoch === block.epoch &&
+            r.sequence === block.sequence &&
+            r.idempotencyKey === block.idempotencyKey,
+        )
+      : row && queued.find((r) => r.id === row.id);
+    const ok =
+      !!prior &&
+      !prior.frozen &&
+      !!target &&
+      target.epoch === prior.session.epoch &&
+      isKickoffCommand(target.command) &&
+      target.sequence === prior.lastSequence &&
+      queued.every((r) => r.sequence <= target.sequence) &&
+      (!block || (block.status === 409 && block.code !== "OFFICIATING_DEVICE_CONFLICT"));
+    if (!ok || !prior || !target) {
+      await transactionDone(tx);
+      return false;
+    }
+    tx.objectStore("commands").delete(target.id);
+    sessions.put({ ...prior, lastSequence: target.sequence - 1, blocked: undefined });
+    await transactionDone(tx);
+    return true;
+  } finally {
+    db.close();
+  }
+}
+
 export async function removeRecordedCommand(row: StoredRecordedCommand): Promise<void> {
   const db = await openDb();
   try {

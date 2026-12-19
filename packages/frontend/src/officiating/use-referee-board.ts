@@ -273,6 +273,19 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
     queuedCount: currentScope ? queuedCount : 0,
     act,
     reload: () => resume(),
+    /** True when a refused Kick off was discarded and the board is unblocked. */
+    discardRefusedKickoff: async (): Promise<boolean> => {
+      if (busy || !account) return false;
+      const discarded = await api.discardRefusedKickoff(matchId, account);
+      if (discarded) {
+        setBlockedCode(null);
+        setSyncError("");
+        setCommandError("");
+        await refreshQueuedCount();
+        await resume();
+      }
+      return discarded;
+    },
     closeRecording: async () => {
       if (busy || syncing || !online || !account) return;
       setBusy(true);

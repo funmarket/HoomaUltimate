@@ -23,6 +23,7 @@ import { createProfileApi } from "../profile-api";
 import {
   enqueueRecordedCommand,
   blockRecordedCommand,
+  discardRefusedKickoff,
   RecordingBlockedError,
   clearRecordingClosing,
   decryptPreparedCredential,
@@ -39,6 +40,14 @@ import {
   type StoredRecordingSession,
   type StoredRecordedCommand,
 } from "./recording-outbox";
+
+/** The server refused a recorded Kick off for a business reason; it was discarded and nothing is locked. */
+export class RecordedRefusalError extends HoomaApiError {
+  constructor(message: string, status: number, code?: string) {
+    super(message, status, code);
+    this.name = "RecordedRefusalError";
+  }
+}
 
 export class RecordedOfflineError extends Error {
   constructor(
@@ -272,6 +281,16 @@ export function createRefereeBoardApi(
         // A deterministic refusal must survive reload and cannot be replayed automatically.
         if (
           cause instanceof HoomaApiError &&
+          cause.status === 409 &&
+          cause.code !== "OFFICIATING_DEVICE_CONFLICT" &&
+          (await discardRefusedKickoff(owner, matchId, row))
+        ) {
+          // A refused Kick off is a business answer, not a sync failure: nothing was committed,
+          // so it never locks the recording. The referee sees the reason and can try again.
+          throw new RecordedRefusalError(cause.message, cause.status, cause.code);
+        }
+        if (
+          cause instanceof HoomaApiError &&
           cause.status >= 400 &&
           cause.status < 500 &&
           ![401, 408, 425, 429].includes(cause.status)
@@ -448,7 +467,11 @@ export function createRefereeBoardApi(
       if (!state) throw new Error("The original referee recording is unavailable");
       return state;
     } catch (cause) {
-      if (cause instanceof RecordedOfflineError || cause instanceof RecordingBlockedError)
+      if (
+        cause instanceof RecordedOfflineError ||
+        cause instanceof RecordingBlockedError ||
+        cause instanceof RecordedRefusalError
+      )
         throw cause;
       throw new RecordedOfflineError(
         cause instanceof Error && !(cause instanceof TypeError)
@@ -502,6 +525,9 @@ export function createRefereeBoardApi(
       ),
     prepareRecording,
     flushRecording,
+    /** One tap on a refused Kick off: drop it and unblock, so the referee can Kick off again. */
+    discardRefusedKickoff: async (matchId: string, owner = accountId) =>
+      owner ? discardRefusedKickoff(owner, matchId) : false,
     pendingRecordingCount: async (matchId: string, owner = accountId) =>
       owner ? (await pendingRecordedCommands(owner, matchId)).length : 0,
     closeRecording,
