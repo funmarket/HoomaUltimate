@@ -155,12 +155,7 @@ export class PrismaTeamGameOfficiating {
     currentLineups?: Awaited<ReturnType<typeof readOfficiatingLineups>>,
   ) {
     const agreement = game.officiatingAgreement;
-    if (
-      !agreement ||
-      agreement.refereeUserId !== officialId ||
-      agreement.frozenRoster ||
-      game.status !== "CONFIRMED"
-    ) {
+    if (!agreement || agreement.refereeUserId !== officialId || game.status !== "CONFIRMED") {
       refuse("This match cannot be started by you");
     }
     const [reviewer, lineups] = await Promise.all([
@@ -198,6 +193,13 @@ export class PrismaTeamGameOfficiating {
 
   async freezeAtKickoff(tx: Tx, gameId: string, officialId: string) {
     const game = await challengeGame(tx, gameId);
+    const agreement = game.officiatingAgreement;
+    if (agreement?.frozenRoster && agreement.refereeUserId === officialId) {
+      return frozenTeamGameRoster(agreement.frozenRoster).map(({ side, ...row }) => ({
+        ...row,
+        entryId: side,
+      }));
+    }
     const roster = await this.kickoffRoster(tx, game, officialId);
     await tx.teamGameOfficiatingAgreement.update({
       where: { gameId },
