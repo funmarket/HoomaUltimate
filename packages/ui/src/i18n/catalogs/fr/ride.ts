@@ -8,6 +8,7 @@ const ride = {
   toGame: "Direction le stade",
   localSpots: "Tes spots du coin",
   needLift: "J’ai besoin d’un trajet",
+  whereTo: "Où allez-vous ?",
   goingThatWay: "Tu passes par là ?",
   comingSoon: "Bientôt",
   shareRide: "Partager un trajet",

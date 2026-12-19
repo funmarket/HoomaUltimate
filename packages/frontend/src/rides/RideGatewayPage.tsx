@@ -7,6 +7,7 @@ import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { contextQuery } from "./RideContextSelector";
 import { RideFeatureGrid } from "./RideFeatureGrid";
+import { RideGatewayEntry } from "./RideGatewayEntry";
 import { RideCarPlusIcon, RideHistoryIcon } from "./RideIcons";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
 import { startRideDiscoveryRefresh } from "./ride-discovery-refresh";
@@ -94,6 +95,9 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
       <PageBanner placementId="RIDE_TOP" className="page-banner--ride" />
       <div className="hooma-lane--content">
         <RidePageBannerActions copy={copy} />
+      </div>
+      <div className="hooma-lane--content">
+        <RideGatewayEntry {...(context ? { context } : {})} />
       </div>
       <div className="hooma-lane--nav">
         <RideFeatureGrid {...(context ? { context } : {})} />

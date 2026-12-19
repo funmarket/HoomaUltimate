@@ -6,6 +6,7 @@ const ride = {
   toGame: "To the Game",
   localSpots: "Your local spots",
   needLift: "I need a lift",
+  whereTo: "Where to?",
   goingThatWay: "Going that way?",
   comingSoon: "Coming soon",
   shareRide: "Share a Ride",

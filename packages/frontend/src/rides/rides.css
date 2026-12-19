@@ -1453,3 +1453,20 @@
     font-size: 1.25rem;
   }
 }
+
+/* Drive entry: one "Where to?" control above the shortcut grid, with the rider's live Ride when one exists. */
+.ride-gateway-entry {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.ride-where-to {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  width: 100%;
+  padding: 0 16px;
+  border-radius: 14px;
+  font-size: 16px;
+  text-align: start;
+}

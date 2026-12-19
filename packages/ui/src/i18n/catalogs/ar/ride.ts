@@ -8,6 +8,7 @@ const ride = {
   toGame: "يلا للملعب",
   localSpots: "بلايص الحومة",
   needLift: "نحتاج توصيلة",
+  whereTo: "إلى أين؟",
   goingThatWay: "ماشي من غادي؟",
   comingSoon: "قريبًا",
   shareRide: "نمشيوا مع بعضنا",
