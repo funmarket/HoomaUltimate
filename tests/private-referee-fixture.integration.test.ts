@@ -230,6 +230,7 @@ test("private fixture: canonical report, shared read projections, owner-only wri
     // Rules and the toss are optional: Kick off is never held back by an unsaved sheet.
     assert.equal(state.viewer.canKickoff, true);
     assert.equal(state.preparation?.kickoffAvailable, true);
+    assert.equal(state.preparation?.kickoffBlockedBy ?? null, null);
     const save = preparationCommand(state.revision, {
       template: "SHORT",
       winner: "AWAY",

@@ -412,10 +412,19 @@ const matchTossSchema = z.object({
 const prepSheet = z.array(
   z.object({ name: z.string().nullable(), role: z.enum(["STARTER", "BENCH"]) }),
 );
+// Display-only: why Kick off is unavailable. Never a gate; the server decides availability.
+export const kickoffBlockReasonSchema = z.enum([
+  "CONTEXT_NOT_READY",
+  "ENTRIES_MISSING",
+  "ROSTER_NOT_READY",
+  "CONFIRMATION_DISABLED",
+]);
+export type KickoffBlockReason = z.infer<typeof kickoffBlockReasonSchema>;
 export const officiatingPreparationSchema = z.object({
   officialAccepted: z.boolean(),
   rosterReady: z.boolean(),
   kickoffAvailable: z.boolean(),
+  kickoffBlockedBy: kickoffBlockReasonSchema.nullish(),
   templates: z.array(regulationRulesSchema.extend({ periodSeconds: z.number().int().positive() })),
   toss: matchTossSchema.nullable(),
   selectedTemplate: officiatingRuleTemplateSchema,

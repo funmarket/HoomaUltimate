@@ -31,6 +31,7 @@ import type {
   OfficiatingDeviceReceipt,
   OfficiatingDeviceSession,
   PrivateRefereeShare,
+  KickoffBlockReason,
 } from "@hooma/contracts/officiating";
 import {
   EMPTY_CLOCK,
@@ -2864,13 +2865,20 @@ export class RefereeBoardService {
       : fixture.privateFixtureId
         ? fixture.privateConsentAttested === true
         : Boolean(fixture.playEventId) || fixture.tournamentStatus === "IN_PROGRESS";
-    const kickoffAvailable =
-      preMatch &&
-      isActiveOfficial &&
-      contextReady &&
-      Boolean(fixture.homeEntryId && fixture.awayEntryId) &&
-      ((!fixture.playEventId && !fixture.privateFixtureId) || rosterReady) &&
-      (this.confirmation.enabled || Boolean(fixture.playEventId));
+    // One ordered rule. The first failing condition is the display reason; availability is "no reason".
+    const kickoffBlockedBy: KickoffBlockReason | null =
+      !preMatch || !isActiveOfficial
+        ? null
+        : !contextReady
+          ? "CONTEXT_NOT_READY"
+          : !(fixture.homeEntryId && fixture.awayEntryId)
+            ? "ENTRIES_MISSING"
+            : (fixture.playEventId || fixture.privateFixtureId) && !rosterReady
+              ? "ROSTER_NOT_READY"
+              : !(this.confirmation.enabled || fixture.playEventId)
+                ? "CONFIRMATION_DISABLED"
+                : null;
+    const kickoffAvailable = preMatch && isActiveOfficial && kickoffBlockedBy === null;
 
     const names = await this.store.displayNames(
       [
@@ -3062,6 +3070,7 @@ export class RefereeBoardService {
             officialAccepted: open?.status === "ACTIVE",
             rosterReady,
             kickoffAvailable,
+            kickoffBlockedBy,
             templates: matchRuleTemplates(fixture),
             selectedTemplate: board?.preparation?.template ?? "STANDARD",
             savedRevision: board?.preparation?.revision ?? null,
