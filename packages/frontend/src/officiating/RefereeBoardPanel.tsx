@@ -128,6 +128,7 @@ export function RefereeBoardPanel({
   } = useRefereeBoard(api, tournamentId, matchId);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
   const [prepNotice, setPrepNotice] = useState("");
+  const [discardNotice, setDiscardNotice] = useState("");
   useEffect(() => {
     if (!prepNotice) return;
     const timer = window.setTimeout(() => setPrepNotice(""), 8000);
@@ -726,10 +727,23 @@ export function RefereeBoardPanel({
               type="button"
               className="referee-board-panel__action"
               disabled={busy || syncing || !online}
-              onClick={() => void discardRefusedKickoff()}
+              onClick={() =>
+                void discardRefusedKickoff().then((discarded) => {
+                  setDiscardNotice(
+                    discarded
+                      ? ""
+                      : "Nothing was discarded. The saved block is not a refused Kick off, so it stays until the organiser resolves it.",
+                  );
+                })
+              }
             >
               Discard refused Kick off
             </button>
+          ) : null}
+          {discardNotice ? (
+            <p className="referee-board-panel__status" role="status">
+              {discardNotice}
+            </p>
           ) : null}
         </div>
       ) : null}
