@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import type { BoardCommandOutcome } from "./use-referee-board";
 import {
   officiatingKitColourSchema,
   type OfficiatingKitColour,
@@ -15,6 +16,7 @@ const english = {
   rules: "Match rules",
   onFile: "Ready",
   sheets: "Team sheets",
+  sheetsOptional: "Optional · you can still kick off",
   missing: "Not ready",
   toss: "Actual coin toss",
   missingToss: "Not recorded",
@@ -31,7 +33,7 @@ const english = {
   cancel: "Cancel",
   kickoff: "Kick off",
   refresh: "Refresh readiness",
-  pending: "Waiting for the match setup. Refresh when both sides are ready.",
+  pending: "Waiting for the match setup. Refresh to check if kickoff is available.",
   running: "Running clock",
   half: "Break",
   min: "min",
@@ -63,6 +65,7 @@ const arabic: typeof english = {
   rules: "قوانين الماتش",
   onFile: "جاهزة",
   sheets: "التشكيلات",
+  sheetsOptional: "اختيارية، تنجّم تبدأ الماتش",
   missing: "مازالت",
   toss: "القرعة في الميدان",
   missingToss: "ما تسجّلتش",
@@ -79,7 +82,7 @@ const arabic: typeof english = {
   cancel: "إلغاء",
   kickoff: "ابدأ الماتش",
   refresh: "ثبّت في الجاهزية",
-  pending: "الماتش موش جاهز. ثبّت من جديد كي الفريقين يجهزوا.",
+  pending: "الماتش موش جاهز. ثبّت من جديد توّا.",
   running: "الوقت ما يوقفش",
   half: "الراحة",
   min: "دق",
@@ -127,14 +130,17 @@ export function RefereePreparation({
   save,
   refresh,
   kickOff,
+  notify,
 }: {
   preparation: OfficiatingPreparation;
   state: OfficiatingState;
   isArabic: boolean;
   busy: boolean;
-  save: (input: OfficiatingPreparationInput) => void;
+  save: (input: OfficiatingPreparationInput) => Promise<BoardCommandOutcome> | void;
   refresh: () => void;
   kickOff: () => void;
+  /** Non-blocking heads-up shown beside the board; never prevents kickoff. */
+  notify?: (message: string) => void;
 }) {
   const copy = isArabic ? arabic : english;
   const [editing, setEditing] = useState(!preparation.toss);
@@ -167,9 +173,9 @@ export function RefereePreparation({
   const direction = isArabic ? "rtl" : "ltr";
   const kitLabel = (colour: OfficiatingKitColour) => kitPalette[colour][isArabic ? "ar" : "en"];
   const endName = (end: "LEFT" | "RIGHT") => (end === "LEFT" ? copy.left : copy.right);
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!winner || !choice || !winnerAttacks || !rule || busy) return;
+  /** The draft as the form holds it, or null while it cannot be saved. */
+  function draftSelection(): OfficiatingPreparationInput | null {
+    if (!winner || !choice || !winnerAttacks || !rule) return null;
     const selection = {
       template,
       winner,
@@ -182,7 +188,37 @@ export function RefereePreparation({
     const payload = JSON.stringify(selection);
     if (savedAttempt.current?.payload !== payload)
       savedAttempt.current = { payload, key: crypto.randomUUID() };
-    save({ key: savedAttempt.current.key, ...selection });
+    return { key: savedAttempt.current.key, ...selection };
+  }
+  const draftChanged =
+    editing &&
+    (template !== preparation.selectedTemplate ||
+      winner !== (saved?.winner ?? "") ||
+      choice !== (saved?.choice ?? "") ||
+      winnerAttacks !== (saved?.winnerAttacks ?? "") ||
+      homeKit !== (preparation.kitColours?.HOME ?? null) ||
+      awayKit !== (preparation.kitColours?.AWAY ?? null));
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    const input = draftSelection();
+    if (input) void save(input);
+  }
+  // Save and Kick off are independent. An open draft is saved on a best-effort basis, and kickoff always
+  // continues with whatever preparation the Board holds.
+  async function kickOffNow() {
+    setEditing(false);
+    if (draftChanged) {
+      const input = draftSelection();
+      if (!input) {
+        notify?.("Using your saved toss.");
+      } else {
+        const outcome = await save(input);
+        if (outcome !== undefined && outcome !== "applied")
+          notify?.("Your changes could not be confirmed. Using your last saved toss.");
+      }
+    }
+    kickOff();
   }
   function edit() {
     setTemplate(preparation.selectedTemplate);
@@ -222,7 +258,9 @@ export function RefereePreparation({
                   : "Team only · not required"
                 : preparation.rosterReady
                   ? copy.onFile
-                  : copy.missing}
+                  : !state.playEventId && !state.privateFixtureId
+                    ? copy.sheetsOptional
+                    : copy.missing}
             </dd>
           </div>
           <div>
@@ -462,8 +500,8 @@ export function RefereePreparation({
         <button
           type="button"
           className="referee-board-panel__action referee-prep__kickoff"
-          disabled={busy || editing || !state.viewer.canKickoff}
-          onClick={kickOff}
+          disabled={busy || !state.viewer.canKickoff}
+          onClick={() => void kickOffNow()}
         >
           {copy.kickoff}
         </button>

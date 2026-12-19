@@ -119,3 +119,24 @@ test("proposal answers validate the body; promotion returns the new calendar ent
     },
   );
 });
+
+test("a direct Team bookings request still returns 403 for an outsider", async () => {
+  const { PitchShareTargetService } =
+    await import("../apps/api/src/modules/pitch/application/pitch-share-target.service.js");
+  const service = new PitchShareTargetService({} as never, {
+    isMember: async (userId, targetType, targetId) => {
+      assert.deepEqual([userId, targetType, targetId], ["member-1", "TEAM", "t1"]);
+      return false;
+    },
+    canPin: async () => false,
+    canPromote: async () => false,
+  });
+  await withRoutes(service, async (base) => {
+    const response = await fetch(`${base}/pitch/share-targets/team/t1/bookings`);
+    assert.equal(response.status, 403);
+    assert.equal(
+      ((await response.json()) as { error: { code: string } }).error.code,
+      "PITCH_SHARE_TARGET_MEMBER_REQUIRED",
+    );
+  });
+});

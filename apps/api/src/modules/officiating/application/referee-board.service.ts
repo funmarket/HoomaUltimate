@@ -1279,17 +1279,23 @@ export class RefereeBoardService {
           );
         const { periodSeconds, ...regulation } = selected;
         const tournament = await tx.tournamentKickoffFixture?.(tournamentId, tournamentMatchId);
-        // Kickoff needs both sides decided and a frozen starting lineup for each side, read under the lock.
+        const home = tournament ? tournament.home : fixture.homeEntryId;
+        const away = tournament ? tournament.away : fixture.awayEntryId;
+        if (!home || !away)
+          throw new OfficiatingError(
+            "OFFICIATING_NOT_READY",
+            "Set a home and away side before kickoff.",
+          );
         const lineup = tx.prepareKickoff
           ? await tx.prepareKickoff(tournamentMatchId, actorUserId, now)
           : await tx.frozenLineup(tournamentMatchId);
-        const startersFor = (entryId: string | null) =>
-          entryId !== null &&
+        const hasStarters = (entryId: string) =>
           lineup.some((row) => row.entryId === entryId && row.role === "STARTER");
         const ready =
-          (Boolean(fixture.privateFixtureId && lineup.length === 0) ||
-            (startersFor(tournament ? tournament.home : fixture.homeEntryId) &&
-              startersFor(tournament ? tournament.away : fixture.awayEntryId))) &&
+          (Boolean(fixture.teamGameId) ||
+            Boolean(tournament) ||
+            (fixture.privateFixtureId && lineup.length === 0) ||
+            (hasStarters(home) && hasStarters(away))) &&
           (tx.prepareKickoff !== undefined ||
             (tournament ? tournament.ready : fixture.tournamentStatus === "IN_PROGRESS")) &&
           !fixture.completed;
@@ -2865,7 +2871,8 @@ export class RefereeBoardService {
       preMatch &&
       isActiveOfficial &&
       contextReady &&
-      rosterReady &&
+      Boolean(fixture.homeEntryId && fixture.awayEntryId) &&
+      ((!fixture.playEventId && !fixture.privateFixtureId) || rosterReady) &&
       (this.confirmation.enabled || Boolean(fixture.playEventId));
 
     const names = await this.store.displayNames(

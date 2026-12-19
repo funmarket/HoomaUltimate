@@ -1201,6 +1201,16 @@ export class PrismaTournamentRepository implements TournamentRepository {
           "This side's lineup is already frozen",
         );
       }
+      const board = await tx.officiatingMatch.findUnique({
+        where: { tournamentMatchId: matchId },
+        select: { kickedOffAt: true },
+      });
+      if (board?.kickedOffAt) {
+        throw new TournamentError(
+          "TOURNAMENT_LINEUP_LOCKED",
+          "This match already kicked off; its lineup can no longer change",
+        );
+      }
       // Membership and opposing-side overlap are checked after taking the Tournament lock.
       // This does not restrict the player's membership or lineups in any other match.
       await verifySide();

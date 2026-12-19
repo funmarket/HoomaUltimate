@@ -57,20 +57,26 @@ test("Challenge freeze preserves the registered lineup and accepted HOOMA guest 
   });
 });
 
-test("Challenge freeze rejects external or unknown participant sources even with an active TeamPlayer relation", async () => {
+test("Challenge freeze ignores external and unknown rows without losing eligible starters", async () => {
   for (const source of ["EXTERNAL", "UNKNOWN"]) {
     const external = { ...registered(5), source };
-    assert.equal((await read([...starters().slice(0, 4), external])).HOME, undefined);
-    assert.equal((await read(starters(), [external])).HOME, undefined);
+    assert.equal((await read([...starters().slice(0, 4), external])).HOME?.players.length, 4);
+    assert.deepEqual(
+      (await read(starters(), [external])).HOME?.players,
+      (await read(starters())).HOME?.players,
+    );
   }
 });
 
-test("Challenge freeze refuses an accountless guest and mismatched TeamPlayer ownership", async () => {
+test("Challenge freeze excludes accountless guests and mismatched memberships without dropping eligible players", async () => {
   for (const invalid of [
     { ...registered(5), source: "GUEST", userId: null, teamPlayer: null },
     { ...registered(5), teamPlayer: { ...registered(5).teamPlayer, teamId: "away" } },
     { ...registered(5), teamPlayer: { ...registered(5).teamPlayer, userId: "other-user" } },
   ]) {
-    assert.equal((await read(starters(), [invalid])).HOME, undefined);
+    assert.deepEqual(
+      (await read(starters(), [invalid])).HOME?.players,
+      (await read(starters())).HOME?.players,
+    );
   }
 });

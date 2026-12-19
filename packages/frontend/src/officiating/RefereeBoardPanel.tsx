@@ -126,6 +126,12 @@ export function RefereeBoardPanel({
     closeRecording,
   } = useRefereeBoard(api, tournamentId, matchId);
   const [sheet, setSheet] = useState<RefereeEventKind | null>(null);
+  const [prepNotice, setPrepNotice] = useState("");
+  useEffect(() => {
+    if (!prepNotice) return;
+    const timer = window.setTimeout(() => setPrepNotice(""), 8000);
+    return () => window.clearTimeout(timer);
+  }, [prepNotice]);
   const eventTrigger = useRef<HTMLButtonElement | null>(null);
   const popup = useRef<HTMLDivElement>(null);
   const restoreEventFocus = useRef(false);
@@ -342,7 +348,9 @@ export function RefereeBoardPanel({
   const sideLineup: OfficiatingSideLineup = state.lineup[sheetSide === "HOME" ? "home" : "away"];
   const onField = sideLineup.players.filter((player) => player.onField);
   const bench = sideLineup.players.filter((player) => !player.onField && !player.dismissed);
-  const teamOnlyIncidents = isPrivateTeamOnly(state);
+  const privateTeamsOnly = isPrivateTeamOnly(state);
+  const sheetsAreOptional = !state.privateFixtureId && !state.playEventId;
+  const teamOnlyIncidents = privateTeamsOnly || (sheetsAreOptional && !sideLineup.players.length);
   const incidentPlayers = sideLineup.players.filter((player) => !player.dismissed);
   const focusEventSheet = (kind: RefereeEventKind, target: HTMLButtonElement) => {
     eventTrigger.current = target;
@@ -525,7 +533,7 @@ export function RefereeBoardPanel({
 
   const boardContent = (
     <section className="referee-board-panel" aria-label="Referee Board">
-      {state.privateFixtureId && !teamOnlyIncidents && state.viewer.role === "OFFICIAL" ? (
+      {state.privateFixtureId && !privateTeamsOnly && state.viewer.role === "OFFICIAL" ? (
         <PrivateFixtureRoster
           key={contextKey}
           state={state}
@@ -841,6 +849,7 @@ export function RefereeBoardPanel({
                     }),
                   )
                 }
+                notify={setPrepNotice}
                 refresh={() => {
                   onSetupChanged?.();
                   void reload();
@@ -1130,7 +1139,12 @@ export function RefereeBoardPanel({
           </>
         }
         sheet={renderEventSheet(state, sheet)}
-        hideSubstitution={teamOnlyIncidents}
+        hideSubstitution={
+          privateTeamsOnly ||
+          (sheetsAreOptional &&
+            !state.lineup.home.players.length &&
+            !state.lineup.away.players.length)
+        }
         onRecordEvent={canRecord ? focusEventSheet : undefined}
         onStartStoppage={
           canRecord && !stoppageRunning
@@ -1274,6 +1288,11 @@ export function RefereeBoardPanel({
         }
       />
 
+      {prepNotice ? (
+        <p className="referee-board-panel__status" role="status">
+          {prepNotice}
+        </p>
+      ) : null}
       {error && error !== syncError ? (
         <p className="referee-board-panel__status" role="alert">
           {error}
