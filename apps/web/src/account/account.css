@@ -63,6 +63,10 @@
     serif;
   letter-spacing: 0.04em;
   cursor: pointer;
+  /* Keep the home link a 44px touch target at narrow widths without changing the wordmark size. */
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
 }
 
 .hooma-topbar__actions {
