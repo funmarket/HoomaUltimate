@@ -1523,3 +1523,107 @@ test("PIN ordinary edit: PATCH sends the base fields only, no pickup, policy, le
     },
   );
 });
+
+// Stage 0 rendered payload pins (remaining): Off The Game create and the specialised edits.
+const REQUEST_EDIT_KEYS = REQUEST_BASE_KEYS.filter(
+  (key) => key !== "audience" && key !== "pickupLocation",
+);
+
+test("PIN match-day Off The Game create: OFF_GAME leg, Event pickup reference, exact key set", async () => {
+  await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view, calls) => {
+    clickButton(view, "Off The Game");
+    clickButton(view, "Watch football event");
+    const eventSelect = (await view.findByLabelText("Watch football event")) as HTMLSelectElement;
+    await view.findByRole("option", { name: /Derby Night/ });
+    rtl.fireEvent.change(eventSelect, { target: { value: watchEvent.id } });
+    await fillDestination(view);
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(calls[0]?.method, "POST");
+    assert.deepEqual(sortedKeys(calls[0]?.body), [...REQUEST_BASE_KEYS, "matchDayLeg"].sort());
+    assert.equal(calls[0]?.body?.context, "MATCHDAY");
+    assert.equal(calls[0]?.body?.matchDayLeg, "OFF_GAME");
+    assert.deepEqual(calls[0]?.body?.pickupLocation, { type: "EVENT", eventId: watchEvent.id });
+    assert.equal("endpointPolicy" in (calls[0]?.body ?? {}), false);
+  });
+});
+
+test("PIN match-day edit: PATCH keeps MATCHDAY and sends no leg, policy, pickup or audience", async () => {
+  const manage = ownerRequest({
+    context: "MATCHDAY",
+    matchDayLeg: "OFF_GAME",
+    pickupPlaceId: "pitch-1",
+    pickupLocation: { label: "North Pitch, 1 Road", latitude: 36.84, longitude: 10.2 },
+  });
+  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
+    await view.findByLabelText("Select football pitch");
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(calls[0]?.method, "PATCH");
+    assert.deepEqual(sortedKeys(calls[0]?.body), REQUEST_EDIT_KEYS);
+    assert.equal(calls[0]?.body?.context, "MATCHDAY");
+  });
+});
+
+test("PIN hooma-places edits (pickup and destination): PATCH base fields only", async () => {
+  const pickupEdit = ownerRequest({
+    context: "GENERAL",
+    endpointPolicy: "HOOMA_PLACE_PICKUP",
+    pickupPlaceId: approvedPlace.id,
+    pickupAreaLabel: approvedPlace.name,
+    pickupLocation: {
+      label: approvedPlace.name,
+      latitude: approvedPlace.latitude,
+      longitude: approvedPlace.longitude,
+    },
+  });
+  await withRequestPage(
+    { search: "", requestId: "req-1", manage: pickupEdit },
+    async (view, calls) => {
+      await view.findByText("PICK UP FROM HOOMA PLACES");
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.equal(calls[0]?.method, "PATCH");
+      assert.deepEqual(sortedKeys(calls[0]?.body), REQUEST_EDIT_KEYS);
+    },
+  );
+  await withRequestPage(
+    { search: "", requestId: "req-1", manage: ownerRequest(hoomaPlaceDestinationEdit) },
+    async (view, calls) => {
+      await view.findByText("RIDE TO HOOMA PLACES");
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.equal(calls[0]?.method, "PATCH");
+      assert.deepEqual(sortedKeys(calls[0]?.body), REQUEST_EDIT_KEYS);
+    },
+  );
+});
+
+test("PIN pick-me-up edit: unchanged point sends base fields only; a confirmed new point adds pickupLocation", async () => {
+  await withRequestPage(
+    { search: "", requestId: "req-1", manage: ownerRequest(pickMeUpEdit) },
+    async (view, calls) => {
+      await view.findByText("PICKUP — CURRENT LOCATION");
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.equal(calls[0]?.method, "PATCH");
+      assert.deepEqual(sortedKeys(calls[0]?.body), REQUEST_EDIT_KEYS);
+    },
+  );
+  await withRequestPage(
+    {
+      search: "",
+      requestId: "req-1",
+      manage: ownerRequest(pickMeUpEdit),
+      geolocation: { fix: secondFix },
+    },
+    async (view, calls) => {
+      await view.findByText("PICKUP — CURRENT LOCATION");
+      clickButton(view, "Use my current location again");
+      await confirmCurrentLocation(view);
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(sortedKeys(calls[0]?.body), [...REQUEST_EDIT_KEYS, "pickupLocation"].sort());
+    },
+  );
+});

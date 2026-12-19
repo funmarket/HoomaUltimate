@@ -168,3 +168,30 @@ test("an explicit origin change is sent, so the server replaces the origin", asy
     assert.equal(patch.body?.originLocation, null);
   });
 });
+
+test("PIN offer edit with an origin change sends the shared fields plus originLocation", async () => {
+  await withOfferEditPage(async (view, calls) => {
+    await view.findByText(/Exact driver origin: Origin venue/);
+    rtl.fireEvent.click(view.getByRole("button", { name: "Clear private location" }));
+    rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
+    await rtl.waitFor(() => {
+      if (calls.length === 0) throw new Error("no save was sent");
+    });
+    const patch = calls.find((call) => call.method === "PATCH");
+    assert.deepEqual(Object.keys(patch?.body ?? {}).sort(), [
+      "compensationTerms",
+      "context",
+      "departureAt",
+      "destination",
+      "note",
+      "originAreaLabel",
+      "originLocation",
+      "totalSeats",
+      "vehicleColor",
+      "vehicleMake",
+      "vehicleModel",
+      "vehicleYear",
+      "waypoints",
+    ]);
+  });
+});
