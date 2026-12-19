@@ -887,7 +887,7 @@ After 30 minutes without a newly accepted real shootout action, the Worker marks
 
 **Scope of this decision:** it records direction and token targets only. It does not authorize any protected surface change (Home, gateways, the Teams SVG menu and banner, Coach Control Room, lineup tools, Player Card, Pitch artwork), any new feature scope, any route, payload, authorization or persistence change, or any merge, deployment or hosted migration.
 
-**Open owner decisions (not decided here):** the Drive home change to `requirements.md` §18 (which currently allows only the five shortcut cards); the single product name for the `/rides` surface ("Drive" versus the current "Ride" Home tile label); the gamification scope (quests, streaks and achievements first; divisions and progression cards after verified-facts data is in place); and the canonical accent value and any new palette role.
+**Open owner decisions (not decided here):** the Drive home change to `requirements.md` §18 (which currently allows only the five shortcut cards); the single product name for the `/rides` surface ("Drive" versus the current "Ride" Home tile label); the gamification scope (quests, streaks and achievements first; divisions and progression cards after verified-facts data is in place); and any new palette role. Resolved 19 December 2026 by Product Owner: colour follows the existing appearance palette roles (`--hooma-palette-accent` in each of the six appearances); no new accent value is introduced.
 
 **Persistence:** none. Documentation only; implementation follows per slice with its own verification.
 
