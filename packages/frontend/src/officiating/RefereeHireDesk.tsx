@@ -143,10 +143,8 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
               setMatchType(event.target.value === "existing" ? "existing" : "private")
             }
           >
-            <option value="private">
-              {copy("External game (new private match)", "ماتش خارجي (ماتش خاص جديد)")}
-            </option>
-            <option value="existing">{copy("Existing HOOMA game", "ماتش موجود في HOOMA")}</option>
+            <option value="private">{copy("New private match", "ماتش خاص جديد")}</option>
+            <option value="existing">{copy("Existing game", "ماتش موجود")}</option>
           </select>
         </label>
       ) : null}
@@ -234,7 +232,7 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
               className="hooma-outline-control hooma-action"
               disabled={busy !== null}
             >
-              {copy("Send Invitation", "ابعث دعوة")}
+              {copy("Send request", "ابعث الطلب")}
             </button>
             <button
               type="button"

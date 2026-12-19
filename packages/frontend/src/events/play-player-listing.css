@@ -371,15 +371,6 @@ button.play-player-card__profile-link {
   cursor: pointer;
 }
 
-a.play-player-card__action {
-  display: grid;
-  min-height: 48px;
-  align-items: center;
-  text-align: center;
-  text-decoration: none;
-  white-space: normal;
-}
-
 .play-player-card__action--invite {
   border: 1.5px solid var(--play-card-green);
 }

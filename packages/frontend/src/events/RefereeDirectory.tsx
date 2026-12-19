@@ -8,7 +8,8 @@ import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { refereeHireHref } from "../officiating/referee-hire-path";
 
 export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undefined }) {
-  const { t } = useHoomaTranslation("play");
+  const { t, language } = useHoomaTranslation("play");
+  const listedLabel = language === "ar" ? "في دليل الحكّام" : "Listed referee";
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createProfileApi(transport), [transport]);
   const [page, setPage] = useState<RefereeDirectoryPage>({ items: [], nextCursor: null });
@@ -52,48 +53,35 @@ export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undef
           <ul className="play-referee-directory">
             {page.items.map((referee) => (
               <li key={referee.username}>
-                <article className="play-player-card" aria-label={referee.displayName}>
-                  <a
-                    className="play-player-card__profile-link"
-                    href={`/profile/${encodeURIComponent(referee.username)}`}
-                    aria-label={t("openPlayerProfile", { name: referee.displayName })}
-                  >
-                    <span className="play-player-card__portrait" aria-hidden="true">
-                      <UserAvatar
-                        src={resolveCanonicalUserPhotoUrl(referee.photoUrl, transport.baseUrl)}
-                        displayName={referee.displayName}
-                      />
-                    </span>
-                    <span className="play-player-card__identity">
-                      <strong dir="auto">{referee.displayName}</strong>
-                      <small>
-                        <bdi dir="ltr">@{referee.username}</bdi>
-                      </small>
-                      <span className="play-player-card__meta">
-                        <span className="play-looking-badge play-looking-badge--team" dir="auto">
-                          <i aria-hidden="true" /> {t("listedReferee")}
-                        </span>
-                      </span>
-                    </span>
-                  </a>
-                  <div className="play-player-card__actions">
-                    {referee.username === ownUsername ? (
-                      <a
-                        className="play-player-card__action play-player-card__action--offer"
-                        href="/referee/center/desk"
-                      >
-                        {t("openRefereeCenter")}
-                      </a>
-                    ) : (
-                      <a
-                        className="play-player-card__action play-player-card__action--offer"
-                        href={refereeHireHref(referee.username)}
-                      >
-                        {t("sendRefereeInvitation")}
-                      </a>
-                    )}
+                <a
+                  className="panel play-referee-directory__card"
+                  href={`/profile/${encodeURIComponent(referee.username)}`}
+                  dir="ltr"
+                >
+                  <UserAvatar
+                    src={resolveCanonicalUserPhotoUrl(referee.photoUrl, transport.baseUrl)}
+                    displayName={referee.displayName}
+                  />
+                  <div className="play-referee-directory__identity">
+                    <strong dir="auto">{referee.displayName}</strong>
+                    <bdi dir="ltr">@{referee.username}</bdi>
                   </div>
-                </article>
+                  <span className="play-referee-directory__status" dir="auto">
+                    {listedLabel}
+                  </span>
+                </a>
+                {referee.username === ownUsername ? (
+                  <a className="play-action play-action--secondary" href="/referee/center/desk">
+                    {language === "ar" ? "مركز الحكّام" : "Open Referee Center"}
+                  </a>
+                ) : (
+                  <a
+                    className="play-action play-action--secondary"
+                    href={refereeHireHref(referee.username)}
+                  >
+                    {language === "ar" ? "اطلب حكم" : "Hire"}
+                  </a>
+                )}
               </li>
             ))}
           </ul>
