@@ -578,7 +578,7 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
       });
 
     const whistle = (userId: string) =>
-      container.rideService.requireWhistleRead(userId, rideRequest.id).then(
+      container.rideRequestService.requireWhistleRead(userId, rideRequest.id).then(
         () => true,
         () => false,
       );
@@ -759,8 +759,10 @@ test("shared Ride eligibility: public board audience incl. owner, and exact acce
       await eligibility.authorizePublicOpenRequestActor(request.id, outsider.userId),
       null,
     );
-    await container.rideService.requireWhistlePost(owner.userId, request.id);
-    await assert.rejects(container.rideService.requireWhistlePost(outsider.userId, request.id));
+    await container.rideRequestService.requireWhistlePost(owner.userId, request.id);
+    await assert.rejects(
+      container.rideRequestService.requireWhistlePost(outsider.userId, request.id),
+    );
     assert.deepEqual(
       (
         await eligibility.filterPublicRequestRecipients(request.id, [

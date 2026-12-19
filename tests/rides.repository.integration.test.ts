@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { expireDueRides } from "../apps/worker/src/rides/ride-expiry.js";
-import {
-  PrismaRideOfferRepository,
-  PrismaRideRequestRepository,
-} from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideOfferRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideRequestRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request.repository.js";
 import { PrismaRideParticipationRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-participation.repository.js";
 import { PrismaRideRequestResponseRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request-response.repository.js";
 

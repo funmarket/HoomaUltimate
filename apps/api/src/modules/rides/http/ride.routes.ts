@@ -20,6 +20,7 @@ import {
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { RideParticipationService } from "../application/ride-participation.service.js";
+import type { RideRequestService } from "../application/ride-request.service.js";
 import type { RideService } from "../application/ride.service.js";
 
 function numberQuery(value: unknown, fallback: number): number {
@@ -69,7 +70,7 @@ function listQuery(query: {
   };
 }
 
-export function createRidePublicRouter(service: RideService): Router {
+export function createRidePublicRouter(service: RideService, requests: RideRequestService): Router {
   const router = Router();
 
   router.get(
@@ -120,14 +121,14 @@ export function createRidePublicRouter(service: RideService): Router {
   router.get(
     "/requests",
     asyncHandler(async (request, response) => {
-      response.json(await service.listPublicRequests(listQuery(request.query)));
+      response.json(await requests.listPublicRequests(listQuery(request.query)));
     }),
   );
 
   router.get(
     "/requests/:requestId",
     asyncHandler(async (request, response) => {
-      response.json(await service.getPublicRequest(String(request.params.requestId)));
+      response.json(await requests.getPublicRequest(String(request.params.requestId)));
     }),
   );
 
@@ -137,6 +138,7 @@ export function createRidePublicRouter(service: RideService): Router {
 export function createRideMemberRouter(
   service: RideService,
   participations: RideParticipationService,
+  requests: RideRequestService,
 ): Router {
   const router = Router();
 
@@ -508,7 +510,7 @@ export function createRideMemberRouter(
       response
         .status(201)
         .json(
-          await service.createRequest(
+          await requests.createRequest(
             getAuth(request).userId,
             rideRequestCreateSchema.parse(request.body),
           ),
@@ -524,11 +526,11 @@ export function createRideMemberRouter(
       if (request.query.view !== undefined) {
         response.set("cache-control", "private, no-store");
         const { limit, kind } = rideCommunityBoardQuerySchema.parse(request.query);
-        response.json(await service.listCommunityBoardRequests(userId, communityId, limit, kind));
+        response.json(await requests.listCommunityBoardRequests(userId, communityId, limit, kind));
         return;
       }
       response.json(
-        await service.listCommunityRequests(userId, communityId, listQuery(request.query)),
+        await requests.listCommunityRequests(userId, communityId, listQuery(request.query)),
       );
     }),
   );
@@ -538,7 +540,7 @@ export function createRideMemberRouter(
     asyncHandler(async (request, response) => {
       response.set("cache-control", "private, no-store");
       response.json(
-        await service.getCommunityRequest(
+        await requests.getCommunityRequest(
           getAuth(request).userId,
           String(request.params.communityId),
           String(request.params.requestId),
@@ -553,7 +555,7 @@ export function createRideMemberRouter(
     asyncHandler(async (request, response) => {
       response.set("cache-control", "private, no-store");
       response.json(
-        await service.getMyRequest(getAuth(request).userId, String(request.params.requestId)),
+        await requests.getMyRequest(getAuth(request).userId, String(request.params.requestId)),
       );
     }),
   );
@@ -562,7 +564,7 @@ export function createRideMemberRouter(
     "/requests/:requestId",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.updateRequest(
+        await requests.updateRequest(
           getAuth(request).userId,
           String(request.params.requestId),
           rideRequestUpdateSchema.parse(request.body),
@@ -575,7 +577,7 @@ export function createRideMemberRouter(
     "/requests/:requestId/cancel",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.cancelRequest(getAuth(request).userId, String(request.params.requestId)),
+        await requests.cancelRequest(getAuth(request).userId, String(request.params.requestId)),
       );
     }),
   );
@@ -584,7 +586,7 @@ export function createRideMemberRouter(
     "/requests/:requestId/match",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.matchRequest(getAuth(request).userId, String(request.params.requestId)),
+        await requests.matchRequest(getAuth(request).userId, String(request.params.requestId)),
       );
     }),
   );
@@ -593,7 +595,7 @@ export function createRideMemberRouter(
     "/requests/:requestId/complete",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.completeRequest(getAuth(request).userId, String(request.params.requestId)),
+        await requests.completeRequest(getAuth(request).userId, String(request.params.requestId)),
       );
     }),
   );

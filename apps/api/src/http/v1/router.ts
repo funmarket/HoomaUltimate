@@ -288,7 +288,11 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   router.use("/geolocation", createLocationMemberRouter(container.locationProvider));
   router.use(
     "/rides",
-    createRideMemberRouter(container.rideService, container.rideParticipationService),
+    createRideMemberRouter(
+      container.rideService,
+      container.rideParticipationService,
+      container.rideRequestService,
+    ),
   );
   router.use("/rides", createRideDirectionsMemberRouter(container.rideDirectionsService));
   router.use("/rides", createRidePickupDirectionsRouter(container.ridePickupDirectionsService));

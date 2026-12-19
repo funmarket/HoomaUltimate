@@ -1,6 +1,8 @@
 import { activeCommunityMemberWhere } from "@hooma/database";
 import type { Prisma, PrismaClient } from "@hooma/database";
+import type { RideCommunityTargets } from "@hooma/contracts/rides";
 import type { RideCommunitySummary } from "../application/ride-community-membership.reader.js";
+import { RideError } from "../domain/ride-error.js";
 
 type Db = Prisma.TransactionClient | PrismaClient;
 
@@ -52,4 +54,28 @@ export async function activeAthletesCommunities(db: Db, userId: string) {
     select: { athletesCommunity: { select: { id: true, name: true, slug: true } } },
   });
   return rows.map(({ athletesCommunity }) => ({ ...athletesCommunity, kind: "ATHLETES" as const }));
+}
+
+/** The selected Communities and Athletes groups, refused unless the User belongs to every one. */
+export async function requireSelectedCommunities(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  targets: RideCommunityTargets,
+) {
+  const communityIds = [...new Set(targets.communityIds)].sort();
+  const athletesCommunityIds = [...new Set(targets.athletesCommunityIds)].sort();
+  const [memberships, athleteMemberships] = await Promise.all([
+    communityIds.length ? activeMembershipCommunities(tx, userId) : [],
+    athletesCommunityIds.length ? activeAthletesCommunities(tx, userId) : [],
+  ]);
+  if (
+    communityIds.some((id) => !memberships.some((target) => target.id === id)) ||
+    athletesCommunityIds.some((id) => !athleteMemberships.some((target) => target.id === id))
+  ) {
+    throw new RideError(
+      "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN",
+      "Community target is not available for this Ride",
+    );
+  }
+  return { communityIds, athletesCommunityIds };
 }
