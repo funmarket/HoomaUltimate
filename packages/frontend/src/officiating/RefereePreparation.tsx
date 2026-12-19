@@ -206,6 +206,10 @@ export function RefereePreparation({
   }
   // Save and Kick off are independent. An open draft is saved on a best-effort basis, and kickoff always
   // continues with whatever preparation the Board holds.
+  // A complete draft is saved on the way in, so Kick off needs no earlier Save.
+  const canStart =
+    Boolean(state.viewer.canKickoff) ||
+    (preparation.kickoffAvailable && editing && draftSelection() !== null);
   async function kickOffNow() {
     setEditing(false);
     if (draftChanged) {
@@ -213,9 +217,13 @@ export function RefereePreparation({
       if (!input) {
         notify?.("Using your saved toss.");
       } else {
-        const outcome = await save(input);
-        if (outcome !== undefined && outcome !== "applied")
+        try {
+          const outcome = await save(input);
+          if (outcome !== undefined && outcome !== "applied")
+            notify?.("Your changes could not be confirmed. Using your last saved toss.");
+        } catch {
           notify?.("Your changes could not be confirmed. Using your last saved toss.");
+        }
       }
     }
     kickOff();
@@ -500,7 +508,7 @@ export function RefereePreparation({
         <button
           type="button"
           className="referee-board-panel__action referee-prep__kickoff"
-          disabled={busy || !state.viewer.canKickoff}
+          disabled={busy || !canStart}
           onClick={() => void kickOffNow()}
         >
           {copy.kickoff}

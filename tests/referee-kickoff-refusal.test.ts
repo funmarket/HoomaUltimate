@@ -164,3 +164,35 @@ test("Kick off still goes live when local recording storage is unavailable", asy
     globalThis.fetch = original;
   }
 });
+
+test("Kick off goes live even with an older queued event or a device-identity block", async () => {
+  const original = globalThis.fetch;
+  const matchId = randomUUID();
+  await openRecording(matchId);
+  const event = await enqueueRecordedCommand(account, matchId, {
+    kind: "EVENT",
+    payload: {
+      kind: "GOAL",
+      side: "HOME",
+      playerUserId: null,
+      commandKey: randomUUID(),
+      expectedRevision: 0,
+    },
+  });
+  await blockRecordedCommand(event, 409, "OFFICIATING_DEVICE_CONFLICT");
+  let periodCalls = 0;
+  globalThis.fetch = async (input) => {
+    if (String(input).endsWith("/period")) periodCalls++;
+    return json({ revision: 1, viewer: { role: "OFFICIAL" } });
+  };
+  try {
+    const api = createRefereeBoardApi({ baseUrl: "http://kickoff.test" });
+    api.setRecordingAccount(account);
+    await api.period(tournamentId, matchId, { command: "KICKOFF", expectedRevision: 0 } as never);
+    assert.equal(periodCalls, 1);
+    // The recorded event is preserved for its own resolution.
+    assert.equal((await pendingRecordedCommands(account, matchId)).length, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

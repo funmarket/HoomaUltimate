@@ -157,3 +157,46 @@ test("With no saved preparation Kick off stays disabled", async () => {
     dom.window.close();
   }
 });
+
+test("With no saved preparation a complete draft enables Kick off and saves it first", async () => {
+  const { rtl, screen, log, dom } = await mount({ saved: false, canKickoff: false });
+  try {
+    const button = screen.getByRole("button", { name: "Kick off" }) as HTMLButtonElement;
+    assert.equal(button.disabled, true);
+    const boxes = screen.getAllByRole("combobox");
+    const choose = (index: number, value: string) =>
+      rtl.fireEvent.change(boxes[index]!, { target: { value } });
+    choose(0, "HOME");
+    choose(1, "KICKOFF");
+    const attacks = boxes.find((box) =>
+      [...(box as HTMLSelectElement).options].some((option) => option.value === "LEFT"),
+    );
+    if (attacks) rtl.fireEvent.change(attacks, { target: { value: "LEFT" } });
+    await rtl.waitFor(() => assert.equal(button.disabled, false));
+    rtl.fireEvent.click(button);
+    await rtl.waitFor(() => assert.deepEqual(log, ["save:HOME", "kickoff"]));
+  } finally {
+    rtl.cleanup();
+    dom.window.close();
+  }
+});
+
+test("A save that throws never stops Kick off", async () => {
+  const { rtl, screen, log, notices, dom } = await mount({
+    saved: true,
+    canKickoff: true,
+    save: async () => {
+      throw new Error("network");
+    },
+  });
+  try {
+    rtl.fireEvent.click(screen.getByRole("button", { name: "Edit preparation" }));
+    rtl.fireEvent.change(screen.getAllByRole("combobox")[0]!, { target: { value: "AWAY" } });
+    rtl.fireEvent.click(screen.getByRole("button", { name: "Kick off" }));
+    await rtl.waitFor(() => assert.deepEqual(log, ["save:AWAY", "kickoff"]));
+    assert.equal(notices.length, 1);
+  } finally {
+    rtl.cleanup();
+    dom.window.close();
+  }
+});
