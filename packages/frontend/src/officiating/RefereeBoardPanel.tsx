@@ -549,164 +549,6 @@ export function RefereeBoardPanel({
     );
   }
 
-  const appointmentSection = isOrganizer ? (
-    <section
-      className="referee-board-panel__appointment"
-      aria-label={isArabic ? "تعيين الحكم" : "Appointment"}
-      dir={isArabic ? "rtl" : "ltr"}
-    >
-      <div className="referee-board-panel__appointment-heading">
-        <h2>
-          {canEditAppointment ? (
-            <button
-              ref={appointmentTrigger}
-              type="button"
-              className="referee-board-panel__appointment-title"
-              aria-expanded={state.enabled && appointmentOpen}
-              aria-controls={appointmentId}
-              aria-disabled={busy}
-              onClick={() => {
-                if (busy) return;
-                if (state.enabled) setAppointmentOpen(!appointmentOpen);
-                else
-                  void run((revision) =>
-                    api.setActivation(tournamentId, matchId, {
-                      enabled: true,
-                      expectedRevision: revision,
-                    }),
-                  ).then((outcome) => {
-                    if (outcome === "applied") setAppointmentOpen(true);
-                  });
-              }}
-            >
-              {appointmentTitle} <span aria-hidden="true">⌄</span>
-            </button>
-          ) : isArabic ? (
-            "تعيين الحكم"
-          ) : (
-            "Referee assignment"
-          )}
-        </h2>
-      </div>
-      <p className="referee-board-panel__status">
-        {assignment ? (
-          <>
-            {isArabic ? "الحكم:" : "Referee:"}{" "}
-            <bdi>{assignment.officialName ?? (isArabic ? "حكم" : "Official")}</bdi>
-            {" · "}
-            {assignment.status === "ACTIVE"
-              ? isArabic
-                ? "وافق"
-                : "accepted"
-              : isArabic
-                ? "يستنّى في الموافقة"
-                : "awaiting acceptance"}
-          </>
-        ) : isArabic ? (
-          "ما تعيّن حتى حكم."
-        ) : (
-          "No referee appointed for this fixture."
-        )}
-      </p>
-      {phase === "READY" && !state.enabled && !state.viewer.canActivate ? (
-        <p className="referee-board-panel__status">
-          {isArabic
-            ? "تعيين حكم موش متاح للماتش هذا."
-            : "Referee assignment is not available for this fixture."}
-        </p>
-      ) : null}
-      <div
-        id={appointmentId}
-        hidden={!canEditAppointment || !state.enabled || !appointmentOpen}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            closeAppointment();
-          }
-        }}
-      >
-        {canEditAppointment && state.enabled && appointmentOpen ? (
-          <>
-            {!assignment ? (
-              <button
-                type="button"
-                className="referee-board-panel__action"
-                disabled={busy}
-                onClick={() =>
-                  void run((revision) =>
-                    api.appoint(tournamentId, matchId, {
-                      mode: "SELF",
-                      expectedRevision: revision,
-                    }),
-                  ).then((outcome) => {
-                    if (outcome === "applied") closeAppointment();
-                  })
-                }
-              >
-                {isArabic ? "نحكّم الماتش بنفسي" : "Officiate this fixture myself"}
-              </button>
-            ) : null}
-            <RefereeAppointmentPicker
-              key={appointmentScope}
-              api={api}
-              search={searchAppointmentUsers}
-              initialUsername={initialDirectoryUsername}
-              candidates={state.appointmentCandidates}
-              busy={busy}
-              isArabic={isArabic}
-              onInvite={async (username) => {
-                const outcome = await run((revision) =>
-                  api.appoint(tournamentId, matchId, {
-                    mode: username === initialDirectoryUsername ? "DIRECTORY" : "USERNAME",
-                    username,
-                    expectedRevision: revision,
-                  }),
-                );
-                if (outcome === "applied") closeAppointment();
-                return outcome;
-              }}
-            />
-            <div className="referee-board-panel__appointment-actions">
-              {assignment ? (
-                <button
-                  type="button"
-                  className="referee-board-panel__action"
-                  disabled={busy}
-                  onClick={() =>
-                    void run((revision) =>
-                      api.revoke(tournamentId, matchId, { expectedRevision: revision }),
-                    ).then((outcome) => {
-                      if (outcome === "applied") closeAppointment();
-                    })
-                  }
-                >
-                  {isArabic ? "نحّي الحكم" : "Remove referee"}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="referee-board-panel__action"
-                disabled={busy}
-                onClick={() =>
-                  void run((revision) =>
-                    api.setActivation(tournamentId, matchId, {
-                      enabled: false,
-                      expectedRevision: revision,
-                    }),
-                  ).then((outcome) => {
-                    if (outcome === "applied") closeAppointment();
-                  })
-                }
-              >
-                {isArabic ? "سكّر لوحة الحكم" : "Turn Referee Board off"}
-              </button>
-            </div>
-          </>
-        ) : null}
-      </div>
-    </section>
-  ) : null;
-
   const boardContent = (
     <section className="referee-board-panel" aria-label="Referee Board">
       {state.privateFixtureId && !privateTeamsOnly && state.viewer.role === "OFFICIAL" ? (
@@ -727,6 +569,170 @@ export function RefereeBoardPanel({
             })
           }
         />
+      ) : null}
+      {isOrganizer ? (
+        <section
+          className="referee-board-panel__appointment"
+          aria-label={isArabic ? "تعيين الحكم" : "Appointment"}
+          dir={isArabic ? "rtl" : "ltr"}
+        >
+          <div className="referee-board-panel__appointment-heading">
+            <h2>
+              {canEditAppointment ? (
+                <button
+                  ref={appointmentTrigger}
+                  type="button"
+                  className="referee-board-panel__appointment-title"
+                  aria-expanded={state.enabled && appointmentOpen}
+                  aria-controls={appointmentId}
+                  aria-disabled={busy}
+                  onClick={() => {
+                    if (busy) return;
+                    if (state.enabled) setAppointmentOpen(!appointmentOpen);
+                    else
+                      void run((revision) =>
+                        api.setActivation(tournamentId, matchId, {
+                          enabled: true,
+                          expectedRevision: revision,
+                        }),
+                      ).then((outcome) => {
+                        if (outcome === "applied") setAppointmentOpen(true);
+                      });
+                  }}
+                >
+                  {appointmentTitle} <span aria-hidden="true">⌄</span>
+                </button>
+              ) : isArabic ? (
+                "تعيين الحكم"
+              ) : (
+                "Referee assignment"
+              )}
+            </h2>
+            {canEditAppointment && state.enabled ? (
+              <details className="referee-board-panel__appointment-overflow">
+                <summary aria-label={isArabic ? "خيارات الحكم" : "Referee options"}>⋯</summary>
+                <div className="referee-board-panel__appointment-options">
+                  {assignment ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={(event) => {
+                        const menu = event.currentTarget.closest("details");
+                        void run((revision) =>
+                          api.revoke(tournamentId, matchId, { expectedRevision: revision }),
+                        ).then((outcome) => {
+                          if (outcome === "applied" && menu) {
+                            menu.open = false;
+                            closeAppointment();
+                          }
+                        });
+                      }}
+                    >
+                      {isArabic ? "نحّي الحكم" : "Remove referee"}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void run((revision) =>
+                        api.setActivation(tournamentId, matchId, {
+                          enabled: false,
+                          expectedRevision: revision,
+                        }),
+                      ).then((outcome) => {
+                        if (outcome === "applied") closeAppointment();
+                      })
+                    }
+                  >
+                    {isArabic ? "سكّر لوحة الحكم" : "Turn Referee Board off"}
+                  </button>
+                </div>
+              </details>
+            ) : null}
+          </div>
+          <p className="referee-board-panel__status">
+            {assignment ? (
+              <>
+                {isArabic ? "الحكم:" : "Referee:"}{" "}
+                <bdi>{assignment.officialName ?? (isArabic ? "حكم" : "Official")}</bdi>
+                {" · "}
+                {assignment.status === "ACTIVE"
+                  ? isArabic
+                    ? "وافق"
+                    : "accepted"
+                  : isArabic
+                    ? "يستنّى في الموافقة"
+                    : "awaiting acceptance"}
+              </>
+            ) : isArabic ? (
+              "ما تعيّن حتى حكم."
+            ) : (
+              "No referee appointed for this fixture."
+            )}
+          </p>
+          {phase === "READY" && !state.enabled && !state.viewer.canActivate ? (
+            <p className="referee-board-panel__status">
+              {isArabic
+                ? "تعيين حكم موش متاح للماتش هذا."
+                : "Referee assignment is not available for this fixture."}
+            </p>
+          ) : null}
+          <div
+            id={appointmentId}
+            hidden={!canEditAppointment || !state.enabled || !appointmentOpen}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                closeAppointment();
+              }
+            }}
+          >
+            {canEditAppointment && state.enabled && appointmentOpen ? (
+              <>
+                {!assignment ? (
+                  <button
+                    type="button"
+                    className="referee-board-panel__action"
+                    disabled={busy}
+                    onClick={() =>
+                      void run((revision) =>
+                        api.appoint(tournamentId, matchId, {
+                          mode: "SELF",
+                          expectedRevision: revision,
+                        }),
+                      ).then((outcome) => {
+                        if (outcome === "applied") closeAppointment();
+                      })
+                    }
+                  >
+                    {isArabic ? "نحكّم الماتش بنفسي" : "Officiate this fixture myself"}
+                  </button>
+                ) : null}
+                <RefereeAppointmentPicker
+                  key={appointmentScope}
+                  api={api}
+                  search={searchAppointmentUsers}
+                  initialUsername={initialDirectoryUsername}
+                  candidates={state.appointmentCandidates}
+                  busy={busy}
+                  isArabic={isArabic}
+                  onInvite={async (username) => {
+                    const outcome = await run((revision) =>
+                      api.appoint(tournamentId, matchId, {
+                        mode: username === initialDirectoryUsername ? "DIRECTORY" : "USERNAME",
+                        username,
+                        expectedRevision: revision,
+                      }),
+                    );
+                    if (outcome === "applied") closeAppointment();
+                    return outcome;
+                  }}
+                />
+              </>
+            ) : null}
+          </div>
+        </section>
       ) : null}
 
       {isPending ? (
@@ -1375,8 +1381,6 @@ export function RefereeBoardPanel({
         }
       />
 
-      {appointmentSection}
-
       {error && error !== syncError ? (
         <p className="referee-board-panel__status" role="alert">
           {error}
@@ -1829,7 +1833,6 @@ function RefereeAppointmentPicker({
         username={username}
         onChange={selectReferee}
         disabled={busy}
-        touch
       />
       {search ? (
         <RefereeUserSearch
@@ -1840,26 +1843,21 @@ function RefereeAppointmentPicker({
         />
       ) : null}
       {page.items.length ? (
-        <div
-          className="referee-board-panel__choices-group"
-          role="group"
-          aria-label={isArabic ? "اختار حكم باش تبعثلو دعوة" : "Choose a referee to invite"}
-        >
+        <label className="hooma-field">
           <span>{isArabic ? "اختار حكم باش تبعثلو دعوة" : "Choose a referee to invite"}</span>
-          <div className="referee-board-panel__choices">
+          <select
+            value={page.items.some((item) => item.username === username) ? username : ""}
+            onChange={(event) => selectReferee(event.target.value)}
+            disabled={busy}
+          >
+            <option value="">{isArabic ? "اختار حكم" : "Choose a referee"}</option>
             {page.items.map((item) => (
-              <button
-                key={item.username}
-                type="button"
-                aria-pressed={username === item.username}
-                disabled={busy}
-                onClick={() => selectReferee(item.username)}
-              >
+              <option key={item.username} value={item.username}>
                 {item.displayName}
-              </button>
+              </option>
             ))}
-          </div>
-        </div>
+          </select>
+        </label>
       ) : null}
       <label className="hooma-field">
         <span>{isArabic ? "اسم المستخدم متاع الحكم" : "Referee HOOMA username"}</span>

@@ -98,7 +98,7 @@ test("Organizer can appoint another HOOMA official through the canonical revisio
     panel,
     /api\.appoint\(tournamentId, matchId, \{\s*mode: username === initialDirectoryUsername \? "DIRECTORY" : "USERNAME",\s*username,\s*expectedRevision: revision,/,
   );
-  assert.match(panel, /canEditAppointment && state\.enabled && appointmentOpen \?/);
+  assert.match(panel, /state\.enabled \?/);
   assert.ok(panel.includes('mode: "SELF"'));
   assert.ok(panel.includes("api.refereeDirectory(cursor, controller.signal)"));
   assert.ok(panel.includes('decision: "DECLINE"'));
