@@ -3,6 +3,8 @@ import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { GamerGame } from "@hooma/contracts/gamers";
 import { SportingHudPortrait } from "../ui/SportingHudPortrait";
 import { SportingHudRail } from "../ui/SportingHudRail";
+import { useWhistleDisclosure } from "../whistle/WhistleDisclosure";
+import { useIdentityScope } from "../identity-scope";
 import { GamerWhistlePanel } from "./GamerWhistlePanel";
 
 export type GamerHudPlayer = {
@@ -22,24 +24,25 @@ export function GamerHudCard({
   isOwn = false,
   challengeLabel,
   challengeDisabled = false,
-  whistleOpen = false,
   whistleDisabled = false,
   onChallenge,
-  onToggleWhistle,
-  onCloseWhistle,
+  canOpenWhistle,
 }: {
   readonly player: GamerHudPlayer;
   readonly game: Pick<GamerGame, "id" | "slug" | "name">;
   readonly isOwn?: boolean;
   readonly challengeLabel: string;
   readonly challengeDisabled?: boolean;
-  readonly whistleOpen?: boolean;
   readonly whistleDisabled?: boolean;
   readonly onChallenge: () => void;
-  readonly onToggleWhistle: () => void;
-  readonly onCloseWhistle: () => void;
+  readonly canOpenWhistle: () => boolean;
 }) {
   const { transport } = useHoomaFrontend();
+  const account = useIdentityScope();
+  const { open, id, trigger, toggle, close } = useWhistleDisclosure(
+    JSON.stringify([account, player.id]),
+  );
+  const whistleOpen = open && player.openToChallenge;
   return (
     <article className="gamer-challenger-card">
       <SportingHudRail label="PLAYER PROFILE" className="gamer-card-hud-rail" />
@@ -83,8 +86,10 @@ export function GamerHudCard({
             <button
               className={`gamer-whistle-button${whistleOpen ? " active" : ""}`}
               type="button"
-              onClick={onToggleWhistle}
+              ref={trigger}
+              onClick={() => toggle(canOpenWhistle)}
               aria-expanded={whistleOpen}
+              aria-controls={whistleOpen ? id : undefined}
               disabled={whistleDisabled || !player.openToChallenge}
             >
               WHISTLE
@@ -98,11 +103,12 @@ export function GamerHudCard({
               {player.openToChallenge ? challengeLabel : "Not open"}
             </button>
           </div>
-          {whistleOpen && player.openToChallenge ? (
+          {whistleOpen ? (
             <GamerWhistlePanel
               otherProfileId={player.id}
               recipientName={player.presentation.displayName}
-              onClose={onCloseWhistle}
+              id={id}
+              onClose={close}
             />
           ) : null}
         </>

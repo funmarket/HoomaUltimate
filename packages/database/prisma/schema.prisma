@@ -1769,11 +1769,14 @@ model RideOfferWaypoint {
 }
 
 model WhistleQuota {
-  userId   String   @id
-  timeZone String
-  used     Int      @default(0)
-  resetsAt DateTime
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        String    @id
+  timeZone      String
+  used          Int       @default(0)
+  groupUsed     Int       @default(0)
+  privateUsed   Int       @default(0)
+  scopeResetsAt DateTime?
+  resetsAt      DateTime
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model WhistleMetadata {

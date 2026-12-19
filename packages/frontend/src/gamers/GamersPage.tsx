@@ -50,7 +50,6 @@ function LegacyGamersPage({ me, accountLoading, accountError }: GamersAccount) {
   const [identityProfile, setIdentityProfile] = useState<ProfileResponse | null>(null);
   const [activeTab, setActiveTab] = useState<GamersHomeTab>("GAMERS");
   const [challengeTarget, setChallengeTarget] = useState<GamerDiscoveryItem | null>(null);
-  const [whistleProfileId, setWhistleProfileId] = useState<string | null>(null);
   const [challengeIntent, setChallengeIntent] = useState(initialChallengeIntent);
   const [loading, setLoading] = useState(true);
   const [identityProfileLoading, setIdentityProfileLoading] = useState(false);
@@ -183,24 +182,23 @@ function LegacyGamersPage({ me, accountLoading, accountError }: GamersAccount) {
     if (!gamer.openToChallenge) return;
     setNotice("");
     setMemberError("");
-    setWhistleProfileId(null);
     setChallengeTarget(gamer);
   }
 
-  function toggleWhistle(gamer: GamerDiscoveryItem) {
+  function canOpenWhistle() {
     if (!me) {
       const href = authenticationHref("/gamers?view=gaming");
       if (href) window.location.assign(href);
-      return;
+      return false;
     }
     if (!isGamer) {
       setMemberError("");
       setNotice("Join Gamers before sending a Gamer Whistle.");
-      return;
+      return false;
     }
     setNotice("");
     setMemberError("");
-    setWhistleProfileId((current) => (current === gamer.id ? null : gamer.id));
+    return true;
   }
 
   function renderCards(items: GamerDiscoveryItem[]) {
@@ -223,7 +221,7 @@ function LegacyGamersPage({ me, accountLoading, accountError }: GamersAccount) {
       <div className="gamer-challenger-grid">
         {items.map((gamer) => {
           const isOwn = me?.presentation.username === gamer.presentation.username;
-          const whistleOpen = whistleProfileId === gamer.id;
+
           return (
             <GamerHudCard
               key={gamer.id}
@@ -232,11 +230,10 @@ function LegacyGamersPage({ me, accountLoading, accountError }: GamersAccount) {
               isOwn={isOwn}
               challengeLabel="Set up to challenge"
               challengeDisabled={!gamer.openToChallenge}
-              whistleOpen={whistleOpen}
+
               whistleDisabled={!gamer.openToChallenge}
               onChallenge={() => openChallenge(gamer)}
-              onToggleWhistle={() => toggleWhistle(gamer)}
-              onCloseWhistle={() => setWhistleProfileId(null)}
+              canOpenWhistle={canOpenWhistle}
             />
           );
         })}

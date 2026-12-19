@@ -218,6 +218,7 @@ test("Whistle uses the shared palette on its board, room and actions", async () 
   for (const [selector, prop, value] of [
     [".panel.hooma-whistle-board", "background", "var(--hooma-palette-surface)"],
     [".panel.hooma-whistle-board", "color", "var(--hooma-palette-text)"],
+    [".whistle-input-row input", "background", "var(--hooma-palette-surface)"],
     [".whistle-action.whistle-action", "background", "transparent"],
     [".whistle-action.whistle-action", "color", "var(--hooma-palette-text)"],
     [".whistle-action__label", "color", "inherit"],
@@ -553,7 +554,6 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "user-card.css: .user-card__primary",
     "user-card.css: .user-card__actions > .profile-whistle--sheet",
     "user-card.css: .user-card__actions .profile-whistle__heading button",
-    "user-card.css: .user-card__actions .whistle-composer--compact input",
     "play.css: .pickup-match-card-pro__pitch-mark",
     "play.css: .formation-pitch",
     "play.css: .formation-slot__marker",

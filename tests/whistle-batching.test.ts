@@ -138,7 +138,7 @@ test("Whistle list hydrates all transient bodies with one batch read", async () 
       ["two", "second whistle"],
     ],
   );
-  assert.equal(result.remainingToday, 8);
+  assert.equal(result.remainingToday, 30);
 });
 
 test("Athletes Whistle authorizes through active Athletes membership and uses shared quota", async () => {
@@ -183,9 +183,9 @@ test("Athletes Whistle authorizes through active Athletes membership and uses sh
 
   assert.deepEqual(calls, [["athlete-1", "athletes-community-1"]]);
   assert.deepEqual(created, [
-    { contextType: "ATHLETES", contextId: "athletes-community-1", dailyLimit: 11 },
+    { contextType: "ATHLETES", contextId: "athletes-community-1", dailyLimit: 33 },
   ]);
-  assert.equal(result.remainingToday, 10);
+  assert.equal(result.remainingToday, 32);
 });
 
 test("Ride Whistle authorizes through Ride domain and commits owner notification intent without body", async () => {
@@ -495,7 +495,7 @@ test("Whistle returns its committed quota without fallible post-commit I/O", asy
     repository: {
       async createWithDailyQuota(input) {
         committed = true;
-        return { ...input, quotaUsed: 11, resetsAt: input.expiresAt };
+        return { ...input, quotaUsed: 33, resetsAt: input.expiresAt };
       },
       async quota(_userId, now) {
         if (committed) throw new Error("post-commit quota read unavailable");

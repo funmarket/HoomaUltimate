@@ -1,9 +1,13 @@
+import type { WhistleDraft } from "@hooma/contracts/whistle";
 import { useCallback } from "react";
 import { useHoomaFrontend } from "../context";
 import { listEventWhistles, sendEventWhistle } from "./event-api";
 import { WhistleComposer } from "./WhistleComposer";
 import { useWhistleConversation } from "./useWhistleConversation";
 import { WhistleRoom } from "./WhistleRoom";
+import { WhistleClose, WhistleDisclosure } from "./WhistleDisclosure";
+import { useIdentityScope } from "../identity-scope";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 
 type BoardContext =
   | "COMMUNITY"
@@ -13,10 +17,6 @@ type BoardContext =
   | "RIDE"
   | "RIDE_PARTICIPATION"
   | "RIDE_REQUEST_RESPONSE";
-
-/** Private Ride contexts: a refusal means the viewer has no access (now), so the board stays hidden. */
-const isPrivateRideContext = (contextType: BoardContext) =>
-  contextType === "RIDE_PARTICIPATION" || contextType === "RIDE_REQUEST_RESPONSE";
 
 type WhistleBoardProps = {
   readonly contextType: BoardContext;
@@ -38,14 +38,31 @@ function resetLabel(value: string): string {
       }).format(date);
 }
 
-function WhistleBoard({
+function WhistleBoard(props: WhistleBoardProps) {
+  const account = useIdentityScope();
+  const { language } = useHoomaTranslation();
+  const title = language === "ar" ? "لوحة الويسل" : "Whistle Board";
+  return (
+    <WhistleDisclosure
+      key={JSON.stringify([account, props.contextType, props.contextId])}
+      label={title}
+    >
+      {({ id, close }) => <WhistleBoardContent {...props} id={id} onClose={close} title={title} />}
+    </WhistleDisclosure>
+  );
+}
+
+function WhistleBoardContent({
   contextType,
   contextId,
   eyebrow,
   emptyTitle,
   emptyText,
   canCompose = true,
-}: WhistleBoardProps) {
+  id,
+  title,
+  onClose,
+}: WhistleBoardProps & { id: string; title: string; onClose: () => void }) {
   const { api, transport } = useHoomaFrontend();
   const fetchPage = useCallback(
     (cursor?: string) =>
@@ -68,7 +85,7 @@ function WhistleBoard({
   );
 
   const send = useCallback(
-    (body: string) => {
+    (body: WhistleDraft) => {
       if (contextType === "COMMUNITY") return api.whistles.sendToCommunity(contextId, body);
       if (contextType === "ATHLETES") return api.whistles.sendToAthletes(contextId, body);
       if (contextType === "TEAM") return api.whistles.sendToTeam(contextId, body);
@@ -90,72 +107,61 @@ function WhistleBoard({
     loadingOlder,
     sending,
     authorized,
-    deniedStatus,
     error,
     loadOlder,
     submit,
+    sendPreset,
+    animatedWhistleId,
   } = useWhistleConversation({
     list: fetchPage,
     send,
     canCompose,
-    initiallyAuthorized: contextType !== "EVENT",
+    initiallyAuthorized: false,
     poll: true,
   });
 
-  // A suspended Team member stays on the Team page but sees why the Team Room is closed to them.
-  if (contextType === "TEAM" && !loading && !authorized)
-    return deniedStatus === 403 && error ? (
-      <article className="panel hooma-hq-module whistle-module">
-        <span className="eyebrow">{eyebrow}</span>
-        <p className="muted" role="status">
-          {error}
-        </p>
-      </article>
-    ) : null;
-
-  if (
-    (contextType === "EVENT" ||
-      contextType === "ATHLETES" ||
-      contextType === "RIDE" ||
-      isPrivateRideContext(contextType)) &&
-    !loading &&
-    !authorized
-  )
-    return null;
-
   return (
     <article
+      id={id}
+      aria-label={title}
       className={`panel hooma-hq-module whistle-module hooma-whistle-board hooma-whistle-board--${contextType.toLowerCase()}`}
     >
       <div className="whistle-heading">
         <div>
           <span className="eyebrow">{eyebrow}</span>
-          <h2>Whistle Board</h2>
+          <h2>{title}</h2>
         </div>
-        <span className="whistle-quota">
-          <strong>{feed.remainingToday}</strong>/11 left today
-        </span>
+        {authorized && feed.resetsAt ? (
+          <span className="whistle-quota">
+            <strong>{feed.remainingToday}</strong>/{feed.dailyLimit ?? 11} left today
+          </span>
+        ) : null}
+        <WhistleClose onClose={onClose} />
       </div>
-      <p className="whistle-rule">
-        33 graphemes per Whistle. Your 11 daily Whistles reset at local midnight. Each message
-        expires at its sender&apos;s next local midnight. Available Whistles disappear at the same
-        reset.
-      </p>
-      {feed.resetsAt ? (
+      {authorized ? (
+        <p className="whistle-rule">
+          33 graphemes per Whistle. Quotas reset at local midnight. Messages expire at the
+          sender&apos;s next local midnight.
+        </p>
+      ) : null}
+      {authorized && feed.resetsAt ? (
         <small className="muted">Next reset: {resetLabel(feed.resetsAt)}</small>
       ) : null}
 
       {error ? <div className="error-box">{error}</div> : null}
-      <WhistleRoom
-        items={feed.items}
-        loading={loading}
-        emptyText={`${emptyTitle} ${emptyText}`}
-        hasOlder={Boolean(feed.nextCursor)}
-        loadingOlder={loadingOlder}
-        onLoadOlder={() => void loadOlder()}
-      />
+      {authorized || loading ? (
+        <WhistleRoom
+          items={feed.items}
+          animatedWhistleId={animatedWhistleId}
+          loading={loading}
+          emptyText={`${emptyTitle} ${emptyText}`}
+          hasOlder={Boolean(feed.nextCursor)}
+          loadingOlder={loadingOlder}
+          onLoadOlder={() => void loadOlder()}
+        />
+      ) : null}
 
-      {canCompose ? (
+      {canCompose && authorized ? (
         <WhistleComposer
           label="Send a signal"
           placeholder="Pitch at 7? ⚽"
@@ -164,6 +170,9 @@ function WhistleBoard({
           onSubmit={submit}
           sending={sending}
           remaining={feed.remainingToday}
+          dailyLimit={feed.dailyLimit}
+          onSelectPreset={sendPreset}
+          pickerError={error}
           variant="context"
         />
       ) : null}

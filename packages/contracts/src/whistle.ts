@@ -60,3 +60,52 @@ export type WhistleBoardPage = {
   }[];
   readonly nextCursor: string | null;
 };
+
+// Wire identity is independent of locale; the Redis fallback is readable by old clients.
+export const HOOMA_G_PRESETS = [
+  "goal",
+  "miss",
+  "easy",
+  "pass",
+  "respect",
+  "how",
+  "go",
+  "no",
+  "calm",
+  "sorry",
+  "save",
+] as const;
+export const hoomaGPresetSchema = z.enum(HOOMA_G_PRESETS);
+export type HoomaGPreset = z.infer<typeof hoomaGPresetSchema>;
+
+export const HOOMA_G_ENGLISH = {
+  goal: "Golazo!",
+  miss: "Missed it",
+  easy: "Too easy",
+  pass: "Nice pass",
+  respect: "Respect",
+  how: "How?!",
+  go: "Let’s go",
+  no: "Not today",
+  calm: "Stay calm",
+  sorry: "My bad",
+  save: "What a save!",
+} satisfies Record<HoomaGPreset, string>;
+
+export type WhistleDraft = string | { readonly hoomaG: HoomaGPreset };
+export function whistleSendPayload(draft: WhistleDraft) {
+  return typeof draft === "string" ? { body: draft } : draft;
+}
+
+export const whistleSendSchema = z.union([
+  z.object({
+    body: z.string().min(1),
+    hoomaG: z.never().optional(),
+    notificationId: z.string().min(1).max(128).optional(),
+  }),
+  z.object({
+    hoomaG: hoomaGPresetSchema,
+    body: z.never().optional(),
+    notificationId: z.string().min(1).max(128).optional(),
+  }),
+]);

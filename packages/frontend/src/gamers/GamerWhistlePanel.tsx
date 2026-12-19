@@ -1,3 +1,4 @@
+import type { WhistleDraft } from "@hooma/contracts/whistle";
 import { useCallback } from "react";
 import { useHoomaFrontend } from "../context";
 import { WhistleComposer } from "../whistle/WhistleComposer";
@@ -6,10 +7,12 @@ import { useWhistleConversation } from "../whistle/useWhistleConversation";
 import { listGamerWhistles, sendGamerWhistle } from "./gamer-whistle-api";
 
 export function GamerWhistlePanel({
+  id,
   otherProfileId,
   recipientName,
   onClose,
 }: {
+  readonly id: string;
   readonly otherProfileId: string;
   readonly recipientName: string;
   readonly onClose: () => void;
@@ -20,14 +23,25 @@ export function GamerWhistlePanel({
     [transport, otherProfileId],
   );
   const send = useCallback(
-    (body: string) => sendGamerWhistle(transport, otherProfileId, body),
+    (body: WhistleDraft) => sendGamerWhistle(transport, otherProfileId, body),
     [transport, otherProfileId],
   );
-  const { feed, body, setBody, loading, loadingOlder, sending, error, loadOlder, submit } =
-    useWhistleConversation({ list, send });
+  const {
+    feed,
+    body,
+    setBody,
+    loading,
+    loadingOlder,
+    sending,
+    error,
+    loadOlder,
+    submit,
+    sendPreset,
+    animatedWhistleId,
+  } = useWhistleConversation({ list, send });
 
   return (
-    <section className="gamer-whistle-panel" aria-label={`Whistle ${recipientName}`}>
+    <section id={id} className="gamer-whistle-panel" aria-label={`Whistle ${recipientName}`}>
       <div className="gamer-whistle-panel-heading">
         <div>
           <span>DIRECT WHISTLE</span>
@@ -40,6 +54,7 @@ export function GamerWhistlePanel({
 
       <WhistleRoom
         items={feed.items}
+        animatedWhistleId={animatedWhistleId}
         loading={loading}
         emptyText="No Whistles between you today."
         hasOlder={Boolean(feed.nextCursor)}
@@ -55,6 +70,9 @@ export function GamerWhistlePanel({
         onSubmit={submit}
         sending={sending}
         remaining={feed.remainingToday}
+        dailyLimit={feed.dailyLimit}
+        onSelectPreset={sendPreset}
+        pickerError={error}
         variant="gamer"
       />
 

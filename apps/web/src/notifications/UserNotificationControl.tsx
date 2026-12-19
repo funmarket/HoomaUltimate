@@ -645,9 +645,6 @@ export function UserNotificationControl({
           aria-label={t("conversation", "Whistle conversation")}
           onCancel={closeConversation}
           onClose={closeConversation}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeConversation();
-          }}
         >
           <Suspense
             fallback={<p className="status">{t("loadingConversation", "Loading conversation…")}</p>}

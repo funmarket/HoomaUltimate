@@ -1,3 +1,5 @@
+import type { WhistleQuotaScope } from "../domain/ordinary-whistle-quota.js";
+
 export type WhistleContextType =
   | "COMMUNITY"
   | "EVENT"
@@ -43,6 +45,7 @@ export interface WhistleRepository {
     input: WhistleMetadataInsert & {
       timeZone: string;
       dailyLimit: number;
+      quotaScope?: WhistleQuotaScope;
       notificationRecipientUserId?: string;
       notifyPublicParticipants?: boolean;
     },
@@ -58,7 +61,14 @@ export interface WhistleRepository {
     userId: string,
     now: Date,
     timeZone?: string,
-  ): Promise<{ used: number; resetsAt: Date; timeZone: string }>;
+  ): Promise<{
+    used: number;
+    resetsAt: Date;
+    timeZone: string;
+    groupUsed?: number;
+    privateUsed?: number;
+    scopeResetsAt?: Date | null;
+  }>;
   listActive(
     contextType: WhistleContextType,
     contextId: string,

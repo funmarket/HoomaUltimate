@@ -61,6 +61,10 @@ test("Match Whistle loads older history by cursor and keeps it through a refresh
       React.createElement(TeamGameMatchWhistlePanel, { gameId: "g1" }),
     ),
   );
+  assert.deepEqual(cursors, []);
+  const trigger = view.getByRole("button", { name: "Match Whistle" });
+  assert.equal(trigger.getAttribute("aria-expanded"), "false");
+  rtl.fireEvent.click(trigger);
   await view.findByText("body m3");
   assert.equal(view.queryByText("body m1"), null);
   rtl.fireEvent.click(await view.findByRole("button", { name: /older/i }));
@@ -72,5 +76,9 @@ test("Match Whistle loads older history by cursor and keeps it through a refresh
   assert.equal(view.getAllByText("body m2").length, 1);
   assert.equal(view.queryByRole("button", { name: /older/i }), null);
   assert.deepEqual(cursors, [null, "c1", null]);
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
+  rtl.fireEvent.click(view.getByRole("button", { name: "Close Whistle" }));
+  assert.equal(view.queryByRole("log"), null);
+  assert.equal(document.activeElement, trigger);
   rtl.cleanup();
 });

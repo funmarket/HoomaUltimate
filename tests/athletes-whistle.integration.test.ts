@@ -261,7 +261,7 @@ test("Athletes Whistle is a private active-member board on the shared transient 
       resetsAt: string;
     };
     assert.equal(sentPayload.whistle.body, durableSecret);
-    assert.equal(sentPayload.remainingToday, 10);
+    assert.equal(sentPayload.remainingToday, 32);
     assert.equal(
       await redisCommand(["GET", `whistle:body:${sentPayload.whistle.id}`]),
       durableSecret,
@@ -328,10 +328,19 @@ test("Athletes Whistle is a private active-member board on the shared transient 
       });
       assert.equal(response.status, 201);
     }
-    const eleventhTotal = await postWhistle(base, founder.cookie, athletes.id, "eleventh total");
-    assert.equal(eleventhTotal.status, 201);
-    const twelfthTotal = await postWhistle(base, founder.cookie, athletes.id, "twelfth denied");
-    assert.equal(twelfthTotal.status, 429);
+    const acrossRooms = await postWhistle(base, founder.cookie, athletes.id, "across rooms");
+    assert.equal(acrossRooms.status, 201);
+    assert.equal(((await acrossRooms.json()) as { remainingToday: number }).remainingToday, 22);
+    await db.whistleQuota.update({
+      where: { userId: founder.userId },
+      data: { used: 32, groupUsed: 32 },
+    });
+    const finalSlot = await postWhistle(base, founder.cookie, athletes.id, "final group slot");
+    assert.equal(finalSlot.status, 201);
+    assert.equal(
+      (await postWhistle(base, founder.cookie, athletes.id, "group denied")).status,
+      429,
+    );
 
     const expiredId = `expired-athletes-whistle-${suffix}`;
     await db.$executeRaw(Prisma.sql`

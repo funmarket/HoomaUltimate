@@ -139,8 +139,7 @@
 
 .profile-edit-form,
 .profile-edit-fields,
-.profile-inline-state,
-.profile-whistle {
+.profile-inline-state {
   display: grid;
   gap: 12px;
   min-width: 0;

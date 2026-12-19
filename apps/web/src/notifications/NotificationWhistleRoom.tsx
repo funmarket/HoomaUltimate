@@ -1,7 +1,13 @@
+import type { WhistleDraft } from "@hooma/contracts/whistle";
 import { useInboxText, whistleRoomCopy, whistleComposerCopy } from "./use-inbox-text";
 import type { WhistleNotificationAction } from "@hooma/contracts/whistle";
-import { useCallback, useEffect, useMemo } from "react";
-import { useWhistleConversation, WhistleRoom, WhistleComposer } from "@hooma/frontend/whistle";
+import { useCallback, useMemo } from "react";
+import {
+  useWhistleConversation,
+  WhistleRoom,
+  WhistleComposer,
+  useWhistleExpiry,
+} from "@hooma/frontend/whistle";
 import { createProfileApi } from "@hooma/frontend/profile";
 import { useHoomaFrontend } from "@hooma/frontend/shell";
 
@@ -22,6 +28,7 @@ export function NotificationWhistleRoom({
   >;
 }) {
   const { t, language } = useInboxText();
+  const expired = useWhistleExpiry(expiresAt);
   const { api, transport } = useHoomaFrontend();
   const profile = useMemo(() => createProfileApi(transport), [transport]);
   const list = useCallback(
@@ -29,7 +36,7 @@ export function NotificationWhistleRoom({
     [api, notificationId],
   );
   const send = useCallback(
-    (body: string) => {
+    (body: WhistleDraft) => {
       if (replyUsername) return profile.sendDirectWhistle(replyUsername, body, notificationId);
       if (replyContext?.kind === "RIDE")
         return api.whistles.sendToRide(replyContext.contextId, body, notificationId);
@@ -51,18 +58,16 @@ export function NotificationWhistleRoom({
     load,
     loadOlder,
     submit,
+    sendPreset,
+    animatedWhistleId,
   } = useWhistleConversation({
     list,
     send,
+    enabled: !expired,
     canCompose: Boolean(replyUsername || replyContext),
     initiallyAuthorized: false,
     poll: true,
   });
-
-  useEffect(() => {
-    const expiry = window.setTimeout(onClose, Math.max(0, Date.parse(expiresAt) - Date.now()));
-    return () => window.clearTimeout(expiry);
-  }, [expiresAt, onClose]);
 
   return (
     <section
@@ -112,19 +117,24 @@ export function NotificationWhistleRoom({
           {t("retryConversation", "Retry conversation")}
         </button>
       ) : null}
-      <WhistleRoom
-        text={whistleRoomCopy(t)}
-        items={feed.items}
-        loading={loading}
-        emptyText={t(
-          "emptyNotificationConversation",
-          "No Whistles are available in this conversation.",
-        )}
-        hasOlder={Boolean(feed.nextCursor)}
-        loadingOlder={loadingOlder}
-        onLoadOlder={() => void loadOlder()}
-      />
-      {(replyUsername || replyContext) && authorized ? (
+      {expired ? (
+        <p role="status">{t("unavailable", "This Whistle conversation is unavailable.")}</p>
+      ) : (
+        <WhistleRoom
+          text={whistleRoomCopy(t)}
+          items={feed.items}
+          animatedWhistleId={animatedWhistleId}
+          loading={loading}
+          emptyText={t(
+            "emptyNotificationConversation",
+            "No Whistles are available in this conversation.",
+          )}
+          hasOlder={Boolean(feed.nextCursor)}
+          loadingOlder={loadingOlder}
+          onLoadOlder={() => void loadOlder()}
+        />
+      )}
+      {!expired && (replyUsername || replyContext) && authorized ? (
         <WhistleComposer
           text={whistleComposerCopy(t)}
           label={t("replyLabel", "Reply to this conversation")}
@@ -134,6 +144,9 @@ export function NotificationWhistleRoom({
           onSubmit={submit}
           sending={sending}
           remaining={feed.remainingToday}
+          dailyLimit={feed.dailyLimit}
+          onSelectPreset={sendPreset}
+          pickerError={error}
           variant="direct"
           compact
         />

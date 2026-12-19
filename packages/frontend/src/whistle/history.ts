@@ -1,7 +1,7 @@
 import type { WhistleList, WhistleListItem } from "../api";
 
 export function emptyWhistleList(): WhistleList {
-  return { items: [], remainingToday: 11, resetsAt: "", nextCursor: null };
+  return { items: [], remainingToday: 0, resetsAt: "", nextCursor: null };
 }
 
 export function whistleListPath(path: string, cursor?: string): string {
@@ -30,6 +30,7 @@ export function mergeNewestWhistlePage(current: WhistleList, incoming: WhistleLi
   return {
     items: mergeItems(current.items, incoming.items, now),
     ...(incoming.serverNow ? { serverNow: incoming.serverNow } : {}),
+    ...(incoming.dailyLimit !== undefined && { dailyLimit: incoming.dailyLimit }),
     remainingToday: incoming.remainingToday,
     resetsAt: incoming.resetsAt,
     nextCursor: overlapsLoadedHistory ? current.nextCursor : incoming.nextCursor,
@@ -41,6 +42,7 @@ export function mergeOlderWhistlePage(current: WhistleList, incoming: WhistleLis
   return {
     items: mergeItems(current.items, incoming.items, now),
     ...(incoming.serverNow ? { serverNow: incoming.serverNow } : {}),
+    ...(incoming.dailyLimit !== undefined && { dailyLimit: incoming.dailyLimit }),
     remainingToday: incoming.remainingToday,
     resetsAt: incoming.resetsAt,
     nextCursor: incoming.nextCursor,

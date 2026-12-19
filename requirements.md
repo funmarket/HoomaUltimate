@@ -708,7 +708,7 @@ Current foundation requirements include:
 - Game-side tactics: accepting a Challenge creates the TeamGame with `kind=CHALLENGE`, the Challenge `format`, and a squad plus published formation for each side snapshotted from that Team's published lineup for the format (a player on both lineups stays on the home side and the away formation then needs its coach to complete it). Each side's formation, starters and ordered bench are edited only by a manager with `MANAGE_LINEUP` for that Team through `PUT /api/v1/teams/games/:gameId/sides/:side/formation`; members and managers of either Team read both sides, including drafts, through `GET /api/v1/teams/games/:gameId/tactics`, and the opponent side is read-only. Game edits never change the Team-wide lineup; published versions stay as history.
 - Match check-in: a participant in the game's current squad checks in through `POST /api/v1/teams/games/:gameId/check-in` (optional latitude/longitude) from 60 minutes before a confirmed kickoff until the game ends (kickoff when no end is set). It is idempotent, one record per game and User, and rejected for non-squad Users and for unconfirmed, completed or cancelled games. Members of either Team read attendance through `GET /api/v1/teams/games/:gameId/check-ins`. The timing is the shared matchday source in `@hooma/domain/matchday`, also used by Play Events.
 - Squad management: a manager with `MANAGE_LINEUP` for a side adds an active Team player (`POST /api/v1/teams/games/:gameId/sides/:side/participants`) or removes one (`DELETE .../participants/:userId`) while the game is open. A removed player is restored if re-added; a starter of the current formation must be replaced in the formation before removal, and removal clears the player's bench place.
-- Team discipline: only the direct Team Coach issues a Yellow Card (`POST /api/v1/teams/:teamId/players/:userId/yellow-cards`) to an active Team player. Two Yellow Cards within the same Team automatically produce a Red Card, which suspends the player from that Team's Team Room for three days. Thresholds and duration are the canonical Teams policy (`team-discipline-policy.ts`). A Red Card never restricts squad selection, match participation, check-in or any other HOOMA domain, and Team cards are independent of Identity moderation and Pitch warnings. Cards are permanent history; the Coach corrects one by voiding it (`POST /api/v1/teams/:teamId/discipline/:cardId/void`), and voiding a Red lifts its suspension, and voiding a Yellow Card that produced a Red voids that Red in the same step (the other Yellow stays on the ledger as consumed). The Coach reads the Team ledger and a player reads only their own cards (`GET /api/v1/teams/:teamId/discipline`). Issuance and automatic Red creation are atomic per player. `TeamDisciplineService.requireTeamRoomAccess` is the enforcement port for the Team Room, the permanent Team conversation on the global Whistle `TEAM` context (`/api/v1/whistles/contexts/TEAM/:teamId`, shown on the Team page). Global Whistle reaches it through a narrow Teams-provided authorizer: anyone who can view the Team (active players, managers, Platform Admin) reads and posts with the personal Whistle rules (33 graphemes, 11 a day, next-midnight expiry); everyone else gets not-found, and a player with an active Red gets `TEAM_ROOM_SUSPENDED` (403) for read and post until the suspension ends or the Red is voided. The suspension affects only this room. No expiry or reset rule exists beyond the suspension ending.
+- Team discipline: only the direct Team Coach issues a Yellow Card (`POST /api/v1/teams/:teamId/players/:userId/yellow-cards`) to an active Team player. Two Yellow Cards within the same Team automatically produce a Red Card, which suspends the player from that Team's Team Room for three days. Thresholds and duration are the canonical Teams policy (`team-discipline-policy.ts`). A Red Card never restricts squad selection, match participation, check-in or any other HOOMA domain, and Team cards are independent of Identity moderation and Pitch warnings. Cards are permanent history; the Coach corrects one by voiding it (`POST /api/v1/teams/:teamId/discipline/:cardId/void`), and voiding a Red lifts its suspension, and voiding a Yellow Card that produced a Red voids that Red in the same step (the other Yellow stays on the ledger as consumed). The Coach reads the Team ledger and a player reads only their own cards (`GET /api/v1/teams/:teamId/discipline`). Issuance and automatic Red creation are atomic per player. `TeamDisciplineService.requireTeamRoomAccess` is the enforcement port for the Team Room, the permanent Team conversation on the global Whistle `TEAM` context (`/api/v1/whistles/contexts/TEAM/:teamId`, shown on the Team page). Global Whistle reaches it through a narrow Teams-provided authorizer: anyone who can view the Team (active players, managers, Platform Admin) reads and posts with the personal Whistle rules (33 graphemes, shared group allowance, next-local-midnight expiry); everyone else gets not-found, and a player with an active Red gets `TEAM_ROOM_SUSPENDED` (403) for read and post until the suspension ends or the Red is voided. The suspension affects only this room. No expiry or reset rule exists beyond the suspension ending.
 - Game scheduling: either Team's manager with `MANAGE_TEAM_EVENTS` proposes a kickoff, end and venue for a game (`POST /api/v1/teams/games/:gameId/schedule-proposals`); only one proposal is open per game and a newer one supersedes it. The other Team's manager accepts or declines, and the proposing Team withdraws (`.../:proposalId/accept|decline|withdraw`). Accepting writes the kickoff, end and venue onto the game and confirms it, which is what opens check-in on the shared matchday timing. A proposal must end after it starts and kick off in the future; accepting a stale proposal is refused. Accept and propose are serialised per game.
 - Match screen: the one shared Team game page carries the matchday sections phone-first in a single column with existing 44px visible controls (new/remodeled controls require actual 48 × 48 CSS px targets under §3.0): squad add/remove on the managed side, check-in with the attendance count (squad participants, guests included, may read attendance), the schedule proposal answer/withdraw flow, and for the Coach a Team cards panel (issue Yellow, ledger, void) in the Coach control room. The server decides every capability; the UI only reflects it.
 - Game lifecycle: the Coach of either Team cancels a game (`POST /api/v1/teams/games/:gameId/cancel`) only before kickoff (or while it has no kickoff); a started, completed or cancelled game cannot be cancelled. Cancelling closes the game's pending schedule proposal and pending guest invitations in the same step. A confirmed game completes automatically, by the Worker, once its canonical matchday window has closed (`matchdayChatWindow`: six hours after the agreed end, or after kickoff when no end was agreed); no separate duration is calculated. Match Whistle access follows this lifecycle when it is added.
@@ -1304,17 +1304,11 @@ Maximum:
 
 The server-authoritative validation must use grapheme clusters rather than byte count or naive UTF-16 `.length`.
 
-## 21.2 Global daily quota
+## 21.2 Daily allowance per account
 
-Maximum:
-
-```text
-11 total Whistles per user per UTC calendar day
-```
-
-The quota is global across every enabled Whistle context, not 11 per Team/Event/Community.
-
-Quota enforcement must be concurrency-safe.
+- **33 ordinary group Whistles** across the authorized Team Room, Community, Play Event and Athletes rooms combined, not per room or shared by its members.
+- **11 ordinary private Whistles**, separate from the group allowance. User and Gamer conversations and existing Ride coordination retain the 11-send pool. Match Whistle keeps its own rules (§12).
+- The server chooses the pool from the authorized conversation and returns its limit, remaining sends and reset on read and send. Both pools share the existing account lock and reset. In an existing window with older unclassified usage, that usage counts conservatively against both pools until their established reset.
 
 ## 21.3 Storage invariant
 
@@ -1331,25 +1325,16 @@ Whistle body:
 
 PostgreSQL stores metadata/quota/context/expiry information only.
 
-## 21.4 UTC daily reset and direct visibility
+## 21.4 Local daily reset and direct visibility
 
-Whistle operates in one UTC-day session:
+- Ordinary messages expire at the sender's next local midnight, not 24 hours after send. The server records one immutable expiry for all viewers.
+- Used capacity does not roll over. Changing device timezone cannot advance the established quota reset or replenish usage early.
+- After context authorization, live bodies are shown directly. There is no Reveal action, per-viewer timer or restart. Worker cleanup removes expired metadata; physical cleanup timing does not extend visibility.
+- HOOMA-G opens an anchored composer popup without resizing or repositioning history. Choosing one of the 11 supplied footballs sends that preset immediately as one ordinary Whistle, without including or clearing any typed draft. A confirmed send closes the picker; a refusal stays visible. Animation is sender-confirmed only, once, respecting reduced motion.
+- Embedded Whistle boards (including Match Whistle) start folded and fetch history only when explicitly opened. Open panels stay open through refresh, send and view updates until closed or the owning context is left. Expiry or loss of access hides protected content without automatically dismissing the panel.
+- Read messages oldest to newest with the latest at the bottom. Follow smoothly when the reader is already at the bottom; preserve their position while they read older messages. Latest returns to the bottom. Reduced motion uses an immediate scroll. The goalkeeper art keeps the regular ball height and gets additional width for the gloves.
 
-```text
-00:00:00 UTC -> next 00:00:00 UTC
-```
-
-Requirements:
-
-- every Whistle expires at the next UTC midnight regardless of when during the day it was created;
-- a Whistle created shortly before midnight does not receive an additional rolling 24-hour lifetime;
-- the user's daily usage resets to zero at `00:00 UTC` and the next UTC day begins with all 11 sends available;
-- unused sends never carry over into the next UTC day;
-- previous-day Whistle bodies expire from Redis at the UTC reset and cannot be read afterward;
-- expired PostgreSQL metadata is deleted by the Whistle cleanup path and must never become permanent Whistle history;
-- product visibility and quota reset are effective at midnight even if physical PostgreSQL cleanup is triggered by the next Whistle list/send operation;
-- after context authorization, Whistle bodies are shown directly in the authorized feed;
-- there is no Reveal action, per-viewer reveal window, seen key or ability to restart a viewing timer.
+- The allowlisted preset and plain English fallback live only with the transient body. The artwork is shared; the preset caption is displayed in each viewer's app language, preserving approved English and Tunisian Arabic and falling back to English. Typed messages are never translated. Older clients receive normal readable text.
 
 ## 21.5 Context authorization
 
@@ -1758,7 +1743,7 @@ Pitch customer availability (merged into the foundation, hosted and physical-pho
 
 Ride continuity: after confirmed driver acceptance, public advertisement leaves the authoritative public feed; authorized passenger and selected driver can find their live Ride in My Rides and use the canonical private continuation. No rejected or unrelated actor gains access. Account transitions, authorization denial and stale responses must not retain or restore another identity's protected data. These are target acceptance conditions, not a declaration that all current candidates are released. Active Ride continuity and the shared Ride eligibility module are merged into the foundation; hosted acceptance, the D11/D14 audience and notification behavior (Notifications PR still open) and the migration/release gates remain pending.
 
-Whistle day boundary: the implemented, merged and released Whistle quota, expiry and reset (§21.2, §21.4) use the **UTC** calendar day. The Product Owner has approved a local-time direction for the Whistle day. The open, unmerged Notifications candidate (#573, head 0f60f824, exact-head CI not green at last inspection because of a shared Ride timing failure) implements a detailed version: the device IANA zone from the shared detector, the server computing each sender's next local midnight as an immutable UTC expiry shared by both participants, one account-serialized `WhistleQuota` record (zone, used, reset) replacing UTC-day metadata counting, zone changes retaining usage and choosing the first midnight in the new zone no earlier than the established reset, and a migration plus an API/Worker cutover that is not safe for mixed old/new writers. Those mechanics are that candidate's proposal: the owner approval verified here covers the local-time direction, not each detailed mechanic, and none of it is merged, migrated or released. Until #573 merges and is released, §21.2–§21.5 UTC text is current behavior. Do not describe local-day quota or expiry as live.
+Whistle day boundary: use the released account-serialized local-day rules and scoped allowances in §21.2–§21.4. The older UTC-only behavior and #573 checkpoint are historical, not the current rules.
 
 Appearance: the Light palette update is merged on the foundation's single Global Theme authority (`--app-*`/`--hooma-ui-*` tokens); domains consume the tokens and do not carry their own palettes. A residual Light-mode contrast pairing (selected Pitch availability tab text/fill, about 4.27:1) is assigned to the Global Appearance task, not to Pitch.
 

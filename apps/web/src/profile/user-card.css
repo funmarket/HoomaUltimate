@@ -378,22 +378,12 @@
 }
 
 .user-card__actions .whistle-composer--compact input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid rgba(49, 215, 255, 0.32);
   border-radius: 3px 10px 3px 10px;
-  background: #09100f;
-  color: var(--uc-text);
-  font: inherit;
   font-size: 16px;
 }
 
 .user-card__actions .whistle-composer--compact small {
-  color: var(--uc-text);
   font-size: 12px;
-  opacity: 0.8;
 }
 
 .user-card__actions .whistle-room {

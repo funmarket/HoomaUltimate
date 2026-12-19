@@ -14,7 +14,7 @@ registerHooks({
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 
-test("the User Card Whistle input accepts text, keeps it through a parent re-render and can be closed", async () => {
+test("the User Card preserves a typed draft through one-tap HOOMA-G and localizes only the preset", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   for (const [key, value] of Object.entries({
     window: dom.window,
@@ -34,7 +34,21 @@ test("the User Card Whistle input accepts text, keeps it through a parent re-ren
   const { AccountProvider } = await import("../apps/web/src/account/AccountProvider.js");
   const { UserWhistlePanel } = await import("../apps/web/src/profile/UserWhistlePanel.js");
 
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
+  const clock = Date.now();
+  const expiresAt = new Date(clock + 3_600_000).toISOString();
+  const sent: unknown[] = [];
+  const { changeInterfaceLanguage } = await import("@hooma/ui/i18n");
+  let saved:
+    | {
+        id: string;
+        body: string;
+        authorUserId: string;
+        createdAt: string;
+        expiresAt: string;
+        hoomaG: string;
+      }
+    | undefined;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/auth/session"))
       return json({
@@ -46,14 +60,38 @@ test("the User Card Whistle input accepts text, keeps it through a parent re-ren
         communities: [],
         athletesCommunities: [],
       });
-    if (url.pathname.includes("/whistles/users/"))
+    if (url.pathname.includes("/whistles/users/")) {
+      if (init?.method === "POST") {
+        sent.push(JSON.parse(String(init.body)));
+        saved = {
+          id: "save",
+          body: "⚽ What a save!",
+          authorUserId: "me1",
+          createdAt: new Date(clock + 1).toISOString(),
+          expiresAt,
+          hoomaG: "save",
+        };
+        return json(
+          { whistle: saved, remainingToday: 8, dailyLimit: 11, resetsAt: expiresAt },
+          201,
+        );
+      }
+      const ordinary = {
+        id: "ordinary",
+        body: "Typed text stays English",
+        authorUserId: "tony",
+        createdAt: new Date(clock).toISOString(),
+        expiresAt,
+      };
       return json({
-        items: [],
+        items: saved ? [ordinary, saved] : [ordinary],
         nextCursor: null,
-        remainingToday: 9,
-        resetsAt: null,
-        serverNow: null,
+        dailyLimit: 11,
+        remainingToday: saved ? 8 : 9,
+        resetsAt: expiresAt,
+        serverNow: new Date(clock).toISOString(),
       });
+    }
     return json({ items: [], isPlatformOwner: false, managerCapabilities: [] });
   }) as typeof fetch;
 
@@ -89,7 +127,30 @@ test("the User Card Whistle input accepts text, keeps it through a parent re-ren
     ((await view.findByPlaceholderText("Whistle Tony")) as HTMLInputElement).value,
     "hello",
   );
-  rtl.fireEvent.click(view.getByRole("button", { name: "Close Whistle" }));
-  assert.equal(view.queryByPlaceholderText("Whistle Tony"), null);
+  const trigger = view.getByRole("button", { name: "HOOMA-G" });
+  await rtl.act(async () => {
+    rtl.fireEvent.click(trigger);
+  });
+  const popup = view.getByRole("region", { name: "HOOMA-G" });
+  assert.equal(popup.querySelectorAll("img").length, 11);
+  assert.deepEqual(sent, []);
+  await rtl.act(async () => {
+    rtl.fireEvent.click(rtl.within(popup).getByRole("button", { name: "What a save!" }));
+  });
+  assert.deepEqual(sent, [{ hoomaG: "save" }]);
+  assert.equal(view.queryByRole("region", { name: "HOOMA-G" }), null);
+  assert.ok(document.activeElement === trigger, "focus returns to the picker trigger");
+  assert.equal(input.value, "hello");
+  assert.ok(view.container.querySelector(".whistle-hooma-g-ball.is-confirmed"));
+  assert.match(view.container.textContent ?? "", /8\/11/);
+  await rtl.act(async () => changeInterfaceLanguage("ar", { explicit: false }));
+  assert.ok(view.getByText("مريڨل ما تخافش"));
+  assert.ok(view.getByText("Typed text stays English"));
+  rtl.fireEvent.click(view.getByRole("button", { name: "سكّر الويسل" }));
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Whistle" }));
+  await view.findByText("مريڨل ما تخافش");
+  assert.equal(view.container.querySelector(".whistle-hooma-g-ball.is-confirmed"), null);
+  assert.deepEqual(sent, [{ hoomaG: "save" }]);
   rtl.cleanup();
+  dom.window.close();
 });

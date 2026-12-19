@@ -1,3 +1,4 @@
+import type { WhistleDraft } from "@hooma/contracts/whistle";
 import {
   useInboxText,
   whistleRoomCopy,
@@ -5,7 +6,12 @@ import {
 } from "../notifications/use-inbox-text";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { WhistleBoardCategory, WhistleBoardPage } from "@hooma/contracts/whistle";
-import { useWhistleConversation, WhistleComposer, WhistleRoom } from "@hooma/frontend/whistle";
+import {
+  useWhistleConversation,
+  WhistleComposer,
+  WhistleRoom,
+  useWhistleExpiry,
+} from "@hooma/frontend/whistle";
 import { useHoomaFrontend } from "@hooma/frontend/shell";
 import { ActivityTime } from "../activity/ActivityTime";
 import { useAccount } from "../account/AccountProvider";
@@ -24,27 +30,24 @@ type Row = WhistleBoardPage["items"][number];
 
 function BoardConversation({ row, onClose }: { readonly row: Row; readonly onClose: () => void }) {
   const { t } = useInboxText();
+  const expired = useWhistleExpiry(row.expiresAt);
   const { api } = useHoomaFrontend();
   const list = useCallback(
     (cursor?: string) => api.whistles.boardConversation(row.activityId, cursor),
     [api, row.activityId],
   );
   const send = useCallback(
-    (body: string) => api.whistles.sendBoardWhistle(row.activityId, body),
+    (body: WhistleDraft) => api.whistles.sendBoardWhistle(row.activityId, body),
     [api, row.activityId],
   );
   const controller = useWhistleConversation({
     list,
     send,
+    enabled: !expired,
     canCompose: row.canReply,
     initiallyAuthorized: false,
     poll: true,
   });
-
-  useEffect(() => {
-    const timer = window.setTimeout(onClose, Math.max(0, Date.parse(row.expiresAt) - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [onClose, row.expiresAt]);
 
   return (
     <section className="panel hooma-whistle-board-conversation" aria-label={row.label}>
@@ -55,16 +58,21 @@ function BoardConversation({ row, onClose }: { readonly row: Row; readonly onClo
         </button>
       </header>
       {controller.error ? <p role="alert">{controller.error}</p> : null}
-      <WhistleRoom
-        text={whistleRoomCopy(t)}
-        items={controller.feed.items}
-        loading={controller.loading}
-        emptyText={t("emptyBoardConversation", "No Whistles available.")}
-        hasOlder={Boolean(controller.feed.nextCursor)}
-        loadingOlder={controller.loadingOlder}
-        onLoadOlder={() => void controller.loadOlder()}
-      />
-      {row.canReply && controller.authorized ? (
+      {expired ? (
+        <p role="status">{t("emptyBoardConversation", "No Whistles available.")}</p>
+      ) : (
+        <WhistleRoom
+          text={whistleRoomCopy(t)}
+          items={controller.feed.items}
+          animatedWhistleId={controller.animatedWhistleId}
+          loading={controller.loading}
+          emptyText={t("emptyBoardConversation", "No Whistles available.")}
+          hasOlder={Boolean(controller.feed.nextCursor)}
+          loadingOlder={controller.loadingOlder}
+          onLoadOlder={() => void controller.loadOlder()}
+        />
+      )}
+      {!expired && row.canReply && controller.authorized ? (
         <WhistleComposer
           text={whistleComposerCopy(t)}
           label={t("replyLabel", "Reply to this conversation")}
@@ -73,6 +81,9 @@ function BoardConversation({ row, onClose }: { readonly row: Row; readonly onClo
           onChange={controller.setBody}
           onSubmit={controller.submit}
           remaining={controller.feed.remainingToday}
+          dailyLimit={controller.feed.dailyLimit}
+          onSelectPreset={controller.sendPreset}
+          pickerError={controller.error}
           sending={controller.sending}
           variant="direct"
         />
@@ -127,7 +138,6 @@ function MyWhistleBoard() {
 
   useEffect(() => {
     setPage({ items: [], nextCursor: null });
-    setSelected(null);
     void load();
     return () => {
       pending.current?.abort();

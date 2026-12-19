@@ -1,3 +1,6 @@
+import { hoomaGPresetSchema } from "@hooma/contracts/whistle";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { hoomaGCaption, hoomaGImage } from "./hooma-g";
 import { UserAvatar } from "@hooma/ui/media";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
@@ -6,6 +9,7 @@ import type { WhistleListItem } from "../api";
 
 type WhistleRoomProps = {
   readonly items: readonly WhistleListItem[];
+  readonly animatedWhistleId?: string | undefined;
   readonly loading?: boolean;
   readonly emptyText: string;
   readonly hasOlder?: boolean;
@@ -44,11 +48,14 @@ export function WhistleRoom({
   loadingOlder = false,
   onLoadOlder,
   text,
+  animatedWhistleId,
 }: WhistleRoomProps) {
   const { transport } = useHoomaFrontend();
+  const { language } = useHoomaTranslation();
   const roomRef = useRef<HTMLDivElement>(null);
   const wasPinnedRef = useRef(true);
-  const previousLastIdRef = useRef<string | null>(null);
+  const followingRef = useRef(false);
+  const previousLastRef = useRef<WhistleListItem | undefined>(undefined);
   const previousFirstIdRef = useRef<string | null>(null);
   const previousScrollHeightRef = useRef(0);
   const [showLatest, setShowLatest] = useState(false);
@@ -62,12 +69,16 @@ export function WhistleRoom({
     [items],
   );
   const firstId = chronologicalItems[0]?.id ?? null;
-  const lastId = chronologicalItems.at(-1)?.id ?? null;
+  const last = chronologicalItems.at(-1);
+  const lastId = last?.id ?? null;
 
   function scrollToLatest(behavior: ScrollBehavior = "smooth") {
     const room = roomRef.current;
     if (!room) return;
-    room.scrollTo({ top: room.scrollHeight, behavior });
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const motion = reduced ? "instant" : behavior;
+    followingRef.current = motion === "smooth";
+    room.scrollTo({ top: room.scrollHeight, behavior: motion });
     wasPinnedRef.current = true;
     setShowLatest(false);
   }
@@ -78,7 +89,7 @@ export function WhistleRoom({
     const prependedOlderHistory =
       previousFirstIdRef.current !== null &&
       firstId !== previousFirstIdRef.current &&
-      lastId === previousLastIdRef.current;
+      lastId === (previousLastRef.current?.id ?? null);
     if (prependedOlderHistory) {
       room.scrollTop += room.scrollHeight - previousScrollHeightRef.current;
     }
@@ -87,31 +98,45 @@ export function WhistleRoom({
   }, [firstId, lastId, hasOlder]);
 
   useLayoutEffect(() => {
-    if (!lastId) {
-      previousLastIdRef.current = null;
+    if (!last) {
+      previousLastRef.current = undefined;
+      followingRef.current = false;
+      setShowLatest(false);
       return;
     }
 
-    const isFirstLoadedMessage = previousLastIdRef.current === null;
-    const hasNewMessage =
-      previousLastIdRef.current !== null && previousLastIdRef.current !== lastId;
-
-    if (isFirstLoadedMessage || (hasNewMessage && wasPinnedRef.current)) {
-      scrollToLatest(isFirstLoadedMessage ? "auto" : "smooth");
-    } else if (hasNewMessage) {
+    const previous = previousLastRef.current;
+    const appended = Boolean(
+      previous &&
+      (last.createdAt.localeCompare(previous.createdAt) || last.id.localeCompare(previous.id)) > 0,
+    );
+    if (!previous || (appended && wasPinnedRef.current)) {
+      scrollToLatest(previous ? "smooth" : "auto");
+    } else if (appended) {
       setShowLatest(true);
     }
 
-    previousLastIdRef.current = lastId;
-  }, [lastId]);
+    previousLastRef.current = last;
+  }, [last]);
+
+  function stopFollowing() {
+    if (!followingRef.current) return;
+    followingRef.current = false;
+    // Cancel the in-flight native animation as soon as the user starts reading elsewhere.
+    const room = roomRef.current;
+    room?.scrollTo({ top: room.scrollTop, behavior: "instant" });
+    onScroll();
+  }
 
   function onScroll() {
     const room = roomRef.current;
     if (!room) return;
     const distanceFromBottom = room.scrollHeight - room.scrollTop - room.clientHeight;
+    if (followingRef.current && distanceFromBottom > 2) return;
+    followingRef.current = false;
     const pinned = distanceFromBottom <= 48;
     wasPinnedRef.current = pinned;
-    if (pinned) setShowLatest(false);
+    setShowLatest(!pinned);
   }
 
   return (
@@ -120,6 +145,15 @@ export function WhistleRoom({
         ref={roomRef}
         className="whistle-room"
         onScroll={onScroll}
+        onWheel={stopFollowing}
+        onPointerDown={stopFollowing}
+        onKeyDown={(event) => {
+          if (
+            ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)
+          )
+            stopFollowing();
+        }}
+        tabIndex={0}
         role="log"
         aria-live="polite"
         aria-relevant="additions text"
@@ -145,6 +179,7 @@ export function WhistleRoom({
         {chronologicalItems.map((whistle) => {
           const presentation = whistle.author?.presentation;
           const author = authorName(whistle);
+          const preset = hoomaGPresetSchema.safeParse(whistle.hoomaG).data;
           return (
             <article className="whistle-message" key={whistle.id}>
               <div className="whistle-message__avatar" aria-hidden="true">
@@ -167,7 +202,27 @@ export function WhistleRoom({
                   )}
                   <time dateTime={whistle.createdAt}>{relativeTime(whistle.createdAt)}</time>
                 </div>
-                <p className="whistle-message__body">{whistle.body}</p>
+                <p className="whistle-message__body" dir="auto">
+                  {preset ? (
+                    <>
+                      <img
+                        className={
+                          whistle.id === animatedWhistleId
+                            ? "whistle-hooma-g-ball is-confirmed"
+                            : "whistle-hooma-g-ball"
+                        }
+                        src={hoomaGImage(preset)}
+                        alt=""
+                        width={preset === "save" ? 44 : 30}
+                        height="30"
+                        loading="lazy"
+                      />{" "}
+                      {hoomaGCaption(preset, language)}
+                    </>
+                  ) : (
+                    whistle.body
+                  )}
+                </p>
               </div>
             </article>
           );

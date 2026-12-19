@@ -3,6 +3,8 @@ import { HoomaApiError } from "../api";
 import { useHoomaFrontend } from "../context";
 import type { WhistleListItem } from "../api";
 import { WhistleRoom } from "../whistle/WhistleRoom";
+import { WhistleClose, WhistleDisclosure } from "../whistle/WhistleDisclosure";
+import { useIdentityScope } from "../identity-scope";
 import { createTeamGameApi, type MatchWhistle } from "./team-game-api";
 import { friendlyDate } from "./team-format";
 
@@ -41,6 +43,23 @@ function mergeMessages(
 
 /** Match Whistle: the temporary per-match conversation. Separate from the permanent Team Room. */
 export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
+  const account = useIdentityScope();
+  return (
+    <WhistleDisclosure key={JSON.stringify([account, gameId])} label="Match Whistle">
+      {({ id, close }) => <MatchWhistleContent gameId={gameId} id={id} onClose={close} />}
+    </WhistleDisclosure>
+  );
+}
+
+function MatchWhistleContent({
+  gameId,
+  id,
+  onClose,
+}: {
+  gameId: string;
+  id: string;
+  onClose: () => void;
+}) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createTeamGameApi(transport), [transport]);
   const [state, setState] = useState<
@@ -128,10 +147,15 @@ export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
     }
   }
 
-  if (state.kind === "hidden") return null;
   return (
-    <section className="team-matchday" aria-label="Match Whistle">
-      <h3>Match Whistle</h3>
+    <section id={id} className="team-matchday" aria-label="Match Whistle">
+      <div className="whistle-heading">
+        <h3>Match Whistle</h3>
+        <WhistleClose onClose={onClose} />
+      </div>
+      {state.kind === "hidden" ? (
+        <p className="muted">Match Whistle isn’t available for this account.</p>
+      ) : null}
       {state.kind === "loading" && !error ? <p className="status">Loading Match Whistle…</p> : null}
       {state.kind === "unavailable" ? <p className="muted">{state.message}</p> : null}
       {state.kind === "ready" ? (

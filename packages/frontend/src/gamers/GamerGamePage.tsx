@@ -39,7 +39,6 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
   const [openToChallenge, setOpenToChallenge] = useState(false);
   const [challengeIntentId, setChallengeIntentId] = useState(initialChallengeProfileId);
   const [challengeTarget, setChallengeTarget] = useState<GamerChallenger | null>(null);
-  const [whistleProfileId, setWhistleProfileId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<HubTab>("CHALLENGERS");
   const [loading, setLoading] = useState(true);
   const [accountLoading, setAccountLoading] = useState(true);
@@ -201,18 +200,17 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
     }
     setNotice("");
     setMemberError("");
-    setWhistleProfileId(null);
     setChallengeTarget(challenger);
   }
 
-  function toggleWhistle(otherProfileId: string) {
-    if (!game) return;
+  function canOpenWhistle() {
+    if (!game) return false;
     if (!me) {
       const href = authenticationHref(`/gamers/games/${encodeURIComponent(gameSlug)}`);
       if (href) window.location.assign(href);
-      return;
+      return false;
     }
-    if (identityLoading) return;
+    if (identityLoading) return false;
     if (!isGamer || !profile) {
       setMemberError("");
       setNotice(
@@ -220,11 +218,11 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
           ? `Add your ${game.name} handle before sending a Gamer Whistle.`
           : "Join Gamers from the Gamers homepage before sending a Gamer Whistle.",
       );
-      return;
+      return false;
     }
     setNotice("");
     setMemberError("");
-    setWhistleProfileId((current) => (current === otherProfileId ? null : otherProfileId));
+    return true;
   }
 
   async function updateChallenge(
@@ -435,7 +433,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                   {challengers.map((challenger) => {
                     const isOwn = profile?.id === challenger.id;
                     const alreadyPending = pendingProfileIds.has(challenger.id) && !isOwn;
-                    const whistleOpen = whistleProfileId === challenger.id;
+
                     return (
                       <GamerHudCard
                         key={challenger.id}
@@ -444,10 +442,9 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                         isOwn={isOwn}
                         challengeLabel={profile && isGamer ? "Challenge" : "Set up to challenge"}
                         challengeDisabled={actionId === challenger.id || alreadyPending}
-                        whistleOpen={whistleOpen}
+
                         onChallenge={() => challengePlayer(challenger)}
-                        onToggleWhistle={() => toggleWhistle(challenger.id)}
-                        onCloseWhistle={() => setWhistleProfileId(null)}
+                        canOpenWhistle={canOpenWhistle}
                       />
                     );
                   })}

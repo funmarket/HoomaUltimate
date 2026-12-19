@@ -27,6 +27,5 @@ export function whistleComposerCopy(t: InboxText) {
     send: t("whistle", "Whistle"),
     count: (count: number, limit: number) =>
       t("characters", "{{count}}/{{limit}} graphemes", { count, limit }),
-    remaining: (count: number) => t("remaining", " · {{count}}/11 left today", { count }),
   };
 }

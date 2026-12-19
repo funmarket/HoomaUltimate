@@ -1,3 +1,4 @@
+import { scopedWhistleUsage, type WhistleQuotaScope } from "../domain/ordinary-whistle-quota.js";
 import { canonicalTimeZone, nextLocalMidnight } from "@hooma/domain/time";
 import {
   WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
@@ -49,13 +50,16 @@ export class PrismaWhistleRepository implements WhistleRepository {
     input: WhistleMetadataInsert & {
       timeZone: string;
       dailyLimit: number;
+      quotaScope?: WhistleQuotaScope;
       notificationRecipientUserId?: string;
       notifyPublicParticipants?: boolean;
     },
   ): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null> {
     return this.db.$transaction(async (tx) => {
       const quota = await this.lockQuota(tx, input.authorUserId, input.createdAt, input.timeZone);
-      if (quota.used >= input.dailyLimit) return null;
+      const scope = input.quotaScope ?? "PRIVATE";
+      const used = scopedWhistleUsage(quota, scope);
+      if (used >= input.dailyLimit) return null;
       const row = await this.insertActiveMetadata(tx, input);
       if (input.notificationRecipientUserId || input.notifyPublicParticipants) {
         const payload = whistleNotificationRequestedSchema.parse({
@@ -73,9 +77,12 @@ export class PrismaWhistleRepository implements WhistleRepository {
       }
       await tx.whistleQuota.update({
         where: { userId: input.authorUserId },
-        data: { used: { increment: 1 } },
+        data: {
+          used: { increment: 1 },
+          [scope === "GROUP" ? "groupUsed" : "privateUsed"]: { increment: 1 },
+        },
       });
-      return { ...row, quotaUsed: quota.used + 1, resetsAt: quota.resetsAt };
+      return { ...row, quotaUsed: used + 1, resetsAt: quota.resetsAt };
     });
   }
 
@@ -155,9 +162,17 @@ export class PrismaWhistleRepository implements WhistleRepository {
     const current = await tx.whistleQuota.findUnique({ where: { userId } });
     const timeZone = canonicalTimeZone(requestedZone ?? current?.timeZone ?? "UTC");
     let used = current?.used ?? 0;
+    const aligned =
+      current &&
+      current.scopeResetsAt?.getTime() === current.resetsAt.getTime() &&
+      current.groupUsed + current.privateUsed <= current.used;
+    let groupUsed = aligned ? current.groupUsed : 0;
+    let privateUsed = aligned ? current.privateUsed : 0;
     let resetsAt = current?.resetsAt ?? nextLocalMidnight(now, timeZone);
     if (current && now >= current.resetsAt) {
       used = 0;
+      groupUsed = 0;
+      privateUsed = 0;
       resetsAt = nextLocalMidnight(now, current.timeZone);
     }
     if (current && timeZone !== current.timeZone) {
@@ -168,16 +183,17 @@ export class PrismaWhistleRepository implements WhistleRepository {
       );
     }
     if (
-      current &&
+      aligned &&
       timeZone === current.timeZone &&
       used === current.used &&
       resetsAt.getTime() === current.resetsAt.getTime()
     )
       return current;
+    const window = { timeZone, used, resetsAt, groupUsed, privateUsed, scopeResetsAt: resetsAt };
     return tx.whistleQuota.upsert({
       where: { userId },
-      create: { userId, timeZone, used, resetsAt },
-      update: { timeZone, used, resetsAt },
+      create: { userId, ...window },
+      update: window,
     });
   }
 

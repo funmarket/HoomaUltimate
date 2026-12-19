@@ -1,6 +1,8 @@
+import type { HoomaGPreset, WhistleDraft } from "@hooma/contracts/whistle";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { HoomaApiError, type WhistleList } from "../api";
+import { HoomaApiError, type WhistleList, type WhistleSendReceipt } from "../api";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { emptyWhistleList, mergeNewestWhistlePage, mergeOlderWhistlePage } from "./history";
 import { countWhistleGraphemes, MAX_WHISTLE_GRAPHEMES } from "./WhistleComposer";
 
@@ -17,17 +19,19 @@ export function useWhistleConversation({
   poll = false,
 }: {
   readonly list: (cursor?: string) => Promise<WhistleList>;
-  readonly send?: (body: string) => Promise<unknown>;
+  readonly send?: (draft: WhistleDraft) => Promise<unknown>;
   readonly enabled?: boolean;
   readonly canCompose?: boolean;
   readonly initiallyAuthorized?: boolean;
   readonly poll?: boolean;
 }) {
+  const account = useIdentityScope();
   const { protectedError } = useHoomaFrontend();
   const [feed, setFeed] = useState(emptyWhistleList);
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(enabled);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [animatedWhistleId, setAnimatedWhistleId] = useState<string>();
   const [sending, setSending] = useState(false);
   const [authorized, setAuthorized] = useState(initiallyAuthorized);
   const [error, setError] = useState("");
@@ -58,7 +62,7 @@ export function useWhistleConversation({
   );
 
   const load = useCallback(
-    (quiet = false): Promise<void> => {
+    (quiet = false, preserveError = false): Promise<void> => {
       if (!enabled) return Promise.resolve();
       if (listRequest.current) return listRequest.current;
       const current = generation.current;
@@ -77,7 +81,7 @@ export function useWhistleConversation({
           setFeed((previous) => mergeNewestWhistlePage(previous, next));
           setAuthorized(true);
           setDeniedStatus(null);
-          setError("");
+          if (!preserveError) setError("");
         })
         .catch((reason: unknown) => {
           if (current === generation.current && version === readVersion.current)
@@ -102,6 +106,7 @@ export function useWhistleConversation({
     setLoading(enabled);
     setLoadingOlder(false);
     setSending(false);
+    setAnimatedWhistleId(undefined);
     setAuthorized(initiallyAuthorized);
     void load();
     return () => {
@@ -110,7 +115,7 @@ export function useWhistleConversation({
       olderPending.current = false;
       sendPending.current = false;
     };
-  }, [enabled, initiallyAuthorized, load, send]);
+  }, [account, enabled, initiallyAuthorized, load, send]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -189,40 +194,81 @@ export function useWhistleConversation({
     }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function sendDraft(draft: WhistleDraft): Promise<boolean> {
     if (
       !enabled ||
       !authorized ||
       !canCompose ||
       !send ||
-      !body.trim() ||
       sendPending.current ||
       feed.remainingToday <= 0 ||
-      countWhistleGraphemes(body) > MAX_WHISTLE_GRAPHEMES
+      (typeof draft === "string" &&
+        (!draft.trim() || countWhistleGraphemes(draft) > MAX_WHISTLE_GRAPHEMES))
     )
-      return;
+      return false;
     const current = generation.current;
-    const submittedBody = body;
     sendPending.current = true;
     setSending(true);
     setError("");
     try {
-      await send(submittedBody);
+      const ack = (await send(draft)) as Partial<WhistleSendReceipt> | undefined;
+      if (current !== generation.current) return false;
+      const item = ack?.whistle;
+      if (
+        ack &&
+        item &&
+        typeof ack.remainingToday === "number" &&
+        typeof ack.resetsAt === "string"
+      ) {
+        const { remainingToday, dailyLimit, resetsAt } = ack;
+        setFeed((previous) => ({
+          ...previous,
+          items: previous.items.some(({ id }) => id === item.id)
+            ? previous.items
+            : [...previous.items, item],
+          remainingToday,
+          resetsAt,
+          ...(dailyLimit !== undefined && { dailyLimit }),
+        }));
+        if (typeof draft !== "string" && item.hoomaG === draft.hoomaG)
+          setAnimatedWhistleId(item.id);
+      }
+      if (typeof draft !== "string" && (!item || item.hoomaG !== draft.hoomaG)) {
+        setError("No send confirmation. Check the conversation before trying again.");
+        return false;
+      }
+      if (typeof draft === "string") setBody((value) => (value === draft ? "" : value));
+      return true;
     } catch (reason) {
-      if (current === generation.current) handleError(reason, "Could not send Whistle");
-      return;
+      if (current === generation.current) {
+        if (reason instanceof HoomaApiError && reason.status < 500) {
+          handleError(reason, "Could not send Whistle");
+          if (reason.status === 429 && reason.code === "WHISTLE_DAILY_LIMIT")
+            setFeed((previous) => ({ ...previous, remainingToday: 0 }));
+        } else {
+          // This response could have been lost after a commit. Never automatically resend.
+          setError("No send confirmation. Check the conversation before trying again.");
+        }
+      }
+      return false;
     } finally {
       if (current === generation.current) {
+        readVersion.current += 1;
+        listRequest.current = null;
         sendPending.current = false;
         setSending(false);
+        void load(true, true);
       }
     }
-    if (current !== generation.current) return;
-    setBody((currentBody) => (currentBody === submittedBody ? "" : currentBody));
-    readVersion.current += 1;
-    listRequest.current = null;
-    void load(true);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await sendDraft(body);
+  }
+
+  function sendPreset(hoomaG: HoomaGPreset) {
+    return sendDraft({ hoomaG });
   }
 
   return {
@@ -238,5 +284,7 @@ export function useWhistleConversation({
     load,
     loadOlder,
     submit,
+    sendPreset,
+    animatedWhistleId,
   };
 }

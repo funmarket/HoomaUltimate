@@ -1038,15 +1038,13 @@ Current rules:
 
 - body lives only in Redis transient storage;
 - maximum body length is 33 Unicode grapheme clusters, enforced server-side;
-- each User may create at most 11 Whistles per UTC calendar day **globally across every enabled context** (implemented behavior; an owner-approved local-time direction is implemented only in the open, unmerged Notifications candidate (#573, which adds a `WhistleQuota` record) and is not merged or released — see ADR-040);
-- quota enforcement is concurrency-safe at the durable metadata boundary;
-- the Whistle session is the UTC calendar day from `00:00 UTC` to the next `00:00 UTC`;
-- every Whistle expires at the next UTC midnight, not 24 hours after its individual creation time;
-- unused daily quota never carries over; every new UTC day begins with all 11 sends available;
-- authorized context members receive Whistle bodies directly in the feed; there is no Reveal operation or per-viewer reveal/seen state;
-- Redis body TTL is the remaining lifetime until the next UTC midnight;
+- each User has 33 group sends across Team, Community, Event and Athletes, and a separate 11-send allowance for other ordinary contexts; Match remains separate;
+- the same account lock serializes scoped counts, aggregate compatibility usage and timezone transitions. Unclassified legacy sends count against both pools during the existing window;
+- ordinary bodies expire at the sender's next local midnight, not 24 hours after creation; usage resets at the established boundary without early replenishment on timezone changes;
+- HOOMA-G uses the existing transient body key with an English ⚽ fallback and a same-TTL Redis preset key. PostgreSQL and notification intents contain no preset or caption;
+- authorized context members see live bodies directly; there is no Reveal or per-viewer timer;
 - expired PostgreSQL metadata is deleted by the Worker Whistle cleanup path and is not permanent Whistle history;
-- product visibility and quota reset take effect at UTC midnight even when physical PostgreSQL cleanup occurs later;
+- product visibility follows immutable sender expiry and quota follows the account’s established reset even when physical cleanup occurs later;
 - `COMMUNITY` requires active Community membership;
 - `EVENT` uses the existing Event member-content authorization boundary;
 - `GAMER_DIRECT` uses its dedicated Gamer-specific server-derived direct-pair authorization and is never accepted through the generic raw-context route;

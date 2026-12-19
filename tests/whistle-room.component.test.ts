@@ -109,10 +109,14 @@ test("WhistleRoom follows latest by default but never yanks a user out of histor
   fireEvent.scroll(roomElement);
   const scrollCallsBeforeHistoryUpdate = scrollCalls.length;
 
-  view.rerender(room([first, second]));
+  view.rerender(room([second, first]));
 
   assert.equal(roomElement.scrollTop, 100);
   assert.equal(scrollCalls.length, scrollCallsBeforeHistoryUpdate);
+  assert.equal(
+    roomElement.querySelector(".whistle-message:last-child .whistle-message__body")?.textContent,
+    "whistle-2",
+  );
   assert.ok(view.getByRole("button", { name: "↓ Latest" }));
 
   roomElement.scrollTop = 300;
@@ -124,6 +128,32 @@ test("WhistleRoom follows latest by default but never yanks a user out of histor
   assert.equal(roomElement.scrollTop, 300);
   assert.deepEqual(scrollCalls.at(-1), { top: 600, behavior: "smooth" });
   assert.equal(view.queryByRole("button", { name: "↓ Latest" }), null);
+
+  const fourth = whistle("4", "2026-09-12T10:03:00.000Z");
+  // Intermediate native smooth-scroll events must not cancel following a stream of new messages.
+  roomElement.scrollTop = 185;
+  fireEvent.scroll(roomElement);
+  const beforeFourth = scrollCalls.length;
+  view.rerender(room([first, second, third, fourth]));
+  assert.equal(scrollCalls.length, beforeFourth + 1);
+  assert.equal(scrollCalls.at(-1)?.behavior, "smooth");
+
+  fireEvent.wheel(roomElement, { deltaY: -100 });
+  roomElement.scrollTop = 100;
+  fireEvent.scroll(roomElement);
+  const beforeFifth = scrollCalls.length;
+  const fifth = whistle("5", "2026-09-12T10:04:00.000Z");
+  view.rerender(room([first, second, third, fourth, fifth]));
+  assert.equal(scrollCalls.length, beforeFifth);
+  assert.ok(view.getByRole("button", { name: "↓ Latest" }));
+
+  Object.defineProperty(dom.window, "matchMedia", {
+    configurable: true,
+    value: () => ({ matches: true }),
+  });
+  fireEvent.click(view.getByRole("button", { name: "↓ Latest" }));
+  assert.equal(scrollCalls.at(-1)?.behavior, "instant");
+  assert.equal(roomElement.scrollTop, 300);
 
   cleanup();
   dom.window.close();

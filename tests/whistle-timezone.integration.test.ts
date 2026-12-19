@@ -352,9 +352,15 @@ test("quota migration preserves existing-user usage and historical expiry; probe
       execute(process.execPath, [guardPath, "--check"], { env: guardedEnv }),
       /Command failed/,
     );
+    const scopedMigration = await readFile(
+      "packages/database/prisma/migrations/20261219000000_whistle_scoped_allowances/migration.sql",
+      "utf8",
+    );
+    await isolated.$executeRawUnsafe(scopedMigration);
     const repository = new PrismaWhistleRepository(isolated);
     const initial = await repository.quota("existing", now);
     assert.equal(initial.used, 8);
+    assert.deepEqual([initial.groupUsed, initial.privateUsed], [0, 0]);
     assert.equal(initial.resetsAt.toISOString(), expiry.toISOString());
     const oldRow = await isolated.$queryRawUnsafe<Array<{ expiresAt: Date }>>(
       `SELECT "expiresAt" FROM "WhistleMetadata" WHERE "id" = 'history'`,

@@ -263,7 +263,7 @@ test("Event Whistle reuses canonical Event access and the global Whistle quota",
       remainingToday: number;
     };
     assert.equal(confirmedPayload.whistle.body, "boots ready");
-    assert.equal(confirmedPayload.remainingToday, 10);
+    assert.equal(confirmedPayload.remainingToday, 32);
 
     const waitlistedList = await fetch(`${base}${eventPath}`, {
       headers: headers(waitlisted.cookie),
@@ -293,10 +293,10 @@ test("Event Whistle reuses canonical Event access and the global Whistle quota",
       "community signal",
     );
     assert.equal(communitySend.status, 201);
-    assert.equal(((await communitySend.json()) as { remainingToday: number }).remainingToday, 10);
+    assert.equal(((await communitySend.json()) as { remainingToday: number }).remainingToday, 32);
     const eventSend = await sendWhistle(base, founder.cookie, "EVENT", event.id, "event signal");
     assert.equal(eventSend.status, 201);
-    assert.equal(((await eventSend.json()) as { remainingToday: number }).remainingToday, 9);
+    assert.equal(((await eventSend.json()) as { remainingToday: number }).remainingToday, 31);
 
     const cancelConfirmed = await fetch(`${base}/api/v1/events/${event.id}/rsvp`, {
       method: "DELETE",

@@ -1,3 +1,4 @@
+import { whistleSendPayload, type WhistleDraft, type HoomaGPreset } from "@hooma/contracts/whistle";
 import type {
   InterfaceLanguageResponse,
   InterfaceLanguageUpdateInput,
@@ -106,6 +107,7 @@ export type WhistleListItem = {
   id: string;
   authorUserId: string;
   body: string;
+  hoomaG?: HoomaGPreset;
   createdAt: string;
   expiresAt: string;
   author?: {
@@ -119,9 +121,13 @@ export type WhistleListItem = {
 export type WhistleList = {
   serverNow?: string;
   items: WhistleListItem[];
+  dailyLimit?: number;
   remainingToday: number;
   resetsAt: string;
   nextCursor: string | null;
+};
+export type WhistleSendReceipt = Pick<WhistleList, "remainingToday" | "resetsAt" | "dailyLimit"> & {
+  whistle: WhistleListItem;
 };
 export type PublicTeamSummary = {
   id: string;
@@ -394,11 +400,11 @@ export function createHoomaApi(transport: HoomaTransport) {
         `/api/v1/whistles/contexts/BOARD_ACTIVITY/${encodeURIComponent(activityId)}${params}`,
       );
     },
-    sendBoardWhistle(activityId: string, body: string) {
+    sendBoardWhistle(activityId: string, body: WhistleDraft) {
       return request<{ whistle: WhistleListItem; remainingToday: number; resetsAt: string }>(
         transport,
         `/api/v1/whistles/contexts/BOARD_ACTIVITY/${encodeURIComponent(activityId)}`,
-        { method: "POST", body: JSON.stringify({ body }) },
+        { method: "POST", body: JSON.stringify(whistleSendPayload(body)) },
       );
     },
     community: (communityId: string, cursor?: string) =>
@@ -409,14 +415,14 @@ export function createHoomaApi(transport: HoomaTransport) {
           cursor,
         ),
       ),
-    sendToCommunity: (communityId: string, body: string) =>
+    sendToCommunity: (communityId: string, body: WhistleDraft) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
         resetsAt: string;
       }>(transport, `/api/v1/whistles/contexts/COMMUNITY/${encodeURIComponent(communityId)}`, {
         method: "POST",
-        body: JSON.stringify({ body }),
+        body: JSON.stringify(whistleSendPayload(body)),
       }),
     athletes: (athletesCommunityId: string, cursor?: string) =>
       request<WhistleList>(
@@ -431,16 +437,16 @@ export function createHoomaApi(transport: HoomaTransport) {
         transport,
         whistleListPath(`/api/v1/whistles/contexts/TEAM/${encodeURIComponent(teamId)}`, cursor),
       ),
-    sendToTeam: (teamId: string, body: string) =>
+    sendToTeam: (teamId: string, body: WhistleDraft) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
         resetsAt: string;
       }>(transport, `/api/v1/whistles/contexts/TEAM/${encodeURIComponent(teamId)}`, {
         method: "POST",
-        body: JSON.stringify({ body }),
+        body: JSON.stringify(whistleSendPayload(body)),
       }),
-    sendToAthletes: (athletesCommunityId: string, body: string) =>
+    sendToAthletes: (athletesCommunityId: string, body: WhistleDraft) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
@@ -448,7 +454,7 @@ export function createHoomaApi(transport: HoomaTransport) {
       }>(
         transport,
         `/api/v1/whistles/contexts/ATHLETES/${encodeURIComponent(athletesCommunityId)}`,
-        { method: "POST", body: JSON.stringify({ body }) },
+        { method: "POST", body: JSON.stringify(whistleSendPayload(body)) },
       ),
     ride: (rideRequestId: string, cursor?: string) =>
       request<WhistleList>(
@@ -458,14 +464,14 @@ export function createHoomaApi(transport: HoomaTransport) {
           cursor,
         ),
       ),
-    sendToRide: (rideRequestId: string, body: string, notificationId?: string) =>
+    sendToRide: (rideRequestId: string, body: WhistleDraft, notificationId?: string) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
         resetsAt: string;
       }>(transport, `/api/v1/whistles/contexts/RIDE/${encodeURIComponent(rideRequestId)}`, {
         method: "POST",
-        body: JSON.stringify({ body, notificationId }),
+        body: JSON.stringify({ ...whistleSendPayload(body), notificationId }),
       }),
     rideParticipation: (participationId: string, cursor?: string) =>
       request<WhistleList>(
@@ -483,7 +489,7 @@ export function createHoomaApi(transport: HoomaTransport) {
           cursor,
         ),
       ),
-    sendToRideRequestResponse: (responseId: string, body: string, notificationId?: string) =>
+    sendToRideRequestResponse: (responseId: string, body: WhistleDraft, notificationId?: string) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
@@ -491,9 +497,9 @@ export function createHoomaApi(transport: HoomaTransport) {
       }>(
         transport,
         `/api/v1/whistles/contexts/RIDE_REQUEST_RESPONSE/${encodeURIComponent(responseId)}`,
-        { method: "POST", body: JSON.stringify({ body, notificationId }) },
+        { method: "POST", body: JSON.stringify({ ...whistleSendPayload(body), notificationId }) },
       ),
-    sendToRideParticipation: (participationId: string, body: string) =>
+    sendToRideParticipation: (participationId: string, body: WhistleDraft) =>
       request<{
         whistle: WhistleListItem;
         remainingToday: number;
@@ -501,7 +507,7 @@ export function createHoomaApi(transport: HoomaTransport) {
       }>(
         transport,
         `/api/v1/whistles/contexts/RIDE_PARTICIPATION/${encodeURIComponent(participationId)}`,
-        { method: "POST", body: JSON.stringify({ body }) },
+        { method: "POST", body: JSON.stringify(whistleSendPayload(body)) },
       ),
   };
 

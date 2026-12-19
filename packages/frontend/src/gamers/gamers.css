@@ -794,44 +794,6 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.gamer-whistle-composer {
-  display: grid;
-  gap: 5px;
-}
-.gamer-whistle-input-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 7px;
-}
-.gamers-page .gamer-whistle-input-row input {
-  min-height: 42px;
-  border-color: rgba(49, 215, 255, 0.2);
-  border-radius: 3px 8px 3px 8px;
-}
-.gamer-whistle-input-row button {
-  min-width: 72px;
-  border: 1px solid var(--gamers-cyan);
-  border-radius: 3px 8px 3px 8px;
-  background: var(--gamers-cyan);
-  color: #041014;
-  font: inherit;
-  font-size: 10px;
-  font-weight: 950;
-  letter-spacing: 0.08em;
-  cursor: pointer;
-}
-.gamer-whistle-input-row button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.gamer-whistle-composer > small {
-  color: var(--gamers-muted);
-  font-size: 9px;
-  text-align: right;
-}
-.gamer-whistle-composer > small.is-over {
-  color: var(--gamers-danger);
-}
 .gamer-whistle-error {
   padding: 8px 9px;
   border: 1px solid rgba(255, 113, 105, 0.24);
@@ -1044,12 +1006,6 @@
     margin: 0 5px 5px;
     padding: 10px;
   }
-  .gamer-whistle-input-row {
-    grid-template-columns: 1fr;
-  }
-  .gamer-whistle-input-row button {
-    min-height: 42px;
-  }
   .gamer-match-versus {
     grid-template-columns: 1fr;
   }
@@ -1157,7 +1113,6 @@
     .gamer-challenger-card .muted,
     .gamer-whistle-feed > small,
     .gamer-whistle-message p,
-    .gamer-whistle-composer > small,
     .gamer-match-versus small,
     .gamer-match-note,
     .gamer-match-versus b
