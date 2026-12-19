@@ -56,6 +56,7 @@ import type {
   UserPresentationSummary,
 } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
 import { rideOfferUpdateSchema, rideRequestUpdateSchema } from "@hooma/contracts/rides";
+import { RideParticipationService } from "../apps/api/src/modules/rides/application/ride-participation.service.js";
 import { RideService } from "../apps/api/src/modules/rides/application/ride.service.js";
 import type { LocationProvider } from "../apps/api/src/modules/geolocation/application/location-provider.js";
 import { RideError, type RideErrorCode } from "../apps/api/src/modules/rides/domain/ride-error.js";
@@ -266,7 +267,7 @@ test("RideService maps Ride policy failures to stable RideError codes", async ()
 
   await assertRideError(
     () =>
-      fixture.service.requestParticipation("driver-1", "offer-1", {
+      fixture.participationService.requestParticipation("driver-1", "offer-1", {
         seatCount: 1,
         termsVersion: 1,
       }),
@@ -278,7 +279,11 @@ test("RideService maps Ride policy failures to stable RideError codes", async ()
 test("RideService sends driver participation responses through owner authorization", async () => {
   const fixture = createServiceFixture();
 
-  const accepted = await fixture.service.acceptParticipation("driver-1", "offer-1", "part-1");
+  const accepted = await fixture.participationService.acceptParticipation(
+    "driver-1",
+    "offer-1",
+    "part-1",
+  );
   assert.equal(accepted.status, "ACCEPTED");
   assert.deepEqual(fixture.participations.lastStatusInput, {
     rideOfferId: "offer-1",
@@ -289,7 +294,7 @@ test("RideService sends driver participation responses through owner authorizati
 
   fixture.participations.updateResult = null;
   await assertRideError(
-    () => fixture.service.acceptParticipation("driver-1", "offer-1", "part-1"),
+    () => fixture.participationService.acceptParticipation("driver-1", "offer-1", "part-1"),
     409,
     "RIDE_PARTICIPATION_STATUS_NOT_CHANGED",
   );
@@ -298,7 +303,7 @@ test("RideService sends driver participation responses through owner authorizati
 test("RideService restores a passenger participation from actor identity without profile data", async () => {
   const fixture = createServiceFixture();
 
-  const restored = await fixture.service.getMyParticipation("passenger-1", "offer-1");
+  const restored = await fixture.participationService.getMyParticipation("passenger-1", "offer-1");
 
   assert.equal(restored.id, "part-1");
   assert.equal(restored.status, "ACCEPTED");
@@ -311,7 +316,7 @@ test("RideService restores a passenger participation from actor identity without
 
   fixture.participations.passengerResult = null;
   await assertRideError(
-    () => fixture.service.getMyParticipation("outsider", "offer-1"),
+    () => fixture.participationService.getMyParticipation("outsider", "offer-1"),
     404,
     "RIDE_PARTICIPATION_NOT_FOUND",
   );
@@ -337,7 +342,11 @@ test("RideService enriches driver owner view through the injected identity reade
 test("RideService allows driver/passenger cancellation only through repository authorization", async () => {
   const fixture = createServiceFixture();
 
-  const cancelled = await fixture.service.cancelParticipation("passenger-1", "offer-1", "part-1");
+  const cancelled = await fixture.participationService.cancelParticipation(
+    "passenger-1",
+    "offer-1",
+    "part-1",
+  );
   assert.equal(cancelled.status, "CANCELLED");
   assert.deepEqual(fixture.participations.lastStatusInput, {
     rideOfferId: "offer-1",
@@ -348,7 +357,7 @@ test("RideService allows driver/passenger cancellation only through repository a
 
   fixture.participations.updateResult = null;
   await assertRideError(
-    () => fixture.service.cancelParticipation("outsider", "offer-1", "part-1"),
+    () => fixture.participationService.cancelParticipation("outsider", "offer-1", "part-1"),
     403,
     "RIDE_PARTICIPATION_CANCEL_FORBIDDEN",
   );
@@ -357,11 +366,16 @@ test("RideService allows driver/passenger cancellation only through repository a
 test("RideService keeps meeting points private to authorized Ride parties", async () => {
   const fixture = createServiceFixture();
 
-  const saved = await fixture.service.upsertMeetingPoint("driver-1", "offer-1", "part-1", {
-    label: "Gate 4",
-    latitude: 36.8,
-    longitude: 10.18,
-  });
+  const saved = await fixture.participationService.upsertMeetingPoint(
+    "driver-1",
+    "offer-1",
+    "part-1",
+    {
+      label: "Gate 4",
+      latitude: 36.8,
+      longitude: 10.18,
+    },
+  );
   assert.equal(saved.label, "Gate 4");
   assert.deepEqual(fixture.meetingPoints.lastUpsertInput?.meetingPoint, {
     label: "Gate 4",
@@ -369,12 +383,12 @@ test("RideService keeps meeting points private to authorized Ride parties", asyn
     longitude: 10.18,
   });
 
-  const visible = await fixture.service.getMeetingPoint("passenger-1", "part-1");
+  const visible = await fixture.participationService.getMeetingPoint("passenger-1", "part-1");
   assert.equal(visible.label, "Gate 4");
 
   fixture.meetingPoints.authorizedResult = null;
   await assertRideError(
-    () => fixture.service.getMeetingPoint("outsider", "part-1"),
+    () => fixture.participationService.getMeetingPoint("outsider", "part-1"),
     403,
     "RIDE_MEETING_POINT_FORBIDDEN",
   );
@@ -383,7 +397,7 @@ test("RideService keeps meeting points private to authorized Ride parties", asyn
 test("RideService opens a participation's private Whistle only to the parties the repository confirms", async () => {
   const fixture = createServiceFixture();
 
-  await fixture.service.requireParticipationWhistle("passenger-1", "part-1");
+  await fixture.participationService.requireParticipationWhistle("passenger-1", "part-1");
   assert.deepEqual(fixture.meetingPoints.lastCoordinationInput, {
     participationId: "part-1",
     viewerUserId: "passenger-1",
@@ -391,7 +405,7 @@ test("RideService opens a participation's private Whistle only to the parties th
 
   fixture.meetingPoints.coordinationAllowed = false;
   await assertRideError(
-    () => fixture.service.requireParticipationWhistle("other-passenger", "part-1"),
+    () => fixture.participationService.requireParticipationWhistle("other-passenger", "part-1"),
     403,
     "RIDE_PARTICIPATION_WHISTLE_FORBIDDEN",
   );
@@ -578,7 +592,10 @@ test("RideService renders public and exact static Ride map previews through the 
     createdAt: now,
     updatedAt: now,
   };
-  const exactPreview = await fixture.service.getMeetingPointMapPreview("passenger-1", "part-1");
+  const exactPreview = await fixture.participationService.getMeetingPointMapPreview(
+    "passenger-1",
+    "part-1",
+  );
   assert.equal(exactPreview.contentType, "image/svg+xml");
   const exactPreviewBody = textDecoder.decode(exactPreview.body);
   assert.match(exactPreviewBody, /PRIVATE EXACT PREVIEW/);
@@ -588,7 +605,7 @@ test("RideService renders public and exact static Ride map previews through the 
 
   fixture.meetingPoints.authorizedResult = null;
   await assertRideError(
-    () => fixture.service.getMeetingPointMapPreview("outsider", "part-1"),
+    () => fixture.participationService.getMeetingPointMapPreview("outsider", "part-1"),
     403,
     "RIDE_MEETING_POINT_FORBIDDEN",
   );
@@ -611,7 +628,10 @@ test("RideService keeps geographic maps in the frontend and uses labeled schemat
     createdAt: now,
     updatedAt: now,
   };
-  const exactPreview = await fixture.service.getMeetingPointMapPreview("passenger-1", "part-1");
+  const exactPreview = await fixture.participationService.getMeetingPointMapPreview(
+    "passenger-1",
+    "part-1",
+  );
   assert.equal(exactPreview.contentType, "image/svg+xml");
   assert.match(textDecoder.decode(exactPreview.body), /PRIVATE EXACT PREVIEW/);
 });
@@ -1129,7 +1149,6 @@ function createServiceFixture(locationProvider: LocationProvider | null = null) 
     offers,
     requests,
     participations,
-    meetingPoints,
     events,
     places,
     communityMemberships,
@@ -1140,8 +1159,10 @@ function createServiceFixture(locationProvider: LocationProvider | null = null) 
     locationProvider,
     mapLocations,
   );
+  const participationService = new RideParticipationService(offers, participations, meetingPoints);
   return {
     service,
+    participationService,
     offers,
     requests,
     participations,
