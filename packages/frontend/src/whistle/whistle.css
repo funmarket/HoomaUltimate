@@ -462,17 +462,31 @@
   align-items: center;
 }
 .whistle-hooma-g-picker__grid {
+  --hooma-g-body-size: 2.25rem;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
   gap: 4px;
 }
 
+.whistle-hooma-g-picker__grid button {
+  padding-inline: 0;
+}
+
+.whistle-hooma-g-picker__grid button[data-keeper] {
+  grid-column: span 2;
+}
+
+.whistle-hooma-g-picker__grid img,
 .whistle-hooma-g-ball {
   object-fit: contain;
   vertical-align: middle;
-  block-size: 30px;
+  block-size: calc(var(--hooma-g-body-size) * var(--hooma-g-art-scale));
   inline-size: auto;
   max-inline-size: none;
+}
+
+.whistle-hooma-g-ball {
+  --hooma-g-body-size: 1.625rem;
 }
 
 .whistle-hooma-g-ball.is-confirmed {

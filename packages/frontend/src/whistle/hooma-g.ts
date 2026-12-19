@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { HOOMA_G_ENGLISH, type HoomaGPreset } from "@hooma/contracts/whistle";
 
 const captions: Record<string, Partial<Record<HoomaGPreset, string>>> = {
@@ -87,4 +88,25 @@ export function hoomaGCaption(preset: HoomaGPreset, language: string) {
 
 export function hoomaGImage(preset: HoomaGPreset) {
   return `/hooma-g/hooma-g-${preset}.svg`;
+}
+
+// Height of the full SVG canvas and the ball's own silhouette, measured from the original art.
+// The keeper's gloves extend sideways; neither gloves nor extra canvas change the ball scale.
+const ballHeights = {
+  calm: [118, 100.2],
+  easy: [122, 100.3],
+  go: [124, 100.7],
+  goal: [133, 100.5],
+  how: [126, 100.8],
+  miss: [126, 100.5],
+  no: [118, 100.2],
+  pass: [118, 100.9],
+  respect: [118, 100.6],
+  save: [118, 101],
+  sorry: [118, 100.3],
+} satisfies Record<HoomaGPreset, readonly [number, number]>;
+
+export function hoomaGBallSizing(preset: HoomaGPreset): CSSProperties {
+  const [canvas, ball] = ballHeights[preset];
+  return { "--hooma-g-art-scale": canvas / ball } as CSSProperties;
 }

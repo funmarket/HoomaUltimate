@@ -1,6 +1,6 @@
 import { hoomaGPresetSchema } from "@hooma/contracts/whistle";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
-import { hoomaGCaption, hoomaGImage } from "./hooma-g";
+import { hoomaGBallSizing, hoomaGCaption, hoomaGImage } from "./hooma-g";
 import { UserAvatar } from "@hooma/ui/media";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
@@ -185,8 +185,7 @@ export function WhistleRoom({
                         }
                         src={hoomaGImage(preset)}
                         alt=""
-                        width={preset === "save" ? 44 : 30}
-                        height="30"
+                        style={hoomaGBallSizing(preset)}
                         loading="lazy"
                       />{" "}
                       {hoomaGCaption(preset, language)}

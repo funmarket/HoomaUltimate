@@ -1,7 +1,7 @@
 import { HOOMA_G_PRESETS, type HoomaGPreset } from "@hooma/contracts/whistle";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useId, useLayoutEffect, useRef, useState, type FormEventHandler } from "react";
-import { hoomaGCaption, hoomaGImage } from "./hooma-g";
+import { hoomaGBallSizing, hoomaGCaption, hoomaGImage } from "./hooma-g";
 import { WhistleAction } from "./WhistleAction";
 
 export const MAX_WHISTLE_GRAPHEMES = 33;
@@ -170,12 +170,7 @@ export function WhistleComposer({
                   if (await onSelectPreset?.(preset)) closePicker();
                 }}
               >
-                <img
-                  src={hoomaGImage(preset)}
-                  alt=""
-                  width={preset === "save" ? 61 : 42}
-                  height="42"
-                />
+                <img src={hoomaGImage(preset)} alt="" style={hoomaGBallSizing(preset)} />
               </button>
             );
           })}
