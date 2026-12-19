@@ -1,3 +1,4 @@
+import type { WhistleDraft, HoomaGPreset } from "@hooma/contracts/whistle";
 import { useCallback } from "react";
 import { useHoomaFrontend } from "../context";
 import { listEventWhistles, sendEventWhistle } from "./event-api";
@@ -68,7 +69,7 @@ function WhistleBoard({
   );
 
   const send = useCallback(
-    (body: string) => {
+    (body: WhistleDraft) => {
       if (contextType === "COMMUNITY") return api.whistles.sendToCommunity(contextId, body);
       if (contextType === "ATHLETES") return api.whistles.sendToAthletes(contextId, body);
       if (contextType === "TEAM") return api.whistles.sendToTeam(contextId, body);
@@ -82,6 +83,7 @@ function WhistleBoard({
     [api, contextId, contextType, transport],
   );
 
+  const sendHoomaG = useCallback((hoomaG: HoomaGPreset) => send({ hoomaG }), [send]);
   const {
     feed,
     body,
@@ -94,9 +96,12 @@ function WhistleBoard({
     error,
     loadOlder,
     submit,
+    sendPreset,
+    animatedWhistleId,
   } = useWhistleConversation({
     list: fetchPage,
     send,
+    sendHoomaG,
     canCompose,
     initiallyAuthorized: contextType !== "EVENT",
     poll: true,
@@ -147,6 +152,7 @@ function WhistleBoard({
 
       {error ? <div className="error-box">{error}</div> : null}
       <WhistleRoom
+        animatedWhistleId={animatedWhistleId}
         items={feed.items}
         loading={loading}
         emptyText={`${emptyTitle} ${emptyText}`}
@@ -157,6 +163,8 @@ function WhistleBoard({
 
       {canCompose ? (
         <WhistleComposer
+          onSelectPreset={sendPreset}
+          pickerError={error}
           label="Send a signal"
           placeholder="Pitch at 7? ⚽"
           value={body}

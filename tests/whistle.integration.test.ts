@@ -160,7 +160,7 @@ function utcMidnightAfter(value: string): string {
   ).toISOString();
 }
 
-test("Whistle enforces visible daily UTC sessions, quota and metadata-only persistence", async () => {
+test("HOOMA-G uses the existing shared Whistle quota, expiry and private delivery", async () => {
   await resetDatabase();
   const app = createApp(config, createContainer(config));
   const server = app.listen(0, "127.0.0.1");
@@ -176,8 +176,10 @@ test("Whistle enforces visible daily UTC sessions, quota and metadata-only persi
     const unicodeMember = await register(base, "whistle_unicode");
     const outsider = await register(base, "whistle_outsider");
     const community = await createCommunity(base, founder.cookie);
+    const otherRoom = await createCommunity(base, founder.cookie);
     await joinCommunity(base, member.cookie, community.id);
     await joinCommunity(base, concurrent.cookie, community.id);
+    await joinCommunity(base, concurrent.cookie, otherRoom.id);
     await joinCommunity(base, unicodeMember.cookie, community.id);
 
     const outsiderList = await fetch(`${base}/api/v1/whistles/contexts/COMMUNITY/${community.id}`, {
@@ -249,20 +251,81 @@ test("Whistle enforces visible daily UTC sessions, quota and metadata-only persi
     `);
     assert.equal(Number(durablePayloadCount[0]?.count ?? 0n), 0);
 
-    for (let index = 0; index < 10; index += 1) {
-      const response = await sendWhistle(base, founder.cookie, community.id, `quota-${index}`);
-      assert.equal(response.status, 201);
-    }
-    const twelfth = await sendWhistle(base, founder.cookie, community.id, "quota-denied");
-    assert.equal(twelfth.status, 429);
+    const packet = (cookie: string, target: string, input: object) =>
+      fetch(`${base}/api/v1/whistles/${target}`, {
+        method: "POST",
+        headers: headers(cookie),
+        body: JSON.stringify(input),
+      });
+    const groupRoom = `contexts/COMMUNITY/${otherRoom.id}`;
+    const privateRoom = "users/whistle_member";
 
-    const concurrentAttempts = await Promise.all(
-      Array.from({ length: 12 }, (_, index) =>
+    const bad = await packet(founder.cookie, groupRoom, { hoomaG: "save", body: "unsent draft" });
+    assert.equal(bad.status, 400);
+    assert.equal((await packet(outsider.cookie, groupRoom, { hoomaG: "save" })).status, 403);
+    const preset = await packet(founder.cookie, groupRoom, { hoomaG: "save" });
+    assert.equal(preset.status, 201);
+    const confirmed = (await preset.json()) as {
+      whistle: { id: string; body: string; hoomaG: string };
+      remainingToday: number;
+    };
+    assert.equal(confirmed.remainingToday, 9);
+    assert.equal(confirmed.whistle.hoomaG, "save");
+    assert.equal(confirmed.whistle.body, "⚽ What a save!");
+    assert.equal(
+      await redisCommand(["GET", `whistle:body:${confirmed.whistle.id}`]),
+      "⚽ What a save!",
+    );
+    assert.equal(await redisCommand(["GET", `whistle:preset:${confirmed.whistle.id}`]), "save");
+    assert.ok(Number(await redisCommand(["PTTL", `whistle:preset:${confirmed.whistle.id}`])) > 0);
+    const readback = await fetch(`${base}/api/v1/whistles/${groupRoom}`, {
+      headers: headers(founder.cookie),
+    });
+    const history = (await readback.json()) as { items: { id: string; hoomaG?: string }[] };
+    assert.equal(history.items.find(({ id }) => id === confirmed.whistle.id)?.hoomaG, "save");
+    const row = await db.whistleMetadata.findUniqueOrThrow({ where: { id: confirmed.whistle.id } });
+    assert.equal(Object.hasOwn(row, "hoomaG"), false);
+    assert.equal(Object.hasOwn(row, "body"), false);
+
+    const privateSend = await packet(founder.cookie, privateRoom, { hoomaG: "goal" });
+    assert.equal(privateSend.status, 201);
+    const privateReceipt = (await privateSend.json()) as {
+      remainingToday: number;
+      whistle: { id: string };
+    };
+    assert.equal(privateReceipt.remainingToday, 8);
+    const intents = await db.outboxEvent.findMany({
+      where: { payload: { path: ["whistleId"], equals: privateReceipt.whistle.id } },
+    });
+    assert.equal(intents.length, 1);
+    assert.equal(Object.hasOwn(intents[0]!.payload as object, "hoomaG"), false);
+    assert.equal(Object.hasOwn(intents[0]!.payload as object, "body"), false);
+
+    // Bring the same account just below its existing shared boundary without exercising the independent burst limiter.
+    await db.whistleQuota.update({
+      where: { userId: founder.userId },
+      data: { used: 10 },
+    });
+    const race = await Promise.all([
+      packet(founder.cookie, groupRoom, { hoomaG: "respect" }),
+      packet(founder.cookie, privateRoom, { body: "race" }),
+    ]);
+    assert.deepEqual(race.map(({ status }) => status).sort(), [201, 429]);
+    assert.equal(
+      (await packet(founder.cookie, privateRoom, { body: "denied private" })).status,
+      429,
+    );
+    const someoneElse = await packet(concurrent.cookie, groupRoom, { body: "my own allowance" });
+    assert.equal(someoneElse.status, 201);
+    assert.equal(((await someoneElse.json()) as { remainingToday: number }).remainingToday, 10);
+
+    const remainingAttempts = await Promise.all(
+      Array.from({ length: 11 }, (_, index) =>
         sendWhistle(base, concurrent.cookie, community.id, `race-${index}`),
       ),
     );
-    assert.equal(concurrentAttempts.filter((response) => response.status === 201).length, 11);
-    assert.equal(concurrentAttempts.filter((response) => response.status === 429).length, 1);
+    assert.equal(remainingAttempts.filter((response) => response.status === 201).length, 10);
+    assert.equal(remainingAttempts.filter((response) => response.status === 429).length, 1);
 
     const tooLong = await sendWhistle(base, member.cookie, community.id, "⚽".repeat(34));
     assert.equal(tooLong.status, 400);

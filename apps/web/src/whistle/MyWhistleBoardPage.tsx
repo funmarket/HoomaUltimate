@@ -1,3 +1,4 @@
+import type { WhistleDraft, HoomaGPreset } from "@hooma/contracts/whistle";
 import {
   useInboxText,
   whistleRoomCopy,
@@ -30,12 +31,14 @@ function BoardConversation({ row, onClose }: { readonly row: Row; readonly onClo
     [api, row.activityId],
   );
   const send = useCallback(
-    (body: string) => api.whistles.sendBoardWhistle(row.activityId, body),
+    (body: WhistleDraft) => api.whistles.sendBoardWhistle(row.activityId, body),
     [api, row.activityId],
   );
+  const sendHoomaG = useCallback((hoomaG: HoomaGPreset) => send({ hoomaG }), [send]);
   const controller = useWhistleConversation({
     list,
     send,
+    sendHoomaG,
     canCompose: row.canReply,
     initiallyAuthorized: false,
     poll: true,
@@ -56,6 +59,7 @@ function BoardConversation({ row, onClose }: { readonly row: Row; readonly onClo
       </header>
       {controller.error ? <p role="alert">{controller.error}</p> : null}
       <WhistleRoom
+        animatedWhistleId={controller.animatedWhistleId}
         text={whistleRoomCopy(t)}
         items={controller.feed.items}
         loading={controller.loading}
@@ -66,6 +70,8 @@ function BoardConversation({ row, onClose }: { readonly row: Row; readonly onClo
       />
       {row.canReply && controller.authorized ? (
         <WhistleComposer
+          onSelectPreset={controller.sendPreset}
+          pickerError={controller.error}
           text={whistleComposerCopy(t)}
           label={t("replyLabel", "Reply to this conversation")}
           placeholder={t("writeReply", "Write your reply")}

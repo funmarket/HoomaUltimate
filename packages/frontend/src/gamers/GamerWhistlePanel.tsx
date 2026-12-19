@@ -1,3 +1,4 @@
+import type { WhistleDraft, HoomaGPreset } from "@hooma/contracts/whistle";
 import { useCallback } from "react";
 import { useHoomaFrontend } from "../context";
 import { WhistleComposer } from "../whistle/WhistleComposer";
@@ -20,11 +21,23 @@ export function GamerWhistlePanel({
     [transport, otherProfileId],
   );
   const send = useCallback(
-    (body: string) => sendGamerWhistle(transport, otherProfileId, body),
+    (body: WhistleDraft) => sendGamerWhistle(transport, otherProfileId, body),
     [transport, otherProfileId],
   );
-  const { feed, body, setBody, loading, loadingOlder, sending, error, loadOlder, submit } =
-    useWhistleConversation({ list, send });
+  const sendHoomaG = useCallback((hoomaG: HoomaGPreset) => send({ hoomaG }), [send]);
+  const {
+    feed,
+    body,
+    setBody,
+    loading,
+    loadingOlder,
+    sending,
+    error,
+    loadOlder,
+    submit,
+    sendPreset,
+    animatedWhistleId,
+  } = useWhistleConversation({ list, send, sendHoomaG });
 
   return (
     <section className="gamer-whistle-panel" aria-label={`Whistle ${recipientName}`}>
@@ -39,6 +52,7 @@ export function GamerWhistlePanel({
       </div>
 
       <WhistleRoom
+        animatedWhistleId={animatedWhistleId}
         items={feed.items}
         loading={loading}
         emptyText="No Whistles between you today."
@@ -48,6 +62,8 @@ export function GamerWhistlePanel({
       />
 
       <WhistleComposer
+        onSelectPreset={sendPreset}
+        pickerError={error}
         label={`Whistle ${recipientName}`}
         placeholder={`Whistle ${recipientName}`}
         value={body}

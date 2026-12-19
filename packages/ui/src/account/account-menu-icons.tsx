@@ -37,8 +37,16 @@ export function AccountMenuSettingsIcon() {
 export function AccountMenuWhistleIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M5 12h8a4 4 0 0 1 0 8H9a4 4 0 0 1-4-4v-4Z" />
-      <path d="M13 12V8h6v4" />
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 6h12a7 7 0 1 1-6.3 10H3v-4l5-2H3Z" />
+        <circle cx="15" cy="13" r="2.5" />
+      </g>
     </svg>
   );
 }
