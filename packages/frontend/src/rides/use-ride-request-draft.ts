@@ -1,12 +1,9 @@
+import { pickupMatchesStoredOf, pickupSubmissionOf, type PickupMode } from "./ride-request-pickup";
+import { useRideRequestPreview } from "./use-ride-request-preview";
 import { useRideRequestAudience } from "./use-ride-request-audience";
 import { usePickMeUpPickup } from "./use-pick-me-up-pickup";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type {
-  PublicRideRequest,
-  RideRequestForOwner,
-  RidePickupInput,
-  RidePrivateLocation,
-} from "@hooma/contracts/rides";
+import type { RideRequestForOwner, RidePrivateLocation } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import {
@@ -21,12 +18,10 @@ import {
   readShortcut,
   shortcutEndpointPolicy,
 } from "./shortcut-specs";
-import { startRideLifecycleRefresh } from "./ride-discovery-refresh";
 import {
   dateTimeInputValue,
   dateTimeInputValueFromIso,
   destinationFormState,
-  errorMessage,
   emptyDestination,
   type DestinationFormState,
 } from "./ride-view-model";
@@ -36,9 +31,6 @@ function requestIsEditable(request: RideRequestForOwner | null): boolean {
     request && request.status === "OPEN" && Date.parse(request.expiresAt) > Date.now(),
   );
 }
-
-/** The one pickup mode in effect: an approved Place, a published Event, or a private point. */
-type PickupMode = "PLACE" | "EVENT" | "MANUAL";
 
 export function useRideRequestDraft(requestId: string | undefined) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -100,6 +92,11 @@ export function useRideRequestDraft(requestId: string | undefined) {
       ? { ...emptyDestination, type: "PLACE" }
       : emptyDestination,
   );
+  const { publicRequests, loadingRequests, previewError } = useRideRequestPreview({
+    api,
+    editing,
+    rideContext,
+  });
   const [pickupAreaLabel, setPickupAreaLabel] = useState("");
   const [pickupLocation, setPickupLocation] = useState<RidePrivateLocation | null>(null);
   const {
@@ -126,15 +123,11 @@ export function useRideRequestDraft(requestId: string | undefined) {
     journeyPolicy === "HOOMA_PLACE_DESTINATION" || journeyPolicy === "HOOMA_PLACE_PICKUP";
   const pickMeUp = journeyPolicy === "CURRENT_LOCATION_PICKUP";
   const [savedRequest, setSavedRequest] = useState<RideRequestForOwner | null>(null);
-  const [publicRequests, setPublicRequests] = useState<PublicRideRequest[]>([]);
-  const [loadingRequests, setLoadingRequests] = useState(true);
-  const [previewError, setPreviewError] = useState("");
   const [loadingExisting, setLoadingExisting] = useState(editing);
   const [saving, setSaving] = useState(false);
   // A ref, not state: a second submit in the same tick must see the first one already in flight.
   const savingRef = useRef(false);
   const [error, setError] = useState("");
-  const requestPreviewGeneration = useRef(0);
   const [expiryVersion, setExpiryVersion] = useState(0);
 
   // The Match Day rules come from the create shortcut, or from the leg stored on an existing request.
@@ -215,57 +208,6 @@ export function useRideRequestDraft(requestId: string | undefined) {
   }, [api, protectedError, requestId]);
 
   useEffect(() => {
-    if (editing) {
-      setLoadingRequests(false);
-      setPublicRequests([]);
-      return;
-    }
-    let active = true;
-    const generation = ++requestPreviewGeneration.current;
-    setLoadingRequests(true);
-    void api
-      .listRequests({ limit: 10, context: rideContext })
-      .then((page) => {
-        if (active && generation === requestPreviewGeneration.current) {
-          setPublicRequests(page.items);
-          setPreviewError("");
-        }
-      })
-      .catch((reason) => {
-        if (active && generation === requestPreviewGeneration.current)
-          setPreviewError(errorMessage(reason, "Recent Ride requests could not be loaded"));
-      })
-      .finally(() => {
-        if (active && generation === requestPreviewGeneration.current) setLoadingRequests(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [api, editing, rideContext]);
-
-  useEffect(
-    () =>
-      startRideLifecycleRefresh(async () => {
-        if (editing) return;
-        const generation = ++requestPreviewGeneration.current;
-        try {
-          const page = await api.listRequests({ limit: 10, context: rideContext });
-          if (generation === requestPreviewGeneration.current) {
-            setPublicRequests(page.items);
-            setPreviewError("");
-            setLoadingRequests(false);
-          }
-        } catch (reason) {
-          if (generation === requestPreviewGeneration.current) {
-            setPreviewError(errorMessage(reason, "Recent Ride requests could not be refreshed"));
-            setLoadingRequests(false);
-          }
-        }
-      }),
-    [api, editing, rideContext],
-  );
-
-  useEffect(() => {
     const expiresAt = existingRequest?.expiresAt;
     if (!expiresAt || Date.parse(expiresAt) <= Date.now()) return;
     const timer = window.setTimeout(
@@ -277,48 +219,9 @@ export function useRideRequestDraft(requestId: string | undefined) {
 
   const readOnly = editing && !requestIsEditable(existingRequest);
 
-  /** Only the active mode is sent, so a reference can never override a newly chosen manual point. */
-  function pickupSubmission(): RidePickupInput | null {
-    if (pickupMode === "PLACE")
-      return pickupPlaceId ? { type: "PLACE", placeId: pickupPlaceId } : null;
-    if (pickupMode === "EVENT")
-      return pickupEventId ? { type: "EVENT", eventId: pickupEventId } : null;
-    return pickupLocation;
-  }
-
-  /**
-   * True while the form still shows the pickup stored on the request. An edit omits the pickup then,
-   * so the server keeps the stored point; only a changed pickup (a confirmed device point or a new
-   * reference) is sent as a replacement.
-   */
-  function pickupMatchesStored(): boolean {
-    if (!existingRequest) return false;
-    const current = pickupSubmission();
-    if (existingRequest.pickupEventId) {
-      return (
-        current !== null &&
-        "type" in current &&
-        current.type === "EVENT" &&
-        current.eventId === existingRequest.pickupEventId
-      );
-    }
-    if (existingRequest.pickupPlaceId) {
-      return (
-        current !== null &&
-        "type" in current &&
-        current.type === "PLACE" &&
-        current.placeId === existingRequest.pickupPlaceId
-      );
-    }
-    const stored = existingRequest.pickupLocation ?? null;
-    if (stored === null || current === null) return stored === current;
-    if ("type" in current) return false;
-    return (
-      current.label === stored.label &&
-      current.latitude === stored.latitude &&
-      current.longitude === stored.longitude
-    );
-  }
+  const pickupState = { pickupMode, pickupPlaceId, pickupEventId, pickupLocation };
+  const pickupSubmission = () => pickupSubmissionOf(pickupState);
+  const pickupMatchesStored = () => pickupMatchesStoredOf(existingRequest, pickupState);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -455,11 +358,8 @@ export function useRideRequestDraft(requestId: string | undefined) {
     savedRequest,
     setSavedRequest,
     publicRequests,
-    setPublicRequests,
     loadingRequests,
-    setLoadingRequests,
     previewError,
-    setPreviewError,
     loadingMemberships,
     loadingExisting,
     setLoadingExisting,
@@ -468,7 +368,6 @@ export function useRideRequestDraft(requestId: string | undefined) {
     savingRef,
     error,
     setError,
-    requestPreviewGeneration,
     expiryVersion,
     setExpiryVersion,
     matchDayRide,
