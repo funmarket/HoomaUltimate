@@ -183,7 +183,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
     assert.deepEqual(await service.privatePhoto(user.id).then((value) => value.key), firstKey);
     await assert.rejects(service.publicPhoto(username), /not found/);
 
-    const offer = await container.rideService.createOffer(user.id, {
+    const offer = await container.rideOfferService.createOffer(user.id, {
       context: "GENERAL",
       destination: { type: "CUSTOM", customDestinationLabel: "Airport" },
       originAreaLabel: "Tunis",
@@ -678,7 +678,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
     };
     const reviewedVehicle = (await service.getMine(user.id)).profile;
     assert.ok(reviewedVehicle);
-    const registeredOffer = await container.rideService.createOffer(user.id, {
+    const registeredOffer = await container.rideOfferService.createOffer(user.id, {
       registeredVehicleReviewedAt: reviewedVehicle.updatedAt,
       context: "GENERAL",
       destination: { type: "CUSTOM", customDestinationLabel: "Airport" },

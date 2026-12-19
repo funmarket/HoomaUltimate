@@ -177,6 +177,7 @@ import { RidePlannedRouteService } from "../modules/rides/application/ride-plann
 import { RidePickupDirectionsService } from "../modules/rides/application/ride-pickup-directions.service.js";
 import { RideService } from "../modules/rides/application/ride.service.js";
 import { RideJourneyValidator } from "../modules/rides/application/ride-journey.validator.js";
+import { RideOfferService } from "../modules/rides/application/ride-offer.service.js";
 import { RideRequestService } from "../modules/rides/application/ride-request.service.js";
 import { RideParticipationService } from "../modules/rides/application/ride-participation.service.js";
 import { RideDriverProfileService } from "../modules/rides/application/ride-driver-profile.service.js";
@@ -729,12 +730,17 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     rideReferenceReader,
     approvedPitchReader,
   );
+  const rideOfferService = new RideOfferService(
+    rideOfferRepository,
+    rideJourneyValidator,
+    userPresentationReader,
+    rideReferenceReader,
+  );
   const rideService = new RideService(
     rideOfferRepository,
     rideRequestRepository,
     rideParticipationRepository,
-    rideJourneyValidator,
-    userPresentationReader,
+    rideOfferService,
     rideVehiclePhotoRepository,
     storage,
     locationProvider,
@@ -763,7 +769,15 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     rideParticipationService,
     drivingRoutingProvider,
   );
-  const ridePlannedRouteService = new RidePlannedRouteService(rideService, drivingRoutingProvider);
+  const ridePlannedRouteService = new RidePlannedRouteService(
+    {
+      getMyOffer: (driverUserId, rideOfferId) =>
+        rideOfferService.getMyOffer(driverUserId, rideOfferId),
+      getPublicOfferMapLocation: (rideOfferId) =>
+        rideService.getPublicOfferMapLocation(rideOfferId),
+    },
+    drivingRoutingProvider,
+  );
   const rideDriverProfileService = new RideDriverProfileService(
     new PrismaRideDriverProfileRepository(database, new PrismaAuditWriter(database)),
     storage,
@@ -873,7 +887,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       donations: donationService,
       fundMe: fundraisingService,
       places: placeService,
-      rides: rideService,
+      rideOffers: rideOfferService,
+      rideRequests: rideRequestService,
     },
     {
       async groups(userId) {
@@ -888,7 +903,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       },
       events: eventService,
       pitch: pitchShareTargetService,
-      rides: rideService,
+      rides: rideRequestService,
       arena: arenaChallengeService,
     },
   );
@@ -977,6 +992,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     helpTaxonomyService,
     locationProvider,
     rideService,
+    rideOfferService,
     rideRequestService,
     rideParticipationService,
     rideDriverProfileService,

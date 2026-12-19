@@ -1,4 +1,3 @@
-import type { RideCommunityKind, RideCommunityTargets } from "@hooma/contracts/rides";
 import { LocationProviderError } from "../../geolocation/application/location-provider-error.js";
 import type { LocationProvider } from "../../geolocation/application/location-provider.js";
 import {
@@ -17,26 +16,11 @@ import type {
   RideMine,
   RideMineListQuery,
   RideMineQuery,
-  RideOfferCreateInput,
-  RideOfferForOwner,
-  RideOfferStatus,
-  RideOfferUpdateInput,
 } from "@hooma/contracts/rides";
-import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
 import { RideError } from "../domain/ride-error.js";
-import type { RideJourneyValidator } from "./ride-journey.validator.js";
-import { type ResolvedRidePickup } from "./ride-journey.validator.js";
-import { normalizeLimit } from "./ride-list-limit.js";
+import type { RideOfferService } from "./ride-offer.service.js";
 import { requireRideOfferOwner } from "./ride-offer-owner.js";
-import { withRidePolicy } from "./ride-with-policy.js";
-import type {
-  RideOfferCreateRecord,
-  RideOfferListInput,
-  RideOfferForOwnerRecord,
-  RideOfferRepository,
-  RideOfferUpdateRecord,
-  RideParticipationRepository,
-} from "./ride-offer.repository.js";
+import type { RideOfferRepository, RideParticipationRepository } from "./ride-offer.repository.js";
 import type { RideDestinationMapLocationReader } from "./ride-reference.readers.js";
 import type {
   RideVehiclePhotoMetadata,
@@ -45,7 +29,6 @@ import type {
 import type { RideRequestRepository } from "./ride-request.repository.js";
 import { renderRideMapPreviewSvgImage, type RideMapPreviewImage } from "./ride-map-preview.js";
 
-type PublicRideOfferListInput = Omit<RideOfferListInput, "limit"> & { readonly limit?: number };
 export interface RideVehiclePhotoUploadInput {
   readonly contentType: string;
   readonly body: Uint8Array;
@@ -54,125 +37,17 @@ export interface RideVehiclePhotoUploadInput {
 const RIDE_VEHICLE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const RIDE_VEHICLE_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-function pickupWriteFields(pickup: ResolvedRidePickup) {
-  return {
-    originLocation: pickup.location,
-    originPlaceId: pickup.placeId,
-    originEventId: pickup.eventId,
-  };
-}
-
 export class RideService {
   constructor(
     private readonly offers: RideOfferRepository,
     private readonly requests: RideRequestRepository,
     private readonly participations: RideParticipationRepository,
-    private readonly journey: RideJourneyValidator,
-    private readonly userPresentations: UserPresentationReader,
+    private readonly offerService: RideOfferService,
     private readonly vehiclePhotos: RideVehiclePhotoRepository,
     private readonly storage: ObjectStorage | null,
     private readonly locationProvider: LocationProvider | null = null,
     private readonly mapLocationReader: RideDestinationMapLocationReader | null = null,
   ) {}
-
-  listPublicOffers(input: PublicRideOfferListInput = {}) {
-    return this.offers.listPublic(normalizeOfferListInput(input));
-  }
-
-  async getPublicOffer(rideOfferId: string) {
-    const offer = await this.offers.getPublic(rideOfferId);
-    if (!offer) throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
-    return offer;
-  }
-
-  async getAuthorizedOfferHistory(viewerUserId: string, rideOfferId: string) {
-    const offer = await this.offers.getAuthorizedHistory(rideOfferId, viewerUserId);
-    if (!offer) throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
-    return offer;
-  }
-
-  /** The Offer's stops with their points, for the driver and an accepted passenger only. */
-  async getOfferStops(viewerUserId: string, rideOfferId: string) {
-    const stops = await this.offers.listStopsForViewer(rideOfferId, viewerUserId);
-    if (!stops) {
-      throw new RideError(
-        "RIDE_STOPS_FORBIDDEN",
-        "Stop locations are visible only to the driver and accepted passengers",
-      );
-    }
-    return { items: stops };
-  }
-
-  async getMyOffer(driverUserId: string, rideOfferId: string) {
-    return this.withRideOfferPresentations(await this.requireOfferOwner(driverUserId, rideOfferId));
-  }
-
-  async getPrivateOfferOrigin(viewerUserId: string, rideOfferId: string) {
-    const location = await this.offers.getPrivateOriginForViewer(rideOfferId, viewerUserId);
-    if (!location)
-      throw new RideError("RIDE_PRIVATE_LOCATION_FORBIDDEN", "Private Ride origin is unavailable");
-    return location;
-  }
-
-  async createOffer(driverUserId: string, input: RideOfferCreateInput) {
-    const destination = await this.journey.validateDestination(input.destination);
-    const pickup = await this.journey.resolvePickup(input.originLocation);
-    await this.journey.assertJourney({
-      context: input.context ?? "MATCHDAY",
-      matchDayLeg: input.matchDayLeg ?? null,
-      endpointPolicy: null,
-      destination: input.destination,
-      destinationEventType: destination.eventType,
-      pickup,
-    });
-    const offer = await withRidePolicy(() =>
-      this.offers.create(driverUserId, {
-        ...input,
-        ...pickupWriteFields(pickup),
-      } satisfies RideOfferCreateRecord),
-    );
-    return this.withRideOfferPresentations(offer);
-  }
-
-  async updateOffer(driverUserId: string, rideOfferId: string, input: RideOfferUpdateInput) {
-    await this.requireOfferOwner(driverUserId, rideOfferId);
-    const state = await this.offers.getJourneyState(rideOfferId, driverUserId);
-    if (!state) throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
-    const { originLocation, ...fields } = input;
-    const pickup = await this.journey.checkJourneyUpdate(state, {
-      context: input.context,
-      destination: input.destination,
-      pickup: originLocation,
-    });
-    const pickupWrite = originLocation !== undefined && pickup ? pickupWriteFields(pickup) : {};
-
-    return withRidePolicy(async () => {
-      const updated = await this.offers.update(rideOfferId, driverUserId, {
-        ...fields,
-        ...pickupWrite,
-      } satisfies RideOfferUpdateRecord);
-      if (!updated) {
-        throw new RideError(
-          "RIDE_OFFER_NOT_MUTABLE",
-          "Ride offer cannot be changed in its current state",
-        );
-      }
-      return this.withRideOfferPresentations(updated);
-    });
-  }
-
-  cancelOffer(driverUserId: string, rideOfferId: string) {
-    return this.setOfferStatus(driverUserId, rideOfferId, "CANCELLED");
-  }
-
-  departOffer(driverUserId: string, rideOfferId: string) {
-    return this.setOfferStatus(driverUserId, rideOfferId, "DEPARTED");
-  }
-
-  /** Ends the ride. `early` records an explicit early termination; it is never inferred from unboarded seats. */
-  completeOffer(driverUserId: string, rideOfferId: string, early = false) {
-    return this.setOfferStatus(driverUserId, rideOfferId, "COMPLETED", { endedEarly: early });
-  }
 
   async getPublicOfferMapPreview(rideOfferId: string): Promise<RideMapPreviewImage> {
     const mapData = this.mapLocationReader
@@ -180,7 +55,7 @@ export class RideService {
       : null;
     if (this.mapLocationReader && !mapData)
       throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
-    const offer = mapData ? null : await this.getPublicOffer(rideOfferId);
+    const offer = mapData ? null : await this.offerService.getPublicOffer(rideOfferId);
     const title =
       mapData?.destinationLabel ??
       (mapData ? "Destination unavailable" : destinationLabelForPreview(offer!.destination));
@@ -199,7 +74,7 @@ export class RideService {
 
   async getPublicOfferMapLocation(rideOfferId: string): Promise<PublicRideMapLocation | null> {
     if (!this.mapLocationReader) {
-      await this.getPublicOffer(rideOfferId);
+      await this.offerService.getPublicOffer(rideOfferId);
       return null;
     }
     const result =
@@ -268,19 +143,6 @@ export class RideService {
       requests,
       participations,
     };
-  }
-
-  async getOfferCommunityTargets(userId: string, offerId: string) {
-    const [targets, hoomas, athletes] = await Promise.all([
-      this.offers.getCommunityTargets(userId, offerId),
-      this.communityMemberships.listActiveMembershipCommunities(userId),
-      this.communityMemberships.listActiveMembershipAthletes?.(userId) ?? [],
-    ]);
-    return { ...targets, communities: [...hoomas, ...athletes] };
-  }
-
-  async setOfferCommunityTargets(userId: string, offerId: string, targets: RideCommunityTargets) {
-    return this.offers.setCommunityTargets(userId, offerId, targets);
   }
 
   async replaceOfferVehiclePhoto(
@@ -380,7 +242,7 @@ export class RideService {
   }
 
   async getPublicOfferVehiclePhoto(rideOfferId: string): Promise<StoredObject> {
-    await this.getPublicOffer(rideOfferId);
+    await this.offerService.getPublicOffer(rideOfferId);
     return this.readOfferVehiclePhoto(rideOfferId);
   }
 
@@ -388,7 +250,7 @@ export class RideService {
     viewerUserId: string,
     rideOfferId: string,
   ): Promise<StoredObject> {
-    await this.getAuthorizedOfferHistory(viewerUserId, rideOfferId);
+    await this.offerService.getAuthorizedOfferHistory(viewerUserId, rideOfferId);
     return this.readOfferVehiclePhoto(rideOfferId);
   }
 
@@ -413,53 +275,8 @@ export class RideService {
     }
   }
 
-  private async setOfferStatus(
-    driverUserId: string,
-    rideOfferId: string,
-    status: RideOfferStatus,
-    options: { readonly endedEarly?: boolean } = {},
-  ) {
-    await this.requireOfferOwner(driverUserId, rideOfferId);
-
-    return withRidePolicy(async () => {
-      const updated = await this.offers.updateStatus(rideOfferId, driverUserId, status, options);
-      if (!updated) {
-        throw new RideError(
-          "RIDE_OFFER_STATUS_NOT_CHANGED",
-          "Ride offer status could not be changed",
-        );
-      }
-      return this.withRideOfferPresentations(updated);
-    });
-  }
-
   private requireOfferOwner(driverUserId: string, rideOfferId: string) {
     return requireRideOfferOwner(this.offers, driverUserId, rideOfferId);
-  }
-
-  private async withRideOfferPresentations(
-    offer: RideOfferForOwnerRecord,
-  ): Promise<RideOfferForOwner> {
-    const presentations = await this.userPresentations.findByUserIds(
-      offer.participations.map((participation) => participation.passengerUserId),
-    );
-    const presentationByUserId = new Map(
-      presentations.map((presentation) => [
-        presentation.userId,
-        {
-          displayName: presentation.displayName,
-          username: presentation.username,
-          photoUrl: presentation.photoUrl,
-        },
-      ]),
-    );
-    return {
-      ...offer,
-      participations: offer.participations.map((participation) => ({
-        ...participation,
-        passenger: presentationByUserId.get(participation.passengerUserId) ?? null,
-      })),
-    };
   }
 }
 
@@ -474,10 +291,6 @@ function destinationLabelForPreview(
     case "CUSTOM":
       return destination.label;
   }
-}
-
-function normalizeOfferListInput(input: PublicRideOfferListInput): RideOfferListInput {
-  return { ...input, limit: normalizeLimit(input.limit) };
 }
 
 function normalizeMineQuery(input: RideMineQuery): RideMineListQuery {

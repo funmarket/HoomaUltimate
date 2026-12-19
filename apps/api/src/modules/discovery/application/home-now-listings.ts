@@ -5,7 +5,8 @@ import type { FundraisingService } from "../../fundraising/application/fundraisi
 import type { GearUpProductService } from "../../gear-up/application/gear-up-product.service.js";
 import type { PlaceService } from "../../places/application/place.service.js";
 import type { RequestService } from "../../requests/application/request.service.js";
-import type { RideService } from "../../rides/application/ride.service.js";
+import type { RideOfferService } from "../../rides/application/ride-offer.service.js";
+import type { RideRequestService } from "../../rides/application/ride-request.service.js";
 import {
   HOME_NOW_SOURCE_LIMIT,
   homeNowArea,
@@ -21,7 +22,8 @@ type ListingReaders = {
   donations: Pick<DonationService, "listDiscoverable">;
   fundMe: Pick<FundraisingService, "listPublic" | "listForMember">;
   places: Pick<PlaceService, "listHomePlaces">;
-  rides: Pick<RideService, "listPublicOffers" | "listPublicRequests">;
+  rideOffers: Pick<RideOfferService, "listPublicOffers">;
+  rideRequests: Pick<RideRequestService, "listPublicRequests">;
 };
 
 const id = encodeURIComponent;
@@ -170,7 +172,7 @@ export function homeNowListings(readers: ListingReaders, now: Date, viewer?: str
       );
     },
     async () => {
-      const { items } = await readers.rides.listPublicOffers({ limit });
+      const { items } = await readers.rideOffers.listPublicOffers({ limit });
       return items
         .filter(
           (offer) =>
@@ -194,7 +196,7 @@ export function homeNowListings(readers: ListingReaders, now: Date, viewer?: str
         );
     },
     async () => {
-      const { items } = await readers.rides.listPublicRequests({ limit });
+      const { items } = await readers.rideRequests.listPublicRequests({ limit });
       return items
         .filter((request) => request.status === "OPEN" && liveUntil(request.expiresAt, now))
         .map((request) =>

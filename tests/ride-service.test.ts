@@ -57,6 +57,7 @@ import type {
 } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
 import { rideOfferUpdateSchema, rideRequestUpdateSchema } from "@hooma/contracts/rides";
 import { RideJourneyValidator } from "../apps/api/src/modules/rides/application/ride-journey.validator.js";
+import { RideOfferService } from "../apps/api/src/modules/rides/application/ride-offer.service.js";
 import { RideRequestService } from "../apps/api/src/modules/rides/application/ride-request.service.js";
 import { RideParticipationService } from "../apps/api/src/modules/rides/application/ride-participation.service.js";
 import { RideService } from "../apps/api/src/modules/rides/application/ride.service.js";
@@ -79,7 +80,7 @@ test("RideService derives driver identity and validates Event destination before
     status: "PUBLISHED",
   };
 
-  const created = await fixture.service.createOffer("driver-1", {
+  const created = await fixture.offerService.createOffer("driver-1", {
     ...offerCreateInput(),
     destination: { type: "EVENT", eventId: "event-1" },
   });
@@ -93,7 +94,7 @@ test("RideService rejects unavailable Event and Place destinations before reposi
   const fixture = createServiceFixture();
   await assertRideError(
     () =>
-      fixture.service.createOffer("driver-1", {
+      fixture.offerService.createOffer("driver-1", {
         ...offerCreateInput(),
         destination: { type: "EVENT", eventId: "missing-event" },
       }),
@@ -112,7 +113,7 @@ test("RideService rejects unavailable Event and Place destinations before reposi
   };
   await assertRideError(
     () =>
-      fixture.service.createOffer("driver-1", {
+      fixture.offerService.createOffer("driver-1", {
         ...offerCreateInput(),
         destination: { type: "EVENT", eventId: "event-2" },
       }),
@@ -247,14 +248,14 @@ test("RideService enforces offer owner authorization before mutation and status 
   fixture.offers.ownerOffer = null;
 
   await assertRideError(
-    () => fixture.service.updateOffer("intruder", "offer-1", { originAreaLabel: "Marsa" }),
+    () => fixture.offerService.updateOffer("intruder", "offer-1", { originAreaLabel: "Marsa" }),
     403,
     "RIDE_OFFER_MANAGE_FORBIDDEN",
   );
   assert.equal(fixture.offers.updateCalls, 0);
 
   await assertRideError(
-    () => fixture.service.cancelOffer("intruder", "offer-1"),
+    () => fixture.offerService.cancelOffer("intruder", "offer-1"),
     403,
     "RIDE_OFFER_MANAGE_FORBIDDEN",
   );
@@ -332,7 +333,7 @@ test("RideService enriches driver owner view through the injected identity reade
     participations: [participation("REQUESTED")],
   };
 
-  const ownerView = await fixture.service.getMyOffer("driver-1", "offer-1");
+  const ownerView = await fixture.offerService.getMyOffer("driver-1", "offer-1");
 
   assert.deepEqual(ownerView.participations[0]?.passenger, {
     displayName: "Passenger One",
@@ -417,7 +418,7 @@ test("RideService opens a participation's private Whistle only to the parties th
 test("RideService normalizes public list limits without hiding repository ownership", async () => {
   const fixture = createServiceFixture();
 
-  await fixture.service.listPublicOffers({ limit: 999 });
+  await fixture.offerService.listPublicOffers({ limit: 999 });
   assert.equal(fixture.offers.lastListInput?.limit, 100);
 
   await fixture.requestService.listPublicRequests({ limit: 0 });
@@ -652,7 +653,7 @@ test("RideService exposes public destination coordinates only through the map pr
     latitude: 36.8,
     longitude: 10.18,
   });
-  assert.equal("latitude" in (await fixture.service.getPublicOffer("offer-1")), false);
+  assert.equal("latitude" in (await fixture.offerService.getPublicOffer("offer-1")), false);
 });
 
 test("RideService reports unavailable geocoding instead of returning a successful empty search", async () => {
@@ -1151,12 +1152,12 @@ function createServiceFixture(locationProvider: LocationProvider | null = null) 
   const mapLocations = new FakeRideDestinationMapLocationReader();
   const pitches = new FakeRidePitchEligibilityReader();
   const journey = new RideJourneyValidator(events, places, pitches);
+  const offerService = new RideOfferService(offers, journey, userPresentations);
   const service = new RideService(
     offers,
     requests,
     participations,
-    journey,
-    userPresentations,
+    offerService,
     vehiclePhotos,
     storage,
     locationProvider,
@@ -1166,6 +1167,7 @@ function createServiceFixture(locationProvider: LocationProvider | null = null) 
   const participationService = new RideParticipationService(offers, participations, meetingPoints);
   return {
     service,
+    offerService,
     requestService,
     participationService,
     offers,

@@ -163,7 +163,14 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use("/help/taxonomy", createHelpTaxonomyPublicRouter(container.helpTaxonomyService));
   router.use("/pitch", createPitchOwnerProfilePublicRouter(container.pitchOwnerProfileService));
-  router.use("/rides", createRidePublicRouter(container.rideService, container.rideRequestService));
+  router.use(
+    "/rides",
+    createRidePublicRouter(
+      container.rideService,
+      container.rideOfferService,
+      container.rideRequestService,
+    ),
+  );
   router.use("/rides", createRideDirectionsPublicRouter(container.rideDirectionsService));
   router.use("/rides", createRideDriverProfilePublicRouter(container.rideDriverProfileService));
   router.use(
