@@ -22,7 +22,7 @@ const placementLabels: Readonly<Record<PageBannerPlacementId, string>> = {
   PLACES_TOP: "Places",
   REQUESTS_TOP: "Requests",
   GEAR_UP_TOP: "Gear Up",
-  RIDE_TOP: "Ride",
+  RIDE_TOP: "Drive",
   ATHLETES_TOP: "Athletes",
 };
 

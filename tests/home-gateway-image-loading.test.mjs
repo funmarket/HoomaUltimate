@@ -72,7 +72,7 @@ test("homepage gateway contract is a phone-first three by two grid", () => {
 
   assert.match(gateways, /label: "Pitch"[\s\S]*?href: "\/pitch"/);
   assert.match(gateways, /label: "Places"[\s\S]*?href: "\/places"/);
-  assert.match(gateways, /label: "Ride"[\s\S]*?href: "\/rides"/);
+  assert.match(gateways, /label: "Drive"[\s\S]*?href: "\/rides"/);
   assert.match(gateways, /label: "Requests"[\s\S]*?href: "\/requests"/);
   assert.equal((gateways.match(/\bid:\s*"/g) ?? []).length, 6);
   assert.doesNotMatch(gateways, /id: "gamers"/);

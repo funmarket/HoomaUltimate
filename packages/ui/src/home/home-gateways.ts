@@ -41,7 +41,7 @@ export const HOME_GATEWAYS: readonly HomeGatewayItem[] = [
   },
   {
     id: "ride",
-    label: "Ride",
+    label: "Drive",
     subtitle: "To the match",
     href: "/rides",
     availability: "available",

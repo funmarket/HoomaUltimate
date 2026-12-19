@@ -32,7 +32,7 @@ test("Home Gateway keeps real anchors and intercepts only an unmodified left cli
   const view = render(
     React.createElement(HomeGatewayGrid, { onNavigate: (href: string) => navigations.push(href) }),
   );
-  const link = view.getByRole("link", { name: "Ride" });
+  const link = view.getByRole("link", { name: "Drive" });
   assert.equal(link.getAttribute("href"), "/rides");
 
   const ordinaryClick = new dom.window.MouseEvent("click", {

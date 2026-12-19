@@ -16,7 +16,7 @@ test("locked bottom navigation and six-card Home gateway cannot drift", async ()
   );
   assert.deepEqual(
     [...gatewaySource.matchAll(/label: "([^"]+)"/g)].map((match) => match[1]),
-    ["HOOMA", "Teams", "Pitch", "Places", "Ride", "Requests"],
+    ["HOOMA", "Teams", "Pitch", "Places", "Drive", "Requests"],
   );
   assert.deepEqual(
     [...gatewaySource.matchAll(/subtitle: "([^"]+)"/g)].map((match) => match[1]),
