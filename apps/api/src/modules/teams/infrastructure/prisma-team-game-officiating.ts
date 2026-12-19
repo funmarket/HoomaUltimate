@@ -158,29 +158,21 @@ export class PrismaTeamGameOfficiating {
     if (
       !agreement ||
       agreement.refereeUserId !== officialId ||
-      !agreement.homeApprovedBy ||
-      !agreement.awayApprovedBy ||
       agreement.frozenRoster ||
       game.status !== "CONFIRMED"
     ) {
-      refuse("Both coaches must approve before the match can start");
+      refuse("This match cannot be started by you");
     }
-    const [home, away, reviewer, lineups] = await Promise.all([
-      coachedSides(tx, game, agreement.homeApprovedBy),
-      coachedSides(tx, game, agreement.awayApprovedBy),
+    const [reviewer, lineups] = await Promise.all([
       coachedSides(tx, game, agreement.reviewerUserId),
       currentLineups ?? readOfficiatingLineups(tx, game),
     ]);
     if (
-      home.length !== 1 ||
-      home[0] !== "HOME" ||
-      away.length !== 1 ||
-      away[0] !== "AWAY" ||
       reviewer.length ||
       !(await this.board.eligible(tx, officialId)) ||
       !(await this.board.eligible(tx, agreement.reviewerUserId))
     ) {
-      refuse("Coaches must reconfirm eligible match officials and approvals");
+      refuse("The appointed officials are not eligible to start this match");
     }
     // Read the current eligible publications under the kickoff lock. Coach READY is advisory:
     // an absent or invalid publication contributes no players and does not prevent kickoff.
@@ -222,10 +214,7 @@ export class PrismaTeamGameOfficiating {
     const open = game.status === "CONFIRMED";
     const inReview =
       open && started && Boolean((await this.board.snapshot(this.db, gameId))?.inReview);
-    const lineups =
-      open && !started && agreement?.homeApprovedBy && agreement.awayApprovedBy
-        ? await readOfficiatingLineups(this.db, game)
-        : null;
+    const lineups = open && !started ? await readOfficiatingLineups(this.db, game) : null;
     let canKickoff = false;
     if (this.enabled && referee && open && !started) {
       try {
