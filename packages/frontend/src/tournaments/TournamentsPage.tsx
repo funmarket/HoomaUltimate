@@ -168,13 +168,12 @@ export function TournamentsPage() {
     <div className="page tournaments-page">
       <div className="hooma-lane--content tournaments-stack tournaments-intro">
         <header>
-          <p className="tournaments-eyebrow">Football</p>
           <h1>Tournaments</h1>
           <p className="muted">Find a competition or run your own.</p>
         </header>
         <button
           type="button"
-          className="hooma-outline-control hooma-outline-control--matchday tournaments-intro__create"
+          className="hooma-touch-action hooma-touch-action--metallic tournaments-intro__create"
           aria-haspopup="dialog"
           onClick={() => {
             setSetupError("");

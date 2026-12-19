@@ -29,7 +29,7 @@ export function TournamentCard({
         {tournament.acceptedTeams} of {tournament.maxTeams} teams
       </p>
       <span
-        className="hooma-outline-control hooma-outline-control--matchday tournament-card__open"
+        className="hooma-touch-action hooma-touch-action--metallic hooma-touch-action--cue tournament-card__open"
         aria-hidden="true"
       >
         Open competition <ArrowRight />

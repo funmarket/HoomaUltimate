@@ -191,7 +191,7 @@ export function TournamentEntries({
                   className="tournaments-entry-identity"
                 >
                   {identity}
-                  <span className="hooma-outline-control hooma-outline-control--matchday tournaments-entry-view">
+                  <span className="hooma-touch-action hooma-touch-action--metallic hooma-touch-action--cue tournaments-entry-view">
                     View team <ArrowRight aria-hidden="true" />
                   </span>
                 </Link>

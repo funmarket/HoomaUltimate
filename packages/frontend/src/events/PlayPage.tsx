@@ -559,31 +559,33 @@ export function PlayPage({
       ) : null}
 
       {activeView === "players" ? (
-        <div className="hooma-lane--content">
-          <div className="play-view-tabs" role="group" aria-label={t("sections")}>
-            <button
-              type="button"
-              className={`play-view-tab${peopleView === "players" ? " is-active" : ""}`}
-              aria-pressed={peopleView === "players"}
-              onClick={() => setPeopleView("players")}
-            >
-              {t("players")}
-            </button>
-            <button
-              type="button"
-              className={`play-view-tab${peopleView === "referees" ? " is-active" : ""}`}
-              aria-pressed={peopleView === "referees"}
-              onClick={() => setPeopleView("referees")}
-            >
-              {t("referees")}
-            </button>
+        <div className="play-people">
+          <div className="hooma-lane--content">
+            <div className="play-people-tabs" role="group" aria-label={t("sections")}>
+              <button
+                type="button"
+                className="hooma-touch-action hooma-touch-action--selection"
+                aria-pressed={peopleView === "players"}
+                onClick={() => setPeopleView("players")}
+              >
+                {t("players")}
+              </button>
+              <button
+                type="button"
+                className="hooma-touch-action hooma-touch-action--selection"
+                aria-pressed={peopleView === "referees"}
+                onClick={() => setPeopleView("referees")}
+              >
+                {t("referees")}
+              </button>
+            </div>
           </div>
+          {peopleView === "referees" ? (
+            <RefereeDirectory
+              ownUsername={me?.id === accountId ? me?.presentation.username : undefined}
+            />
+          ) : null}
         </div>
-      ) : null}
-      {activeView === "players" && peopleView === "referees" ? (
-        <RefereeDirectory
-          ownUsername={me?.id === accountId ? me?.presentation.username : undefined}
-        />
       ) : null}
       {activeView === "players" && peopleView === "players" ? (
         <div className="hooma-lane--content">

@@ -31,21 +31,6 @@
   --hooma-action-hover: var(--hooma-palette-focus);
 }
 
-.hooma-outline-control--matchday {
-  --hooma-action-border: color-mix(
-    in srgb,
-    var(--app-accent, var(--hooma-palette-accent)) 65%,
-    var(--hooma-palette-outline)
-  );
-  --hooma-outline-surface: color-mix(
-    in srgb,
-    var(--app-accent, var(--hooma-palette-accent)) 5%,
-    transparent
-  );
-  background: var(--hooma-outline-surface);
-  box-shadow: inset 0 1px color-mix(in srgb, var(--hooma-action-border) 36%, transparent);
-}
-
 .hooma-outline-control--danger {
   --hooma-action-border: var(--hooma-palette-danger);
   --hooma-action-hover: var(--hooma-palette-danger);
@@ -123,9 +108,18 @@
   [aria-checked="true"],
   [aria-pressed="true"]
 ) {
-  color: var(--hooma-palette-accent);
-  text-decoration: underline;
+  color: var(--hooma-touch-hover-ink, var(--hooma-palette-accent));
+  text-decoration: var(--hooma-touch-decoration, underline);
   text-underline-offset: 0.3em;
+}
+
+.hooma-touch-action--selection {
+  --hooma-touch-decoration: none;
+  border-radius: 0;
+}
+
+.hooma-touch-action--selection[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--hooma-palette-accent);
 }
 
 .hooma-touch-action--primary {
@@ -144,14 +138,29 @@
 }
 
 .hooma-touch-action--metallic {
-  padding-inline: 18px;
+  gap: 6px;
+  padding-inline: 14px;
   border-radius: 999px;
-  color: var(--hooma-palette-text-strong);
+  color: var(--hooma-touch-ink, var(--hooma-palette-text-strong));
+}
+
+.hooma-touch-action--metallic svg {
+  flex: none;
+  inline-size: 15px;
+  block-size: 15px;
+}
+
+/* A visual label inside an already tappable card, not a separate control. */
+.hooma-touch-action--cue {
+  --hooma-touch-outline-inset: 0;
+  min-block-size: 32px;
+  padding-inline: 10px;
+  pointer-events: none;
 }
 
 .hooma-touch-action--metallic::before {
   position: absolute;
-  inset: 6px 0;
+  inset: var(--hooma-touch-outline-inset, 6px) 0;
   border: 1px solid var(--hooma-palette-metallic-action);
   border-radius: inherit;
   box-shadow: inset 0 1px color-mix(in srgb, var(--hooma-palette-metallic-action) 30%, transparent);

@@ -72,20 +72,23 @@ export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undef
                 </a>
                 {referee.username === ownUsername ? (
                   <a
-                    className="hooma-outline-control hooma-outline-control--matchday play-referee-directory__action"
+                    className="hooma-touch-action hooma-touch-action--metallic play-referee-directory__action"
                     href="/referee/center/desk"
                   >
                     {language === "ar" ? "مركز الحكّام" : "Open Referee Center"}
                   </a>
                 ) : (
                   <a
-                    className="hooma-outline-control hooma-outline-control--matchday play-referee-directory__action"
+                    className="hooma-touch-action hooma-touch-action--metallic play-referee-directory__action"
                     href={refereeHireHref(referee.username)}
                   >
                     {language === "ar" ? "اطلب حكم" : "Hire"}
                     <ArrowRight aria-hidden="true" />
                   </a>
                 )}
+                <small className="play-referee-directory__signature" aria-hidden="true">
+                  HOOMA FOOTBALL
+                </small>
               </li>
             ))}
           </ul>

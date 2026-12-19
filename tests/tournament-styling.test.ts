@@ -103,3 +103,22 @@ test("Tournament team color comes from a decorative copy of its public crest", (
   );
   assert.match(css, /\.tournaments-entry-crest-wash \{[^}]*pointer-events: none/);
 });
+
+test("Tournament cards keep compact cues and dark crest artwork independent of page appearance", () => {
+  const [page, card, entries] = ["TournamentsPage", "TournamentCard", "TournamentEntries"].map(
+    (file) =>
+      readFileSync(
+        new URL(`../packages/frontend/src/tournaments/${file}.tsx`, import.meta.url),
+        "utf8",
+      ),
+  );
+  assert.match(page!, /hooma-touch-action--metallic tournaments-intro__create/);
+  assert.match(card!, /hooma-touch-action--cue tournament-card__open/);
+  assert.match(entries!, /hooma-touch-action--cue tournaments-entry-view/);
+  assert.doesNotMatch(page! + card! + entries!, /hooma-outline-control--matchday/);
+  assert.match(css, /\.tournaments-entries > li \{[^}]*background: var\(--hooma-artwork-base\)/);
+  assert.match(
+    css,
+    /\.tournaments-entries > li:has\(> \.tournaments-entry-crest-wash:not\(\[hidden\]\)\)::after/,
+  );
+});
