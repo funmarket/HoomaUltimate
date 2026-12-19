@@ -159,7 +159,7 @@ async function fillOfferRoute(view: ReturnType<Rtl["render"]>) {
   rtl.fireEvent.change(view.getByLabelText("Where are you leaving from?"), {
     target: { value: "Lac 2" },
   });
-  rtl.fireEvent.change(view.getByLabelText(/Address or approved place/), {
+  rtl.fireEvent.change(view.getByLabelText(/Address or approved place|Where are you going\?/), {
     target: { value: "Stade Olympique" },
   });
 }
@@ -335,4 +335,63 @@ test("a retired Split Gas or Ride Services link opens the ordinary Share a Seat 
       { writes },
     );
   }
+});
+
+// Stage 0 rendered payload pins: the complete key set the offer page sends on create and edit.
+const OFFER_SHARED_KEYS = [
+  "compensationTerms",
+  "context",
+  "departureAt",
+  "destination",
+  "note",
+  "originAreaLabel",
+  "totalSeats",
+  "vehicleColor",
+  "vehicleMake",
+  "vehicleModel",
+  "vehicleYear",
+  "waypoints",
+];
+
+for (const [name, search] of [
+  ["Share a Seat", ""],
+  ["On My Way", "?context=GENERAL&shortcut=on-my-way"],
+] as const) {
+  test(`PIN ${name} offer create: exact key set, GENERAL context, no matchDayLeg`, async () => {
+    const writes: OfferWrite[] = [];
+    await withOfferCreatePage(
+      search,
+      async (view) => {
+        await fillOfferRoute(view);
+        const body = (await publishOffer(view, writes)) as Record<string, unknown>;
+        assert.deepEqual(Object.keys(body).sort(), [...OFFER_SHARED_KEYS, "originLocation"].sort());
+        // registeredVehicleReviewedAt is undefined without a registered vehicle, so JSON omits it.
+        assert.equal(body.context, "GENERAL");
+        assert.equal("matchDayLeg" in body, false);
+        assert.deepEqual(body.waypoints, []);
+      },
+      { writes },
+    );
+  });
+}
+
+test("PIN offer edit: PATCH sends the shared fields only, with no origin, review or leg", async () => {
+  const writes: OfferWrite[] = [];
+  await withOfferCreatePage(
+    "",
+    async (view) => {
+      await view.findByLabelText("Note");
+      rtl.fireEvent.change(view.getByLabelText("Note"), { target: { value: "Edited" } });
+      rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
+      await rtl.waitFor(() => {
+        if (!writes.some((write) => write.method === "PATCH")) throw new Error("no edit sent");
+      });
+      const body = writes.find((write) => write.method === "PATCH")?.body as Record<
+        string,
+        unknown
+      >;
+      assert.deepEqual(Object.keys(body).sort(), OFFER_SHARED_KEYS);
+    },
+    { offerId: "offer-1", writes, stored: storedOffer({ type: "FREE" }) },
+  );
 });

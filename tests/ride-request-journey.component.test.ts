@@ -170,7 +170,7 @@ function transportRoutes(
     if (url.pathname.endsWith("/rides/locations/search")) return Response.json(searchResults);
     if (url.pathname.endsWith("/api/public/v1/places")) return Response.json([approvedPlace]);
     if (url.pathname.endsWith("/api/public/v1/pitch"))
-      return Response.json([{ place: pitchPlace }]);
+      return Response.json([{ place: { ...pitchPlace, images: [] } }]);
     if (url.searchParams.get("type") === "WATCH")
       return Response.json({ items: [watchEvent], nextCursor: null });
     if (url.pathname.includes("/play/open-matches"))
@@ -1426,6 +1426,99 @@ test("permission revocation withdraws an unconfirmed device pickup without chang
         calls[0]?.body?.pickupLocation,
         undefined,
         "revocation must not overwrite the saved private point",
+      );
+    },
+  );
+});
+
+// Stage 0 rendered payload pins: the complete key set the page sends per shortcut, create and edit.
+// They sit on the shared harness above so the engine extraction cannot change the wire contract.
+const REQUEST_BASE_KEYS = [
+  "audience",
+  "compensationTerms",
+  "context",
+  "desiredDepartureAt",
+  "destination",
+  "expiresAt",
+  "note",
+  "passengerCount",
+  "pickupAreaLabel",
+  "pickupLocation",
+];
+const sortedKeys = (body: Record<string, unknown> | null | undefined) =>
+  Object.keys(body ?? {}).sort();
+
+test("PIN ordinary create: exact key set, no matchDayLeg and no endpointPolicy", async () => {
+  await withRequestPage({ search: "?context=GENERAL" }, async (view, calls) => {
+    await fillDestination(view);
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(calls[0]?.method, "POST");
+    assert.deepEqual(sortedKeys(calls[0]?.body), REQUEST_BASE_KEYS);
+    assert.equal(calls[0]?.body?.context, "GENERAL");
+    assert.deepEqual(calls[0]?.body?.audience, { scope: "GLOBAL" });
+  });
+});
+
+test("PIN match-day create: MATCHDAY context, TO_GAME leg, no endpointPolicy", async () => {
+  await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view, calls) => {
+    const select = (await view.findByLabelText("Select football pitch")) as HTMLSelectElement;
+    await view.findByRole("option", { name: new RegExp(pitchPlace.name) });
+    rtl.fireEvent.change(select, { target: { value: pitchPlace.id } });
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(calls[0]?.method, "POST");
+    assert.deepEqual(sortedKeys(calls[0]?.body), [...REQUEST_BASE_KEYS, "matchDayLeg"].sort());
+    assert.equal(calls[0]?.body?.context, "MATCHDAY");
+    assert.equal(calls[0]?.body?.matchDayLeg, "TO_GAME");
+    assert.equal("endpointPolicy" in (calls[0]?.body ?? {}), false);
+  });
+});
+
+test("PIN hooma-places create: destination policy and exact key set", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL&shortcut=hooma-places" },
+    async (view, calls) => {
+      const select = (await view.findByLabelText("Approved place")) as HTMLSelectElement;
+      await view.findByRole("option", { name: new RegExp(approvedPlace.name) });
+      rtl.fireEvent.change(select, { target: { value: approvedPlace.id } });
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(sortedKeys(calls[0]?.body), [...REQUEST_BASE_KEYS, "endpointPolicy"].sort());
+      assert.equal(calls[0]?.body?.endpointPolicy, "HOOMA_PLACE_DESTINATION");
+      assert.deepEqual(calls[0]?.body?.destination, { type: "PLACE", placeId: approvedPlace.id });
+    },
+  );
+});
+
+test("PIN pick-me-up create: current-location policy and exact key set", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: { fix: firstFix } },
+    async (view, calls) => {
+      clickButton(view, "Use my current location");
+      await fillDestination(view);
+      await confirmCurrentLocation(view);
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.deepEqual(sortedKeys(calls[0]?.body), [...REQUEST_BASE_KEYS, "endpointPolicy"].sort());
+      assert.equal(calls[0]?.body?.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+      assert.equal(calls[0]?.body?.pickupAreaLabel, "Current location");
+    },
+  );
+});
+
+test("PIN ordinary edit: PATCH sends the base fields only, no pickup, policy, leg or audience", async () => {
+  await withRequestPage(
+    { search: "", requestId: "req-1", manage: ownerRequest() },
+    async (view, calls) => {
+      await view.findByLabelText("Note");
+      rtl.fireEvent.change(view.getByLabelText("Note"), { target: { value: "Edited" } });
+      submitForm(view);
+      await waitForRequest(calls);
+      assert.equal(calls[0]?.method, "PATCH");
+      assert.deepEqual(
+        sortedKeys(calls[0]?.body),
+        REQUEST_BASE_KEYS.filter((key) => key !== "audience" && key !== "pickupLocation"),
       );
     },
   );
