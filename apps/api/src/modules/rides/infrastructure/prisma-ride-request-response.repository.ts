@@ -25,7 +25,7 @@ import {
   lockRideRequest,
   publicRideRequestSelect,
   serializePublicRideRequest,
-} from "./prisma-ride.repository.js";
+} from "./prisma-ride-request.repository.js";
 import {
   activeSharedCommunityWhere,
   communityRequestAudienceWhere,

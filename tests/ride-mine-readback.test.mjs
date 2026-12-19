@@ -8,6 +8,7 @@ const [
   minePage,
   routes,
   rideRepository,
+  rideRequestRepository,
   rideParticipationRepository,
   rideOfferPublic,
   rideService,
@@ -17,6 +18,7 @@ const [
   readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8"),
   readFile("apps/api/src/modules/rides/http/ride.routes.ts", "utf8"),
   readFile("apps/api/src/modules/rides/infrastructure/prisma-ride.repository.ts", "utf8"),
+  readFile("apps/api/src/modules/rides/infrastructure/prisma-ride-request.repository.ts", "utf8"),
   readFile(
     "apps/api/src/modules/rides/infrastructure/prisma-ride-participation.repository.ts",
     "utf8",
@@ -54,11 +56,11 @@ test("Ride My Rides member route derives actor identity from auth", () => {
 test("Ride My Rides repository queries stay Ride-owned and indexed actor fields", () => {
   assert.match(rideRepository, /listForDriver\(\s*driverUserId/);
   assert.match(rideRepository, /where: \{ driverUserId \}/);
-  assert.match(rideRepository, /listForRequester\(\s*requesterUserId/);
-  assert.match(rideRepository, /where: \{\s*requesterUserId,/);
+  assert.match(rideRequestRepository, /listForRequester\(\s*requesterUserId/);
+  assert.match(rideRequestRepository, /where: \{\s*requesterUserId,/);
   // The live-selection filter is the existing Request state, not a new field or table.
   assert.match(
-    rideRepository,
+    rideRequestRepository,
     /input\.selection === "active"[\s\S]*?status: "MATCHED"[\s\S]*?matchDayLeg: \{ not: null \}[\s\S]*?endpointPolicy: \{ not: null \}/,
   );
   assert.match(rideParticipationRepository, /listForPassenger\(\s*passengerUserId/);

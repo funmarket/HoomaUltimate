@@ -13,9 +13,6 @@ import type {
   PublicRideOffer,
   PublicRideMapLocation,
   PublicRideRequest,
-  RideContext,
-  RideEndpointPolicy,
-  RideMatchDayLeg,
   RideMine,
   RideMineListQuery,
   RideMineQuery,
@@ -23,18 +20,14 @@ import type {
   RideOfferForOwner,
   RideOfferStatus,
   RideOfferUpdateInput,
-  RidePickupInput,
-  RidePrivateLocation,
-  RideRequestCreateInput,
-  RideRequestStatus,
-  RideRequestUpdateInput,
 } from "@hooma/contracts/rides";
 import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
-import type { RideCommunityMembershipReader } from "./ride-community-membership.reader.js";
 import { RideError } from "../domain/ride-error.js";
+import type { RideJourneyValidator} from "./ride-journey.validator.js";
+import { type ResolvedRidePickup } from "./ride-journey.validator.js";
+import { normalizeLimit } from "./ride-list-limit.js";
 import { requireRideOfferOwner } from "./ride-offer-owner.js";
 import { withRidePolicy } from "./ride-with-policy.js";
-import { isDriverSelectionRequest } from "../domain/ride-request-response-policy.js";
 import type {
   RideOfferCreateRecord,
   RideOfferListInput,
@@ -43,61 +36,22 @@ import type {
   RideOfferUpdateRecord,
   RideParticipationRepository,
 } from "./ride-offer.repository.js";
-import type {
-  RideDestinationEventReference,
-  RideDestinationMapLocationReader,
-  RideEventReferenceReader,
-  RidePitchEligibilityReader,
-  RidePlaceReferenceReader,
-} from "./ride-reference.readers.js";
+import type { RideDestinationMapLocationReader } from "./ride-reference.readers.js";
 import type {
   RideVehiclePhotoMetadata,
   RideVehiclePhotoRepository,
 } from "./ride-vehicle-photo.repository.js";
-import type {
-  RideRequestCreateRecord,
-  RideRequestListInput,
-  RideRequestRepository,
-  RideRequestUpdateRecord,
-} from "./ride-request.repository.js";
+import type { RideRequestRepository } from "./ride-request.repository.js";
 import { renderRideMapPreviewSvgImage, type RideMapPreviewImage } from "./ride-map-preview.js";
 
 type PublicRideOfferListInput = Omit<RideOfferListInput, "limit"> & { readonly limit?: number };
-type PublicRideRequestListInput = Omit<RideRequestListInput, "limit"> & { readonly limit?: number };
 export interface RideVehiclePhotoUploadInput {
   readonly contentType: string;
   readonly body: Uint8Array;
 }
 
-const DEFAULT_LIST_LIMIT = 20;
-const MAX_LIST_LIMIT = 100;
 const RIDE_VEHICLE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const RIDE_VEHICLE_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-
-type RideEventType = RideDestinationEventReference["type"];
-
-/** A pickup or origin after server-side resolution. Only the location and provenance are stored. */
-interface ResolvedRidePickup {
-  readonly kind: "NONE" | "MANUAL" | "PLACE" | "EVENT";
-  readonly location: RidePrivateLocation | null;
-  readonly placeId: string | null;
-  readonly eventId: string | null;
-  readonly eventType: RideEventType | null;
-}
-
-function canonicalPickupLocation(place: {
-  readonly name: string;
-  readonly address: string;
-  readonly latitude: number | null;
-  readonly longitude: number | null;
-}): RidePrivateLocation | null {
-  if (place.latitude === null || place.longitude === null) return null;
-  return {
-    label: [place.name, place.address].filter(Boolean).join(", ").slice(0, 240),
-    latitude: place.latitude,
-    longitude: place.longitude,
-  };
-}
 
 function pickupWriteFields(pickup: ResolvedRidePickup) {
   return {
@@ -107,81 +61,15 @@ function pickupWriteFields(pickup: ResolvedRidePickup) {
   };
 }
 
-function requestPickupWriteFields(pickup: ResolvedRidePickup) {
-  return {
-    pickupLocation: pickup.location,
-    pickupPlaceId: pickup.placeId,
-    pickupEventId: pickup.eventId,
-  };
-}
-
-/** The identity a stored ride carries: its Match Day direction and/or its endpoint policy. */
-type RideJourneyIdentity = {
-  readonly context: RideContext;
-  readonly matchDayLeg: RideMatchDayLeg | null;
-  readonly endpointPolicy?: RideEndpointPolicy | null | undefined;
-  readonly destination: RideOfferCreateInput["destination"];
-  readonly pickup: RidePickupInput | null;
-};
-
-/** Checks the restricted endpoint of a HOOMA Places or Pick Me Up journey. References are already resolved. */
-function assertEndpointPolicy(
-  policy: RideEndpointPolicy,
-  destination: RideOfferCreateInput["destination"],
-  pickup: ResolvedRidePickup,
-): void {
-  if (policy === "HOOMA_PLACE_DESTINATION") {
-    if (destination.type === "CUSTOM") {
-      throw new RideError(
-        "RIDE_HOOMA_PLACE_DESTINATION_NOT_ELIGIBLE",
-        "A Ride To HOOMA Places destination must be an approved HOOMA place or a published Event",
-      );
-    }
-    return;
-  }
-  if (policy === "HOOMA_PLACE_PICKUP") {
-    if ((pickup.kind === "PLACE" && pickup.placeId !== null) || pickup.kind === "EVENT") return;
-    throw new RideError(
-      "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE",
-      "A Pick Up From HOOMA Places pickup must be an approved HOOMA place or a published Event",
-    );
-  }
-  // CURRENT_LOCATION_PICKUP: a private device point. The server cannot prove GPS provenance from
-  // coordinates, so this enforces the policy's shape only; the device flow is client policy.
-  if (pickup.kind !== "MANUAL" || !pickup.location) {
-    throw new RideError(
-      "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
-      "A Pick Me Up pickup must be the requester's current location with map coordinates",
-    );
-  }
-}
-
-function matchDayDestinationError(): RideError {
-  return new RideError(
-    "RIDE_MATCH_DAY_DESTINATION_NOT_ELIGIBLE",
-    "To The Game destination must be a published Watch football Event, a HOOMA pitch, or a stadium with confirmed coordinates",
-  );
-}
-
-function matchDayPickupError(): RideError {
-  return new RideError(
-    "RIDE_MATCH_DAY_PICKUP_NOT_ELIGIBLE",
-    "Off The Game pickup must be a HOOMA pitch, a published Watch football Event, or a stadium with confirmed coordinates",
-  );
-}
-
 export class RideService {
   constructor(
     private readonly offers: RideOfferRepository,
     private readonly requests: RideRequestRepository,
     private readonly participations: RideParticipationRepository,
-    private readonly events: RideEventReferenceReader,
-    private readonly places: RidePlaceReferenceReader,
-    private readonly communityMemberships: RideCommunityMembershipReader,
+    private readonly journey: RideJourneyValidator,
     private readonly userPresentations: UserPresentationReader,
     private readonly vehiclePhotos: RideVehiclePhotoRepository,
     private readonly storage: ObjectStorage | null,
-    private readonly pitches: RidePitchEligibilityReader,
     private readonly locationProvider: LocationProvider | null = null,
     private readonly mapLocationReader: RideDestinationMapLocationReader | null = null,
   ) {}
@@ -226,9 +114,9 @@ export class RideService {
   }
 
   async createOffer(driverUserId: string, input: RideOfferCreateInput) {
-    const destination = await this.validateDestination(input.destination);
-    const pickup = await this.resolvePickup(input.originLocation);
-    await this.assertJourney({
+    const destination = await this.journey.validateDestination(input.destination);
+    const pickup = await this.journey.resolvePickup(input.originLocation);
+    await this.journey.assertJourney({
       context: input.context ?? "MATCHDAY",
       matchDayLeg: input.matchDayLeg ?? null,
       endpointPolicy: null,
@@ -250,7 +138,7 @@ export class RideService {
     const state = await this.offers.getJourneyState(rideOfferId, driverUserId);
     if (!state) throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
     const { originLocation, ...fields } = input;
-    const pickup = await this.checkJourneyUpdate(state, {
+    const pickup = await this.journey.checkJourneyUpdate(state, {
       context: input.context,
       destination: input.destination,
       pickup: originLocation,
@@ -283,26 +171,6 @@ export class RideService {
   /** Ends the ride. `early` records an explicit early termination; it is never inferred from unboarded seats. */
   completeOffer(driverUserId: string, rideOfferId: string, early = false) {
     return this.setOfferStatus(driverUserId, rideOfferId, "COMPLETED", { endedEarly: early });
-  }
-
-  listPublicRequests(input: PublicRideRequestListInput = {}) {
-    return this.requests.listPublic(normalizeRequestListInput(input));
-  }
-
-  async getPublicRequest(rideRequestId: string) {
-    const request = await this.requests.getPublic(rideRequestId);
-    if (!request) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
-    return request;
-  }
-
-  async getCommunityRequest(viewerUserId: string, communityId: string, rideRequestId: string) {
-    const request = await this.requests.getForCommunity({
-      viewerUserId,
-      communityId,
-      rideRequestId,
-    });
-    if (!request) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
-    return request;
   }
 
   async getPublicOfferMapPreview(rideOfferId: string): Promise<RideMapPreviewImage> {
@@ -386,90 +254,6 @@ export class RideService {
     }
   }
 
-  async getMyRequest(requesterUserId: string, rideRequestId: string) {
-    return this.requireRequestOwner(requesterUserId, rideRequestId);
-  }
-
-  async createRequest(requesterUserId: string, input: RideRequestCreateInput) {
-    if (new Date(input.expiresAt) <= new Date()) {
-      throw new RideError("RIDE_REQUEST_NOT_MUTABLE", "Ride request expiry must be in the future");
-    }
-    const destination = await this.validateDestination(input.destination);
-    const pickup = await this.resolvePickup(input.pickupLocation);
-    await this.assertJourney({
-      context: input.context ?? "MATCHDAY",
-      matchDayLeg: input.matchDayLeg ?? null,
-      endpointPolicy: input.endpointPolicy ?? null,
-      destination: input.destination,
-      destinationEventType: destination.eventType,
-      pickup,
-    });
-    await this.validateAudienceCommand(requesterUserId, input.audience);
-    return withRidePolicy(() =>
-      this.requests.create(requesterUserId, {
-        ...input,
-        ...requestPickupWriteFields(pickup),
-      } satisfies RideRequestCreateRecord),
-    );
-  }
-
-  async updateRequest(
-    requesterUserId: string,
-    rideRequestId: string,
-    input: RideRequestUpdateInput,
-  ) {
-    await this.requireRequestOwner(requesterUserId, rideRequestId);
-    const state = await this.requests.getJourneyState(rideRequestId, requesterUserId);
-    if (!state) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
-    if (input.audience) await this.validateAudienceCommand(requesterUserId, input.audience);
-    const { pickupLocation, ...fields } = input;
-    const pickup = await this.checkJourneyUpdate(state, {
-      context: input.context,
-      destination: input.destination,
-      pickup: pickupLocation,
-    });
-    const pickupWrite =
-      pickupLocation !== undefined && pickup ? requestPickupWriteFields(pickup) : {};
-
-    return withRidePolicy(async () => {
-      const updated = await this.requests.update(rideRequestId, requesterUserId, {
-        ...fields,
-        ...pickupWrite,
-      } satisfies RideRequestUpdateRecord);
-      if (!updated) {
-        throw new RideError(
-          "RIDE_REQUEST_NOT_MUTABLE",
-          "Ride request cannot be changed in its current state",
-        );
-      }
-      return updated;
-    });
-  }
-
-  cancelRequest(requesterUserId: string, rideRequestId: string) {
-    return this.setRequestStatus(requesterUserId, rideRequestId, "CANCELLED");
-  }
-
-  async matchRequest(requesterUserId: string, rideRequestId: string) {
-    const request = await this.requireRequestOwner(requesterUserId, rideRequestId);
-    // Match Day, HOOMA Places and Pick Me Up Requests are matched by selecting a responding driver.
-    if (isDriverSelectionRequest(request)) {
-      throw new RideError(
-        "RIDE_REQUEST_DRIVER_SELECTION_REQUIRED",
-        "This Ride request is matched by selecting a responding driver",
-      );
-    }
-    return this.setRequestStatus(requesterUserId, rideRequestId, "MATCHED");
-  }
-
-  expireRequest(requesterUserId: string, rideRequestId: string) {
-    return this.setRequestStatus(requesterUserId, rideRequestId, "EXPIRED");
-  }
-
-  completeRequest(requesterUserId: string, rideRequestId: string) {
-    return this.setRequestStatus(requesterUserId, rideRequestId, "COMPLETED");
-  }
-
   async getMyRides(actorUserId: string, input: RideMineQuery = {}): Promise<RideMine> {
     const query = normalizeMineQuery(input);
     const [offers, requests, participations] = await Promise.all([
@@ -483,49 +267,6 @@ export class RideService {
       requests,
       participations,
     };
-  }
-
-  async listCommunityRequests(
-    viewerUserId: string,
-    communityId: string,
-    input: PublicRideRequestListInput = {},
-  ) {
-    const canView = await this.communityMemberships.isActiveMemberOfCommunity(
-      viewerUserId,
-      communityId,
-    );
-    if (!canView) {
-      throw new RideError(
-        "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN",
-        "Community Ride requests are visible only to active HOOMA members",
-      );
-    }
-    return this.requests.listForCommunity({
-      communityId,
-      viewerUserId,
-      limit: normalizeLimit(input.limit),
-      ...(input.cursor ? { cursor: input.cursor } : {}),
-    });
-  }
-
-  async listMyRideRequestAudienceCommunities(actorUserId: string) {
-    return this.communityMemberships.listActiveMembershipCommunities(actorUserId);
-  }
-
-  async requireWhistleRead(viewerUserId: string, rideRequestId: string) {
-    const context = await this.requests.getCommunityWhistleContext({ viewerUserId, rideRequestId });
-    if (!context) {
-      throw new RideError(
-        "RIDE_WHISTLE_FORBIDDEN",
-        "Ride Whistle access requires an active Ride request audience",
-      );
-    }
-    return { ownerUserId: context.requesterUserId };
-  }
-
-  /** The public board of an OPEN Request: every audience member posts, the Request owner included. */
-  requireWhistlePost(actorUserId: string, rideRequestId: string) {
-    return this.requireWhistleRead(actorUserId, rideRequestId);
   }
 
   async replaceOfferVehiclePhoto(
@@ -678,35 +419,8 @@ export class RideService {
     });
   }
 
-  private async setRequestStatus(
-    requesterUserId: string,
-    rideRequestId: string,
-    status: RideRequestStatus,
-  ) {
-    await this.requireRequestOwner(requesterUserId, rideRequestId);
-
-    return withRidePolicy(async () => {
-      const updated = await this.requests.updateStatus(rideRequestId, requesterUserId, status);
-      if (!updated) {
-        throw new RideError(
-          "RIDE_REQUEST_STATUS_NOT_CHANGED",
-          "Ride request status could not be changed",
-        );
-      }
-      return updated;
-    });
-  }
-
   private requireOfferOwner(driverUserId: string, rideOfferId: string) {
     return requireRideOfferOwner(this.offers, driverUserId, rideOfferId);
-  }
-
-  private async requireRequestOwner(requesterUserId: string, rideRequestId: string) {
-    const request = await this.requests.getForRequester(rideRequestId, requesterUserId);
-    if (!request) {
-      throw new RideError("RIDE_REQUEST_MANAGE_FORBIDDEN", "Ride request owner access required");
-    }
-    return request;
   }
 
   private async withRideOfferPresentations(
@@ -733,253 +447,6 @@ export class RideService {
       })),
     };
   }
-
-  private async validateDestination(
-    destination: RideOfferCreateInput["destination"] | RideRequestCreateInput["destination"],
-  ): Promise<{ readonly eventType: RideEventType | null }> {
-    if (destination.type === "EVENT") {
-      const event = await this.events.resolveRideDestinationEvent(destination.eventId);
-      if (!event || event.status !== "PUBLISHED") {
-        throw new RideError(
-          "RIDE_DESTINATION_EVENT_NOT_FOUND",
-          "Published Ride destination Event not found",
-        );
-      }
-      return { eventType: event.type };
-    }
-
-    if (destination.type === "PLACE") {
-      const place = await this.places.resolveRideDestinationPlace(destination.placeId);
-      if (!place) {
-        throw new RideError(
-          "RIDE_DESTINATION_PLACE_NOT_FOUND",
-          "Approved Ride destination Place not found",
-        );
-      }
-    }
-    return { eventType: null };
-  }
-
-  /**
-   * Resolves a pickup or origin to its canonical private location. A Place or Event reference
-   * is resolved server-side from its canonical map point; a manual location is used as given.
-   */
-  private async resolvePickup(
-    pickup: RidePickupInput | null | undefined,
-  ): Promise<ResolvedRidePickup> {
-    if (pickup === null || pickup === undefined) {
-      return { kind: "NONE", location: null, placeId: null, eventId: null, eventType: null };
-    }
-    if (!("type" in pickup)) {
-      return { kind: "MANUAL", location: pickup, placeId: null, eventId: null, eventType: null };
-    }
-    if (pickup.type === "PLACE") {
-      const place = await this.places.resolveRideDestinationPlace(pickup.placeId);
-      if (!place) {
-        throw new RideError("RIDE_PICKUP_PLACE_NOT_FOUND", "Approved Ride pickup Place not found");
-      }
-      const location = canonicalPickupLocation(place);
-      if (!location) {
-        throw new RideError(
-          "RIDE_PICKUP_REFERENCE_WITHOUT_COORDINATES",
-          "Ride pickup Place has no map point",
-        );
-      }
-      return { kind: "PLACE", location, placeId: place.id, eventId: null, eventType: null };
-    }
-    const event = await this.events.resolveRideDestinationEvent(pickup.eventId);
-    if (!event || event.status !== "PUBLISHED") {
-      throw new RideError("RIDE_PICKUP_EVENT_NOT_FOUND", "Published Ride pickup Event not found");
-    }
-    const location = event.venue ? canonicalPickupLocation(event.venue) : null;
-    if (!location) {
-      throw new RideError(
-        "RIDE_PICKUP_REFERENCE_WITHOUT_COORDINATES",
-        "Ride pickup Event has no venue map point",
-      );
-    }
-    return { kind: "EVENT", location, placeId: null, eventId: event.id, eventType: event.type };
-  }
-
-  /**
-   * Validates an edit against the stored journey. A ride bound to a Match Day leg or an endpoint
-   * policy is always re-validated in full, so a stored endpoint that has since become ineligible
-   * cannot be kept. Ordinary rides validate only what the edit changes.
-   */
-  private async checkJourneyUpdate(
-    state: RideJourneyIdentity,
-    change: {
-      readonly context: RideContext | undefined;
-      readonly destination: RideOfferCreateInput["destination"] | undefined;
-      readonly pickup: RidePickupInput | null | undefined;
-    },
-  ): Promise<ResolvedRidePickup | null> {
-    const endpointPolicy = state.endpointPolicy ?? null;
-    const bound = state.matchDayLeg !== null || endpointPolicy !== null;
-    const context = change.context ?? state.context;
-    if (state.matchDayLeg && context !== "MATCHDAY") {
-      throw new RideError(
-        "RIDE_MATCH_DAY_LEG_IMMUTABLE",
-        "A Match Day journey direction cannot be removed or moved to another context",
-      );
-    }
-    if (endpointPolicy && context !== "GENERAL") {
-      throw new RideError(
-        "RIDE_ENDPOINT_POLICY_IMMUTABLE",
-        "A HOOMA Places or Pick Me Up journey cannot change its context",
-      );
-    }
-    const destination = change.destination ?? state.destination;
-    let destinationEventType: RideEventType | null = null;
-    if (change.destination !== undefined || bound) {
-      destinationEventType = (await this.validateDestination(destination)).eventType;
-    }
-    if (change.pickup === undefined && !bound) return null;
-    const pickup = await this.resolvePickup(
-      change.pickup === undefined ? state.pickup : change.pickup,
-    );
-    await this.assertJourney({
-      context,
-      matchDayLeg: state.matchDayLeg,
-      endpointPolicy,
-      destination,
-      destinationEventType,
-      pickup,
-    });
-    return pickup;
-  }
-
-  /**
-   * The one authority for journey identity on creation and edit. matchDayLeg owns Match Day
-   * direction; endpointPolicy owns the endpoint restrictions it cannot express. They never coexist.
-   * Endpoints arrive already resolved: Place and Event references were checked for approval,
-   * publication and coordinates by validateDestination and resolvePickup.
-   */
-  private async assertJourney(journey: {
-    readonly context: RideContext;
-    readonly matchDayLeg: RideMatchDayLeg | null;
-    readonly endpointPolicy: RideEndpointPolicy | null;
-    readonly destination: RideOfferCreateInput["destination"];
-    readonly destinationEventType: RideEventType | null;
-    readonly pickup: ResolvedRidePickup;
-  }): Promise<void> {
-    if (journey.matchDayLeg && journey.endpointPolicy) {
-      throw new RideError(
-        "RIDE_JOURNEY_CONFLICT",
-        "A Match Day direction and an endpoint policy cannot be combined",
-      );
-    }
-    if (journey.endpointPolicy) {
-      if (journey.context !== "GENERAL") {
-        throw new RideError(
-          "RIDE_ENDPOINT_POLICY_CONTEXT_REQUIRED",
-          "A HOOMA Places or Pick Me Up journey applies only to ordinary GENERAL requests",
-        );
-      }
-      assertEndpointPolicy(journey.endpointPolicy, journey.destination, journey.pickup);
-      return;
-    }
-    if (journey.matchDayLeg) {
-      await this.assertMatchDayJourney({
-        context: journey.context,
-        leg: journey.matchDayLeg,
-        destination: journey.destination,
-        destinationEventType: journey.destinationEventType,
-        pickup: journey.pickup,
-      });
-    }
-  }
-
-  /** Enforces the endpoint rules of a Match Day journey on the endpoint each direction restricts. */
-  private async assertMatchDayJourney(journey: {
-    readonly context: RideContext;
-    readonly leg: RideMatchDayLeg;
-    readonly destination: RideOfferCreateInput["destination"];
-    readonly destinationEventType: RideEventType | null;
-    readonly pickup: ResolvedRidePickup;
-  }): Promise<void> {
-    if (journey.context !== "MATCHDAY") {
-      throw new RideError(
-        "RIDE_MATCH_DAY_CONTEXT_REQUIRED",
-        "A Match Day journey direction applies only to Match Day rides",
-      );
-    }
-    if (journey.leg === "TO_GAME") {
-      const destination = journey.destination;
-      if (destination.type === "EVENT") {
-        if (journey.destinationEventType !== "WATCH") {
-          throw matchDayDestinationError();
-        }
-        return;
-      }
-      if (destination.type === "PLACE") {
-        await this.requirePitchPlace(destination.placeId, matchDayDestinationError);
-        return;
-      }
-      if (destination.latitude == null || destination.longitude == null) {
-        throw new RideError(
-          "RIDE_MATCH_DAY_COORDINATES_REQUIRED",
-          "A stadium destination requires confirmed map coordinates",
-        );
-      }
-      return;
-    }
-
-    const pickup = journey.pickup;
-    if (pickup.kind === "NONE") {
-      throw new RideError(
-        "RIDE_MATCH_DAY_PICKUP_REQUIRED",
-        "An Off The Game pickup requires a HOOMA pitch or a stadium with confirmed map coordinates",
-      );
-    }
-    if (pickup.kind === "PLACE" && pickup.placeId !== null) {
-      await this.requirePitchPlace(pickup.placeId, matchDayPickupError);
-      return;
-    }
-    if (pickup.kind === "EVENT") {
-      if (pickup.eventType !== "WATCH") throw matchDayPickupError();
-      return;
-    }
-    if (!pickup.location) {
-      throw new RideError(
-        "RIDE_MATCH_DAY_COORDINATES_REQUIRED",
-        "A stadium pickup requires confirmed map coordinates",
-      );
-    }
-  }
-
-  private async requirePitchPlace(placeId: string, error: () => RideError): Promise<void> {
-    const pitches = await this.pitches.filterApprovedPitchPlaceIds([placeId]);
-    if (!pitches.has(placeId)) throw error();
-  }
-
-  private async validateAudienceCommand(
-    requesterUserId: string,
-    audience: RideRequestCreateInput["audience"],
-  ): Promise<void> {
-    if (!audience || audience.scope === "GLOBAL") return;
-    if (audience.selection === "ALL_CURRENT") {
-      const communities =
-        await this.communityMemberships.listActiveMembershipCommunities(requesterUserId);
-      if (communities.length === 0) {
-        throw new RideError(
-          "RIDE_REQUEST_COMMUNITY_AUDIENCE_EMPTY",
-          "Join or create a HOOMA to share this Ride request with a community",
-        );
-      }
-      return;
-    }
-    const isMember = await this.communityMemberships.isActiveMemberOfCommunity(
-      requesterUserId,
-      audience.communityId,
-    );
-    if (!isMember) {
-      throw new RideError(
-        "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN",
-        "Community target is not available for this Ride request",
-      );
-    }
-  }
 }
 
 function destinationLabelForPreview(
@@ -999,17 +466,8 @@ function normalizeOfferListInput(input: PublicRideOfferListInput): RideOfferList
   return { ...input, limit: normalizeLimit(input.limit) };
 }
 
-function normalizeRequestListInput(input: PublicRideRequestListInput): RideRequestListInput {
-  return { ...input, limit: normalizeLimit(input.limit) };
-}
-
 function normalizeMineQuery(input: RideMineQuery): RideMineListQuery {
   return rideMineQuerySchema.parse(input);
-}
-
-function normalizeLimit(limit: number | undefined): number {
-  if (limit === undefined) return DEFAULT_LIST_LIMIT;
-  return Math.min(Math.max(Math.trunc(limit), 1), MAX_LIST_LIMIT);
 }
 
 function normalizeVehiclePhotoContentType(contentType: string): string {

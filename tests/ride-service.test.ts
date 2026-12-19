@@ -56,6 +56,8 @@ import type {
   UserPresentationSummary,
 } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
 import { rideOfferUpdateSchema, rideRequestUpdateSchema } from "@hooma/contracts/rides";
+import { RideJourneyValidator } from "../apps/api/src/modules/rides/application/ride-journey.validator.js";
+import { RideRequestService } from "../apps/api/src/modules/rides/application/ride-request.service.js";
 import { RideParticipationService } from "../apps/api/src/modules/rides/application/ride-participation.service.js";
 import { RideService } from "../apps/api/src/modules/rides/application/ride.service.js";
 import type { LocationProvider } from "../apps/api/src/modules/geolocation/application/location-provider.js";
@@ -121,7 +123,7 @@ test("RideService rejects unavailable Event and Place destinations before reposi
 
   await assertRideError(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...requestCreateInput(),
         destination: { type: "PLACE", placeId: "missing-place" },
       }),
@@ -136,7 +138,7 @@ test("RideService validates Community Ride request audiences before repository w
 
   await assertRideError(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...requestCreateInput(),
         audience: { scope: "COMMUNITY", selection: "ONE", communityId: "community-a" },
       }),
@@ -146,7 +148,7 @@ test("RideService validates Community Ride request audiences before repository w
   assert.equal(fixture.requests.createCalls, 0);
 
   fixture.communityMemberships.activeCommunityIds.add("community-a");
-  await fixture.service.createRequest("requester-1", {
+  await fixture.requestService.createRequest("requester-1", {
     ...requestCreateInput(),
     audience: { scope: "COMMUNITY", selection: "ONE", communityId: "community-a" },
   });
@@ -158,7 +160,7 @@ test("RideService rejects ALL_CURRENT when the requester has no active HOOMAs", 
 
   await assertRideError(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...requestCreateInput(),
         audience: { scope: "COMMUNITY", selection: "ALL_CURRENT" },
       }),
@@ -170,7 +172,7 @@ test("RideService rejects ALL_CURRENT when the requester has no active HOOMAs", 
   fixture.communityMemberships.communities = [
     { id: "community-a", name: "La Marsa HOOMA", slug: "la-marsa" },
   ];
-  await fixture.service.createRequest("requester-1", {
+  await fixture.requestService.createRequest("requester-1", {
     ...requestCreateInput(),
     audience: { scope: "COMMUNITY", selection: "ALL_CURRENT" },
   });
@@ -181,13 +183,13 @@ test("RideService authorizes Community Ride feed viewers through Community membe
   const fixture = createServiceFixture();
 
   await assertRideError(
-    () => fixture.service.listCommunityRequests("viewer-1", "community-a", { limit: 10 }),
+    () => fixture.requestService.listCommunityRequests("viewer-1", "community-a", { limit: 10 }),
     403,
     "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN",
   );
 
   fixture.communityMemberships.activeCommunityIds.add("community-a");
-  const page = await fixture.service.listCommunityRequests("viewer-1", "community-a", {
+  const page = await fixture.requestService.listCommunityRequests("viewer-1", "community-a", {
     limit: 10,
   });
   assert.equal(page.items[0]?.id, "request-1");
@@ -203,7 +205,7 @@ test("RideService derives requester identity and exposes request owner/public bo
     status: "APPROVED",
   };
 
-  const created = await fixture.service.createRequest("requester-1", {
+  const created = await fixture.requestService.createRequest("requester-1", {
     ...requestCreateInput(),
     destination: { type: "PLACE", placeId: "place-1" },
   });
@@ -214,7 +216,8 @@ test("RideService derives requester identity and exposes request owner/public bo
 
   fixture.requests.ownerRequest = null;
   await assertRideError(
-    () => fixture.service.updateRequest("other-user", "request-1", { pickupAreaLabel: "Lac" }),
+    () =>
+      fixture.requestService.updateRequest("other-user", "request-1", { pickupAreaLabel: "Lac" }),
     403,
     "RIDE_REQUEST_MANAGE_FORBIDDEN",
   );
@@ -223,7 +226,7 @@ test("RideService derives requester identity and exposes request owner/public bo
 
 test("RideService blocks status-only Mark matched for driver-selection Requests and keeps it for ordinary ones", async () => {
   const fixture = createServiceFixture();
-  const matched = await fixture.service.matchRequest("requester-1", "request-1");
+  const matched = await fixture.requestService.matchRequest("requester-1", "request-1");
   assert.equal(matched?.status, "MATCHED");
 
   for (const covered of [
@@ -232,7 +235,7 @@ test("RideService blocks status-only Mark matched for driver-selection Requests 
   ]) {
     fixture.requests.ownerRequest = { ...ownerRequest(), ...covered } as RideRequestForOwner;
     await assert.rejects(
-      () => fixture.service.matchRequest("requester-1", "request-1"),
+      () => fixture.requestService.matchRequest("requester-1", "request-1"),
       (error) =>
         error instanceof RideError && error.code === "RIDE_REQUEST_DRIVER_SELECTION_REQUIRED",
     );
@@ -417,7 +420,7 @@ test("RideService normalizes public list limits without hiding repository owners
   await fixture.service.listPublicOffers({ limit: 999 });
   assert.equal(fixture.offers.lastListInput?.limit, 100);
 
-  await fixture.service.listPublicRequests({ limit: 0 });
+  await fixture.requestService.listPublicRequests({ limit: 0 });
   assert.equal(fixture.requests.lastListInput?.limit, 1);
 });
 
@@ -724,7 +727,7 @@ test("Match Day To The Game destination accepts only Watch Events, approved pitc
   fixture.events.event = watchEvent({ id: "play-1", type: "PLAY" });
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...toGame,
         destination: { type: "EVENT", eventId: "play-1" },
       }),
@@ -732,7 +735,7 @@ test("Match Day To The Game destination accepts only Watch Events, approved pitc
       error instanceof RideError && error.code === "RIDE_MATCH_DAY_DESTINATION_NOT_ELIGIBLE",
   );
   fixture.events.event = watchEvent();
-  await fixture.service.createRequest("requester-1", {
+  await fixture.requestService.createRequest("requester-1", {
     ...toGame,
     destination: { type: "EVENT", eventId: "watch-1" },
   });
@@ -742,7 +745,7 @@ test("Match Day To The Game destination accepts only Watch Events, approved pitc
   fixture.places.place = placeReference({ id: "place-x" });
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...toGame,
         destination: { type: "PLACE", placeId: "place-x" },
       }),
@@ -750,7 +753,7 @@ test("Match Day To The Game destination accepts only Watch Events, approved pitc
       error instanceof RideError && error.code === "RIDE_MATCH_DAY_DESTINATION_NOT_ELIGIBLE",
   );
   fixture.pitches.approvedPitchPlaceIds.add("place-x");
-  await fixture.service.createRequest("requester-1", {
+  await fixture.requestService.createRequest("requester-1", {
     ...toGame,
     destination: { type: "PLACE", placeId: "place-x" },
   });
@@ -758,7 +761,7 @@ test("Match Day To The Game destination accepts only Watch Events, approved pitc
 
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...toGame,
         destination: {
           type: "CUSTOM",
@@ -770,7 +773,7 @@ test("Match Day To The Game destination accepts only Watch Events, approved pitc
     (error: unknown) =>
       error instanceof RideError && error.code === "RIDE_MATCH_DAY_COORDINATES_REQUIRED",
   );
-  await fixture.service.createRequest("requester-1", {
+  await fixture.requestService.createRequest("requester-1", {
     ...toGame,
     destination: {
       type: "CUSTOM",
@@ -787,7 +790,7 @@ test("Match Day Off The Game pickup resolves a pitch Place server-side and store
   fixture.places.place = placeReference({ id: "pitch-place" });
   fixture.pitches.approvedPitchPlaceIds.add("pitch-place");
 
-  await fixture.service.createRequest("requester-1", {
+  await fixture.requestService.createRequest("requester-1", {
     ...requestCreateInput(),
     matchDayLeg: "OFF_GAME",
     // The client-sent point is ignored: the pickup is the canonical Place.
@@ -807,7 +810,7 @@ test("Match Day Off The Game rejects missing, non-pitch and unmapped pickups bef
   const fixture = createServiceFixture();
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...requestCreateInput(),
         matchDayLeg: "OFF_GAME",
       }),
@@ -817,7 +820,7 @@ test("Match Day Off The Game rejects missing, non-pitch and unmapped pickups bef
   fixture.places.place = placeReference({ id: "lounge" });
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...requestCreateInput(),
         matchDayLeg: "OFF_GAME",
         pickupLocation: { type: "PLACE", placeId: "lounge" },
@@ -829,7 +832,7 @@ test("Match Day Off The Game rejects missing, non-pitch and unmapped pickups bef
   fixture.pitches.approvedPitchPlaceIds.add("pitch-unmapped");
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...requestCreateInput(),
         pickupLocation: { type: "PLACE", placeId: "pitch-unmapped" },
       }),
@@ -842,7 +845,7 @@ test("Match Day Off The Game rejects missing, non-pitch and unmapped pickups bef
 test("ordinary rides keep client coordinates and skip Match Day and pitch checks", async () => {
   const fixture = createServiceFixture();
   const pickupLocation = { label: "Lac 2", latitude: 36.8, longitude: 10.2 };
-  await fixture.service.createRequest("requester-1", {
+  await fixture.requestService.createRequest("requester-1", {
     ...requestCreateInput(),
     context: "GENERAL",
     pickupLocation,
@@ -858,7 +861,7 @@ test("Match Day direction requires the MATCHDAY context and is immutable on edit
   const fixture = createServiceFixture();
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...requestCreateInput(),
         context: "GENERAL",
         matchDayLeg: "TO_GAME",
@@ -887,7 +890,7 @@ test("Match Day direction requires the MATCHDAY context and is immutable on edit
     pickup: null,
   };
   await assert.rejects(
-    () => fixture.service.updateRequest("requester-1", "request-1", { context: "GENERAL" }),
+    () => fixture.requestService.updateRequest("requester-1", "request-1", { context: "GENERAL" }),
     (error: unknown) => error instanceof RideError && error.code === "RIDE_MATCH_DAY_LEG_IMMUTABLE",
   );
   assert.equal(fixture.requests.updateCalls, 0);
@@ -910,14 +913,14 @@ test("editing a Match Day journey re-validates the stored pickup against current
   };
   // The stored pitch is no longer approved, so an unrelated edit must not keep the restricted pickup.
   await assert.rejects(
-    () => fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" }),
+    () => fixture.requestService.updateRequest("requester-1", "request-1", { note: "Updated" }),
     (error: unknown) =>
       error instanceof RideError && error.code === "RIDE_MATCH_DAY_PICKUP_NOT_ELIGIBLE",
   );
   assert.equal(fixture.requests.updateCalls, 0);
 
   fixture.pitches.approvedPitchPlaceIds.add("pitch-place");
-  await fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" });
+  await fixture.requestService.updateRequest("requester-1", "request-1", { note: "Updated" });
   assert.equal(fixture.requests.updateCalls, 1);
   assert.equal("pickupLocation" in (fixture.requests.lastUpdateInput ?? {}), false);
 });
@@ -932,7 +935,7 @@ test("endpointPolicy is GENERAL-only and never combined with a Match Day leg", a
 
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...toPlace,
         context: "MATCHDAY",
         endpointPolicy: "HOOMA_PLACE_DESTINATION",
@@ -942,7 +945,7 @@ test("endpointPolicy is GENERAL-only and never combined with a Match Day leg", a
   );
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...toPlace,
         context: "MATCHDAY",
         matchDayLeg: "TO_GAME",
@@ -952,7 +955,7 @@ test("endpointPolicy is GENERAL-only and never combined with a Match Day leg", a
   );
   assert.equal(fixture.requests.createCalls, 0);
 
-  await fixture.service.createRequest("requester-1", {
+  await fixture.requestService.createRequest("requester-1", {
     ...toPlace,
     context: "GENERAL",
     endpointPolicy: "HOOMA_PLACE_DESTINATION",
@@ -965,7 +968,7 @@ test("HOOMA Places destination policy accepts only canonical approved references
   const fixture = createServiceFixture();
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...requestCreateInput(),
         context: "GENERAL",
         destination: customDestination(),
@@ -984,7 +987,7 @@ test("HOOMA Places pickup policy requires an approved Place or Event, not a devi
 
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...base,
         endpointPolicy: "HOOMA_PLACE_PICKUP",
         pickupLocation: { label: "Lac 2", latitude: 36.8, longitude: 10.2 },
@@ -994,7 +997,7 @@ test("HOOMA Places pickup policy requires an approved Place or Event, not a devi
   );
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...base,
         endpointPolicy: "HOOMA_PLACE_PICKUP",
       }),
@@ -1003,7 +1006,7 @@ test("HOOMA Places pickup policy requires an approved Place or Event, not a devi
   );
   assert.equal(fixture.requests.createCalls, 0);
 
-  await fixture.service.createRequest("requester-1", {
+  await fixture.requestService.createRequest("requester-1", {
     ...base,
     endpointPolicy: "HOOMA_PLACE_PICKUP",
     pickupLocation: { type: "PLACE", placeId: "place-x" },
@@ -1019,7 +1022,7 @@ test("Pick Me Up policy requires the device point and rejects canonical referenc
 
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...base,
         endpointPolicy: "CURRENT_LOCATION_PICKUP",
         pickupLocation: { type: "PLACE", placeId: "place-x" },
@@ -1029,7 +1032,7 @@ test("Pick Me Up policy requires the device point and rejects canonical referenc
   );
   await assert.rejects(
     () =>
-      fixture.service.createRequest("requester-1", {
+      fixture.requestService.createRequest("requester-1", {
         ...base,
         endpointPolicy: "CURRENT_LOCATION_PICKUP",
       }),
@@ -1038,7 +1041,7 @@ test("Pick Me Up policy requires the device point and rejects canonical referenc
   );
   assert.equal(fixture.requests.createCalls, 0);
 
-  await fixture.service.createRequest("requester-1", {
+  await fixture.requestService.createRequest("requester-1", {
     ...base,
     endpointPolicy: "CURRENT_LOCATION_PICKUP",
     pickupLocation: { label: "Ma position", latitude: 36.8, longitude: 10.2 },
@@ -1064,26 +1067,28 @@ test("endpointPolicy is immutable on update, unrelated edits keep the stored pic
     destination: customDestination(),
     pickup: { label: "Ma position", latitude: 36.8, longitude: 10.2 },
   };
-  await fixture.service.updateRequest("requester-1", "request-1", { note: "Ask at the gate" });
+  await fixture.requestService.updateRequest("requester-1", "request-1", {
+    note: "Ask at the gate",
+  });
   assert.equal(fixture.requests.updateCalls, 1);
   assert.equal("pickupLocation" in (fixture.requests.lastUpdateInput ?? {}), false);
 
   // The service refuses to move the policy out of GENERAL.
   await assert.rejects(
-    () => fixture.service.updateRequest("requester-1", "request-1", { context: "MATCHDAY" }),
+    () => fixture.requestService.updateRequest("requester-1", "request-1", { context: "MATCHDAY" }),
     (error: unknown) =>
       error instanceof RideError && error.code === "RIDE_ENDPOINT_POLICY_IMMUTABLE",
   );
   assert.equal(fixture.requests.updateCalls, 1);
 
   // An explicit replacement sends a fresh device point, which the policy validates.
-  await fixture.service.updateRequest("requester-1", "request-1", {
+  await fixture.requestService.updateRequest("requester-1", "request-1", {
     pickupLocation: { label: "Nouvelle position", latitude: 36.81, longitude: 10.21 },
   });
   assert.equal(fixture.requests.updateCalls, 2);
   await assert.rejects(
     () =>
-      fixture.service.updateRequest("requester-1", "request-1", {
+      fixture.requestService.updateRequest("requester-1", "request-1", {
         pickupLocation: { type: "PLACE", placeId: "place-x" },
       }),
     (error: unknown) =>
@@ -1103,7 +1108,7 @@ test("a stored HOOMA Places pickup stays eligible only while its canonical Place
     pickup: { type: "PLACE", placeId: "place-gone" },
   };
   await assert.rejects(
-    () => fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" }),
+    () => fixture.requestService.updateRequest("requester-1", "request-1", { note: "Updated" }),
     (error: unknown) => error instanceof RideError && error.code === "RIDE_PICKUP_PLACE_NOT_FOUND",
   );
   assert.equal(fixture.requests.updateCalls, 0);
@@ -1118,7 +1123,7 @@ test("historical rides with no endpointPolicy edit without a policy", async () =
     destination: customDestination(),
     pickup: null,
   };
-  await fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" });
+  await fixture.requestService.updateRequest("requester-1", "request-1", { note: "Updated" });
   assert.equal(fixture.requests.updateCalls, 1);
   assert.equal(fixture.requests.lastUpdateInput?.endpointPolicy, undefined);
 });
@@ -1145,23 +1150,23 @@ function createServiceFixture(locationProvider: LocationProvider | null = null) 
   const storage = new FakeObjectStorage();
   const mapLocations = new FakeRideDestinationMapLocationReader();
   const pitches = new FakeRidePitchEligibilityReader();
+  const journey = new RideJourneyValidator(events, places, pitches);
   const service = new RideService(
     offers,
     requests,
     participations,
-    events,
-    places,
-    communityMemberships,
+    journey,
     userPresentations,
     vehiclePhotos,
     storage,
-    pitches,
     locationProvider,
     mapLocations,
   );
+  const requestService = new RideRequestService(requests, communityMemberships, journey);
   const participationService = new RideParticipationService(offers, participations, meetingPoints);
   return {
     service,
+    requestService,
     participationService,
     offers,
     requests,
