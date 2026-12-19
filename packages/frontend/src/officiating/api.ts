@@ -440,6 +440,14 @@ export function createRefereeBoardApi(
   ): Promise<OfficiatingState> => {
     const owner = accountId;
     if (!owner) return normal();
+    // Kick off always tries the live API first. A refused Kick off left by an earlier attempt is
+    // discarded, and nothing queued behind it can lock the start of the match while online.
+    if (command.kind === "PERIOD" && command.payload.command === "KICKOFF" && isRecordingOnline()) {
+      await discardRefusedKickoff(owner, matchId).catch(() => false);
+      const latest = await readRecordingSession(owner, matchId);
+      if (!latest?.blocked && (await pendingRecordedCommands(owner, matchId)).length === 0)
+        return normal();
+    }
     let stored = await readRecordingSession(owner, matchId);
     if (stored?.blocked)
       throw new Error("Synchronization is blocked; this new command was not recorded.");

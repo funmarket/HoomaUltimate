@@ -2,10 +2,8 @@ import "fake-indexeddb/auto";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
-import {
-  createRefereeBoardApi,
-  RecordedRefusalError,
-} from "../packages/frontend/src/officiating/api";
+import { createRefereeBoardApi } from "../packages/frontend/src/officiating/api";
+import { HoomaApiError } from "../packages/frontend/src/http";
 import {
   blockRecordedCommand,
   enqueueRecordedCommand,
@@ -48,7 +46,7 @@ test("an online Kick off the server refuses with 409 never locks the recording",
   await openRecording(matchId);
   globalThis.fetch = async (input) => {
     const url = String(input);
-    if (url.endsWith("/recording/commands"))
+    if (url.endsWith("/period"))
       return json(
         { error: { code: "OFFICIATING_NOT_READY", message: "Set a home and away side." } },
         409,
@@ -61,7 +59,7 @@ test("an online Kick off the server refuses with 409 never locks the recording",
     await assert.rejects(
       api.period(tournamentId, matchId, { command: "KICKOFF", expectedRevision: 0 } as never),
       (cause: unknown) =>
-        cause instanceof RecordedRefusalError &&
+        cause instanceof HoomaApiError &&
         cause.status === 409 &&
         /home and away/.test(cause.message),
     );
@@ -72,6 +70,29 @@ test("an online Kick off the server refuses with 409 never locks the recording",
     // The next Kick off is recorded again from sequence 1, not rejected as "blocked".
     const retry = await enqueueRecordedCommand(account, matchId, kickoff());
     assert.equal(retry.sequence, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("Kick off goes live even when a refused Kick off is blocking the recording", async () => {
+  const original = globalThis.fetch;
+  const matchId = randomUUID();
+  await openRecording(matchId);
+  const row = await enqueueRecordedCommand(account, matchId, kickoff());
+  await blockRecordedCommand(row, 409, "OFFICIATING_NOT_READY");
+  let periodCalls = 0;
+  globalThis.fetch = async (input) => {
+    if (String(input).endsWith("/period")) periodCalls++;
+    return json({ revision: 1, viewer: { role: "OFFICIAL" } });
+  };
+  try {
+    const api = createRefereeBoardApi({ baseUrl: "http://kickoff.test" });
+    api.setRecordingAccount(account);
+    await api.period(tournamentId, matchId, { command: "KICKOFF", expectedRevision: 0 } as never);
+    assert.equal(periodCalls, 1);
+    assert.equal((await readRecordingSession(account, matchId))?.blocked, undefined);
+    assert.equal((await pendingRecordedCommands(account, matchId)).length, 0);
   } finally {
     globalThis.fetch = original;
   }
