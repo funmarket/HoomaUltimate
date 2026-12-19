@@ -49,7 +49,14 @@ const contextSelector = await readFile(
 const rideApi = await readFile("packages/frontend/src/rides/api.ts", "utf8");
 const ridesCss = await readFile("packages/frontend/src/rides/rides.css", "utf8");
 const rideMobileCss = await readFile("packages/frontend/src/rides/rides-mobile.css", "utf8");
-const rideMinePage = await readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8");
+// My Rides is one engine: the page, its data hook and its category panels.
+const rideMinePage = (
+  await Promise.all(
+    ["RideMinePage.tsx", "use-ride-mine.ts", "RideMinePanels.tsx"].map((file) =>
+      readFile(`packages/frontend/src/rides/${file}`, "utf8"),
+    ),
+  )
+).join("\n");
 const webRouter = await readFile("apps/web/src/app/router/HoomaRouter.tsx", "utf8");
 
 test("Ride create forms build explicit context compensation and audience contract input", () => {

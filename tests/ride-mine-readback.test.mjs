@@ -5,7 +5,11 @@ import test from "node:test";
 const [contracts, apiClient, minePage, routes, rideRepository, rideService] = await Promise.all([
   readFile("packages/contracts/src/rides.ts", "utf8"),
   readFile("packages/frontend/src/rides/api.ts", "utf8"),
-  readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8"),
+  Promise.all(
+    ["RideMinePage.tsx", "use-ride-mine.ts", "RideMinePanels.tsx"].map((file) =>
+      readFile(`packages/frontend/src/rides/${file}`, "utf8"),
+    ),
+  ).then((files) => files.join("\n")),
   readFile("apps/api/src/modules/rides/http/ride.routes.ts", "utf8"),
   readFile("apps/api/src/modules/rides/infrastructure/prisma-ride.repository.ts", "utf8"),
   readFile("apps/api/src/modules/rides/application/ride.service.ts", "utf8"),
