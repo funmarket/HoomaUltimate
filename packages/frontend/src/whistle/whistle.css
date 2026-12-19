@@ -406,6 +406,17 @@
   gap: 6px;
   align-items: center;
 }
+.whistle-composer--compact .whistle-hooma-g-actions {
+  flex-wrap: nowrap;
+}
+.whistle-composer--compact .whistle-hooma-g-trigger {
+  flex-shrink: 0;
+}
+.whistle-composer--compact .whistle-hooma-g-actions .whistle-action.whistle-action {
+  min-inline-size: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.375rem;
+}
 .whistle-hooma-g-trigger,
 .whistle-hooma-g-picker button {
   color: inherit;
