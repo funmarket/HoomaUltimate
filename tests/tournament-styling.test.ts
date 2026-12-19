@@ -91,3 +91,15 @@ test("Tournament registration distinguishes loading, empty and retryable failure
   assert.match(entries, /managedStatus === "ready" && enterable.length === 0/);
   assert.match(entries, /managedStatus === "ready" && enterable.length > 0/);
 });
+
+test("Tournament team color comes from a decorative copy of its public crest", () => {
+  const entries = readFileSync(
+    new URL("../packages/frontend/src/tournaments/TournamentEntries.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    entries,
+    /entry\.team\?\.badgeUrl \? \(\s*<img[^>]*className="tournaments-entry-crest-wash"[^>]*src=\{entry\.team\.badgeUrl\}[^>]*alt=""[^>]*aria-hidden="true"/,
+  );
+  assert.match(css, /\.tournaments-entry-crest-wash \{[^}]*pointer-events: none/);
+});

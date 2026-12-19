@@ -71,18 +71,31 @@
   gap: 12px;
 }
 .tournaments-entries > li {
+  position: relative;
+  isolation: isolate;
   display: grid;
   gap: 10px;
   min-width: 0;
   padding: 12px;
   border: 1px solid var(--teams-line);
-  border-inline-start: 2px solid var(--teams-accent);
   border-radius: 16px;
-  background: linear-gradient(
-    115deg,
-    color-mix(in srgb, var(--teams-accent) 7%, var(--teams-panel)),
-    var(--teams-panel) 60%
-  );
+  overflow: clip;
+  background: var(--teams-panel);
+}
+
+/* Reuse the actual public crest for the wash; no synthetic team-color data. */
+.tournaments-entry-crest-wash {
+  position: absolute;
+  inset-block-start: -40%;
+  inset-inline-start: -10%;
+  z-index: -1;
+  inline-size: min(88%, 18rem);
+  block-size: 180%;
+  max-inline-size: none;
+  object-fit: contain;
+  opacity: 0.35;
+  filter: blur(23px) saturate(1.3);
+  pointer-events: none;
 }
 
 .tournaments-entry-identity {
@@ -564,8 +577,8 @@
   align-content: space-between;
 }
 
-.tournament-card--hub::before {
-  background: none;
+.team-match-card.tournament-card--hub::before {
+  content: none;
 }
 
 .tournament-card--hub .tournament-card__format {
@@ -1235,15 +1248,18 @@
 .tournaments-entry-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: baseline;
+  gap: 2px 5px;
   margin-block-start: 4px;
   color: var(--teams-muted);
 }
-.tournaments-entry-meta small {
-  padding: 2px 6px;
-  border: 1px solid var(--teams-line);
-  border-radius: 6px;
+
+.tournaments-entry-meta :is(small, span) {
   font-size: 0.8rem;
+}
+
+.tournaments-entry-meta small:last-child::first-letter {
+  text-transform: uppercase;
 }
 
 /* Fixture presentation uses the existing card artwork and Board's canonical clock. */

@@ -148,7 +148,12 @@ export function TournamentEntries({
               <span className="tournaments-entry-name">
                 <strong dir="auto">{entry.team?.name ?? UNAVAILABLE}</strong>
                 <span className="tournaments-entry-meta">
-                  {entry.seed !== null ? <small>Seed #{entry.seed}</small> : null}
+                  {entry.seed !== null ? (
+                    <>
+                      <small>Seed #{entry.seed}</small>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  ) : null}
                   <small>
                     {entry.status === "INVITED"
                       ? open
@@ -166,6 +171,19 @@ export function TournamentEntries({
               ref={entry.id === focusEntryId ? focused : undefined}
               tabIndex={entry.id === focusEntryId ? -1 : undefined}
             >
+              {entry.team?.badgeUrl ? (
+                <img
+                  key={entry.team.badgeUrl}
+                  className="tournaments-entry-crest-wash"
+                  src={entry.team.badgeUrl}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  onError={(event) => {
+                    event.currentTarget.hidden = true;
+                  }}
+                />
+              ) : null}
               {entry.team ? (
                 <Link
                   to={`/teams/${encodeURIComponent(entry.team.id)}`}
