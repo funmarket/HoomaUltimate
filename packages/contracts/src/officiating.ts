@@ -899,7 +899,7 @@ export const officiatingStateSchema = z.object({
   viewer: z.object({
     role: officiatingViewerRoleSchema,
     canControl: z.boolean(),
-    /** Tournament kickoff readiness from the same frozen starting lineups used by the command. */
+    /** Kickoff permission from the same fixture and preparation checks used by the command. */
     canKickoff: z.boolean().optional(),
     canCorrectReview: z.boolean().optional(),
     canRecordExtraTimeShootout: z.boolean().optional(),

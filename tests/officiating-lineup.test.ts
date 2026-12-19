@@ -56,3 +56,19 @@ test("a substitution needs the player coming off on the pitch and a substitute c
     code: "OFFICIATING_SUBSTITUTION_INVALID",
   });
 });
+
+test("an empty frozen lineup never admits player IDs from historical events", () => {
+  const field = replayField(
+    [],
+    [
+      { side: "HOME", kind: "SUB", playerUserId: "h1", incomingUserId: "h2" },
+      { side: "AWAY", kind: "CARD", playerUserId: "a1", incomingUserId: null, cardKind: "RED" },
+    ],
+  );
+  assert.equal(field.onField.HOME.size, 0);
+  assert.equal(field.dismissed.size, 0);
+  assert.doesNotThrow(() => assertFrozenParticipant(field, "HOME", null));
+  assert.throws(() => assertFrozenParticipant(field, "HOME", "h2"), {
+    code: "OFFICIATING_PARTICIPANT_INVALID",
+  });
+});

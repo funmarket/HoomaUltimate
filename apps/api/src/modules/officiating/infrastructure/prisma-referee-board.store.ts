@@ -688,7 +688,7 @@ function fixtureTx(
       if (!created)
         throw new OfficiatingError(
           "OFFICIATING_NOT_ENABLED",
-          "Both coaches must approve officiating",
+          "Appoint a referee before tracked officiating starts",
         );
       await tx.$queryRaw`SELECT id FROM "OfficiatingMatch" WHERE id = ${created.id} FOR UPDATE`;
       // Read after the locks: the row is current, so the revision check uses the committed state.

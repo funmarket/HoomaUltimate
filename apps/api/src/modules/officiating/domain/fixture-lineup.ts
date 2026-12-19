@@ -42,7 +42,8 @@ export function replayField(
   const cautioned = new Set<string>();
   const dismissed = new Set<string>();
   for (const fact of substitutions) {
-    if (!fact.side || !fact.playerUserId) continue;
+    if (!fact.side || !fact.playerUserId || !frozenBySide[fact.side].has(fact.playerUserId))
+      continue;
     if (fact.kind === "CARD") {
       if (
         fact.cardKind === "RED" ||
@@ -53,7 +54,12 @@ export function replayField(
       } else if (fact.cardKind === "YELLOW") {
         cautioned.add(fact.playerUserId);
       }
-    } else if (fact.kind === "SUB" && fact.incomingUserId && !dismissed.has(fact.incomingUserId)) {
+    } else if (
+      fact.kind === "SUB" &&
+      fact.incomingUserId &&
+      frozenBySide[fact.side].has(fact.incomingUserId) &&
+      !dismissed.has(fact.incomingUserId)
+    ) {
       onField[fact.side].delete(fact.playerUserId);
       onField[fact.side].add(fact.incomingUserId);
     }

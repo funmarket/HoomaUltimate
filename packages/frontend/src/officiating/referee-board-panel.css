@@ -90,15 +90,73 @@
 }
 
 .referee-board-panel__appointment {
-  padding: 12px;
   min-width: 0;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 14px;
-  background: var(--hooma-palette-surface);
+  order: 100;
 }
 .referee-board-panel__appointment h2 {
   margin: 0;
   font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+.referee-board-panel__appointment-title {
+  min-height: 48px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: 1.25em;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-align: start;
+  cursor: pointer;
+}
+.referee-board-panel__appointment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.referee-board-panel__appointment-action {
+  min-block-size: 48px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.referee-board-panel__appointment-action:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.referee-board-panel__appointment .hooma-field :is(input, select) {
+  border: 0;
+  border-bottom: 1px solid var(--hooma-field-outline);
+  border-radius: 0;
+  background: transparent;
+}
+.referee-board-panel__candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.referee-board-panel__candidates .referee-board-panel__action {
+  display: grid;
+  text-align: start;
+  line-height: 1.3;
+}
+.referee-board-panel__candidates .referee-board-panel__action[aria-pressed="true"] {
+  border-color: var(--hooma-color-action-primary, #9adf76);
+  color: var(--hooma-color-action-primary, #9adf76);
+}
+.referee-board-panel__candidate-role {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.7;
 }
 .referee-board-panel__row {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
