@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { TeamBadge } from "@hooma/ui/team";
@@ -136,148 +137,165 @@ export function TournamentEntries({
       ) : null}
       {detail.entries.length === 0 ? <p className="muted">No teams yet.</p> : null}
       <ul className="tournaments-entries">
-        {detail.entries.map((entry) => (
-          <li
-            key={entry.id}
-            className="panel"
-            ref={entry.id === focusEntryId ? focused : undefined}
-            tabIndex={entry.id === focusEntryId ? -1 : undefined}
-          >
-            {entry.team ? (
-              <Link
-                to={`/teams/${encodeURIComponent(entry.team.id)}`}
-                state={{ returnTo, returnState: { tab: "teams" } }}
-                aria-label={`Open ${entry.team.name} team`}
-                className="tournaments-entry-crest-link"
-              >
-                <TeamBadge
-                  name={entry.team.name}
+        {detail.entries.map((entry) => {
+          const identity = (
+            <>
+              <TeamBadge
+                name={entry.team?.name ?? UNAVAILABLE}
+                src={entry.team?.badgeUrl ?? null}
+                className="tournaments-entry-crest"
+              />
+              <span className="tournaments-entry-name">
+                <strong dir="auto">{entry.team?.name ?? UNAVAILABLE}</strong>
+                <span className="tournaments-entry-meta">
+                  {entry.seed !== null ? (
+                    <>
+                      <small>Seed #{entry.seed}</small>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  ) : null}
+                  <small>
+                    {entry.status === "INVITED"
+                      ? open
+                        ? "Invited · awaiting team response"
+                        : "Invitation closed"
+                      : entry.status.toLowerCase()}
+                  </small>
+                </span>
+              </span>
+            </>
+          );
+          return (
+            <li
+              key={entry.id}
+              ref={entry.id === focusEntryId ? focused : undefined}
+              tabIndex={entry.id === focusEntryId ? -1 : undefined}
+            >
+              {entry.team?.badgeUrl ? (
+                <img
+                  key={entry.team.badgeUrl}
+                  className="tournaments-entry-crest-wash"
                   src={entry.team.badgeUrl}
-                  className="tournaments-entry-crest"
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  onError={(event) => {
+                    event.currentTarget.hidden = true;
+                  }}
                 />
-              </Link>
-            ) : (
-              <TeamBadge name={UNAVAILABLE} src={null} className="tournaments-entry-crest" />
-            )}
-            <span className="tournaments-entry-name">
+              ) : null}
               {entry.team ? (
                 <Link
                   to={`/teams/${encodeURIComponent(entry.team.id)}`}
                   state={{ returnTo, returnState: { tab: "teams" } }}
+                  className="tournaments-entry-identity"
                 >
-                  {entry.team.name}
+                  {identity}
+                  <span className="hooma-touch-action hooma-touch-action--metallic hooma-touch-action--cue tournaments-entry-view">
+                    View team <ArrowRight aria-hidden="true" />
+                  </span>
                 </Link>
               ) : (
-                <>{UNAVAILABLE}</>
+                <div className="tournaments-entry-identity">{identity}</div>
               )}
-              <span className="tournaments-entry-meta">
-                {entry.seed !== null ? <small>Seed #{entry.seed}</small> : null}
-                <small>
-                  {entry.status === "INVITED"
-                    ? open
-                      ? "Invited · awaiting team response"
-                      : "Invitation closed"
-                    : entry.status.toLowerCase()}
-                </small>
+              <span className="tournaments-actions">
+                {detail.isOrganizer && entry.status === "PENDING" && open ? (
+                  <>
+                    <button
+                      type="button"
+                      className="hooma-outline-control hooma-action hooma-outline-control--primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          () => tournaments.decide(detail.id, entry.id, "ACCEPTED"),
+                          "Team accepted.",
+                        )
+                      }
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      className="hooma-outline-control hooma-action hooma-outline-control--danger"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          () => tournaments.decide(detail.id, entry.id, "REJECTED"),
+                          "Entry declined.",
+                        )
+                      }
+                    >
+                      Decline
+                    </button>
+                  </>
+                ) : null}
+                {entry.status === "INVITED" && open && entry.invitationRevision !== undefined ? (
+                  <>
+                    <button
+                      type="button"
+                      className="hooma-outline-control hooma-action hooma-outline-control--primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            tournaments.respondToInvitation(detail.id, entry.id, {
+                              decision: "ACCEPTED",
+                              expectedRevision: entry.invitationRevision!,
+                            }),
+                          "Invitation accepted. Your team is entered.",
+                        )
+                      }
+                    >
+                      Accept invitation
+                    </button>
+                    <button
+                      type="button"
+                      className="hooma-outline-control hooma-action hooma-outline-control--danger"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            tournaments.respondToInvitation(detail.id, entry.id, {
+                              decision: "REJECTED",
+                              expectedRevision: entry.invitationRevision!,
+                            }),
+                          "Invitation declined.",
+                        )
+                      }
+                    >
+                      Decline invitation
+                    </button>
+                  </>
+                ) : null}
+                {entry.canCoach ? (
+                  <button
+                    type="button"
+                    className="hooma-outline-control hooma-action"
+                    onClick={() =>
+                      navigate(
+                        `/tournaments/${encodeURIComponent(detail.id)}/entries/${encodeURIComponent(entry.id)}/coaching`,
+                      )
+                    }
+                  >
+                    Coaching board
+                  </button>
+                ) : null}
+                {entry.canWithdraw ? (
+                  <button
+                    type="button"
+                    className="hooma-outline-control hooma-action"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(() => tournaments.withdraw(detail.id, entry.id), "Entry withdrawn.")
+                    }
+                  >
+                    Withdraw
+                  </button>
+                ) : null}
               </span>
-            </span>
-            <span className="tournaments-actions">
-              {detail.isOrganizer && entry.status === "PENDING" && open ? (
-                <>
-                  <button
-                    type="button"
-                    className="hooma-outline-control hooma-action hooma-outline-control--primary"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(
-                        () => tournaments.decide(detail.id, entry.id, "ACCEPTED"),
-                        "Team accepted.",
-                      )
-                    }
-                  >
-                    Accept
-                  </button>
-                  <button
-                    type="button"
-                    className="hooma-outline-control hooma-action hooma-outline-control--danger"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(
-                        () => tournaments.decide(detail.id, entry.id, "REJECTED"),
-                        "Entry declined.",
-                      )
-                    }
-                  >
-                    Decline
-                  </button>
-                </>
-              ) : null}
-              {entry.status === "INVITED" && open && entry.invitationRevision !== undefined ? (
-                <>
-                  <button
-                    type="button"
-                    className="hooma-outline-control hooma-action hooma-outline-control--primary"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(
-                        () =>
-                          tournaments.respondToInvitation(detail.id, entry.id, {
-                            decision: "ACCEPTED",
-                            expectedRevision: entry.invitationRevision!,
-                          }),
-                        "Invitation accepted. Your team is entered.",
-                      )
-                    }
-                  >
-                    Accept invitation
-                  </button>
-                  <button
-                    type="button"
-                    className="hooma-outline-control hooma-action hooma-outline-control--danger"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(
-                        () =>
-                          tournaments.respondToInvitation(detail.id, entry.id, {
-                            decision: "REJECTED",
-                            expectedRevision: entry.invitationRevision!,
-                          }),
-                        "Invitation declined.",
-                      )
-                    }
-                  >
-                    Decline invitation
-                  </button>
-                </>
-              ) : null}
-              {entry.canCoach ? (
-                <button
-                  type="button"
-                  className="hooma-outline-control hooma-action"
-                  onClick={() =>
-                    navigate(
-                      `/tournaments/${encodeURIComponent(detail.id)}/entries/${encodeURIComponent(entry.id)}/coaching`,
-                    )
-                  }
-                >
-                  Coaching board
-                </button>
-              ) : null}
-              {entry.canWithdraw ? (
-                <button
-                  type="button"
-                  className="hooma-outline-control hooma-action"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(() => tournaments.withdraw(detail.id, entry.id), "Entry withdrawn.")
-                  }
-                >
-                  Withdraw
-                </button>
-              ) : null}
-            </span>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </>
   );

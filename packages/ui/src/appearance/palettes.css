@@ -10,12 +10,16 @@
   --hooma-palette-outline: #707973;
   --hooma-palette-accent: #aef02f;
   --hooma-palette-focus: #b4ddff;
+  --hooma-palette-metallic-action: #61957e;
+  --hooma-palette-on-primary: var(--hooma-palette-canvas);
   --hooma-palette-danger: #ff9494;
   --hooma-palette-sport: #00261b;
   --hooma-palette-violet: #b99cf0;
   --hooma-palette-rose: #f5a0b8;
   --hooma-on-artwork: #f7f7f7;
   /* Artwork remains dark in both themes; soft page colors must not wash out white score text. */
+  --hooma-artwork-base: #101a20;
+  --hooma-artwork-gold: #e8c36a;
   --hooma-artwork-scrim: rgb(0 0 0 / 64%);
   --hooma-accent-on-artwork: var(--hooma-palette-accent);
   --hooma-field-fill: var(--hooma-palette-canvas);
@@ -46,6 +50,8 @@
     var(--hooma-on-artwork)
   );
   --hooma-palette-focus: #0862b5;
+  --hooma-palette-metallic-action: #46725e;
+  --hooma-palette-on-primary: #ffffff;
   --hooma-palette-danger: #c62828;
   --hooma-palette-sport: var(--hooma-palette-raised);
   --hooma-palette-violet: #7a3cff;

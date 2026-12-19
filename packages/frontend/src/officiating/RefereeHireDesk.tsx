@@ -11,6 +11,7 @@ import { refereeUsernameSchema } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { request } from "../http";
 import { refereeHireFixtureHref } from "./referee-hire-path";
+import "../forms/hooma-form.css";
 
 const endpoint = "/api/v1/officiating/hire";
 type EligibleFixtures = ReturnType<typeof refereeHireEligibleFixturesSchema.parse>["items"];
@@ -129,24 +130,33 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
 
   return (
     <section
-      className="referee-center__section"
+      className="referee-center__section referee-center__hire"
+      dir={arabic ? "rtl" : "ltr"}
       aria-label={copy("Hire requests", "طلبات الحكّام")}
     >
       <h2 dir="auto">{copy("Hire requests", "طلبات الحكّام")}</h2>
       {username ? (
-        <label className="hooma-field" dir="auto">
-          <span>{copy("Match type", "نوع الماتش")}</span>
-          <select
-            value={matchType}
-            disabled={busy !== null}
-            onChange={(event) =>
-              setMatchType(event.target.value === "existing" ? "existing" : "private")
-            }
-          >
-            <option value="private">{copy("New private match", "ماتش خاص جديد")}</option>
-            <option value="existing">{copy("Existing game", "ماتش موجود")}</option>
-          </select>
-        </label>
+        <>
+          <div className="referee-center__hire-recipient">
+            <span>{copy("Request a referee", "اطلب حكم")}</span>
+            <strong>
+              <bdi dir="ltr">@{username}</bdi>
+            </strong>
+          </div>
+          <label className="hooma-touch-field" dir="auto">
+            <span>{copy("Match type", "نوع الماتش")}</span>
+            <select
+              value={matchType}
+              disabled={busy !== null}
+              onChange={(event) =>
+                setMatchType(event.target.value === "existing" ? "existing" : "private")
+              }
+            >
+              <option value="private">{copy("New private match", "ماتش خاص جديد")}</option>
+              <option value="existing">{copy("Existing game", "ماتش موجود")}</option>
+            </select>
+          </label>
+        </>
       ) : null}
       {username && matchType === "existing" ? (
         <div className="referee-center__fixture">
@@ -193,50 +203,52 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
           {fixtureReadFailed ? (
             <button
               type="button"
-              className="hooma-outline-control hooma-action"
+              className="hooma-touch-action"
               onClick={() => setFixtureRetry((value) => value + 1)}
             >
               {copy("Could not load games. Retry", "الماتشات ما تحملتش. عاود جرّب")}
             </button>
           ) : null}
-          <button type="button" className="hooma-outline-control hooma-action" onClick={close}>
+          <button type="button" className="hooma-touch-action" onClick={close}>
             {copy("Cancel", "إلغاء")}
           </button>
         </div>
       ) : null}
       {username && matchType === "private" ? (
-        <form onSubmit={send} className="referee-center__fixture">
-          <h3 dir="auto">
-            {copy("Request a referee for a private match", "اطلب حكم لماتش خاص")} ·{" "}
-            <bdi>@{username}</bdi>
-          </h3>
-          <p dir="auto">
-            {copy(
-              "The referee can set up the match after accepting. This does not book a venue or take payment.",
-              "الحكم ينظّم الماتش بعد ما يقبل. ما فماش حجز ملعب ولا خلاص.",
-            )}
-          </p>
-          <label className="hooma-field" dir="auto">
+        <form
+          onSubmit={send}
+          className="referee-center__section"
+          aria-label={copy("Request a referee for a private match", "اطلب حكم لماتش خاص")}
+        >
+          <label className="hooma-touch-field" dir="auto">
             <span>{copy("Match details (optional)", "تفاصيل الماتش (اختياري)")}</span>
             <textarea
               rows={2}
               maxLength={240}
+              dir="auto"
+              placeholder={copy("Add a note about the match…", "زيد ملاحظة على الماتش")}
               value={note}
               onChange={(event) => setNote(event.target.value)}
               disabled={busy !== null}
             />
           </label>
-          <div className="referee-center__fixture-meta">
+          <p className="referee-center__hire-hint">
+            {copy(
+              "The referee can set up the match after accepting. This does not book a venue or take payment.",
+              "الحكم ينظّم الماتش بعد ما يقبل. ما فماش حجز ملعب ولا خلاص.",
+            )}
+          </p>
+          <div className="referee-center__hire-actions">
             <button
               type="submit"
-              className="hooma-outline-control hooma-action"
+              className="hooma-touch-action hooma-touch-action--metallic"
               disabled={busy !== null}
             >
               {copy("Send request", "ابعث الطلب")}
             </button>
             <button
               type="button"
-              className="hooma-outline-control hooma-action"
+              className="hooma-touch-action"
               onClick={close}
               disabled={busy !== null}
             >
@@ -255,7 +267,7 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
           {copy("Could not load Hire requests.", "ما نجمناش نجيبوا الطلبات.")}{" "}
           <button
             type="button"
-            className="hooma-outline-control hooma-action"
+            className="hooma-touch-action"
             onClick={() => setRetry((value) => value + 1)}
           >
             {copy("Try again", "عاود جرّب")}
@@ -263,75 +275,85 @@ export function RefereeHireDesk({ arabic }: { arabic: boolean }) {
         </p>
       ) : null}
       {items?.length ? (
-        <ul className="referee-center__list">
-          {items.map((item) => {
-            const received = item.direction === "RECEIVED";
-            const status = {
-              PENDING: copy("Pending", "في الانتظار"),
-              ACCEPTED: copy("Accepted", "تقبّل"),
-              DECLINED: copy("Declined", "ترفض"),
-              WITHDRAWN: copy("Withdrawn", "تسحب"),
-            }[item.status];
-            return (
-              <li className="referee-center__fixture" key={item.id}>
-                <div className="referee-center__fixture-meta">
-                  <strong dir="auto">
-                    {received ? copy("From", "من") : copy("To", "إلى")}{" "}
-                    <bdi>{item.other.displayName}</bdi>
-                  </strong>
-                  <small dir="auto">{status}</small>
-                </div>
-                {item.note ? <p dir="auto">{item.note}</p> : null}
-                {item.matchCreated && !item.fixtureId ? (
-                  <p dir="auto">
-                    {copy("The referee has set up the private match.", "الحكم حضّر الماتش الخاص.")}
-                  </p>
-                ) : null}
-                {item.status === "PENDING" ? (
+        <>
+          <h3>{copy("Request history", "الطلبات السابقة")}</h3>
+          <ul className="referee-center__list">
+            {items.map((item) => {
+              const received = item.direction === "RECEIVED";
+              const status = {
+                PENDING: copy("Pending", "في الانتظار"),
+                ACCEPTED: copy("Accepted", "تقبّل"),
+                DECLINED: copy("Declined", "ترفض"),
+                WITHDRAWN: copy("Withdrawn", "تسحب"),
+              }[item.status];
+              return (
+                <li className="referee-center__hire-history" key={item.id}>
                   <div className="referee-center__fixture-meta">
-                    {(received ? (["ACCEPT", "DECLINE"] as const) : (["WITHDRAW"] as const)).map(
-                      (decision) => (
-                        <button
-                          type="button"
-                          className="hooma-outline-control hooma-action"
-                          key={decision}
-                          disabled={busy !== null}
-                          onClick={() => decide(item, decision)}
-                        >
-                          {
-                            {
-                              ACCEPT: copy("Accept", "اقبل"),
-                              DECLINE: copy("Decline", "ارفض"),
-                              WITHDRAW: copy("Withdraw request", "اسحب الطلب"),
-                            }[decision]
-                          }
-                        </button>
-                      ),
-                    )}
+                    <strong dir="auto">
+                      {received ? copy("From", "من") : copy("To", "إلى")}{" "}
+                      <bdi>{item.other.displayName}</bdi>
+                    </strong>
+                    <small dir="auto">{status}</small>
                   </div>
-                ) : null}
-                {item.canCreateFixture ? (
-                  <Link
-                    dir="auto"
-                    className="hooma-outline-control hooma-action"
-                    to={`/referee/private/new?hire=${encodeURIComponent(item.id)}`}
-                  >
-                    {copy("Set up private match", "حضّر الماتش الخاص")}
-                  </Link>
-                ) : null}
-                {item.fixtureId ? (
-                  <Link
-                    dir="auto"
-                    className="hooma-outline-control hooma-action"
-                    to={`/referee/private/${encodeURIComponent(item.fixtureId)}`}
-                  >
-                    {copy("Open private match", "حلّ الماتش الخاص")}
-                  </Link>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+                  {item.note ? <p dir="auto">{item.note}</p> : null}
+                  {item.matchCreated && !item.fixtureId ? (
+                    <p dir="auto">
+                      {copy(
+                        "The referee has set up the private match.",
+                        "الحكم حضّر الماتش الخاص.",
+                      )}
+                    </p>
+                  ) : null}
+                  {item.status === "PENDING" ? (
+                    <div className="referee-center__fixture-meta">
+                      {(received ? (["ACCEPT", "DECLINE"] as const) : (["WITHDRAW"] as const)).map(
+                        (decision) => (
+                          <button
+                            type="button"
+                            className={
+                              decision === "ACCEPT"
+                                ? "hooma-touch-action hooma-touch-action--primary"
+                                : "hooma-touch-action hooma-touch-action--danger"
+                            }
+                            key={decision}
+                            disabled={busy !== null}
+                            onClick={() => decide(item, decision)}
+                          >
+                            {
+                              {
+                                ACCEPT: copy("Accept", "اقبل"),
+                                DECLINE: copy("Decline", "ارفض"),
+                                WITHDRAW: copy("Withdraw request", "اسحب الطلب"),
+                              }[decision]
+                            }
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  ) : null}
+                  {item.canCreateFixture ? (
+                    <Link
+                      dir="auto"
+                      className="hooma-touch-action"
+                      to={`/referee/private/new?hire=${encodeURIComponent(item.id)}`}
+                    >
+                      {copy("Set up private match", "حضّر الماتش الخاص")}
+                    </Link>
+                  ) : null}
+                  {item.fixtureId ? (
+                    <Link
+                      dir="auto"
+                      className="hooma-touch-action"
+                      to={`/referee/private/${encodeURIComponent(item.fixtureId)}`}
+                    >
+                      {copy("Open private match", "حلّ الماتش الخاص")}
+                    </Link>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       ) : items && !failed ? (
         <p dir="auto">{copy("No Hire requests yet.", "ما فماش طلبات توّا.")}</p>
       ) : null}

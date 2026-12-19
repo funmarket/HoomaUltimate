@@ -1082,58 +1082,122 @@ button.play-event-primary-action:focus-visible,
   font-size: 14px;
 }
 
+.play-people {
+  display: grid;
+  gap: 14px;
+}
+
+.play-people-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block-end: 1px solid var(--hooma-palette-outline);
+}
+
 .play-referee-directory {
   display: grid;
   gap: 0.75rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.play-referee-directory > li {
-  min-width: 0;
-}
 .play-referee-directory__card {
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.75rem;
-  overflow-wrap: anywhere;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
   min-width: 0;
-  min-height: 48px;
+  min-block-size: 190px;
+  padding: 12px;
   overflow: hidden;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 20px;
+  background:
+    linear-gradient(var(--hooma-artwork-scrim), var(--hooma-artwork-scrim)),
+    url("/teams/lineup-stadium.webp") center / cover no-repeat;
+  color: var(--hooma-on-artwork);
+}
+
+.play-referee-directory__card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  inline-size: 48%;
+  background:
+    linear-gradient(var(--hooma-artwork-scrim), var(--hooma-artwork-scrim)),
+    url("/play/referee-touchline.webp") center 29% / cover no-repeat;
+  mask-image: linear-gradient(to right, transparent, black 55%);
+  pointer-events: none;
+}
+
+.play-referee-directory__profile {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  align-self: center;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   color: inherit;
   text-decoration: none;
 }
-.play-referee-directory__card:focus-visible {
+
+.play-referee-directory__profile:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
+
 .play-referee-directory__identity :is(strong, bdi) {
   display: block;
   overflow-wrap: anywhere;
 }
 
-.play-referee-directory__identity bdi {
-  color: var(--hooma-palette-muted);
+.play-referee-directory__identity strong {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: 1.35rem;
 }
 
-.play-referee-directory__status {
-  max-inline-size: 6.5rem;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 999px;
-  padding: 0.25rem 0.5rem;
-  color: var(--hooma-palette-accent);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-align: center;
+.play-referee-directory__identity bdi {
+  font-size: 0.875rem;
 }
+
+.play-referee-directory__role {
+  grid-area: 1 / 1;
+  align-self: center;
+  font: 700 0.75rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.play-referee-directory__signature {
+  grid-area: 3 / 1;
+  inline-size: fit-content;
+  padding-block-start: 7px;
+  border-block-start: 1px solid color-mix(in srgb, var(--hooma-on-artwork) 30%, transparent);
+  color: var(--hooma-on-artwork);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+}
+
+.play-referee-directory__action {
+  grid-area: 1 / 2;
+  --hooma-touch-ink: var(--hooma-on-artwork);
+  --hooma-touch-hover-ink: var(--hooma-accent-on-artwork);
+}
+
 .play-referee-directory ~ button,
 .play-referee-directory ~ .play-state button {
   min-height: 48px;
 }
 
-.play-referee-directory__card > img,
-.play-referee-directory__card > span:not(.play-referee-directory__status) {
+.play-referee-directory__profile > img,
+.play-referee-directory__profile > span {
   display: block;
   width: 48px;
   height: 48px;
@@ -1143,11 +1207,13 @@ button.play-event-primary-action:focus-visible,
   object-fit: cover;
   flex-shrink: 0;
 }
-.play-referee-directory__card > span:not(.play-referee-directory__status) {
+.play-referee-directory__profile > span {
   display: grid;
   place-items: center;
+  background: var(--hooma-artwork-scrim);
+  border: 1px solid var(--hooma-palette-outline);
 }
-.play-referee-directory__card > div {
+.play-referee-directory__profile > div {
   min-width: 0;
   overflow: hidden;
 }

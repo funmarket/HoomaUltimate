@@ -45,12 +45,12 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
   assert.match(page, /aria-pressed=\{peopleView === "referees"\}/);
   assert.match(
     page,
-    /\{activeView === "players" && peopleView === "referees" \? \(\s*<RefereeDirectory\s+ownUsername=\{me\?\.id === accountId \? me\?\.presentation\.username : undefined\}\s*\/>\s*\) : null\}/,
+    /\{activeView === "players" \? \(\s*<div className="play-people">[\s\S]*?\{peopleView === "referees" \? \(\s*<RefereeDirectory\s+ownUsername=\{me\?\.id === accountId \? me\?\.presentation\.username : undefined\}\s*\/>\s*\) : null\}/,
   );
   assert.match(directory, /href=\{`\/profile\/\$\{encodeURIComponent\(referee\.username\)\}`\}/);
   assert.match(
     directory,
-    /\{referee\.username === ownUsername \? \(\s*<a[^>]*href="\/referee\/center\/desk">[\s\S]*?<\/a>\s*\) : \(\s*<a[^>]*href=\{refereeHireHref\(referee\.username\)\}/,
+    /\{referee\.username === ownUsername \? \(\s*<a[^>]*href="\/referee\/center\/desk"\s*>[\s\S]*?<\/a>\s*\) : \(\s*<a[^>]*href=\{refereeHireHref\(referee\.username\)\}/,
   );
   assert.doesNotMatch(page, /hidden=\{activeView/);
   assert.match(router, /path="\/play" element=\{<PlayRoute \/>\}/);

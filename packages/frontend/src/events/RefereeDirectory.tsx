@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import type { RefereeDirectoryPage } from "@hooma/contracts/profile";
 import { useHoomaTranslation } from "@hooma/ui";
 import { UserAvatar } from "@hooma/ui/media";
@@ -9,7 +10,6 @@ import { refereeHireHref } from "../officiating/referee-hire-path";
 
 export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undefined }) {
   const { t, language } = useHoomaTranslation("play");
-  const listedLabel = language === "ar" ? "في دليل الحكّام" : "Listed referee";
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createProfileApi(transport), [transport]);
   const [page, setPage] = useState<RefereeDirectoryPage>({ items: [], nextCursor: null });
@@ -52,9 +52,12 @@ export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undef
         {page.items.length > 0 ? (
           <ul className="play-referee-directory">
             {page.items.map((referee) => (
-              <li key={referee.username}>
+              <li className="play-referee-directory__card" key={referee.username}>
+                <span className="play-referee-directory__role" dir="auto">
+                  {language === "ar" ? "حكم الماتش" : "Match official"}
+                </span>
                 <a
-                  className="panel play-referee-directory__card"
+                  className="play-referee-directory__profile"
                   href={`/profile/${encodeURIComponent(referee.username)}`}
                   dir="ltr"
                 >
@@ -66,22 +69,26 @@ export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undef
                     <strong dir="auto">{referee.displayName}</strong>
                     <bdi dir="ltr">@{referee.username}</bdi>
                   </div>
-                  <span className="play-referee-directory__status" dir="auto">
-                    {listedLabel}
-                  </span>
                 </a>
                 {referee.username === ownUsername ? (
-                  <a className="play-action play-action--secondary" href="/referee/center/desk">
+                  <a
+                    className="hooma-touch-action hooma-touch-action--metallic play-referee-directory__action"
+                    href="/referee/center/desk"
+                  >
                     {language === "ar" ? "مركز الحكّام" : "Open Referee Center"}
                   </a>
                 ) : (
                   <a
-                    className="play-action play-action--secondary"
+                    className="hooma-touch-action hooma-touch-action--metallic play-referee-directory__action"
                     href={refereeHireHref(referee.username)}
                   >
                     {language === "ar" ? "اطلب حكم" : "Hire"}
+                    <ArrowRight aria-hidden="true" />
                   </a>
                 )}
+                <small className="play-referee-directory__signature" aria-hidden="true">
+                  HOOMA FOOTBALL
+                </small>
               </li>
             ))}
           </ul>

@@ -72,9 +72,11 @@ test("Tournament entry team identities link only when a real Team exists", () =>
   assert.ok(entries.includes("to={`/teams/${encodeURIComponent(entry.team.id)}`}"));
   assert.ok(entries.includes("entry.team ? ("));
   assert.match(entries, /UNAVAILABLE/);
+  assert.match(entries, /View team <ArrowRight aria-hidden="true" \/>/);
+  assert.match(entries, /<\/Link>[\s\S]*?<span className="tournaments-actions">/);
   assert.equal(
     (entries.match(/state=\{\{ returnTo, returnState: \{ tab: "teams" \} \}\}/g) ?? []).length,
-    2,
+    1,
   );
 });
 
@@ -88,4 +90,35 @@ test("Tournament registration distinguishes loading, empty and retryable failure
   assert.match(entries, /setLoadAttempt\(\(attempt\) => attempt \+ 1\)/);
   assert.match(entries, /managedStatus === "ready" && enterable.length === 0/);
   assert.match(entries, /managedStatus === "ready" && enterable.length > 0/);
+});
+
+test("Tournament team color comes from a decorative copy of its public crest", () => {
+  const entries = readFileSync(
+    new URL("../packages/frontend/src/tournaments/TournamentEntries.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    entries,
+    /entry\.team\?\.badgeUrl \? \(\s*<img[^>]*className="tournaments-entry-crest-wash"[^>]*src=\{entry\.team\.badgeUrl\}[^>]*alt=""[^>]*aria-hidden="true"/,
+  );
+  assert.match(css, /\.tournaments-entry-crest-wash \{[^}]*pointer-events: none/);
+});
+
+test("Tournament cards keep compact cues and dark crest artwork independent of page appearance", () => {
+  const [page, card, entries] = ["TournamentsPage", "TournamentCard", "TournamentEntries"].map(
+    (file) =>
+      readFileSync(
+        new URL(`../packages/frontend/src/tournaments/${file}.tsx`, import.meta.url),
+        "utf8",
+      ),
+  );
+  assert.match(page!, /hooma-touch-action--metallic tournaments-intro__create/);
+  assert.match(card!, /hooma-touch-action--cue tournament-card__open/);
+  assert.match(entries!, /hooma-touch-action--cue tournaments-entry-view/);
+  assert.doesNotMatch(page! + card! + entries!, /hooma-outline-control--matchday/);
+  assert.match(css, /\.tournaments-entries > li \{[^}]*background: var\(--hooma-artwork-base\)/);
+  assert.match(
+    css,
+    /\.tournaments-entries > li:has\(> \.tournaments-entry-crest-wash:not\(\[hidden\]\)\)::after/,
+  );
 });

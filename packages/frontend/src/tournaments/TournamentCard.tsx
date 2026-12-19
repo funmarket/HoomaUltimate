@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { TournamentSummary } from "@hooma/contracts/tournaments";
 import { formatLabel, statusLabel, statusTone, competitionLabel } from "./tournament-format";
@@ -14,7 +15,7 @@ export function TournamentCard({
     <article className="team-match-card tournament-card tournament-card--hub">
       <Link className="team-match-card__link" to={to} aria-label={tournament.name} />
       <div className="team-match-card__top">
-        <span className="team-match-card__eyebrow">
+        <span className="team-match-card__eyebrow tournament-card__format">
           {competitionLabel(tournament.competition)} · {formatLabel(tournament.format)}
         </span>
         <span
@@ -27,8 +28,11 @@ export function TournamentCard({
       <p className="tournament-card__meta">
         {tournament.acceptedTeams} of {tournament.maxTeams} teams
       </p>
-      <span className="tournament-card__open" aria-hidden="true">
-        Open competition ›
+      <span
+        className="hooma-touch-action hooma-touch-action--metallic hooma-touch-action--cue tournament-card__open"
+        aria-hidden="true"
+      >
+        Open competition <ArrowRight />
       </span>
     </article>
   );

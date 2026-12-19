@@ -487,6 +487,44 @@ test("Play and HOOMA controls use the palette in all themes", async () => {
   );
 });
 
+test("Hire adopts the Rev47 touch controls without changing legacy palette defaults", async () => {
+  const [hire, forms, controls] = await Promise.all([
+    featureCss("officiating/RefereeHireDesk.tsx"),
+    featureCss("forms/hooma-form.css"),
+    readFile(new URL("../packages/ui/src/appearance/controls.css", import.meta.url), "utf8"),
+  ]);
+  assert.doesNotMatch(hire, /className="(?:hooma-field|hooma-outline-control)\b/);
+  assert.match(hire, /className="hooma-touch-field"/);
+  assert.match(hire, /type="submit"\s+className="hooma-touch-action hooma-touch-action--metallic"/);
+  assert.match(hire, /type="button"\s+className="hooma-touch-action"\s+onClick=\{close\}/);
+  assertLightRole(
+    forms,
+    ".hooma-touch-field > :is(input, select, textarea)",
+    "background",
+    "var(--hooma-palette-surface)",
+  );
+  assertLightRole(
+    forms,
+    ".hooma-touch-field > :is(input, select, textarea)",
+    "min-block-size",
+    "48px",
+  );
+  assertLightRole(controls, ".hooma-touch-action", "border", "0");
+  assertLightRole(controls, ".hooma-touch-action", "min-block-size", "48px");
+  assertLightRole(
+    controls,
+    ".hooma-touch-action--metallic::before",
+    "border",
+    "1px solid var(--hooma-palette-metallic-action)",
+  );
+  assertLightRole(
+    controls,
+    ".hooma-outline-control",
+    "border",
+    "1px solid var(--hooma-action-border, var(--hooma-palette-outline))",
+  );
+});
+
 test("Light preserves the premium dark Passport card and stats treatment", async () => {
   const [profile, light] = await Promise.all([readFile(profileCss, "utf8"), lightSources]);
 
