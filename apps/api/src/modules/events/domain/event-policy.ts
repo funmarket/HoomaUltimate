@@ -24,6 +24,20 @@ export function eventNoShowWindow(
   return { opensAt, closesAt: new Date(opensAt.getTime() + EVENT_NO_SHOW_WINDOW_MS) };
 }
 
+/**
+ * An organiser records who came from the moment check-in would open until the no-show window closes.
+ * The no-show window itself still starts when the game ends.
+ */
+export function eventAttendanceWindow(
+  startsAt: Date,
+  endsAt: Date | null,
+): { opensAt: Date; closesAt: Date } {
+  return {
+    opensAt: eventCheckInOpensAt(startsAt),
+    closesAt: eventNoShowWindow(startsAt, endsAt).closesAt,
+  };
+}
+
 // The reconfirmation window is shared with the Worker's reminder, so its one definition lives in the domain package.
 export { EVENT_RECONFIRM_OPENS_BEFORE_MS, eventReconfirmOpensAt } from "@hooma/domain/events";
 

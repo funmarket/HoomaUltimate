@@ -20,6 +20,8 @@ import { AppError } from "../../../http/errors/app-error.js";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { eventChatWindow, eventCheckInOpensAt } from "../domain/event-policy.js";
 import type {
+  AttendedClearOutcome,
+  AttendedMarkOutcome,
   EventAccessRecord,
   EventOpenPlayListInput,
   EventPublicListInput,
@@ -192,6 +194,58 @@ export class PrismaEventRepository implements EventRepository {
       select: { id: true, title: true, startsAt: true, timezone: true },
     });
     return rows.map((row) => ({ ...row, startsAt: row.startsAt.toISOString() }));
+  }
+
+  /** Places an existing upcoming public Play game in one community the sharer belongs to. */
+  async placePlayCommunityShare(userId: string, eventId: string, group: PlayShareGroup) {
+    await this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      const event = await tx.event.findUniqueOrThrow({
+        where: { id: eventId },
+        select: {
+          type: true,
+          status: true,
+          startsAt: true,
+          playDetails: {
+            select: { visibility: true, shareHoomaId: true, shareAthletesId: true },
+          },
+        },
+      });
+      if (
+        event.type !== "PLAY" ||
+        !event.playDetails ||
+        event.status !== "PUBLISHED" ||
+        event.startsAt <= new Date() ||
+        event.playDetails.visibility !== "OPEN"
+      )
+        throw new AppError(
+          409,
+          "PLAY_SHARE_UNAVAILABLE",
+          "Only upcoming public matches can be shared to a community",
+        );
+      await requirePlayShareMembership(tx, userId, group);
+      // An existing placement is never overwritten; repeating the same placement is a safe retry.
+      const { shareHoomaId, shareAthletesId } = event.playDetails;
+      if (shareHoomaId || shareAthletesId) {
+        const same =
+          group.kind === "HOOMA"
+            ? shareHoomaId === group.targetId
+            : shareAthletesId === group.targetId;
+        if (same) return;
+        throw new AppError(
+          409,
+          "PLAY_SHARE_ALREADY_PLACED",
+          "This match is already shared to a community",
+        );
+      }
+      await tx.playEventDetails.update({
+        where: { eventId },
+        data:
+          group.kind === "HOOMA"
+            ? { shareHoomaId: group.targetId }
+            : { shareAthletesId: group.targetId },
+      });
+    });
   }
 
   async listPublic(input: EventPublicListInput) {
@@ -469,6 +523,44 @@ export class PrismaEventRepository implements EventRepository {
         select: { id: true, status: true },
       });
       if (!rsvp || rsvp.status !== "NO_SHOW") return "NOT_MARKED";
+      await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { status: "CONFIRMED" } });
+      return "CLEARED";
+    });
+  }
+
+  /**
+   * The organiser records that a confirmed player came. The mark carries no check-in row and no check-in time,
+   * so a correction can always tell it apart from a genuine check-in.
+   */
+  async markAttended(eventId: string, targetUserId: string): Promise<AttendedMarkOutcome> {
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      const rsvp = await tx.eventRsvp.findUnique({
+        where: { eventId_userId: { eventId, userId: targetUserId } },
+        select: { id: true, status: true },
+      });
+      if (!rsvp) return "NOT_ELIGIBLE";
+      if (rsvp.status === "ATTENDED") return "ALREADY_MARKED";
+      if (rsvp.status !== "CONFIRMED" && rsvp.status !== "NO_SHOW") return "NOT_ELIGIBLE";
+      await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { status: "ATTENDED" } });
+      return "MARKED";
+    });
+  }
+
+  /** Undoes an organiser mark only; a player's genuine check-in history is never rewritten. */
+  async clearAttended(eventId: string, targetUserId: string): Promise<AttendedClearOutcome> {
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      const rsvp = await tx.eventRsvp.findUnique({
+        where: { eventId_userId: { eventId, userId: targetUserId } },
+        select: { id: true, status: true, checkedInAt: true },
+      });
+      if (!rsvp || rsvp.status !== "ATTENDED") return "NOT_MARKED";
+      const checkIn = await tx.eventCheckIn.findUnique({
+        where: { eventId_userId: { eventId, userId: targetUserId } },
+        select: { eventId: true },
+      });
+      if (checkIn || rsvp.checkedInAt) return "CHECKED_IN";
       await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { status: "CONFIRMED" } });
       return "CLEARED";
     });
@@ -896,6 +988,32 @@ export class PrismaEventRepository implements EventRepository {
     return rows.map((event) => serializePublicEvent(event));
   }
 
+  /** The organiser's own list: every published or completed game, upcoming or past, public or private. */
+  async listMinePlayEvents(userId: string) {
+    const rows = await this.db.event.findMany({
+      where: {
+        type: "PLAY",
+        status: { in: ["PUBLISHED", "COMPLETED"] },
+        OR: [
+          { createdByUserId: userId },
+          {
+            community: {
+              is: {
+                memberships: {
+                  some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
+                },
+              },
+            },
+          },
+        ],
+      },
+      orderBy: [{ startsAt: "desc" }, { id: "desc" }],
+      take: 100,
+      select: publicEventSelect,
+    });
+    return rows.map((event) => serializePublicEvent(event));
+  }
+
   async previousPlayersForInvite(input: {
     eventId: string;
     organiserUserId: string;
@@ -1197,8 +1315,10 @@ export class PrismaEventRepository implements EventRepository {
       await lockEvent(tx, eventId);
       const event = await tx.event.findUniqueOrThrow({
         where: { id: eventId },
-        select: { status: true, startsAt: true, createdByUserId: true },
+        select: { type: true, status: true, startsAt: true, createdByUserId: true },
       });
+      // On a Play game only the organiser records who came; a player never self-marks attendance.
+      if (event.type === "PLAY") throw new Error("EVENT_CHECK_IN_ORGANIZER_ONLY");
       if (event.createdByUserId === userId)
         throw new Error("EVENT_CREATOR_PARTICIPATION_FORBIDDEN");
       if (event.status !== "PUBLISHED") throw new Error("EVENT_NOT_ACTIVE");

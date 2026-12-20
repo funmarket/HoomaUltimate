@@ -189,7 +189,12 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
       headers: headers(waitlisted.cookie),
       body: JSON.stringify({}),
     });
-    assert.equal(checkIn.status, 200);
+    assert.equal(checkIn.status, 409, "Play players cannot self check-in");
+    const organizerMark = await fetch(
+      `${base}/api/v1/events/${event.id}/attendance/${waitlisted.userId}/attended`,
+      { method: "PUT", headers: headers(founder.cookie) },
+    );
+    assert.equal(organizerMark.status, 204);
     const attended = await db.eventRsvp.findUniqueOrThrow({
       where: { eventId_userId: { eventId: event.id, userId: waitlisted.userId } },
     });

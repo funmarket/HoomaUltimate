@@ -11,6 +11,7 @@ import {
 import {
   eventDirectionsInputSchema,
   playShareAudienceSchema,
+  playShareGroupSchema,
   playRefereeUserSearchQuerySchema,
 } from "@hooma/contracts/events";
 import { AppError } from "../../../http/errors/app-error.js";
@@ -369,7 +370,9 @@ export function createEventMemberRouter(
       ),
     ),
   );
-  const noShowRoute = (action: "markNoShow" | "clearNoShow") =>
+  const noShowRoute = (
+    action: "markNoShow" | "clearNoShow" | "markAttended" | "clearAttended",
+  ) =>
     asyncHandler(async (request, response) => {
       await service[action](
         getAuth(request).userId,
@@ -380,6 +383,20 @@ export function createEventMemberRouter(
     });
   router.put("/:eventId/attendance/:userId/no-show", noShowRoute("markNoShow"));
   router.delete("/:eventId/attendance/:userId/no-show", noShowRoute("clearNoShow"));
+  router.put("/:eventId/attendance/:userId/attended", noShowRoute("markAttended"));
+  router.delete("/:eventId/attendance/:userId/attended", noShowRoute("clearAttended"));
+  router.post(
+    "/:eventId/community-share",
+    asyncHandler(async (request, response) => {
+      const group = playShareGroupSchema.parse(request.body);
+      await service.placePlayCommunityShare(
+        getAuth(request).userId,
+        String(request.params.eventId),
+        group,
+      );
+      response.status(204).end();
+    }),
+  );
   router.get(
     "/:eventId/formations",
     asyncHandler(async (request, response) =>

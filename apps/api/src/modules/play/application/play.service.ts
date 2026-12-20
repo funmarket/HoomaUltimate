@@ -87,6 +87,11 @@ export class PlayService {
     return this.events.listManagedPlayEvents(userId, history ? new Date() : undefined);
   }
 
+  /** The creator's own list: upcoming and past, public and private, in one place. */
+  minePlayEvents(userId: string) {
+    return this.events.listMinePlayEvents(userId);
+  }
+
   async sendTeamOffer(userId: string, listingId: string, input: PlayTeamOfferInput) {
     const target = await this.repository.resolveTarget(listingId, "TEAM");
     if (!target) {

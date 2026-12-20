@@ -6,12 +6,23 @@ export const playDisplayFrequencySchema = z.enum(["CURRENT", "WEEKLY", "BIWEEKLY
 export type PlayDisplayFrequency = z.infer<typeof playDisplayFrequencySchema>;
 
 export const playShareGroupKindSchema = z.enum(["HOOMA", "ATHLETES"]);
+const playHoomaShare = z
+  .object({ kind: z.literal("HOOMA"), targetId: z.string().trim().min(1).max(128) })
+  .strict();
+const playAthletesShare = z
+  .object({ kind: z.literal("ATHLETES"), targetId: z.string().trim().min(1).max(128) })
+  .strict();
+/** One community placement: a HOOMA community or an Athletes community, never "everyone". */
+export const playShareGroupSchema = z.discriminatedUnion("kind", [
+  playHoomaShare,
+  playAthletesShare,
+]);
 export const playShareAudienceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("EVERYONE") }).strict(),
-  z.object({ kind: z.literal("HOOMA"), targetId: z.string().trim().min(1).max(128) }).strict(),
-  z.object({ kind: z.literal("ATHLETES"), targetId: z.string().trim().min(1).max(128) }).strict(),
+  playHoomaShare,
+  playAthletesShare,
 ]);
-export type PlayShareGroup = Exclude<z.infer<typeof playShareAudienceSchema>, { kind: "EVERYONE" }>;
+export type PlayShareGroup = z.infer<typeof playShareGroupSchema>;
 const playShareTargetSchema = z.object({
   kind: playShareGroupKindSchema,
   id: z.string().min(1),

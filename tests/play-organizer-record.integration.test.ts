@@ -1,0 +1,295 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadApiConfig } from "@hooma/config";
+import { getDatabaseClient } from "@hooma/database";
+import { createApp } from "../apps/api/src/bootstrap/app.js";
+import { createContainer } from "../apps/api/src/bootstrap/container.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) {
+  throw new Error("DATABASE_URL is required for Play organizer-record integration tests");
+}
+
+const config = loadApiConfig({
+  ...process.env,
+  NODE_ENV: "test",
+  DATABASE_URL: databaseUrl,
+  WEB_ORIGIN: "http://localhost:5173",
+  TELEGRAM_ORIGIN: "http://localhost:5174",
+  TELEGRAM_BOT_TOKEN: "integration-test-token",
+});
+const db = getDatabaseClient();
+
+async function resetDatabase() {
+  await db.eventChatMessage.deleteMany();
+  await db.eventChatRoom.deleteMany();
+  await db.eventCheckIn.deleteMany();
+  await db.formationSlot.deleteMany();
+  await db.formation.deleteMany();
+  await db.eventPlayerInvite.deleteMany();
+  await db.eventRsvp.deleteMany();
+  await db.playEventDetails.deleteMany();
+  await db.watchEventDetails.deleteMany();
+  await db.event.deleteMany();
+  await db.place.deleteMany();
+  await db.teamGame.deleteMany();
+  await db.teamChallengeMessage.deleteMany();
+  await db.teamChallenge.deleteMany();
+  await db.teamLineupSlot.deleteMany();
+  await db.teamLineup.deleteMany();
+  await db.teamCapabilityGrant.deleteMany();
+  await db.teamResponsibilityAssignment.deleteMany();
+  await db.teamPlayer.deleteMany();
+  await db.team.deleteMany();
+  await db.communityMembership.deleteMany();
+  await db.community.deleteMany();
+  await db.webSession.deleteMany();
+  await db.webCredential.deleteMany();
+  await db.telegramIdentity.deleteMany();
+  await db.platformRoleAssignment.deleteMany();
+  await db.auditLog.deleteMany();
+  await db.userPresentation.deleteMany();
+  await db.user.deleteMany();
+}
+
+async function register(base: string, username: string) {
+  const response = await fetch(`${base}/api/public/v1/auth/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: config.WEB_ORIGIN },
+    body: JSON.stringify({
+      loginUsername: username,
+      password: "correct horse battery staple",
+      displayUsername: username,
+      displayName: username,
+    }),
+  });
+  assert.equal(response.status, 201);
+  const cookie = response.headers.get("set-cookie");
+  assert.ok(cookie);
+  const credential = await db.webCredential.findUniqueOrThrow({
+    where: { loginUsername: username },
+  });
+  return { cookie, userId: credential.userId };
+}
+
+function headers(cookie: string) {
+  return {
+    cookie,
+    origin: config.WEB_ORIGIN,
+    "content-type": "application/json",
+  };
+}
+
+async function createCommunity(base: string, cookie: string) {
+  const response = await fetch(`${base}/api/v1/communities`, {
+    method: "POST",
+    headers: headers(cookie),
+    body: JSON.stringify({ name: "Check-in Integrity" }),
+  });
+  assert.equal(response.status, 201);
+  return (await response.json()) as { id: string };
+}
+
+async function join(base: string, eventId: string, cookie: string) {
+  const response = await fetch(`${base}/api/v1/events/${eventId}/join`, {
+    method: "POST",
+    headers: headers(cookie),
+  });
+  assert.equal(response.status, 200);
+}
+
+async function checkIn(
+  base: string,
+  eventId: string,
+  cookie: string,
+  location: { latitude?: number; longitude?: number } = {},
+) {
+  return fetch(`${base}/api/v1/events/${eventId}/check-in`, {
+    method: "POST",
+    headers: headers(cookie),
+    body: JSON.stringify(location),
+  });
+}
+
+async function expectError(response: Response, status: number, code: string) {
+  assert.equal(response.status, status);
+  const body = (await response.json()) as { error: { code: string } };
+  assert.equal(body.error.code, code);
+}
+
+async function createPlay(
+  base: string,
+  cookie: string,
+  communityId: string,
+  extra: Record<string, unknown> = {},
+  play: Record<string, unknown> = {},
+) {
+  return fetch(`${base}/api/v1/events`, {
+    method: "POST",
+    headers: headers(cookie),
+    body: JSON.stringify({
+      communityId,
+      type: "PLAY",
+      title: "Play fix",
+      description: "Bring water",
+      startsAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
+      timezone: "Africa/Tunis",
+      capacity: 20,
+      waitlistEnabled: true,
+      entryFeeMinor: 0,
+      play: { pitchType: "FIVE_A_SIDE", skillLevel: "MIXED", format: "FIVE_V_FIVE", ...play },
+      ...extra,
+    }),
+  });
+}
+
+async function setup() {
+  await resetDatabase();
+  await db.athletesMembership.deleteMany();
+  await db.athletesCommunity.deleteMany();
+  const app = createApp(config, createContainer(config));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  return { server, base: `http://127.0.0.1:${address.port}` };
+}
+
+test("Play: past kickoff is rejected, organizer owns attendance, Mine lists all own games", async () => {
+  const { server, base } = await setup();
+  try {
+    const founder = await register(base, "pfix_founder");
+    const player = await register(base, "pfix_player");
+    const community = await createCommunity(base, founder.cookie);
+
+    const past = await createPlay(base, founder.cookie, community.id, {
+      startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+    });
+    assert.equal(past.status, 400);
+
+    const created = await createPlay(base, founder.cookie, community.id);
+    assert.equal(created.status, 201, await created.clone().text());
+    const event = (await created.json()) as { id: string };
+
+    await join(base, event.id, player.cookie);
+    const self = await fetch(`${base}/api/v1/events/${event.id}/check-in`, {
+      method: "POST",
+      headers: headers(player.cookie),
+      body: "{}",
+    });
+    await expectError(self, 409, "EVENT_CHECK_IN_ORGANIZER_ONLY");
+
+    // Before the attendance window opens the organizer cannot mark attended.
+    const early = await fetch(
+      `${base}/api/v1/events/${event.id}/attendance/${player.userId}/attended`,
+      { method: "PUT", headers: headers(founder.cookie) },
+    );
+    await expectError(early, 409, "EVENT_ATTENDANCE_WINDOW_CLOSED");
+
+    await db.event.update({
+      where: { id: event.id },
+      data: { startsAt: new Date(Date.now() + 10 * 60_000) },
+    });
+    const mark = (cookie: string, method: "PUT" | "DELETE") =>
+      fetch(`${base}/api/v1/events/${event.id}/attendance/${player.userId}/attended`, {
+        method,
+        headers: headers(cookie),
+      });
+    assert.equal((await mark(player.cookie, "PUT")).status, 403);
+    assert.equal((await mark(founder.cookie, "PUT")).status, 204);
+    assert.equal((await mark(founder.cookie, "PUT")).status, 204, "marking twice is idempotent");
+    const rsvp = () =>
+      db.eventRsvp.findUniqueOrThrow({
+        where: { eventId_userId: { eventId: event.id, userId: player.userId } },
+      });
+    assert.equal((await rsvp()).status, "ATTENDED");
+    assert.equal(await db.eventCheckIn.count({ where: { eventId: event.id } }), 0);
+
+    // Accidental organizer mark is correctable and leaves no check-in history behind.
+    assert.equal((await mark(founder.cookie, "DELETE")).status, 204);
+    assert.equal((await rsvp()).status, "CONFIRMED");
+
+    // A genuine check-in row can never be undone by the organizer.
+    await db.eventCheckIn.create({ data: { eventId: event.id, userId: player.userId } });
+    await db.eventRsvp.update({
+      where: { eventId_userId: { eventId: event.id, userId: player.userId } },
+      data: { status: "ATTENDED", checkedInAt: new Date() },
+    });
+    await expectError(await mark(founder.cookie, "DELETE"), 409, "EVENT_ATTENDANCE_CHECKED_IN");
+
+    // Mine: creator sees upcoming and past own games, private included; others do not.
+    const privateGame = await createPlay(
+      base,
+      founder.cookie,
+      community.id,
+      {},
+      {
+        visibility: "PRIVATE",
+      },
+    );
+    assert.equal(privateGame.status, 201, await privateGame.clone().text());
+    const mine = async (cookie: string) => {
+      const response = await fetch(`${base}/api/v1/play/managed-events?view=mine`, {
+        headers: { cookie },
+      });
+      assert.equal(response.status, 200);
+      return ((await response.json()) as { id: string }[]).map((row) => row.id);
+    };
+    const privateId = ((await privateGame.json()) as { id: string }).id;
+    await db.event.update({
+      where: { id: event.id },
+      data: { startsAt: new Date(Date.now() - 5 * 3_600_000) },
+    });
+    const ids = await mine(founder.cookie);
+    assert.ok(ids.includes(event.id), "past own game is listed");
+    assert.ok(ids.includes(privateId), "private own game is listed");
+    assert.deepEqual(await mine(player.cookie), []);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("Play: community share places the game only in a community the sharer belongs to", async () => {
+  const { server, base } = await setup();
+  try {
+    const founder = await register(base, "pshare_founder");
+    const outsider = await register(base, "pshare_outsider");
+    const home = await createCommunity(base, founder.cookie);
+    const other = await createCommunity(base, outsider.cookie);
+
+    const privateAudience = await createPlay(
+      base,
+      founder.cookie,
+      home.id,
+      {},
+      { visibility: "PRIVATE", audience: { kind: "HOOMA", targetId: home.id } },
+    );
+    assert.equal(privateAudience.status, 400, "private game cannot target a community");
+
+    const created = await createPlay(base, founder.cookie, home.id);
+    assert.equal(created.status, 201);
+    const event = (await created.json()) as { id: string };
+    const share = (cookie: string, targetId: string) =>
+      fetch(`${base}/api/v1/events/${event.id}/community-share`, {
+        method: "POST",
+        headers: headers(cookie),
+        body: JSON.stringify({ kind: "HOOMA", targetId }),
+      });
+
+    assert.equal((await share(outsider.cookie, home.id)).status, 403, "non-manager refused");
+    await expectError(await share(founder.cookie, other.id), 403, "PLAY_SHARE_MEMBER_REQUIRED");
+    assert.equal((await share(founder.cookie, home.id)).status, 204);
+    assert.equal(
+      (await share(founder.cookie, home.id)).status,
+      204,
+      "same placement is idempotent",
+    );
+    const details = await db.playEventDetails.findUniqueOrThrow({ where: { eventId: event.id } });
+    assert.equal(details.shareHoomaId, home.id);
+
+    const second = await createCommunity(base, founder.cookie);
+    await expectError(await share(founder.cookie, second.id), 409, "PLAY_SHARE_ALREADY_PLACED");
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
