@@ -74,6 +74,8 @@ export function createPlayApi(transport: HoomaTransport) {
       }),
     actionState: () => request<PlayActionState>(transport, "/api/v1/play/player-actions"),
     managedEvents: () => request<ManagedPlayEvent[]>(transport, "/api/v1/play/managed-events"),
+    replayHistory: (signal: AbortSignal) =>
+      request<PublicEvent[]>(transport, "/api/v1/play/managed-events?view=play-again", { signal }),
     sendTeamOffer: (listingId: string, input: PlayTeamOfferInput) =>
       request(
         transport,

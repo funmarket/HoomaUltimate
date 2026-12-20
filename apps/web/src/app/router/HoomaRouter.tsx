@@ -310,8 +310,8 @@ const EditEventPage = lazyWithReload(() =>
   })),
 );
 const EventDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({
-    default: m.EventDetailPage,
+  import("../../pages/EventDetailRoute").then((m) => ({
+    default: m.EventDetailRoutePage,
   })),
 );
 const EventSharedGamePage = lazyWithReload(() =>

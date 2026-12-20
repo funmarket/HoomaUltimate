@@ -33,6 +33,7 @@ import {
 import { PlayPlayerCard, type PlayIntention } from "./PlayPlayerCard";
 import { PlayRequestsPane } from "./PlayRequestsPane";
 import { RefereeDirectory } from "./RefereeDirectory";
+import { PlayAgainHistory } from "./PlayAgainHistory";
 
 type PlayView = "games" | "players" | "requests" | "mine";
 
@@ -409,6 +410,8 @@ export function PlayPage({
         <PlayCatalogPending />
       </section>
     );
+
+  const upcomingGames = managedEvents.filter((match) => Date.parse(match.startsAt) >= Date.now());
 
   return (
     <section className="play-page">
@@ -918,9 +921,9 @@ export function PlayPage({
                   )}
                 </div>
                 <h3 className="play-mine-heading">{t("yourGames")}</h3>
-                {managedEvents.length ? (
+                {upcomingGames.length ? (
                   <div className="play-match-list">
-                    {managedEvents.map((managedEvent) => (
+                    {upcomingGames.map((managedEvent) => (
                       <PickupMatchCard
                         key={managedEvent.id}
                         title={managedEvent.title}
@@ -933,6 +936,7 @@ export function PlayPage({
                 ) : (
                   <p className="play-mine-empty">{t("emptyMine")}</p>
                 )}
+                <PlayAgainHistory key={me.id} />
                 <h3 className="play-mine-heading">{t("waitingOnYou")}</h3>
                 <EventInvitesPanel />
                 <TeamOffersPanel />

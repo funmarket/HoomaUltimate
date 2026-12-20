@@ -4,7 +4,13 @@ import type {
   EventUpdateInput,
   FootballFormatInput,
 } from "@hooma/contracts";
-import type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
+import type {
+  GroupPlayMatch,
+  PlayShareGroup,
+  PlayShareTarget,
+  PublicEvent,
+  PublicEventPage,
+} from "@hooma/contracts/events";
 
 export interface EventPublicListInput {
   readonly type?: "PLAY" | "WATCH";
@@ -85,9 +91,15 @@ export type NoShowOutcome = "MARKED" | "ALREADY_MARKED" | "ATTENDED" | "NOT_ELIG
 export type NoShowClearOutcome = "CLEARED" | "NOT_MARKED";
 
 export interface EventRepository {
+  listPlayShareTargets(userId: string): Promise<PlayShareTarget[]>;
+  listSharedPlay(userId: string, group: PlayShareGroup, now: Date): Promise<GroupPlayMatch[]>;
   listPublic(input: EventPublicListInput): Promise<PublicEventPage>;
   listOpenPlay(input: EventOpenPlayListInput): Promise<PublicEventPage>;
-  getPublic(eventId: string, includeCancelled?: boolean): Promise<PublicEvent | null>;
+  getPublic(
+    eventId: string,
+    includeCancelled?: boolean,
+    includePlayCreator?: boolean,
+  ): Promise<PublicEvent | null>;
   access(eventId: string): Promise<EventAccessRecord | null>;
   canAccessPlay(eventId: string, userId: string): Promise<boolean>;
   /** Organisers and players of a cancelled Play game may read it as history; nobody else. */
@@ -120,7 +132,7 @@ export interface EventRepository {
     eventId: string,
     userId: string,
   ): Promise<{ cancelled: boolean; promotedUserId: string | null }>;
-  listManagedPlayEvents(userId: string): Promise<PublicEvent[]>;
+  listManagedPlayEvents(userId: string, pastBefore?: Date): Promise<PublicEvent[]>;
   /** Players of the organiser's earlier games in this community who are not yet in or invited to `eventId`. */
   previousPlayersForInvite(input: {
     eventId: string;

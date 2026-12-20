@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
 import { JSDOM } from "jsdom";
-import { createElement as h } from "react";
+import { createElement as h, useState } from "react";
+import { PlayShareWithField } from "../packages/frontend/dist/events/PlayShareWithField.js";
 import { MemoryRouter } from "react-router-dom";
 import { HoomaFrontendProvider } from "../packages/frontend/dist/context.js";
 import {
@@ -102,6 +103,7 @@ function scenario(detail, overrides = {}) {
         ],
         nextCursor: null,
       });
+    if (path.startsWith("/api/v1/events/shared-with/")) return response({ items: [] });
     if (path.endsWith("/photos")) return response([]);
     if (path.endsWith("/calendar")) return response({ items: [], nextCursor: null });
     if (path.includes("/whistles/"))
@@ -449,4 +451,70 @@ test("Photo Board retries signed delivery failures", async () => {
   fireEvent.click(view.getByText("Retry photo 2"));
   const second = await view.findByAltText("Photo 2 from Athletes Photo Board");
   assert.equal(second.getAttribute("src"), "https://storage.test/second");
+});
+
+test("A member opens shared matches without resetting management or fetching twice", async () => {
+  const feed = "/api/v1/events/shared-with/ATHLETES/one";
+  const calls = scenario(community(), {
+    [`GET ${feed}`]: () =>
+      response({
+        items: [
+          {
+            id: "game-1",
+            title: "Sunday pickup",
+            startsAt: "2030-03-04T17:30:00.000Z",
+            timezone: "Africa/Tunis",
+          },
+        ],
+      }),
+  });
+  const view = render(wrap(h(AthletesDetailPage, { athletesCommunityId: "one" })));
+  assert.equal(
+    (await view.findByRole("link", { name: "Sunday pickup" })).getAttribute("href"),
+    "/events/game-1",
+  );
+  await view.findByText("Make moderator");
+  view.rerender(wrap(h(AthletesDetailPage, { athletesCommunityId: "one" })));
+  assert.equal(calls.filter(({ path }) => path === feed).length, 1);
+});
+
+test("A malformed shared-match response cannot break member management", async () => {
+  const feed = "/api/v1/events/shared-with/ATHLETES/one";
+  const calls = scenario(community(), {
+    [`GET ${feed}`]: () => response({ message: "Unexpected feed response" }),
+  });
+  const view = render(wrap(h(AthletesDetailPage, { athletesCommunityId: "one" })));
+  await waitFor(() => assert.ok(calls.some(({ path }) => path === feed)));
+  await view.findByText("Make moderator");
+  await view.findByText("Approve");
+  assert.equal(view.queryByRole("link", { name: "Sunday pickup" }), null);
+});
+
+test("Switching between community kinds reuses the destination list and clears old selection", async () => {
+  const endpoint = "/api/v1/events/share-targets";
+  const calls = scenario(community(), {
+    [`GET ${endpoint}`]: () =>
+      response({
+        items: [
+          { id: "athletes-one", name: "Runners", kind: "ATHLETES" },
+          { id: "hooma-one", name: "Our HOOMA", kind: "HOOMA" },
+        ],
+      }),
+  });
+  function Picker() {
+    const [kind, setKind] = useState("EVERYONE");
+    return h(PlayShareWithField, { kind, onKindChange: setKind, enabled: true });
+  }
+  const view = render(wrap(h(Picker)));
+  const audience = view.getByRole("combobox");
+  assert.equal(calls.filter(({ path }) => path === endpoint).length, 0);
+  fireEvent.change(audience, { target: { value: "ATHLETES" } });
+  await view.findByRole("option", { name: "Runners" });
+  const target = view.container.querySelector("select[name=shareTargetId]");
+  fireEvent.change(target, { target: { value: "athletes-one" } });
+  fireEvent.change(audience, { target: { value: "HOOMA" } });
+  await view.findByRole("option", { name: "Our HOOMA" });
+  assert.equal(target.value, "");
+  assert.equal(view.queryByRole("option", { name: "Runners" }), null);
+  assert.equal(calls.filter(({ path }) => path === endpoint).length, 1);
 });

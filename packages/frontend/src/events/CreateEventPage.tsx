@@ -1,10 +1,23 @@
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playFailure, playText } from "./play-copy";
+import {
+  type PlayShareGroup,
+  playPitchSurfaceSchema,
+  playDisplayFrequencySchema,
+} from "@hooma/contracts/events";
+import {
+  cashCurrencySchema,
+  currencyMinorUnitExponent,
+  supportedCashCurrencies,
+} from "@hooma/contracts/money";
 import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useIdentityScope } from "../identity-scope";
+import type { PublicEvent } from "./api";
 import {
   FOOTBALL_FORMATS,
+  FOOTBALL_FORMAT_PLAYER_COUNTS,
   footballFormatLabel,
   footballFormatSchema,
   type MeResponse,
@@ -14,20 +27,72 @@ import {
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
-import { GameLocationPicker } from "../game-location/GameLocationPicker";
+import { countryFromVenueAddress } from "./play-venue-country";
+import { PlayVenuePicker } from "./PlayVenuePicker";
 import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
 import { PlayCreateRefereeField } from "./PlayCreateRefereeField";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
+import { PlayShareWithField } from "./PlayShareWithField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
 import { detectDeviceTimezone, deviceTimezone } from "../time/device-timezone";
-import { playEventPrefillFromSearch, resolvePlayScheduleTime } from "./play-event-prefill";
+import {
+  canReplayPlayMatch,
+  playEventPrefillFromMatch,
+  playEventPrefillFromSearch,
+  resolvePlayScheduleTime,
+} from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
 export function CreateEventPage() {
+  const [params] = useSearchParams();
+  const accountId = useIdentityScope();
+  const source =
+    params.get("type") !== "WATCH" && !params.get("bookingId") ? params.get("replayFrom") : null;
+  return source ? (
+    <ReplayCreateMatch key={JSON.stringify([accountId, source])} source={source} />
+  ) : (
+    <CreateEventForm />
+  );
+}
+
+function ReplayCreateMatch({ source }: { readonly source: string }) {
   const { t, ready } = useHoomaTranslation("play");
+  const api = useEventApi();
+  const [match, setMatch] = useState<PublicEvent | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void api.manage(source, controller.signal).then(
+      (game) => {
+        if (!controller.signal.aborted)
+          setMatch(game.id === source && canReplayPlayMatch(game) ? game : null);
+      },
+      () => {
+        if (!controller.signal.aborted) setMatch(null);
+      },
+    );
+    return () => controller.abort();
+  }, [api, source]);
+  if (!ready) return <PlayCatalogPending />;
+  if (match) return <CreateEventForm replay={match} />;
+  return (
+    <div className="hooma-lane--content">
+      {match === undefined ? (
+        <p role="status">{t("loadingGames")}</p>
+      ) : (
+        <div className="panel">
+          <p role="alert">{t("playAgainUnavailable")}</p>
+          <Link to="/events/new">{t("createMatch")}</Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
+  const { t, ready, language } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { api, transport, protectedError } = useHoomaFrontend();
   const navigate = useNavigate();
@@ -38,16 +103,26 @@ export function CreateEventPage() {
   const initialWatchKind: WatchEventKind =
     searchParams.get("kind") === "CULTURAL" ? "CULTURAL" : "MATCH";
   const initialPlaceId = searchParams.get("placeId") ?? "";
-  const playPrefill = useMemo(
-    () => playEventPrefillFromSearch(searchParams, watchMode),
-    [searchParams, watchMode],
+  const replayPrefill = useMemo(
+    () => (replay ? playEventPrefillFromMatch(replay) : null),
+    [replay],
   );
+  const playPrefill = useMemo(
+    () => replayPrefill ?? playEventPrefillFromSearch(searchParams, watchMode),
+    [replayPrefill, searchParams, watchMode],
+  );
+  const replayContribution = replayPrefill?.pitchContribution;
   const [selectedCommunity, setSelectedCommunity] = useState<string>();
-  const [repeating, setRepeating] = useState(false);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [places, setPlaces] = useState<PublicPlaceSummary[]>([]);
   const [pitches, setPitches] = useState<PublicPitch[]>([]);
   const [pending, setPending] = useState(false);
+  const [requiresContribution, setRequiresContribution] = useState(
+    replayContribution?.kind === "PAID",
+  );
+  const defaultVisibility = playPrefill.visibility === "PRIVATE" ? "PRIVATE" : "OPEN";
+  const [visibility, setVisibility] = useState<PlayEventVisibility>(defaultVisibility);
+  const [shareGroup, setShareGroup] = useState<PlayShareGroup["kind"] | "EVERYONE">("EVERYONE");
   const [error, setError] = useState("");
   const [createdWatchId, setCreatedWatchId] = useState("");
   const [pendingPoster, setPendingPoster] = useState<File | null>(null);
@@ -80,7 +155,7 @@ export function CreateEventPage() {
 
   const effectiveCommunity =
     selectedCommunity ??
-    (playPrefill.communityId || (playPrefill.pitchBookingId ? "" : (communities[0]?.id ?? "")));
+    (communities.some(({ id }) => id === playPrefill.communityId) ? playPrefill.communityId : "");
 
   async function submitWatch(value: WatchEventFormValue) {
     if (!value.placeId || pending) return;
@@ -253,11 +328,45 @@ export function CreateEventPage() {
       return;
     }
     const refereeUsername = String(data.get("refereeUsername") ?? "").trim();
-    const repeatWeeks = playPrefill.pitchBookingId ? 0 : Number(data.get("repeatWeeks") || 0);
+    const frequency = playDisplayFrequencySchema.safeParse(data.get("displayFrequency"));
     const timezone = playPrefill.pitchBookingId ? playPrefill.timeZone : device.timezone;
     const placeId = String(data.get("placeId") || "").trim() || null;
     const venueName = placeId ? null : String(data.get("venueName") || "").trim() || null;
     const address = placeId ? null : String(data.get("address") || "").trim() || null;
+    if (!placeId && (!venueName || !address)) {
+      setError(playText("playVenueRequired"));
+      return;
+    }
+    const submittedVisibility = data.get("visibility") === "PRIVATE" ? "PRIVATE" : "OPEN";
+    const shareTargetId = String(data.get("shareTargetId") ?? "");
+    if (submittedVisibility === "OPEN" && shareGroup !== "EVERYONE" && !shareTargetId) {
+      setError(playText("playShareChooseTarget"));
+      return;
+    }
+    const venueCountryCode = placeId
+      ? pitches.find((pitch) => pitch.place.id === placeId)?.place.countryCode
+      : address
+        ? countryFromVenueAddress(address, language)
+        : null;
+    const pitchSurface = playPitchSurfaceSchema.safeParse(data.get("pitchSurface"));
+    if (!pitchSurface.success) return;
+    const currency = cashCurrencySchema.parse(data.get("pitchCurrency") ?? "TND");
+    const amount = String(data.get("pitchAmount") ?? "")
+      .trim()
+      .replace(",", ".");
+    const exponent = currencyMinorUnitExponent[currency];
+    const amountMinor = amount ? Math.round(Number(amount) * 10 ** exponent) : undefined;
+    if (
+      requiresContribution &&
+      amount &&
+      (!/^\d+(?:\.\d+)?$/.test(amount) ||
+        (amount.split(".")[1]?.length ?? 0) > exponent ||
+        !amountMinor ||
+        amountMinor > 100_000_000)
+    ) {
+      setError(playText("pitchContributionInvalid"));
+      return;
+    }
     setPending(true);
     setError("");
 
@@ -275,15 +384,26 @@ export function CreateEventPage() {
         communityId: String(data.get("communityId") || "") || null,
         placeId,
         pitchBookingId: playPrefill.pitchBookingId || null,
-        repeatWeeks,
+        repeatWeeks: 0,
         type: "PLAY",
         venueName,
         address,
         play: {
-          pitchType: String(data.get("pitchType")) as "FIVE_A_SIDE",
+          pitchSurface: pitchSurface.data,
+          ...(frequency.success && { displayFrequency: frequency.data }),
+          ...(submittedVisibility === "OPEN" && {
+            audience:
+              shareGroup === "EVERYONE"
+                ? { kind: "EVERYONE" }
+                : { kind: shareGroup, targetId: shareTargetId },
+          }),
+          ...(venueCountryCode && { venueCountryCode }),
+          pitchContribution: requiresContribution
+            ? { kind: "PAID", ...(amountMinor ? { amountMinor, currency } : {}) }
+            : { kind: "FREE" },
           skillLevel: String(data.get("skillLevel")) as "MIXED",
           format: footballFormatSchema.parse(data.get("format")),
-          visibility: String(data.get("visibility")) as PlayEventVisibility,
+          visibility: submittedVisibility,
           reconfirmationEnabled: data.get("reconfirmation") === "on",
           ...(refereeUsername && { refereeUsername }),
         },
@@ -365,128 +485,196 @@ export function CreateEventPage() {
       <section className="play-create-game">
         <p className="eyebrow">PLAY</p>
         <h2>{t("createGame")}</h2>
-        {!communities.length && !playPrefill.pitchBookingId ? (
-          <p className="status">{t("communityRole")}</p>
-        ) : (
-          <form className="event-form panel" onSubmit={submitPlay}>
-            {playPrefill.isPlayAgain ? (
-              <>
-                <p className="muted">{t("playAgainChooseTime")}</p>
-                {scheduleFields}
-              </>
-            ) : null}
+        <form className="event-form panel" onSubmit={submitPlay}>
+          {playPrefill.isPlayAgain ? (
+            <>
+              <p className="muted">{t("playAgainChooseTime")}</p>
+              {scheduleFields}
+            </>
+          ) : null}
+          <PlayVenuePicker
+            pitches={pitches}
+            initialPlaceId={playPrefill.placeId}
+            initialManualVenue={replayPrefill?.manualVenue}
+          />
+          {error === playText("playVenueRequired") ? (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          ) : null}
+          <label>
+            {t("hoomaCommunity")}
+            <select
+              name="communityId"
+              value={effectiveCommunity}
+              onChange={(event) => setSelectedCommunity(event.target.value)}
+            >
+              <option value="">{t("optional")}</option>
+              {communities.map((community) => (
+                <option value={community.id} key={community.id}>
+                  {community.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!playPrefill.isPlayAgain ? scheduleFields : null}
+          <label>
+            {t("gameTitle")} <small>{t("optional")}</small>
+            <input name="title" maxLength={220} defaultValue={playPrefill.title} />
+          </label>
+          <label>
+            {t("description")}
+            <textarea name="description" rows={4} defaultValue={playPrefill.description} />
+          </label>
+          {playPrefill.pitchBookingId && playPrefill.startsAt ? (
+            <p className="muted">{t("bookedTimePrefilled")}</p>
+          ) : null}
+          <div className="form-grid">
             <label>
-              {t("hoomaCommunity")}
+              {t("capacity")}
+              <input
+                name="capacity"
+                type="number"
+                min="1"
+                max="1000"
+                defaultValue={playPrefill.capacity}
+              />
+            </label>
+            <label>
+              {t("format")}
+              <select name="format" defaultValue={playPrefill.format || "FIVE_V_FIVE"}>
+                {FOOTBALL_FORMATS.map((option) => (
+                  <option key={option} value={option}>
+                    {footballFormatLabel(option)} ·{" "}
+                    {t("formatPlayerTotal", { count: FOOTBALL_FORMAT_PLAYER_COUNTS[option] * 2 })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="form-grid">
+            <label>
+              {t("pitchSurface")}
               <select
-                name="communityId"
-                required={!playPrefill.pitchBookingId}
-                value={effectiveCommunity}
-                onChange={(event) => setSelectedCommunity(event.target.value)}
+                name="pitchSurface"
+                required
+                defaultValue={playPitchSurfaceSchema.safeParse(playPrefill.pitchSurface).data ?? ""}
               >
-                {playPrefill.pitchBookingId ? <option value="">{t("bookingOnly")}</option> : null}
-                {communities.map((community) => (
-                  <option value={community.id} key={community.id}>
-                    {community.name}
+                <option value="" disabled>
+                  {t("pitchSurfaceChoose")}
+                </option>
+                {playPitchSurfaceSchema.options.map((surface) => (
+                  <option key={surface} value={surface}>
+                    {t(`pitchSurface_${surface}`)}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              {t("gameTitle")}
-              <input name="title" required defaultValue={playPrefill.title} />
+              {t("skill")}
+              <select name="skillLevel" defaultValue={playPrefill.skillLevel || "MIXED"}>
+                <option value="MIXED">{t("mixed")}</option>
+                <option value="BEGINNER">{t("beginner")}</option>
+                <option value="INTERMEDIATE">{t("intermediate")}</option>
+                <option value="ADVANCED">{t("advanced")}</option>
+              </select>
             </label>
-            <label>
-              {t("description")}
-              <textarea name="description" rows={4} defaultValue={playPrefill.description} />
-            </label>
-            {!playPrefill.isPlayAgain ? scheduleFields : null}
-            {playPrefill.pitchBookingId && playPrefill.startsAt ? (
-              <p className="muted">{t("bookedTimePrefilled")}</p>
-            ) : null}
+          </div>
+          <PlayVisibilityField
+            defaultValue={defaultVisibility}
+            onVisibilityChange={(next) => {
+              setVisibility(next);
+              if (next === "PRIVATE") setShareGroup("EVERYONE");
+            }}
+          />
+          {visibility === "OPEN" ? (
+            <PlayShareWithField
+              kind={shareGroup}
+              onKindChange={setShareGroup}
+              enabled={Boolean(me)}
+            />
+          ) : null}
+          <PlayReconfirmationField defaultChecked={replayPrefill?.reconfirmationEnabled ?? false} />
+          <label>
+            {t("playMatchFrequency")}
+            <select
+              name="displayFrequency"
+              defaultValue={replayPrefill?.displayFrequency ?? "CURRENT"}
+            >
+              {playDisplayFrequencySchema.options.map((option) => (
+                <option key={option} value={option}>
+                  {t(`playFrequency_${option}`)}
+                </option>
+              ))}
+            </select>
+            <small className="muted">{t("playFrequencyHint")}</small>
+          </label>
+          <PlayCreateRefereeField
+            key={me?.id}
+            communityId={effectiveCommunity}
+            pitchBookingId={playPrefill.pitchBookingId}
+            busy={pending}
+            repeating={false}
+          />
+          <label>
+            {t("pitchContribution")}
+            <select
+              value={requiresContribution ? "paid" : "free"}
+              onChange={(event) => setRequiresContribution(event.target.value === "paid")}
+            >
+              <option value="free">{t("pitchContributionFree")}</option>
+              <option value="paid">{t("pitchContributionPaid")}</option>
+            </select>
+          </label>
+          {requiresContribution ? (
             <div className="form-grid">
               <label>
-                {t("capacity")}
+                {t("pitchContributionAmount")}
                 <input
-                  name="capacity"
-                  type="number"
-                  min="1"
-                  max="1000"
-                  defaultValue={playPrefill.capacity}
+                  name="pitchAmount"
+                  inputMode="decimal"
+                  maxLength={14}
+                  defaultValue={
+                    replayContribution?.kind === "PAID" && replayContribution.amountMinor != null
+                      ? String(
+                          replayContribution.amountMinor /
+                            10 ** currencyMinorUnitExponent[replayContribution.currency ?? "TND"],
+                        )
+                      : undefined
+                  }
                 />
               </label>
               <label>
-                {t("format")}
-                <select name="format" defaultValue={playPrefill.format || "FIVE_V_FIVE"}>
-                  {FOOTBALL_FORMATS.map((option) => (
-                    <option key={option} value={option}>
-                      {footballFormatLabel(option)}
+                {t("pitchContributionCurrency")}
+                <select
+                  name="pitchCurrency"
+                  defaultValue={
+                    replayContribution?.kind === "PAID"
+                      ? (replayContribution.currency ?? "TND")
+                      : "TND"
+                  }
+                >
+                  {supportedCashCurrencies.map((currency) => (
+                    <option key={currency} value={currency}>
+                      {currency}
                     </option>
                   ))}
                 </select>
               </label>
             </div>
-            <div className="form-grid">
-              <label>
-                {t("pitchType")}
-                <select name="pitchType" defaultValue={playPrefill.pitchType || "FIVE_A_SIDE"}>
-                  <option value="FIVE_A_SIDE">{t("fiveAside")}</option>
-                  <option value="SEVEN_A_SIDE">{t("sevenAside")}</option>
-                  <option value="ELEVEN_A_SIDE">{t("elevenAside")}</option>
-                  <option value="FUTSAL">Futsal</option>
-                  <option value="STREET">{t("street")}</option>
-                  <option value="OTHER">{t("other")}</option>
-                </select>
-              </label>
-              <label>
-                {t("skill")}
-                <select name="skillLevel" defaultValue={playPrefill.skillLevel || "MIXED"}>
-                  <option value="MIXED">{t("mixed")}</option>
-                  <option value="BEGINNER">{t("beginner")}</option>
-                  <option value="INTERMEDIATE">{t("intermediate")}</option>
-                  <option value="ADVANCED">{t("advanced")}</option>
-                </select>
-              </label>
-            </div>
-            <PlayVisibilityField
-              defaultValue={playPrefill.visibility === "PRIVATE" ? "PRIVATE" : "OPEN"}
-            />
-            <PlayReconfirmationField />
-            {playPrefill.pitchBookingId ? null : (
-              <label>
-                {t("repeat")}
-                <select
-                  name="repeatWeeks"
-                  defaultValue="0"
-                  onChange={(event) => setRepeating(event.target.value !== "0")}
-                >
-                  <option value="0">{t("once")}</option>
-                  <option value="3">{t("repeatGames", { count: 4 })}</option>
-                  <option value="7">{t("repeatGames", { count: 8 })}</option>
-                  <option value="11">{t("repeatGames", { count: 12 })}</option>
-                </select>
-                <small className="muted">{t("repeatHelp")}</small>
-              </label>
-            )}
-            <PlayCreateRefereeField
-              key={me?.id}
-              communityId={effectiveCommunity}
-              pitchBookingId={playPrefill.pitchBookingId}
-              busy={pending}
-              repeating={repeating}
-            />
-            <GameLocationPicker play pitches={pitches} initialPlaceId={playPrefill.placeId} />
-            <p className="muted">{t("freeEntry")}</p>
-            <button
-              className="event-form__primary-action"
-              type="submit"
-              disabled={pending}
-              aria-busy={pending}
-            >
-              {pending ? t("publishing") : t("publishGame")}
-            </button>
-            {error ? <p className="error">{error}</p> : null}
-          </form>
-        )}
+          ) : null}
+          <button
+            className="event-form__primary-action"
+            type="submit"
+            disabled={pending}
+            aria-busy={pending}
+          >
+            {pending ? t("publishing") : t("publishGame")}
+          </button>
+          {error && error !== playText("playVenueRequired") ? (
+            <p className="error">{error}</p>
+          ) : null}
+        </form>
       </section>
     </div>
   );

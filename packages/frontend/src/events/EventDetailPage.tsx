@@ -1,3 +1,6 @@
+import { currencyMinorUnitExponent } from "@hooma/contracts/money";
+import type { PlayMatchCreator } from "@hooma/contracts/events";
+import type { ComponentType } from "react";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playText } from "./play-copy";
 import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
@@ -10,7 +13,9 @@ import type { EventParticipationActions, EventRsvpState, PublicEvent } from "./a
 import { EventVenueDirections } from "./EventVenueDirections";
 import { EventAttendancePanel } from "./EventAttendancePanel";
 import { EventPreviousPlayersPanel } from "./EventPreviousPlayersPanel";
-import { playAgainHref } from "./play-event-prefill";
+import { canReplayPlayMatch, playAgainHref } from "./play-event-prefill";
+import { UserAvatar } from "@hooma/ui/media";
+import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { EventShareControl } from "./EventShareControl";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
@@ -91,17 +96,21 @@ function UsersIcon({ color }: IconProps = {}) {
     </svg>
   );
 }
-function BallIcon() {
-  return (
-    <span aria-hidden="true" style={{ fontSize: "44px", lineHeight: 1 }}>
-      ⚽
-    </span>
-  );
-}
-
 const playYellow = "#f2c94c";
 
-export function EventDetailPage({ eventId }: { readonly eventId: string }) {
+export function EventDetailPage({
+  eventId,
+  CreatorCard,
+  whistleViewer,
+}: {
+  readonly eventId: string;
+  readonly CreatorCard?: ComponentType<{
+    creator: PlayMatchCreator;
+    openWhistle: boolean;
+    onClose: () => void;
+  }>;
+  readonly whistleViewer?: string | undefined;
+}) {
   const { t, language, ready } = useHoomaTranslation("play");
   const {
     t: watchText,
@@ -117,6 +126,12 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
   const [event, setEvent] = useState<PublicEvent | null>(null);
+  const [openCreator, setOpenCreator] = useState<{
+    eventId: string;
+    username: string;
+    openWhistle: boolean;
+  } | null>(null);
+  const creator = event?.id === eventId && event.type === "PLAY" ? event.creator : null;
   const [rsvp, setRsvp] = useState<ActiveRsvpState>(null);
   const [actions, setActions] = useState<EventParticipationActions | null>(null);
   const [canManage, setCanManage] = useState(false);
@@ -135,6 +150,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
   }, [activePlay, activeWatch, eventId]);
 
   useEffect(() => {
+    setOpenCreator(null);
     setWatchStatus(null);
     // A previous event's management authority must never carry over to this one.
     setCanManage(false);
@@ -423,46 +439,119 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
           </section>
         ) : (
           <section className="play-event-card play-event-card--matchday">
-            <span className="play-event-card__pitch-grid" aria-hidden="true" />
-            <div className="play-event-card__kicker-row">
-              <div className="play-event-card__kicker">{t("pickupMatch")}</div>
-              <span className="play-event-card__ticket-mark">{t("matchday")}</span>
-            </div>
-            <div className="play-event-card__title-row">
-              <span
-                className="play-event-card__ball"
-                style={{
-                  width: "auto",
-                  height: "auto",
-                  border: 0,
-                  borderRadius: 0,
-                  background: "transparent",
-                  boxShadow: "none",
-                  color: "#fff8e8",
-                }}
-              >
-                <BallIcon />
-              </span>
-              <div>
-                <h1>{event.title}</h1>
-                {event.description ? <p>{event.description}</p> : null}
+            <header className="play-event-matchday">
+              <div className="play-event-card__kicker-row">
+                <div className="play-event-card__kicker">{t("pickupMatch")}</div>
+                <span className="play-event-card__ticket-mark">{t("matchday")}</span>
               </div>
-            </div>
-            <div className="play-event-card__meta" aria-label={t("matchEssentials")}>
-              <span>
-                <CalendarIcon color={playYellow} />
-                {new Date(event.startsAt).toLocaleString(language)}
-              </span>
-              <span>
-                <PinIcon color={playYellow} />
-                {location}
-              </span>
-              <span>
-                <UsersIcon color={playYellow} />
-                {event._count.rsvps}
-                {event.capacity ? ` / ${event.capacity}` : ""} {t("going")}
-              </span>
-            </div>
+              <div
+                className={
+                  creator
+                    ? "play-event-matchday__body play-event-matchday__body--organizer"
+                    : "play-event-matchday__body"
+                }
+              >
+                <div>
+                  <div className="play-event-card__title-row">
+                    <span className="play-event-card__ball">
+                      <img
+                        src="/brand/hooma-play-more.png"
+                        width="510"
+                        height="512"
+                        alt="HOOMA Play More"
+                      />
+                    </span>
+                    <div>
+                      <h1>{event.title}</h1>
+                      {event.description ? <p>{event.description}</p> : null}
+                    </div>
+                  </div>
+                  <div className="play-event-card__meta" aria-label={t("matchEssentials")}>
+                    <span>
+                      <CalendarIcon />
+                      {new Date(event.startsAt).toLocaleString(language)}
+                    </span>
+                    <span>
+                      <PinIcon />
+                      {location}
+                    </span>
+                    <span>
+                      <UsersIcon />
+                      {event._count.rsvps}
+                      {event.capacity ? ` / ${event.capacity}` : ""} {t("going")}
+                    </span>
+                  </div>
+                </div>
+                {creator ? (
+                  <aside className="play-event-card__creator" aria-label={t("matchOrganizer")}>
+                    <span className="play-event-card__organizer-badge">{t("matchOrganizer")}</span>
+                    <div className="play-event-card__organizer-photo">
+                      <UserAvatar
+                        src={resolveCanonicalUserPhotoUrl(creator.photoUrl, transport.baseUrl)}
+                        displayName={creator.displayName}
+                      />
+                    </div>
+                    <strong>
+                      <bdi>{creator.displayName}</bdi>
+                    </strong>
+                    {CreatorCard ? (
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        aria-label={t("openUserCard", { name: creator.displayName })}
+                        onClick={(click) => {
+                          click.currentTarget.focus();
+                          setOpenCreator({
+                            eventId,
+                            username: creator.username,
+                            openWhistle: false,
+                          });
+                        }}
+                      >
+                        <bdi>@{creator.username}</bdi>
+                      </button>
+                    ) : (
+                      <bdi>@{creator.username}</bdi>
+                    )}
+                    {creator.playGamesOrganized != null ? (
+                      <small>
+                        {commonText("playGamesOrganized")}:{" "}
+                        <bdi>
+                          {new Intl.NumberFormat(language).format(creator.playGamesOrganized)}
+                        </bdi>
+                      </small>
+                    ) : null}
+                    {CreatorCard && whistleViewer && whistleViewer !== creator.username ? (
+                      <button
+                        type="button"
+                        className="play-event-card__organizer-whistle"
+                        aria-haspopup="dialog"
+                        onClick={(click) => {
+                          click.currentTarget.focus();
+                          setOpenCreator({
+                            eventId,
+                            username: creator.username,
+                            openWhistle: true,
+                          });
+                        }}
+                      >
+                        {t("matchOrganizerWhistle")}
+                      </button>
+                    ) : null}
+                  </aside>
+                ) : null}
+              </div>
+            </header>
+            {CreatorCard &&
+            creator &&
+            openCreator?.eventId === eventId &&
+            openCreator.username === creator.username ? (
+              <CreatorCard
+                creator={creator}
+                openWhistle={openCreator.openWhistle}
+                onClose={() => setOpenCreator(null)}
+              />
+            ) : null}
 
             {event.place ? (
               <div className="play-event-card__tagged-pitch">
@@ -499,10 +588,17 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 <span>{t("format")}</span>
                 <strong>{pretty(play?.format)}</strong>
               </div>
-              <div>
-                <span>Pitch</span>
-                <strong>{pretty(play?.pitchType)}</strong>
-              </div>
+              {play?.pitchSurface ? (
+                <div>
+                  <span>{t("pitchSurface")}</span>
+                  <strong>{t(`pitchSurface_${play.pitchSurface}`)}</strong>
+                </div>
+              ) : (
+                <div>
+                  <span>{t("pitchType")}</span>
+                  <strong>{pretty(play?.pitchType)}</strong>
+                </div>
+              )}
               <div>
                 <span>{t("level")}</span>
                 <strong>{pretty(play?.skillLevel)}</strong>
@@ -512,6 +608,31 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 <strong>{event.community?.name || "—"}</strong>
               </div>
             </div>
+
+            {play?.displayFrequency ? (
+              <p className="muted">
+                {t("playMatchFrequency")}: {t(`playFrequency_${play.displayFrequency}`)}
+              </p>
+            ) : null}
+
+            {play?.pitchContribution ? (
+              <p className="muted">
+                {t("pitchContribution")}:{" "}
+                {play.pitchContribution.kind === "FREE"
+                  ? t("pitchContributionFree")
+                  : play.pitchContribution.amountMinor && play.pitchContribution.currency
+                    ? t("pitchContributionPerPlayer", {
+                        amount: new Intl.NumberFormat(language, {
+                          style: "currency",
+                          currency: play.pitchContribution.currency,
+                        }).format(
+                          play.pitchContribution.amountMinor /
+                            10 ** currencyMinorUnitExponent[play.pitchContribution.currency],
+                        ),
+                      })
+                    : t("pitchContributionTbd")}
+              </p>
+            ) : null}
 
             {rsvpLabel ? (
               <div className="play-event-rsvp-state" data-rsvp={rsvp}>
@@ -635,8 +756,8 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
               <EventPreviousPlayersPanel eventId={eventId} />
             ) : null}
             {canManage ? <EventAttendancePanel eventId={eventId} /> : null}
-            {canManage && event.type === "PLAY" && new Date(event.startsAt) < new Date() ? (
-              <a className="play-again-link" href={playAgainHref(event)}>
+            {canManage && canReplayPlayMatch(event) ? (
+              <a className="play-again-link" href={playAgainHref(event.id)}>
                 {t("playAgain")}
               </a>
             ) : null}

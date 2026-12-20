@@ -205,6 +205,21 @@ enum PlayPitchType {
   OTHER
 }
 
+enum PlayPitchSurface {
+  NATURAL_GRASS
+  HYBRID
+  SYNTHETIC_TURF
+  HARD_OR_INFORMAL
+  OTHER
+}
+
+enum PlayDisplayFrequency {
+  CURRENT
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+}
+
 enum PlayEventVisibility {
   OPEN
   PRIVATE
@@ -878,6 +893,7 @@ model Community {
   updatedAt       DateTime                    @updatedAt
   createdBy       User                        @relation("CommunityCreator", fields: [createdByUserId], references: [id])
   memberships     CommunityMembership[]
+  sharedPlayMatches PlayEventDetails[] @relation("PlayShareHooma")
   joinRequests    CommunityJoinRequest[]
   teams           Team[]
   events          Event[]
@@ -950,6 +966,7 @@ model AthletesCommunity {
   updatedAt       DateTime                 @updatedAt
   createdBy       User                     @relation("AthletesCommunityCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
   memberships     AthletesMembership[]
+  sharedPlayMatches PlayEventDetails[] @relation("PlayShareAthletes")
   joinRequests    AthletesJoinRequest[]
   photos          AthletesPhoto[]
   donationPublisherOffers DonationOffer[] @relation("DonationPublisherAthletesCommunity")
@@ -1300,6 +1317,16 @@ model EventShare {
 model PlayEventDetails {
   eventId    String              @id
   pitchType  PlayPitchType
+  venueCountryCode String? @db.VarChar(2)
+  pitchSurface PlayPitchSurface?
+  displayFrequency PlayDisplayFrequency?
+  pitchContribution Json?
+  shareHoomaId String?
+  shareAthletesId String?
+  shareHooma Community? @relation("PlayShareHooma", fields: [shareHoomaId], references: [id], onDelete: SetNull)
+  shareAthletes AthletesCommunity? @relation("PlayShareAthletes", fields: [shareAthletesId], references: [id], onDelete: SetNull)
+  @@index([shareHoomaId])
+  @@index([shareAthletesId])
   skillLevel SkillLevel          @default(MIXED)
   format     FootballFormat
   visibility PlayEventVisibility @default(OPEN)

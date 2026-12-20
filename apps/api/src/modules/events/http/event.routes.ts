@@ -10,6 +10,7 @@ import {
 } from "@hooma/contracts";
 import {
   eventDirectionsInputSchema,
+  playShareAudienceSchema,
   playRefereeUserSearchQuerySchema,
 } from "@hooma/contracts/events";
 import { AppError } from "../../../http/errors/app-error.js";
@@ -105,6 +106,26 @@ export function createEventMemberRouter(
   playOfficiating: Pick<RefereeBoardService, "state">,
 ): Router {
   const router = Router();
+  router.get(
+    "/share-targets",
+    asyncHandler(async (request, response) => {
+      response.setHeader("cache-control", "private, no-store");
+      response.json({ items: await service.listPlayShareTargets(getAuth(request).userId) });
+    }),
+  );
+  router.get(
+    "/shared-with/:kind/:targetId",
+    asyncHandler(async (request, response) => {
+      response.setHeader("cache-control", "private, no-store");
+      const group = playShareAudienceSchema.parse({
+        kind: request.params.kind,
+        targetId: request.params.targetId,
+      });
+      if (group.kind === "EVERYONE")
+        throw new AppError(400, "PLAY_SHARE_GROUP_REQUIRED", "Choose a community");
+      response.json({ items: await service.listSharedPlay(getAuth(request).userId, group) });
+    }),
+  );
   router.get(
     "/referee/candidates",
     asyncHandler(async (request, response) => {

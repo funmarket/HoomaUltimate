@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { UserAvatar } from "@hooma/ui/media";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -17,13 +18,16 @@ export function UserCardSheet({
   onClose,
   children,
   actions = [],
+  openWhistle = false,
 }: {
   presentation: CanonicalPublicProfile["presentation"];
   onClose: () => void;
   children?: ReactNode;
+  openWhistle?: boolean;
   /** Intention-dependent actions for this person; the first is the primary button. */
   actions?: { label: string; run: () => void }[] | undefined;
 }) {
+  const { t, language } = useHoomaTranslation("common");
   const [action, ...moreActions] = actions;
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
@@ -115,20 +119,32 @@ export function UserCardSheet({
           <p className="user-card__username">@{identity.username}</p>
           {profile ? <PassportBadges identities={profile.identities} /> : null}
           {identity.bio ? <p className="user-card__bio">{identity.bio}</p> : null}
-          {profile?.player ? (
+          {profile?.player || profile?.playGamesOrganized != null ? (
             <dl className="user-card__stats">
-              <div>
-                <dt>Rating</dt>
-                <dd>{profile.player.overallRating}</dd>
-              </div>
-              <div>
-                <dt>Positions</dt>
-                <dd>{profile.player.preferredPositions.join(" · ") || "—"}</dd>
-              </div>
-              <div>
-                <dt>Skill level</dt>
-                <dd>{formatPassportLabel(profile.player.skillLevel)}</dd>
-              </div>
+              {profile.player ? (
+                <>
+                  <div>
+                    <dt>Rating</dt>
+                    <dd>{profile.player.overallRating}</dd>
+                  </div>
+                  <div>
+                    <dt>Positions</dt>
+                    <dd>{profile.player.preferredPositions.join(" · ") || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Skill level</dt>
+                    <dd>{formatPassportLabel(profile.player.skillLevel)}</dd>
+                  </div>
+                </>
+              ) : null}
+              {profile.playGamesOrganized != null ? (
+                <div>
+                  <dt>{t("playGamesOrganized")}</dt>
+                  <dd>
+                    <bdi>{new Intl.NumberFormat(language).format(profile.playGamesOrganized)}</bdi>
+                  </dd>
+                </div>
+              ) : null}
             </dl>
           ) : null}
           {profile?.teams.length ? (
@@ -167,6 +183,7 @@ export function UserCardSheet({
             username={username}
             recipientName={identity.displayName}
             compact
+            initiallyOpen={openWhistle}
             triggerClassName="user-card__whistle"
           />
           {action ? (

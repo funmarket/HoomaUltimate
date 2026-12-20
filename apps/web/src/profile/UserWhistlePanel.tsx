@@ -15,10 +15,12 @@ export function UserWhistlePanel({
   recipientName,
   compact = false,
   triggerClassName,
+  initiallyOpen = false,
 }: {
   readonly username: string;
   readonly recipientName: string;
   readonly compact?: boolean;
+  readonly initiallyOpen?: boolean;
   readonly triggerClassName?: string | undefined;
 }) {
   const { me, loading } = useAccount();
@@ -40,6 +42,7 @@ export function UserWhistlePanel({
       recipientName={recipientName}
       compact={compact}
       triggerClassName={triggerClassName}
+      initiallyOpen={initiallyOpen}
     />
   );
 }
@@ -49,15 +52,17 @@ function DirectWhistle({
   recipientName,
   compact,
   triggerClassName,
+  initiallyOpen,
 }: {
   username: string;
   recipientName: string;
   compact: boolean;
+  initiallyOpen: boolean;
   triggerClassName?: string | undefined;
 }) {
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const list = useCallback(
     (cursor?: string) => profileApi.directWhistles(username, cursor),
     [profileApi, username],

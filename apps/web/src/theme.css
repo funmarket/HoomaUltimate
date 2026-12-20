@@ -52,6 +52,9 @@
   --app-text: #f4f1ea;
   --app-text-secondary: #c8c3b8;
   --app-text-caption: #c8c3b8;
+  --hooma-matchday-artwork:
+    linear-gradient(var(--hooma-artwork-scrim), var(--hooma-artwork-scrim)),
+    url("/teams/lineup-stadium.webp") center bottom / cover no-repeat;
   --app-gold: #e8c36a;
   --app-gold-dim: #b8953a;
   --app-outline: color-mix(in srgb, var(--app-surface) 78%, #ffffff);
@@ -80,6 +83,7 @@
 }
 
 :root[data-theme="light"] {
+  --hooma-matchday-artwork: none;
   --hooma-light-neutral: #e2e5ea;
   --hooma-ui-bg: #f0f4f9;
   --hooma-ui-surface: #ffffff;

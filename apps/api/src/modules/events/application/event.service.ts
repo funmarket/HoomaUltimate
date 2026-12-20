@@ -5,7 +5,7 @@ import {
   type EventFormationInput,
   type EventUpdateInput,
 } from "@hooma/contracts";
-import type { EventDirectionsVenue } from "@hooma/contracts/events";
+import type { EventDirectionsVenue, PlayShareGroup } from "@hooma/contracts/events";
 import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import {
   isGeographicCoordinates,
@@ -48,6 +48,14 @@ export class EventService {
     private readonly pitchBookings?: EventPitchBookingReader,
   ) {}
 
+  listPlayShareTargets(userId: string) {
+    return this.repository.listPlayShareTargets(userId);
+  }
+
+  listSharedPlay(userId: string, group: PlayShareGroup) {
+    return this.repository.listSharedPlay(userId, group, new Date());
+  }
+
   listPublic(input: Omit<EventPublicListInput, "from"> & { from?: Date }) {
     return this.repository.listPublic({
       ...input,
@@ -89,13 +97,15 @@ export class EventService {
     if (status === "CANCELLED") {
       if (!(await this.repository.canViewCancelledPlay(eventId, viewerUserId)))
         throw new EventError("EVENT_NOT_FOUND", "Event not found");
-      const event = await this.repository.getPublic(eventId, true);
+      const event = await this.repository.getPublic(eventId, true, true);
       if (!event) throw new EventError("EVENT_NOT_FOUND", "Event not found");
       return event;
     }
     if (!(await this.repository.canAccessPlay(eventId, viewerUserId)))
       throw new EventError("EVENT_NOT_FOUND", "Event not found");
-    return this.getPublic(eventId);
+    const event = await this.repository.getPublic(eventId, false, true);
+    if (!event) throw new EventError("EVENT_NOT_FOUND", "Event not found");
+    return event;
   }
 
   async getVisible(eventId: string, viewerUserId?: string) {
@@ -183,8 +193,8 @@ export class EventService {
     return new Map(userIds.map((id) => [id, attendanceSummary(tallies.get(id))]));
   }
 
-  listManagedPlayEvents(userId: string) {
-    return this.repository.listManagedPlayEvents(userId);
+  listManagedPlayEvents(userId: string, pastBefore?: Date) {
+    return this.repository.listManagedPlayEvents(userId, pastBefore);
   }
 
   async getMyRsvp(userId: string, eventId: string) {
@@ -291,7 +301,7 @@ export class EventService {
 
   async create(userId: string, input: EventCreateInput) {
     if (input.type === "PLAY") {
-      await this.requirePlayCreationScope(userId, input.communityId, input.pitchBookingId);
+      await this.requirePlayCommunity(userId, input.communityId);
       if (input.placeId) {
         if (!this.pitch) {
           throw new EventError("PLACE_REQUIRED", "Pitch validation is unavailable for this game");
@@ -353,21 +363,15 @@ export class EventService {
       readonly pitchBookingId?: string | undefined;
     },
   ): Promise<void> {
-    await this.requirePlayCreationScope(userId, scope.communityId, scope.pitchBookingId);
+    if (!scope.communityId && !scope.pitchBookingId) {
+      throw new EventError("COMMUNITY_REQUIRED", "Community is required");
+    }
+    await this.requirePlayCommunity(userId, scope.communityId);
     if (scope.pitchBookingId) await this.getPlayableBooking(userId, scope.pitchBookingId);
   }
 
-  private async requirePlayCreationScope(
-    userId: string,
-    communityId: string | null | undefined,
-    pitchBookingId: string | null | undefined,
-  ): Promise<void> {
-    if (communityId) {
-      await this.communities.requireCoach(communityId, userId);
-    } else if (!pitchBookingId) {
-      // A game without a community exists only on the organiser's own confirmed reservation.
-      throw new EventError("COMMUNITY_REQUIRED", "Community is required");
-    }
+  private async requirePlayCommunity(userId: string, communityId: string | null | undefined) {
+    if (communityId) await this.communities.requireCoach(communityId, userId);
   }
 
   private async getPlayableBooking(userId: string, bookingId: string) {

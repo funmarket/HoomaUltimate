@@ -34,7 +34,7 @@ export interface PlayEventGateway {
   getVisiblePlay(eventId: string, viewerUserId: string): Promise<PublicEvent>;
   invitePlayer(actorUserId: string, eventId: string, targetUserId: string): Promise<unknown>;
   pendingPlayerInvitesForManager(actorUserId: string): Promise<PlayEventInviteRecord[]>;
-  listManagedPlayEvents(actorUserId: string): Promise<PlayManagedEventRecord[]>;
+  listManagedPlayEvents(actorUserId: string, pastBefore?: Date): Promise<PlayManagedEventRecord[]>;
   attendanceSummaries(userIds: string[]): Promise<Map<string, PlayAttendanceSummary>>;
 }
 

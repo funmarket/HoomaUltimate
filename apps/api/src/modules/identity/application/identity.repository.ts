@@ -37,6 +37,7 @@ export type TelegramLinkResult =
   | { readonly kind: "account_conflict" };
 
 export interface PublicProfileRecord {
+  readonly playGamesOrganized?: number;
   readonly refereeHireAvailable?: true;
   readonly presentation: {
     readonly username: string;

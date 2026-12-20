@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { PublicEvent } from "@hooma/contracts/events";
 import {
+  canReplayPlayMatch,
   playAgainHref,
+  playEventPrefillFromMatch,
   playEventPrefillFromSearch,
   resolvePlayScheduleTime,
 } from "../packages/frontend/src/events/play-event-prefill.js";
@@ -57,6 +60,7 @@ test("ordinary Play form ignores invalid timezone parameters and Watch defaults 
     capacity: "",
     format: "",
     pitchType: "",
+    pitchSurface: "",
     skillLevel: "",
     visibility: "",
     placeId: "",
@@ -66,39 +70,58 @@ test("ordinary Play form ignores invalid timezone parameters and Watch defaults 
   });
 });
 
-test("Play again copies details but requires a new date and time", () => {
+test("Play Again reuses editable details without putting private data or the schedule in the link", () => {
   const previous = {
+    id: "past-private",
+    type: "PLAY",
+    status: "COMPLETED",
     communityId: "community-1",
-    placeId: "place-1",
+    placeId: null,
+    venueName: "Municipal pitch",
+    address: "17 Rue du Stade, Tunis",
     title: "Thursday five-a-side",
-    description: null,
+    description: "Meet by the side gate",
     startsAt: "2026-12-10T18:00:00.000Z",
     endsAt: "2026-12-10T19:00:00.000Z",
     timezone: "Africa/Tunis",
     capacity: 10,
     playDetails: {
       pitchType: "FIVE_A_SIDE",
+      pitchSurface: "SYNTHETIC_TURF",
       skillLevel: "MIXED",
       format: "FIVE_V_FIVE",
       visibility: "PRIVATE",
+      displayFrequency: "MONTHLY",
+      reconfirmationEnabled: true,
+      pitchContribution: { kind: "PAID", amountMinor: 3500, currency: "TND" },
     },
-  };
-  const href = playAgainHref(previous);
-  assert.ok(href.startsWith("/events/new?"));
-  const params = new URLSearchParams(href.split("?")[1]);
-  assert.equal(params.get("playAgain"), "1");
-  for (const key of ["startsAt", "endsAt", "timezone"]) assert.equal(params.has(key), false);
-  const prefill = playEventPrefillFromSearch(params, false, "UTC");
+  } as PublicEvent;
+  assert.equal(playAgainHref(previous.id), "/events/new?type=PLAY&replayFrom=past-private");
+  const now = Date.parse("2026-12-11T00:00:00Z");
+  assert.equal(canReplayPlayMatch(previous, now), true);
+  assert.equal(canReplayPlayMatch({ ...previous, status: "CANCELLED" }, now), false);
+  assert.equal(canReplayPlayMatch({ ...previous, type: "WATCH" }, now), false);
+  assert.equal(canReplayPlayMatch({ ...previous, startsAt: "2026-12-11T01:00:00Z" }, now), false);
+  const prefill = playEventPrefillFromMatch(previous, "UTC");
   assert.equal(prefill.isPlayAgain, true);
   assert.equal(prefill.communityId, "community-1");
-  assert.equal(prefill.placeId, "place-1");
-  assert.equal(prefill.title, "Thursday five-a-side");
+  assert.equal(prefill.placeId, "");
+  assert.deepEqual(prefill.manualVenue, { name: previous.venueName, address: previous.address });
+  assert.equal(prefill.title, previous.title);
+  assert.equal(prefill.description, previous.description);
   assert.equal(prefill.capacity, "10");
   assert.equal(prefill.visibility, "PRIVATE");
+  assert.equal(prefill.pitchSurface, "SYNTHETIC_TURF");
+  assert.equal(prefill.displayFrequency, "MONTHLY");
+  assert.equal(prefill.reconfirmationEnabled, true);
+  assert.deepEqual(prefill.pitchContribution, previous.playDetails?.pitchContribution);
   assert.equal(prefill.timeZone, "UTC");
-  assert.equal(prefill.description, "");
-  assert.equal(prefill.startsAt, "");
-  assert.equal(prefill.endsAt, "");
+  for (const key of ["pitchBookingId", "startsAt", "endsAt"] as const)
+    assert.equal(prefill[key], "");
+  assert.equal(
+    playEventPrefillFromMatch({ ...previous, placeId: "pitch-1" }).manualVenue,
+    undefined,
+  );
 });
 
 test("Play input rejects shifted or repeated device-local times but preserves a booked instant", () => {

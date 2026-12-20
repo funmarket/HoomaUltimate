@@ -1,3 +1,4 @@
+import type { PublicEvent } from "@hooma/contracts/events";
 import { isIanaTimeZone } from "@hooma/contracts/time/iana-time-zone";
 import { deviceTimezone } from "../time/device-timezone";
 import { zonedInputToInstant, type ZonedInputResult } from "../time/zoned-wall-time";
@@ -47,6 +48,7 @@ export function playEventPrefillFromSearch(
     capacity: text("capacity"),
     format: text("format"),
     pitchType: text("pitchType"),
+    pitchSurface: text("pitchSurface"),
     skillLevel: text("skillLevel"),
     visibility: text("visibility"),
     placeId: watchMode ? "" : (searchParams.get("placeId") ?? ""),
@@ -59,34 +61,41 @@ export function playEventPrefillFromSearch(
   };
 }
 
-type PlayAgainSource = {
-  communityId: string | null;
-  placeId: string | null;
-  title: string;
-  description: string | null;
-  capacity: number | null;
-  playDetails: {
-    pitchType: string;
-    skillLevel: string;
-    format: string;
-    visibility: string;
-  } | null;
-};
+type Replayable = Pick<PublicEvent, "type" | "status" | "startsAt">;
 
-/** Copy game details only; the organiser explicitly chooses a new schedule before publishing. */
-export function playAgainHref(game: PlayAgainSource): string {
-  const params = new URLSearchParams({ type: "PLAY", title: game.title, playAgain: "1" });
-  const optional: Record<string, string | number | null | undefined> = {
-    communityId: game.communityId,
-    placeId: game.placeId,
-    description: game.description,
-    capacity: game.capacity,
-    pitchType: game.playDetails?.pitchType,
-    skillLevel: game.playDetails?.skillLevel,
-    format: game.playDetails?.format,
-    visibility: game.playDetails?.visibility,
+export function canReplayPlayMatch(game: Replayable, now = Date.now()): boolean {
+  return (
+    game.type === "PLAY" &&
+    (game.status === "PUBLISHED" || game.status === "COMPLETED") &&
+    Date.parse(game.startsAt) < now
+  );
+}
+
+/** A replay link carries only the reference. The organizer's manage read authorizes the draft. */
+export function playAgainHref(eventId: string): string {
+  return `/events/new?${new URLSearchParams({ type: "PLAY", replayFrom: eventId }).toString()}`;
+}
+
+export function playEventPrefillFromMatch(game: PublicEvent, timeZone = deviceTimezone()) {
+  const play = game.playDetails;
+  return {
+    ...playEventPrefillFromSearch(new URLSearchParams({ playAgain: "1" }), false, timeZone),
+    communityId: game.communityId ?? "",
+    placeId: game.placeId ?? "",
+    manualVenue:
+      !game.placeId && (game.venueName || game.address)
+        ? { name: game.venueName ?? "", address: game.address ?? "" }
+        : undefined,
+    title: game.title,
+    description: game.description ?? "",
+    capacity: game.capacity == null ? "" : String(game.capacity),
+    format: play?.format ?? "",
+    pitchType: play?.pitchType ?? "",
+    pitchSurface: play?.pitchSurface ?? "",
+    skillLevel: play?.skillLevel ?? "",
+    visibility: play?.visibility ?? "",
+    displayFrequency: play?.displayFrequency ?? "CURRENT",
+    reconfirmationEnabled: play?.reconfirmationEnabled ?? false,
+    pitchContribution: play?.pitchContribution ?? null,
   };
-  for (const [key, value] of Object.entries(optional))
-    if (value !== null && value !== undefined && value !== "") params.set(key, String(value));
-  return `/events/new?${params.toString()}`;
 }

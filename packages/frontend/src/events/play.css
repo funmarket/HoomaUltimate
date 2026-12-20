@@ -280,40 +280,152 @@
   color: var(--hooma-palette-text);
   box-shadow: var(--app-elevate);
 }
-.play-event-card--matchday::before {
-  content: "";
-  position: absolute;
-  inset: 12px;
-  z-index: -1;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 18px;
-  background:
-    linear-gradient(
-      90deg,
-      transparent calc(50% - 0.5px),
-      rgba(255, 255, 255, 0.075) 50%,
-      transparent calc(50% + 0.5px)
-    ),
-    radial-gradient(
-      circle at 50% 50%,
-      transparent 0 44px,
-      rgba(255, 255, 255, 0.075) 45px 46px,
-      transparent 47px
-    );
-  pointer-events: none;
+.play-event-matchday {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: clamp(10px, 3vw, 20px);
+  border: 1px solid var(--hooma-palette-metallic-action);
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--hooma-matchday-artwork, none), var(--hooma-palette-surface);
 }
-.play-event-card__pitch-grid {
-  position: absolute;
-  inset: auto -10% -18% -10%;
-  z-index: -1;
-  height: 180px;
-  opacity: 0.28;
-  background:
-    repeating-linear-gradient(90deg, rgba(34, 227, 90, 0.15) 0 1px, transparent 1px 36px),
-    linear-gradient(180deg, transparent, rgba(34, 227, 90, 0.16));
-  transform: perspective(220px) rotateX(55deg);
-  transform-origin: bottom;
+
+.play-event-matchday__body {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(8px, 3vw, 18px);
 }
+
+.play-event-matchday__body--organizer {
+  grid-template-columns: minmax(0, 1fr) minmax(82px, 30%);
+}
+
+.play-event-card__creator {
+  display: grid;
+  min-inline-size: 0;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--hooma-palette-metallic-action);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-palette-raised);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.play-event-card__organizer-badge {
+  justify-self: center;
+  color: var(--app-gold);
+  font: 800 clamp(10px, 2.8vw, 14px)
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.play-event-card__organizer-photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.06;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--hooma-palette-sport);
+  color: var(--hooma-palette-text);
+  font: 800 clamp(22px, 6vw, 40px) var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.play-event-card__organizer-photo img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.play-event-card__creator strong {
+  font: 800 clamp(15px, 4vw, 24px) var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  line-height: 1.05;
+}
+
+.play-event-card__creator small {
+  color: var(--hooma-palette-muted);
+  font-size: 11px;
+}
+
+.play-event-card__creator > button {
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--hooma-palette-info);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.play-event-card__creator > .play-event-card__organizer-whistle {
+  inline-size: 100%;
+  border: 1px solid var(--hooma-palette-info);
+  border-radius: 8px;
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-weight: 800;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.play-replay-history {
+  padding: 12px;
+  border: 1px solid var(--hooma-palette-metallic-action);
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--hooma-palette-surface);
+}
+
+.play-replay-history summary,
+.play-replay-history__fixtures strong {
+  font: 800 1.35rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.play-replay-history summary {
+  min-block-size: 48px;
+  cursor: pointer;
+  padding: 8px;
+}
+
+.play-replay-history__fixtures {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin-block: 8px 0;
+  list-style: none;
+}
+
+.play-replay-history__fixtures li {
+  display: grid;
+  gap: 7px;
+  min-inline-size: 0;
+  padding: 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-palette-raised);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.play-replay-history__fixtures time {
+  justify-self: center;
+  padding-inline: 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--app-gold);
+  font: 800 0.9rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.play-replay-history__facts {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--hooma-palette-muted);
+}
+
 .play-event-card__kicker-row {
   display: flex;
   align-items: center;
@@ -341,27 +453,27 @@
 }
 .play-event-card__title-row {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  align-items: start;
-  gap: 14px;
-  margin-top: 18px;
+  grid-template-columns: clamp(42px, 12vw, 72px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(6px, 2vw, 14px);
+  overflow-wrap: anywhere;
 }
+
 .play-event-card__ball {
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 16px;
+  display: block;
   color: var(--app-gold);
-  background: var(--hooma-palette-raised);
+}
+
+.play-event-card__ball img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
 }
 .play-event-card h1 {
   margin: 0;
   color: var(--hooma-palette-text);
   font-family: "Saira Semi Condensed", var(--font-ui);
-  font-size: clamp(26px, 7vw, 28px);
+  font-size: clamp(21px, 6vw, 42px);
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: normal;
@@ -387,7 +499,7 @@
   gap: 9px;
 }
 .play-event-card__meta svg {
-  color: var(--hooma-palette-accent);
+  color: var(--app-gold);
   flex: 0 0 auto;
 }
 .play-event-card__facts {
@@ -650,12 +762,10 @@
     border-radius: 22px;
   }
   .play-event-card__title-row {
-    grid-template-columns: 46px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
   .play-event-card__ball {
-    width: 46px;
-    height: 46px;
-    border-radius: 14px;
+    inline-size: 46px;
   }
   .play-event-card__tagged-pitch {
     grid-template-columns: 38px minmax(0, 1fr);
@@ -1078,8 +1188,24 @@ button.play-event-primary-action:focus-visible,
   max-inline-size: 100%;
 }
 
+.play-create-game,
+.play-create-game .event-form :is(label, fieldset, input, select, textarea) {
+  min-inline-size: 0;
+}
+
+.play-create-game .event-form,
+.play-create-game .event-form label {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .play-create-game .event-form label {
   font-size: 14px;
+}
+
+.event-form__share {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
 }
 
 .play-people {
@@ -1216,4 +1342,20 @@ button.play-event-primary-action:focus-visible,
 .play-referee-directory__profile > div {
   min-width: 0;
   overflow: hidden;
+}
+
+.play-venue-picker__dropdown > summary {
+  cursor: pointer;
+  min-height: 48px;
+  padding: 12px;
+}
+
+.play-venue-picker__menu {
+  display: grid;
+  gap: 8px;
+}
+
+.play-venue-picker__results {
+  max-height: 14rem;
+  overflow-y: auto;
 }

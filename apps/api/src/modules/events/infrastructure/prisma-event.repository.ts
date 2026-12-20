@@ -1,5 +1,13 @@
-import type { EventCreateInput, EventFormationInput, EventUpdateInput } from "@hooma/contracts";
 import {
+  footballFormatLabel,
+  type EventCreateInput,
+  type EventFormationInput,
+  type EventUpdateInput,
+} from "@hooma/contracts";
+import {
+  type PublicEvent,
+  type PlayShareGroup,
+  playPitchContributionSchema,
   WATCH_CULTURAL_POSTER_RECONCILE_TOPIC,
   WATCH_MATCH_LOGO_RECONCILE_TOPIC,
 } from "@hooma/contracts/events";
@@ -8,6 +16,7 @@ import {
   EVENT_INVITATION_NOTIFY_TOPIC,
   EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
 } from "@hooma/contracts/events";
+import { AppError } from "../../../http/errors/app-error.js";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { eventChatWindow, eventCheckInOpensAt } from "../domain/event-policy.js";
 import type {
@@ -77,6 +86,67 @@ type CulturalDetails = {
   imageUrl: string | null;
 };
 
+function playViewerWhere(userId: string): Prisma.EventWhereInput {
+  return {
+    OR: [
+      { playDetails: { is: { visibility: "OPEN" } } },
+      { createdByUserId: userId },
+      {
+        community: {
+          is: {
+            memberships: {
+              some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
+            },
+          },
+        },
+      },
+      {
+        rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
+      },
+      {
+        playerInvites: {
+          some: { targetUserId: userId, status: { in: ["PENDING", "ACCEPTED"] } },
+        },
+      },
+    ],
+  };
+}
+
+function activeShareMembership(userId: string) {
+  return { status: "ACTIVE" as const, memberships: { some: { userId, leftAt: null } } };
+}
+
+async function requirePlayShareMembership(
+  db: Prisma.TransactionClient,
+  userId: string,
+  group: PlayShareGroup,
+) {
+  const where = { id: group.targetId, ...activeShareMembership(userId) };
+  const target =
+    group.kind === "HOOMA"
+      ? await db.community.findFirst({ where, select: { id: true } })
+      : await db.athletesCommunity.findFirst({ where, select: { id: true } });
+  if (!target)
+    throw new AppError(403, "PLAY_SHARE_MEMBER_REQUIRED", "Active community membership required");
+}
+
+/** Public organizer activity, not a count of completed or private matches. */
+export function countPublicPlayOrganizerGames(
+  db: Pick<PrismaClient, "event">,
+  userId: string,
+  now = new Date(),
+) {
+  return db.event.count({
+    where: {
+      createdByUserId: userId,
+      type: "PLAY",
+      status: { in: ["PUBLISHED", "COMPLETED"] },
+      startsAt: { lte: now },
+      playDetails: { is: { visibility: "OPEN" } },
+    },
+  });
+}
+
 export class PrismaEventRepository implements EventRepository {
   constructor(
     private readonly db: PrismaClient,
@@ -87,6 +157,42 @@ export class PrismaEventRepository implements EventRepository {
       username: string,
     ) => Promise<void>,
   ) {}
+
+  async listPlayShareTargets(userId: string) {
+    const where = activeShareMembership(userId);
+    const select = { id: true, name: true } as const;
+    const [hoomas, athletes] = await Promise.all([
+      this.db.community.findMany({ where, select, orderBy: { name: "asc" } }),
+      this.db.athletesCommunity.findMany({ where, select, orderBy: { name: "asc" } }),
+    ]);
+    return [
+      ...hoomas.map((row) => ({ ...row, kind: "HOOMA" as const })),
+      ...athletes.map((row) => ({ ...row, kind: "ATHLETES" as const })),
+    ];
+  }
+
+  async listSharedPlay(userId: string, group: PlayShareGroup, now: Date) {
+    await requirePlayShareMembership(this.db, userId, group);
+    const target = { id: group.targetId, ...activeShareMembership(userId) };
+    const rows = await this.db.event.findMany({
+      where: {
+        type: "PLAY",
+        status: "PUBLISHED",
+        startsAt: { gte: now },
+        ...playViewerWhere(userId),
+        playDetails: {
+          is: {
+            visibility: "OPEN",
+            ...(group.kind === "HOOMA" ? { shareHooma: target } : { shareAthletes: target }),
+          },
+        },
+      },
+      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      take: 30,
+      select: { id: true, title: true, startsAt: true, timezone: true },
+    });
+    return rows.map((row) => ({ ...row, startsAt: row.startsAt.toISOString() }));
+  }
 
   async listPublic(input: EventPublicListInput) {
     if (input.type === "PLAY") return { items: [], nextCursor: null };
@@ -123,7 +229,7 @@ export class PrismaEventRepository implements EventRepository {
     return this.serializePage(rows, input.limit, false);
   }
 
-  async getPublic(eventId: string, includeCancelled = false) {
+  async getPublic(eventId: string, includeCancelled = false, includePlayCreator = false) {
     const row = await this.db.event.findFirst({
       where: {
         id: eventId,
@@ -143,7 +249,8 @@ export class PrismaEventRepository implements EventRepository {
       select: publicEventSelect,
     });
     if (!row) return null;
-    const [cultural, cover] = await Promise.all([
+    const includeCreator = includePlayCreator && row.type === "PLAY";
+    const [cultural, cover, creator, playGamesOrganized] = await Promise.all([
       row.type === "WATCH"
         ? this.db.watchCulturalEventDetails.findUnique({ where: { eventId } })
         : null,
@@ -154,8 +261,22 @@ export class PrismaEventRepository implements EventRepository {
             select: { imageUrl: true },
           })
         : null,
+      includeCreator
+        ? this.db.userPresentation.findUnique({
+            where: { userId: row.createdByUserId },
+            select: { username: true, displayName: true, photoUrl: true },
+          })
+        : null,
+      includeCreator ? countPublicPlayOrganizerGames(this.db, row.createdByUserId) : undefined,
     ]);
-    return serializePublicEvent(row, cultural ?? undefined, cover?.imageUrl ?? null);
+    const result: PublicEvent = serializePublicEvent(
+      row,
+      cultural ?? undefined,
+      cover?.imageUrl ?? null,
+    );
+    return includeCreator
+      ? { ...result, creator: creator ? { ...creator, playGamesOrganized } : null }
+      : result;
   }
 
   async access(eventId: string): Promise<EventAccessRecord | null> {
@@ -202,27 +323,7 @@ export class PrismaEventRepository implements EventRepository {
           id: eventId,
           type: "PLAY",
           status: { in: ["PUBLISHED", "COMPLETED"] },
-          OR: [
-            { playDetails: { is: { visibility: "OPEN" } } },
-            { createdByUserId: userId },
-            {
-              community: {
-                is: {
-                  memberships: {
-                    some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
-                  },
-                },
-              },
-            },
-            {
-              rsvps: { some: { userId, status: { in: ["CONFIRMED", "WAITLISTED", "ATTENDED"] } } },
-            },
-            {
-              playerInvites: {
-                some: { targetUserId: userId, status: { in: ["PENDING", "ACCEPTED"] } },
-              },
-            },
-          ],
+          ...playViewerWhere(userId),
         },
         select: { id: true },
       }),
@@ -398,13 +499,19 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   private async createGame(tx: Prisma.TransactionClient, userId: string, input: EventCreateInput) {
+    const audience = input.type === "PLAY" ? input.play?.audience : undefined;
+    if (audience && audience.kind !== "EVERYONE") {
+      await requirePlayShareMembership(tx, userId, audience);
+    }
     const startsAt = new Date(input.startsAt);
     const endsAt = input.endsAt ? new Date(input.endsAt) : null;
     const chatWindow = eventChatWindow(startsAt, endsAt);
     const title =
       input.type === "WATCH" && input.watch?.kind === "MATCH"
         ? `${input.watch.teamOneName} vs ${input.watch.teamTwoName}`
-        : input.title;
+        : input.type === "PLAY" && input.play && !input.title
+          ? footballFormatLabel(input.play.format)
+          : input.title;
     {
       const event = await tx.event.create({
         data: {
@@ -430,7 +537,16 @@ export class PrismaEventRepository implements EventRepository {
         await tx.playEventDetails.create({
           data: {
             eventId: event.id,
-            pitchType: input.play.pitchType,
+            // Legacy readers still require this field; it does not assert a real surface.
+            pitchType: input.play.pitchType ?? "OTHER",
+            displayFrequency: input.play.displayFrequency ?? null,
+            venueCountryCode: input.play.venueCountryCode ?? null,
+            ...(audience?.kind === "HOOMA" && { shareHoomaId: audience.targetId }),
+            ...(audience?.kind === "ATHLETES" && { shareAthletesId: audience.targetId }),
+            pitchSurface: input.play.pitchSurface ?? null,
+            ...(input.play.pitchContribution && {
+              pitchContribution: input.play.pitchContribution,
+            }),
             skillLevel: input.play.skillLevel,
             format: input.play.format,
             visibility: input.play.visibility,
@@ -526,6 +642,9 @@ export class PrismaEventRepository implements EventRepository {
           where: { eventId },
           data: {
             ...(input.play.visibility !== undefined ? { visibility: input.play.visibility } : {}),
+            ...(input.play.visibility === "PRIVATE"
+              ? { shareHoomaId: null, shareAthletesId: null }
+              : {}),
             ...(input.play.reconfirmationEnabled !== undefined
               ? { reconfirmationEnabled: input.play.reconfirmationEnabled }
               : {}),
@@ -748,11 +867,13 @@ export class PrismaEventRepository implements EventRepository {
     });
   }
 
-  async listManagedPlayEvents(userId: string) {
+  async listManagedPlayEvents(userId: string, pastBefore?: Date) {
     const rows = await this.db.event.findMany({
       where: {
         type: "PLAY",
-        status: "PUBLISHED",
+        ...(pastBefore
+          ? { status: { in: ["PUBLISHED", "COMPLETED"] }, startsAt: { lt: pastBefore } }
+          : { status: "PUBLISHED" }),
         OR: [
           { createdByUserId: userId },
           {
@@ -766,7 +887,10 @@ export class PrismaEventRepository implements EventRepository {
           },
         ],
       },
-      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      orderBy: pastBefore
+        ? [{ startsAt: "desc" }, { id: "desc" }]
+        : [{ startsAt: "asc" }, { id: "asc" }],
+      ...(pastBefore ? { take: 40 } : {}),
       select: publicEventSelect,
     });
     return rows.map((event) => serializePublicEvent(event));
@@ -1289,6 +1413,21 @@ function serializePublicEvent(
       : null;
   const output = {
     ...event,
+    playDetails: event.playDetails
+      ? {
+          eventId: event.playDetails.eventId,
+          pitchType: event.playDetails.pitchType,
+          displayFrequency: event.playDetails.displayFrequency,
+          pitchSurface: event.playDetails.pitchSurface,
+          venueCountryCode: event.playDetails.venueCountryCode,
+          skillLevel: event.playDetails.skillLevel,
+          format: event.playDetails.format,
+          visibility: event.playDetails.visibility,
+          reconfirmationEnabled: event.playDetails.reconfirmationEnabled,
+          pitchContribution:
+            playPitchContributionSchema.safeParse(event.playDetails.pitchContribution).data ?? null,
+        }
+      : null,
     place,
     watchDetails,
     publisherAuthority:
