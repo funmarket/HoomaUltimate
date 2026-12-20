@@ -68,6 +68,10 @@ export function CreateEventPage() {
   const [shareGroup, setShareGroup] = useState<PlayShareGroup["kind"] | "EVERYONE">("EVERYONE");
   const [pitchCountry, setPitchCountry] = useState<string | null>(null);
   const [countryOverride, setCountryOverride] = useState<string | null>(null);
+  const changeVenueCountry = useCallback((country: string | null) => {
+    setPitchCountry(country);
+    setCountryOverride(null);
+  }, []);
   const [manualAddress, setManualAddress] = useState<string | null>(null);
   const [countryLookup, setCountryLookup] = useState<{
     address: string;
@@ -469,12 +473,18 @@ export function CreateEventPage() {
         <p className="eyebrow">PLAY</p>
         <h2>{t("createGame")}</h2>
         <form className="event-form panel" onSubmit={submitPlay}>
+          {playPrefill.isPlayAgain ? (
+            <>
+              <p className="muted">{t("playAgainChooseTime")}</p>
+              {scheduleFields}
+            </>
+          ) : null}
           <GameLocationPicker
             play
             required
             pitches={pitches}
             initialPlaceId={playPrefill.placeId}
-            onCountryChange={setPitchCountry}
+            onCountryChange={changeVenueCountry}
             onManualAddressChange={changeManualAddress}
           />
           <label>
@@ -533,8 +543,7 @@ export function CreateEventPage() {
               ))}
             </select>
           </label>
-          {playPrefill.isPlayAgain ? <p className="muted">{t("playAgainChooseTime")}</p> : null}
-          {scheduleFields}
+          {!playPrefill.isPlayAgain ? scheduleFields : null}
           <label>
             {t("gameTitle")} <small>{t("optional")}</small>
             <input name="title" maxLength={220} defaultValue={playPrefill.title} />

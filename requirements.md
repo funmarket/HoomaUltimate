@@ -782,7 +782,7 @@ Attendance reliability (G4b): the Play Player Card shows **Attendance N% · M ga
 
 Preferred-position data, when collected for balancing/formation logic, must actually influence that logic rather than being accepted and ignored.
 
-Play again (G6, owner correction 15 December 2026, superseding the automatic one-week prefill): a game's organiser sees **Play again** on a game that has already started. It opens the normal create-game form with the date/time picker first, leaving the new start and end unset while reusing the community, place, format, pitch type, skill level, capacity, visibility and title. The organiser explicitly chooses the new date and time in the device's local time; nothing is published until review and submission. Repeats remain a separate explicit choice; existing reservation handoffs keep their booked instants and venue time zone.
+Play again (G6, owner correction 15 December 2026, superseding the automatic one-week prefill): a game's organiser sees **Play again** on a game that has already started. It opens the normal create-game form with the date/time picker first, leaving the new start and end unset while reusing the community, place, format, pitch type, skill level, capacity, visibility and title. The organiser explicitly chooses the new date and time in the device's local time; nothing is published until review and submission. Match frequency remains a display-only choice; existing reservation handoffs keep their booked instants and venue time zone.
 
 ## 9.1 Players looking to play
 

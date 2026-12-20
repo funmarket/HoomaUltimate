@@ -539,10 +539,17 @@ export function EventDetailPage({
                 <span>{t("format")}</span>
                 <strong>{pretty(play?.format)}</strong>
               </div>
-              <div>
-                <span>{t("pitchSurface")}</span>
-                <strong>{play?.pitchSurface ? t(`pitchSurface_${play.pitchSurface}`) : "—"}</strong>
-              </div>
+              {play?.pitchSurface ? (
+                <div>
+                  <span>{t("pitchSurface")}</span>
+                  <strong>{t(`pitchSurface_${play.pitchSurface}`)}</strong>
+                </div>
+              ) : (
+                <div>
+                  <span>{t("pitchType")}</span>
+                  <strong>{pretty(play?.pitchType)}</strong>
+                </div>
+              )}
               <div>
                 <span>{t("level")}</span>
                 <strong>{pretty(play?.skillLevel)}</strong>

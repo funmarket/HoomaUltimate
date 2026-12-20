@@ -56,7 +56,11 @@ export function GameLocationPicker({
 
   const selected = pitches.find((pitch) => pitch.place.id === selectedPlaceId) ?? null;
   const selectedCountry = selected?.place.countryCode ?? null;
-  useEffect(() => onCountryChange?.(selectedCountry), [onCountryChange, selectedCountry]);
+  // A new venue can share the same country code, but not the previous venue's override.
+  useEffect(
+    () => onCountryChange?.(selectedCountry),
+    [onCountryChange, mode, selectedPlaceId, selectedCountry],
+  );
   useEffect(() => {
     onManualAddressChange?.(mode === "manual" ? manualAddress : null);
   }, [manualAddress, mode, onManualAddressChange]);
