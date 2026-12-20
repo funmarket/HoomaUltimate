@@ -66,45 +66,6 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
       { communityId: community.id, userId: organizer.userId, role: "COACH" },
     ],
   });
-  const team = await db.team.create({
-    data: {
-      slug: `related-team-${suffix}`,
-      name: "Referee picker Team",
-      createdByUserId: manager.userId,
-      communityId: community.id,
-    },
-  });
-  t.after(async () => {
-    await db.team.delete({ where: { id: team.id } });
-  });
-  await db.teamPlayer.createMany({
-    data: [
-      { teamId: team.id, userId: player.userId, positions: [] },
-      { teamId: team.id, userId: organizer.userId, positions: [] },
-      { teamId: team.id, userId: general.userId, positions: [], active: false },
-    ],
-  });
-  await db.teamResponsibilityAssignment.create({
-    data: { teamId: team.id, userId: coach.userId, role: "COACH" },
-  });
-  const teammates = (account?: { cookie: string }) =>
-    fetch(`${origin}/api/v1/teams/referee-teammates`, {
-      headers: account ? { cookie: account.cookie } : {},
-    });
-  assert.equal((await teammates()).status, 401);
-  const ownTeam = await teammates(organizer);
-  assert.equal(ownTeam.status, 200, await ownTeam.clone().text());
-  assert.equal(ownTeam.headers.get("cache-control"), "private, no-store");
-  assert.deepEqual(await ownTeam.json(), {
-    items: [
-      { username: coach.username, displayName: "coach" },
-      { username: player.username, displayName: "player" },
-    ],
-    nextCursor: null,
-  });
-  const unrelated = await teammates(outsider);
-  assert.equal(unrelated.status, 200);
-  assert.deepEqual(await unrelated.json(), { items: [], nextCursor: null });
   const startsAt = new Date().toISOString();
   const create = (user: { cookie: string }, title: string, username?: string) =>
     fetch(`${origin}/api/v1/events`, {
@@ -139,13 +100,9 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
   t.after(async () => {
     await db.userSanction.delete({ where: { id: sanction.id } });
   });
-  const search = (
-    query: string,
-    user?: { cookie: string },
-    scope: Record<string, string> = { communityId: community.id },
-  ) =>
+  const search = (query: string, user?: { cookie: string }) =>
     fetch(
-      `${origin}/api/v1/events/referee/candidates?${new URLSearchParams({ query, ...scope })}`,
+      `${origin}/api/v1/events/referee/candidates?${new URLSearchParams({ query, communityId: community.id })}`,
       { headers: { origin: config.WEB_ORIGIN, ...(user && { cookie: user.cookie }) } },
     );
   assert.equal((await search("general")).status, 401);
@@ -170,81 +127,6 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
   const disabledSearch = await search(disabled.username, organizer);
   assert.equal(disabledSearch.status, 200);
   assert.deepEqual(await disabledSearch.json(), { items: [] });
-  assert.equal((await search(general.username, organizer, {})).status, 400);
-  assert.equal(
-    (await search(general.username, outsider, { pitchBookingId: "unavailable" })).status,
-    409,
-  );
-
-  const createStandalone = (refereeUsername: string, visibility: "OPEN" | "PRIVATE") =>
-    fetch(`${origin}/api/v1/events`, {
-      method: "POST",
-      headers: {
-        origin: config.WEB_ORIGIN,
-        "content-type": "application/json",
-        cookie: outsider.cookie,
-      },
-      body: JSON.stringify({
-        type: "PLAY",
-        title: `Standalone ${visibility} appointment`,
-        startsAt,
-        timezone: "UTC",
-        venueName: "Community-free pitch",
-        address: "21 Test Street",
-        play: {
-          pitchSurface: "SYNTHETIC_TURF",
-          format: "FIVE_V_FIVE",
-          visibility,
-          refereeUsername,
-        },
-      }),
-    });
-  const standalone = await createStandalone(general.username, "PRIVATE");
-  assert.equal(standalone.status, 201, await standalone.clone().text());
-  const standaloneId = (await standalone.json()).id as string;
-  t.after(async () => {
-    await db.officiatingMatch.deleteMany({ where: { playEventId: standaloneId } });
-    await db.event.deleteMany({ where: { id: standaloneId } });
-  });
-  const standaloneRow = await db.event.findUniqueOrThrow({ where: { id: standaloneId } });
-  assert.equal(standaloneRow.communityId, null);
-  const standaloneBoard = await fetch(`${origin}/api/v1/events/${standaloneId}/referee`, {
-    headers: { origin: config.WEB_ORIGIN, cookie: general.cookie },
-  });
-  assert.equal(standaloneBoard.status, 200, await standaloneBoard.clone().text());
-  const pending = officiatingStateSchema.parse(await standaloneBoard.json());
-  assert.equal(pending.assignment?.status, "PENDING");
-  assert.equal(pending.assignment?.officialUserId, general.userId);
-  assert.equal(pending.viewer.canControl, false);
-
-  const self = await createStandalone(`@${outsider.username}`, "OPEN");
-  assert.equal(self.status, 201, await self.clone().text());
-  const selfId = (await self.json()).id as string;
-  t.after(async () => {
-    await db.officiatingMatch.deleteMany({ where: { playEventId: selfId } });
-    await db.event.deleteMany({ where: { id: selfId } });
-  });
-  const selfBoard = await fetch(`${origin}/api/v1/events/${selfId}/referee`, {
-    headers: { origin: config.WEB_ORIGIN, cookie: outsider.cookie },
-  });
-  assert.equal(selfBoard.status, 200, await selfBoard.clone().text());
-  const active = officiatingStateSchema.parse(await selfBoard.json());
-  assert.equal(active.assignment?.officialUserId, outsider.userId);
-  assert.equal(active.assignment?.status, "ACTIVE");
-  assert.equal(active.viewer.canControl, true);
-
-  const detail = (id: string, user: { cookie: string }) =>
-    fetch(`${origin}/api/v1/play/matches/${id}`, {
-      headers: { origin: config.WEB_ORIGIN, cookie: user.cookie },
-    });
-  const ownDetail = await detail(selfId, outsider);
-  assert.equal(ownDetail.status, 200);
-  assert.equal((await ownDetail.json()).viewerHasRefereeAssignment, true);
-  const otherDetail = await detail(selfId, player);
-  assert.equal(otherDetail.status, 200);
-  assert.equal((await otherDetail.json()).viewerHasRefereeAssignment, false);
-  assert.equal((await detail(standaloneId, player)).status, 404);
-
   assert.equal((await create(outsider, "Unauthorized game", general.username)).status, 403);
   assert.equal((await create(organizer, "Disabled appointee", disabled.username)).status, 422);
   assert.equal((await create(organizer, "Unavailable appointee", `missing_${suffix}`)).status, 422);

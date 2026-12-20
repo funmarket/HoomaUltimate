@@ -1,5 +1,4 @@
 import "../events/play.css";
-import "../maps/osm-raster-map.css";
 import "../events/play-player-listing.css";
 import "../watch/watch.css";
 import "../watch/watch-section-actions.css";

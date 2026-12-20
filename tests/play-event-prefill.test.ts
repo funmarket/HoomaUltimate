@@ -107,12 +107,6 @@ test("Play Again reuses editable details without putting private data or the sch
   assert.equal(prefill.communityId, "community-1");
   assert.equal(prefill.placeId, "");
   assert.deepEqual(prefill.manualVenue, { name: previous.venueName, address: previous.address });
-  const venuePin = { latitude: 36.80362981, longitude: 10.17663833 };
-  assert.deepEqual(playEventPrefillFromMatch({ ...previous, venuePin }).manualVenue, {
-    name: previous.venueName,
-    address: previous.address,
-    pin: venuePin,
-  });
   assert.equal(prefill.title, previous.title);
   assert.equal(prefill.description, previous.description);
   assert.equal(prefill.capacity, "10");

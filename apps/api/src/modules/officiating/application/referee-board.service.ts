@@ -116,7 +116,6 @@ export async function writeRefereeAppointment(
   actorUserId: string,
   input: OfficiatingAppointment,
   now: Date,
-  { activateOwnUsername = false } = {},
 ): Promise<void> {
   const officialId =
     input.mode === "SELF"
@@ -158,9 +157,7 @@ export async function writeRefereeAppointment(
   if (currentAssignment) {
     await tx.setAssignmentStatus(currentAssignment.id, "REVOKED", now, null);
   }
-  const self =
-    input.mode === "SELF" ||
-    (activateOwnUsername && input.mode === "USERNAME" && officialId === actorUserId);
+  const self = input.mode === "SELF";
   await tx.createAssignment(board.id, {
     officialUserId: officialId,
     appointedByUserId: actorUserId,

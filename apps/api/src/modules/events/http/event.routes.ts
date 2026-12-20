@@ -11,7 +11,6 @@ import {
 import {
   eventDirectionsInputSchema,
   playShareAudienceSchema,
-  playShareGroupSchema,
   playRefereeUserSearchQuerySchema,
 } from "@hooma/contracts/events";
 import { AppError } from "../../../http/errors/app-error.js";
@@ -127,17 +126,6 @@ export function createEventMemberRouter(
       response.json({ items: await service.listSharedPlay(getAuth(request).userId, group) });
     }),
   );
-  router.post(
-    "/:eventId/community-share",
-    asyncHandler(async (request, response) => {
-      await service.placePlayCommunityShare(
-        getAuth(request).userId,
-        String(request.params.eventId),
-        playShareGroupSchema.parse(request.body),
-      );
-      response.status(204).end();
-    }),
-  );
   router.get(
     "/referee/candidates",
     asyncHandler(async (request, response) => {
@@ -251,12 +239,11 @@ export function createEventMemberRouter(
   );
   router.get(
     "/:eventId/manage",
-    asyncHandler(async (request, response) => {
-      response.set("cache-control", "private, no-store");
+    asyncHandler(async (request, response) =>
       response.json(
         await service.getManaged(getAuth(request).userId, String(request.params.eventId)),
-      );
-    }),
+      ),
+    ),
   );
   router.get(
     "/:eventId/directions",
@@ -381,17 +368,6 @@ export function createEventMemberRouter(
         await service.attendance(getAuth(request).userId, String(request.params.eventId)),
       ),
     ),
-  );
-  router.put(
-    "/:eventId/attendance/:userId/attended",
-    asyncHandler(async (request, response) => {
-      await service.markAttended(
-        getAuth(request).userId,
-        String(request.params.eventId),
-        String(request.params.userId),
-      );
-      response.status(204).end();
-    }),
   );
   const noShowRoute = (action: "markNoShow" | "clearNoShow") =>
     asyncHandler(async (request, response) => {

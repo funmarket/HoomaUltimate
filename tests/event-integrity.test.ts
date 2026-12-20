@@ -108,19 +108,16 @@ test("Event participation state uses exact creator identity", async () => {
 
 test("Event participation actions cover RSVP and lifecycle states", async () => {
   const confirmed = { status: "CONFIRMED" };
-  const tooEarly = await participationActions("player", playAccess({ type: "WATCH" }), confirmed);
+  const tooEarly = await participationActions("player", playAccess(), confirmed);
   assert.equal(tooEarly.canCancelRsvp, true);
   assert.equal(tooEarly.canCheckIn, false);
   assert.equal(tooEarly.checkInUnavailableReason, "TOO_EARLY");
 
   const openAccess = playAccess({ startsAt: new Date(Date.now() + 30 * 60_000) });
   const open = await participationActions("player", openAccess, confirmed);
-  assert.equal(open.canCheckIn, false);
+  assert.equal(open.canCheckIn, true);
   assert.equal(open.canCancelRsvp, true);
-  assert.equal(open.checkInUnavailableReason, "ORGANIZER_RECORDS_PLAY_ATTENDANCE");
-  const watch = await participationActions("player", { ...openAccess, type: "WATCH" }, confirmed);
-  assert.equal(watch.canCheckIn, true);
-  assert.equal(watch.checkInUnavailableReason, null);
+  assert.equal(open.checkInUnavailableReason, null);
 
   const waitlisted = await participationActions("player", playAccess(), {
     status: "WAITLISTED",
@@ -188,7 +185,7 @@ test("Event frontend consumers use canonical participation actions", async () =>
   assert.match(placeDetail, /rsvp === "ATTENDED"/);
 });
 
-test("repository rejects Play self-check-in and preserves the Watch T-60 window", async () => {
+test("repository enforces T-60 without a post-start cutoff", async () => {
   const path = "apps/api/src/modules/events/infrastructure/prisma-event.repository.ts";
   const source = await readFile(path, "utf8");
   const start = source.indexOf("async checkIn(");
@@ -198,8 +195,5 @@ test("repository rejects Play self-check-in and preserves the Watch T-60 window"
   assert.match(checkInSource, /checkedInAt < eventCheckInOpensAt\(event\.startsAt\)/);
   assert.doesNotMatch(checkInSource, /checkedInAt > event\.startsAt/);
   assert.doesNotMatch(checkInSource, /endsAt/);
-  assert.match(
-    checkInSource,
-    /event\.type === "PLAY"\s*\)\s*throw new EventError\([^)]*"EVENT_PLAY_ATTENDANCE_ORGANIZER_ONLY"/,
-  );
+  assert.doesNotMatch(checkInSource, /type !== "PLAY"/);
 });

@@ -391,40 +391,6 @@ export class PrismaTeamRepository implements TeamRepository {
     return row !== null;
   }
 
-  async listRefereeTeammates(userId: string, cursor?: string) {
-    const relatedTeam: Prisma.TeamWhereInput = {
-      status: "ACTIVE",
-      OR: [
-        ...this.managedTeamFilters(userId),
-        { players: { some: { userId, active: true, leftAt: null } } },
-      ],
-    };
-    const candidates = await this.db.userPresentation.findMany({
-      where: {
-        userId: { not: userId },
-        ...(cursor === undefined ? {} : { username: { gt: cursor } }),
-        user: {
-          OR: [
-            { teamPlayers: { some: { active: true, leftAt: null, team: relatedTeam } } },
-            { teamResponsibilities: { some: { revokedAt: null, team: relatedTeam } } },
-          ],
-          sanctionsReceived: {
-            none: {
-              actionType: "ACCOUNT_DISABLED",
-              clearedAt: null,
-              OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-            },
-          },
-        },
-      },
-      select: { username: true, displayName: true },
-      orderBy: { username: "asc" },
-      take: 51,
-    });
-    const items = candidates.slice(0, 50);
-    return { items, nextCursor: candidates.length > 50 ? (items.at(-1)?.username ?? null) : null };
-  }
-
   async listMine(userId: string) {
     const rows = await this.db.team.findMany({
       where: {

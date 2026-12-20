@@ -5,7 +5,6 @@ type PickupMatchCardProps = {
   readonly communityName?: string | null;
   readonly goingCount?: number | null;
   readonly capacity?: number | null;
-  readonly availabilityLabel?: string | null;
   readonly format?: string | null;
   readonly href: string;
   readonly labels?: {
@@ -116,12 +115,6 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
             {props.labels?.going ?? "going"}
           </span>
         )}
-        {props.availabilityLabel ? (
-          <span className="pickup-match-card-meta__availability">
-            <UsersIcon color={playYellow} />
-            <bdi>{props.availabilityLabel}</bdi>
-          </span>
-        ) : null}
       </div>
       <div className="pickup-match-card-cta">
         <span data-light-action="view">{props.labels?.open ?? "Match page"}</span>

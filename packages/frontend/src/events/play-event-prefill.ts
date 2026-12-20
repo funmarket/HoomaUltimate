@@ -1,4 +1,4 @@
-import type { ManagedEventDetail, PublicEvent } from "@hooma/contracts/events";
+import type { PublicEvent } from "@hooma/contracts/events";
 import { isIanaTimeZone } from "@hooma/contracts/time/iana-time-zone";
 import { deviceTimezone } from "../time/device-timezone";
 import { zonedInputToInstant, type ZonedInputResult } from "../time/zoned-wall-time";
@@ -76,7 +76,7 @@ export function playAgainHref(eventId: string): string {
   return `/events/new?${new URLSearchParams({ type: "PLAY", replayFrom: eventId }).toString()}`;
 }
 
-export function playEventPrefillFromMatch(game: ManagedEventDetail, timeZone = deviceTimezone()) {
+export function playEventPrefillFromMatch(game: PublicEvent, timeZone = deviceTimezone()) {
   const play = game.playDetails;
   return {
     ...playEventPrefillFromSearch(new URLSearchParams({ playAgain: "1" }), false, timeZone),
@@ -84,11 +84,7 @@ export function playEventPrefillFromMatch(game: ManagedEventDetail, timeZone = d
     placeId: game.placeId ?? "",
     manualVenue:
       !game.placeId && (game.venueName || game.address)
-        ? {
-            name: game.venueName ?? "",
-            address: game.address ?? "",
-            ...(game.venuePin && { pin: game.venuePin }),
-          }
+        ? { name: game.venueName ?? "", address: game.address ?? "" }
         : undefined,
     title: game.title,
     description: game.description ?? "",

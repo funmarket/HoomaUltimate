@@ -1,7 +1,6 @@
 import type { EventCreateInput, EventFormationInput, EventUpdateInput } from "@hooma/contracts";
 import type {
   EventDirectionsVenue,
-  ManagedEventDetail,
   EventShareCreated,
   EventShareStatus,
   EventSharedGame,
@@ -60,7 +59,6 @@ export type PreviousPlayerForInvite = {
 
 export type EventAttendanceRoster = {
   window: { opensAt: string; closesAt: string; open: boolean };
-  presentWindow?: EventAttendanceRoster["window"] | null;
   players: EventAttendancePlayer[];
 };
 export type MyEventRsvp = {
@@ -124,11 +122,6 @@ export function createEventApi(transport: HoomaTransport) {
       request<unknown>(transport, "/api/v1/events/share-targets", {
         signal: signal ?? null,
       }).then((body) => playShareTargetsResponseSchema.parse(body)),
-    placePlayCommunityShare: (eventId: string, group: PlayShareGroup) =>
-      request<void>(transport, `/api/v1/events/${encodeURIComponent(eventId)}/community-share`, {
-        method: "POST",
-        body: JSON.stringify(group),
-      }),
     sharedPlay: (group: PlayShareGroup, signal?: AbortSignal) =>
       request<unknown>(
         transport,
@@ -163,7 +156,7 @@ export function createEventApi(transport: HoomaTransport) {
         { method: "POST", body: JSON.stringify({ origin }), signal },
       ),
     manage: (id: string, signal?: AbortSignal) =>
-      request<ManagedEventDetail>(transport, `/api/v1/events/${encodeURIComponent(id)}/manage`, {
+      request<PublicEvent>(transport, `/api/v1/events/${encodeURIComponent(id)}/manage`, {
         signal: signal ?? null,
       }),
     incomingInvites: () =>
@@ -288,12 +281,6 @@ export function createEventApi(transport: HoomaTransport) {
       request<EventAttendanceRoster>(
         transport,
         `/api/v1/events/${encodeURIComponent(id)}/attendance`,
-      ),
-    markAttended: (id: string, userId: string) =>
-      request(
-        transport,
-        `/api/v1/events/${encodeURIComponent(id)}/attendance/${encodeURIComponent(userId)}/attended`,
-        { method: "PUT" },
       ),
     setNoShow: (id: string, userId: string, noShow: boolean) =>
       request(

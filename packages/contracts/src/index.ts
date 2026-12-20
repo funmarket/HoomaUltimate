@@ -8,7 +8,6 @@ import {
   playShareAudienceSchema,
   playDisplayFrequencySchema,
 } from "./events.js";
-import { locationReverseInputSchema } from "./geolocation.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
 import { platformManagerCapabilitySchema } from "./platform-admin.js";
 import { interfaceLanguageSchema } from "./interface-language.js";
@@ -340,7 +339,6 @@ export const eventCreateSchema = z
         pitchType: playPitchTypeSchema.optional(),
         pitchSurface: playPitchSurfaceSchema.optional(),
         venueCountryCode: z.string().refine(isIso3166Alpha2).optional(),
-        venuePin: locationReverseInputSchema.optional(),
         pitchContribution: playPitchContributionSchema.optional(),
         audience: playShareAudienceSchema.optional(),
         skillLevel: skillLevelSchema.default("MIXED"),
@@ -354,20 +352,6 @@ export const eventCreateSchema = z
     watch: watchEventDetailsSchema.optional().nullable(),
   })
   .superRefine((input, context) => {
-    if (
-      input.play?.venuePin &&
-      (input.type !== "PLAY" ||
-        input.placeId ||
-        input.pitchBookingId ||
-        !input.venueName ||
-        !input.address)
-    ) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["play", "venuePin"],
-        message: "A map pin requires an Other Location venue name and address",
-      });
-    }
     if (input.play?.displayFrequency && input.repeatWeeks > 0) {
       context.addIssue({
         code: z.ZodIssueCode.custom,

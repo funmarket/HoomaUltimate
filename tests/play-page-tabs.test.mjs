@@ -88,17 +88,9 @@ test("Play detail and Open Matches use the authenticated Play API authority", as
     read("packages/frontend/src/rides/RideEventSelect.tsx"),
   ]);
 
-  const reload = detailPage
-    .split("async function reloadEvent()")[1]
-    ?.split("async function reloadParticipation()")[0];
-  assert.ok(reload);
   assert.match(
-    reload,
-    /const next = await eventApi\.publicDetail\(eventId\);\s*if \(request === eventRequest\.current\) setEvent\(next\);\s*return;/,
-  );
-  assert.match(
-    reload,
-    /reason\.status !== 404\) \{[\s\S]*?return;[\s\S]*?await playApi\.matchDetail\(eventId\);\s*if \(request === eventRequest\.current\) setEvent\(next\);/,
+    detailPage,
+    /setEvent\(await eventApi\.publicDetail\(eventId\)\);[\s\S]*setEvent\(await playApi\.matchDetail\(eventId\)\);/,
   );
   assert.match(detailPage, /reason instanceof HoomaApiError && reason\.status === 401/);
   assert.doesNotMatch(eventApi, /publicPlay/);
