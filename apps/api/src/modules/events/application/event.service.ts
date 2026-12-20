@@ -5,7 +5,12 @@ import {
   type EventFormationInput,
   type EventUpdateInput,
 } from "@hooma/contracts";
-import type { EventDirectionsVenue, PlayShareGroup } from "@hooma/contracts/events";
+import type {
+  EventDirectionsVenue,
+  ManagedEventDetail,
+  PlayMatchDetail,
+  PlayShareGroup,
+} from "@hooma/contracts/events";
 import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import {
   isGeographicCoordinates,
@@ -22,6 +27,7 @@ import { EventError } from "../domain/event-error.js";
 import {
   eventCheckInOpensAt,
   eventNoShowWindow,
+  playAttendanceWindow,
   eventReconfirmOpensAt,
 } from "../domain/event-policy.js";
 import type {
@@ -50,6 +56,10 @@ export class EventService {
 
   listPlayShareTargets(userId: string) {
     return this.repository.listPlayShareTargets(userId);
+  }
+
+  placePlayCommunityShare(userId: string, eventId: string, group: PlayShareGroup) {
+    return this.repository.placePlayCommunityShare(userId, eventId, group);
   }
 
   listSharedPlay(userId: string, group: PlayShareGroup) {
@@ -92,6 +102,19 @@ export class EventService {
     return this.readPlayForViewer(eventId, access.status, viewerUserId);
   }
 
+  async getPlayMatchDetail(eventId: string, viewerUserId: string): Promise<PlayMatchDetail> {
+    const event = await this.getVisiblePlay(eventId, viewerUserId);
+    const [availablePlayers, pin] = await Promise.all([
+      event.status === "CANCELLED"
+        ? []
+        : this.repository.availablePlayPlayers(eventId, viewerUserId),
+      event.status === "PUBLISHED" && !event.placeId && event.address
+        ? this.repository.manualVenuePin(eventId)
+        : null,
+    ]);
+    return { ...event, availablePlayers, hasVenuePin: pin !== null };
+  }
+
   /** A cancelled game stays readable to its own organisers and players (read-only); other states follow Play access. */
   private async readPlayForViewer(eventId: string, status: string, viewerUserId: string) {
     if (status === "CANCELLED") {
@@ -120,7 +143,19 @@ export class EventService {
 
   async getDirectionsVenue(userId: string, eventId: string): Promise<EventDirectionsVenue | null> {
     const event = await this.getVisible(eventId, userId);
-    if (event.status !== "PUBLISHED" || !event.placeId) return null;
+    if (event.status !== "PUBLISHED") return null;
+    if (!event.placeId) {
+      if (event.type !== "PLAY" || !event.venueName || !event.address) return null;
+      const pin = await this.repository.manualVenuePin(eventId);
+      return pin
+        ? {
+            coordinates: pin,
+            label: event.venueName,
+            address: event.address,
+            routingAvailable: this.drivingRoutes !== undefined,
+          }
+        : null;
+    }
     const place = await this.places.getPublic(event.placeId);
     if (!isGeographicCoordinates(place)) return null;
     return {
@@ -145,9 +180,11 @@ export class EventService {
     );
   }
 
-  async getManaged(userId: string, eventId: string) {
+  async getManaged(userId: string, eventId: string): Promise<ManagedEventDetail> {
     await this.requireManage(userId, eventId);
-    return this.getPublic(eventId);
+    const event = await this.getPublic(eventId);
+    if (event.type !== "PLAY" || event.placeId || !event.address) return event;
+    return { ...event, venuePin: await this.repository.manualVenuePin(eventId) };
   }
 
   async requireCulturalManage(userId: string, eventId: string): Promise<void> {
@@ -218,7 +255,11 @@ export class EventService {
     const canCancelRsvp =
       active && !isCreator && Boolean(rsvp && ["CONFIRMED", "WAITLISTED"].includes(rsvp.status));
     const canCheckIn =
-      active && !isCreator && rsvp?.status === "CONFIRMED" && now >= checkInOpensAt;
+      access.type !== "PLAY" &&
+      active &&
+      !isCreator &&
+      rsvp?.status === "CONFIRMED" &&
+      now >= checkInOpensAt;
 
     let checkInUnavailableReason: string | null = null;
     if (!canCheckIn) {
@@ -228,6 +269,8 @@ export class EventService {
       else if (!rsvp) checkInUnavailableReason = "NO_RSVP";
       else if (rsvp.status === "WAITLISTED") checkInUnavailableReason = "WAITLISTED";
       else if (rsvp.status === "CANCELLED") checkInUnavailableReason = "CANCELLED";
+      else if (rsvp.status === "CONFIRMED" && access.type === "PLAY")
+        checkInUnavailableReason = "ORGANIZER_RECORDS_PLAY_ATTENDANCE";
       else if (rsvp.status === "CONFIRMED" && now < checkInOpensAt)
         checkInUnavailableReason = "TOO_EARLY";
       else checkInUnavailableReason = "RSVP_NOT_ELIGIBLE";
@@ -749,14 +792,21 @@ export class EventService {
     const access = await this.requireNoShowManage(userId, eventId);
     const window = eventNoShowWindow(access.startsAt, access.endsAt);
     const now = new Date();
+    const presence = playAttendanceWindow(access.startsAt, access.endsAt);
+    const pickedWindow = ({ opensAt, closesAt }: { opensAt: Date; closesAt: Date }) => ({
+      opensAt: opensAt.toISOString(),
+      closesAt: closesAt.toISOString(),
+      open: now >= opensAt && now <= closesAt,
+    });
     return {
-      window: {
-        opensAt: window.opensAt.toISOString(),
-        closesAt: window.closesAt.toISOString(),
-        open: now >= window.opensAt && now <= window.closesAt,
-      },
+      window: pickedWindow(window),
+      presentWindow: access.createdByUserId === userId ? pickedWindow(presence) : null,
       players: await this.repository.attendanceRoster(eventId),
     };
+  }
+
+  async markAttended(userId: string, eventId: string, targetUserId: string): Promise<void> {
+    await this.repository.markAttended(eventId, userId, targetUserId);
   }
 
   /** A confirmed player who never checked in is recorded as a no-show; attended players are protected. */

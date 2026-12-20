@@ -24,6 +24,14 @@ export function eventNoShowWindow(
   return { opensAt, closesAt: new Date(opensAt.getTime() + EVENT_NO_SHOW_WINDOW_MS) };
 }
 
+/** Play organizers can record presence during check-in and the existing result reporting window. */
+export function playAttendanceWindow(startsAt: Date, endsAt: Date | null) {
+  return {
+    opensAt: eventCheckInOpensAt(startsAt),
+    closesAt: eventNoShowWindow(startsAt, endsAt).closesAt,
+  };
+}
+
 // The reconfirmation window is shared with the Worker's reminder, so its one definition lives in the domain package.
 export { EVENT_RECONFIRM_OPENS_BEFORE_MS, eventReconfirmOpensAt } from "@hooma/domain/events";
 

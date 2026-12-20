@@ -449,3 +449,342 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     await resetDatabase();
   }
 });
+
+test("Play match detail shows only confirmed or attended players to authorized signed-in viewers", async () => {
+  await resetDatabase();
+  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  try {
+    const host = await register(base, "roster_host");
+    const viewer = await register(base, "roster_viewer");
+    const first = await register(base, "roster_first");
+    const second = await register(base, "roster_second");
+    const community = await fetch(`${base}/api/v1/communities`, {
+      method: "POST",
+      headers: headers(host),
+      body: JSON.stringify({ name: "Roster test community" }),
+    });
+    assert.equal(community.status, 201);
+    const communityId = (await community.json()).id as string;
+    const open = await createPlayEvent(base, host, communityId, "Roster waitlist", "OPEN");
+    await db.event.update({
+      where: { id: open.id },
+      data: { capacity: 1, waitlistEnabled: true },
+    });
+
+    const matchDetail = (id: string, cookie?: string) =>
+      fetch(`${base}/api/v1/play/matches/${id}`, { headers: cookie ? headers(cookie) : {} });
+    async function available(id: string, cookie: string) {
+      const response = await matchDetail(id, cookie);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      return (await response.json()).availablePlayers;
+    }
+    const rsvp = (action: "join" | "rsvp", cookie: string) =>
+      fetch(`${base}/api/v1/events/${open.id}/${action}`, {
+        method: action === "join" ? "POST" : "DELETE",
+        headers: headers(cookie),
+      });
+
+    assert.equal((await matchDetail(open.id)).status, 401);
+    assert.deepEqual(await available(open.id, viewer), []);
+    assert.equal((await (await rsvp("join", first)).json()).status, "CONFIRMED");
+    assert.equal((await (await rsvp("join", second)).json()).status, "WAITLISTED");
+    assert.deepEqual(await available(open.id, viewer), [
+      { username: "roster_first", displayName: "roster_first" },
+    ]);
+    const formation = await fetch(`${base}/api/v1/events/${open.id}/formation-roster`, {
+      headers: headers(viewer),
+    });
+    assert.equal(formation.status, 403);
+
+    assert.ok((await rsvp("rsvp", first)).ok);
+    assert.deepEqual(await available(open.id, viewer), [
+      { username: "roster_second", displayName: "roster_second" },
+    ]);
+    const secondId = await db.userPresentation.findUniqueOrThrow({
+      where: { username: "roster_second" },
+      select: { userId: true },
+    });
+    await db.eventRsvp.update({
+      where: { eventId_userId: { eventId: open.id, userId: secondId.userId } },
+      data: { status: "ATTENDED" },
+    });
+    assert.deepEqual(await available(open.id, viewer), [
+      { username: "roster_second", displayName: "roster_second" },
+    ]);
+
+    const privateMatch = await createPlayEvent(
+      base,
+      host,
+      communityId,
+      "Private roster",
+      "PRIVATE",
+    );
+    await db.eventRsvp.create({
+      data: { eventId: privateMatch.id, userId: secondId.userId, status: "CONFIRMED" },
+    });
+    assert.equal((await matchDetail(privateMatch.id, viewer)).status, 404);
+    assert.deepEqual(await available(privateMatch.id, second), [
+      { username: "roster_second", displayName: "roster_second" },
+    ]);
+
+    const feed = await fetch(`${base}/api/v1/play/open-matches`, { headers: headers(viewer) });
+    const { items } = (await feed.json()) as { items: Record<string, unknown>[] };
+    assert.equal(
+      items.some((match) => "availablePlayers" in match),
+      false,
+    );
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    await resetDatabase();
+  }
+});
+
+test("game-page community sharing is organizer-only, private-safe and never overwrites a placement", async () => {
+  await resetDatabase();
+  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  try {
+    const host = await register(base, "share_host");
+    const player = await register(base, "share_player");
+    const spectator = await register(base, "share_spectator");
+    const hostIdentity = await db.userPresentation.findUniqueOrThrow({
+      where: { username: "share_host" },
+    });
+    const playerIdentity = await db.userPresentation.findUniqueOrThrow({
+      where: { username: "share_player" },
+    });
+    const hooma = await db.community.create({
+      data: {
+        slug: "game-page-share-hooma",
+        name: "Shared HOOMA",
+        createdByUserId: hostIdentity.userId,
+        memberships: {
+          create: [
+            { userId: hostIdentity.userId, role: "FOUNDER" },
+            { userId: playerIdentity.userId, role: "MEMBER" },
+          ],
+        },
+      },
+    });
+    const athletes = await db.athletesCommunity.create({
+      data: {
+        slug: "game-page-share-athletes",
+        name: "Shared Athletes",
+        sport: "FOOTBALL",
+        createdByUserId: hostIdentity.userId,
+        memberships: { create: { userId: hostIdentity.userId, role: "FOUNDER" } },
+      },
+    });
+    const hoomaTarget = { kind: "HOOMA", targetId: hooma.id };
+    const athletesTarget = { kind: "ATHLETES", targetId: athletes.id };
+    const open = await createPlayEvent(base, host, hooma.id, "Post and share", "OPEN");
+    const privateGame = await createPlayEvent(base, host, hooma.id, "Never share", "PRIVATE");
+    const place = (id: string, destination: unknown, cookie?: string) =>
+      fetch(`${base}/api/v1/events/${id}/community-share`, {
+        method: "POST",
+        headers: cookie ? headers(cookie) : { "content-type": "application/json" },
+        body: JSON.stringify(destination),
+      });
+    const feed = async (kind: string, targetId: string, cookie: string) => {
+      const response = await fetch(`${base}/api/v1/events/shared-with/${kind}/${targetId}`, {
+        headers: headers(cookie),
+      });
+      return response;
+    };
+    const joined = await fetch(`${base}/api/v1/events/${open.id}/join`, {
+      method: "POST",
+      headers: headers(player),
+    });
+    assert.equal((await joined.json()).status, "CONFIRMED");
+    assert.equal((await place(open.id, hoomaTarget)).status, 401);
+    assert.equal((await place(open.id, hoomaTarget, player)).status, 403);
+    assert.equal((await place(open.id, { kind: "EVERYONE" }, host)).status, 400);
+    assert.equal((await place(privateGame.id, hoomaTarget, host)).status, 409);
+
+    const linked = await fetch(`${base}/api/v1/events/${open.id}/shares`, {
+      method: "POST",
+      headers: headers(player),
+    });
+    assert.ok(linked.ok, await linked.text());
+
+    assert.equal((await place(open.id, hoomaTarget, host)).status, 204);
+    assert.equal((await place(open.id, hoomaTarget, host)).status, 204);
+    const conflict = await place(open.id, athletesTarget, host);
+    assert.equal(conflict.status, 409);
+    assert.equal((await conflict.json()).error.code, "PLAY_SHARE_ALREADY_PLACED");
+    const membersView = await feed("HOOMA", hooma.id, player);
+    assert.equal(membersView.status, 200);
+    assert.deepEqual(
+      (await membersView.json()).items.map(({ id }: { id: string }) => id),
+      [open.id],
+    );
+    assert.equal((await feed("HOOMA", hooma.id, spectator)).status, 403);
+    assert.deepEqual((await (await feed("ATHLETES", athletes.id, host)).json()).items, []);
+
+    const unplaced = await createPlayEvent(base, host, hooma.id, "Share to athletes", "OPEN");
+    await db.athletesMembership.updateMany({
+      where: { athletesCommunityId: athletes.id, userId: hostIdentity.userId },
+      data: { leftAt: new Date() },
+    });
+    assert.equal((await place(unplaced.id, athletesTarget, host)).status, 403);
+    await db.athletesMembership.updateMany({
+      where: { athletesCommunityId: athletes.id, userId: hostIdentity.userId },
+      data: { leftAt: null },
+    });
+    const racing = await Promise.all([
+      place(unplaced.id, athletesTarget, host),
+      place(unplaced.id, hoomaTarget, host),
+    ]);
+    assert.deepEqual(racing.map(({ status }) => status).sort(), [204, 409]);
+
+    const athleteGame = await createPlayEvent(
+      base,
+      host,
+      hooma.id,
+      "Athletes feed placement",
+      "OPEN",
+    );
+    assert.equal((await place(athleteGame.id, athletesTarget, host)).status, 204);
+    assert.ok(
+      (await (await feed("ATHLETES", athletes.id, host)).json()).items.some(
+        ({ id }: { id: string }) => id === athleteGame.id,
+      ),
+    );
+
+    const makePrivate = await fetch(`${base}/api/v1/events/${open.id}`, {
+      method: "PATCH",
+      headers: headers(host),
+      body: JSON.stringify({ play: { visibility: "PRIVATE" } }),
+    });
+    assert.equal(makePrivate.status, 200);
+    assert.equal((await place(open.id, hoomaTarget, host)).status, 409);
+    assert.equal(
+      (await db.playEventDetails.findUniqueOrThrow({ where: { eventId: open.id } })).shareHoomaId,
+      null,
+    );
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    await resetDatabase();
+  }
+});
+
+test("Other Location pins persist for authorized directions and never enter public Play data", async () => {
+  await resetDatabase();
+  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  try {
+    const owner = await register(base, "pin_owner");
+    const viewer = await register(base, "pin_viewer");
+    const point = { latitude: 36.80362981, longitude: 10.17663833 };
+    const draft = {
+      type: "PLAY",
+      title: "Pinned match",
+      timezone: "Africa/Tunis",
+      startsAt: new Date(Date.now() + 3_600_000).toISOString(),
+      venueName: "East entrance",
+      address: "Rue du Stade, Tunis, Tunisia",
+      play: { format: "FIVE_V_FIVE", pitchSurface: "NATURAL_GRASS", venuePin: point },
+    };
+    const create = (data: unknown) =>
+      fetch(`${base}/api/v1/events`, {
+        method: "POST",
+        headers: headers(owner),
+        body: JSON.stringify(data),
+      });
+    for (const invalid of [
+      { ...draft, placeId: "not-a-manual-venue" },
+      { ...draft, address: "" },
+      { ...draft, play: { ...draft.play, venuePin: { latitude: 91, longitude: 0 } } },
+    ]) {
+      assert.equal((await create(invalid)).status, 400);
+    }
+    assert.equal(await db.event.count(), 0);
+    const created = await create(draft);
+    assert.equal(created.status, 201, await created.clone().text());
+    const open = await created.json();
+    assert.equal(open.placeId, null);
+    assert.equal(await db.place.count(), 0);
+    assert.equal(await db.pitchBooking.count(), 0);
+    assert.doesNotMatch(JSON.stringify(open), /venuePin|venueLatitude|venueLongitude/);
+    const row = await db.playEventDetails.findUniqueOrThrow({ where: { eventId: open.id } });
+    assert.equal(row.venueLatitude, point.latitude);
+    assert.equal(row.venueLongitude, point.longitude);
+    const route = (id: string, cookie?: string) =>
+      fetch(`${base}/api/v1/events/${id}/directions`, { headers: cookie ? headers(cookie) : {} });
+    assert.equal((await route(open.id)).status, 401);
+    const authorized = await route(open.id, viewer);
+    assert.equal(authorized.status, 200);
+    assert.equal(authorized.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual((await authorized.json()).coordinates, point);
+    const detail = await fetch(`${base}/api/v1/play/matches/${open.id}`, {
+      headers: headers(viewer),
+    });
+    const match = await detail.json();
+    assert.equal(match.hasVenuePin, true);
+    assert.equal(match.venuePin, undefined);
+    const feed = await fetch(`${base}/api/v1/play/open-matches`, { headers: headers(viewer) });
+    assert.doesNotMatch(await feed.text(), /venuePin|hasVenuePin|venueLatitude|venueLongitude/);
+    const share = await fetch(`${base}/api/v1/events/${open.id}/shares`, {
+      method: "POST",
+      headers: headers(owner),
+    });
+    assert.ok(share.ok, await share.clone().text());
+    const { token } = await share.json();
+    const guest = await fetch(`${base}/api/public/v1/events/shares/${token}`);
+    assert.equal(guest.status, 200);
+    const preview = await guest.text();
+    assert.doesNotMatch(
+      preview,
+      /venuePin|venueLatitude|venueLongitude|36\.80362981|10\.17663833|Rue du Stade/,
+    );
+
+    const managed = await fetch(`${base}/api/v1/events/${open.id}/manage`, {
+      headers: headers(owner),
+    });
+    assert.equal(managed.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual((await managed.json()).venuePin, point);
+
+    const privateGame = await create({
+      ...draft,
+      title: "Private pin",
+      play: { ...draft.play, visibility: "PRIVATE" },
+    });
+    assert.equal(privateGame.status, 201);
+    const privateId = (await privateGame.json()).id;
+    assert.equal((await route(privateId, viewer)).status, 404);
+    assert.deepEqual((await (await route(privateId, owner)).json()).coordinates, point);
+
+    const update = (data: unknown) =>
+      fetch(`${base}/api/v1/events/${open.id}`, {
+        method: "PATCH",
+        headers: headers(owner),
+        body: JSON.stringify(data),
+      });
+    assert.ok((await update({ title: "Renamed match", address: draft.address })).ok);
+    assert.deepEqual((await (await route(open.id, owner)).json()).coordinates, point);
+    assert.ok((await update({ address: "New address, Tunis, Tunisia" })).ok);
+    assert.equal(await (await route(open.id, owner)).json(), null);
+    // Emulate an older writer updating only Event.address before this API is promoted again.
+    await db.event.update({ where: { id: privateId }, data: { address: "Moved, Tunis, Tunisia" } });
+    assert.equal(await (await route(privateId, owner)).json(), null);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+});

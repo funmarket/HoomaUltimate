@@ -11,6 +11,7 @@ import {
   teamPlayerSchema,
   teamUpdateSchema,
 } from "@hooma/contracts";
+import { refereeDirectoryQuerySchema, refereeTeammatePageSchema } from "@hooma/contracts/profile";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { TeamService } from "../application/team.service.js";
@@ -85,6 +86,18 @@ export function createTeamMemberRouter(
           body,
           contentType: req.get("content-type") ?? "",
         }),
+      );
+    }),
+  );
+  router.get(
+    "/referee-teammates",
+    asyncHandler(async (req, res) => {
+      const { cursor } = refereeDirectoryQuerySchema.parse(req.query);
+      res.setHeader("cache-control", "private, no-store");
+      res.json(
+        refereeTeammatePageSchema.parse(
+          await service.refereeTeammates(getAuth(req).userId, cursor),
+        ),
       );
     }),
   );

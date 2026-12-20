@@ -30,6 +30,7 @@ export function OsmLocationPicker({
   searchErrorMessage,
   lookupAddress,
   automaticAddressByDefault = false,
+  confirmLabel = "Confirm location",
   onConfirm,
   onCancel,
 }: {
@@ -52,6 +53,7 @@ export function OsmLocationPicker({
   /** Only meaningful with `lookupAddress`: describe every selected point automatically until the user turns it off. */
   readonly automaticAddressByDefault?: boolean;
   readonly searchErrorMessage?: (reason: unknown) => string;
+  readonly confirmLabel?: string;
   readonly onConfirm: (point: MapPoint, label: string) => void;
   readonly onCancel: () => void;
 }) {
@@ -567,7 +569,7 @@ export function OsmLocationPicker({
             onConfirm(point, label.trim());
           }}
         >
-          Confirm location
+          {confirmLabel}
         </button>
         <button
           type="button"

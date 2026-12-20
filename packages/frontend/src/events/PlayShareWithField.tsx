@@ -9,10 +9,12 @@ export function PlayShareWithField({
   kind,
   onKindChange,
   enabled,
+  communityOnly = false,
 }: {
   readonly kind: ShareKind;
   readonly onKindChange: (kind: ShareKind) => void;
   readonly enabled: boolean;
+  readonly communityOnly?: boolean;
 }) {
   const { t } = useHoomaTranslation("play");
   const api = useEventApi();
@@ -41,7 +43,7 @@ export function PlayShareWithField({
   const options = targets.filter((target) => target.kind === kind);
   return (
     <div className="event-form__share">
-      <label>
+      <label className="hooma-touch-field" dir="auto">
         {t("playShareWith")}
         <select
           value={kind}
@@ -56,13 +58,15 @@ export function PlayShareWithField({
             onKindChange(next);
           }}
         >
-          <option value="EVERYONE">{t("playShareEveryone")}</option>
+          <option value="EVERYONE">
+            {t(communityOnly ? "playShareChooseTarget" : "playShareEveryone")}
+          </option>
           <option value="ATHLETES">{t("playShareAthletes")}</option>
           <option value="HOOMA">{t("playShareHooma")}</option>
         </select>
       </label>
       {kind !== "EVERYONE" ? (
-        <label>
+        <label className="hooma-touch-field" dir="auto">
           {t("playShareChooseTarget")}
           <select
             name="shareTargetId"
@@ -90,7 +94,11 @@ export function PlayShareWithField({
         </label>
       ) : null}
       {kind !== "EVERYONE" && state === "failed" ? (
-        <button type="button" onClick={() => setRetry((value) => value + 1)}>
+        <button
+          className="hooma-touch-action"
+          type="button"
+          onClick={() => setRetry((value) => value + 1)}
+        >
           {t("playShareRetry")}
         </button>
       ) : null}

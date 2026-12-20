@@ -1318,6 +1318,8 @@ model PlayEventDetails {
   eventId    String              @id
   pitchType  PlayPitchType
   venueCountryCode String? @db.VarChar(2)
+  venueLatitude Float?
+  venueLongitude Float?
   pitchSurface PlayPitchSurface?
   displayFrequency PlayDisplayFrequency?
   pitchContribution Json?

@@ -1,4 +1,4 @@
-import type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
+import type { PlayMatchDetail, PublicEvent, PublicEventPage } from "@hooma/contracts/events";
 import type {
   PlayEventInviteInput,
   PlayPlayerAvailabilityInput,
@@ -36,11 +36,10 @@ export type PlayActionState = {
   eventInvites: { inviteId: string; eventId: string; listingId: string }[];
 };
 
-export type ManagedPlayEvent = {
-  id: string;
-  title: string;
-  startsAt: string;
-};
+export type ManagedPlayEvent = Pick<
+  PublicEvent,
+  "id" | "title" | "startsAt" | "capacity" | "_count"
+>;
 
 export type OpenPlayMatchQuery = {
   cursor?: string;
@@ -63,7 +62,7 @@ export function createPlayApi(transport: HoomaTransport) {
     openMatches: (query: OpenPlayMatchQuery = {}) =>
       request<PublicEventPage>(transport, openMatchesPath(query)),
     matchDetail: (eventId: string) =>
-      request<PublicEvent>(transport, `/api/v1/play/matches/${encodeURIComponent(eventId)}`),
+      request<PlayMatchDetail>(transport, `/api/v1/play/matches/${encodeURIComponent(eventId)}`),
     myPlayerListing: () =>
       request<MyPlayPlayerListing | null>(transport, "/api/v1/play/player-listing"),
     /** Sets only the given fields: publication and each intention are independent. */

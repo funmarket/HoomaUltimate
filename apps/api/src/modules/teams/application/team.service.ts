@@ -58,6 +58,10 @@ export class TeamService {
     return this.repository.isMember(teamId, userId, anyTeam);
   }
 
+  refereeTeammates(userId: string, cursor?: string) {
+    return this.repository.listRefereeTeammates(userId, cursor);
+  }
+
   myTeams(userId: string) {
     return this.repository.listMine(userId);
   }

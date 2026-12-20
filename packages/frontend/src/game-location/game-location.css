@@ -38,6 +38,7 @@
   gap: 8px;
 }
 
+.game-location-picker__choice-control,
 .game-location-picker__choices button,
 .game-location-picker__selected button {
   min-height: 42px;
@@ -52,6 +53,7 @@
   cursor: pointer;
 }
 
+.game-location-picker__choice-control:hover,
 .game-location-picker__choices button:hover,
 .game-location-picker__selected button:hover {
   background: var(--hooma-palette-raised);

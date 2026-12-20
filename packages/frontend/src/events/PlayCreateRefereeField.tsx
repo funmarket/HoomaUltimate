@@ -1,58 +1,70 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import type { MatchRefereeCandidate } from "@hooma/contracts/officiating";
-import type { RefereeDirectoryPage } from "@hooma/contracts/profile";
+import { useEffect, useMemo, useState } from "react";
+import { refereeUsernameSchema } from "@hooma/contracts";
+import type { RefereeAppointmentCandidate, RefereeTeammatePage } from "@hooma/contracts/profile";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { createCommunitiesApi } from "../communities/api";
 import { useHoomaFrontend } from "../context";
-import { MatchRefereeCandidates } from "../officiating/MatchRefereeCandidates";
-import { RefereeUserSearch } from "../officiating/RefereeUserSearch";
-import { useEventApi } from "./useEventApi";
 import { createProfileApi } from "../profile-api";
+import { createTeamsApi } from "../teams/api";
+
+type RefereeChoice = "" | "DIRECTORY" | "PEOPLE" | "USERNAME";
 
 export function PlayCreateRefereeField({
-  communityId,
-  pitchBookingId,
+  candidateCommunityId,
+  organizer,
   busy,
-  repeating,
 }: {
-  communityId: string;
-  pitchBookingId: string;
+  candidateCommunityId: string;
+  organizer: RefereeAppointmentCandidate | undefined;
   busy: boolean;
-  repeating: boolean;
 }) {
+  const { t } = useHoomaTranslation("play");
   const { transport } = useHoomaFrontend();
-  const eventApi = useEventApi();
-  const search = useCallback(
-    (query: string, signal: AbortSignal) =>
-      eventApi.refereeCandidates(query, { communityId, pitchBookingId }, signal),
-    [eventApi, communityId, pitchBookingId],
-  );
   const profiles = useMemo(() => createProfileApi(transport), [transport]);
+  const teams = useMemo(() => createTeamsApi(transport), [transport]);
   const communities = useMemo(() => createCommunitiesApi(transport), [transport]);
-  const directoryId = useId();
-  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState<RefereeChoice>("");
   const [username, setUsername] = useState("");
-  const [candidates, setCandidates] = useState<MatchRefereeCandidate[]>([]);
-  const [page, setPage] = useState<RefereeDirectoryPage>({ items: [], nextCursor: null });
+  const [page, setPage] = useState<RefereeTeammatePage>({ items: [], nextCursor: null });
   const [cursor, setCursor] = useState<string>();
   const [retry, setRetry] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
   useEffect(() => {
-    if (!open) return;
+    if (choice !== "DIRECTORY" && choice !== "PEOPLE") return;
     const controller = new AbortController();
+
+    async function load(): Promise<RefereeTeammatePage> {
+      if (choice === "DIRECTORY") return profiles.refereeDirectory(cursor, controller.signal);
+      const [next, members] = await Promise.all([
+        teams.refereeTeammates(cursor, controller.signal),
+        !cursor && candidateCommunityId
+          ? communities.members(candidateCommunityId).catch(() => [])
+          : Promise.resolve([]),
+      ]);
+      return {
+        ...next,
+        items: [
+          ...next.items,
+          ...members.flatMap(({ presentation }) => (presentation ? [presentation] : [])),
+        ],
+      };
+    }
+
     setStatus("loading");
-    void profiles.refereeDirectory(cursor, controller.signal).then(
+    void load().then(
       (next) => {
         if (controller.signal.aborted) return;
-        setPage((current) => ({
+        setPage((previous) => ({
           ...next,
-          items: cursor
-            ? [
-                ...new Map(
-                  [...current.items, ...next.items].map((item) => [item.username, item]),
-                ).values(),
-              ]
-            : next.items,
+          items: [
+            ...new Map(
+              [...(cursor ? previous.items : []), ...next.items].map((item) => [
+                item.username,
+                item,
+              ]),
+            ).values(),
+          ],
         }));
         setStatus("ready");
       },
@@ -61,93 +73,108 @@ export function PlayCreateRefereeField({
       },
     );
     return () => controller.abort();
-  }, [open, profiles, cursor, retry]);
+  }, [choice, cursor, retry, profiles, teams, communities, candidateCommunityId]);
 
-  useEffect(() => {
-    let active = true;
-    setCandidates([]);
-    if (open && communityId) {
-      void communities.members(communityId).then(
-        (members) => {
-          if (!active) return;
-          setCandidates(
-            members.flatMap(({ role, presentation }) =>
-              presentation && (role === "COACH" || role === "FOUNDER")
-                ? [
-                    {
-                      username: presentation.username,
-                      displayName: presentation.displayName,
-                      roles: [role === "COACH" ? "COACH" : "MANAGER"],
-                    },
-                  ]
-                : [],
-            ),
-          );
-        },
-        () => {
-          /* The public directory and manual entry remain usable. */
-        },
-      );
-    }
-    return () => {
-      active = false;
-    };
-  }, [open, communities, communityId]);
+  const people =
+    choice === "PEOPLE" && organizer
+      ? [organizer, ...page.items.filter((person) => person.username !== organizer.username)]
+      : page.items;
+
+  const selectedUsername = refereeUsernameSchema.safeParse(username).data;
+
+  function choose(next: RefereeChoice) {
+    setChoice(next);
+    setUsername("");
+    setCursor(undefined);
+    setPage({ items: [], nextCursor: null });
+    setStatus("loading");
+  }
 
   return (
-    <details
-      className="play-create-referee"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary>Referee (optional){username.trim() ? ` · ${username.trim()}` : ""}</summary>
-      <p className="muted">
-        The referee gets a pending appointment and must accept before kickoff.
-        {repeating ? " Only the first game in this series gets this invitation." : ""}
-      </p>
-      <MatchRefereeCandidates
-        candidates={candidates}
-        username={username}
-        onChange={setUsername}
-        disabled={busy}
-      />
-      {open && (communityId || pitchBookingId) ? (
-        <RefereeUserSearch
-          search={search}
-          selectedUsername={username}
-          onSelect={setUsername}
+    <div className="play-create-referee">
+      <div className="hooma-touch-field">
+        <select
+          aria-label={t("refereeCreateOptional")}
+          value={choice}
+          onChange={(event) => choose(event.target.value as RefereeChoice)}
           disabled={busy}
-        />
+        >
+          <option value="">{t("refereeCreateOptional")}</option>
+          <option value="DIRECTORY">{t("refereeCreateDirectory")}</option>
+          <option value="PEOPLE">{t("refereeCreatePeople")}</option>
+          <option value="USERNAME">{t("refereeCreateUsername")}</option>
+        </select>
+      </div>
+      {choice === "USERNAME" ? (
+        <div className="hooma-touch-field">
+          <input
+            aria-label={t("refereeCreateUsername")}
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            placeholder="@username"
+            maxLength={65}
+            autoComplete="off"
+            disabled={busy}
+          />
+        </div>
+      ) : choice ? (
+        <>
+          <div className="hooma-touch-field">
+            <select
+              aria-label={
+                choice === "DIRECTORY" ? t("refereeCreateDirectory") : t("refereeCreatePeople")
+              }
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              disabled={busy || !people.length}
+            >
+              <option value="">
+                {status === "loading" && !people.length
+                  ? t("loadingReferees")
+                  : t("refereeSearchChoose")}
+              </option>
+              {people.map((person) => (
+                <option key={person.username} value={person.username}>
+                  {choice === "PEOPLE" && person.username === organizer?.username
+                    ? t("refereeCreateYou", { username: person.username })
+                    : `${person.displayName} (@${person.username})`}
+                </option>
+              ))}
+            </select>
+          </div>
+          {status === "error" ? (
+            <button
+              type="button"
+              className="hooma-outline-control hooma-outline-control--quiet"
+              onClick={() => setRetry((value) => value + 1)}
+              disabled={busy}
+            >
+              {t("retryReferees")}
+            </button>
+          ) : page.nextCursor && status === "ready" ? (
+            <button
+              type="button"
+              className="hooma-outline-control hooma-outline-control--quiet"
+              onClick={() => setCursor(page.nextCursor ?? undefined)}
+              disabled={busy}
+            >
+              {t("moreReferees")}
+            </button>
+          ) : status === "ready" && !people.length ? (
+            <small role="status">{t("emptyReferees")}</small>
+          ) : null}
+        </>
       ) : null}
-      <label className="hooma-field">
-        <span>Referee HOOMA username</span>
-        <input
-          name="refereeUsername"
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-          list={directoryId}
-          placeholder="@username"
-          maxLength={65}
-          autoComplete="off"
-          disabled={busy}
-        />
-      </label>
-      <datalist id={directoryId}>
-        {page.items.map((item) => (
-          <option key={item.username} value={item.username}>
-            {item.displayName}
-          </option>
-        ))}
-      </datalist>
-      {status === "loading" && open ? <p role="status">Loading opted-in referees…</p> : null}
-      {status === "error" ? (
-        <button type="button" onClick={() => setRetry((value) => value + 1)}>
-          Retry referee directory
-        </button>
-      ) : page.nextCursor && status === "ready" ? (
-        <button type="button" onClick={() => setCursor(page.nextCursor ?? undefined)}>
-          More referees
-        </button>
+      {selectedUsername ? (
+        <small>
+          {t(
+            selectedUsername === organizer?.username
+              ? "refereeCreateSelfReady"
+              : "refereeCreatePending",
+          )}
+        </small>
       ) : null}
-    </details>
+      <input type="hidden" name="refereeUsername" value={username} />
+    </div>
   );
 }

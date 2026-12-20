@@ -6,11 +6,14 @@ import type {
 } from "@hooma/contracts";
 import type {
   GroupPlayMatch,
+  PlayAvailablePlayer,
   PlayShareGroup,
   PlayShareTarget,
   PublicEvent,
   PublicEventPage,
 } from "@hooma/contracts/events";
+
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 
 export interface EventPublicListInput {
   readonly type?: "PLAY" | "WATCH";
@@ -92,6 +95,7 @@ export type NoShowClearOutcome = "CLEARED" | "NOT_MARKED";
 
 export interface EventRepository {
   listPlayShareTargets(userId: string): Promise<PlayShareTarget[]>;
+  placePlayCommunityShare(userId: string, eventId: string, group: PlayShareGroup): Promise<void>;
   listSharedPlay(userId: string, group: PlayShareGroup, now: Date): Promise<GroupPlayMatch[]>;
   listPublic(input: EventPublicListInput): Promise<PublicEventPage>;
   listOpenPlay(input: EventOpenPlayListInput): Promise<PublicEventPage>;
@@ -101,6 +105,7 @@ export interface EventRepository {
     includePlayCreator?: boolean,
   ): Promise<PublicEvent | null>;
   access(eventId: string): Promise<EventAccessRecord | null>;
+  manualVenuePin(eventId: string): Promise<GeographicCoordinates | null>;
   canAccessPlay(eventId: string, userId: string): Promise<boolean>;
   /** Organisers and players of a cancelled Play game may read it as history; nobody else. */
   canViewCancelledPlay(eventId: string, userId: string): Promise<boolean>;
@@ -110,7 +115,9 @@ export interface EventRepository {
   ): Promise<{ status: EventRsvpState; reconfirmedAt: Date | null } | null>;
   reconfirm(eventId: string, userId: string): Promise<ReconfirmOutcome>;
   formationRoster(eventId: string): Promise<FormationRosterPlayer[]>;
+  availablePlayPlayers(eventId: string, viewerUserId: string): Promise<PlayAvailablePlayer[]>;
   attendanceRoster(eventId: string): Promise<AttendancePlayer[]>;
+  markAttended(eventId: string, organizerUserId: string, targetUserId: string): Promise<void>;
   attendanceTallies(userIds: string[]): Promise<Map<string, AttendanceTally>>;
   markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome>;
   clearNoShow(eventId: string, targetUserId: string): Promise<NoShowClearOutcome>;

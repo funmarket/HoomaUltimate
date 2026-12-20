@@ -37,6 +37,7 @@ export function createPlayMemberRouter(service: PlayService): Router {
   router.get(
     "/matches/:eventId",
     asyncHandler(async (request, response) => {
+      response.setHeader("cache-control", "private, no-store");
       response.json(
         await service.matchDetail(getAuth(request).userId, String(request.params.eventId)),
       );

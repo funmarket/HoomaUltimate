@@ -35,6 +35,7 @@ export class PlayService {
     private readonly teams: PlayTeamOfferGateway,
     private readonly events: PlayEventGateway,
     private readonly pitchStanding: PlayPitchStandingGateway,
+    private readonly hasRefereeAssignment: (eventId: string, viewerId: string) => Promise<boolean>,
   ) {}
 
   async listPublic(limit = 30) {
@@ -60,8 +61,13 @@ export class PlayService {
     });
   }
 
-  matchDetail(userId: string, eventId: string) {
-    return this.events.getVisiblePlay(eventId, userId);
+  async matchDetail(userId: string, eventId: string) {
+    const event = await this.events.getPlayMatchDetail(eventId, userId);
+    return {
+      ...event,
+      viewerHasRefereeAssignment:
+        event.status !== "CANCELLED" && (await this.hasRefereeAssignment(eventId, userId)),
+    };
   }
 
   async getMine(userId: string) {
