@@ -155,8 +155,10 @@ export function createEventApi(transport: HoomaTransport) {
         `/api/v1/events/${encodeURIComponent(id)}/directions`,
         { method: "POST", body: JSON.stringify({ origin }), signal },
       ),
-    manage: (id: string) =>
-      request<PublicEvent>(transport, `/api/v1/events/${encodeURIComponent(id)}/manage`),
+    manage: (id: string, signal?: AbortSignal) =>
+      request<PublicEvent>(transport, `/api/v1/events/${encodeURIComponent(id)}/manage`, {
+        signal: signal ?? null,
+      }),
     incomingInvites: () =>
       request<EventPlayerInvite[]>(transport, "/api/v1/events/invitations/incoming"),
     acceptInvite: (inviteId: string) =>

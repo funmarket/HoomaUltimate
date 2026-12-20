@@ -10,12 +10,16 @@ type VenueChoice = { kind: "PITCH"; id: string } | { kind: "MANUAL" };
 export function PlayVenuePicker({
   pitches,
   initialPlaceId,
+  initialManualVenue,
 }: {
   readonly pitches: readonly PublicPitch[];
   readonly initialPlaceId: string;
+  readonly initialManualVenue?: { readonly name: string; readonly address: string } | undefined;
 }) {
   const { t } = useHoomaTranslation("play");
-  const [choice, setChoice] = useState<VenueChoice>();
+  const [choice, setChoice] = useState<VenueChoice | undefined>(
+    initialManualVenue ? { kind: "MANUAL" } : undefined,
+  );
   const [query, setQuery] = useState("");
   const dropdown = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
@@ -125,11 +129,23 @@ export function PlayVenuePicker({
         <div className="game-location-picker__manual">
           <label>
             <span>{t("locationName")}</span>
-            <input name="venueName" required maxLength={120} placeholder={t("locationExample")} />
+            <input
+              name="venueName"
+              required
+              maxLength={120}
+              placeholder={t("locationExample")}
+              defaultValue={initialManualVenue?.name}
+            />
           </label>
           <label>
             <span>{t("address")}</span>
-            <input name="address" required maxLength={240} placeholder={t("addressHint")} />
+            <input
+              name="address"
+              required
+              maxLength={240}
+              placeholder={t("addressHint")}
+              defaultValue={initialManualVenue?.address}
+            />
           </label>
           <small>{t("privateVenueNote")}</small>
         </div>

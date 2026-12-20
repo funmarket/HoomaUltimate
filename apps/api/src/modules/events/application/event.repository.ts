@@ -132,7 +132,7 @@ export interface EventRepository {
     eventId: string,
     userId: string,
   ): Promise<{ cancelled: boolean; promotedUserId: string | null }>;
-  listManagedPlayEvents(userId: string): Promise<PublicEvent[]>;
+  listManagedPlayEvents(userId: string, pastBefore?: Date): Promise<PublicEvent[]>;
   /** Players of the organiser's earlier games in this community who are not yet in or invited to `eventId`. */
   previousPlayersForInvite(input: {
     eventId: string;

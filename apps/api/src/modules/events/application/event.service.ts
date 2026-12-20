@@ -193,8 +193,8 @@ export class EventService {
     return new Map(userIds.map((id) => [id, attendanceSummary(tallies.get(id))]));
   }
 
-  listManagedPlayEvents(userId: string) {
-    return this.repository.listManagedPlayEvents(userId);
+  listManagedPlayEvents(userId: string, pastBefore?: Date) {
+    return this.repository.listManagedPlayEvents(userId, pastBefore);
   }
 
   async getMyRsvp(userId: string, eventId: string) {

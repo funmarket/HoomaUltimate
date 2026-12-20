@@ -12,7 +12,9 @@ import {
 } from "@hooma/contracts/money";
 import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useIdentityScope } from "../identity-scope";
+import type { PublicEvent } from "./api";
 import {
   FOOTBALL_FORMATS,
   FOOTBALL_FORMAT_PLAYER_COUNTS,
@@ -35,11 +37,61 @@ import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayShareWithField } from "./PlayShareWithField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
 import { detectDeviceTimezone, deviceTimezone } from "../time/device-timezone";
-import { playEventPrefillFromSearch, resolvePlayScheduleTime } from "./play-event-prefill";
+import {
+  canReplayPlayMatch,
+  playEventPrefillFromMatch,
+  playEventPrefillFromSearch,
+  resolvePlayScheduleTime,
+} from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
 export function CreateEventPage() {
+  const [params] = useSearchParams();
+  const accountId = useIdentityScope();
+  const source =
+    params.get("type") !== "WATCH" && !params.get("bookingId") ? params.get("replayFrom") : null;
+  return source ? (
+    <ReplayCreateMatch key={JSON.stringify([accountId, source])} source={source} />
+  ) : (
+    <CreateEventForm />
+  );
+}
+
+function ReplayCreateMatch({ source }: { readonly source: string }) {
+  const { t, ready } = useHoomaTranslation("play");
+  const api = useEventApi();
+  const [match, setMatch] = useState<PublicEvent | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void api.manage(source, controller.signal).then(
+      (game) => {
+        if (!controller.signal.aborted)
+          setMatch(game.id === source && canReplayPlayMatch(game) ? game : null);
+      },
+      () => {
+        if (!controller.signal.aborted) setMatch(null);
+      },
+    );
+    return () => controller.abort();
+  }, [api, source]);
+  if (!ready) return <PlayCatalogPending />;
+  if (match) return <CreateEventForm replay={match} />;
+  return (
+    <div className="hooma-lane--content">
+      {match === undefined ? (
+        <p role="status">{t("loadingGames")}</p>
+      ) : (
+        <div className="panel">
+          <p role="alert">{t("playAgainUnavailable")}</p>
+          <Link to="/events/new">{t("createMatch")}</Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
   const { t, ready, language } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { api, transport, protectedError } = useHoomaFrontend();
@@ -51,16 +103,23 @@ export function CreateEventPage() {
   const initialWatchKind: WatchEventKind =
     searchParams.get("kind") === "CULTURAL" ? "CULTURAL" : "MATCH";
   const initialPlaceId = searchParams.get("placeId") ?? "";
-  const playPrefill = useMemo(
-    () => playEventPrefillFromSearch(searchParams, watchMode),
-    [searchParams, watchMode],
+  const replayPrefill = useMemo(
+    () => (replay ? playEventPrefillFromMatch(replay) : null),
+    [replay],
   );
+  const playPrefill = useMemo(
+    () => replayPrefill ?? playEventPrefillFromSearch(searchParams, watchMode),
+    [replayPrefill, searchParams, watchMode],
+  );
+  const replayContribution = replayPrefill?.pitchContribution;
   const [selectedCommunity, setSelectedCommunity] = useState<string>();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [places, setPlaces] = useState<PublicPlaceSummary[]>([]);
   const [pitches, setPitches] = useState<PublicPitch[]>([]);
   const [pending, setPending] = useState(false);
-  const [requiresContribution, setRequiresContribution] = useState(false);
+  const [requiresContribution, setRequiresContribution] = useState(
+    replayContribution?.kind === "PAID",
+  );
   const defaultVisibility = playPrefill.visibility === "PRIVATE" ? "PRIVATE" : "OPEN";
   const [visibility, setVisibility] = useState<PlayEventVisibility>(defaultVisibility);
   const [shareGroup, setShareGroup] = useState<PlayShareGroup["kind"] | "EVERYONE">("EVERYONE");
@@ -433,7 +492,11 @@ export function CreateEventPage() {
               {scheduleFields}
             </>
           ) : null}
-          <PlayVenuePicker pitches={pitches} initialPlaceId={playPrefill.placeId} />
+          <PlayVenuePicker
+            pitches={pitches}
+            initialPlaceId={playPrefill.placeId}
+            initialManualVenue={replayPrefill?.manualVenue}
+          />
           {error === playText("playVenueRequired") ? (
             <p role="alert" className="error">
               {error}
@@ -531,10 +594,13 @@ export function CreateEventPage() {
               enabled={Boolean(me)}
             />
           ) : null}
-          <PlayReconfirmationField />
+          <PlayReconfirmationField defaultChecked={replayPrefill?.reconfirmationEnabled ?? false} />
           <label>
             {t("playMatchFrequency")}
-            <select name="displayFrequency" defaultValue="CURRENT">
+            <select
+              name="displayFrequency"
+              defaultValue={replayPrefill?.displayFrequency ?? "CURRENT"}
+            >
               {playDisplayFrequencySchema.options.map((option) => (
                 <option key={option} value={option}>
                   {t(`playFrequency_${option}`)}
@@ -564,11 +630,30 @@ export function CreateEventPage() {
             <div className="form-grid">
               <label>
                 {t("pitchContributionAmount")}
-                <input name="pitchAmount" inputMode="decimal" maxLength={14} />
+                <input
+                  name="pitchAmount"
+                  inputMode="decimal"
+                  maxLength={14}
+                  defaultValue={
+                    replayContribution?.kind === "PAID" && replayContribution.amountMinor != null
+                      ? String(
+                          replayContribution.amountMinor /
+                            10 ** currencyMinorUnitExponent[replayContribution.currency ?? "TND"],
+                        )
+                      : undefined
+                  }
+                />
               </label>
               <label>
                 {t("pitchContributionCurrency")}
-                <select name="pitchCurrency" defaultValue="TND">
+                <select
+                  name="pitchCurrency"
+                  defaultValue={
+                    replayContribution?.kind === "PAID"
+                      ? (replayContribution.currency ?? "TND")
+                      : "TND"
+                  }
+                >
                   {supportedCashCurrencies.map((currency) => (
                     <option key={currency} value={currency}>
                       {currency}

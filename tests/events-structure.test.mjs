@@ -60,7 +60,7 @@ test("PLAY create form requires a canonical Pitch or a complete manual venue", a
   assert.match(contracts, /Choose a HOOMA Pitch or add a game location, not both/);
   assert.match(
     createPage,
-    /<PlayVenuePicker pitches=\{pitches\} initialPlaceId=\{playPrefill\.placeId\} \/>/,
+    /<PlayVenuePicker\s+pitches=\{pitches\}\s+initialPlaceId=\{playPrefill\.placeId\}\s+initialManualVenue=\{replayPrefill\?\.manualVenue\}\s+\/>/,
   );
   assert.match(picker, /t\("wherePlaying"\)/);
   assert.match(picker, /<details/);

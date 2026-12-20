@@ -234,6 +234,10 @@ const play = {
   checkInHelp: "Bestätigte Teilnehmende können sich am Spieltag einchecken",
   checkInOpens: "Öffnet am {{date}}",
   playAgain: "Erneut spielen",
+  playAgainEmpty: "Noch keine früheren Spiele zum Wiederholen.",
+  playAgainUnavailable: "Dieses Spiel kann nicht erneut gespielt werden.",
+  matchOrganizer: "Organisator",
+  matchOrganizerWhistle: "Whistle",
   playAgainChooseTime: "Wähle Datum und Uhrzeit für dein nächstes Spiel.",
   deviceTimeUnavailable: "Die lokale Gerätezeit konnte nicht ermittelt werden. Öffne HOOMA erneut.",
   invalidLocalTime:

@@ -18,10 +18,12 @@ export function UserCardSheet({
   onClose,
   children,
   actions = [],
+  openWhistle = false,
 }: {
   presentation: CanonicalPublicProfile["presentation"];
   onClose: () => void;
   children?: ReactNode;
+  openWhistle?: boolean;
   /** Intention-dependent actions for this person; the first is the primary button. */
   actions?: { label: string; run: () => void }[] | undefined;
 }) {
@@ -181,6 +183,7 @@ export function UserCardSheet({
             username={username}
             recipientName={identity.displayName}
             compact
+            initiallyOpen={openWhistle}
             triggerClassName="user-card__whistle"
           />
           {action ? (

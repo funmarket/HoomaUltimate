@@ -232,6 +232,10 @@ const play = {
   checkInHelp: "Participantes confirmados podem registrar presença no dia do jogo",
   checkInOpens: "Abre em {{date}}",
   playAgain: "Jogar de novo",
+  playAgainEmpty: "Ainda não há partidas antigas para jogar de novo.",
+  playAgainUnavailable: "Não dá para jogar esta partida de novo.",
+  matchOrganizer: "Organizador",
+  matchOrganizerWhistle: "Whistle",
   playAgainChooseTime: "Escolha a data e a hora da sua próxima partida.",
   deviceTimeUnavailable:
     "Não foi possível ler a hora local do seu dispositivo. Abra o HOOMA de novo.",

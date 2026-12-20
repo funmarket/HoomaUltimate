@@ -86,7 +86,9 @@ export function createPlayMemberRouter(service: PlayService): Router {
   router.get(
     "/managed-events",
     asyncHandler(async (request, response) => {
-      response.json(await service.managedPlayEvents(getAuth(request).userId));
+      const history = request.query.view === "play-again";
+      if (history) response.setHeader("cache-control", "private, no-store");
+      response.json(await service.managedPlayEvents(getAuth(request).userId, history));
     }),
   );
   router.post(

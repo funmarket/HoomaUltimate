@@ -351,6 +351,27 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
       where: { id: { in: [openEvent.id, privateEvent.id, cancelledEvent.id, completedEvent.id] } },
       data: { startsAt: new Date(Date.now() - 60 * 60_000) },
     });
+    const replayHistory = async (cookie: string) => {
+      const response = await fetch(`${base}/api/v1/play/managed-events?view=play-again`, {
+        headers: { cookie },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      return ((await response.json()) as { id: string }[]).map(({ id }) => id);
+    };
+    const replayIds = await replayHistory(founderCookie);
+    assert.ok(replayIds.includes(openEvent.id));
+    assert.ok(replayIds.includes(completedEvent.id));
+    assert.ok(replayIds.includes(privateEvent.id));
+    assert.equal(replayIds.includes(cancelledEvent.id), false);
+    assert.equal((await replayHistory(outsiderCookie)).includes(privateEvent.id), false);
+    const managedPrivate = `${base}/api/v1/events/${privateEvent.id}/manage`;
+    assert.equal((await fetch(managedPrivate, { headers: { cookie: founderCookie } })).status, 200);
+    assert.equal(
+      (await fetch(managedPrivate, { headers: { cookie: outsiderCookie } })).status,
+      403,
+    );
+
     const organizerProfile = await fetch(
       `${base}/api/public/v1/profiles/discovery_privacy_founder`,
     );

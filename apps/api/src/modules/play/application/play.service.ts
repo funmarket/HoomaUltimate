@@ -83,8 +83,8 @@ export class PlayService {
     return { removed: await this.repository.unpublishMine(userId) };
   }
 
-  managedPlayEvents(userId: string) {
-    return this.events.listManagedPlayEvents(userId);
+  managedPlayEvents(userId: string, history = false) {
+    return this.events.listManagedPlayEvents(userId, history ? new Date() : undefined);
   }
 
   async sendTeamOffer(userId: string, listingId: string, input: PlayTeamOfferInput) {

@@ -232,6 +232,10 @@ const play = {
   checkInHelp: "Les participants confirmés peuvent marquer leur présence le jour du match",
   checkInOpens: "Ouvre le {{date}}",
   playAgain: "Rejouer",
+  playAgainEmpty: "Aucun ancien match à rejouer pour le moment.",
+  playAgainUnavailable: "Ce match ne peut pas être rejoué.",
+  matchOrganizer: "Organisateur",
+  matchOrganizerWhistle: "Whistle",
   playAgainChooseTime: "Choisis la date et l’heure de ton prochain match.",
   deviceTimeUnavailable: "Impossible de lire l’heure locale de ton appareil. Rouvre HOOMA.",
   invalidLocalTime:

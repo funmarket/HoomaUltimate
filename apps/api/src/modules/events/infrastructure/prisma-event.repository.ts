@@ -867,11 +867,13 @@ export class PrismaEventRepository implements EventRepository {
     });
   }
 
-  async listManagedPlayEvents(userId: string) {
+  async listManagedPlayEvents(userId: string, pastBefore?: Date) {
     const rows = await this.db.event.findMany({
       where: {
         type: "PLAY",
-        status: "PUBLISHED",
+        ...(pastBefore
+          ? { status: { in: ["PUBLISHED", "COMPLETED"] }, startsAt: { lt: pastBefore } }
+          : { status: "PUBLISHED" }),
         OR: [
           { createdByUserId: userId },
           {
@@ -885,7 +887,10 @@ export class PrismaEventRepository implements EventRepository {
           },
         ],
       },
-      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      orderBy: pastBefore
+        ? [{ startsAt: "desc" }, { id: "desc" }]
+        : [{ startsAt: "asc" }, { id: "asc" }],
+      ...(pastBefore ? { take: 40 } : {}),
       select: publicEventSelect,
     });
     return rows.map((event) => serializePublicEvent(event));

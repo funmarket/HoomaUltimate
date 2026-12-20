@@ -233,6 +233,10 @@ const play = {
   checkInHelp: "I partecipanti confermati possono registrare la presenza il giorno della partita",
   checkInOpens: "Apre il {{date}}",
   playAgain: "Rigioca",
+  playAgainEmpty: "Non ci sono ancora partite da rigiocare.",
+  playAgainUnavailable: "Non puoi rigiocare questa partita.",
+  matchOrganizer: "Organizzatore",
+  matchOrganizerWhistle: "Whistle",
   playAgainChooseTime: "Scegli data e ora della tua prossima partita.",
   deviceTimeUnavailable: "Impossibile leggere l’ora locale del dispositivo. Riapri HOOMA.",
   invalidLocalTime:
