@@ -5,9 +5,11 @@ import "./play-visibility.css";
 export function PlayVisibilityField({
   defaultValue = "OPEN",
   disabled = false,
+  onVisibilityChange,
 }: {
   readonly defaultValue?: PlayEventVisibility;
   readonly disabled?: boolean;
+  readonly onVisibilityChange?: (visibility: PlayEventVisibility) => void;
 }) {
   const { t } = useHoomaTranslation("play");
   return (
@@ -20,6 +22,7 @@ export function PlayVisibilityField({
             name="visibility"
             value="OPEN"
             defaultChecked={defaultValue === "OPEN"}
+            onChange={() => onVisibilityChange?.("OPEN")}
           />
           <span className="play-visibility__card">
             <strong>{t("public")}</strong>
@@ -32,6 +35,7 @@ export function PlayVisibilityField({
             name="visibility"
             value="PRIVATE"
             defaultChecked={defaultValue === "PRIVATE"}
+            onChange={() => onVisibilityChange?.("PRIVATE")}
           />
           <span className="play-visibility__card">
             <strong>{t("private")}</strong>

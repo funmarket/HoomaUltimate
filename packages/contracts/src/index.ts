@@ -381,6 +381,17 @@ export const eventCreateSchema = z
           message: "Play details are required for PLAY events",
         });
       }
+      if (
+        input.play?.visibility === "PRIVATE" &&
+        input.play.audience &&
+        input.play.audience.kind !== "EVERYONE"
+      ) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["play", "audience"],
+          message: "Private matches cannot be shared to a community",
+        });
+      }
       if (input.play && !input.play.pitchType && !input.play.pitchSurface) {
         context.addIssue({
           code: z.ZodIssueCode.custom,

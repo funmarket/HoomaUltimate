@@ -164,7 +164,10 @@ export class PrismaEventRepository implements EventRepository {
         startsAt: { gte: now },
         ...playViewerWhere(userId),
         playDetails: {
-          is: group.kind === "HOOMA" ? { shareHooma: target } : { shareAthletes: target },
+          is: {
+            visibility: "OPEN",
+            ...(group.kind === "HOOMA" ? { shareHooma: target } : { shareAthletes: target }),
+          },
         },
       },
       orderBy: [{ startsAt: "asc" }, { id: "asc" }],
@@ -618,6 +621,9 @@ export class PrismaEventRepository implements EventRepository {
           where: { eventId },
           data: {
             ...(input.play.visibility !== undefined ? { visibility: input.play.visibility } : {}),
+            ...(input.play.visibility === "PRIVATE"
+              ? { shareHoomaId: null, shareAthletesId: null }
+              : {}),
             ...(input.play.reconfirmationEnabled !== undefined
               ? { reconfirmationEnabled: input.play.reconfirmationEnabled }
               : {}),

@@ -63,6 +63,8 @@ export function CreateEventPage() {
   const [pitches, setPitches] = useState<PublicPitch[]>([]);
   const [pending, setPending] = useState(false);
   const [requiresContribution, setRequiresContribution] = useState(false);
+  const defaultVisibility = playPrefill.visibility === "PRIVATE" ? "PRIVATE" : "OPEN";
+  const [visibility, setVisibility] = useState<PlayEventVisibility>(defaultVisibility);
   const [shareGroup, setShareGroup] = useState<PlayShareGroup["kind"] | "EVERYONE">("EVERYONE");
   const [pitchCountry, setPitchCountry] = useState<string | null>(null);
   const [countryOverride, setCountryOverride] = useState<string | null>(null);
@@ -322,8 +324,9 @@ export function CreateEventPage() {
       setError(playText("playVenueRequired"));
       return;
     }
+    const submittedVisibility = data.get("visibility") === "PRIVATE" ? "PRIVATE" : "OPEN";
     const shareTargetId = String(data.get("shareTargetId") ?? "");
-    if (shareGroup !== "EVERYONE" && !shareTargetId) {
+    if (submittedVisibility === "OPEN" && shareGroup !== "EVERYONE" && !shareTargetId) {
       setError(playText("playShareChooseTarget"));
       return;
     }
@@ -371,17 +374,19 @@ export function CreateEventPage() {
         play: {
           pitchSurface: pitchSurface.data,
           ...(frequency.success && { displayFrequency: frequency.data }),
-          audience:
-            shareGroup === "EVERYONE"
-              ? { kind: "EVERYONE" }
-              : { kind: shareGroup, targetId: shareTargetId },
+          ...(submittedVisibility === "OPEN" && {
+            audience:
+              shareGroup === "EVERYONE"
+                ? { kind: "EVERYONE" }
+                : { kind: shareGroup, targetId: shareTargetId },
+          }),
           ...(venueCountryCode && { venueCountryCode }),
           pitchContribution: requiresContribution
             ? { kind: "PAID", ...(amountMinor ? { amountMinor, currency } : {}) }
             : { kind: "FREE" },
           skillLevel: String(data.get("skillLevel")) as "MIXED",
           format: footballFormatSchema.parse(data.get("format")),
-          visibility: String(data.get("visibility")) as PlayEventVisibility,
+          visibility: submittedVisibility,
           reconfirmationEnabled: data.get("reconfirmation") === "on",
           ...(refereeUsername && { refereeUsername }),
         },
@@ -593,13 +598,19 @@ export function CreateEventPage() {
             </label>
           </div>
           <PlayVisibilityField
-            defaultValue={playPrefill.visibility === "PRIVATE" ? "PRIVATE" : "OPEN"}
+            defaultValue={defaultVisibility}
+            onVisibilityChange={(next) => {
+              setVisibility(next);
+              if (next === "PRIVATE") setShareGroup("EVERYONE");
+            }}
           />
-          <PlayShareWithField
-            kind={shareGroup}
-            onKindChange={setShareGroup}
-            enabled={Boolean(me)}
-          />
+          {visibility === "OPEN" ? (
+            <PlayShareWithField
+              kind={shareGroup}
+              onKindChange={setShareGroup}
+              enabled={Boolean(me)}
+            />
+          ) : null}
           <PlayReconfirmationField />
           <label>
             {t("playMatchFrequency")}

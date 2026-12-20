@@ -241,19 +241,23 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
         },
       },
     });
-    const privatePost = await fetch(`${base}/api/v1/events`, {
-      method: "POST",
-      headers: headers(founderCookie),
-      body: JSON.stringify({
-        ...localFixture,
-        title: "Invite-only Athletes match",
-        play: {
-          ...localFixture.play,
-          visibility: "PRIVATE",
-          audience: { kind: "ATHLETES", targetId: athletes.id },
-        },
-      }),
-    });
+    const athletesAudience = { kind: "ATHLETES", targetId: athletes.id };
+    const createAsFounder = (play: Record<string, unknown>, title: string) =>
+      fetch(`${base}/api/v1/events`, {
+        method: "POST",
+        headers: headers(founderCookie),
+        body: JSON.stringify({ ...localFixture, title, play: { ...localFixture.play, ...play } }),
+      });
+    for (const group of [audience, athletesAudience]) {
+      const title = `Rejected private ${group.kind} share`;
+      const refused = await createAsFounder({ visibility: "PRIVATE", audience: group }, title);
+      assert.equal(refused.status, 400);
+      assert.equal(await db.event.count({ where: { title } }), 0);
+    }
+    const privatePost = await createAsFounder(
+      { visibility: "PRIVATE" },
+      "Invite-only Athletes match",
+    );
     assert.equal(privatePost.status, 201);
     const { id: privatePostedId } = await privatePost.json();
     const athletesPath = `shared-with/ATHLETES/${athletes.id}`;
@@ -261,10 +265,34 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     assert.equal(memberFeed.status, 200);
     assert.deepEqual((await memberFeed.json()).items, []);
     assert.ok(
-      (await (await groupRequest(founderCookie, athletesPath)).json()).items.some(
+      !(await (await groupRequest(founderCookie, athletesPath)).json()).items.some(
         (match: { id: string }) => match.id === privatePostedId,
       ),
     );
+    const athletesPost = await createAsFounder(
+      { audience: athletesAudience },
+      "Public Athletes match",
+    );
+    assert.equal(athletesPost.status, 201);
+    const { id: athletesPostedId } = await athletesPost.json();
+    assert.ok(
+      (await (await groupRequest(outsiderCookie, athletesPath)).json()).items.some(
+        (match: { id: string }) => match.id === athletesPostedId,
+      ),
+    );
+    for (const visibility of ["PRIVATE", "OPEN"]) {
+      const edited = await fetch(`${base}/api/v1/events/${athletesPostedId}`, {
+        method: "PATCH",
+        headers: headers(founderCookie),
+        body: JSON.stringify({ play: { visibility } }),
+      });
+      assert.equal(edited.status, 200);
+      assert.ok(
+        !(await (await groupRequest(founderCookie, athletesPath)).json()).items.some(
+          (match: { id: string }) => match.id === athletesPostedId,
+        ),
+      );
+    }
     await db.athletesMembership.updateMany({
       where: { athletesCommunityId: athletes.id, userId: outsider.userId },
       data: { leftAt: new Date() },
