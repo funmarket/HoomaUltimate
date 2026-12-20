@@ -272,7 +272,7 @@ export function RoundCard({
           ? "No match is played"
           : match.scheduledAt
             ? formatKickoff(match.scheduledAt)
-            : "Kick-off not set"
+            : "Not scheduled"
       }
       venue={match.venueLabel}
       message={message}

@@ -151,7 +151,7 @@ export function TournamentCoachingBoardPage({
               away={next.opponent}
               openLabel="To be decided"
               centerLabel="VS"
-              dateLabel={next.scheduledAt ? formatKickoff(next.scheduledAt) : "Kick-off not set"}
+              dateLabel={next.scheduledAt ? formatKickoff(next.scheduledAt) : "Not scheduled"}
               venue={next.venueLabel}
             >
               <button

@@ -167,7 +167,7 @@ export function TournamentDrawPreview({
                           away={sideOf(match.awayEntryId)}
                           homeOpenLabel={openLabel(match.round, match.position, "home")}
                           awayOpenLabel={openLabel(match.round, match.position, "away")}
-                          dateLabel={isBye ? "No match is played" : "Kick-off not set"}
+                          dateLabel={isBye ? "No match is played" : "Not scheduled"}
                         />
                       );
                     })}
