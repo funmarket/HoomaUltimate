@@ -225,7 +225,8 @@
   backdrop-filter: blur(10px);
 }
 .pickup-match-card-meta__date,
-.pickup-match-card-meta__venue {
+.pickup-match-card-meta__venue,
+.pickup-match-card-meta__availability {
   grid-column: 1 / -1;
 }
 .pickup-match-card-meta__going {
@@ -384,9 +385,32 @@
 }
 
 .play-replay-history summary {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
   min-block-size: 48px;
   cursor: pointer;
-  padding: 8px;
+  list-style: none;
+}
+
+.play-replay-history summary::-webkit-details-marker {
+  display: none;
+}
+
+.play-replay-history summary:lang(ar) {
+  direction: rtl;
+  font-family: var(--font-ui, system-ui);
+  font-weight: 800;
+}
+
+.play-replay-history__chevron:lang(ar) {
+  transform: scaleX(-1);
+}
+
+.play-replay-history[open] .play-replay-history__chevron {
+  transform: rotate(90deg);
 }
 
 .play-replay-history__fixtures {
@@ -667,6 +691,49 @@
   background: color-mix(in srgb, var(--hooma-palette-accent) 10%, var(--hooma-palette-surface));
   color: var(--hooma-palette-text);
   box-shadow: none;
+}
+.play-available-players {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-block-start: 1px solid var(--hooma-palette-metallic-action);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+}
+
+.play-available-players > h2,
+.play-available-players > p,
+.play-available-players > ul {
+  margin: 0;
+}
+
+.play-available-players > h2 {
+  font: 700 1.25rem / 1.25
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+}
+
+.play-available-players > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.play-available-players li {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.play-available-players button {
+  flex-wrap: wrap;
+  gap: 4px;
+  text-align: start;
+}
+
+.play-available-players button > small {
+  font-weight: 400;
 }
 .play-matchday-hub {
   display: grid;
@@ -1094,13 +1161,42 @@ button.play-event-primary-action:focus-visible,
   cursor: not-allowed;
 }
 
+.play-share,
+.play-share__community fieldset {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
 .play-share {
+  margin-top: 14px;
+}
+
+.play-share > details {
+  min-inline-size: 0;
+  padding: 4px 10px;
+  border-block-start: 1px solid var(--hooma-palette-metallic-action);
+  background: var(--hooma-palette-surface);
+}
+
+.play-share summary {
+  min-block-size: 48px;
+  padding-block: 12px;
+  cursor: pointer;
+}
+
+.play-share__community fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.play-share__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
 }
-.play-share button,
+
 .play-again-link {
   flex: 1 1 160px;
   min-height: 48px;
@@ -1155,26 +1251,51 @@ button.play-event-primary-action:focus-visible,
 .play-event-card__cancelled {
   color: var(--hooma-palette-danger);
 }
-.play-create-game > h2 {
-  font-family: "Saira Semi Condensed", var(--font-ui);
-  font-size: 24px;
-  font-weight: 700;
-}
-.play-create-referee > summary,
-.play-create-referee > button {
-  box-sizing: border-box;
-  min-block-size: 48px;
-}
-
-.play-create-referee,
-.referee-user-search {
+.play-create-game {
+  margin-inline: auto;
+  max-inline-size: 40rem;
   min-inline-size: 0;
+  border: 1px solid var(--hooma-palette-metallic-action);
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
 }
 
-.play-create-referee > summary {
-  cursor: pointer;
-  overflow-wrap: anywhere;
-  padding-block: 12px;
+.play-create-game__header {
+  display: grid;
+  gap: 4px;
+  padding: clamp(14px, 4vw, 22px);
+  border-block-end: 1px solid var(--hooma-palette-metallic-action);
+  border-radius: var(--hooma-ui-radius-card) var(--hooma-ui-radius-card) 0 0;
+  background: var(--hooma-matchday-artwork, none), var(--hooma-palette-raised);
+}
+
+.play-create-game__header > p {
+  margin: 0;
+  color: var(--hooma-palette-accent);
+}
+
+.play-create-game__header > h1 {
+  margin: 0;
+  color: var(--hooma-palette-text-strong);
+  font: 800 clamp(1.625rem, 6vw, 1.875rem) / 1.05
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+}
+
+.play-create-game__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: clamp(10px, 3vw, 18px);
+}
+
+.play-create-game__form > :is(.muted, .error) {
+  margin-block: 0;
+}
+.play-create-referee {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
 }
 
 .referee-user-search {
@@ -1186,20 +1307,6 @@ button.play-event-primary-action:focus-visible,
 .referee-user-search :is(input, select) {
   box-sizing: border-box;
   max-inline-size: 100%;
-}
-
-.play-create-game,
-.play-create-game .event-form :is(label, fieldset, input, select, textarea) {
-  min-inline-size: 0;
-}
-
-.play-create-game .event-form,
-.play-create-game .event-form label {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.play-create-game .event-form label {
-  font-size: 14px;
 }
 
 .event-form__share {
@@ -1344,10 +1451,43 @@ button.play-event-primary-action:focus-visible,
   overflow: hidden;
 }
 
-.play-venue-picker__dropdown > summary {
-  cursor: pointer;
-  min-height: 48px;
-  padding: 12px;
+.play-venue-picker__choices {
+  display: grid;
+  --play-venue-choice-gap: 8px;
+  column-gap: var(--play-venue-choice-gap);
+}
+
+.play-venue-picker__choices:has(> .play-venue-picker__manual-choice) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.play-venue-picker__dropdown {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-inline-size: 0;
+}
+
+.play-venue-picker__choices:has(> .play-venue-picker__manual-choice)
+  > .play-venue-picker__dropdown
+  > summary {
+  inline-size: calc((100% - var(--play-venue-choice-gap)) / 2);
+}
+
+.play-venue-picker__dropdown[open] > .play-venue-picker__menu {
+  margin-block-start: var(--play-venue-choice-gap);
+}
+
+.play-venue-picker__choices .game-location-picker__choice-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--hooma-ui-touch-target, 48px);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.play-venue-picker__dropdown > summary::-webkit-details-marker {
+  display: none;
 }
 
 .play-venue-picker__menu {
@@ -1355,7 +1495,77 @@ button.play-event-primary-action:focus-visible,
   gap: 8px;
 }
 
+.play-create-game__form .play-venue-picker__input {
+  min-inline-size: 0;
+  min-height: var(--hooma-ui-touch-target, 48px);
+  padding: 8px 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 10px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font: 400 1rem / 1.4 var(--font-ui, system-ui);
+}
+
 .play-venue-picker__results {
+  display: grid;
+  gap: 4px;
   max-height: 14rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.play-venue-picker__pitch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 2px;
+  min-height: var(--hooma-ui-touch-target, 48px);
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.play-venue-picker__pitch strong {
+  font: 400 1.25rem/1.1 var(--hooma-play-venue-title-font, system-ui, sans-serif);
+  overflow-wrap: anywhere;
+}
+
+.play-venue-picker__pitch small {
+  color: var(--hooma-palette-muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.play-venue-picker__pitch:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: color-mix(
+    in srgb,
+    var(--hooma-play-venue-highlight) 22%,
+    var(--hooma-palette-surface)
+  );
+}
+
+.play-venue-picker__pitch:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -2px;
+}
+
+.play-venue-picker__manual-choice {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  min-inline-size: 0;
+}
+
+.play-venue-picker__manual-choice[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.play-venue-picker__choices .game-location-picker__choice-control:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
 }

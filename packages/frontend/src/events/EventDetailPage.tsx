@@ -1,5 +1,5 @@
 import { currencyMinorUnitExponent } from "@hooma/contracts/money";
-import type { PlayMatchCreator } from "@hooma/contracts/events";
+import type { PlayMatchCreator, PlayMatchDetail } from "@hooma/contracts/events";
 import type { ComponentType } from "react";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playText } from "./play-copy";
@@ -18,6 +18,7 @@ import { UserAvatar } from "@hooma/ui/media";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { EventShareControl } from "./EventShareControl";
 import { useEventApi } from "./useEventApi";
+import { refereeFixtureHref } from "../officiating/referee-center-path";
 import { createPlayApi } from "./play-api";
 
 type ActiveRsvpState = "CONFIRMED" | "WAITLISTED" | "ATTENDED" | null;
@@ -100,12 +101,12 @@ const playYellow = "#f2c94c";
 
 export function EventDetailPage({
   eventId,
-  CreatorCard,
+  MatchUserCard,
   whistleViewer,
 }: {
   readonly eventId: string;
-  readonly CreatorCard?: ComponentType<{
-    creator: PlayMatchCreator;
+  readonly MatchUserCard?: ComponentType<{
+    person: PlayMatchCreator;
     openWhistle: boolean;
     onClose: () => void;
   }>;
@@ -125,13 +126,31 @@ export function EventDetailPage({
   const eventApi = useEventApi();
   const { transport, protectedError } = useHoomaFrontend();
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
-  const [event, setEvent] = useState<PublicEvent | null>(null);
-  const [openCreator, setOpenCreator] = useState<{
+  const [event, setEvent] = useState<
+    | (PublicEvent &
+        Partial<
+          Pick<PlayMatchDetail, "availablePlayers" | "hasVenuePin" | "viewerHasRefereeAssignment">
+        >)
+    | null
+  >(null);
+  const [openUser, setOpenUser] = useState<{
     eventId: string;
     username: string;
     openWhistle: boolean;
   } | null>(null);
   const creator = event?.id === eventId && event.type === "PLAY" ? event.creator : null;
+  const availablePlayers =
+    event?.id === eventId && event.type === "PLAY" && event.status !== "CANCELLED"
+      ? event.availablePlayers
+      : undefined;
+  const rosterPerson =
+    openUser?.eventId === eventId
+      ? availablePlayers?.find(({ username }) => username === openUser.username)
+      : undefined;
+  const cardPerson =
+    openUser?.eventId === eventId && creator?.username === openUser.username
+      ? creator
+      : rosterPerson && { ...rosterPerson, photoUrl: null };
   const [rsvp, setRsvp] = useState<ActiveRsvpState>(null);
   const [actions, setActions] = useState<EventParticipationActions | null>(null);
   const [canManage, setCanManage] = useState(false);
@@ -141,6 +160,7 @@ export function EventDetailPage({
   const [error, setError] = useState("");
 
   const participationRequest = useRef(0);
+  const eventRequest = useRef(0);
   const activePlay = event?.id === eventId && event.type === "PLAY";
   const activeWatch = event?.id === eventId && event.type === "WATCH";
   useEffect(() => {
@@ -150,7 +170,7 @@ export function EventDetailPage({
   }, [activePlay, activeWatch, eventId]);
 
   useEffect(() => {
-    setOpenCreator(null);
+    setOpenUser(null);
     setWatchStatus(null);
     // A previous event's management authority must never carry over to this one.
     setCanManage(false);
@@ -160,10 +180,13 @@ export function EventDetailPage({
   }, [eventApi, eventId, playApi, protectedError]);
 
   async function reloadEvent() {
+    const request = ++eventRequest.current;
     try {
-      setEvent(await eventApi.publicDetail(eventId));
+      const next = await eventApi.publicDetail(eventId);
+      if (request === eventRequest.current) setEvent(next);
       return;
     } catch (reason) {
+      if (request !== eventRequest.current) return;
       if (!(reason instanceof HoomaApiError) || reason.status !== 404) {
         setError(reason instanceof Error ? reason.message : "Unable to load event");
         return;
@@ -171,8 +194,14 @@ export function EventDetailPage({
     }
 
     try {
-      setEvent(await playApi.matchDetail(eventId));
+      const next = await playApi.matchDetail(eventId);
+      if (request === eventRequest.current) setEvent(next);
     } catch (reason) {
+      if (request !== eventRequest.current) return;
+      if (reason instanceof HoomaApiError && [401, 403, 404].includes(reason.status)) {
+        setEvent(null);
+        setOpenUser(null);
+      }
       if (reason instanceof HoomaApiError && reason.status === 401) {
         setError(protectedError(reason, "Sign in to view this Play match"));
         return;
@@ -494,14 +523,14 @@ export function EventDetailPage({
                     <strong>
                       <bdi>{creator.displayName}</bdi>
                     </strong>
-                    {CreatorCard ? (
+                    {MatchUserCard ? (
                       <button
                         type="button"
                         aria-haspopup="dialog"
                         aria-label={t("openUserCard", { name: creator.displayName })}
                         onClick={(click) => {
                           click.currentTarget.focus();
-                          setOpenCreator({
+                          setOpenUser({
                             eventId,
                             username: creator.username,
                             openWhistle: false,
@@ -521,14 +550,14 @@ export function EventDetailPage({
                         </bdi>
                       </small>
                     ) : null}
-                    {CreatorCard && whistleViewer && whistleViewer !== creator.username ? (
+                    {MatchUserCard && whistleViewer && whistleViewer !== creator.username ? (
                       <button
                         type="button"
                         className="play-event-card__organizer-whistle"
                         aria-haspopup="dialog"
                         onClick={(click) => {
                           click.currentTarget.focus();
-                          setOpenCreator({
+                          setOpenUser({
                             eventId,
                             username: creator.username,
                             openWhistle: true,
@@ -542,17 +571,6 @@ export function EventDetailPage({
                 ) : null}
               </div>
             </header>
-            {CreatorCard &&
-            creator &&
-            openCreator?.eventId === eventId &&
-            openCreator.username === creator.username ? (
-              <CreatorCard
-                creator={creator}
-                openWhistle={openCreator.openWhistle}
-                onClose={() => setOpenCreator(null)}
-              />
-            ) : null}
-
             {event.place ? (
               <div className="play-event-card__tagged-pitch">
                 <span
@@ -702,8 +720,55 @@ export function EventDetailPage({
           </section>
         )}
 
-        {event.place && event.status === "PUBLISHED" ? (
-          <EventVenueDirections key={`${eventId}:${event.place.id}`} eventId={eventId} />
+        {availablePlayers ? (
+          <section className="play-available-players" aria-labelledby="play-available-players">
+            <h2 id="play-available-players" dir="auto">
+              {t("availablePlayers")}
+            </h2>
+            {availablePlayers.length ? (
+              <ul>
+                {availablePlayers.map((player) => (
+                  <li key={player.username}>
+                    {MatchUserCard ? (
+                      <button
+                        type="button"
+                        className="hooma-touch-action"
+                        aria-haspopup="dialog"
+                        aria-label={t("openUserCard", { name: player.displayName })}
+                        onClick={(click) => {
+                          click.currentTarget.focus();
+                          setOpenUser({ eventId, username: player.username, openWhistle: false });
+                        }}
+                      >
+                        <bdi>{player.displayName}</bdi>
+                        <small>
+                          <bdi>@{player.username}</bdi>
+                        </small>
+                      </button>
+                    ) : (
+                      <bdi>{player.displayName}</bdi>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">{t("noConfirmed")}</p>
+            )}
+          </section>
+        ) : null}
+        {MatchUserCard && cardPerson && openUser ? (
+          <MatchUserCard
+            person={cardPerson}
+            openWhistle={openUser.openWhistle}
+            onClose={() => setOpenUser(null)}
+          />
+        ) : null}
+
+        {(event.place || event.hasVenuePin) && event.status === "PUBLISHED" ? (
+          <EventVenueDirections
+            key={`${eventId}:${event.place?.id ?? "manual"}`}
+            eventId={eventId}
+          />
         ) : null}
 
         <EventWhistleBoard eventId={eventId} />
@@ -730,6 +795,10 @@ export function EventDetailPage({
                   <strong>{t("checkIn")}</strong>
                   <span>{t("checkInHelp")}</span>
                 </a>
+              ) : actions?.checkInUnavailableReason === "ORGANIZER_RECORDS_PLAY_ATTENDANCE" ? (
+                <div>
+                  <span>{t("playAttendanceOrganizer")}</span>
+                </div>
               ) : actions?.checkInUnavailableReason === "TOO_EARLY" ? (
                 <div>
                   <strong>{t("checkIn")}</strong>
@@ -742,15 +811,31 @@ export function EventDetailPage({
               ) : null}
             </div>
             {event.status === "PUBLISHED" && (canManage || rsvp === "CONFIRMED") ? (
-              <EventShareControl eventId={eventId} />
+              <EventShareControl
+                eventId={eventId}
+                canShareToCommunity={
+                  canManage &&
+                  play?.visibility === "OPEN" &&
+                  Date.parse(event.startsAt) > Date.now()
+                }
+              />
             ) : null}
-            {event.type === "PLAY" && (canManage || rsvp === "CONFIRMED" || rsvp === "ATTENDED") ? (
-              <Link
-                className="play-again-link"
-                to={`/events/${encodeURIComponent(eventId)}/referee`}
-              >
-                Referee Board
-              </Link>
+            {event.type === "PLAY" &&
+            (event.viewerHasRefereeAssignment === true ||
+              canManage ||
+              rsvp === "CONFIRMED" ||
+              rsvp === "ATTENDED") ? (
+              <>
+                <Link className="play-again-link" to="/referee/center/record">
+                  {t("refereeBoard")}
+                </Link>
+                <Link
+                  className="play-again-link"
+                  to={refereeFixtureHref({ type: "PLAY", eventId })}
+                >
+                  {t("matchRefereeBoard")}
+                </Link>
+              </>
             ) : null}
             {canManage && event.type === "PLAY" && event.status === "PUBLISHED" ? (
               <EventPreviousPlayersPanel eventId={eventId} />

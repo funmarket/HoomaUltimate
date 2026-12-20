@@ -3,18 +3,18 @@ import { EventDetailPage } from "@hooma/frontend/entries/events";
 import { useAccount } from "../account/AccountProvider";
 import { UserCardSheet } from "../profile/UserCardSheet";
 
-function CreatorCard({
-  creator,
+function MatchUserCard({
+  person,
   openWhistle,
   onClose,
 }: {
-  creator: PlayMatchCreator;
+  person: PlayMatchCreator;
   openWhistle: boolean;
   onClose: () => void;
 }) {
   return (
     <UserCardSheet
-      presentation={{ ...creator, bio: null }}
+      presentation={{ ...person, bio: null }}
       openWhistle={openWhistle}
       onClose={onClose}
     />
@@ -27,7 +27,7 @@ export function EventDetailRoutePage({ eventId }: { readonly eventId: string }) 
     <EventDetailPage
       key={JSON.stringify([me?.id, eventId])}
       eventId={eventId}
-      CreatorCard={CreatorCard}
+      MatchUserCard={MatchUserCard}
       whistleViewer={me?.presentation.username}
     />
   );

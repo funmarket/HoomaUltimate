@@ -21,6 +21,10 @@ test("organiser attendance panel marks and undoes a no-show, leaves attended pla
     const { pathname } = new URL(String(input));
     const method = init?.method ?? "GET";
     calls.push(`${method} ${pathname}`);
+    if (pathname.endsWith("/attended")) {
+      ana = "ATTENDED";
+      return new Response(null, { status: 204 });
+    }
     if (pathname.endsWith("/no-show")) {
       ana = method === "PUT" ? "NO_SHOW" : "CONFIRMED";
       return new Response(null, { status: 204 });
@@ -28,6 +32,11 @@ test("organiser attendance panel marks and undoes a no-show, leaves attended pla
     return new Response(
       JSON.stringify({
         window: {
+          opensAt: "2026-01-01T00:00:00.000Z",
+          closesAt: "2026-01-02T00:00:00.000Z",
+          open: true,
+        },
+        presentWindow: {
           opensAt: "2026-01-01T00:00:00.000Z",
           closesAt: "2026-01-02T00:00:00.000Z",
           open: true,
@@ -72,13 +81,23 @@ test("organiser attendance panel marks and undoes a no-show, leaves attended pla
       assert.ok(check());
     };
     const buttons = () => [...view.container.querySelectorAll("button")].map((b) => b.textContent);
-    await until(() => buttons().length === 1);
-    assert.deepEqual(buttons(), ["Mark no-show"], "attended player has no control");
-    fireEvent.click(view.container.querySelector("button")!);
+    await until(() => buttons().length === 2);
+    assert.deepEqual(
+      buttons(),
+      ["Mark attended", "Mark no-show"],
+      "attended player has no control",
+    );
+    fireEvent.click(view.getByRole("button", { name: "Mark no-show", exact: true }));
     await until(() => buttons()[0] === "Undo no-show");
     assert.match(view.container.textContent ?? "", /No-show/);
     fireEvent.click(view.container.querySelector("button")!);
-    await until(() => buttons()[0] === "Mark no-show");
+    await until(() => buttons().includes("Mark no-show"));
+    fireEvent.click(view.getByRole("button", { name: "Mark attended", exact: true }));
+    await until(
+      () => view.container.querySelector('[data-attendance-status="CONFIRMED"]') === null,
+    );
+    assert.equal(buttons().length, 0);
+    assert.ok(calls.includes("PUT /api/v1/events/e1/attendance/u1/attended"));
     assert.ok(calls.includes("PUT /api/v1/events/e1/attendance/u1/no-show"));
     assert.ok(calls.includes("DELETE /api/v1/events/e1/attendance/u1/no-show"));
     cleanup();

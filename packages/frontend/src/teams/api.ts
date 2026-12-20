@@ -1,3 +1,4 @@
+import { refereeTeammatePageSchema } from "@hooma/contracts/profile";
 import type {
   TeamCapabilityInput,
   TeamChallengeCreateInput,
@@ -49,6 +50,12 @@ export function createTeamsApi(transport: HoomaTransport) {
       ),
     publicList: (filters?: TeamListFilters, signal?: AbortSignal) =>
       request<PublicTeamList>(transport, publicListPath(filters), signal ? { signal } : undefined),
+    refereeTeammates: (cursor: string | undefined, signal: AbortSignal) =>
+      request<unknown>(
+        transport,
+        `/api/v1/teams/referee-teammates${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+        { signal },
+      ).then((body) => refereeTeammatePageSchema.parse(body)),
     mine: () => request<PublicTeamSummary[]>(transport, "/api/v1/teams/mine"),
     managed: () => request<ManagedTeam[]>(transport, "/api/v1/teams/managed"),
     publicDetail: (teamId: string) =>

@@ -88,6 +88,12 @@ export function CheckInPage({ eventId }: { readonly eventId: string }) {
             : "";
 
   if (!ready) return <PlayCatalogPending />;
+  if (actions?.checkInUnavailableReason === "ORGANIZER_RECORDS_PLAY_ATTENDANCE")
+    return (
+      <div className="hooma-lane--content">
+        <p role="status">{t("playAttendanceOrganizer")}</p>
+      </div>
+    );
 
   return (
     <div className="hooma-lane--content">

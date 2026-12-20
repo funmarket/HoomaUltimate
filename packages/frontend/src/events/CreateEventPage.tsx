@@ -14,7 +14,8 @@ import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useIdentityScope } from "../identity-scope";
-import type { PublicEvent } from "./api";
+import type { ManagedEventDetail } from "@hooma/contracts/events";
+import { locationReverseInputSchema } from "@hooma/contracts/geolocation";
 import {
   FOOTBALL_FORMATS,
   FOOTBALL_FORMAT_PLAYER_COUNTS,
@@ -61,7 +62,7 @@ export function CreateEventPage() {
 function ReplayCreateMatch({ source }: { readonly source: string }) {
   const { t, ready } = useHoomaTranslation("play");
   const api = useEventApi();
-  const [match, setMatch] = useState<PublicEvent | null>();
+  const [match, setMatch] = useState<ManagedEventDetail | null>();
   useEffect(() => {
     const controller = new AbortController();
     void api.manage(source, controller.signal).then(
@@ -91,7 +92,7 @@ function ReplayCreateMatch({ source }: { readonly source: string }) {
   );
 }
 
-function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
+function CreateEventForm({ replay }: { readonly replay?: ManagedEventDetail }) {
   const { t, ready, language } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { api, transport, protectedError } = useHoomaFrontend();
@@ -348,6 +349,19 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
       : address
         ? countryFromVenueAddress(address, language)
         : null;
+    const rawLatitude = data.get("venueLatitude");
+    const rawLongitude = data.get("venueLongitude");
+    const venuePin =
+      !placeId &&
+      typeof rawLatitude === "string" &&
+      rawLatitude !== "" &&
+      typeof rawLongitude === "string" &&
+      rawLongitude !== ""
+        ? locationReverseInputSchema.safeParse({
+            latitude: Number(rawLatitude),
+            longitude: Number(rawLongitude),
+          }).data
+        : undefined;
     const pitchSurface = playPitchSurfaceSchema.safeParse(data.get("pitchSurface"));
     if (!pitchSurface.success) return;
     const currency = cashCurrencySchema.parse(data.get("pitchCurrency") ?? "TND");
@@ -398,6 +412,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
                 : { kind: shareGroup, targetId: shareTargetId },
           }),
           ...(venueCountryCode && { venueCountryCode }),
+          ...(venuePin && { venuePin }),
           pitchContribution: requiresContribution
             ? { kind: "PAID", ...(amountMinor ? { amountMinor, currency } : {}) }
             : { kind: "FREE" },
@@ -469,11 +484,11 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
 
   const scheduleFields = (
     <div className="form-grid">
-      <label>
+      <label className="hooma-touch-field" dir="auto">
         {t("starts")}
         <input name="startsAt" type="datetime-local" required defaultValue={playPrefill.startsAt} />
       </label>
-      <label>
+      <label className="hooma-touch-field" dir="auto">
         {t("ends")}
         <input name="endsAt" type="datetime-local" defaultValue={playPrefill.endsAt} />
       </label>
@@ -482,10 +497,14 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
 
   return (
     <div className="hooma-lane--content">
-      <section className="play-create-game">
-        <p className="eyebrow">PLAY</p>
-        <h2>{t("createGame")}</h2>
-        <form className="event-form panel" onSubmit={submitPlay}>
+      <section className="play-create-game" aria-labelledby="play-create-game-title">
+        <header className="play-create-game__header">
+          <p className="eyebrow">PLAY</p>
+          <h1 id="play-create-game-title" dir="auto">
+            {t("createGame")}
+          </h1>
+        </header>
+        <form className="play-create-game__form" onSubmit={submitPlay}>
           {playPrefill.isPlayAgain ? (
             <>
               <p className="muted">{t("playAgainChooseTime")}</p>
@@ -495,6 +514,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
           <PlayVenuePicker
             pitches={pitches}
             initialPlaceId={playPrefill.placeId}
+            allowManualVenue={!playPrefill.pitchBookingId}
             initialManualVenue={replayPrefill?.manualVenue}
           />
           {error === playText("playVenueRequired") ? (
@@ -502,7 +522,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
               {error}
             </p>
           ) : null}
-          <label>
+          <label className="hooma-touch-field" dir="auto">
             {t("hoomaCommunity")}
             <select
               name="communityId"
@@ -518,11 +538,13 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             </select>
           </label>
           {!playPrefill.isPlayAgain ? scheduleFields : null}
-          <label>
-            {t("gameTitle")} <small>{t("optional")}</small>
+          <label className="hooma-touch-field" dir="auto">
+            <span>
+              {t("gameTitle")} · <small>{t("optional")}</small>
+            </span>
             <input name="title" maxLength={220} defaultValue={playPrefill.title} />
           </label>
-          <label>
+          <label className="hooma-touch-field" dir="auto">
             {t("description")}
             <textarea name="description" rows={4} defaultValue={playPrefill.description} />
           </label>
@@ -530,7 +552,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             <p className="muted">{t("bookedTimePrefilled")}</p>
           ) : null}
           <div className="form-grid">
-            <label>
+            <label className="hooma-touch-field" dir="auto">
               {t("capacity")}
               <input
                 name="capacity"
@@ -540,7 +562,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
                 defaultValue={playPrefill.capacity}
               />
             </label>
-            <label>
+            <label className="hooma-touch-field" dir="auto">
               {t("format")}
               <select name="format" defaultValue={playPrefill.format || "FIVE_V_FIVE"}>
                 {FOOTBALL_FORMATS.map((option) => (
@@ -553,7 +575,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             </label>
           </div>
           <div className="form-grid">
-            <label>
+            <label className="hooma-touch-field" dir="auto">
               {t("pitchSurface")}
               <select
                 name="pitchSurface"
@@ -570,7 +592,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
                 ))}
               </select>
             </label>
-            <label>
+            <label className="hooma-touch-field" dir="auto">
               {t("skill")}
               <select name="skillLevel" defaultValue={playPrefill.skillLevel || "MIXED"}>
                 <option value="MIXED">{t("mixed")}</option>
@@ -595,7 +617,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             />
           ) : null}
           <PlayReconfirmationField defaultChecked={replayPrefill?.reconfirmationEnabled ?? false} />
-          <label>
+          <label className="hooma-touch-field" dir="auto">
             {t("playMatchFrequency")}
             <select
               name="displayFrequency"
@@ -611,12 +633,13 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
           </label>
           <PlayCreateRefereeField
             key={me?.id}
-            communityId={effectiveCommunity}
-            pitchBookingId={playPrefill.pitchBookingId}
-            busy={pending}
-            repeating={false}
+            candidateCommunityId={
+              effectiveCommunity || (playPrefill.pitchBookingId ? "" : (communities[0]?.id ?? ""))
+            }
+            organizer={me?.presentation}
+            busy={pending || !me}
           />
-          <label>
+          <label className="hooma-touch-field" dir="auto">
             {t("pitchContribution")}
             <select
               value={requiresContribution ? "paid" : "free"}
@@ -628,7 +651,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
           </label>
           {requiresContribution ? (
             <div className="form-grid">
-              <label>
+              <label className="hooma-touch-field" dir="auto">
                 {t("pitchContributionAmount")}
                 <input
                   name="pitchAmount"
@@ -644,7 +667,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
                   }
                 />
               </label>
-              <label>
+              <label className="hooma-touch-field" dir="auto">
                 {t("pitchContributionCurrency")}
                 <select
                   name="pitchCurrency"
@@ -664,7 +687,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             </div>
           ) : null}
           <button
-            className="event-form__primary-action"
+            className="hooma-touch-action hooma-touch-action--primary"
             type="submit"
             disabled={pending}
             aria-busy={pending}

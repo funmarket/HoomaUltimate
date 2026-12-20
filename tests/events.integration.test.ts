@@ -73,7 +73,7 @@ function headers(cookie: string) {
   return { cookie, origin: config.WEB_ORIGIN, "content-type": "application/json" };
 }
 
-test("Play event preserves capacity/waitlist, formation, check-in, temporary chat and completion", async () => {
+test("Play event preserves capacity/waitlist, formation, organizer attendance, temporary chat and completion", async () => {
   await resetDatabase();
   const app = createApp(config, createContainer(config));
   const server = app.listen(0, "127.0.0.1");
@@ -184,12 +184,21 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
     });
     assert.equal(formation.status, 201);
 
-    const checkIn = await fetch(`${base}/api/v1/events/${event.id}/check-in`, {
+    const selfCheckIn = await fetch(`${base}/api/v1/events/${event.id}/check-in`, {
       method: "POST",
       headers: headers(waitlisted.cookie),
       body: JSON.stringify({}),
     });
-    assert.equal(checkIn.status, 200);
+    assert.equal(selfCheckIn.status, 403);
+    const checkIn = await fetch(
+      `${base}/api/v1/events/${event.id}/attendance/${waitlisted.userId}/attended`,
+      {
+        method: "PUT",
+        headers: headers(founder.cookie),
+      },
+    );
+    assert.equal(checkIn.status, 204);
+    assert.equal(await db.eventCheckIn.count({ where: { eventId: event.id } }), 0);
     const attended = await db.eventRsvp.findUniqueOrThrow({
       where: { eventId_userId: { eventId: event.id, userId: waitlisted.userId } },
     });

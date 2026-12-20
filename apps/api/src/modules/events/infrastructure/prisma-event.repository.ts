@@ -17,13 +17,20 @@ import {
   EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
 } from "@hooma/contracts/events";
 import { AppError } from "../../../http/errors/app-error.js";
+import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { Prisma, type PrismaClient } from "@hooma/database";
-import { eventChatWindow, eventCheckInOpensAt } from "../domain/event-policy.js";
+import {
+  eventChatWindow,
+  eventCheckInOpensAt,
+  playAttendanceWindow,
+} from "../domain/event-policy.js";
+import { EventError } from "../domain/event-error.js";
 import type {
   EventAccessRecord,
   EventOpenPlayListInput,
   EventPublicListInput,
   EventRepository,
+  EventRsvpState,
   NoShowClearOutcome,
   NoShowOutcome,
   ReconfirmOutcome,
@@ -85,6 +92,8 @@ type CulturalDetails = {
   culturalCategory: string;
   imageUrl: string | null;
 };
+
+const availablePlayerStatuses: EventRsvpState[] = ["CONFIRMED", "ATTENDED"];
 
 function playViewerWhere(userId: string): Prisma.EventWhereInput {
   return {
@@ -171,6 +180,74 @@ export class PrismaEventRepository implements EventRepository {
     ];
   }
 
+  async placePlayCommunityShare(userId: string, eventId: string, group: PlayShareGroup) {
+    await this.db.$transaction(async (tx) => {
+      // Use the same Event lock as visibility edits and cancellation.
+      await lockEvent(tx, eventId);
+      const event = await tx.event.findFirst({
+        where: { id: eventId, type: "PLAY" },
+        select: {
+          createdByUserId: true,
+          startsAt: true,
+          status: true,
+          community: {
+            select: {
+              status: true,
+              memberships: {
+                where: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
+                select: { userId: true },
+              },
+            },
+          },
+          playDetails: { select: { visibility: true, shareHoomaId: true, shareAthletesId: true } },
+        },
+      });
+      if (!event?.playDetails) throw new AppError(404, "EVENT_NOT_FOUND", "Event not found");
+      const communityManager =
+        event.community?.status === "ACTIVE" && event.community.memberships.length > 0;
+      if (event.createdByUserId !== userId && !communityManager)
+        throw new AppError(
+          403,
+          "PLAY_SHARE_MANAGE_REQUIRED",
+          "Only a match organizer can share it to a community",
+        );
+      if (
+        event.status !== "PUBLISHED" ||
+        event.startsAt <= new Date() ||
+        event.playDetails.visibility !== "OPEN"
+      )
+        throw new AppError(
+          409,
+          "PLAY_SHARE_UNAVAILABLE",
+          "Only upcoming public matches can be shared to a community",
+        );
+
+      // An existing placement is not editable from this action. An exact retry is safe.
+      await requirePlayShareMembership(tx, userId, group);
+      const { shareHoomaId, shareAthletesId } = event.playDetails;
+      if (shareHoomaId || shareAthletesId) {
+        if (
+          group.kind === "HOOMA"
+            ? shareHoomaId === group.targetId
+            : shareAthletesId === group.targetId
+        )
+          return;
+        throw new AppError(
+          409,
+          "PLAY_SHARE_ALREADY_PLACED",
+          "This match is already shared to a community",
+        );
+      }
+      await tx.playEventDetails.update({
+        where: { eventId },
+        data:
+          group.kind === "HOOMA"
+            ? { shareHoomaId: group.targetId }
+            : { shareAthletesId: group.targetId },
+      });
+    });
+  }
+
   async listSharedPlay(userId: string, group: PlayShareGroup, now: Date) {
     await requirePlayShareMembership(this.db, userId, group);
     const target = { id: group.targetId, ...activeShareMembership(userId) };
@@ -227,6 +304,15 @@ export class PrismaEventRepository implements EventRepository {
       select: publicEventSelect,
     });
     return this.serializePage(rows, input.limit, false);
+  }
+
+  async manualVenuePin(eventId: string) {
+    const row = await this.db.playEventDetails.findUnique({
+      where: { eventId, event: { placeId: null, pitchBookingId: null } },
+      select: { venueLatitude: true, venueLongitude: true },
+    });
+    const pin = { latitude: row?.venueLatitude, longitude: row?.venueLongitude };
+    return isGeographicCoordinates(pin) ? pin : null;
   }
 
   async getPublic(eventId: string, includeCancelled = false, includePlayCreator = false) {
@@ -382,7 +468,7 @@ export class PrismaEventRepository implements EventRepository {
 
   async formationRoster(eventId: string) {
     const rows = await this.db.eventRsvp.findMany({
-      where: { eventId, status: { in: ["CONFIRMED", "ATTENDED"] } },
+      where: { eventId, status: { in: availablePlayerStatuses } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: {
         userId: true,
@@ -399,6 +485,25 @@ export class PrismaEventRepository implements EventRepository {
       status: row.status as "CONFIRMED" | "ATTENDED",
       presentation: row.user.presentation,
     }));
+  }
+
+  async availablePlayPlayers(eventId: string, viewerUserId: string) {
+    const rows = await this.db.eventRsvp.findMany({
+      where: {
+        eventId,
+        status: { in: availablePlayerStatuses },
+        event: {
+          type: "PLAY",
+          status: { in: ["PUBLISHED", "COMPLETED"] },
+          ...playViewerWhere(viewerUserId),
+        },
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: {
+        user: { select: { presentation: { select: { displayName: true, username: true } } } },
+      },
+    });
+    return rows.flatMap(({ user }) => (user.presentation ? [user.presentation] : []));
   }
 
   async attendanceRoster(eventId: string) {
@@ -443,6 +548,55 @@ export class PrismaEventRepository implements EventRepository {
       tallies.set(row.userId, tally);
     }
     return tallies;
+  }
+
+  async markAttended(eventId: string, organizerUserId: string, targetUserId: string) {
+    await this.db.$transaction(async (tx) => {
+      try {
+        await lockEvent(tx, eventId);
+      } catch (error) {
+        if (error instanceof Error && error.message === "EVENT_NOT_FOUND")
+          throw new EventError("EVENT_NOT_FOUND", "Play game not found");
+        throw error;
+      }
+      const event = await tx.event.findUnique({
+        where: { id: eventId },
+        select: { type: true, status: true, createdByUserId: true, startsAt: true, endsAt: true },
+      });
+      if (!event || event.type !== "PLAY" || event.status === "CANCELLED") {
+        throw new EventError("EVENT_NOT_FOUND", "Active or completed Play game required");
+      }
+      if (event.createdByUserId !== organizerUserId) {
+        throw new EventError(
+          "EVENT_PLAY_ATTENDANCE_ORGANIZER_ONLY",
+          "Only the Play game organizer records attendance",
+        );
+      }
+      const window = playAttendanceWindow(event.startsAt, event.endsAt);
+      const now = new Date();
+      if (now < window.opensAt || now > window.closesAt) {
+        throw new EventError("EVENT_ATTENDANCE_WINDOW_CLOSED", "The attendance window is closed");
+      }
+      if (organizerUserId === targetUserId) {
+        throw new EventError(
+          "EVENT_ATTENDANCE_NOT_ELIGIBLE",
+          "Only a confirmed player can be marked attended",
+        );
+      }
+      const rsvp = await tx.eventRsvp.findUnique({
+        where: { eventId_userId: { eventId, userId: targetUserId } },
+        select: { id: true, status: true },
+      });
+      if (rsvp?.status === "ATTENDED") return;
+      if (rsvp?.status !== "CONFIRMED") {
+        throw new EventError(
+          "EVENT_ATTENDANCE_NOT_ELIGIBLE",
+          "Only a confirmed player can be marked attended",
+        );
+      }
+      // Record the organizer's decision on the RSVP; do not create a participant check-in or GPS evidence.
+      await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { status: "ATTENDED" } });
+    });
   }
 
   async markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome> {
@@ -541,6 +695,8 @@ export class PrismaEventRepository implements EventRepository {
             pitchType: input.play.pitchType ?? "OTHER",
             displayFrequency: input.play.displayFrequency ?? null,
             venueCountryCode: input.play.venueCountryCode ?? null,
+            venueLatitude: input.play.venuePin?.latitude ?? null,
+            venueLongitude: input.play.venuePin?.longitude ?? null,
             ...(audience?.kind === "HOOMA" && { shareHoomaId: audience.targetId }),
             ...(audience?.kind === "ATHLETES" && { shareAthletesId: audience.targetId }),
             pitchSurface: input.play.pitchSurface ?? null,
@@ -1197,11 +1353,16 @@ export class PrismaEventRepository implements EventRepository {
       await lockEvent(tx, eventId);
       const event = await tx.event.findUniqueOrThrow({
         where: { id: eventId },
-        select: { status: true, startsAt: true, createdByUserId: true },
+        select: { type: true, status: true, startsAt: true, createdByUserId: true },
       });
       if (event.createdByUserId === userId)
         throw new Error("EVENT_CREATOR_PARTICIPATION_FORBIDDEN");
       if (event.status !== "PUBLISHED") throw new Error("EVENT_NOT_ACTIVE");
+      if (event.type === "PLAY")
+        throw new EventError(
+          "EVENT_PLAY_ATTENDANCE_ORGANIZER_ONLY",
+          "The Play game organizer records attendance",
+        );
       const checkedInAt = new Date();
       if (checkedInAt < eventCheckInOpensAt(event.startsAt))
         throw new Error("EVENT_CHECK_IN_NOT_OPEN");

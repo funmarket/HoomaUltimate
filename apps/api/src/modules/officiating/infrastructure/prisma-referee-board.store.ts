@@ -622,6 +622,25 @@ export async function appointRefereeOnPlayCreation(
     organizerId,
     { mode: "USERNAME", username, expectedRevision },
     new Date(),
+    { activateOwnUsername: true },
+  );
+}
+
+/** A navigation hint for a viewer whose Play match access was already checked. */
+export async function hasOpenPlayRefereeAssignment(
+  db: Db,
+  eventId: string,
+  viewerId: string,
+): Promise<boolean> {
+  return Boolean(
+    await db.officiatingAssignment.findFirst({
+      where: {
+        officialUserId: viewerId,
+        status: { in: OPEN_STATUSES },
+        officiatingMatch: { playEventId: eventId, enabled: true },
+      },
+      select: { id: true },
+    }),
   );
 }
 
