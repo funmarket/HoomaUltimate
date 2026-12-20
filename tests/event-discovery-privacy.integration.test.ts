@@ -30,6 +30,8 @@ async function resetDatabase() {
   await db.playEventDetails.deleteMany();
   await db.event.deleteMany();
   await db.playPlayerListing.deleteMany();
+  await db.athletesMembership.deleteMany();
+  await db.athletesCommunity.deleteMany();
   await db.communityMembership.deleteMany();
   await db.community.deleteMany();
   await db.webSession.deleteMany();
@@ -121,6 +123,154 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     assert.equal(communityResponse.status, 201);
     const community = (await communityResponse.json()) as { id: string };
 
+    const localFixture = {
+      type: "PLAY",
+      venueName: "Municipal pitch",
+      address: "1 Stadium Road, Tunis",
+      startsAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+      timezone: "Africa/Tunis",
+      play: {
+        pitchSurface: "SYNTHETIC_TURF",
+        venueCountryCode: "TN",
+        format: "FIVE_V_FIVE",
+        reconfirmationEnabled: true,
+        pitchContribution: { kind: "PAID", amountMinor: 3500, currency: "TND" },
+      },
+    };
+    const createLocal = (body: Record<string, unknown>) =>
+      fetch(`${base}/api/v1/events`, {
+        method: "POST",
+        headers: headers(outsiderCookie),
+        body: JSON.stringify(body),
+      });
+    const createdLocal = await createLocal(localFixture);
+    assert.equal(createdLocal.status, 201);
+    const savedLocal = await createdLocal.json();
+    assert.equal(savedLocal.communityId, null);
+    assert.equal(savedLocal.title, "5 v 5");
+    assert.equal(savedLocal.address, localFixture.address);
+    assert.equal(savedLocal.playDetails.reconfirmationEnabled, true);
+    assert.equal(savedLocal.playDetails.pitchSurface, "SYNTHETIC_TURF");
+    assert.equal(savedLocal.playDetails.pitchType, "OTHER");
+    assert.equal(savedLocal.playDetails.venueCountryCode, "TN");
+    assert.deepEqual(savedLocal.playDetails.pitchContribution, localFixture.play.pitchContribution);
+    assert.equal((await createLocal({ ...localFixture, address: "" })).status, 400);
+    assert.equal((await createLocal({ ...localFixture, entryFeeMinor: 500 })).status, 409);
+
+    const frequencyTitle = "Display-only match frequency";
+    const displayOnly = {
+      ...localFixture,
+      title: frequencyTitle,
+      play: { ...localFixture.play, displayFrequency: "MONTHLY" },
+    };
+    const frequencyResponse = await createLocal(displayOnly);
+    assert.equal(frequencyResponse.status, 201);
+    const frequencyEvent = await frequencyResponse.json();
+    assert.equal(frequencyEvent.playDetails.displayFrequency, "MONTHLY");
+    const frequencyRead = await fetch(`${base}/api/v1/play/matches/${frequencyEvent.id}`, {
+      headers: { cookie: outsiderCookie },
+    });
+    assert.equal(frequencyRead.status, 200);
+    assert.equal((await frequencyRead.json()).playDetails.displayFrequency, "MONTHLY");
+    assert.equal(await db.event.count({ where: { title: frequencyTitle } }), 1);
+    assert.equal((await createLocal({ ...displayOnly, repeatWeeks: 1 })).status, 400);
+    assert.equal(await db.event.count({ where: { title: frequencyTitle } }), 1);
+
+    assert.equal((await createLocal({ ...localFixture, communityId: community.id })).status, 403);
+    const candidates = await fetch(`${base}/api/v1/events/referee/candidates?query=founder`, {
+      headers: { cookie: outsiderCookie },
+    });
+    assert.equal(candidates.status, 200);
+
+    const groupRequest = async (cookie: string, path: string) =>
+      fetch(`${base}/api/v1/events/${path}`, { headers: { cookie } });
+    const destinations = await groupRequest(founderCookie, "share-targets");
+    assert.equal(destinations.status, 200);
+    assert.ok(
+      (await destinations.json()).items.some(
+        (target: { id: string; kind: string }) =>
+          target.id === community.id && target.kind === "HOOMA",
+      ),
+    );
+    const audience = { kind: "HOOMA", targetId: community.id };
+    assert.equal(
+      (await createLocal({ ...localFixture, play: { ...localFixture.play, audience } })).status,
+      403,
+    );
+    const posted = await fetch(`${base}/api/v1/events`, {
+      method: "POST",
+      headers: headers(founderCookie),
+      body: JSON.stringify({
+        ...localFixture,
+        title: "Posted to the HOOMA",
+        play: { ...localFixture.play, audience },
+      }),
+    });
+    assert.equal(posted.status, 201);
+    const { id: postedId } = await posted.json();
+    const groupPath = `shared-with/HOOMA/${community.id}`;
+    const feed = await groupRequest(founderCookie, groupPath);
+    assert.equal(feed.status, 200);
+    assert.ok((await feed.json()).items.some((match: { id: string }) => match.id === postedId));
+    assert.equal((await groupRequest(outsiderCookie, groupPath)).status, 403);
+    const eventReadback = await fetch(`${base}/api/v1/play/matches/${postedId}`, {
+      headers: { cookie: outsiderCookie },
+    });
+    assert.equal(eventReadback.status, 200);
+    assert.equal("shareHoomaId" in (await eventReadback.json()).playDetails, false);
+
+    const founder = await db.userPresentation.findUniqueOrThrow({
+      where: { username: "discovery_privacy_founder" },
+      select: { userId: true },
+    });
+    const outsider = await db.userPresentation.findUniqueOrThrow({
+      where: { username: "discovery_privacy_outsider" },
+      select: { userId: true },
+    });
+    const athletes = await db.athletesCommunity.create({
+      data: {
+        slug: "qa-play-share-athletes",
+        name: "QA Football Athletes",
+        sport: "FOOTBALL",
+        createdByUserId: founder.userId,
+        memberships: {
+          create: [
+            { userId: founder.userId, role: "FOUNDER" },
+            { userId: outsider.userId, role: "MEMBER" },
+          ],
+        },
+      },
+    });
+    const privatePost = await fetch(`${base}/api/v1/events`, {
+      method: "POST",
+      headers: headers(founderCookie),
+      body: JSON.stringify({
+        ...localFixture,
+        title: "Invite-only Athletes match",
+        play: {
+          ...localFixture.play,
+          visibility: "PRIVATE",
+          audience: { kind: "ATHLETES", targetId: athletes.id },
+        },
+      }),
+    });
+    assert.equal(privatePost.status, 201);
+    const { id: privatePostedId } = await privatePost.json();
+    const athletesPath = `shared-with/ATHLETES/${athletes.id}`;
+    const memberFeed = await groupRequest(outsiderCookie, athletesPath);
+    assert.equal(memberFeed.status, 200);
+    assert.deepEqual((await memberFeed.json()).items, []);
+    assert.ok(
+      (await (await groupRequest(founderCookie, athletesPath)).json()).items.some(
+        (match: { id: string }) => match.id === privatePostedId,
+      ),
+    );
+    await db.athletesMembership.updateMany({
+      where: { athletesCommunityId: athletes.id, userId: outsider.userId },
+      data: { leftAt: new Date() },
+    });
+    assert.equal((await groupRequest(outsiderCookie, athletesPath)).status, 403);
+
     const openEvent = await createPlayEvent(
       base,
       founderCookie,
@@ -172,6 +322,33 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
       headers: { cookie: outsiderCookie },
     });
     assert.equal(privateDetail.status, 404);
+
+    for (const [eventId, cookie] of [
+      [openEvent.id, outsiderCookie],
+      [privateEvent.id, founderCookie],
+    ] as const) {
+      const detail = await fetch(`${base}/api/v1/play/matches/${eventId}`, {
+        headers: { cookie },
+      });
+      assert.equal(detail.status, 200);
+      const body = (await detail.json()) as Record<string, unknown>;
+      assert.deepEqual(body.creator, {
+        username: "discovery_privacy_founder",
+        displayName: "discovery_privacy_founder",
+        photoUrl: null,
+      });
+      assert.equal("createdByUserId" in body, false);
+    }
+    const publicDetail = await fetch(`${base}/api/public/v1/events/${openEvent.id}`);
+    assert.equal(publicDetail.status, 404);
+    const list = await fetch(`${base}/api/v1/play/open-matches?limit=100`, {
+      headers: { cookie: outsiderCookie },
+    });
+    const { items } = (await list.json()) as { items: Record<string, unknown>[] };
+    assert.equal(
+      items.some((match) => "creator" in match),
+      false,
+    );
 
     const missingDetail = await fetch(`${base}/api/v1/play/matches/event-does-not-exist`, {
       headers: { cookie: outsiderCookie },

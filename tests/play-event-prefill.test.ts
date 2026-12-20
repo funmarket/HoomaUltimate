@@ -57,6 +57,7 @@ test("ordinary Play form ignores invalid timezone parameters and Watch defaults 
     capacity: "",
     format: "",
     pitchType: "",
+    pitchSurface: "",
     skillLevel: "",
     visibility: "",
     placeId: "",

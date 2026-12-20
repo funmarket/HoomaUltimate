@@ -1,3 +1,6 @@
+import { currencyMinorUnitExponent } from "@hooma/contracts/money";
+import type { PlayMatchCreator } from "@hooma/contracts/events";
+import type { ComponentType } from "react";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playText } from "./play-copy";
 import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
@@ -101,7 +104,13 @@ function BallIcon() {
 
 const playYellow = "#f2c94c";
 
-export function EventDetailPage({ eventId }: { readonly eventId: string }) {
+export function EventDetailPage({
+  eventId,
+  CreatorCard,
+}: {
+  readonly eventId: string;
+  readonly CreatorCard?: ComponentType<{ creator: PlayMatchCreator; onClose: () => void }>;
+}) {
   const { t, language, ready } = useHoomaTranslation("play");
   const {
     t: watchText,
@@ -117,6 +126,10 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
   const [event, setEvent] = useState<PublicEvent | null>(null);
+  const [openCreator, setOpenCreator] = useState<{ eventId: string; username: string } | null>(
+    null,
+  );
+  const creator = event?.id === eventId && event.type === "PLAY" ? event.creator : null;
   const [rsvp, setRsvp] = useState<ActiveRsvpState>(null);
   const [actions, setActions] = useState<EventParticipationActions | null>(null);
   const [canManage, setCanManage] = useState(false);
@@ -135,6 +148,7 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
   }, [activePlay, activeWatch, eventId]);
 
   useEffect(() => {
+    setOpenCreator(null);
     setWatchStatus(null);
     // A previous event's management authority must never carry over to this one.
     setCanManage(false);
@@ -428,6 +442,32 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
               <div className="play-event-card__kicker">{t("pickupMatch")}</div>
               <span className="play-event-card__ticket-mark">{t("matchday")}</span>
             </div>
+            {creator ? (
+              <div className="play-event-card__creator">
+                <span>{t("createdBy")}:</span>{" "}
+                {CreatorCard ? (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-label={t("openUserCard", { name: creator.displayName })}
+                    onClick={(click) => {
+                      click.currentTarget.focus();
+                      setOpenCreator({ eventId, username: creator.username });
+                    }}
+                  >
+                    <bdi>@{creator.username}</bdi>
+                  </button>
+                ) : (
+                  <bdi>@{creator.username}</bdi>
+                )}
+              </div>
+            ) : null}
+            {CreatorCard &&
+            creator &&
+            openCreator?.eventId === eventId &&
+            openCreator.username === creator.username ? (
+              <CreatorCard creator={creator} onClose={() => setOpenCreator(null)} />
+            ) : null}
             <div className="play-event-card__title-row">
               <span
                 className="play-event-card__ball"
@@ -500,8 +540,8 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 <strong>{pretty(play?.format)}</strong>
               </div>
               <div>
-                <span>Pitch</span>
-                <strong>{pretty(play?.pitchType)}</strong>
+                <span>{t("pitchSurface")}</span>
+                <strong>{play?.pitchSurface ? t(`pitchSurface_${play.pitchSurface}`) : "—"}</strong>
               </div>
               <div>
                 <span>{t("level")}</span>
@@ -512,6 +552,31 @@ export function EventDetailPage({ eventId }: { readonly eventId: string }) {
                 <strong>{event.community?.name || "—"}</strong>
               </div>
             </div>
+
+            {play?.displayFrequency ? (
+              <p className="muted">
+                {t("playMatchFrequency")}: {t(`playFrequency_${play.displayFrequency}`)}
+              </p>
+            ) : null}
+
+            {play?.pitchContribution ? (
+              <p className="muted">
+                {t("pitchContribution")}:{" "}
+                {play.pitchContribution.kind === "FREE"
+                  ? t("pitchContributionFree")
+                  : play.pitchContribution.amountMinor && play.pitchContribution.currency
+                    ? t("pitchContributionPerPlayer", {
+                        amount: new Intl.NumberFormat(language, {
+                          style: "currency",
+                          currency: play.pitchContribution.currency,
+                        }).format(
+                          play.pitchContribution.amountMinor /
+                            10 ** currencyMinorUnitExponent[play.pitchContribution.currency],
+                        ),
+                      })
+                    : t("pitchContributionTbd")}
+              </p>
+            ) : null}
 
             {rsvpLabel ? (
               <div className="play-event-rsvp-state" data-rsvp={rsvp}>

@@ -51,7 +51,7 @@ test("Event schema keeps RSVP, formation, check-in, and temporary chat as explic
   assert.match(schema, /expiresAt DateTime/);
 });
 
-test("PLAY location stays optional and supports either canonical Pitch or manual venue", async () => {
+test("PLAY create form requires a canonical Pitch or a complete manual venue", async () => {
   const contracts = await readFile("packages/contracts/src/index.ts", "utf8");
   const createPage = await readFile("packages/frontend/src/events/CreateEventPage.tsx", "utf8");
   const picker = await readFile(
@@ -63,10 +63,11 @@ test("PLAY location stays optional and supports either canonical Pitch or manual
   assert.match(contracts, /Choose a HOOMA Pitch or add a game location, not both/);
   assert.match(
     createPage,
-    /<GameLocationPicker play pitches=\{pitches\} initialPlaceId=\{playPrefill\.placeId\} \/>/,
+    /<GameLocationPicker\s+play\s+required\s+pitches=\{pitches\}\s+initialPlaceId=\{playPrefill\.placeId\}\s+onCountryChange=\{setPitchCountry\}\s+onManualAddressChange=\{changeManualAddress\}\s+\/>/,
   );
   assert.match(picker, /Where are you playing\?/);
-  assert.match(picker, /<small>\{t\("optional", "Optional"\)\}<\/small>/);
+  assert.match(picker, /!required \? <small>\{t\("optional", "Optional"\)\}<\/small>/);
+  assert.match(createPage, /!placeId && \(!venueName \|\| !address\)/);
   assert.match(picker, /name="placeId"/);
   assert.match(picker, /name="venueName"/);
   assert.match(picker, /name="address"/);

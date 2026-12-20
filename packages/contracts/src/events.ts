@@ -1,4 +1,55 @@
 import { z } from "zod";
+import { cashCurrencySchema } from "./money.js";
+
+export const playDisplayFrequencySchema = z.enum(["CURRENT", "WEEKLY", "BIWEEKLY", "MONTHLY"]);
+export type PlayDisplayFrequency = z.infer<typeof playDisplayFrequencySchema>;
+
+export const playShareGroupKindSchema = z.enum(["HOOMA", "ATHLETES"]);
+export const playShareAudienceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("EVERYONE") }).strict(),
+  z.object({ kind: z.literal("HOOMA"), targetId: z.string().trim().min(1).max(128) }).strict(),
+  z.object({ kind: z.literal("ATHLETES"), targetId: z.string().trim().min(1).max(128) }).strict(),
+]);
+export type PlayShareGroup = Exclude<z.infer<typeof playShareAudienceSchema>, { kind: "EVERYONE" }>;
+export type PlayShareTarget = {
+  readonly kind: PlayShareGroup["kind"];
+  readonly id: string;
+  readonly name: string;
+};
+export type GroupPlayMatch = {
+  readonly id: string;
+  readonly title: string;
+  readonly startsAt: string;
+  readonly timezone: string;
+};
+
+export const playPitchSurfaceSchema = z.enum([
+  "NATURAL_GRASS",
+  "HYBRID",
+  "SYNTHETIC_TURF",
+  "HARD_OR_INFORMAL",
+  "OTHER",
+]);
+
+export const playPitchContributionSchema = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("FREE") }).strict(),
+    z
+      .object({
+        kind: z.literal("PAID"),
+        amountMinor: z.number().int().positive().max(100_000_000).optional(),
+        currency: cashCurrencySchema.optional(),
+      })
+      .strict(),
+  ])
+  .refine(
+    (cost) =>
+      cost.kind === "FREE" || (cost.amountMinor === undefined) === (cost.currency === undefined),
+    { message: "Provide both the pitch contribution and its currency" },
+  );
+
+export type PlayPitchSurface = z.infer<typeof playPitchSurfaceSchema>;
+export type PlayPitchContribution = z.infer<typeof playPitchContributionSchema>;
 import { drivingDirectionsInputSchema, type DirectionsVenue } from "./geolocation.js";
 
 export const eventDirectionsInputSchema = drivingDirectionsInputSchema;
@@ -103,6 +154,10 @@ export type PublicEventPlace = {
 export type PublicEventPlayDetails = {
   readonly eventId: string;
   readonly pitchType: string;
+  readonly displayFrequency?: PlayDisplayFrequency | null;
+  readonly venueCountryCode?: string | null;
+  readonly pitchSurface?: PlayPitchSurface | null;
+  readonly pitchContribution?: PlayPitchContribution | null;
   readonly skillLevel: string;
   readonly format: string;
   readonly visibility: PublicPlayEventVisibility;
@@ -125,7 +180,15 @@ export type PublicWatchCulturalDetails = {
   readonly imageUrl: string | null;
 };
 
+export type PlayMatchCreator = {
+  readonly username: string;
+  readonly displayName: string;
+  readonly photoUrl: string | null;
+};
+
 export type PublicEvent = {
+  /** Present only on the authorized Play match detail, never on public shares. */
+  readonly creator?: PlayMatchCreator | null;
   readonly id: string;
   readonly communityId: string | null;
   readonly placeId: string | null;

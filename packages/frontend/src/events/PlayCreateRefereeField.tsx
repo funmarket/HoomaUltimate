@@ -12,12 +12,10 @@ export function PlayCreateRefereeField({
   communityId,
   pitchBookingId,
   busy,
-  repeating,
 }: {
   communityId: string;
   pitchBookingId: string;
   busy: boolean;
-  repeating: boolean;
 }) {
   const { transport } = useHoomaFrontend();
   const eventApi = useEventApi();
@@ -102,7 +100,6 @@ export function PlayCreateRefereeField({
       <summary>Referee (optional){username.trim() ? ` · ${username.trim()}` : ""}</summary>
       <p className="muted">
         The referee gets a pending appointment and must accept before kickoff.
-        {repeating ? " Only the first game in this series gets this invitation." : ""}
       </p>
       <MatchRefereeCandidates
         candidates={candidates}
@@ -110,7 +107,7 @@ export function PlayCreateRefereeField({
         onChange={setUsername}
         disabled={busy}
       />
-      {open && (communityId || pitchBookingId) ? (
+      {open ? (
         <RefereeUserSearch
           search={search}
           selectedUsername={username}

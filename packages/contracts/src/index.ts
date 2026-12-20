@@ -1,5 +1,13 @@
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
+import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
+export { ISO_3166_ALPHA_2_CODES } from "./iso-3166-alpha-2.js";
+import {
+  playPitchSurfaceSchema,
+  playPitchContributionSchema,
+  playShareAudienceSchema,
+  playDisplayFrequencySchema,
+} from "./events.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
 import { platformManagerCapabilitySchema } from "./platform-admin.js";
 import { interfaceLanguageSchema } from "./interface-language.js";
@@ -306,7 +314,7 @@ export const eventCreateSchema = z
     placeId: z.string().min(1).optional().nullable(),
     pitchBookingId: z.string().min(1).optional().nullable(),
     type: eventTypeSchema.default("PLAY"),
-    title: z.string().trim().min(2).max(220),
+    title: z.string().trim().max(220).default(""),
     description: z.string().trim().max(1200).optional().nullable(),
     startsAt: z.string().datetime(),
     endsAt: z.string().datetime().optional().nullable(),
@@ -327,7 +335,12 @@ export const eventCreateSchema = z
     repeatWeeks: z.number().int().min(0).max(11).default(0),
     play: z
       .object({
-        pitchType: playPitchTypeSchema,
+        displayFrequency: playDisplayFrequencySchema.optional(),
+        pitchType: playPitchTypeSchema.optional(),
+        pitchSurface: playPitchSurfaceSchema.optional(),
+        venueCountryCode: z.string().refine(isIso3166Alpha2).optional(),
+        pitchContribution: playPitchContributionSchema.optional(),
+        audience: playShareAudienceSchema.optional(),
         skillLevel: skillLevelSchema.default("MIXED"),
         format: footballFormatSchema,
         visibility: playEventVisibilitySchema.default("OPEN"),
@@ -339,6 +352,13 @@ export const eventCreateSchema = z
     watch: watchEventDetailsSchema.optional().nullable(),
   })
   .superRefine((input, context) => {
+    if (input.play?.displayFrequency && input.repeatWeeks > 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["repeatWeeks"],
+        message: "A match frequency label cannot create extra games",
+      });
+    }
     if (input.repeatWeeks > 0 && (input.type !== "PLAY" || input.pitchBookingId)) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -346,19 +366,33 @@ export const eventCreateSchema = z
         message: "Only a Play game outside a pitch reservation can repeat weekly",
       });
     }
+    if ((input.title || input.type === "WATCH") && input.title.length < 2) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["title"],
+        message: "A title must have at least two characters",
+      });
+    }
     if (input.type === "PLAY") {
-      if (!input.communityId) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["communityId"],
-          message: "Community is required for PLAY events",
-        });
-      }
       if (!input.play) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["play"],
           message: "Play details are required for PLAY events",
+        });
+      }
+      if (input.play && !input.play.pitchType && !input.play.pitchSurface) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["play", "pitchSurface"],
+          message: "Choose a pitch surface",
+        });
+      }
+      if (input.play?.pitchContribution && !input.placeId && (!input.venueName || !input.address)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["address"],
+          message: "Choose a HOOMA Pitch or enter a venue name and address",
         });
       }
       if (input.placeId && (input.venueName || input.address)) {

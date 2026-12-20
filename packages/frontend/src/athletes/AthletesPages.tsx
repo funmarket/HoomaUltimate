@@ -1,4 +1,5 @@
 import { useAthletesText } from "./use-athletes-text";
+import { GroupPlayMatchLinks } from "../events/GroupPlayMatchLinks";
 import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { useAthletesDetail } from "./useAthletesDetail";
 import { useAthletesMembershipPages } from "./useAthletesMembershipPages";
@@ -489,6 +490,7 @@ function AthletesDetailContent({
       ) : null}
       {detail.viewerRole ? (
         <>
+          <GroupPlayMatchLinks key={id} kind="ATHLETES" targetId={id} />
           <PitchGroupBookingCards
             targetType="ATHLETES"
             targetId={id}

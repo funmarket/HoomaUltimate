@@ -83,7 +83,8 @@ test("Play event detail keeps its existing domain presentation", () => {
 
   assert.match(page, /className="play-event-card__ball"/);
   assert.match(page, /<span>\{t\("format"\)\}<\/span>/);
-  assert.match(page, /<span>Pitch<\/span>/);
+  assert.match(page, /<span>\{t\("pitchSurface"\)\}<\/span>/);
+  assert.match(page, /play\?\.pitchSurface/);
   assert.match(page, /<span>\{t\("level"\)\}<\/span>/);
   assert.match(page, /<span>\{t\("community"\)\}<\/span>/);
   assert.match(page, /t\("formationBuilder"\)/);

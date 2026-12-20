@@ -139,7 +139,13 @@ async function fixture() {
       });
       await db.outboxEvent.deleteMany({ where: { aggregateId: { in: ids } } });
       await db.event.deleteMany({
-        where: { OR: [{ communityId: community.id }, { pitchBookingId: { in: ids } }] },
+        where: {
+          OR: [
+            { communityId: community.id },
+            { pitchBookingId: { in: ids } },
+            { placeId: place.id },
+          ],
+        },
       });
       await db.auditLog.deleteMany({ where: { entityId: { in: ids } } });
       await db.pitchBooking.deleteMany({ where: { resourceId: resource.id } });
@@ -291,11 +297,15 @@ test("any booker can open a game on their own confirmed reservation without a co
       code("PITCH_BOOKING_NOT_PLAYABLE"),
       "only the booker can open it",
     );
-    await assert.rejects(
-      f.service.create(f.booker.id, { ...f.input(other), communityId: null, pitchBookingId: null }),
-      code("COMMUNITY_REQUIRED"),
-      "a community-less game still needs a reservation",
-    );
+    const independent = await f.service.create(f.booker.id, {
+      ...f.input(other),
+      communityId: null,
+      pitchBookingId: null,
+    });
+    const independentRow = await db.event.findUniqueOrThrow({ where: { id: independent.id } });
+    assert.equal(independentRow.communityId, null);
+    assert.equal(independentRow.pitchBookingId, null);
+    assert.equal(independentRow.createdByUserId, f.booker.id);
   } finally {
     await f.cleanup();
   }

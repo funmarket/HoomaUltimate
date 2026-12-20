@@ -1,4 +1,5 @@
 const common = {
+  playSharedMatches: "Shared matches",
   account: {
     menuLabel: "HOOMA account",
     loading: "Loading account",

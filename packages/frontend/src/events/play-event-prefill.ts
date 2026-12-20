@@ -47,6 +47,7 @@ export function playEventPrefillFromSearch(
     capacity: text("capacity"),
     format: text("format"),
     pitchType: text("pitchType"),
+    pitchSurface: text("pitchSurface"),
     skillLevel: text("skillLevel"),
     visibility: text("visibility"),
     placeId: watchMode ? "" : (searchParams.get("placeId") ?? ""),
@@ -67,6 +68,7 @@ type PlayAgainSource = {
   capacity: number | null;
   playDetails: {
     pitchType: string;
+    pitchSurface?: string | null;
     skillLevel: string;
     format: string;
     visibility: string;
@@ -82,6 +84,7 @@ export function playAgainHref(game: PlayAgainSource): string {
     description: game.description,
     capacity: game.capacity,
     pitchType: game.playDetails?.pitchType,
+    pitchSurface: game.playDetails?.pitchSurface,
     skillLevel: game.playDetails?.skillLevel,
     format: game.playDetails?.format,
     visibility: game.playDetails?.visibility,

@@ -1,4 +1,5 @@
 import { useCommunityText, type CommunityTranslator } from "./use-community-text";
+import { GroupPlayMatchLinks } from "../events/GroupPlayMatchLinks";
 import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { MeResponse } from "@hooma/contracts";
@@ -733,7 +734,10 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
       ) : null}
 
       {membership ? (
-        <PitchGroupBookingCards targetType="COMMUNITY" targetId={community.id} />
+        <>
+          <GroupPlayMatchLinks key={community.id} kind="HOOMA" targetId={community.id} />
+          <PitchGroupBookingCards targetType="COMMUNITY" targetId={community.id} />
+        </>
       ) : null}
 
       {membership ? (

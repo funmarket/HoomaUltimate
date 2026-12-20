@@ -314,6 +314,18 @@
   transform: perspective(220px) rotateX(55deg);
   transform-origin: bottom;
 }
+.play-event-card__creator > button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
 .play-event-card__kicker-row {
   display: flex;
   align-items: center;
@@ -1078,8 +1090,24 @@ button.play-event-primary-action:focus-visible,
   max-inline-size: 100%;
 }
 
+.play-create-game,
+.play-create-game .event-form :is(label, fieldset, input, select, textarea) {
+  min-inline-size: 0;
+}
+
+.play-create-game .event-form,
+.play-create-game .event-form label {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .play-create-game .event-form label {
   font-size: 14px;
+}
+
+.event-form__share {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
 }
 
 .play-people {

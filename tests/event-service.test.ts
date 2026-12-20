@@ -758,7 +758,5 @@ test("Play referee search accepts the owner's confirmed pitch booking without a 
     service.requirePlayRefereeSearchAccess("non-owner", { pitchBookingId: lookup }),
     { code: "PITCH_BOOKING_NOT_PLAYABLE" },
   );
-  await assert.rejects(service.requirePlayRefereeSearchAccess("owner", {}), {
-    code: "COMMUNITY_REQUIRED",
-  });
+  await service.requirePlayRefereeSearchAccess("owner", {});
 });
