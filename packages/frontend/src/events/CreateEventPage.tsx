@@ -548,6 +548,7 @@ export function CreateEventPage() {
             communityId={effectiveCommunity}
             pitchBookingId={playPrefill.pitchBookingId}
             busy={pending}
+            repeating={false}
           />
           <label>
             {t("pitchContribution")}

@@ -363,6 +363,9 @@ export class EventService {
       readonly pitchBookingId?: string | undefined;
     },
   ): Promise<void> {
+    if (!scope.communityId && !scope.pitchBookingId) {
+      throw new EventError("COMMUNITY_REQUIRED", "Community is required");
+    }
     await this.requirePlayCommunity(userId, scope.communityId);
     if (scope.pitchBookingId) await this.getPlayableBooking(userId, scope.pitchBookingId);
   }

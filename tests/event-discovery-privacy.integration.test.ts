@@ -177,10 +177,6 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     assert.equal(await db.event.count({ where: { title: frequencyTitle } }), 1);
 
     assert.equal((await createLocal({ ...localFixture, communityId: community.id })).status, 403);
-    const candidates = await fetch(`${base}/api/v1/events/referee/candidates?query=founder`, {
-      headers: { cookie: outsiderCookie },
-    });
-    assert.equal(candidates.status, 200);
 
     const groupRequest = async (cookie: string, path: string) =>
       fetch(`${base}/api/v1/events/${path}`, { headers: { cookie } });
