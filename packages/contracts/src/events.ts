@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cashCurrencySchema } from "./money.js";
+import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
 export const playDisplayFrequencySchema = z.enum(["CURRENT", "WEEKLY", "BIWEEKLY", "MONTHLY"]);
 export type PlayDisplayFrequency = z.infer<typeof playDisplayFrequencySchema>;
@@ -11,17 +12,25 @@ export const playShareAudienceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ATHLETES"), targetId: z.string().trim().min(1).max(128) }).strict(),
 ]);
 export type PlayShareGroup = Exclude<z.infer<typeof playShareAudienceSchema>, { kind: "EVERYONE" }>;
-export type PlayShareTarget = {
-  readonly kind: PlayShareGroup["kind"];
-  readonly id: string;
-  readonly name: string;
-};
-export type GroupPlayMatch = {
-  readonly id: string;
-  readonly title: string;
-  readonly startsAt: string;
-  readonly timezone: string;
-};
+const playShareTargetSchema = z.object({
+  kind: playShareGroupKindSchema,
+  id: z.string().min(1),
+  name: z.string().min(1),
+});
+const groupPlayMatchSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  startsAt: z.string().datetime(),
+  timezone: z.string().refine(isIanaTimeZone),
+});
+export const playShareTargetsResponseSchema = z.object({
+  items: z.array(playShareTargetSchema),
+});
+export const groupPlayMatchesResponseSchema = z.object({
+  items: z.array(groupPlayMatchSchema),
+});
+export type PlayShareTarget = Readonly<z.infer<typeof playShareTargetSchema>>;
+export type GroupPlayMatch = Readonly<z.infer<typeof groupPlayMatchSchema>>;
 
 export const playPitchSurfaceSchema = z.enum([
   "NATURAL_GRASS",

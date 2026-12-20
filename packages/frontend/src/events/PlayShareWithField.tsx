@@ -20,8 +20,9 @@ export function PlayShareWithField({
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [targetId, setTargetId] = useState("");
   const [retry, setRetry] = useState(0);
+  const needsTargets = enabled && kind !== "EVERYONE";
   useEffect(() => {
-    if (!enabled || kind === "EVERYONE") return;
+    if (!needsTargets) return;
     const controller = new AbortController();
     setTargets([]);
     setState("loading");
@@ -36,7 +37,7 @@ export function PlayShareWithField({
       },
     );
     return () => controller.abort();
-  }, [api, enabled, kind, retry]);
+  }, [api, needsTargets, retry]);
   const options = targets.filter((target) => target.kind === kind);
   return (
     <div className="event-form__share">
@@ -48,8 +49,10 @@ export function PlayShareWithField({
             const next = event.target.value;
             if (next !== "EVERYONE" && next !== "ATHLETES" && next !== "HOOMA") return;
             setTargetId("");
-            setTargets([]);
-            setState("loading");
+            if (next === "EVERYONE") {
+              setTargets([]);
+              setState("loading");
+            }
             onKindChange(next);
           }}
         >

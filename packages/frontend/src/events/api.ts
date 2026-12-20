@@ -5,11 +5,13 @@ import type {
   EventShareStatus,
   EventSharedGame,
   PublicEvent,
-  GroupPlayMatch,
   PlayShareGroup,
-  PlayShareTarget,
   PlayRefereeUserSearchScope,
   PublicEventPage,
+} from "@hooma/contracts/events";
+import {
+  groupPlayMatchesResponseSchema,
+  playShareTargetsResponseSchema,
 } from "@hooma/contracts/events";
 import type { RefereeAppointmentSearchResult } from "@hooma/contracts/profile";
 import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
@@ -117,15 +119,15 @@ function publicWatchPath(query: PublicWatchQuery = {}): string {
 export function createEventApi(transport: HoomaTransport) {
   return {
     playShareTargets: (signal?: AbortSignal) =>
-      request<{ items: PlayShareTarget[] }>(transport, "/api/v1/events/share-targets", {
+      request<unknown>(transport, "/api/v1/events/share-targets", {
         signal: signal ?? null,
-      }),
+      }).then((body) => playShareTargetsResponseSchema.parse(body)),
     sharedPlay: (group: PlayShareGroup, signal?: AbortSignal) =>
-      request<{ items: GroupPlayMatch[] }>(
+      request<unknown>(
         transport,
         `/api/v1/events/shared-with/${group.kind}/${encodeURIComponent(group.targetId)}`,
         { signal: signal ?? null },
-      ),
+      ).then((body) => groupPlayMatchesResponseSchema.parse(body)),
     refereeCandidates: (query: string, scope: PlayRefereeUserSearchScope, signal: AbortSignal) => {
       const params = new URLSearchParams({ query });
       if (scope.eventId) params.set("eventId", scope.eventId);
