@@ -1,5 +1,5 @@
 import type { PlayAttendanceSummary } from "@hooma/contracts/play";
-import type { PlayMatchDetail, PublicEventPage } from "@hooma/contracts/events";
+import type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
 
 export interface PlayTeamOfferRecord {
   readonly id: string;
@@ -31,7 +31,7 @@ export interface PlayEventInviteRecord {
 
 export interface PlayEventGateway {
   listOpenPlay(input: { limit: number; cursor?: string }): Promise<PublicEventPage>;
-  getPlayMatchDetail(eventId: string, viewerUserId: string): Promise<PlayMatchDetail>;
+  getVisiblePlay(eventId: string, viewerUserId: string): Promise<PublicEvent>;
   invitePlayer(actorUserId: string, eventId: string, targetUserId: string): Promise<unknown>;
   pendingPlayerInvitesForManager(actorUserId: string): Promise<PlayEventInviteRecord[]>;
   listManagedPlayEvents(actorUserId: string, pastBefore?: Date): Promise<PlayManagedEventRecord[]>;

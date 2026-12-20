@@ -58,12 +58,6 @@ export const refereeAppointmentSearchResultSchema = z.object({
 });
 export type RefereeAppointmentSearchResult = z.infer<typeof refereeAppointmentSearchResultSchema>;
 
-export const refereeTeammatePageSchema = z.object({
-  items: z.array(refereeAppointmentCandidateSchema).max(50),
-  nextCursor: usernameSchema.nullable(),
-});
-export type RefereeTeammatePage = z.infer<typeof refereeTeammatePageSchema>;
-
 export const refereeDirectoryPageSchema = z.object({
   items: z.array(refereeDirectoryItemSchema),
   nextCursor: usernameSchema.nullable(),

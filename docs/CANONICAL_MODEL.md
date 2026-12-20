@@ -888,8 +888,6 @@ PlayEventDetails
 
 Play-specific fields belong here or in the canonical Play/Event contract rather than contaminating unrelated future Watch details. `visibility` is match-owned Play policy: `OPEN` is visible through authenticated Play Open Matches, while `PRIVATE` is hidden from unrelated accounts and direct IDs. Community privacy remains Community-owned and does not decide Play match discovery or grant private Community access to match viewers.
 
-Events owns the optional, exact Other Location point on `PlayEventDetails`. Both coordinates must be in range and saved together. The point is independent of registered Places and reservations. A database trigger invalidates the old point when the Event address changes, including writes from older API versions. Unrelated updates preserve it. Authorized no-store directions and organizer management reads can return the point, but public share and discovery projections omit it. Existing address-only rows keep a null point.
-
 ---
 
 # 13. Event RSVP / waitlist
@@ -975,7 +973,7 @@ EventCheckIn
 
 Rules:
 
-- one participant check-in per Event/User where supported; Play attendance is a match creator transition on the existing RSVP under the Event lock, not an EventCheckIn row or a GPS record. Legacy Play check-ins remain historical evidence, and User Card totals count canonical Play RSVP outcomes;
+- one check-in per Event/User;
 - check-in authorization and timing follow Event service policy;
 - `EventRsvp.status = NO_SHOW` is written only by the Events service when the creator or an authorized Community coach records a confirmed, not-attended player within 24 hours after the game ends (start when no end is set); the same actors may restore it to `CONFIRMED` within that window; `ATTENDED` is never overwritten and the player cannot cancel or rejoin over it; no audit row, sanction or public projection is attached;
 - `EventShare` is the Events-owned, revocable share link of a Play game: `tokenHash` (SHA-256, unique; the raw token is shown once and never stored), `eventId` (cascade), `createdByUserId`, `revokedAt`. At most one active link per game; the public projection excludes roster, organiser, fee, exact address and, for an invite-only game, the game id.

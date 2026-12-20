@@ -1,4 +1,3 @@
-import type { RefereeTeammatePage } from "@hooma/contracts/profile";
 import type {
   TeamCapabilityInput,
   TeamChallengeCreateInput,
@@ -43,7 +42,6 @@ export interface TeamRepository {
   getManaged(teamId: string, userId: string, anyTeam: boolean): Promise<unknown | null>;
   isMember(teamId: string, userId: string, anyTeam: boolean): Promise<boolean>;
   listMine(userId: string): Promise<unknown>;
-  listRefereeTeammates(userId: string, cursor?: string): Promise<RefereeTeammatePage>;
   listManaged(userId: string): Promise<unknown>;
   access(teamId: string, userId: string): Promise<TeamAccessRecord | null>;
   /** An active player or a Coach/Assistant of an active Team. */

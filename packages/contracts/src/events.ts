@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { GeographicCoordinates } from "./geolocation/coordinates.js";
 import { cashCurrencySchema } from "./money.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
@@ -7,22 +6,12 @@ export const playDisplayFrequencySchema = z.enum(["CURRENT", "WEEKLY", "BIWEEKLY
 export type PlayDisplayFrequency = z.infer<typeof playDisplayFrequencySchema>;
 
 export const playShareGroupKindSchema = z.enum(["HOOMA", "ATHLETES"]);
-const playHoomaShare = z
-  .object({ kind: z.literal("HOOMA"), targetId: z.string().trim().min(1).max(128) })
-  .strict();
-const playAthletesShare = z
-  .object({ kind: z.literal("ATHLETES"), targetId: z.string().trim().min(1).max(128) })
-  .strict();
-export const playShareGroupSchema = z.discriminatedUnion("kind", [
-  playHoomaShare,
-  playAthletesShare,
-]);
 export const playShareAudienceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("EVERYONE") }).strict(),
-  playHoomaShare,
-  playAthletesShare,
+  z.object({ kind: z.literal("HOOMA"), targetId: z.string().trim().min(1).max(128) }).strict(),
+  z.object({ kind: z.literal("ATHLETES"), targetId: z.string().trim().min(1).max(128) }).strict(),
 ]);
-export type PlayShareGroup = z.infer<typeof playShareGroupSchema>;
+export type PlayShareGroup = Exclude<z.infer<typeof playShareAudienceSchema>, { kind: "EVERYONE" }>;
 const playShareTargetSchema = z.object({
   kind: playShareGroupKindSchema,
   id: z.string().min(1),
@@ -236,21 +225,6 @@ export type PublicEvent = {
   readonly playDetails: PublicEventPlayDetails | null;
   readonly watchDetails: PublicWatchMatchDetails | PublicWatchCulturalDetails | null;
   readonly _count: { readonly rsvps: number; readonly checkIns: number };
-};
-
-/** Names are returned only on the authenticated, authorized Play match detail. */
-export type PlayAvailablePlayer = Pick<PlayMatchCreator, "username" | "displayName">;
-
-/** Exact match coordinates are provided only by authorized directions and management reads. */
-export type ManagedEventDetail = PublicEvent & {
-  readonly venuePin?: GeographicCoordinates | null;
-};
-
-export type PlayMatchDetail = PublicEvent & {
-  readonly hasVenuePin?: boolean;
-  readonly availablePlayers: readonly PlayAvailablePlayer[];
-  /** Viewer-only navigation hint, not permission to control the match. */
-  readonly viewerHasRefereeAssignment?: boolean;
 };
 
 export type PublicEventPage = {

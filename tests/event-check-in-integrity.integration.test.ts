@@ -142,7 +142,7 @@ async function expectError(response: Response, status: number, code: string) {
   assert.equal(body.error.code, code);
 }
 
-test("Watch self-check-in preserves timing, coordinates, lifecycle and retry integrity", async () => {
+test("Event check-in integrity contract", async () => {
   await resetDatabase();
   const app = createApp(config, createContainer(config));
   const server = app.listen(0, "127.0.0.1");
@@ -167,17 +167,7 @@ test("Watch self-check-in preserves timing, coordinates, lifecycle and retry int
     const racing = await register(base, "checkin_race");
     const concurrent = await register(base, "checkin_concurrent");
     const community = await createCommunity(base, founder.cookie);
-    const event = await db.event.create({
-      data: {
-        type: "WATCH",
-        title: "Watch check-in contract",
-        communityId: community.id,
-        createdByUserId: founder.userId,
-        startsAt: new Date(Date.now() + 2 * 60 * 60_000),
-        timezone: "Africa/Tunis",
-        capacity: 20,
-      },
-    });
+    const event = await createPlayEvent(base, founder.cookie, community.id);
 
     await db.communityMembership.create({
       data: {
@@ -297,10 +287,18 @@ test("Watch self-check-in preserves timing, coordinates, lifecycle and retry int
       data: {
         communityId: community.id,
         createdByUserId: founder.userId,
-        type: "WATCH",
+        type: "PLAY",
         title: "Race check-in",
         startsAt: new Date(Date.now() + 30 * 60_000),
         timezone: "Africa/Tunis",
+      },
+    });
+    await db.playEventDetails.create({
+      data: {
+        eventId: raceEvent.id,
+        pitchType: "FIVE_A_SIDE",
+        skillLevel: "MIXED",
+        format: "FIVE_V_FIVE",
       },
     });
     await db.eventRsvp.create({
@@ -372,116 +370,6 @@ test("Watch self-check-in preserves timing, coordinates, lifecycle and retry int
     await new Promise<void>((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
     });
-    await resetDatabase();
-  }
-});
-
-test("Play attendance belongs only to the creator and does not fabricate check-in evidence", async () => {
-  await resetDatabase();
-  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
-  await new Promise<void>((resolve) => server.once("listening", resolve));
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
-  const base = `http://127.0.0.1:${address.port}`;
-  try {
-    const owner = await register(base, "rollcall_owner");
-    const player = await register(base, "rollcall_player");
-    const coach = await register(base, "rollcall_coach");
-    const waitlisted = await register(base, "rollcall_waitlisted");
-    const racer = await register(base, "rollcall_racer");
-    const community = await createCommunity(base, owner.cookie);
-    const event = await createPlayEvent(base, owner.cookie, community.id);
-    await db.communityMembership.create({
-      data: { communityId: community.id, userId: coach.userId, role: "COACH" },
-    });
-    await db.eventRsvp.createMany({
-      data: [
-        { eventId: event.id, userId: player.userId, status: "CONFIRMED" },
-        { eventId: event.id, userId: waitlisted.userId, status: "WAITLISTED" },
-        { eventId: event.id, userId: racer.userId, status: "CONFIRMED" },
-      ],
-    });
-    const mark = (target: string, cookie = owner.cookie) =>
-      fetch(`${base}/api/v1/events/${event.id}/attendance/${target}/attended`, {
-        method: "PUT",
-        headers: headers(cookie),
-      });
-    await expectError(await mark(player.userId), 409, "EVENT_ATTENDANCE_WINDOW_CLOSED");
-    await db.event.update({
-      where: { id: event.id },
-      data: { startsAt: new Date(Date.now() - 60_000) },
-    });
-    await expectError(
-      await checkIn(base, event.id, player.cookie),
-      403,
-      "EVENT_PLAY_ATTENDANCE_ORGANIZER_ONLY",
-    );
-    await expectError(
-      await mark(player.userId, player.cookie),
-      403,
-      "EVENT_PLAY_ATTENDANCE_ORGANIZER_ONLY",
-    );
-    await expectError(
-      await mark(player.userId, coach.cookie),
-      403,
-      "EVENT_PLAY_ATTENDANCE_ORGANIZER_ONLY",
-    );
-    await expectError(await mark(waitlisted.userId), 409, "EVENT_ATTENDANCE_NOT_ELIGIBLE");
-    await expectError(await mark(owner.userId), 409, "EVENT_ATTENDANCE_NOT_ELIGIBLE");
-    const listing = await fetch(`${base}/api/v1/play/player-listing`, {
-      method: "PATCH",
-      headers: headers(player.cookie),
-      body: JSON.stringify({ isPublished: true, lookingForGame: true }),
-    });
-    assert.equal(listing.status, 200);
-    async function cardAttendance() {
-      const listingResponse = await fetch(`${base}/api/public/v1/play/player-listings`);
-      const body = await listingResponse.json();
-      return body.items.find(
-        (item: { presentation?: { username: string } }) =>
-          item.presentation?.username === "rollcall_player",
-      ).attendance;
-    }
-    assert.deepEqual(await cardAttendance(), { attended: 0, recorded: 0, rate: null });
-    const marks = await Promise.all([mark(player.userId), mark(player.userId)]);
-    assert.deepEqual(await cardAttendance(), { attended: 1, recorded: 1, rate: null });
-
-    assert.deepEqual(
-      marks.map((response) => response.status),
-      [204, 204],
-    );
-    const attended = await db.eventRsvp.findUniqueOrThrow({
-      where: { eventId_userId: { eventId: event.id, userId: player.userId } },
-    });
-    assert.equal(attended.status, "ATTENDED");
-    assert.equal(attended.checkedInAt, null);
-    assert.equal(await db.eventCheckIn.count({ where: { eventId: event.id } }), 0);
-    const roster = await fetch(`${base}/api/v1/events/${event.id}/attendance`, {
-      headers: headers(owner.cookie),
-    });
-    const result = await roster.json();
-    assert.equal(result.presentWindow.open, true);
-    assert.equal(
-      result.players.find((row: { userId: string }) => row.userId === player.userId).status,
-      "ATTENDED",
-    );
-    const [cancel, markRace] = await Promise.all([
-      fetch(`${base}/api/v1/events/${event.id}/rsvp`, {
-        method: "DELETE",
-        headers: headers(racer.cookie),
-      }),
-      mark(racer.userId),
-    ]);
-    assert.equal([cancel.status === 200, markRace.status === 204].filter(Boolean).length, 1);
-    await db.event.update({
-      where: { id: event.id },
-      data: { startsAt: new Date(Date.now() - 25 * 3_600_000) },
-    });
-    await expectError(await mark(player.userId), 409, "EVENT_ATTENDANCE_WINDOW_CLOSED");
-  } finally {
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
     await resetDatabase();
   }
 });

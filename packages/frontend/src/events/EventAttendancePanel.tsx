@@ -23,7 +23,7 @@ function isRoster(value: unknown): value is EventAttendanceRoster {
   );
 }
 
-/** Official Play attendance and the existing no-show controls share the Events roster. */
+/** Organiser attendance: mark a confirmed player as a no-show, or undo it, within the Events-owned window. */
 export function EventAttendancePanel({ eventId }: { readonly eventId: string }) {
   const { t } = useHoomaTranslation("play");
   const eventApi = useEventApi();
@@ -50,12 +50,11 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
     void load();
   }, [load]);
 
-  async function record(player: EventAttendancePlayer, action: "attended" | "noShow") {
+  async function toggle(player: EventAttendancePlayer) {
     setPending(player.userId);
     setError("");
     try {
-      if (action === "attended") await eventApi.markAttended(eventId, player.userId);
-      else await eventApi.setNoShow(eventId, player.userId, player.status !== "NO_SHOW");
+      await eventApi.setNoShow(eventId, player.userId, player.status !== "NO_SHOW");
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : playText("updateAttendanceError"));
@@ -75,13 +74,6 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
   return (
     <div className="play-attendance" aria-labelledby="play-attendance-title">
       <h3 id="play-attendance-title">{t("attendance")}</h3>
-      {players.presentWindow ? (
-        <p>
-          {t(
-            players.presentWindow.open ? "playAttendanceOrganizer" : "playAttendancePresenceClosed",
-          )}
-        </p>
-      ) : null}
       <p>{t("attendanceWindow")}</p>
       {windowOpen ? null : <p>{t("attendanceClosed")}</p>}
       <ul>
@@ -100,21 +92,8 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
                 ? ` · ${t("reconfirmed")}`
                 : ""}
             </span>
-            {players.presentWindow?.open && player.status === "CONFIRMED" ? (
-              <button
-                type="button"
-                disabled={pending !== null}
-                onClick={() => void record(player, "attended")}
-              >
-                {t("markAttended")}
-              </button>
-            ) : null}
             {windowOpen && player.status !== "ATTENDED" ? (
-              <button
-                type="button"
-                disabled={pending !== null}
-                onClick={() => void record(player, "noShow")}
-              >
+              <button type="button" disabled={pending !== null} onClick={() => void toggle(player)}>
                 {player.status === "NO_SHOW" ? t("undoNoShow") : t("markNoShow")}
               </button>
             ) : null}

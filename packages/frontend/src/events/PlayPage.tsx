@@ -929,16 +929,6 @@ export function PlayPage({
                         title={managedEvent.title}
                         dateLabel={formatDate(managedEvent.startsAt, language)}
                         format="Organizer"
-                        availabilityLabel={
-                          managedEvent.capacity == null || managedEvent._count?.rsvps == null
-                            ? null
-                            : t("sharedSpots", {
-                                count: Math.max(
-                                  0,
-                                  managedEvent.capacity - managedEvent._count.rsvps,
-                                ),
-                              })
-                        }
                         href={`/events/${managedEvent.id}`}
                       />
                     ))}

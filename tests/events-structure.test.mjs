@@ -60,21 +60,12 @@ test("PLAY create form requires a canonical Pitch or a complete manual venue", a
   assert.match(contracts, /Choose a HOOMA Pitch or add a game location, not both/);
   assert.match(
     createPage,
-    /<PlayVenuePicker\s+pitches=\{pitches\}\s+initialPlaceId=\{playPrefill\.placeId\}\s+allowManualVenue=\{!playPrefill\.pitchBookingId\}\s+initialManualVenue=\{replayPrefill\?\.manualVenue\}\s+\/>/,
+    /<PlayVenuePicker\s+pitches=\{pitches\}\s+initialPlaceId=\{playPrefill\.placeId\}\s+initialManualVenue=\{replayPrefill\?\.manualVenue\}\s+\/>/,
   );
   assert.match(picker, /t\("wherePlaying"\)/);
   assert.match(picker, /<details/);
   assert.match(picker, /<summary/);
-  assert.match(
-    picker,
-    /<\/details>\s+\{allowManualVenue \? \([\s\S]*onClick=\{chooseManual\}[\s\S]*t\("otherLocation"\)/,
-  );
-  const pitchResults = picker.slice(
-    picker.indexOf("matchingPitches.slice"),
-    picker.indexOf("!matchingPitches.length"),
-  );
-  assert.match(pitchResults, /className="play-venue-picker__pitch"[\s\S]*choosePitch\(place.id\)/);
-  assert.doesNotMatch(pitchResults, /game-location-picker__result/);
+  assert.match(picker, /t\("otherLocation"\)/);
   assert.doesNotMatch(
     createPage,
     /playFindCountry|playCountryLookupNote|countryOverride|searchLocations/,
@@ -83,11 +74,6 @@ test("PLAY create form requires a canonical Pitch or a complete manual venue", a
   assert.match(picker, /name="placeId"/);
   assert.match(picker, /name="venueName"/);
   assert.match(picker, /name="address"/);
-  const playForm = createPage.slice(createPage.indexOf('<section className="play-create-game"'));
-  assert.match(playForm, /<header className="play-create-game__header">[\s\S]*?<h1/);
-  assert.match(playForm, /<form className="play-create-game__form" onSubmit=\{submitPlay\}>/);
-  assert.equal([...playForm.matchAll(/<form\b/g)].length, 1);
-  assert.doesNotMatch(playForm, /<dialog|className="event-form panel"/);
 });
 
 test("Public Event response has one shared contract authority", async () => {
@@ -141,61 +127,5 @@ test("older matches retain their pitch type without calling it a surface", async
   assert.match(
     page,
     /play\?\.pitchSurface \? \([\s\S]*?t\("pitchSurface"\)[\s\S]*?\) : \([\s\S]*?t\("pitchType"\)[\s\S]*?pretty\(play\?\.pitchType\)/,
-  );
-});
-
-test("Play match links distinguish the referee's record from the current match board", async () => {
-  const detail = await readFile("packages/frontend/src/events/EventDetailPage.tsx", "utf8");
-  assert.match(detail, /to="\/referee\/center\/record">\s*\{t\("refereeBoard"\)\}/);
-  assert.match(
-    detail,
-    /to=\{refereeFixtureHref\(\{ type: "PLAY", eventId \}\)\}\s*>\s*\{t\("matchRefereeBoard"\)\}/,
-  );
-});
-
-test("Play referee picker waits for the account and resets when its identity changes", async () => {
-  const page = await readFile("packages/frontend/src/events/CreateEventPage.tsx", "utf8");
-  const picker = await readFile("packages/frontend/src/events/PlayCreateRefereeField.tsx", "utf8");
-  assert.match(
-    page,
-    /<PlayCreateRefereeField\s+key=\{me\?\.id\}[\s\S]*?\sbusy=\{pending \|\| !me\}\s*\/>/,
-  );
-  assert.match(picker, /aria-label=\{t\("refereeCreateOptional"\)\}[\s\S]*?disabled=\{busy\}/);
-});
-
-test("Play referee picker shows self-officiating copy only for the organizer's handle", async () => {
-  const picker = await readFile("packages/frontend/src/events/PlayCreateRefereeField.tsx", "utf8");
-  assert.match(
-    picker,
-    /const selectedUsername = refereeUsernameSchema\.safeParse\(username\)\.data;/,
-  );
-  assert.match(
-    picker,
-    /selectedUsername === organizer\?\.username\s*\? "refereeCreateSelfReady"\s*:\s*"refereeCreatePending"/,
-  );
-  for (const locale of ["en", "ar", "fr", "de", "it", "es", "pt-BR"]) {
-    const catalog = await readFile(`packages/ui/src/i18n/catalogs/${locale}/play.ts`, "utf8");
-    assert.match(catalog, /refereeCreateSelfReady: ".+"/);
-  }
-});
-
-test("Play venue choices share a row with a full-width dropdown and a separate manual form", async () => {
-  const picker = await readFile("packages/frontend/src/events/PlayVenuePicker.tsx", "utf8");
-  const css = await readFile("packages/frontend/src/events/play.css", "utf8");
-  assert.match(
-    picker,
-    /className="play-venue-picker__choices">[\s\S]*?<details[\s\S]*?<\/details>[\s\S]*?className="play-venue-picker__manual-choice game-location-picker__choice-control"[\s\S]*?<\/button>[\s\S]*?<\/div>[\s\S]*?className="game-location-picker__manual"/,
-  );
-  assert.match(
-    css,
-    /\.play-venue-picker__choices:has\(> \.play-venue-picker__manual-choice\) \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/,
-  );
-  assert.match(css, /\.play-venue-picker__dropdown \{[^}]*grid-column: 1 \/ -1;/);
-  assert.match(picker, /<summary className="game-location-picker__choice-control"/);
-  assert.doesNotMatch(css, /--hooma-play-manual-venue/);
-  const sharedCss = await readFile("packages/frontend/src/game-location/game-location.css", "utf8");
-  assert.match(
-    sharedCss,
-    /\.game-location-picker__choice-control,[\s\S]*?border-radius: 14px;\s*background: transparent;/,
   );
 });
