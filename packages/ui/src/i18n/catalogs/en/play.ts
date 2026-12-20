@@ -124,7 +124,6 @@ const play = {
   pitchContributionTbd: "Paid · contribution TBD",
   pitchContributionPerPlayer: "{{amount}} per player",
   pitchContributionInvalid: "Enter a positive amount with valid currency decimals.",
-  venueCountry: "Venue country",
   playShareWith: "Share with",
   playShareEveryone: "Everyone",
   playShareAthletes: "Athlete Community",
@@ -171,11 +170,6 @@ const play = {
   playFrequency_MONTHLY: "Monthly",
   playMatchFrequency: "Match frequency",
   playFrequencyHint: "Shown on the match page. No extra games are created.",
-  playCountryAutomatic: "Automatic",
-  playFindCountry: "Find country from address",
-  playCountryLookupNote:
-    "This sends the venue address to OpenStreetMap. Or choose the country yourself.",
-  playCountryNotFound: "Could not identify one country. Choose it yourself.",
   freeEntry:
     "Paid game entry is intentionally disabled until Cash and Telegram Stars are wired into Payments.",
   publishing: "Publishing…",

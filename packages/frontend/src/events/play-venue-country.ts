@@ -1,5 +1,4 @@
 import { ISO_3166_ALPHA_2_CODES } from "@hooma/contracts";
-import type { GeocodedLocation } from "@hooma/contracts/geolocation";
 
 export function countryFromVenueAddress(address: string, language: string): string | null {
   // Use a complete final address component, not a substring or the organiser's location.
@@ -14,11 +13,4 @@ export function countryFromVenueAddress(address: string, language: string): stri
     if (matches.length === 1) return matches[0]!;
   }
   return null;
-}
-
-export function countryFromVenueLookup(results: readonly GeocodedLocation[]): string | null {
-  const first = results[0]?.external?.address.countryCode;
-  return first && results.every((result) => result.external?.address.countryCode === first)
-    ? first
-    : null;
 }

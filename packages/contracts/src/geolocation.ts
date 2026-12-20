@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
 import type { GeoJsonPosition } from "./geolocation/coordinates.js";
 
 export const locationSearchInputSchema = z
@@ -61,7 +60,6 @@ export const geocodedLocationSchema = locationReverseInputSchema.extend({
         region: locationText.optional(),
         postcode: locationText.optional(),
         country: locationText.optional(),
-        countryCode: z.string().refine(isIso3166Alpha2).optional(),
       }),
     })
     .optional(),

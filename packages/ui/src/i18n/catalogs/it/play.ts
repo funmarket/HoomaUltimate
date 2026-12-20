@@ -125,7 +125,6 @@ const play = {
   pitchContributionTbd: "A pagamento · importo da definire",
   pitchContributionPerPlayer: "{{amount}} per giocatore",
   pitchContributionInvalid: "Inserisci un importo positivo valido.",
-  venueCountry: "Paese del campo",
   playShareWith: "Condividi con",
   playShareEveryone: "Tutti",
   playShareAthletes: "Community Atleti",
@@ -172,11 +171,6 @@ const play = {
   playFrequency_MONTHLY: "Ogni mese",
   playMatchFrequency: "Frequenza della partita",
   playFrequencyHint: "Visibile nella pagina della partita. Non vengono create altre partite.",
-  playCountryAutomatic: "Automatico",
-  playFindCountry: "Trova paese dall’indirizzo",
-  playCountryLookupNote:
-    "La ricerca invia l’indirizzo del campo a OpenStreetMap. Puoi anche scegliere il paese.",
-  playCountryNotFound: "Paese non identificato. Selezionalo manualmente.",
   freeEntry:
     "L’iscrizione a pagamento è disattivata fino all’integrazione dei contanti e di Telegram Stars nei pagamenti.",
   publishing: "Pubblicazione…",

@@ -23,6 +23,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
   constructor(
     private readonly db: PrismaClient,
     private readonly publicTeamFilter: Prisma.TeamWhereInput,
+    private readonly countPublicPlayGames?: (userId: string) => Promise<number>,
   ) {}
 
   async createWebIdentity(input: {
@@ -221,6 +222,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
     const presentation = await this.db.userPresentation.findUnique({
       where: { username },
       select: {
+        userId: true,
         username: true,
         displayName: true,
         photoUrl: true,
@@ -257,7 +259,9 @@ export class PrismaIdentityRepository implements IdentityRepository {
       presentation.refereeDirectoryOptIn &&
       presentation.user.identities.includes("REFEREE") &&
       presentation.user.sanctionsReceived.length === 0;
+    const playGamesOrganized = await this.countPublicPlayGames?.(presentation.userId);
     return {
+      ...(playGamesOrganized !== undefined && { playGamesOrganized }),
       ...(refereeHireAvailable && { refereeHireAvailable: true as const }),
       presentation: {
         username: presentation.username,

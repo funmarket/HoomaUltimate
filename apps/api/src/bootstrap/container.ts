@@ -127,7 +127,10 @@ import { EventShareService } from "../modules/events/application/event-share.ser
 import { PrismaEventShareRepository } from "../modules/events/infrastructure/prisma-event-share.repository.js";
 import { EventService } from "../modules/events/application/event.service.js";
 import { WatchCulturalPosterService } from "../modules/events/application/watch-cultural-poster.service.js";
-import { PrismaEventRepository } from "../modules/events/infrastructure/prisma-event.repository.js";
+import {
+  PrismaEventRepository,
+  countPublicPlayOrganizerGames,
+} from "../modules/events/infrastructure/prisma-event.repository.js";
 import { PrismaWatchCulturalPosterRepository } from "../modules/events/infrastructure/prisma-watch-cultural-poster.repository.js";
 import { WatchMatchLogoService } from "../modules/events/application/watch-match-logo.service.js";
 import { PrismaWatchMatchLogoRepository } from "../modules/events/infrastructure/prisma-watch-match-logo.repository.js";
@@ -285,7 +288,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     mediaStorageScope ?? null,
   );
-  const identityRepository = new PrismaIdentityRepository(database, publicTeamWhere());
+  const identityRepository = new PrismaIdentityRepository(database, publicTeamWhere(), (userId) =>
+    countPublicPlayOrganizerGames(database, userId),
+  );
   const webSessionActivity = new PrismaWebSessionActivity(database);
   const identityService = new IdentityService(
     identityRepository,

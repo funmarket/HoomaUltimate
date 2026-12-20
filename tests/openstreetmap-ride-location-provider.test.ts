@@ -46,13 +46,7 @@ test("address search uses the configured OpenStreetMap-compatible endpoint and p
           category: "boundary",
           type: "administrative",
           namedetails: { name: "تونس", "name:fr": "Tunis", "name:en": "Tunis", private: "ignored" },
-          address: {
-            city: "Tunis",
-            country: "Tunisia",
-            country_code: "tn",
-            state: 7,
-            private: "ignored",
-          },
+          address: { city: "Tunis", country: "Tunisia", state: 7, private: "ignored" },
         },
       ]);
     },
@@ -71,7 +65,7 @@ test("address search uses the configured OpenStreetMap-compatible endpoint and p
         category: "boundary",
         type: "administrative",
         names: { local: "تونس", fr: "Tunis", en: "Tunis" },
-        address: { locality: "Tunis", country: "Tunisia", countryCode: "TN" },
+        address: { locality: "Tunis", country: "Tunisia" },
       },
     },
   ]);

@@ -11,11 +11,10 @@ import {
   supportedCashCurrencies,
 } from "@hooma/contracts/money";
 import { useHoomaTranslation } from "@hooma/ui";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   FOOTBALL_FORMATS,
-  ISO_3166_ALPHA_2_CODES,
   FOOTBALL_FORMAT_PLAYER_COUNTS,
   footballFormatLabel,
   footballFormatSchema,
@@ -26,9 +25,8 @@ import {
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
-import { searchLocations } from "../maps/location-api";
-import { countryFromVenueAddress, countryFromVenueLookup } from "./play-venue-country";
-import { GameLocationPicker } from "../game-location/GameLocationPicker";
+import { countryFromVenueAddress } from "./play-venue-country";
+import { PlayVenuePicker } from "./PlayVenuePicker";
 import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
@@ -66,54 +64,6 @@ export function CreateEventPage() {
   const defaultVisibility = playPrefill.visibility === "PRIVATE" ? "PRIVATE" : "OPEN";
   const [visibility, setVisibility] = useState<PlayEventVisibility>(defaultVisibility);
   const [shareGroup, setShareGroup] = useState<PlayShareGroup["kind"] | "EVERYONE">("EVERYONE");
-  const [pitchCountry, setPitchCountry] = useState<string | null>(null);
-  const [countryOverride, setCountryOverride] = useState<string | null>(null);
-  const changeVenueCountry = useCallback((country: string | null) => {
-    setPitchCountry(country);
-    setCountryOverride(null);
-  }, []);
-  const [manualAddress, setManualAddress] = useState<string | null>(null);
-  const [countryLookup, setCountryLookup] = useState<{
-    address: string;
-    pending: boolean;
-    country: string | null;
-  }>();
-  const countryLookupRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => countryLookupRequest.current?.abort(), []);
-  const changeManualAddress = useCallback((address: string | null) => {
-    countryLookupRequest.current?.abort();
-    setCountryLookup(undefined);
-    setManualAddress(address);
-  }, []);
-  const addressQuery = manualAddress?.trim() ?? "";
-  const literalCountry = useMemo(
-    () => countryFromVenueAddress(addressQuery, language),
-    [addressQuery, language],
-  );
-  const currentCountryLookup = countryLookup?.address === addressQuery ? countryLookup : undefined;
-  const detectedCountry = pitchCountry ?? literalCountry ?? currentCountryLookup?.country ?? null;
-
-  async function detectAddressCountry() {
-    if (!addressQuery || addressQuery.length > 200 || currentCountryLookup?.pending) return;
-    const request = new AbortController();
-    countryLookupRequest.current?.abort();
-    countryLookupRequest.current = request;
-    setCountryLookup({ address: addressQuery, pending: true, country: null });
-    let country = null;
-    try {
-      country = countryFromVenueLookup(
-        await searchLocations(transport, addressQuery, request.signal),
-      );
-    } catch {
-      // Lookup failure must not prevent entering the country or publishing the match.
-    }
-    if (!request.signal.aborted)
-      setCountryLookup({ address: addressQuery, pending: false, country });
-  }
-  const countryNames = useMemo(
-    () => new Intl.DisplayNames(language, { type: "region" }),
-    [language],
-  );
   const [error, setError] = useState("");
   const [createdWatchId, setCreatedWatchId] = useState("");
   const [pendingPoster, setPendingPoster] = useState<File | null>(null);
@@ -334,7 +284,11 @@ export function CreateEventPage() {
       setError(playText("playShareChooseTarget"));
       return;
     }
-    const venueCountryCode = countryOverride ?? detectedCountry;
+    const venueCountryCode = placeId
+      ? pitches.find((pitch) => pitch.place.id === placeId)?.place.countryCode
+      : address
+        ? countryFromVenueAddress(address, language)
+        : null;
     const pitchSurface = playPitchSurfaceSchema.safeParse(data.get("pitchSurface"));
     if (!pitchSurface.success) return;
     const currency = cashCurrencySchema.parse(data.get("pitchCurrency") ?? "TND");
@@ -479,50 +433,7 @@ export function CreateEventPage() {
               {scheduleFields}
             </>
           ) : null}
-          <GameLocationPicker
-            play
-            required
-            pitches={pitches}
-            initialPlaceId={playPrefill.placeId}
-            onCountryChange={changeVenueCountry}
-            onManualAddressChange={changeManualAddress}
-          />
-          <label>
-            {t("venueCountry")}
-            <select
-              value={countryOverride ?? detectedCountry ?? ""}
-              onChange={(event) => setCountryOverride(event.target.value || null)}
-            >
-              <option value="">{t("playCountryAutomatic")}</option>
-              {ISO_3166_ALPHA_2_CODES.map((country) => (
-                <option key={country} value={country}>
-                  {countryNames.of(country) ?? country}
-                </option>
-              ))}
-            </select>
-          </label>
-          {manualAddress !== null &&
-          !literalCountry &&
-          !countryOverride &&
-          !currentCountryLookup?.country ? (
-            <>
-              <button
-                type="button"
-                className="hooma-outline-control hooma-action"
-                disabled={
-                  !addressQuery || addressQuery.length > 200 || currentCountryLookup?.pending
-                }
-                onClick={() => void detectAddressCountry()}
-              >
-                {t("playFindCountry")}
-              </button>
-              <small aria-live="polite">
-                {currentCountryLookup && !currentCountryLookup.pending
-                  ? t("playCountryNotFound")
-                  : t("playCountryLookupNote")}
-              </small>
-            </>
-          ) : null}
+          <PlayVenuePicker pitches={pitches} initialPlaceId={playPrefill.placeId} />
           {error === playText("playVenueRequired") ? (
             <p role="alert" className="error">
               {error}

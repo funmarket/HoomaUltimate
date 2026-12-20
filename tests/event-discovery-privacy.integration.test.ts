@@ -351,6 +351,21 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     });
     assert.equal(privateDetail.status, 404);
 
+    await db.event.updateMany({
+      where: { id: { in: [openEvent.id, privateEvent.id, cancelledEvent.id, completedEvent.id] } },
+      data: { startsAt: new Date(Date.now() - 60 * 60_000) },
+    });
+    const organizerProfile = await fetch(
+      `${base}/api/public/v1/profiles/discovery_privacy_founder`,
+    );
+    assert.equal(organizerProfile.status, 200);
+    assert.equal((await organizerProfile.json()).playGamesOrganized, 2);
+    const outsiderProfile = await fetch(
+      `${base}/api/public/v1/profiles/discovery_privacy_outsider`,
+    );
+    assert.equal(outsiderProfile.status, 200);
+    assert.equal((await outsiderProfile.json()).playGamesOrganized, 0);
+
     for (const [eventId, cookie] of [
       [openEvent.id, outsiderCookie],
       [privateEvent.id, founderCookie],
@@ -364,6 +379,7 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
         username: "discovery_privacy_founder",
         displayName: "discovery_privacy_founder",
         photoUrl: null,
+        playGamesOrganized: 2,
       });
       assert.equal("createdByUserId" in body, false);
     }

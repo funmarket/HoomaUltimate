@@ -3,7 +3,6 @@ import {
   locationLanguageTagSchema,
   maxLocationNameLanguages,
 } from "@hooma/contracts/geolocation";
-import { ISO_3166_ALPHA_2_CODES } from "@hooma/contracts";
 import { createHash } from "node:crypto";
 import { LocationProviderError } from "../application/location-provider-error.js";
 import type {
@@ -157,7 +156,6 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
       });
     const address = record(result.address);
     const names = record(result.namedetails);
-    const countryCode = text(address.country_code)?.toUpperCase();
     const id =
       typeof result.osm_id === "number" && Number.isSafeInteger(result.osm_id)
         ? String(result.osm_id)
@@ -184,10 +182,6 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
           region: text(address.state),
           postcode: text(address.postcode),
           country: text(address.country),
-          countryCode:
-            countryCode && ISO_3166_ALPHA_2_CODES.some((code) => code === countryCode)
-              ? countryCode
-              : undefined,
         },
       },
     });
@@ -198,7 +192,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     input: string,
     load: () => Promise<readonly LocationResult[]>,
   ): Promise<readonly LocationResult[]> {
-    const key = `hooma:ride:openstreetmap:geocoder-cache:v4:${createHash("sha256")
+    const key = `hooma:ride:openstreetmap:geocoder-cache:v3:${createHash("sha256")
       .update(`${this.baseUrl.href}:${operation}:${input.toLocaleLowerCase()}`)
       .digest("hex")}`;
     const cached = await this.readCache(key);

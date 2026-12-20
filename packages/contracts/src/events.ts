@@ -190,6 +190,7 @@ export type PublicWatchCulturalDetails = {
 };
 
 export type PlayMatchCreator = {
+  readonly playGamesOrganized?: number | undefined;
   readonly username: string;
   readonly displayName: string;
   readonly photoUrl: string | null;

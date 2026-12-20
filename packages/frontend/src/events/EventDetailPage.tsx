@@ -455,11 +455,23 @@ export function EventDetailPage({
                       setOpenCreator({ eventId, username: creator.username });
                     }}
                   >
+                    {creator.displayName.toLowerCase() !== creator.username.toLowerCase() ? (
+                      <>
+                        <bdi>{creator.displayName}</bdi>{" "}
+                      </>
+                    ) : null}
                     <bdi>@{creator.username}</bdi>
                   </button>
                 ) : (
                   <bdi>@{creator.username}</bdi>
                 )}
+                {creator.playGamesOrganized != null ? (
+                  <span>
+                    {" · "}
+                    {commonText("playGamesOrganized")}:{" "}
+                    <bdi>{new Intl.NumberFormat(language).format(creator.playGamesOrganized)}</bdi>
+                  </span>
+                ) : null}
               </div>
             ) : null}
             {CreatorCard &&

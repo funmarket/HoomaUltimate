@@ -1,6 +1,7 @@
 import type { CommonCatalog } from "../types.js";
 
 const common: CommonCatalog = {
+  playGamesOrganized: "Partidos organizados",
   playSharedMatches: "Partidos compartidos",
   account: {
     menuLabel: "Cuenta de HOOMA",

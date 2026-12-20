@@ -1,5 +1,5 @@
 import { useHoomaTranslation } from "@hooma/ui";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 
 import { matchesPlaceQuery } from "../places/place-discovery";
@@ -13,17 +13,11 @@ export function GameLocationPicker({
   initialPlaceId = "",
   disabled = false,
   play = false,
-  required = false,
-  onCountryChange,
-  onManualAddressChange,
 }: {
   readonly pitches: readonly PublicPitch[];
   readonly initialPlaceId?: string;
   readonly disabled?: boolean;
   readonly play?: boolean;
-  readonly required?: boolean;
-  readonly onCountryChange?: (country: string | null) => void;
-  readonly onManualAddressChange?: (address: string | null) => void;
 }) {
   const { t: translatePlay } = useHoomaTranslation("play");
   const t = (key: string, fallback: string) =>
@@ -32,7 +26,6 @@ export function GameLocationPicker({
   const fieldsetRef = useRef<HTMLFieldSetElement>(null);
   const [mode, setMode] = useState<LocationMode>("none");
   const [query, setQuery] = useState("");
-  const [manualAddress, setManualAddress] = useState("");
   const [selectedPlaceId, setSelectedPlaceId] = useState("");
 
   useEffect(() => {
@@ -43,7 +36,6 @@ export function GameLocationPicker({
       setMode("none");
       setQuery("");
       setSelectedPlaceId("");
-      setManualAddress("");
     };
     form.addEventListener("reset", handleReset);
     return () => form.removeEventListener("reset", handleReset);
@@ -55,15 +47,6 @@ export function GameLocationPicker({
   );
 
   const selected = pitches.find((pitch) => pitch.place.id === selectedPlaceId) ?? null;
-  const selectedCountry = selected?.place.countryCode ?? null;
-  // A new venue can share the same country code, but not the previous venue's override.
-  useEffect(
-    () => onCountryChange?.(selectedCountry),
-    [onCountryChange, mode, selectedPlaceId, selectedCountry],
-  );
-  useEffect(() => {
-    onManualAddressChange?.(mode === "manual" ? manualAddress : null);
-  }, [manualAddress, mode, onManualAddressChange]);
 
   useEffect(() => {
     if (
@@ -79,7 +62,6 @@ export function GameLocationPicker({
   function chooseMode(nextMode: LocationMode) {
     selectionEdited.current = true;
     setMode(nextMode);
-    if (nextMode !== "manual") setManualAddress("");
     if (nextMode !== "pitch") {
       setSelectedPlaceId("");
       setQuery("");
@@ -90,15 +72,13 @@ export function GameLocationPicker({
     <fieldset ref={fieldsetRef} className="game-location-picker" disabled={disabled}>
       <legend>
         <span>{t("wherePlaying", "Where are you playing?")}</span>
-        {!required ? <small>{t("optional", "Optional")}</small> : null}
+        <small>{t("optional", "Optional")}</small>
       </legend>
       <p className="game-location-picker__intro">
-        {required
-          ? t("playVenueRequired", "Choose a HOOMA Pitch or enter a venue name and address.")
-          : t(
-              "locationHelp",
-              "Tag an approved HOOMA Pitch, add a one-off location, or leave the venue open for now.",
-            )}
+        {t(
+          "locationHelp",
+          "Tag an approved HOOMA Pitch, add a one-off location, or leave the venue open for now.",
+        )}
       </p>
 
       <div
@@ -229,7 +209,6 @@ export function GameLocationPicker({
             <span>{t("locationName", "Location name")}</span>
             <input
               name="venueName"
-              required={required}
               maxLength={120}
               placeholder={t("locationExample", "e.g. Municipal field")}
             />
@@ -238,12 +217,6 @@ export function GameLocationPicker({
             <span>{t("address", "Address")}</span>
             <input
               name="address"
-              {...(onManualAddressChange && {
-                value: manualAddress,
-                onChange: (event: ChangeEvent<HTMLInputElement>) =>
-                  setManualAddress(event.target.value),
-              })}
-              required={required}
               maxLength={240}
               placeholder={t("addressHint", "Street, area or meeting point")}
             />

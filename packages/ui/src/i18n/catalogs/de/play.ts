@@ -126,7 +126,6 @@ const play = {
   pitchContributionTbd: "Kostenpflichtig · Betrag noch offen",
   pitchContributionPerPlayer: "{{amount}} pro Spieler",
   pitchContributionInvalid: "Gib einen gültigen positiven Betrag ein.",
-  venueCountry: "Land des Spielorts",
   playShareWith: "Teilen mit",
   playShareEveryone: "Allen",
   playShareAthletes: "Athleten-Community",
@@ -173,11 +172,6 @@ const play = {
   playFrequency_MONTHLY: "Monatlich",
   playMatchFrequency: "Spielrhythmus",
   playFrequencyHint: "Wird auf der Spielseite angezeigt. Es werden keine weiteren Spiele erstellt.",
-  playCountryAutomatic: "Automatisch",
-  playFindCountry: "Land anhand der Adresse finden",
-  playCountryLookupNote:
-    "Die Platzadresse wird an OpenStreetMap gesendet. Du kannst das Land auch selbst wählen.",
-  playCountryNotFound: "Kein eindeutiges Land gefunden. Wähle es selbst.",
   freeEntry:
     "Die kostenpflichtige Teilnahme ist deaktiviert, bis Bargeld und Telegram Stars als Zahlungsarten eingebunden sind.",
   publishing: "Wird veröffentlicht…",

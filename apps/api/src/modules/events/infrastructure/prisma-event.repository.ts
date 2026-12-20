@@ -130,6 +130,23 @@ async function requirePlayShareMembership(
     throw new AppError(403, "PLAY_SHARE_MEMBER_REQUIRED", "Active community membership required");
 }
 
+/** Public organizer activity, not a count of completed or private matches. */
+export function countPublicPlayOrganizerGames(
+  db: Pick<PrismaClient, "event">,
+  userId: string,
+  now = new Date(),
+) {
+  return db.event.count({
+    where: {
+      createdByUserId: userId,
+      type: "PLAY",
+      status: { in: ["PUBLISHED", "COMPLETED"] },
+      startsAt: { lte: now },
+      playDetails: { is: { visibility: "OPEN" } },
+    },
+  });
+}
+
 export class PrismaEventRepository implements EventRepository {
   constructor(
     private readonly db: PrismaClient,
@@ -232,7 +249,8 @@ export class PrismaEventRepository implements EventRepository {
       select: publicEventSelect,
     });
     if (!row) return null;
-    const [cultural, cover, creator] = await Promise.all([
+    const includeCreator = includePlayCreator && row.type === "PLAY";
+    const [cultural, cover, creator, playGamesOrganized] = await Promise.all([
       row.type === "WATCH"
         ? this.db.watchCulturalEventDetails.findUnique({ where: { eventId } })
         : null,
@@ -243,19 +261,22 @@ export class PrismaEventRepository implements EventRepository {
             select: { imageUrl: true },
           })
         : null,
-      includePlayCreator && row.type === "PLAY"
+      includeCreator
         ? this.db.userPresentation.findUnique({
             where: { userId: row.createdByUserId },
             select: { username: true, displayName: true, photoUrl: true },
           })
         : null,
+      includeCreator ? countPublicPlayOrganizerGames(this.db, row.createdByUserId) : undefined,
     ]);
     const result: PublicEvent = serializePublicEvent(
       row,
       cultural ?? undefined,
       cover?.imageUrl ?? null,
     );
-    return includePlayCreator && row.type === "PLAY" ? { ...result, creator } : result;
+    return includeCreator
+      ? { ...result, creator: creator ? { ...creator, playGamesOrganized } : null }
+      : result;
   }
 
   async access(eventId: string): Promise<EventAccessRecord | null> {

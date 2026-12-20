@@ -54,19 +54,22 @@ test("Event schema keeps RSVP, formation, check-in, and temporary chat as explic
 test("PLAY create form requires a canonical Pitch or a complete manual venue", async () => {
   const contracts = await readFile("packages/contracts/src/index.ts", "utf8");
   const createPage = await readFile("packages/frontend/src/events/CreateEventPage.tsx", "utf8");
-  const picker = await readFile(
-    "packages/frontend/src/game-location/GameLocationPicker.tsx",
-    "utf8",
-  );
+  const picker = await readFile("packages/frontend/src/events/PlayVenuePicker.tsx", "utf8");
 
   assert.doesNotMatch(contracts, /Canonical Watch Places are only valid for WATCH events/);
   assert.match(contracts, /Choose a HOOMA Pitch or add a game location, not both/);
   assert.match(
     createPage,
-    /<GameLocationPicker\s+play\s+required\s+pitches=\{pitches\}\s+initialPlaceId=\{playPrefill\.placeId\}\s+onCountryChange=\{changeVenueCountry\}\s+onManualAddressChange=\{changeManualAddress\}\s+\/>/,
+    /<PlayVenuePicker pitches=\{pitches\} initialPlaceId=\{playPrefill\.placeId\} \/>/,
   );
-  assert.match(picker, /Where are you playing\?/);
-  assert.match(picker, /!required \? <small>\{t\("optional", "Optional"\)\}<\/small>/);
+  assert.match(picker, /t\("wherePlaying"\)/);
+  assert.match(picker, /<details/);
+  assert.match(picker, /<summary/);
+  assert.match(picker, /t\("otherLocation"\)/);
+  assert.doesNotMatch(
+    createPage,
+    /playFindCountry|playCountryLookupNote|countryOverride|searchLocations/,
+  );
   assert.match(createPage, /!placeId && \(!venueName \|\| !address\)/);
   assert.match(picker, /name="placeId"/);
   assert.match(picker, /name="venueName"/);
@@ -103,21 +106,20 @@ test("Play Again puts one blank schedule before venue; fresh creation keeps venu
   const prefill = await readFile("packages/frontend/src/events/play-event-prefill.ts", "utf8");
   assert.match(
     page,
-    /playPrefill\.isPlayAgain \? \([\s\S]*?\{scheduleFields\}[\s\S]*?<GameLocationPicker[\s\S]*?\{!playPrefill\.isPlayAgain \? scheduleFields : null\}/,
+    /playPrefill\.isPlayAgain \? \([\s\S]*?\{scheduleFields\}[\s\S]*?<PlayVenuePicker[\s\S]*?\{!playPrefill\.isPlayAgain \? scheduleFields : null\}/,
   );
   assert.match(prefill, /startsAt: watchMode \|\| isPlayAgain \? ""/);
   assert.match(prefill, /endsAt: watchMode \|\| isPlayAgain \? ""/);
 });
 
-test("a venue selection change clears the old venue's country override", async () => {
+test("venue country comes from the chosen Pitch or the submitted address, not stale form state", async () => {
   const page = await readFile("packages/frontend/src/events/CreateEventPage.tsx", "utf8");
-  const picker = await readFile(
-    "packages/frontend/src/game-location/GameLocationPicker.tsx",
-    "utf8",
+  assert.match(
+    page,
+    /pitches\.find\(\(pitch\) => pitch\.place\.id === placeId\)\?\.place\.countryCode/,
   );
-  assert.match(page, /onCountryChange=\{changeVenueCountry\}/);
-  assert.match(page, /setPitchCountry\(country\);\s*setCountryOverride\(null\);/);
-  assert.match(picker, /\[onCountryChange, mode, selectedPlaceId, selectedCountry\]/);
+  assert.match(page, /countryFromVenueAddress\(address, language\)/);
+  assert.doesNotMatch(page, /name="country|countryOverride|setPitchCountry/);
 });
 
 test("older matches retain their pitch type without calling it a surface", async () => {
