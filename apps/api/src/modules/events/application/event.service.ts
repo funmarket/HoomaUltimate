@@ -797,7 +797,7 @@ export class EventService {
 
   /** A confirmed player who never checked in is recorded as a no-show; attended players are protected. */
   async markNoShow(userId: string, eventId: string, targetUserId: string): Promise<void> {
-    const access = await this.requireNoShowManage(userId, eventId);
+    const access = await this.requireOrganizerAttendance(userId, eventId);
     this.requireNotOrganizer(access, targetUserId);
     this.requireNoShowWindowOpen(access);
     const outcome = await this.repository.markNoShow(eventId, targetUserId);
@@ -812,7 +812,7 @@ export class EventService {
 
   /** Corrects a mistaken no-show within the same reporting window. */
   async clearNoShow(userId: string, eventId: string, targetUserId: string): Promise<void> {
-    const access = await this.requireNoShowManage(userId, eventId);
+    const access = await this.requireOrganizerAttendance(userId, eventId);
     this.requireNoShowWindowOpen(access);
     const outcome = await this.repository.clearNoShow(eventId, targetUserId);
     if (outcome === "NOT_MARKED")
@@ -830,7 +830,7 @@ export class EventService {
 
   /** The organiser records that a confirmed player came; only the organiser can, and only inside the window. */
   async markAttended(userId: string, eventId: string, targetUserId: string): Promise<void> {
-    const access = await this.requireNoShowManage(userId, eventId);
+    const access = await this.requireOrganizerAttendance(userId, eventId);
     this.requireNotOrganizer(access, targetUserId);
     this.requireAttendanceWindowOpen(access);
     const outcome = await this.repository.markAttended(eventId, targetUserId);
@@ -843,7 +843,7 @@ export class EventService {
 
   /** Corrects an organiser mark in the same window; a genuine check-in is never rewritten. */
   async clearAttended(userId: string, eventId: string, targetUserId: string): Promise<void> {
-    const access = await this.requireNoShowManage(userId, eventId);
+    const access = await this.requireOrganizerAttendance(userId, eventId);
     this.requireAttendanceWindowOpen(access);
     const outcome = await this.repository.clearAttended(eventId, targetUserId);
     if (outcome === "NOT_MARKED")
@@ -853,6 +853,14 @@ export class EventService {
       );
     if (outcome === "CHECKED_IN")
       throw new EventError("EVENT_ATTENDANCE_CHECKED_IN", "A recorded check-in cannot be changed");
+  }
+
+  /** Only the organizer who created the Play game records attendance, not coaches or founders. */
+  private async requireOrganizerAttendance(userId: string, eventId: string) {
+    const access = await this.requireNoShowManage(userId, eventId);
+    if (access.createdByUserId !== userId)
+      throw new EventError("EVENT_MANAGE_FORBIDDEN", "Only the organizer records attendance");
+    return access;
   }
 
   private requireAttendanceWindowOpen(access: EventAccessRecord): void {

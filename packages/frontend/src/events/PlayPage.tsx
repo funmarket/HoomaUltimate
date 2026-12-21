@@ -91,6 +91,7 @@ export function PlayPage({
   const [inviteListing, setInviteListing] = useState<PublicPlayPlayerListing | null>(null);
   const [managedEvents, setManagedEvents] = useState<ManagedPlayEvent[]>([]);
   const [mineGames, setMineGames] = useState<PublicEvent[]>([]);
+  const [mineError, setMineError] = useState("");
   const [inviteEventId, setInviteEventId] = useState("");
   const [inviteLoading, setInviteLoading] = useState(false);
 
@@ -104,10 +105,18 @@ export function PlayPage({
   }, [playApi]);
 
   const loadManagedEvents = useCallback(async () => {
-    const [managed, mine] = await Promise.all([playApi.managedEvents(), playApi.mineEvents()]);
-    setManagedEvents(managed);
-    setMineGames(mine);
+    setManagedEvents(await playApi.managedEvents());
   }, [playApi]);
+
+  /** Your own games: its own request, its own error, reloaded every time the tab opens. */
+  const loadMineGames = useCallback(async () => {
+    setMineError("");
+    try {
+      setMineGames(await playApi.mineEvents());
+    } catch (reason) {
+      setMineError(playFailure(reason, "loadPlayError", protectedError));
+    }
+  }, [playApi, protectedError]);
 
   useEffect(() => {
     setPlayersLoading(true);
@@ -172,26 +181,17 @@ export function PlayPage({
       setActionState(emptyActionState);
       setManagedEvents([]);
       setMineGames([]);
+      setMineError("");
       return;
     }
     let active = true;
     setMemberError("");
-    void Promise.all([
-      playApi.myPlayerListing(),
-      playApi.actionState(),
-      playApi.managedEvents(),
-      // Your own games load independently so one failed list never blocks the rest of the page.
-      playApi.mineEvents().catch((reason) => {
-        if (active) setMemberError(playFailure(reason, "loadPlayError", protectedError));
-        return [] as PublicEvent[];
-      }),
-    ])
-      .then(([listing, currentActions, managed, mine]) => {
+    void Promise.all([playApi.myPlayerListing(), playApi.actionState(), playApi.managedEvents()])
+      .then(([listing, currentActions, managed]) => {
         if (!active) return;
         setMyListing(listing);
         setActionState(currentActions);
         setManagedEvents(managed);
-        setMineGames(mine);
       })
       .catch((reason) => {
         if (active) setMemberError(playFailure(reason, "loadPlayError", protectedError));
@@ -503,7 +503,10 @@ export function PlayPage({
             role="tab"
             aria-selected={activeView === "mine"}
             data-light-tab="neutral"
-            onClick={() => setActiveView("mine")}
+            onClick={() => {
+              setActiveView("mine");
+              void loadMineGames();
+            }}
           >
             {t("mine")}
           </button>
@@ -953,6 +956,7 @@ export function PlayPage({
                   )}
                 </div>
                 <h3 className="play-mine-heading">{t("yourGames")}</h3>
+                {mineError ? <p className="error">{mineError}</p> : null}
                 {upcomingGames.length || pastGames.length ? (
                   <>
                     {upcomingGames.length ? (

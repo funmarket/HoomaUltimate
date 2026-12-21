@@ -370,3 +370,45 @@ test("Attended marking applies to Play only and never writes a Watch RSVP", asyn
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test("Play: only the organizer records attended, and Mine lists only games they created", async () => {
+  const { server, base } = await setup();
+  try {
+    const founder = await register(base, "porg2_founder");
+    const coach = await register(base, "porg2_coach");
+    const player = await register(base, "porg2_player");
+    const community = await createCommunity(base, founder.cookie);
+    await db.communityMembership.create({
+      data: { communityId: community.id, userId: coach.userId, role: "COACH" },
+    });
+    const created = await createPlay(base, founder.cookie, community.id);
+    const event = (await created.json()) as { id: string };
+    await join(base, event.id, player.cookie);
+    await db.event.update({
+      where: { id: event.id },
+      data: { startsAt: new Date(Date.now() + 10 * 60_000) },
+    });
+    const coachMark = await fetch(
+      `${base}/api/v1/events/${event.id}/attendance/${player.userId}/attended`,
+      { method: "PUT", headers: headers(coach.cookie) },
+    );
+    await expectError(coachMark, 403, "EVENT_MANAGE_FORBIDDEN");
+    assert.equal(
+      (
+        await db.eventRsvp.findUniqueOrThrow({
+          where: { eventId_userId: { eventId: event.id, userId: player.userId } },
+        })
+      ).status,
+      "CONFIRMED",
+    );
+
+    // A coach's Mine must not list a game the founder created in that community.
+    const coachMine = await fetch(`${base}/api/v1/play/managed-events?view=mine`, {
+      headers: { cookie: coach.cookie },
+    });
+    const ids = ((await coachMine.json()) as { id: string }[]).map((row) => row.id);
+    assert.equal(ids.includes(event.id), false);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

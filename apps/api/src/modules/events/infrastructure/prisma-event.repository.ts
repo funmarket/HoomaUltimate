@@ -996,24 +996,13 @@ export class PrismaEventRepository implements EventRepository {
     return rows.map((event) => serializePublicEvent(event));
   }
 
-  /** The organiser's own list: their 100 most recent published or completed games, upcoming or past, public or private. */
+  /** The organiser's own list: their most recent published or completed games they created, upcoming or past, public or private. */
   async listMinePlayEvents(userId: string) {
     const rows = await this.db.event.findMany({
       where: {
         type: "PLAY",
         status: { in: ["PUBLISHED", "COMPLETED"] },
-        OR: [
-          { createdByUserId: userId },
-          {
-            community: {
-              is: {
-                memberships: {
-                  some: { userId, leftAt: null, role: { in: ["FOUNDER", "COACH"] } },
-                },
-              },
-            },
-          },
-        ],
+        createdByUserId: userId,
       },
       orderBy: [{ startsAt: "desc" }, { id: "desc" }],
       take: 100,
