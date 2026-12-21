@@ -4,8 +4,8 @@ import { HoomaApiError } from "../http";
 import { createRefereeInviteApi } from "../officiating/referee-invite-api";
 
 /**
- * The organizer copies a link for a referee handle nobody has yet and sends it themselves. Renders nothing when
- * there is no open invite.
+ * The organizer shares (or copies) a link for a referee handle nobody has yet; HOOMA sends nothing. Renders
+ * nothing when there is no open invite.
  */
 export function RefereeInviteCopy({ eventId }: { readonly eventId: string }) {
   const { transport } = useHoomaFrontend();
@@ -37,7 +37,7 @@ export function RefereeInviteCopy({ eventId }: { readonly eventId: string }) {
     return () => controller.abort();
   }, [api, eventId, retry]);
 
-  async function copy() {
+  async function share() {
     setMessage("");
     setManual("");
     let url: string;
@@ -46,6 +46,16 @@ export function RefereeInviteCopy({ eventId }: { readonly eventId: string }) {
     } catch {
       setMessage("The invite link is unavailable right now.");
       return;
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "HOOMA referee invite", url });
+        setMessage("Invite shared.");
+        return;
+      } catch (reason) {
+        // A dismissed share sheet ends the action; copying only applies when sharing is unavailable.
+        if (reason instanceof DOMException && reason.name === "AbortError") return;
+      }
     }
     try {
       await navigator.clipboard.writeText(url);
@@ -68,8 +78,8 @@ export function RefereeInviteCopy({ eventId }: { readonly eventId: string }) {
   return (
     <div className="play-share">
       <p>Referee @{invite.handle} isn’t on HOOMA yet.</p>
-      <button type="button" onClick={() => void copy()}>
-        Copy referee invite link
+      <button type="button" onClick={() => void share()}>
+        {"share" in navigator ? "Share referee invite" : "Copy referee invite link"}
       </button>
       {manual ? (
         <input
