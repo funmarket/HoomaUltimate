@@ -788,7 +788,10 @@ export class EventService {
         closesAt: attendedWindow.closesAt.toISOString(),
         open: now >= attendedWindow.opensAt && now <= attendedWindow.closesAt,
       },
-      players: await this.repository.attendanceRoster(eventId),
+      players: (await this.repository.attendanceRoster(eventId)).map((player) => ({
+        ...player,
+        isOrganizer: player.userId === access.createdByUserId,
+      })),
     };
   }
 

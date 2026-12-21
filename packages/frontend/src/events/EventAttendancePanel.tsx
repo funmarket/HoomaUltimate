@@ -24,13 +24,7 @@ function isRoster(value: unknown): value is EventAttendanceRoster {
 }
 
 /** Organiser attendance: mark a confirmed player as a no-show, or undo it, within the Events-owned window. */
-export function EventAttendancePanel({
-  eventId,
-  organizerUserId,
-}: {
-  readonly eventId: string;
-  readonly organizerUserId?: string;
-}) {
+export function EventAttendancePanel({ eventId }: { readonly eventId: string }) {
   const { t } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const [players, setPlayers] = useState<EventAttendanceRoster | null>(null);
@@ -109,7 +103,7 @@ export function EventAttendancePanel({
                 ? ` · ${t("reconfirmed")}`
                 : ""}
             </span>
-            {player.userId !== organizerUserId && attendedOpen && player.status !== "NO_SHOW" ? (
+            {!player.isOrganizer && attendedOpen && player.status !== "NO_SHOW" ? (
               <button
                 type="button"
                 disabled={pending !== null}
@@ -118,7 +112,7 @@ export function EventAttendancePanel({
                 {player.status === "ATTENDED" ? t("undoAttended") : t("markAttended")}
               </button>
             ) : null}
-            {player.userId !== organizerUserId && windowOpen && player.status !== "ATTENDED" ? (
+            {!player.isOrganizer && windowOpen && player.status !== "ATTENDED" ? (
               <button
                 type="button"
                 disabled={pending !== null}

@@ -758,9 +758,7 @@ export function EventDetailPage({
             {canManage && event.type === "PLAY" && event.status === "PUBLISHED" ? (
               <EventPreviousPlayersPanel eventId={eventId} />
             ) : null}
-            {canManage ? (
-              <EventAttendancePanel eventId={eventId} organizerUserId={event.createdByUserId} />
-            ) : null}
+            {canManage ? <EventAttendancePanel eventId={eventId} /> : null}
             {canManage && canReplayPlayMatch(event) ? (
               <a className="play-again-link" href={playAgainHref(event.id)}>
                 {t("playAgain")}

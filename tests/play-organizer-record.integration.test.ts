@@ -98,19 +98,6 @@ async function join(base: string, eventId: string, cookie: string) {
   assert.equal(response.status, 200);
 }
 
-async function checkIn(
-  base: string,
-  eventId: string,
-  cookie: string,
-  location: { latitude?: number; longitude?: number } = {},
-) {
-  return fetch(`${base}/api/v1/events/${eventId}/check-in`, {
-    method: "POST",
-    headers: headers(cookie),
-    body: JSON.stringify(location),
-  });
-}
-
 async function expectError(response: Response, status: number, code: string) {
   assert.equal(response.status, status);
   const body = (await response.json()) as { error: { code: string } };
@@ -328,6 +315,14 @@ test("Play: the organizer holds one confirmed seat and is never auto-marked atte
       { method: "PUT", headers: headers(founder.cookie) },
     );
     await expectError(self, 409, "EVENT_ATTENDANCE_NOT_ELIGIBLE");
+    const roster = await fetch(`${base}/api/v1/events/${event.id}/attendance`, {
+      headers: headers(founder.cookie),
+    });
+    const players = (
+      (await roster.json()) as { players: { userId: string; isOrganizer: boolean }[] }
+    ).players;
+    assert.equal(players.find((row) => row.userId === founder.userId)?.isOrganizer, true);
+    assert.equal(players.find((row) => row.userId === second.userId)?.isOrganizer, false);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

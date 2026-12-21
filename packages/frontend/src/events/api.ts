@@ -45,6 +45,7 @@ export type EventAttendancePlayer = {
   userId: string;
   status: "CONFIRMED" | "ATTENDED" | "NO_SHOW";
   reconfirmedAt: string | null;
+  isOrganizer?: boolean;
   presentation: { displayName: string; username: string; photoUrl: string | null } | null;
 };
 export type PreviousPlayerForInvite = {
