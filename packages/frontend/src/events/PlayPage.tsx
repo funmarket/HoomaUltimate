@@ -1003,31 +1003,28 @@ export function PlayPage({
                   </p>
                 ) : null}
                 {mineLoading ? <p className="play-mine-empty">{t("loadingGames")}</p> : null}
-                {upcomingGames.length || pastGames.length ? (
-                  <>
-                    {upcomingGames.length ? (
-                      <div className="play-match-list">{upcomingGames.map(mineCard)}</div>
-                    ) : null}
-                    {pastGames.length ? (
-                      <>
-                        <h3 className="play-mine-heading">{t("pastGames")}</h3>
-                        <div className="play-match-list">{pastGames.map(mineCard)}</div>
-                      </>
-                    ) : null}
-                    {mineNextCursor ? (
-                      <button
-                        type="button"
-                        disabled={mineLoading}
-                        onClick={() => void loadMoreMineGames()}
-                      >
-                        {t("loadMore")}
-                      </button>
-                    ) : null}
-                  </>
-                ) : !mineError && !mineLoading ? (
-                  <p className="play-mine-empty">{t("emptyMine")}</p>
+                {upcomingGames.length ? (
+                  <div className="play-match-list">{upcomingGames.map(mineCard)}</div>
                 ) : null}
                 <PlayAgainHistory key={me.id} />
+                {pastGames.length ? (
+                  <>
+                    <h3 className="play-mine-heading">{t("pastGames")}</h3>
+                    <div className="play-match-list">{pastGames.map(mineCard)}</div>
+                  </>
+                ) : null}
+                {mineNextCursor && (upcomingGames.length || pastGames.length) ? (
+                  <button
+                    type="button"
+                    disabled={mineLoading}
+                    onClick={() => void loadMoreMineGames()}
+                  >
+                    {t("loadMore")}
+                  </button>
+                ) : null}
+                {!upcomingGames.length && !pastGames.length && !mineError && !mineLoading ? (
+                  <p className="play-mine-empty">{t("emptyMine")}</p>
+                ) : null}
                 <h3 className="play-mine-heading">{t("waitingOnYou")}</h3>
                 <EventInvitesPanel />
                 <TeamOffersPanel />

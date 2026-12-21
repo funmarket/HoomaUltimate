@@ -1,4 +1,5 @@
 import type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
+import type { MatchRefereeCandidate } from "@hooma/contracts/officiating";
 import type {
   PlayEventInviteInput,
   PlayPlayerAvailabilityInput,
@@ -66,6 +67,11 @@ export function createPlayApi(transport: HoomaTransport) {
       request<PublicEvent>(transport, `/api/v1/play/matches/${encodeURIComponent(eventId)}`),
     myPlayerListing: () =>
       request<MyPlayPlayerListing | null>(transport, "/api/v1/play/player-listing"),
+    /** Teammates, coaches and managers of the organiser's Teams and recent Play players; no community needed. */
+    refereeCandidates: (signal?: AbortSignal) =>
+      request<{ items: MatchRefereeCandidate[] }>(transport, "/api/v1/play/referee-candidates", {
+        signal: signal ?? null,
+      }),
     /** Sets only the given fields: publication and each intention are independent. */
     setPlayerAvailability: (input: PlayPlayerAvailabilityInput) =>
       request<MyPlayPlayerListing>(transport, "/api/v1/play/player-listing", {

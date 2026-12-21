@@ -123,6 +123,11 @@ export interface EventRepository {
     userId: string,
     query: { cursor?: { startsAt: Date; id: string } | null; limit: number },
   ): Promise<{ items: PublicEvent[]; nextCursor: string | null }>;
+  /** Confirmed or attended players of Play games the organizer hosted or played in, started inside the window. */
+  recentPlayParticipants(
+    organizerId: string,
+    window: { from: Date; to: Date },
+  ): Promise<PlayParticipantPerson[]>;
   create(userId: string, input: EventCreateInput): Promise<PublicEvent>;
   /** Creates the game and its later weekly copies atomically; returns the first game. */
   createWeekly(
@@ -177,4 +182,10 @@ export interface EventRepository {
   ): Promise<unknown>;
   listChat(eventId: string, userId: string): Promise<unknown | null>;
   postChat(eventId: string, userId: string, body: string): Promise<unknown | null>;
+}
+
+export interface PlayParticipantPerson {
+  readonly userId: string;
+  readonly username: string;
+  readonly displayName: string;
 }

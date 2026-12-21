@@ -605,7 +605,7 @@ export async function appointRefereeOnPlayCreation(
   transaction: Tx,
   eventId: string,
   organizerId: string,
-  username: string,
+  target: { readonly mode: "SELF" } | { readonly mode: "USERNAME"; readonly username: string },
 ): Promise<void> {
   const tx = fixtureTx(transaction, undefined, false, true);
   const board = await tx.lockBoard(eventId, eventId);
@@ -620,7 +620,9 @@ export async function appointRefereeOnPlayCreation(
     tx,
     board,
     organizerId,
-    { mode: "USERNAME", username, expectedRevision },
+    target.mode === "SELF"
+      ? { mode: "SELF", expectedRevision }
+      : { mode: "USERNAME", username: target.username, expectedRevision },
     new Date(),
   );
 }

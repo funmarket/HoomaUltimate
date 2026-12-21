@@ -346,6 +346,11 @@ export const eventCreateSchema = z
         visibility: playEventVisibilitySchema.default("OPEN"),
         reconfirmationEnabled: z.boolean().default(false),
         refereeUsername: refereeUsernameSchema.optional(),
+        refereeSelf: z.boolean().optional(),
+      })
+      .refine((play) => !(play.refereeSelf && play.refereeUsername), {
+        message: "Choose yourself or one HOOMA username as referee, not both",
+        path: ["refereeSelf"],
       })
       .optional()
       .nullable(),

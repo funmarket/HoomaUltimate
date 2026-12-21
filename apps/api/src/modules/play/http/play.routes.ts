@@ -105,6 +105,13 @@ export function createPlayMemberRouter(service: PlayService): Router {
       response.json(await service.managedPlayEvents(getAuth(request).userId, history));
     }),
   );
+  router.get(
+    "/referee-candidates",
+    asyncHandler(async (request, response) => {
+      response.setHeader("cache-control", "private, no-store");
+      response.json(await service.refereeCandidates(getAuth(request).userId));
+    }),
+  );
   router.post(
     "/player-listings/:listingId/team-offer",
     asyncHandler(async (request, response) => {

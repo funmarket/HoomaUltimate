@@ -62,6 +62,11 @@ export class TeamService {
     return this.repository.listMine(userId);
   }
 
+  /** Teammates and responsibility holders of the user's current Teams, for Play referee choice. */
+  organizerTeamPeople(userId: string) {
+    return this.repository.organizerTeamPeople(userId);
+  }
+
   managedTeams(userId: string) {
     return this.repository.listManaged(userId);
   }

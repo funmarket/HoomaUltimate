@@ -884,6 +884,12 @@ export class EventService {
     await this.repository.placePlayCommunityShare(userId, eventId, group);
   }
 
+  /** Play games of the last 90 days that the organiser hosted or played in: their players, not future games. */
+  recentPlayParticipants(organizerId: string, now = new Date()) {
+    const from = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+    return this.repository.recentPlayParticipants(organizerId, { from, to: now });
+  }
+
   /** Keyset pages of the creator's own games; a malformed cursor is refused, never guessed. */
   listMinePlayEvents(userId: string, cursor?: string | null, limit = 50) {
     let decoded: { startsAt: Date; id: string } | null = null;
