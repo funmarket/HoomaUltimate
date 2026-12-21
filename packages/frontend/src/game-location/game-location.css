@@ -387,3 +387,13 @@
 .game-location-picker__pitch-row[aria-pressed="true"] {
   border-color: var(--hooma-palette-accent);
 }
+
+/* Open dropdown spans the full card width, as in the approved open-menu reference. */
+.game-location-picker__dropdown[open] {
+  grid-column: 1 / -1;
+}
+
+.game-location-picker__choice-row:has(> .game-location-picker__dropdown[open])
+  > .game-location-picker__choice-control {
+  grid-column: 1 / -1;
+}
