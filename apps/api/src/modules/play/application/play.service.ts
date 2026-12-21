@@ -102,31 +102,48 @@ export class PlayService {
       this.teams.organizerTeamPeople(organizerId),
       this.events.recentPlayParticipants(organizerId),
     ]);
-    const byUsername = new Map<
-      string,
-      { username: string; displayName: string; roles: Set<"COACH" | "MANAGER" | "PLAYER"> }
-    >();
-    const add = (username: string, displayName: string, role: "COACH" | "MANAGER" | "PLAYER") => {
-      const existing = byUsername.get(username);
-      if (existing) existing.roles.add(role);
-      else byUsername.set(username, { username, displayName, roles: new Set([role]) });
+    type Role = "COACH" | "MANAGER" | "PLAYER";
+    type Candidate = { username: string; displayName: string; roles: Set<Role> };
+    // Each source keeps its own cap, so a large team cannot push recent Play players out of the list.
+    const SOURCE_LIMIT = 50;
+    const bySource = (
+      rows: Array<{ userId: string; username: string; displayName: string; role: Role }>,
+    ) => {
+      const map = new Map<string, Candidate>();
+      for (const row of rows) {
+        if (row.userId === organizerId) continue;
+        const existing = map.get(row.username);
+        if (existing) existing.roles.add(row.role);
+        else
+          map.set(row.username, {
+            username: row.username,
+            displayName: row.displayName,
+            roles: new Set([row.role]),
+          });
+      }
+      return [...map.values()].slice(0, SOURCE_LIMIT);
     };
-    for (const person of teamPeople) {
-      if (person.userId === organizerId) continue;
-      add(
-        person.username,
-        person.displayName,
-        person.role === "COACH" ? "COACH" : person.role === "ASSISTANT" ? "MANAGER" : "PLAYER",
-      );
-    }
-    for (const person of recentPlayers) {
-      if (person.userId === organizerId) continue;
-      add(person.username, person.displayName, "PLAYER");
+    const teamList = bySource(
+      teamPeople.map((person) => ({
+        ...person,
+        role:
+          person.role === "COACH" ? "COACH" : person.role === "ASSISTANT" ? "MANAGER" : "PLAYER",
+      })),
+    );
+    const recentList = bySource(
+      recentPlayers.map((person) => ({ ...person, role: "PLAYER" as const })),
+    );
+    const merged = new Map<string, Candidate>();
+    for (const candidate of [...teamList, ...recentList]) {
+      const existing = merged.get(candidate.username);
+      if (existing) for (const role of candidate.roles) existing.roles.add(role);
+      else merged.set(candidate.username, { ...candidate, roles: new Set(candidate.roles) });
     }
     return {
-      items: [...byUsername.values()]
-        .slice(0, 50)
-        .map((candidate) => ({ ...candidate, roles: [...candidate.roles] })),
+      items: [...merged.values()].map((candidate) => ({
+        ...candidate,
+        roles: [...candidate.roles],
+      })),
     };
   }
 

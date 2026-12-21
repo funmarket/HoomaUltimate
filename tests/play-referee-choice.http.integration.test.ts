@@ -200,3 +200,106 @@ test("Play referee choice works without a community: yourself is active, a named
   assert.notEqual(refused.status, 201, "a disabled account must not be appointed");
   assert.equal(await db.event.count({ where: { title: disabledTitle } }), 0);
 });
+
+test("referee candidates keep recent Play players when the organiser's team is large", async (t) => {
+  const config = loadApiConfig({
+    ...process.env,
+    NODE_ENV: "test",
+    WEB_ORIGIN: "http://localhost:5173",
+    TELEGRAM_ORIGIN: "http://localhost:5174",
+    TELEGRAM_BOT_TOKEN: randomUUID(),
+  });
+  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  });
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const origin = `http://127.0.0.1:${address.port}`;
+  const suffix = randomUUID().slice(0, 8);
+
+  const registered = await fetch(`${origin}/api/public/v1/auth/register`, {
+    method: "POST",
+    headers: { origin: config.WEB_ORIGIN, "content-type": "application/json" },
+    body: JSON.stringify({
+      loginUsername: `cap_org_${suffix}`,
+      displayUsername: `cap_org_${suffix}`,
+      displayName: "Cap organiser",
+      password: randomUUID(),
+    }),
+  });
+  assert.equal(registered.status, 201, await registered.clone().text());
+  const cookie = registered.headers.get("set-cookie")?.split(";")[0];
+  assert.ok(cookie);
+  const { userId: organizerId } = await db.webCredential.findUniqueOrThrow({
+    where: { loginUsername: `cap_org_${suffix}` },
+  });
+  const organizer = { id: organizerId };
+  const teamPlayers = await Promise.all(
+    Array.from({ length: 55 }, (_, index) =>
+      db.user.create({
+        data: {
+          presentation: {
+            create: { username: `cap_team_${index}_${suffix}`, displayName: `Team ${index}` },
+          },
+        },
+      }),
+    ),
+  );
+  const recent = await db.user.create({
+    data: {
+      presentation: { create: { username: `cap_recent_${suffix}`, displayName: "Recent player" } },
+    },
+  });
+  const team = await db.team.create({
+    data: {
+      slug: `cap-team-${suffix}`,
+      name: "Cap team",
+      createdByUserId: organizer.id,
+      players: {
+        create: [{ userId: organizer.id }, ...teamPlayers.map((user) => ({ userId: user.id }))],
+      },
+    },
+  });
+  const game = await db.event.create({
+    data: {
+      type: "PLAY",
+      status: "COMPLETED",
+      title: `Cap past game ${suffix}`,
+      startsAt: new Date(Date.now() - 2 * 86400e3),
+      timezone: "UTC",
+      createdByUserId: organizer.id,
+      rsvps: {
+        create: [
+          { userId: organizer.id, status: "CONFIRMED" },
+          { userId: recent.id, status: "ATTENDED" },
+        ],
+      },
+    },
+  });
+  t.after(async () => {
+    await db.officiatingMatch.deleteMany({ where: { playEventId: game.id } });
+    await db.eventRsvp.deleteMany({ where: { eventId: game.id } });
+    await db.event.delete({ where: { id: game.id } });
+    await db.team.delete({ where: { id: team.id } });
+    await db.user.deleteMany({
+      where: { id: { in: [organizer.id, recent.id, ...teamPlayers.map((user) => user.id)] } },
+    });
+  });
+
+  const res = await fetch(`${origin}/api/v1/play/referee-candidates`, {
+    headers: { origin: config.WEB_ORIGIN, cookie },
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  const usernames = ((await res.json()).items as Array<{ username: string }>).map(
+    (item) => item.username,
+  );
+  assert.ok(
+    usernames.includes(`cap_recent_${suffix}`),
+    "recent Play player must survive a large team",
+  );
+  assert.ok(usernames.length <= 100);
+});

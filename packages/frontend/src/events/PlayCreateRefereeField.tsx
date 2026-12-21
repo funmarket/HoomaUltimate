@@ -74,6 +74,13 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
     return () => controller.abort();
   }, [choice, profiles, cursor, directoryRetry]);
 
+  // Re-entering HOOMA Referee starts the directory again from its first page.
+  function chooseHooma() {
+    setCursor(undefined);
+    setPage({ items: [], nextCursor: null });
+    setChoice("HOOMA");
+  }
+
   const chosenName = choice === "HOOMA" || choice === "MANUAL" ? username.trim() : "";
   const summary = choice === "SELF" ? " · Yourself" : chosenName ? ` · ${chosenName}` : "";
 
@@ -109,7 +116,7 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
             type="radio"
             name={groupName}
             checked={choice === "HOOMA"}
-            onChange={() => setChoice("HOOMA")}
+            onChange={() => chooseHooma()}
           />
           HOOMA Referee
         </label>
