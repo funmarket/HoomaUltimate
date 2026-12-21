@@ -1085,8 +1085,10 @@ export class PrismaEventRepository implements EventRepository {
       take: 500,
     });
     const people: PlayParticipantPerson[] = [];
+    const seen = new Set<string>();
     for (const row of rows) {
-      if (row.user.presentation) {
+      if (row.user.presentation && !seen.has(row.userId)) {
+        seen.add(row.userId);
         people.push({
           userId: row.userId,
           username: row.user.presentation.username,

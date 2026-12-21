@@ -410,6 +410,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
           format: footballFormatSchema.parse(data.get("format")),
           visibility: submittedVisibility,
           reconfirmationEnabled: data.get("reconfirmation") === "on",
+          // Yourself and a typed username are exclusive: Yourself is sent alone and any typed name is dropped.
           ...(refereeSelf ? { refereeSelf: true } : refereeUsername ? { refereeUsername } : {}),
         },
         watch: null,
