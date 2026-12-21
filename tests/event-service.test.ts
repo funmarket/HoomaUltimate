@@ -82,7 +82,7 @@ const playInput: EventCreateInput = {
   type: "PLAY",
   repeatWeeks: 0,
   title: "Friday football",
-  startsAt: "2026-08-22T18:00:00.000Z",
+  startsAt: "2030-08-22T18:00:00.000Z",
   timezone: "Africa/Tunis",
   waitlistEnabled: true,
   entryFeeMinor: 0,
@@ -463,7 +463,7 @@ test("EventService returns only the authenticated user's RSVP state", async () =
       canCheckIn: false,
       checkInOpensAt: "2026-12-01T17:00:00.000Z",
       attended: false,
-      checkInUnavailableReason: "WAITLISTED",
+      checkInUnavailableReason: "ORGANIZER_RECORDS",
       reconfirmation: {
         enabled: false,
         opensAt: "2026-11-30T18:00:00.000Z",
