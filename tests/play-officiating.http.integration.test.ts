@@ -66,7 +66,7 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
       { communityId: community.id, userId: organizer.userId, role: "COACH" },
     ],
   });
-  const startsAt = new Date().toISOString();
+  const startsAt = new Date(Date.now() + 3_600_000).toISOString();
   const create = (user: { cookie: string }, title: string, username?: string) =>
     fetch(`${origin}/api/v1/events`, {
       method: "POST",
@@ -149,7 +149,7 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
     await db.community.delete({ where: { id: community.id } });
   });
   await db.eventRsvp.createMany({
-    data: [organizer, player].map(({ userId }) => ({ eventId, userId, status: "CONFIRMED" })),
+    data: [player].map(({ userId }) => ({ eventId, userId, status: "CONFIRMED" })), // the organizer is seated on create
   });
   await db.formation.create({
     data: {

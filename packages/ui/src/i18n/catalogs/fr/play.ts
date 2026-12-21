@@ -368,6 +368,24 @@ const play = {
   checkInClosed: "Le pointage des présences n’est pas ouvert.",
   checkInConfirmed: "Seuls les participants confirmés peuvent signaler leur présence.",
   matchEnded: "Ce match ne peut plus être modifié.",
+  markAttended: "Marquer présent",
+  undoAttended: "Annuler la présence",
+  attendanceCheckedIn:
+    "Ce joueur s’est enregistré lui-même ; la présence ne peut pas être annulée.",
+  checkInOrganizerOnly: "L’organisateur enregistre la présence pour ce match.",
+  startInPast: "Le coup d’envoi doit être dans le futur.",
+  communityShareTitle: "Partager dans une communauté",
+  communityShareChoose: "Choisir une communauté",
+  communityShareAction: "Partager",
+  communityShareDone: "Partagé dans {{name}}.",
+  communityShareError: "Le match n’a pas pu être partagé. Réessaie.",
+  communityShareAlreadyPlaced: "Ce match est déjà partagé dans une autre communauté.",
+  communityShareMemberRequired: "Tu ne peux partager que dans une communauté dont tu es membre.",
+  communityShareLoadError: "Tes communautés n’ont pas pu être chargées.",
+  pastGames: "Matchs passés",
+  organizerRecordsAttendance: "L’organisateur enregistre la présence pour ce match.",
+  retry: "Réessayer",
+  loadMore: "Charger plus",
 } satisfies PlayCatalog;
 
 export default play;

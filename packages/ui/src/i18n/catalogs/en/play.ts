@@ -367,6 +367,23 @@ const play = {
   checkInClosed: "Check-in is not open.",
   checkInConfirmed: "Only confirmed participants can check in.",
   matchEnded: "This match can no longer be changed.",
+  markAttended: "Mark attended",
+  undoAttended: "Undo attended",
+  attendanceCheckedIn: "This player checked in themselves, so attendance cannot be undone.",
+  checkInOrganizerOnly: "The organizer records attendance for this game.",
+  startInPast: "The kickoff must be in the future.",
+  communityShareTitle: "Share in a community",
+  communityShareChoose: "Choose a community",
+  communityShareAction: "Share",
+  communityShareDone: "Shared in {{name}}.",
+  communityShareError: "The game could not be shared. Try again.",
+  communityShareAlreadyPlaced: "This game is already shared in another community.",
+  communityShareMemberRequired: "You can only share to a community you belong to.",
+  communityShareLoadError: "Your communities could not be loaded.",
+  pastGames: "Past games",
+  organizerRecordsAttendance: "The organizer records attendance for this game.",
+  retry: "Try again",
+  loadMore: "Load more",
 } as const;
 
 export default play;

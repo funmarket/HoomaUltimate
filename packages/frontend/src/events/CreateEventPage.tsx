@@ -327,6 +327,10 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
       setError(playText("invalidLocalTime"));
       return;
     }
+    if (Date.parse(startsAt.iso) <= Date.now()) {
+      setError(playText("startInPast"));
+      return;
+    }
     const refereeUsername = String(data.get("refereeUsername") ?? "").trim();
     const frequency = playDisplayFrequencySchema.safeParse(data.get("displayFrequency"));
     const timezone = playPrefill.pitchBookingId ? playPrefill.timeZone : device.timezone;

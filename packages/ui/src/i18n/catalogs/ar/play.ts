@@ -358,6 +358,23 @@ const play = {
   checkInClosed: "تسجيل الحضور مسكّر توّا.",
   checkInConfirmed: "تسجيل الحضور للمشاركين المؤكّدين فقط.",
   matchEnded: "لا يمكن تعديل المباراة بعد انتهائها.",
+  markAttended: "سجّل حضور",
+  undoAttended: "ألغِي الحضور",
+  attendanceCheckedIn: "هذا اللاعب سجّل حضورو بروحو، موش ممكن تلغي الحضور.",
+  checkInOrganizerOnly: "المنظّم هو اللي يسجّل الحضور في الماتش هذا.",
+  startInPast: "وقت البداية لازم يكون في المستقبل.",
+  communityShareTitle: "شارك في كوميونيتي",
+  communityShareChoose: "اختار كوميونيتي",
+  communityShareAction: "شارك",
+  communityShareDone: "تمّت المشاركة في {{name}}.",
+  communityShareError: "ما نجّمناش نشاركو الماتش. عاود جرّب.",
+  communityShareAlreadyPlaced: "الماتش هذا مشارك وقتها في كوميونيتي أخرى.",
+  communityShareMemberRequired: "تنجّم تشارك كان في كوميونيتي إنتي عضو فيها.",
+  communityShareLoadError: "ما نجّمناش نحمّلو الكوميونيتيات متاعك.",
+  pastGames: "ماتشات فاتت",
+  organizerRecordsAttendance: "المنظّم هو اللي يسجّل الحضور في الماتش هذا.",
+  retry: "عاود جرّب",
+  loadMore: "حمّل كتر",
 } satisfies PlayCatalog;
 
 export default play;

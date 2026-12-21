@@ -45,6 +45,7 @@ export type EventAttendancePlayer = {
   userId: string;
   status: "CONFIRMED" | "ATTENDED" | "NO_SHOW";
   reconfirmedAt: string | null;
+  isOrganizer?: boolean;
   presentation: { displayName: string; username: string; photoUrl: string | null } | null;
 };
 export type PreviousPlayerForInvite = {
@@ -59,6 +60,7 @@ export type PreviousPlayerForInvite = {
 
 export type EventAttendanceRoster = {
   window: { opensAt: string; closesAt: string; open: boolean };
+  attendedWindow?: { opensAt: string; closesAt: string; open: boolean };
   players: EventAttendancePlayer[];
 };
 export type MyEventRsvp = {
@@ -288,6 +290,17 @@ export function createEventApi(transport: HoomaTransport) {
         `/api/v1/events/${encodeURIComponent(id)}/attendance/${encodeURIComponent(userId)}/no-show`,
         { method: noShow ? "PUT" : "DELETE" },
       ),
+    setAttended: (id: string, userId: string, attended: boolean) =>
+      request(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/attendance/${encodeURIComponent(userId)}/attended`,
+        { method: attended ? "PUT" : "DELETE" },
+      ),
+    placeCommunityShare: (id: string, group: PlayShareGroup) =>
+      request(transport, `/api/v1/events/${encodeURIComponent(id)}/community-share`, {
+        method: "POST",
+        body: JSON.stringify(group),
+      }),
     chat: (id: string) =>
       request<EventChatRecord[]>(transport, `/api/v1/events/${encodeURIComponent(id)}/chat`),
     postChat: (id: string, body: string) =>

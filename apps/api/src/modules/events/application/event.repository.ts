@@ -89,6 +89,8 @@ export interface AttendanceTally {
 
 export type NoShowOutcome = "MARKED" | "ALREADY_MARKED" | "ATTENDED" | "NOT_ELIGIBLE";
 export type NoShowClearOutcome = "CLEARED" | "NOT_MARKED";
+export type AttendedMarkOutcome = "MARKED" | "ALREADY_MARKED" | "NOT_ELIGIBLE";
+export type AttendedClearOutcome = "CLEARED" | "NOT_MARKED" | "CHECKED_IN";
 
 export interface EventRepository {
   listPlayShareTargets(userId: string): Promise<PlayShareTarget[]>;
@@ -114,6 +116,13 @@ export interface EventRepository {
   attendanceTallies(userIds: string[]): Promise<Map<string, AttendanceTally>>;
   markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome>;
   clearNoShow(eventId: string, targetUserId: string): Promise<NoShowClearOutcome>;
+  markAttended(eventId: string, targetUserId: string): Promise<AttendedMarkOutcome>;
+  clearAttended(eventId: string, targetUserId: string): Promise<AttendedClearOutcome>;
+  placePlayCommunityShare(userId: string, eventId: string, group: PlayShareGroup): Promise<void>;
+  listMinePlayEvents(
+    userId: string,
+    query: { cursor?: { startsAt: Date; id: string } | null; limit: number },
+  ): Promise<{ items: PublicEvent[]; nextCursor: string | null }>;
   create(userId: string, input: EventCreateInput): Promise<PublicEvent>;
   /** Creates the game and its later weekly copies atomically; returns the first game. */
   createWeekly(

@@ -21,6 +21,7 @@ import { weeklyOccurrences } from "../domain/event-recurrence.js";
 import { EventError } from "../domain/event-error.js";
 import {
   eventCheckInOpensAt,
+  eventAttendanceWindow,
   eventNoShowWindow,
   eventReconfirmOpensAt,
 } from "../domain/event-policy.js";
@@ -217,12 +218,18 @@ export class EventService {
     const canJoin = active && !isCreator && (!rsvp || rsvp.status === "CANCELLED");
     const canCancelRsvp =
       active && !isCreator && Boolean(rsvp && ["CONFIRMED", "WAITLISTED"].includes(rsvp.status));
+    // On a Play game the organiser records attendance; a player never self-marks it.
     const canCheckIn =
-      active && !isCreator && rsvp?.status === "CONFIRMED" && now >= checkInOpensAt;
+      active &&
+      access.type !== "PLAY" &&
+      !isCreator &&
+      rsvp?.status === "CONFIRMED" &&
+      now >= checkInOpensAt;
 
     let checkInUnavailableReason: string | null = null;
     if (!canCheckIn) {
-      if (isCreator) checkInUnavailableReason = "CREATOR";
+      if (access.type === "PLAY") checkInUnavailableReason = "ORGANIZER_RECORDS";
+      else if (isCreator) checkInUnavailableReason = "CREATOR";
       else if (!active) checkInUnavailableReason = "EVENT_INACTIVE";
       else if (attended) checkInUnavailableReason = "ALREADY_ATTENDED";
       else if (!rsvp) checkInUnavailableReason = "NO_RSVP";
@@ -301,6 +308,7 @@ export class EventService {
 
   async create(userId: string, input: EventCreateInput) {
     if (input.type === "PLAY") {
+      this.requireFutureStart(input.startsAt);
       await this.requirePlayCommunity(userId, input.communityId);
       if (input.placeId) {
         if (!this.pitch) {
@@ -370,6 +378,12 @@ export class EventService {
     if (scope.pitchBookingId) await this.getPlayableBooking(userId, scope.pitchBookingId);
   }
 
+  /** A Play game cannot be published or moved to a kickoff that has already passed. */
+  private requireFutureStart(startsAt: string): void {
+    if (new Date(startsAt).getTime() <= Date.now())
+      throw new EventError("EVENT_START_IN_PAST", "The kickoff must be in the future");
+  }
+
   private async requirePlayCommunity(userId: string, communityId: string | null | undefined) {
     if (communityId) await this.communities.requireCoach(communityId, userId);
   }
@@ -409,6 +423,13 @@ export class EventService {
     }
     if (access.type === "WATCH" && input.play) {
       throw new EventError("EVENT_NOT_EDITABLE", "Play settings are not valid for a Watch event");
+    }
+    if (
+      access.type === "PLAY" &&
+      input.startsAt !== undefined &&
+      new Date(input.startsAt).getTime() !== access.startsAt.getTime()
+    ) {
+      this.requireFutureStart(input.startsAt);
     }
     if (
       access.type === "WATCH" &&
@@ -711,6 +732,12 @@ export class EventService {
           "Event creator does not use participant check-in",
         );
       }
+      if (error instanceof Error && error.message === "EVENT_CHECK_IN_ORGANIZER_ONLY") {
+        throw new EventError(
+          "EVENT_CHECK_IN_ORGANIZER_ONLY",
+          "The organizer records attendance for a Play game",
+        );
+      }
       if (error instanceof Error && error.message === "EVENT_NOT_ACTIVE") {
         throw new EventError("EVENT_NOT_ACTIVE", "Event is not active for check-in");
       }
@@ -749,19 +776,29 @@ export class EventService {
     const access = await this.requireNoShowManage(userId, eventId);
     const window = eventNoShowWindow(access.startsAt, access.endsAt);
     const now = new Date();
+    const attendedWindow = eventAttendanceWindow(access.startsAt, access.endsAt);
     return {
       window: {
         opensAt: window.opensAt.toISOString(),
         closesAt: window.closesAt.toISOString(),
         open: now >= window.opensAt && now <= window.closesAt,
       },
-      players: await this.repository.attendanceRoster(eventId),
+      attendedWindow: {
+        opensAt: attendedWindow.opensAt.toISOString(),
+        closesAt: attendedWindow.closesAt.toISOString(),
+        open: now >= attendedWindow.opensAt && now <= attendedWindow.closesAt,
+      },
+      players: (await this.repository.attendanceRoster(eventId)).map((player) => ({
+        ...player,
+        isOrganizer: player.userId === access.createdByUserId,
+      })),
     };
   }
 
   /** A confirmed player who never checked in is recorded as a no-show; attended players are protected. */
   async markNoShow(userId: string, eventId: string, targetUserId: string): Promise<void> {
-    const access = await this.requireNoShowManage(userId, eventId);
+    const access = await this.requireOrganizerAttendance(userId, eventId);
+    this.requireNotOrganizer(access, targetUserId);
     this.requireNoShowWindowOpen(access);
     const outcome = await this.repository.markNoShow(eventId, targetUserId);
     if (outcome === "ATTENDED")
@@ -775,11 +812,92 @@ export class EventService {
 
   /** Corrects a mistaken no-show within the same reporting window. */
   async clearNoShow(userId: string, eventId: string, targetUserId: string): Promise<void> {
-    const access = await this.requireNoShowManage(userId, eventId);
+    const access = await this.requireOrganizerAttendance(userId, eventId);
     this.requireNoShowWindowOpen(access);
     const outcome = await this.repository.clearNoShow(eventId, targetUserId);
     if (outcome === "NOT_MARKED")
       throw new EventError("EVENT_NO_SHOW_NOT_ELIGIBLE", "This player is not marked as a no-show");
+  }
+
+  /** The organiser's own seat is never recorded as attended or no-show by this mechanism. */
+  private requireNotOrganizer(access: { createdByUserId: string }, targetUserId: string) {
+    if (access.createdByUserId === targetUserId)
+      throw new EventError(
+        "EVENT_ATTENDANCE_NOT_ELIGIBLE",
+        "The organizer's own seat is not recorded as attendance",
+      );
+  }
+
+  /** The organiser records that a confirmed player came; only the organiser can, and only inside the window. */
+  async markAttended(userId: string, eventId: string, targetUserId: string): Promise<void> {
+    const access = await this.requireOrganizerAttendance(userId, eventId);
+    this.requireNotOrganizer(access, targetUserId);
+    this.requireAttendanceWindowOpen(access);
+    const outcome = await this.repository.markAttended(eventId, targetUserId);
+    if (outcome === "NOT_ELIGIBLE")
+      throw new EventError(
+        "EVENT_ATTENDANCE_NOT_ELIGIBLE",
+        "Only a confirmed player can be marked as attended",
+      );
+  }
+
+  /** Corrects an organiser mark in the same window; a genuine check-in is never rewritten. */
+  async clearAttended(userId: string, eventId: string, targetUserId: string): Promise<void> {
+    const access = await this.requireOrganizerAttendance(userId, eventId);
+    this.requireAttendanceWindowOpen(access);
+    const outcome = await this.repository.clearAttended(eventId, targetUserId);
+    if (outcome === "NOT_MARKED")
+      throw new EventError(
+        "EVENT_ATTENDANCE_NOT_ELIGIBLE",
+        "This player is not marked as attended",
+      );
+    if (outcome === "CHECKED_IN")
+      throw new EventError("EVENT_ATTENDANCE_CHECKED_IN", "A recorded check-in cannot be changed");
+  }
+
+  /** Only the organizer who created the Play game records attendance, not coaches or founders. */
+  private async requireOrganizerAttendance(userId: string, eventId: string) {
+    const access = await this.requireNoShowManage(userId, eventId);
+    if (access.createdByUserId !== userId)
+      throw new EventError("EVENT_MANAGE_FORBIDDEN", "Only the organizer records attendance");
+    return access;
+  }
+
+  private requireAttendanceWindowOpen(access: EventAccessRecord): void {
+    const window = eventAttendanceWindow(access.startsAt, access.endsAt);
+    const now = new Date();
+    if (now < window.opensAt || now > window.closesAt)
+      throw new EventError(
+        "EVENT_ATTENDANCE_WINDOW_CLOSED",
+        "Attendance can be recorded from one hour before kickoff until 24 hours after the game ends",
+      );
+  }
+
+  /** Shares a published, upcoming, public game to one community; the organiser must manage the game. */
+  async placePlayCommunityShare(
+    userId: string,
+    eventId: string,
+    group: PlayShareGroup,
+  ): Promise<void> {
+    const access = await this.requireManage(userId, eventId);
+    if (access.type !== "PLAY") throw new EventError("EVENT_NOT_FOUND", "Event not found");
+    await this.repository.placePlayCommunityShare(userId, eventId, group);
+  }
+
+  /** Keyset pages of the creator's own games; a malformed cursor is refused, never guessed. */
+  listMinePlayEvents(userId: string, cursor?: string | null, limit = 50) {
+    let decoded: { startsAt: Date; id: string } | null = null;
+    if (cursor) {
+      const [at, id] = cursor.split("|");
+      const startsAt = at ? new Date(at) : null;
+      if (!startsAt || Number.isNaN(startsAt.getTime()) || !id)
+        throw new EventError("EVENT_NOT_FOUND", "Invalid page cursor");
+      decoded = { startsAt, id };
+    }
+    return this.repository.listMinePlayEvents(userId, {
+      cursor: decoded,
+      limit: Math.min(Math.max(1, limit), 50),
+    });
   }
 
   private async requireNoShowManage(userId: string, eventId: string) {

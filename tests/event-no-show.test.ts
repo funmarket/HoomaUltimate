@@ -63,15 +63,18 @@ test("the reporting window runs from the end of the game for 24 hours", () => {
   );
 });
 
-test("the creator and a Community coach may record a no-show; other players may not", async () => {
+test("only the organizer may record a no-show; a coach or stranger may not", async () => {
   const { service, calls } = build({});
   await service.markNoShow("creator", "event-1", "p1");
-  await service.markNoShow("coach", "event-1", "p2");
+  await assert.rejects(
+    () => service.markNoShow("coach", "event-1", "p2"),
+    code("EVENT_MANAGE_FORBIDDEN"),
+  );
   await assert.rejects(
     () => service.markNoShow("stranger", "event-1", "p3"),
     code("EVENT_MANAGE_FORBIDDEN"),
   );
-  assert.deepEqual(calls, ["mark:p1", "mark:p2"]);
+  assert.deepEqual(calls, ["mark:p1"]);
 });
 
 test("a no-show can only be recorded after the game ends and within 24 hours", async () => {

@@ -107,7 +107,7 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
         startsAt: startsAt.toISOString(),
         timezone: "Africa/Tunis",
         endsAt: endsAt.toISOString(),
-        capacity: 1,
+        capacity: 2, // the organizer holds one seat
         waitlistEnabled: true,
         entryFeeMinor: 0,
         play: { pitchType: "FIVE_A_SIDE", skillLevel: "MIXED", format: "FIVE_V_FIVE" },
@@ -189,7 +189,12 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
       headers: headers(waitlisted.cookie),
       body: JSON.stringify({}),
     });
-    assert.equal(checkIn.status, 200);
+    assert.equal(checkIn.status, 409, "Play players cannot self check-in");
+    const organizerMark = await fetch(
+      `${base}/api/v1/events/${event.id}/attendance/${waitlisted.userId}/attended`,
+      { method: "PUT", headers: headers(founder.cookie) },
+    );
+    assert.equal(organizerMark.status, 204);
     const attended = await db.eventRsvp.findUniqueOrThrow({
       where: { eventId_userId: { eventId: event.id, userId: waitlisted.userId } },
     });

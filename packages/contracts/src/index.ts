@@ -359,6 +359,17 @@ export const eventCreateSchema = z
         message: "A match frequency label cannot create extra games",
       });
     }
+    if (
+      input.play?.visibility === "PRIVATE" &&
+      input.play.audience?.kind !== undefined &&
+      input.play.audience.kind !== "EVERYONE"
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["play", "audience"],
+        message: "A private match cannot be shared to a community",
+      });
+    }
     if (input.repeatWeeks > 0 && (input.type !== "PLAY" || input.pitchBookingId)) {
       context.addIssue({
         code: z.ZodIssueCode.custom,

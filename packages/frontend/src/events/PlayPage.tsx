@@ -90,6 +90,11 @@ export function PlayPage({
   const [offerLoading, setOfferLoading] = useState(false);
   const [inviteListing, setInviteListing] = useState<PublicPlayPlayerListing | null>(null);
   const [managedEvents, setManagedEvents] = useState<ManagedPlayEvent[]>([]);
+  const [mineGames, setMineGames] = useState<PublicEvent[]>([]);
+  const [mineError, setMineError] = useState("");
+  const [mineLoading, setMineLoading] = useState(false);
+  const mineGeneration = useRef(0);
+  const [mineNextCursor, setMineNextCursor] = useState<string | null>(null);
   const [inviteEventId, setInviteEventId] = useState("");
   const [inviteLoading, setInviteLoading] = useState(false);
 
@@ -105,6 +110,53 @@ export function PlayPage({
   const loadManagedEvents = useCallback(async () => {
     setManagedEvents(await playApi.managedEvents());
   }, [playApi]);
+
+  /** Your own games: its own request, its own error, reloaded every time the tab opens. */
+  const loadMineGames = useCallback(async () => {
+    // Each load gets a generation; a response from an earlier account or a superseded load is dropped.
+    const generation = ++mineGeneration.current;
+    setMineError("");
+    setMineLoading(true);
+    try {
+      const page = await playApi.mineEvents();
+      if (generation !== mineGeneration.current) return;
+      setMineGames(page.items);
+      setMineNextCursor(page.nextCursor);
+    } catch (reason) {
+      if (generation !== mineGeneration.current) return;
+      setMineError(playFailure(reason, "loadPlayError", protectedError));
+    } finally {
+      if (generation === mineGeneration.current) setMineLoading(false);
+    }
+  }, [playApi, protectedError]);
+
+  // Any change of signed-in account (including sign-out) invalidates in-flight Mine loads and clears the list.
+  const mineAccountId = me?.id ?? null;
+  useEffect(() => {
+    mineGeneration.current += 1;
+    setMineGames([]);
+    setMineError("");
+    setMineLoading(false);
+    setMineNextCursor(null);
+  }, [mineAccountId]);
+
+  async function loadMoreMineGames() {
+    if (!mineNextCursor || mineLoading) return;
+    const generation = mineGeneration.current;
+    setMineLoading(true);
+    setMineError("");
+    try {
+      const page = await playApi.mineEvents(mineNextCursor);
+      if (generation !== mineGeneration.current) return;
+      setMineGames((current) => [...current, ...page.items]);
+      setMineNextCursor(page.nextCursor);
+    } catch (reason) {
+      if (generation !== mineGeneration.current) return;
+      setMineError(playFailure(reason, "loadPlayError", protectedError));
+    } finally {
+      if (generation === mineGeneration.current) setMineLoading(false);
+    }
+  }
 
   useEffect(() => {
     setPlayersLoading(true);
@@ -173,11 +225,11 @@ export function PlayPage({
     let active = true;
     setMemberError("");
     void Promise.all([playApi.myPlayerListing(), playApi.actionState(), playApi.managedEvents()])
-      .then(([listing, currentActions, mineEvents]) => {
+      .then(([listing, currentActions, managed]) => {
         if (!active) return;
         setMyListing(listing);
         setActionState(currentActions);
-        setManagedEvents(mineEvents);
+        setManagedEvents(managed);
       })
       .catch((reason) => {
         if (active) setMemberError(playFailure(reason, "loadPlayError", protectedError));
@@ -411,7 +463,24 @@ export function PlayPage({
       </section>
     );
 
-  const upcomingGames = managedEvents.filter((match) => Date.parse(match.startsAt) >= Date.now());
+  const nowMs = Date.now();
+  const upcomingGames = mineGames
+    .filter((match) => Date.parse(match.startsAt) >= nowMs)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  const pastGames = mineGames.filter((match) => Date.parse(match.startsAt) < nowMs);
+  const mineCard = (game: PublicEvent) => (
+    <PickupMatchCard
+      key={game.id}
+      title={game.title}
+      description={game.description}
+      dateLabel={formatDate(game.startsAt, language)}
+      venueName={game.place?.name || game.venueName || game.address}
+      goingCount={game._count.rsvps}
+      capacity={game.capacity}
+      format="Organizer"
+      href={`/events/${game.id}`}
+    />
+  );
 
   return (
     <section className="play-page">
@@ -472,7 +541,10 @@ export function PlayPage({
             role="tab"
             aria-selected={activeView === "mine"}
             data-light-tab="neutral"
-            onClick={() => setActiveView("mine")}
+            onClick={() => {
+              setActiveView("mine");
+              void loadMineGames();
+            }}
           >
             {t("mine")}
           </button>
@@ -523,6 +595,7 @@ export function PlayPage({
                     <PickupMatchCard
                       key={event.id}
                       title={event.title}
+                      description={event.description}
                       dateLabel={formatDate(event.startsAt, language)}
                       venueName={event.place?.name || event.venueName || event.address}
                       communityName={event.community?.name ?? t("hoomaMatch")}
@@ -921,21 +994,39 @@ export function PlayPage({
                   )}
                 </div>
                 <h3 className="play-mine-heading">{t("yourGames")}</h3>
-                {upcomingGames.length ? (
-                  <div className="play-match-list">
-                    {upcomingGames.map((managedEvent) => (
-                      <PickupMatchCard
-                        key={managedEvent.id}
-                        title={managedEvent.title}
-                        dateLabel={formatDate(managedEvent.startsAt, language)}
-                        format="Organizer"
-                        href={`/events/${managedEvent.id}`}
-                      />
-                    ))}
-                  </div>
-                ) : (
+                {mineError ? (
+                  <p className="error" role="alert">
+                    {mineError}{" "}
+                    <button type="button" onClick={() => void loadMineGames()}>
+                      {t("retry")}
+                    </button>
+                  </p>
+                ) : null}
+                {mineLoading ? <p className="play-mine-empty">{t("loadingGames")}</p> : null}
+                {upcomingGames.length || pastGames.length ? (
+                  <>
+                    {upcomingGames.length ? (
+                      <div className="play-match-list">{upcomingGames.map(mineCard)}</div>
+                    ) : null}
+                    {pastGames.length ? (
+                      <>
+                        <h3 className="play-mine-heading">{t("pastGames")}</h3>
+                        <div className="play-match-list">{pastGames.map(mineCard)}</div>
+                      </>
+                    ) : null}
+                    {mineNextCursor ? (
+                      <button
+                        type="button"
+                        disabled={mineLoading}
+                        onClick={() => void loadMoreMineGames()}
+                      >
+                        {t("loadMore")}
+                      </button>
+                    ) : null}
+                  </>
+                ) : !mineError && !mineLoading ? (
                   <p className="play-mine-empty">{t("emptyMine")}</p>
-                )}
+                ) : null}
                 <PlayAgainHistory key={me.id} />
                 <h3 className="play-mine-heading">{t("waitingOnYou")}</h3>
                 <EventInvitesPanel />

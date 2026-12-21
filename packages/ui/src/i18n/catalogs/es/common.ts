@@ -3,6 +3,7 @@ import type { CommonCatalog } from "../types.js";
 const common: CommonCatalog = {
   playGamesOrganized: "Partidos organizados",
   playSharedMatches: "Partidos compartidos",
+  playSharedMatchesError: "No se pudieron cargar los partidos compartidos.",
   account: {
     menuLabel: "Cuenta de HOOMA",
     loading: "Cargando cuenta",
