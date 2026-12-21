@@ -41,6 +41,11 @@ export function PlayVenuePicker({
     close();
   }
 
+  function switchToPitch() {
+    setChoice(undefined);
+    if (dropdown.current) dropdown.current.open = true;
+  }
+
   return (
     <fieldset className="game-location-picker">
       <legend>{t("wherePlaying")}</legend>
@@ -48,6 +53,7 @@ export function PlayVenuePicker({
       <div className="game-location-picker__choice-row">
         <details
           className="game-location-picker__dropdown"
+          hidden={manual}
           ref={dropdown}
           onToggle={(event) => {
             if (event.currentTarget.open) search.current?.focus();
@@ -101,11 +107,21 @@ export function PlayVenuePicker({
         <button
           type="button"
           className="game-location-picker__choice-control"
+          hidden={manual}
           aria-pressed={manual}
           onClick={() => choose({ kind: "MANUAL" })}
         >
           <span dir="auto">{t("otherLocation")}</span>
         </button>
+        {manual ? (
+          <button
+            type="button"
+            className="game-location-picker__choice-control game-location-picker__switch"
+            onClick={switchToPitch}
+          >
+            <span>HOOMA Pitch</span>
+          </button>
+        ) : null}
       </div>
       {selected ? (
         <>

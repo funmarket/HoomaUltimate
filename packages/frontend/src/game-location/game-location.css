@@ -397,3 +397,15 @@
   > .game-location-picker__choice-control {
   grid-column: 1 / -1;
 }
+
+/* One option open at a time: the other leaves the row. */
+.game-location-picker__choice-control[hidden],
+.game-location-picker__dropdown[hidden] {
+  display: none;
+}
+
+/* Compact full-width switch back to the other option. */
+.game-location-picker__switch {
+  grid-column: 1 / -1;
+  min-height: 44px;
+}
