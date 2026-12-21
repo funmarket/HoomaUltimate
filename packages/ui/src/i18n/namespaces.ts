@@ -11,6 +11,7 @@ export const INTERFACE_NAMESPACES = [
   "athletes",
   "profile",
   "inbox",
+  "maps",
 ] as const;
 export type InterfaceNamespace = (typeof INTERFACE_NAMESPACES)[number];
 export type InterfaceProductNamespace = Exclude<InterfaceNamespace, "common">;
@@ -18,7 +19,8 @@ export type InterfaceProductNamespace = Exclude<InterfaceNamespace, "common">;
 export function requiredInterfaceNamespaces(
   product: InterfaceProductNamespace | null,
 ): readonly InterfaceNamespace[] {
-  return product ? ["common", product] : ["common"];
+  // "maps" is the shared map-control vocabulary every product's pickers use, so it loads with them.
+  return product ? ["common", "maps", product] : ["common", "maps"];
 }
 
 export interface TranslateOptions {

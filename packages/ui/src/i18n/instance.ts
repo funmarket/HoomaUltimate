@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import commonEn from "./catalogs/en/common.js";
 import homeEn from "./catalogs/en/home.js";
+import mapsEn from "./catalogs/en/maps.js";
 import {
   INTERFACE_FALLBACK_LANGUAGE,
   interfaceTextDirection,
@@ -33,6 +34,8 @@ const ENGLISH: Partial<Record<InterfaceNamespace, CatalogTree>> = {
   common: commonEn,
   // Keep the initial Home screen synchronous for the existing cold-start contract.
   home: homeEn,
+  // Shared map controls are small and used by every product's pickers, so they stay synchronous.
+  maps: mapsEn,
 };
 
 const ENGLISH_PRODUCT_LOADERS = {

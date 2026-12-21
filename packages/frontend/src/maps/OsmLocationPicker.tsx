@@ -1,4 +1,5 @@
 import type { GeographicLocationCandidate } from "@hooma/contracts/geolocation";
+import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Map as MapLibreMap, Marker, NavigationControl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -78,6 +79,7 @@ export function OsmLocationPicker({
   const [mapOpen, setMapOpen] = useState(presentation === "full");
   const [mapAttempt, setMapAttempt] = useState(0);
   const [label, setLabel] = useState(initialLabel ?? "");
+  const { t: translateMap } = useHoomaTranslation("maps");
   const [search, setSearch] = useState(prefillSearch ? (initialLabel ?? "") : "");
   const [pending, setPending] = useState<"search" | "gps" | "address" | null>(null);
   const [results, setResults] = useState<readonly LocationSearchResult[]>([]);
@@ -388,7 +390,7 @@ export function OsmLocationPicker({
       {!localOnly && searchLocations ? (
         <div className="osm-location-picker__search">
           <label className="osm-location-picker__field">
-            <span>Address or place</span>
+            <span>{translateMap("addressOrPlace")}</span>
             <input
               value={search}
               maxLength={200}
@@ -412,7 +414,7 @@ export function OsmLocationPicker({
             disabled={!search.trim() || pending === "search"}
             onClick={() => void findLocations()}
           >
-            Search
+            {translateMap("search")}
           </button>
         </div>
       ) : null}
@@ -447,7 +449,7 @@ export function OsmLocationPicker({
             setMapOpen((open) => !open);
           }}
         >
-          {mapOpen ? "Hide map" : "Show map"}
+          {mapOpen ? translateMap("hideMap") : translateMap("showMap")}
         </button>
       ) : null}
       {mapOpen ? (
@@ -456,7 +458,7 @@ export function OsmLocationPicker({
           ref={container}
           hidden={Boolean(mapError)}
           role="region"
-          aria-label="Choose location on map"
+          aria-label={translateMap("chooseOnMap")}
         />
       ) : null}
       {mapError ? (
@@ -548,7 +550,7 @@ export function OsmLocationPicker({
             if (center) selectRef.current?.({ latitude: center.lat, longitude: center.lng });
           }}
         >
-          Select map center
+          {translateMap("selectMapCenter")}
         </button>
         <button
           type="button"
@@ -567,7 +569,7 @@ export function OsmLocationPicker({
             onConfirm(point, label.trim());
           }}
         >
-          Confirm location
+          {translateMap("confirmLocation")}
         </button>
         <button
           type="button"
@@ -579,7 +581,7 @@ export function OsmLocationPicker({
             onCancel();
           }}
         >
-          Cancel
+          {translateMap("cancel")}
         </button>
       </div>
     </div>

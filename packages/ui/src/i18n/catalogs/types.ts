@@ -1,4 +1,5 @@
 import type placesEn from "./en/places.js";
+import type mapsEn from "./en/maps.js";
 import type communityEn from "./en/community.js";
 import type athletesEn from "./en/athletes.js";
 import type profileEn from "./en/profile.js";
@@ -29,3 +30,4 @@ export type CommunityCatalog = Shape<typeof communityEn>;
 export type AthletesCatalog = Shape<typeof athletesEn>;
 export type ProfileCatalog = Shape<typeof profileEn>;
 export type InboxCatalog = Shape<typeof inboxEn>;
+export type MapsCatalog = Shape<typeof mapsEn>;
