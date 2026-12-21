@@ -11,7 +11,10 @@ export type PlayRefereePath = "HOOMA" | "CHOOSE" | "MANUAL";
 
 /** The referee the organiser has picked. Yourself activates at once; anyone else receives an invitation. */
 type RefereeSelection =
-  { kind: "NONE" } | { kind: "SELF" } | { kind: "USER"; username: string; displayName: string };
+  | { kind: "NONE" }
+  | { kind: "SELF" }
+  | { kind: "USER"; username: string; displayName: string }
+  | { kind: "TYPED"; text: string };
 
 const roleLabel = {
   COACH: "Coach",
@@ -20,10 +23,18 @@ const roleLabel = {
   ORGANIZER: "Organizer",
 } as const;
 
-export const unconfirmedRefereeMessage = (username: string) =>
-  `Press Use this referee to add @${username}, or erase the name.`;
-
-export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; repeating: boolean }) {
+export function PlayCreateRefereeField({
+  busy,
+  repeating,
+  error,
+  onChoiceChange,
+}: {
+  busy: boolean;
+  repeating: boolean;
+  /** Why the chosen referee was refused. */
+  error?: string;
+  onChoiceChange?: () => void;
+}) {
   const { transport } = useHoomaFrontend();
   const play = useMemo(() => createPlayApi(transport), [transport]);
   const profiles = useMemo(() => createProfileApi(transport), [transport]);
@@ -33,7 +44,6 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState<PlayRefereePath>("CHOOSE");
   const [selection, setSelection] = useState<RefereeSelection>({ kind: "NONE" });
-  const [typed, setTyped] = useState("");
   const [candidates, setCandidates] = useState<MatchRefereeCandidate[]>([]);
   const [candidateStatus, setCandidateStatus] = useState<"idle" | "loading" | "ready" | "error">(
     "idle",
@@ -91,6 +101,19 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
     return () => controller.abort();
   }, [open, path, profiles, cursor, directoryRetry]);
 
+  // A refused handle is corrected in the input it was typed in.
+  useEffect(() => {
+    if (!error || selection.kind !== "TYPED") return;
+    setPath("MANUAL");
+    if (dropdown.current) dropdown.current.open = true;
+    setOpen(true);
+  }, [error, selection.kind]);
+
+  function choose(next: RefereeSelection) {
+    setSelection(next);
+    onChoiceChange?.();
+  }
+
   function openPath(next: PlayRefereePath) {
     // Choosing the path that is already open keeps its loaded list; resetting it would empty the list with no refetch.
     if (next === path) return;
@@ -108,20 +131,22 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
   }
 
   function pick(next: RefereeSelection) {
-    setSelection(next);
-    setTyped("");
+    choose(next);
     close();
   }
 
+  // The typed handle is the choice itself: it replaces any earlier one, and erasing it leaves no referee.
+  const typed = selection.kind === "TYPED" ? selection.text : "";
+  const handle = typed.trim();
   const summary =
     selection.kind === "SELF"
       ? "Yourself"
       : selection.kind === "USER"
         ? selection.displayName
-        : "No referee";
-
-  // A typed name is not a choice until it is confirmed. It is reported to the form so Publish can stop.
-  const draft = typed.trim().replace(/^@+/, "");
+        : handle
+          ? `@${handle.replace(/^@+/, "")}`
+          : "No referee";
+  const errorByInput = Boolean(error) && open && path === "MANUAL";
 
   return (
     <>
@@ -219,8 +244,12 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
                     >
                       <strong>{candidate.displayName}</strong>
                       <small>
-                        @{candidate.username} ·{" "}
-                        {candidate.roles.map((role) => roleLabel[role]).join(", ")}
+                        {[
+                          `@${candidate.username}`,
+                          candidate.roles.map((role) => roleLabel[role]).join(", "),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </small>
                     </button>
                   </li>
@@ -280,36 +309,34 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
                 id={manualId}
                 className="hooma-touch-input"
                 value={typed}
-                onChange={(event) => setTyped(event.target.value)}
+                onChange={(event) => {
+                  const text = event.target.value;
+                  choose(text.trim() ? { kind: "TYPED", text } : { kind: "NONE" });
+                }}
                 onKeyDown={(event) => {
                   if (event.key !== "Enter") return;
-                  // Enter selects the name; it must not submit the Create Game form.
+                  // Enter closes the menu; only Publish submits the Create Game form.
                   event.preventDefault();
-                  const name = typed.trim();
-                  if (name) pick({ kind: "USER", username: name, displayName: `@${name}` });
+                  close();
                 }}
                 placeholder="@username"
                 maxLength={65}
                 autoComplete="off"
+                aria-invalid={errorByInput || undefined}
                 disabled={busy}
               />
-              <button
-                type="button"
-                disabled={busy || !typed.trim()}
-                onClick={() => {
-                  const name = typed.trim();
-                  if (name) pick({ kind: "USER", username: name, displayName: `@${name}` });
-                }}
-              >
-                Use this referee
-              </button>
+              {errorByInput ? (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
           <button
             type="button"
             className="play-referee-select__clear"
-            disabled={busy || (selection.kind === "NONE" && !draft)}
+            disabled={busy || selection.kind === "NONE"}
             onClick={() => pick({ kind: "NONE" })}
           >
             No referee
@@ -320,12 +347,14 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
       {selection.kind === "USER" ? (
         <input type="hidden" name="refereeUsername" value={selection.username} />
       ) : null}
-      {draft ? <input type="hidden" name="refereeDraft" value={draft} /> : null}
-      {draft ? (
-        <p className="play-referee-select__status" role="status">
-          {unconfirmedRefereeMessage(draft)}
+      {selection.kind === "TYPED" ? (
+        <input type="hidden" name="refereeUsername" value={handle} />
+      ) : null}
+      {error && !errorByInput ? (
+        <p className="error" role="alert">
+          {error}
         </p>
-      ) : selection.kind !== "NONE" ? (
+      ) : !error && selection.kind !== "NONE" ? (
         <p className="play-referee-select__status" role="status">
           {selection.kind === "SELF" ? "Active immediately" : "Invitation pending"}
           {repeating ? ". Only the first game in this series gets this invitation." : ""}

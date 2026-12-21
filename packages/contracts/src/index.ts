@@ -345,7 +345,8 @@ export const eventCreateSchema = z
         format: footballFormatSchema,
         visibility: playEventVisibilitySchema.default("OPEN"),
         reconfirmationEnabled: z.boolean().default(false),
-        refereeUsername: refereeUsernameSchema.optional(),
+        // Stored handles are lowercase, so a typed handle resolves in any case.
+        refereeUsername: refereeUsernameSchema.transform((value) => value.toLowerCase()).optional(),
         refereeSelf: z.boolean().optional(),
       })
       .refine((play) => !(play.refereeSelf && play.refereeUsername), {

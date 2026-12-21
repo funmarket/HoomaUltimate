@@ -11,7 +11,7 @@ registerHooks({
   },
 });
 
-test("Create Game holds the referee picker until the account loads and never drops a typed name", async () => {
+test("Create Game holds the referee picker until the account loads and Publish sends the typed handle", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   const keys = [
     "window",
@@ -39,6 +39,7 @@ test("Create Game holds the referee picker until the account loads and never dro
   let releaseAccount = () => {};
   const accountGate = new Promise<void>((resolve) => (releaseAccount = resolve));
   const posts: Array<{ play: Record<string, unknown> }> = [];
+  let refuse: string | null = null;
   define("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
     if (path === "/api/v1/me") {
@@ -47,6 +48,7 @@ test("Create Game holds the referee picker until the account loads and never dro
     }
     if (path === "/api/v1/events" && init?.method === "POST") {
       posts.push(JSON.parse(String(init.body)));
+      if (refuse) return json({ error: { code: refuse, message: "refused" } }, 404);
       return json({ id: "created-game" }, 201);
     }
     if (path === "/api/public/v1/pitch") return json([]);
@@ -104,22 +106,58 @@ test("Create Game holds the referee picker until the account loads and never dro
     const details = find<HTMLDetailsElement>("details.play-referee-select")!;
     details.open = true;
     fireEvent(details, new Event("toggle"));
+    // Start from Yourself: the typed handle must replace it, never fall back to it.
+    fireEvent.click(button(".play-referee-select__list button", "Yourself"));
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
     fireEvent.click(button(".play-referee-select__paths button", "Enter username"));
-    fireEvent.change(find<HTMLInputElement>(".play-referee-select__manual input")!, {
-      target: { value: "ref_one" },
-    });
+    const input = () => find<HTMLInputElement>(".play-referee-select__manual input")!;
+    const type = (value: string) => fireEvent.change(input(), { target: { value } });
     const form = find<HTMLFormElement>("form")!;
+    const publish = async () => {
+      fireEvent.submit(form);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    };
+    const hidden = (name: string) => find<HTMLInputElement>(`input[type="hidden"][name="${name}"]`);
+    const messages = () =>
+      [...view.container.querySelectorAll(".error")].map((node) => node.textContent ?? "");
 
-    // Point 3: an unconfirmed name blocks Publish instead of being dropped.
-    fireEvent.submit(form);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.equal(posts.length, 0, "Publish must not ignore a typed, unconfirmed name");
-    assert.match(view.container.querySelector(".error")?.textContent ?? "", /@ref_one/);
+    // Clearing the input does not revive Yourself.
+    type("s");
+    type("");
+    assert.equal(hidden("refereeSelf"), null);
+    assert.equal(hidden("refereeUsername"), null);
 
-    fireEvent.click(button(".play-referee-select__manual button", "Use this referee"));
-    fireEvent.submit(form);
-    await waitFor(() => assert.equal(posts.length, 1));
-    assert.equal(posts[0]!.play.refereeUsername, "ref_one");
+    // There is no confirmation step.
+    assert.equal(button(".play-referee-select__menu button", "Use this referee"), undefined);
+
+    // Invalid syntax: one short message by the input, nothing sent.
+    type("no spaces!");
+    await publish();
+    assert.equal(posts.length, 0);
+    assert.equal(messages().length, 1);
+    assert.ok(input().closest(".play-referee-select__panel")!.querySelector(".error"));
+
+    // Editing removes the stale message.
+    type("@ghost");
+    assert.equal(messages().length, 0);
+
+    // Unknown handle: the refusal is shown once, by the input, and the form keeps its values.
+    refuse = "OFFICIATING_OFFICIAL_NOT_FOUND";
+    await publish();
+    await waitFor(() => assert.equal(messages().length, 1));
+    assert.match(messages()[0]!, /@ghost/);
+    assert.ok(input().closest(".play-referee-select__panel")!.querySelector(".error"));
+    assert.equal(input().value, "@ghost");
+    assert.equal(find<HTMLInputElement>('input[name="venueName"]')!.value, "Test Venue");
+
+    // Publish is the confirmation.
+    refuse = null;
+    type("@Ref_One");
+    await publish();
+    await waitFor(() => assert.equal(posts.length, 2));
+    assert.equal(posts[1]!.play.refereeUsername, "ref_one");
+    assert.equal("refereeSelf" in posts[1]!.play, false);
 
     cleanup();
   } finally {

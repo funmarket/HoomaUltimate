@@ -125,6 +125,12 @@ export async function writeRefereeAppointment(
         : input.mode === "USERNAME"
           ? await tx.officialByUsername(input.username)
           : input.officialUserId;
+  if (!officialId && input.mode === "USERNAME") {
+    throw new OfficiatingError(
+      "OFFICIATING_OFFICIAL_NOT_FOUND",
+      "No HOOMA account has that username",
+    );
+  }
   if (!officialId) {
     throw new OfficiatingError(
       "OFFICIATING_OFFICIAL_NOT_ELIGIBLE",

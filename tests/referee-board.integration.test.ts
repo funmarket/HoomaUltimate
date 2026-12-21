@@ -283,7 +283,7 @@ test("Tournament organizer can resolve and replace a referee by username before 
         username: `missing-${f.match.id}`,
         expectedRevision: state.revision,
       }),
-      { code: "OFFICIATING_OFFICIAL_NOT_ELIGIBLE" },
+      { code: "OFFICIATING_OFFICIAL_NOT_FOUND" },
     );
     const disabled = await db.userSanction.create({
       data: {

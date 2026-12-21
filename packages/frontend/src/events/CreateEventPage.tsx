@@ -20,6 +20,7 @@ import {
   FOOTBALL_FORMAT_PLAYER_COUNTS,
   footballFormatLabel,
   footballFormatSchema,
+  refereeUsernameSchema,
   type MeResponse,
   type PlayEventVisibility,
   type WatchEventKind,
@@ -27,12 +28,13 @@ import {
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
+import { HoomaApiError } from "../http";
 import { countryFromVenueAddress } from "./play-venue-country";
 import { PlayVenuePicker } from "./PlayVenuePicker";
 import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
-import { PlayCreateRefereeField, unconfirmedRefereeMessage } from "./PlayCreateRefereeField";
+import { PlayCreateRefereeField } from "./PlayCreateRefereeField";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayShareWithField } from "./PlayShareWithField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
@@ -124,6 +126,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
   const [visibility, setVisibility] = useState<PlayEventVisibility>(defaultVisibility);
   const [shareGroup, setShareGroup] = useState<PlayShareGroup["kind"] | "EVERYONE">("EVERYONE");
   const [error, setError] = useState("");
+  const [refereeError, setRefereeError] = useState("");
   const [createdWatchId, setCreatedWatchId] = useState("");
   const [pendingPoster, setPendingPoster] = useState<File | null>(null);
   const [pendingTeamOneLogo, setPendingTeamOneLogo] = useState<File | null>(null);
@@ -331,12 +334,13 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
       setError(playText("startInPast"));
       return;
     }
-    const refereeDraft = String(data.get("refereeDraft") ?? "");
-    if (refereeDraft) {
-      setError(unconfirmedRefereeMessage(refereeDraft));
+    const refereeUsername = String(data.get("refereeUsername") ?? "").trim();
+    const refereeHandle = refereeUsername.replace(/^@/, "").toLowerCase();
+    if (refereeUsername && !refereeUsernameSchema.safeParse(refereeUsername).success) {
+      setError("");
+      setRefereeError(playText("refereeHandleInvalid"));
       return;
     }
-    const refereeUsername = String(data.get("refereeUsername") ?? "").trim();
     const refereeSelf = data.get("refereeSelf") === "on";
     const frequency = playDisplayFrequencySchema.safeParse(data.get("displayFrequency"));
     const timezone = playPrefill.pitchBookingId ? playPrefill.timeZone : device.timezone;
@@ -379,6 +383,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
     }
     setPending(true);
     setError("");
+    setRefereeError("");
 
     try {
       const created = await eventApi.create({
@@ -416,13 +421,23 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
           visibility: submittedVisibility,
           reconfirmationEnabled: data.get("reconfirmation") === "on",
           // The picker sends Yourself or a username, never both.
-          ...(refereeSelf ? { refereeSelf: true } : refereeUsername ? { refereeUsername } : {}),
+          ...(refereeSelf
+            ? { refereeSelf: true }
+            : refereeUsername
+              ? { refereeUsername: refereeHandle }
+              : {}),
         },
         watch: null,
       });
       navigate(`/events/${created.id}`, { state: successNavigationState(playText("gameCreated")) });
     } catch (reason) {
-      setError(playFailure(reason, "createGameError", protectedError));
+      // A refused handle is corrected beside the referee input; anything else is a general publish failure.
+      const code = reason instanceof HoomaApiError ? reason.code : undefined;
+      if (refereeUsername && code === "OFFICIATING_OFFICIAL_NOT_FOUND")
+        setRefereeError(playText("refereeHandleNotFound", { username: refereeHandle }));
+      else if (refereeUsername && code === "OFFICIATING_OFFICIAL_NOT_ELIGIBLE")
+        setRefereeError(playText("refereeHandleIneligible", { username: refereeHandle }));
+      else setError(playFailure(reason, "createGameError", protectedError));
     } finally {
       setPending(false);
     }
@@ -621,7 +636,13 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             <small className="muted">{t("playFrequencyHint")}</small>
           </label>
           {/* Held until the account loads: the key remounts the picker then, which would erase a choice. */}
-          <PlayCreateRefereeField key={me?.id} busy={pending || !me} repeating={false} />
+          <PlayCreateRefereeField
+            key={me?.id}
+            busy={pending || !me}
+            repeating={false}
+            error={refereeError}
+            onChoiceChange={() => setRefereeError("")}
+          />
           <label>
             {t("pitchContribution")}
             <select
