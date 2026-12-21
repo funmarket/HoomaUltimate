@@ -309,6 +309,15 @@
   min-width: 0;
 }
 
+.game-location-picker__dropdown:not([open], [hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+
+.game-location-picker__dropdown:not([open], [hidden]) > .game-location-picker__choice-control {
+  flex: 1;
+}
+
 .game-location-picker__choice-control {
   display: flex;
   font-family: "Saira Semi Condensed", var(--font-ui);
@@ -409,4 +418,5 @@
 .game-location-picker__switch {
   grid-column: 1 / -1;
   min-height: 44px;
+  padding-block: 8px;
 }
