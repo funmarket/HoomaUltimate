@@ -1293,7 +1293,7 @@ button.play-event-primary-action:focus-visible,
   font-weight: 400;
 }
 
-.play-referee-select__menu button:hover:not(:disabled) {
+.play-referee-select__menu button:hover:not(:disabled):not([aria-pressed="true"]) {
   background: var(--hooma-palette-raised);
 }
 

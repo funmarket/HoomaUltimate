@@ -89,6 +89,8 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
   }, [open, path, profiles, cursor, directoryRetry]);
 
   function openPath(next: PlayRefereePath) {
+    // Choosing the path that is already open keeps its loaded list; resetting it would empty the list with no refetch.
+    if (next === path) return;
     setPath(next);
     if (next === "HOOMA") {
       // Entering HOOMA Referee starts the directory from its first page.
