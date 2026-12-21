@@ -369,13 +369,13 @@
     var(--hooma-palette-surface)
   );
   color: var(--hooma-palette-text);
-  font-family: "Changa One", sans-serif;
   font-weight: 400;
   text-align: left;
   cursor: pointer;
 }
 
 .game-location-picker__pitch-row strong {
+  font-family: "Changa One", sans-serif;
   font-size: 0.95rem;
 }
 
