@@ -541,7 +541,8 @@ export class PrismaEventRepository implements EventRepository {
       });
       if (!rsvp) return "NOT_ELIGIBLE";
       if (rsvp.status === "ATTENDED") return "ALREADY_MARKED";
-      if (rsvp.status !== "CONFIRMED" && rsvp.status !== "NO_SHOW") return "NOT_ELIGIBLE";
+      // A recorded no-show must be cleared first; it is never silently overwritten.
+      if (rsvp.status !== "CONFIRMED") return "NOT_ELIGIBLE";
       await tx.eventRsvp.update({ where: { id: rsvp.id }, data: { status: "ATTENDED" } });
       return "MARKED";
     });

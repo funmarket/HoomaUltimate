@@ -196,6 +196,18 @@ test("Play: past kickoff is rejected, organizer owns attendance, Mine lists all 
     assert.equal((await mark(founder.cookie, "DELETE")).status, 204);
     assert.equal((await rsvp()).status, "CONFIRMED");
 
+    // A recorded no-show is never overwritten by an attended mark; it must be cleared first.
+    await db.eventRsvp.update({
+      where: { eventId_userId: { eventId: event.id, userId: player.userId } },
+      data: { status: "NO_SHOW" },
+    });
+    await expectError(await mark(founder.cookie, "PUT"), 409, "EVENT_ATTENDANCE_NOT_ELIGIBLE");
+    assert.equal((await rsvp()).status, "NO_SHOW");
+    await db.eventRsvp.update({
+      where: { eventId_userId: { eventId: event.id, userId: player.userId } },
+      data: { status: "CONFIRMED" },
+    });
+
     // A genuine check-in row can never be undone by the organizer.
     await db.eventCheckIn.create({ data: { eventId: event.id, userId: player.userId } });
     await db.eventRsvp.update({

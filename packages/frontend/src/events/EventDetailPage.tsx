@@ -744,7 +744,12 @@ export function EventDetailPage({
             {event.status === "PUBLISHED" && (canManage || rsvp === "CONFIRMED") ? (
               <EventShareControl
                 eventId={eventId}
-                canPlaceInCommunity={canManage && event.type === "PLAY"}
+                canPlaceInCommunity={
+                  canManage &&
+                  event.type === "PLAY" &&
+                  event.playDetails?.visibility === "OPEN" &&
+                  Date.parse(event.startsAt) > Date.now()
+                }
               />
             ) : null}
             {event.type === "PLAY" && (canManage || rsvp === "CONFIRMED" || rsvp === "ATTENDED") ? (
