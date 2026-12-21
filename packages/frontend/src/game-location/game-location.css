@@ -311,6 +311,7 @@
 
 .game-location-picker__choice-control {
   display: flex;
+  font-family: "Saira Semi Condensed", var(--font-ui);
   align-items: center;
   justify-content: center;
   width: 100%;
@@ -375,6 +376,7 @@
 }
 
 .game-location-picker__pitch-row strong {
+  font-family: "Saira Semi Condensed", var(--font-ui);
   font-size: 0.95rem;
 }
 
