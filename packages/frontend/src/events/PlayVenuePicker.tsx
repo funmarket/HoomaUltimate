@@ -122,16 +122,18 @@ export function PlayVenuePicker({
               <p className="game-location-picker__empty">{t("noMatchingPitch")}</p>
             ) : null}
           </div>
-          <button
-            type="button"
-            className="game-location-picker__result"
-            aria-pressed={choice?.kind === "MANUAL"}
-            onClick={() => choose({ kind: "MANUAL" })}
-          >
-            {t("otherLocation")}
-          </button>
         </div>
       </details>
+      {!showChooser ? (
+        <button
+          type="button"
+          className="play-venue-picker__other"
+          aria-pressed={choice?.kind === "MANUAL"}
+          onClick={() => choose({ kind: "MANUAL" })}
+        >
+          {t("otherLocation")}
+        </button>
+      ) : null}
       {selected ? (
         <>
           <input type="hidden" name="placeId" value={selected.id} />

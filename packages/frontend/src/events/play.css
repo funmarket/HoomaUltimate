@@ -1346,8 +1346,13 @@ button.play-event-primary-action:focus-visible,
 
 .play-venue-picker__chooser {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   font-family: "Changa One", sans-serif;
+}
+
+.play-venue-picker__chooser > p {
+  grid-column: 1 / -1;
 }
 
 .play-venue-picker__chooser > p {
@@ -1390,13 +1395,30 @@ button.play-event-primary-action:focus-visible,
   overflow-y: auto;
 }
 
-.play-venue-picker__results .game-location-picker__result[aria-pressed="true"] {
-  border-color: var(--app-positive);
-  background: color-mix(in srgb, var(--app-positive) 22%, var(--hooma-palette-surface));
+.play-venue-picker__results .game-location-picker__result {
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+  font-family: "Changa One", sans-serif;
+  background: color-mix(in srgb, #22bb00 22%, var(--hooma-palette-surface));
 }
 
-.play-venue-picker__menu > button.game-location-picker__result {
+.play-venue-picker__results .game-location-picker__result[aria-pressed="true"] {
+  border-color: var(--hooma-palette-accent);
+}
+
+.play-venue-picker__other {
   min-height: 48px;
-  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-family: "Changa One", sans-serif;
   font-weight: 800;
+  cursor: pointer;
+}
+
+.play-venue-picker__other[aria-pressed="true"] {
+  border-color: var(--hooma-palette-accent);
 }
