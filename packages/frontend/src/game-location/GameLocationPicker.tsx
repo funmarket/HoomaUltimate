@@ -132,7 +132,7 @@ export function GameLocationPicker({
                 key={selected.place.id}
                 place={selected.place}
                 onDemand
-                markerSrc="/brand/map-pin-play-venue.svg"
+                markerSrc="/brand/map-pin-registered-pitch.svg"
               />
               <a
                 className="hooma-outline-control hooma-action"

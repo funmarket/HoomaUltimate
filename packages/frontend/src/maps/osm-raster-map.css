@@ -148,6 +148,7 @@
   border-radius: 0;
   background: none;
   box-shadow: none;
+  transform: none;
 }
 
 .osm-map-marker--pin img {

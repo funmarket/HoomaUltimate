@@ -102,7 +102,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       if (mapInstance.current === map) map.remove();
       mapInstance.current = null;
     };
-  }, [routeMode, tileFree, retryKey]);
+  }, [routeMode, tileFree, retryKey, props.markerSrc]);
 
   useEffect(() => {
     const marker = markerInstance.current;

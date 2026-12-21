@@ -91,7 +91,7 @@ test("shared OSM renderer keeps one map instance for coordinate and route update
     source("packages/frontend/src/maps/DrivingJourney.tsx"),
     /routeGeometry=\{route\.geometry\}/,
   );
-  assert.match(renderer, /\}, \[routeMode, tileFree, retryKey\]\)/);
+  assert.match(renderer, /\}, \[routeMode, tileFree, retryKey, props\.markerSrc\]\)/);
   assert.match(renderer, /Retry map/);
   assert.match(renderer, /marker\.setLngLat\(\[longitude, latitude\]\)/);
   assert.match(renderer, /GeoJSONSource\)\.setData\(/);
