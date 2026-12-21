@@ -140,6 +140,8 @@ const play = {
   openPlayerProfile: "افتح بروفيل {{name}}",
   attendanceRecord: "الحضور {{rate}}٪ · عدد الماتشات {{games}}",
   gameCreated: "الماتش تخلق.",
+  refereeHandleInvalid: "استعمل حروف لاتينية، أرقام، نقطة، شرطة ولا _ (3 على الأقل).",
+  refereeHandleIneligible: "@{{username}} ما ينجمش يحكّم. الماتش مازال ما تنشرش.",
   createGameError: "ما نجمناش نعملوا الماتش",
   authRequired: "يلزم تسجيل الدخول",
   createGame: "نظّم مباراة",

@@ -141,6 +141,10 @@ const play = {
   openPlayerProfile: "Spielerprofil von {{name}} öffnen",
   attendanceRecord: "Teilnahme {{rate}} % · {{games}} Spiele",
   gameCreated: "Spiel erstellt.",
+  refereeHandleInvalid:
+    "Nur Buchstaben, Zahlen, Punkt, Bindestrich oder Unterstrich (mindestens 3).",
+  refereeHandleIneligible:
+    "@{{username}} kann nicht pfeifen. Das Spiel ist noch nicht veröffentlicht.",
   createGameError: "Das Spiel konnte nicht erstellt werden",
   authRequired: "Anmeldung erforderlich",
   createGame: "Ein Spiel organisieren",

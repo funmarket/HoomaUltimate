@@ -140,6 +140,8 @@ const play = {
   openPlayerProfile: "Ouvrir le profil joueur de {{name}}",
   attendanceRecord: "Présence {{rate}} % · {{games}} matchs",
   gameCreated: "Match créé.",
+  refereeHandleInvalid: "Lettres, chiffres, points, tirets ou _ uniquement (3 minimum).",
+  refereeHandleIneligible: "@{{username}} ne peut pas arbitrer. Le match n’est pas encore publié.",
   createGameError: "Impossible de créer le match",
   authRequired: "Connexion requise",
   createGame: "Organise un match",

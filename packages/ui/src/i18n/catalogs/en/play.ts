@@ -139,6 +139,8 @@ const play = {
   openPlayerProfile: "Open {{name}}'s player profile",
   attendanceRecord: "Attendance {{rate}}% · {{games}} games",
   gameCreated: "Game created.",
+  refereeHandleInvalid: "Use letters, numbers, dots, dashes or underscores (at least 3).",
+  refereeHandleIneligible: "@{{username}} can’t referee. The game isn’t published yet.",
   createGameError: "Unable to create game",
   authRequired: "Authentication required",
   createGame: "Create a game",

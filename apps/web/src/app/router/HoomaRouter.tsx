@@ -319,6 +319,11 @@ const EventSharedGamePage = lazyWithReload(() =>
     default: m.EventSharedGamePage,
   })),
 );
+const RefereeInvitePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.RefereeInvitePage,
+  })),
+);
 const FormationBuilderPage = lazyWithReload(() =>
   import("@hooma/frontend/entries/events").then((m) => ({
     default: m.FormationBuilderPage,
@@ -350,6 +355,9 @@ const GamerGamePage = lazyWithReload(() =>
   })),
 );
 
+const InviteAccountCard = lazyWithReload(() =>
+  import("../../auth/AuthApp").then((module) => ({ default: module.InviteAccountCard })),
+);
 const AuthApp = lazyWithReload(() =>
   import("../../auth/AuthApp").then((module) => ({ default: module.AuthApp })),
 );
@@ -806,6 +814,19 @@ function HoomaRoutes() {
               <Route path="/events/:eventId/edit" element={<EventEditRoute />} />
               <Route path="/events/shared/:token" element={<EventSharedGameRoute />} />
               <Route path="/events/:eventId/referee" element={<PlayRefereeRoute />} />
+              <Route
+                path="/referee-invite"
+                element={
+                  <RefereeInvitePage
+                    accountCard={
+                      // Telegram creates accounts from the Telegram identity, so it keeps the link.
+                      runtime.initData
+                        ? undefined
+                        : (handle, done) => <InviteAccountCard handle={handle} onDone={done} />
+                    }
+                  />
+                }
+              />
               <Route path="/events/:eventId" element={<EventDetailRoute />} />
               <Route path="/events/:eventId/formation" element={<EventFormationRoute />} />
               <Route path="/events/:eventId/chat" element={<EventChatRoute />} />

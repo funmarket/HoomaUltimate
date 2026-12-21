@@ -140,6 +140,8 @@ const play = {
   openPlayerProfile: "Abrir o perfil de jogador de {{name}}",
   attendanceRecord: "Presença {{rate}}% · {{games}} partidas",
   gameCreated: "Partida criada.",
+  refereeHandleInvalid: "Use letras, números, pontos, hífens ou sublinhados (mínimo 3).",
+  refereeHandleIneligible: "@{{username}} não pode apitar. O jogo ainda não foi publicado.",
   createGameError: "Não deu pra criar a partida",
   authRequired: "É preciso entrar",
   createGame: "Organize uma partida",

@@ -1,22 +1,49 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { MatchRefereeCandidate } from "@hooma/contracts/officiating";
 import type { RefereeDirectoryPage } from "@hooma/contracts/profile";
+import { AccountMenuWhistleIcon } from "@hooma/ui/shell";
 import { useHoomaFrontend } from "../context";
-import { MatchRefereeCandidates } from "../officiating/MatchRefereeCandidates";
 import { createPlayApi } from "./play-api";
 import { createProfileApi } from "../profile-api";
 
-/** The organiser's choice of referee. Yourself activates at once; anyone else receives a pending invitation. */
-export type PlayRefereeChoice = "NONE" | "SELF" | "HOOMA" | "MANUAL";
+/** The menu path that is open. Only the open path's people or input are shown. */
+export type PlayRefereePath = "HOOMA" | "CHOOSE" | "MANUAL";
 
-export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; repeating: boolean }) {
+/** The referee the organiser has picked. Yourself activates at once; anyone else receives an invitation. */
+type RefereeSelection =
+  | { kind: "NONE" }
+  | { kind: "SELF" }
+  | { kind: "USER"; username: string; displayName: string }
+  | { kind: "TYPED"; text: string };
+
+const roleLabel = {
+  COACH: "Coach",
+  MANAGER: "Manager",
+  PLAYER: "Player",
+  ORGANIZER: "Organizer",
+} as const;
+
+export function PlayCreateRefereeField({
+  busy,
+  repeating,
+  error,
+  onChoiceChange,
+}: {
+  busy: boolean;
+  repeating: boolean;
+  /** Why the chosen referee was refused. */
+  error?: string;
+  onChoiceChange?: () => void;
+}) {
   const { transport } = useHoomaFrontend();
   const play = useMemo(() => createPlayApi(transport), [transport]);
   const profiles = useMemo(() => createProfileApi(transport), [transport]);
-  const directoryId = useId();
-  const groupName = useId();
-  const [choice, setChoice] = useState<PlayRefereeChoice>("NONE");
-  const [username, setUsername] = useState("");
+  const manualId = useId();
+  const dropdown = useRef<HTMLDetailsElement>(null);
+  const trigger = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false);
+  const [path, setPath] = useState<PlayRefereePath>("CHOOSE");
+  const [selection, setSelection] = useState<RefereeSelection>({ kind: "NONE" });
   const [candidates, setCandidates] = useState<MatchRefereeCandidate[]>([]);
   const [candidateStatus, setCandidateStatus] = useState<"idle" | "loading" | "ready" | "error">(
     "idle",
@@ -29,9 +56,9 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
     "idle",
   );
 
-  // Candidates from the organiser's Teams and recent Play games. Loaded only when the HOOMA Referee path is open.
+  // People the organiser knows. Loaded only while the menu is open on the Choose path.
   useEffect(() => {
-    if (choice !== "HOOMA") return;
+    if (!open || path !== "CHOOSE") return;
     const controller = new AbortController();
     setCandidateStatus("loading");
     void play.refereeCandidates(controller.signal).then(
@@ -45,11 +72,11 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
       },
     );
     return () => controller.abort();
-  }, [choice, play, candidateRetry]);
+  }, [open, path, play, candidateRetry]);
 
-  // The opted-in HOOMA referee directory, paged. Loaded only when the HOOMA Referee path is open.
+  // The opted-in referee directory, paged. Loaded only while the menu is open on the HOOMA Referee path.
   useEffect(() => {
-    if (choice !== "HOOMA") return;
+    if (!open || path !== "HOOMA") return;
     const controller = new AbortController();
     setDirectoryStatus("loading");
     void profiles.refereeDirectory(cursor, controller.signal).then(
@@ -72,128 +99,267 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
       },
     );
     return () => controller.abort();
-  }, [choice, profiles, cursor, directoryRetry]);
+  }, [open, path, profiles, cursor, directoryRetry]);
 
-  // Re-entering HOOMA Referee starts the directory again from its first page.
-  function chooseHooma() {
-    setCursor(undefined);
-    setPage({ items: [], nextCursor: null });
-    setChoice("HOOMA");
+  // A refused handle is corrected in the input it was typed in.
+  useEffect(() => {
+    if (!error || selection.kind !== "TYPED") return;
+    setPath("MANUAL");
+    if (dropdown.current) dropdown.current.open = true;
+    setOpen(true);
+  }, [error, selection.kind]);
+
+  function choose(next: RefereeSelection) {
+    setSelection(next);
+    onChoiceChange?.();
   }
 
-  const chosenName = choice === "HOOMA" || choice === "MANUAL" ? username.trim() : "";
-  const summary = choice === "SELF" ? " · Yourself" : chosenName ? ` · ${chosenName}` : "";
+  function openPath(next: PlayRefereePath) {
+    // Choosing the path that is already open keeps its loaded list; resetting it would empty the list with no refetch.
+    if (next === path) return;
+    setPath(next);
+    if (next === "HOOMA") {
+      // Entering HOOMA Referee starts the directory from its first page.
+      setCursor(undefined);
+      setPage({ items: [], nextCursor: null });
+    }
+  }
+
+  function close() {
+    if (dropdown.current) dropdown.current.open = false;
+    trigger.current?.focus();
+  }
+
+  function pick(next: RefereeSelection) {
+    choose(next);
+    close();
+  }
+
+  // The typed handle is the choice itself: it replaces any earlier one, and erasing it leaves no referee.
+  const typed = selection.kind === "TYPED" ? selection.text : "";
+  const handle = typed.trim();
+  const summary =
+    selection.kind === "SELF"
+      ? "Yourself"
+      : selection.kind === "USER"
+        ? selection.displayName
+        : handle
+          ? `@${handle.replace(/^@+/, "")}`
+          : "No referee";
+  const errorByInput = Boolean(error) && open && path === "MANUAL";
 
   return (
-    <details className="play-create-referee">
-      <summary>Referee (optional){summary}</summary>
-      <p className="muted">
-        A referee you appoint is invited and must accept before kickoff. Yourself is active at once.
-        {repeating ? " Only the first game in this series gets this invitation." : ""}
-      </p>
-      <fieldset className="play-create-referee__choice" disabled={busy}>
-        <legend>Who referees this game?</legend>
-        <label>
-          <input
-            type="radio"
-            name={groupName}
-            checked={choice === "NONE"}
-            onChange={() => setChoice("NONE")}
-          />
-          No referee
-        </label>
-        <label>
-          <input
-            type="radio"
-            name={groupName}
-            checked={choice === "SELF"}
-            onChange={() => setChoice("SELF")}
-          />
-          Yourself
-        </label>
-        <label>
-          <input
-            type="radio"
-            name={groupName}
-            checked={choice === "HOOMA"}
-            onChange={() => chooseHooma()}
-          />
-          HOOMA Referee
-        </label>
-        <label>
-          <input
-            type="radio"
-            name={groupName}
-            checked={choice === "MANUAL"}
-            onChange={() => setChoice("MANUAL")}
-          />
-          Enter username
-        </label>
-      </fieldset>
+    <>
+      <details
+        className="play-referee-select"
+        ref={dropdown}
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !event.currentTarget.open) return;
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }}
+      >
+        <summary
+          ref={trigger}
+          className="play-referee-select__control"
+          aria-disabled={busy || undefined}
+          onClick={(event) => {
+            if (busy) event.preventDefault();
+          }}
+        >
+          <AccountMenuWhistleIcon />
+          <span className="play-referee-select__label">
+            Referee (optional) · <strong>{summary}</strong>
+          </span>
+          <svg className="play-referee-select__chevron" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+        </summary>
 
-      {choice === "SELF" ? <input type="hidden" name="refereeSelf" value="on" /> : null}
-
-      {choice === "HOOMA" ? (
-        <>
-          {candidateStatus === "loading" ? <p role="status">Loading people you know…</p> : null}
-          {candidateStatus === "error" ? (
-            <button type="button" onClick={() => setCandidateRetry((value) => value + 1)}>
-              Retry people you know
-            </button>
-          ) : null}
-          <MatchRefereeCandidates
-            candidates={candidates}
-            username={username}
-            onChange={setUsername}
-            disabled={busy}
-          />
-          <label className="hooma-field">
-            <span>HOOMA Referee username</span>
-            <input
-              name="refereeUsername"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              list={directoryId}
-              placeholder="@username"
-              maxLength={65}
-              autoComplete="off"
+        <div className="play-referee-select__menu">
+          <div className="play-referee-select__paths" role="group" aria-label="Choose a referee">
+            <button
+              type="button"
+              aria-pressed={path === "HOOMA"}
               disabled={busy}
-            />
-          </label>
-          <datalist id={directoryId}>
-            {page.items.map((item) => (
-              <option key={item.username} value={item.username}>
-                {item.displayName}
-              </option>
-            ))}
-          </datalist>
-          {directoryStatus === "loading" ? <p role="status">Loading opted-in referees…</p> : null}
-          {directoryStatus === "error" ? (
-            <button type="button" onClick={() => setDirectoryRetry((value) => value + 1)}>
-              Retry referee directory
+              onClick={() => openPath("HOOMA")}
+            >
+              HOOMA Referee
             </button>
-          ) : page.nextCursor && directoryStatus === "ready" ? (
-            <button type="button" onClick={() => setCursor(page.nextCursor ?? undefined)}>
-              More referees
+            <button
+              type="button"
+              aria-pressed={path === "CHOOSE"}
+              disabled={busy}
+              onClick={() => openPath("CHOOSE")}
+            >
+              Choose a user to be referee
             </button>
-          ) : null}
-        </>
-      ) : null}
+            <button
+              type="button"
+              aria-pressed={path === "MANUAL"}
+              disabled={busy}
+              onClick={() => openPath("MANUAL")}
+            >
+              Enter username
+            </button>
+          </div>
 
-      {choice === "MANUAL" ? (
-        <label className="hooma-field">
-          <span>Referee HOOMA username</span>
-          <input
-            name="refereeUsername"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            placeholder="@username"
-            maxLength={65}
-            autoComplete="off"
-            disabled={busy}
-          />
-        </label>
+          {path === "CHOOSE" ? (
+            <div className="play-referee-select__panel">
+              {candidateStatus === "loading" ? <p role="status">Loading people you know…</p> : null}
+              {candidateStatus === "error" ? (
+                <button type="button" onClick={() => setCandidateRetry((value) => value + 1)}>
+                  Retry people you know
+                </button>
+              ) : null}
+              <ul className="play-referee-select__list" aria-label="People you know">
+                <li>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={selection.kind === "SELF"}
+                    onClick={() => pick({ kind: "SELF" })}
+                  >
+                    <strong>Yourself</strong>
+                    <small>Active immediately</small>
+                  </button>
+                </li>
+                {candidates.map((candidate) => (
+                  <li key={candidate.username}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={
+                        selection.kind === "USER" && selection.username === candidate.username
+                      }
+                      onClick={() =>
+                        pick({
+                          kind: "USER",
+                          username: candidate.username,
+                          displayName: candidate.displayName,
+                        })
+                      }
+                    >
+                      <strong>{candidate.displayName}</strong>
+                      <small>
+                        {[
+                          `@${candidate.username}`,
+                          candidate.roles.map((role) => roleLabel[role]).join(", "),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {path === "HOOMA" ? (
+            <div className="play-referee-select__panel">
+              {directoryStatus === "loading" ? (
+                <p role="status">Loading opted-in referees…</p>
+              ) : null}
+              {directoryStatus === "error" ? (
+                <button type="button" onClick={() => setDirectoryRetry((value) => value + 1)}>
+                  Retry referee directory
+                </button>
+              ) : null}
+              {directoryStatus === "ready" && page.items.length === 0 ? (
+                <p className="muted">No opted-in referees yet.</p>
+              ) : null}
+              <ul className="play-referee-select__list" aria-label="Opted-in HOOMA referees">
+                {page.items.map((item) => (
+                  <li key={item.username}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={
+                        selection.kind === "USER" && selection.username === item.username
+                      }
+                      onClick={() =>
+                        pick({
+                          kind: "USER",
+                          username: item.username,
+                          displayName: item.displayName,
+                        })
+                      }
+                    >
+                      <strong>{item.displayName}</strong>
+                      <small>@{item.username}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {page.nextCursor && directoryStatus === "ready" ? (
+                <button type="button" onClick={() => setCursor(page.nextCursor ?? undefined)}>
+                  More referees
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {path === "MANUAL" ? (
+            <div className="play-referee-select__panel play-referee-select__manual">
+              <label htmlFor={manualId}>HOOMA username</label>
+              <input
+                id={manualId}
+                className="hooma-touch-input"
+                value={typed}
+                onChange={(event) => {
+                  const text = event.target.value;
+                  choose(text.trim() ? { kind: "TYPED", text } : { kind: "NONE" });
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  // Enter closes the menu; only Publish submits the Create Game form.
+                  event.preventDefault();
+                  close();
+                }}
+                placeholder="@username"
+                maxLength={65}
+                autoComplete="off"
+                aria-invalid={errorByInput || undefined}
+                disabled={busy}
+              />
+              {errorByInput ? (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            className="play-referee-select__clear"
+            disabled={busy || selection.kind === "NONE"}
+            onClick={() => pick({ kind: "NONE" })}
+          >
+            No referee
+          </button>
+        </div>
+      </details>
+      {selection.kind === "SELF" ? <input type="hidden" name="refereeSelf" value="on" /> : null}
+      {selection.kind === "USER" ? (
+        <input type="hidden" name="refereeUsername" value={selection.username} />
       ) : null}
-    </details>
+      {selection.kind === "TYPED" ? (
+        <input type="hidden" name="refereeUsername" value={handle} />
+      ) : null}
+      {error && !errorByInput ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : !error && selection.kind !== "NONE" ? (
+        <p className="play-referee-select__status" role="status">
+          {selection.kind === "SELF" ? "Active immediately" : "Invitation pending"}
+          {repeating ? ". Only the first game in this series gets this invitation." : ""}
+        </p>
+      ) : null}
+    </>
   );
 }

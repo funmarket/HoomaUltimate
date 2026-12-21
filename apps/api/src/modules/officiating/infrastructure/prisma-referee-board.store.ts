@@ -24,6 +24,7 @@ import type {
   NewEvent,
   RefereeAssignmentRef,
   RefereeBoardStore,
+  RefereeInviteRow,
   ReportActionRow,
   ReportRow,
   StoppageRow,
@@ -600,6 +601,53 @@ async function privateLineup(db: Db | Tx, fixtureId: string): Promise<LineupRow[
   }));
 }
 
+async function readRefereeInvite(db: Db | Tx, inviteId: string): Promise<RefereeInviteRow | null> {
+  const record = await db.officiatingRefereeInvite.findUnique({
+    where: { id: inviteId },
+    select: {
+      id: true,
+      handle: true,
+      tokenHashes: true,
+      createdByUserId: true,
+      claimedByUserId: true,
+      revokedAt: true,
+      officiatingMatch: {
+        select: { kickedOffAt: true, playEvent: { select: { id: true, startsAt: true } } },
+      },
+    },
+  });
+  const event = record?.officiatingMatch.playEvent;
+  if (!record || !event) return null;
+  const { officiatingMatch, ...invite } = record;
+  return {
+    ...invite,
+    eventId: event.id,
+    startsAt: event.startsAt,
+    kickedOffAt: officiatingMatch.kickedOffAt,
+  };
+}
+
+/** Invite reads that need no fixture lock: the public preview and the organizer's copy action. */
+export function prismaRefereeInviteReader(database: PrismaClient) {
+  return {
+    find: (inviteId: string) => readRefereeInvite(database, inviteId),
+    async openForEvent(eventId: string) {
+      const open = await database.officiatingRefereeInvite.findFirst({
+        where: { officiatingMatch: { playEventId: eventId }, claimedAt: null, revokedAt: null },
+        select: { id: true },
+      });
+      return open ? readRefereeInvite(database, open.id) : null;
+    },
+    /** Keeps the 50 newest links; each stays valid until the invite ends. */
+    async addTokenHash(inviteId: string, hash: string) {
+      await database.$executeRaw`UPDATE "OfficiatingRefereeInvite" SET "tokenHashes" = (array_prepend(${hash}, "tokenHashes"))[1:50] WHERE id = ${inviteId}`;
+    },
+    organizes(eventId: string, userId: string) {
+      return playOrganizer(database, eventId, userId, false);
+    },
+  };
+}
+
 /** Run from the Event creation transaction so a refused invitation rolls back the Event too. */
 export async function appointRefereeOnPlayCreation(
   transaction: Tx,
@@ -615,6 +663,11 @@ export async function appointRefereeOnPlayCreation(
   const expectedRevision = 0;
   if (board.revision !== expectedRevision) {
     throw new OfficiatingError("OFFICIATING_REVISION_CONFLICT", "The referee setup changed");
+  }
+  // A handle nobody holds yet is saved as an invite with the game; the organizer shares its link.
+  if (target.mode === "USERNAME" && !(await tx.officialByUsername(target.username))) {
+    await tx.createRefereeInvite(board.id, target.username, organizerId);
+    return;
   }
   await writeRefereeAppointment(
     tx,
@@ -977,6 +1030,27 @@ function fixtureTx(
         select: { userId: true },
       });
       return presentation?.userId ?? null;
+    },
+    async createRefereeInvite(boardId, handle, organizerId) {
+      await tx.officiatingRefereeInvite.create({
+        data: { officiatingMatchId: boardId, handle, createdByUserId: organizerId },
+      });
+    },
+    async findRefereeInvite(inviteId) {
+      return readRefereeInvite(tx, inviteId);
+    },
+    async claimRefereeInvite(inviteId, userId, now) {
+      await tx.officiatingRefereeInvite.update({
+        where: { id: inviteId },
+        data: { claimedByUserId: userId, claimedAt: now },
+      });
+    },
+    async revokeOpenRefereeInvites(boardId, now) {
+      const { count } = await tx.officiatingRefereeInvite.updateMany({
+        where: { officiatingMatchId: boardId, claimedAt: null, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      return count;
     },
     async officialByUsername(username) {
       const presentation = await tx.userPresentation.findUnique({

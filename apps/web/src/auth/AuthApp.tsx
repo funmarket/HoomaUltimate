@@ -321,7 +321,31 @@ function PasswordRecoveryForm({
   );
 }
 
-function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterFormCallbacks) {
+/** The create-account card a referee invitation shows, with the invited handle filled in. */
+export function InviteAccountCard({ handle, onDone }: { handle: string; onDone: () => void }) {
+  const { t } = useProfileText();
+  const [error, setError] = useState("");
+
+  return (
+    <div className="auth-card">
+      <RegisterForm
+        handle={handle}
+        onSuccess={onDone}
+        onCreatedWithWarning={onDone}
+        onError={setError}
+      />
+      <a href="/login?returnTo=%2Freferee-invite">{t("signIn")}</a>
+      {error ? <p className="error">{error}</p> : null}
+    </div>
+  );
+}
+
+function RegisterForm({
+  onSuccess,
+  onCreatedWithWarning,
+  onError,
+  handle,
+}: RegisterFormCallbacks & { handle?: string }) {
   const { t } = useProfileText();
   const { api, transport } = useHoomaFrontend();
   const gamerOnboarding = useGamerSignupSelection();
@@ -366,7 +390,7 @@ function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterForm
     <form onSubmit={submit}>
       <label>
         {t("loginUsername")}
-        <input name="loginUsername" autoComplete="username" required />
+        <input name="loginUsername" autoComplete="username" defaultValue={handle} required />
       </label>
       <label>
         {t("password")}
@@ -380,7 +404,7 @@ function RegisterForm({ onSuccess, onCreatedWithWarning, onError }: RegisterForm
       </label>
       <label>
         {t("displayUsername")}
-        <input name="displayUsername" required />
+        <input name="displayUsername" defaultValue={handle} readOnly={Boolean(handle)} required />
       </label>
       <label>
         {t("displayName")}

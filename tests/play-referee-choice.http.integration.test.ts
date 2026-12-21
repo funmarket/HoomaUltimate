@@ -54,6 +54,7 @@ test("Play referee choice works without a community: yourself is active, a named
   const coach = await session("coach");
   const recent = await session("recent");
   const disabled = await session("disabled");
+  const assistant = await session("assistant");
 
   // The organiser's team: the organiser and the teammate play; the coach holds the COACH responsibility.
   const team = await db.team.create({
@@ -68,7 +69,12 @@ test("Play referee choice works without a community: yourself is active, a named
           { userId: disabled.userId },
         ],
       },
-      responsibilities: { create: [{ userId: coach.userId, role: "COACH" }] },
+      responsibilities: {
+        create: [
+          { userId: coach.userId, role: "COACH" },
+          { userId: assistant.userId, role: "ASSISTANT" },
+        ],
+      },
     },
   });
   const sanction = await db.userSanction.create({
@@ -126,6 +132,8 @@ test("Play referee choice works without a community: yourself is active, a named
   const byUsername = new Map(items.map((item) => [item.username, item.roles]));
   assert.deepEqual(byUsername.get(teammate.username), ["PLAYER"]);
   assert.deepEqual(byUsername.get(coach.username), ["COACH"]);
+  // Every team person is offered once; an assistant simply has no role label.
+  assert.deepEqual(byUsername.get(assistant.username), []);
   assert.deepEqual(byUsername.get(recent.username), ["PLAYER"]);
   assert.equal(byUsername.has(organizer.username), false, "the organiser is never a candidate");
   assert.equal(byUsername.has(disabled.username), false, "a disabled account is never offered");
@@ -185,6 +193,19 @@ test("Play referee choice works without a community: yourself is active, a named
   createdGameIds.push((await db.event.findFirstOrThrow({ where: { title: namedTitle } })).id);
   assert.deepEqual(await latestAssignment(teammate.userId, namedTitle), { status: "PENDING" });
 
+  // A handle is typed with or without @ and in any case; it is the same account.
+  const atTitle = `At handle referee ${suffix}`;
+  const at = await create(atTitle, { refereeUsername: `@${coach.username.toUpperCase()}` });
+  assert.equal(at.status, 201, await at.clone().text());
+  createdGameIds.push((await db.event.findFirstOrThrow({ where: { title: atTitle } })).id);
+  assert.deepEqual(await latestAssignment(coach.userId, atTitle), { status: "PENDING" });
+
+  // A valid handle that no account has still publishes; the invite flow has its own test.
+  const unknownTitle = `Unknown referee ${suffix}`;
+  const unknown = await create(unknownTitle, { refereeUsername: `nobody_${suffix}` });
+  assert.equal(unknown.status, 201, await unknown.clone().text());
+  createdGameIds.push((await db.event.findFirstOrThrow({ where: { title: unknownTitle } })).id);
+
   // Both at once is refused before anything is written.
   const bothTitle = `Both referees ${suffix}`;
   const both = await create(bothTitle, {
@@ -197,7 +218,8 @@ test("Play referee choice works without a community: yourself is active, a named
   // Eligibility is checked again on the server: a disabled account is refused even when typed by hand.
   const disabledTitle = `Disabled referee ${suffix}`;
   const refused = await create(disabledTitle, { refereeUsername: disabled.username });
-  assert.notEqual(refused.status, 201, "a disabled account must not be appointed");
+  assert.equal(refused.status, 422, "a disabled account must not be appointed");
+  assert.equal((await refused.json()).error.code, "OFFICIATING_OFFICIAL_NOT_ELIGIBLE");
   assert.equal(await db.event.count({ where: { title: disabledTitle } }), 0);
 });
 

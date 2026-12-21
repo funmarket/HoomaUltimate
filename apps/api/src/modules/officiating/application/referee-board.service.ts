@@ -153,6 +153,8 @@ export async function writeRefereeAppointment(
       "An official cannot be replaced after kickoff yet",
     );
   }
+  // Any appointment replaces an invite nobody has claimed.
+  await tx.revokeOpenRefereeInvites(board.id, now);
   const currentAssignment = await tx.openAssignment(board.id);
   if (currentAssignment) {
     await tx.setAssignmentStatus(currentAssignment.id, "REVOKED", now, null);
@@ -800,10 +802,11 @@ export class RefereeBoardService {
         );
       }
       const open = await tx.openAssignment(board.id);
-      if (!open) {
+      const invites = await tx.revokeOpenRefereeInvites(board.id, now);
+      if (!open && !invites) {
         throw new OfficiatingError("OFFICIATING_ASSIGNMENT_CONFLICT", "No appointment to revoke");
       }
-      await tx.setAssignmentStatus(open.id, "REVOKED", now, null);
+      if (open) await tx.setAssignmentStatus(open.id, "REVOKED", now, null);
       await tx.saveBoard(board.id, { revision: board.revision + 1 });
     });
     return this.state(actorUserId, tournamentId, tournamentMatchId);

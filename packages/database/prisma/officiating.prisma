@@ -113,6 +113,7 @@ model OfficiatingMatch {
   // Restrict: a TeamGame with a Referee Board history is never deleted with its board.
   teamGame                   TeamGame?               @relation(fields: [teamGameId], references: [id], onDelete: Restrict)
   privateFixture             OfficiatingPrivateFixture? @relation(fields: [privateFixtureId], references: [id], onDelete: Restrict)
+  refereeInvites             OfficiatingRefereeInvite[]
   playEvent                  Event?                   @relation(fields: [playEventId], references: [id], onDelete: Restrict)
   assignments                OfficiatingAssignment[]
   events                     OfficiatingEvent[]
@@ -281,6 +282,25 @@ model OfficiatingAssignment {
 
   @@index([officiatingMatchId, status])
   @@index([officialUserId])
+}
+
+// A Play referee invitation for a handle that has no account yet. Only SHA-256 hashes of issued links are stored.
+// One unclaimed, unrevoked invite per board (partial unique index in the migration).
+model OfficiatingRefereeInvite {
+  id                 String           @id @default(cuid())
+  officiatingMatchId String
+  handle             String           @db.VarChar(64)
+  tokenHashes        String[]         @default([])
+  createdByUserId    String
+  createdAt          DateTime         @default(now())
+  claimedByUserId    String?
+  claimedAt          DateTime?
+  revokedAt          DateTime?
+  officiatingMatch   OfficiatingMatch @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  createdBy          User             @relation("OfficiatingInviter", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  claimedBy          User?            @relation("OfficiatingInviteClaimant", fields: [claimedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([officiatingMatchId])
 }
 
 // Append-only sporting event log. commandKey makes a retried command return the stored event instead of a duplicate.

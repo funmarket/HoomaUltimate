@@ -102,36 +102,39 @@ export class PlayService {
       this.teams.organizerTeamPeople(organizerId),
       this.events.recentPlayParticipants(organizerId),
     ]);
-    type Role = "COACH" | "MANAGER" | "PLAYER";
+    type Role = "COACH" | "PLAYER";
+    // An Assistant is offered like any team person, with no role label: the shared contract has no Assistant label.
+    const teamRole = { COACH: ["COACH"], PLAYER: ["PLAYER"], ASSISTANT: [] } as const;
     type Candidate = { username: string; displayName: string; roles: Set<Role> };
     // Each source keeps its own cap, so a large team cannot push recent Play players out of the list.
     const SOURCE_LIMIT = 50;
     const bySource = (
-      rows: Array<{ userId: string; username: string; displayName: string; role: Role }>,
+      rows: Array<{
+        userId: string;
+        username: string;
+        displayName: string;
+        roles: readonly Role[];
+      }>,
     ) => {
       const map = new Map<string, Candidate>();
       for (const row of rows) {
         if (row.userId === organizerId) continue;
         const existing = map.get(row.username);
-        if (existing) existing.roles.add(row.role);
+        if (existing) for (const role of row.roles) existing.roles.add(role);
         else
           map.set(row.username, {
             username: row.username,
             displayName: row.displayName,
-            roles: new Set([row.role]),
+            roles: new Set(row.roles),
           });
       }
       return [...map.values()].slice(0, SOURCE_LIMIT);
     };
     const teamList = bySource(
-      teamPeople.map((person) => ({
-        ...person,
-        role:
-          person.role === "COACH" ? "COACH" : person.role === "ASSISTANT" ? "MANAGER" : "PLAYER",
-      })),
+      teamPeople.map((person) => ({ ...person, roles: teamRole[person.role] })),
     );
     const recentList = bySource(
-      recentPlayers.map((person) => ({ ...person, role: "PLAYER" as const })),
+      recentPlayers.map((person) => ({ ...person, roles: ["PLAYER"] as const })),
     );
     const merged = new Map<string, Candidate>();
     for (const candidate of [...teamList, ...recentList]) {

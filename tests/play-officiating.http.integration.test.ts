@@ -59,6 +59,12 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
   const community = await db.community.create({
     data: { slug: `play-board-${suffix}`, name: "Play Board", createdByUserId: manager.userId },
   });
+  // Registered before any game exists, so a failing assertion cannot leave rows behind.
+  t.after(async () => {
+    await db.officiatingMatch.deleteMany({ where: { playEvent: { communityId: community.id } } });
+    await db.event.deleteMany({ where: { communityId: community.id } });
+    await db.community.delete({ where: { id: community.id } });
+  });
   await db.communityMembership.createMany({
     data: [
       { communityId: community.id, userId: manager.userId, role: "FOUNDER" },
@@ -129,8 +135,26 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
   assert.deepEqual(await disabledSearch.json(), { items: [] });
   assert.equal((await create(outsider, "Unauthorized game", general.username)).status, 403);
   assert.equal((await create(organizer, "Disabled appointee", disabled.username)).status, 422);
-  assert.equal((await create(organizer, "Unavailable appointee", `missing_${suffix}`)).status, 422);
   assert.equal(await db.event.count({ where: { communityId: community.id } }), 0);
+
+  // A handle nobody holds publishes the game with a claimable invite and no appointment.
+  const missing = `missing_${suffix}`;
+  const invited = await create(organizer, "Invited referee", missing);
+  assert.equal(invited.status, 201, await invited.clone().text());
+  const invitedBoard = await db.officiatingMatch.findFirstOrThrow({
+    where: { playEventId: (await invited.json()).id as string },
+  });
+  assert.equal(
+    await db.officiatingAssignment.count({ where: { officiatingMatchId: invitedBoard.id } }),
+    0,
+  );
+  assert.deepEqual(
+    await db.officiatingRefereeInvite.findMany({
+      where: { officiatingMatchId: invitedBoard.id },
+      select: { handle: true, claimedByUserId: true, revokedAt: true },
+    }),
+    [{ handle: missing, claimedByUserId: null, revokedAt: null }],
+  );
 
   const unassigned = await create(organizer, "No referee");
   assert.equal(unassigned.status, 201, await unassigned.clone().text());
@@ -141,13 +165,6 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
   assert.equal(created.status, 201, await created.clone().text());
   const eventId = (await created.json()).id as string;
   const event = await db.event.findUniqueOrThrow({ where: { id: eventId } });
-  t.after(async () => {
-    await db.officiatingMatch.deleteMany({
-      where: { playEventId: { in: [eventId, unassignedId] } },
-    });
-    await db.event.deleteMany({ where: { id: { in: [eventId, unassignedId] } } });
-    await db.community.delete({ where: { id: community.id } });
-  });
   await db.eventRsvp.createMany({
     data: [player].map(({ userId }) => ({ eventId, userId, status: "CONFIRMED" })), // the organizer is seated on create
   });
