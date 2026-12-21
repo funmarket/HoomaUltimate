@@ -1156,7 +1156,7 @@ button.play-event-primary-action:focus-visible,
   color: var(--hooma-palette-danger);
 }
 .play-create-game > h2 {
-  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-family: "Changa One", var(--font-ui);
   font-size: 24px;
   font-weight: 700;
 }
