@@ -645,6 +645,10 @@ export class PrismaEventRepository implements EventRepository {
             reconfirmationEnabled: input.play.reconfirmationEnabled,
           },
         });
+        // The organiser plays too: one confirmed seat, never auto-marked attended.
+        await tx.eventRsvp.create({
+          data: { eventId: event.id, userId, status: "CONFIRMED" },
+        });
       }
       if (input.type === "PLAY" && input.play?.refereeUsername) {
         if (!this.appointPlayReferee) throw new Error("Play referee appointment is unavailable");

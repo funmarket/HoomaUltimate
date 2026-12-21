@@ -293,3 +293,42 @@ test("Play: community share places the game only in a community the sharer belon
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test("Play: the organizer holds one confirmed seat and is never auto-marked attended", async () => {
+  const { server, base } = await setup();
+  try {
+    const founder = await register(base, "porg_founder");
+    const community = await createCommunity(base, founder.cookie);
+    const created = await createPlay(base, founder.cookie, community.id, { capacity: 2 });
+    assert.equal(created.status, 201, await created.clone().text());
+    const event = (await created.json()) as { id: string };
+    const seat = await db.eventRsvp.findUniqueOrThrow({
+      where: { eventId_userId: { eventId: event.id, userId: founder.userId } },
+    });
+    assert.equal(seat.status, "CONFIRMED");
+    assert.equal(seat.checkedInAt, null);
+    assert.equal(await db.eventCheckIn.count({ where: { eventId: event.id } }), 0);
+
+    const second = await register(base, "porg_second");
+    const third = await register(base, "porg_third");
+    await join(base, event.id, second.cookie);
+    const full = await fetch(`${base}/api/v1/events/${event.id}/join`, {
+      method: "POST",
+      headers: headers(third.cookie),
+    });
+    assert.equal(full.status, 200);
+    assert.equal(((await full.json()) as { status: string }).status, "WAITLISTED");
+
+    await db.event.update({
+      where: { id: event.id },
+      data: { startsAt: new Date(Date.now() + 10 * 60_000) },
+    });
+    const self = await fetch(
+      `${base}/api/v1/events/${event.id}/attendance/${founder.userId}/attended`,
+      { method: "PUT", headers: headers(founder.cookie) },
+    );
+    await expectError(self, 409, "EVENT_ATTENDANCE_NOT_ELIGIBLE");
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

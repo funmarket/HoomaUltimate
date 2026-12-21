@@ -149,7 +149,7 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
     await db.community.delete({ where: { id: community.id } });
   });
   await db.eventRsvp.createMany({
-    data: [organizer, player].map(({ userId }) => ({ eventId, userId, status: "CONFIRMED" })),
+    data: [player].map(({ userId }) => ({ eventId, userId, status: "CONFIRMED" })), // the organizer is seated on create
   });
   await db.formation.create({
     data: {

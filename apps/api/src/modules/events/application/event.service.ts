@@ -795,6 +795,7 @@ export class EventService {
   /** A confirmed player who never checked in is recorded as a no-show; attended players are protected. */
   async markNoShow(userId: string, eventId: string, targetUserId: string): Promise<void> {
     const access = await this.requireNoShowManage(userId, eventId);
+    this.requireNotOrganizer(access, targetUserId);
     this.requireNoShowWindowOpen(access);
     const outcome = await this.repository.markNoShow(eventId, targetUserId);
     if (outcome === "ATTENDED")
@@ -815,9 +816,19 @@ export class EventService {
       throw new EventError("EVENT_NO_SHOW_NOT_ELIGIBLE", "This player is not marked as a no-show");
   }
 
+  /** The organiser's own seat is never recorded as attended or no-show by this mechanism. */
+  private requireNotOrganizer(access: { createdByUserId: string }, targetUserId: string) {
+    if (access.createdByUserId === targetUserId)
+      throw new EventError(
+        "EVENT_ATTENDANCE_NOT_ELIGIBLE",
+        "The organizer's own seat is not recorded as attendance",
+      );
+  }
+
   /** The organiser records that a confirmed player came; only the organiser can, and only inside the window. */
   async markAttended(userId: string, eventId: string, targetUserId: string): Promise<void> {
     const access = await this.requireNoShowManage(userId, eventId);
+    this.requireNotOrganizer(access, targetUserId);
     this.requireAttendanceWindowOpen(access);
     const outcome = await this.repository.markAttended(eventId, targetUserId);
     if (outcome === "NOT_ELIGIBLE")
@@ -838,10 +849,7 @@ export class EventService {
         "This player is not marked as attended",
       );
     if (outcome === "CHECKED_IN")
-      throw new EventError(
-        "EVENT_ATTENDANCE_CHECKED_IN",
-        "A recorded check-in cannot be changed",
-      );
+      throw new EventError("EVENT_ATTENDANCE_CHECKED_IN", "A recorded check-in cannot be changed");
   }
 
   private requireAttendanceWindowOpen(access: EventAccessRecord): void {

@@ -160,7 +160,7 @@ async function createEvent(base: string, cookie: string, communityId: string) {
       startsAt: new Date(Date.now() + 3_600_000).toISOString(),
       endsAt: new Date(Date.now() + 7_200_000).toISOString(),
       timezone: "Africa/Tunis",
-      capacity: 1,
+      capacity: 2,
       waitlistEnabled: true,
       entryFeeMinor: 0,
       currency: "TND",

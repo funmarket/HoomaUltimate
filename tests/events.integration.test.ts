@@ -107,7 +107,7 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
         startsAt: startsAt.toISOString(),
         timezone: "Africa/Tunis",
         endsAt: endsAt.toISOString(),
-        capacity: 1,
+        capacity: 2, // the organizer holds one seat
         waitlistEnabled: true,
         entryFeeMinor: 0,
         play: { pitchType: "FIVE_A_SIDE", skillLevel: "MIXED", format: "FIVE_V_FIVE" },

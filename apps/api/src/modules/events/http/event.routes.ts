@@ -370,9 +370,7 @@ export function createEventMemberRouter(
       ),
     ),
   );
-  const noShowRoute = (
-    action: "markNoShow" | "clearNoShow" | "markAttended" | "clearAttended",
-  ) =>
+  const noShowRoute = (action: "markNoShow" | "clearNoShow" | "markAttended" | "clearAttended") =>
     asyncHandler(async (request, response) => {
       await service[action](
         getAuth(request).userId,
