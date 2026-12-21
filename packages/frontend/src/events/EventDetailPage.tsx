@@ -12,7 +12,7 @@ import { EventWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import type { EventParticipationActions, EventRsvpState, PublicEvent } from "./api";
 import { EventVenueDirections } from "./EventVenueDirections";
 import { EventAttendancePanel } from "./EventAttendancePanel";
-import { RefereeInviteCopy, type RefereeSignupCard } from "./RefereeInviteCopy";
+import { RefereeInviteCopy } from "./RefereeInviteCopy";
 import { EventPreviousPlayersPanel } from "./EventPreviousPlayersPanel";
 import { canReplayPlayMatch, playAgainHref } from "./play-event-prefill";
 import { UserAvatar } from "@hooma/ui/media";
@@ -103,9 +103,7 @@ export function EventDetailPage({
   eventId,
   CreatorCard,
   whistleViewer,
-  refereeSignupCard,
 }: {
-  readonly refereeSignupCard?: RefereeSignupCard | undefined;
   readonly eventId: string;
   readonly CreatorCard?: ComponentType<{
     creator: PlayMatchCreator;
@@ -764,7 +762,7 @@ export function EventDetailPage({
               </Link>
             ) : null}
             {canManage && event.type === "PLAY" && event.status === "PUBLISHED" ? (
-              <RefereeInviteCopy eventId={eventId} signupCard={refereeSignupCard} />
+              <RefereeInviteCopy eventId={eventId} />
             ) : null}
             {canManage && event.type === "PLAY" && event.status === "PUBLISHED" ? (
               <EventPreviousPlayersPanel eventId={eventId} />

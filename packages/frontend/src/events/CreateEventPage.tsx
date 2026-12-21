@@ -342,7 +342,6 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
       return;
     }
     const refereeSelf = data.get("refereeSelf") === "on";
-    const typedReferee = Boolean(refereeUsername);
     const frequency = playDisplayFrequencySchema.safeParse(data.get("displayFrequency"));
     const timezone = playPrefill.pitchBookingId ? playPrefill.timeZone : device.timezone;
     const placeId = String(data.get("placeId") || "").trim() || null;
@@ -431,8 +430,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
         watch: null,
       });
       navigate(`/events/${created.id}`, {
-        // With a typed handle, the game page offers sign-up if nobody holds that handle yet.
-        state: { ...successNavigationState(playText("gameCreated")), refereeSignup: typedReferee },
+        state: successNavigationState(playText("gameCreated")),
       });
     } catch (reason) {
       // A refused handle is corrected beside the referee input; anything else is a general publish failure.
