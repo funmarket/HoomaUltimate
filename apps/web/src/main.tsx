@@ -8,7 +8,6 @@ import "@hooma/ui/bottom-nav.css";
 import "./styles.css";
 import "./theme.css";
 import "@hooma/ui/palettes.css";
-import "@hooma/ui/fonts.css";
 import "@hooma/ui/controls.css";
 import "@hooma/ui/text-direction.css";
 import "./hooma-membership.css";

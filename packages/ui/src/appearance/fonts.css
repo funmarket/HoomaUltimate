@@ -1,8 +1,0 @@
-/* Global display font: Changa One (SIL OFL 1.1), self-hosted from apps/web/public/fonts/changa-one. */
-@font-face {
-  font-family: "Changa One";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/changa-one/ChangaOne-Regular.ttf") format("truetype");
-}
