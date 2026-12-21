@@ -3,6 +3,7 @@ import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
+import { PrismaEventRepository } from "../apps/api/src/modules/events/infrastructure/prisma-event.repository.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -335,6 +336,36 @@ test("Play: the organizer holds one confirmed seat and is never auto-marked atte
     ).players;
     assert.equal(players.find((row) => row.userId === founder.userId)?.isOrganizer, true);
     assert.equal(players.find((row) => row.userId === second.userId)?.isOrganizer, false);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("Attended marking applies to Play only and never writes a Watch RSVP", async () => {
+  const { server, base } = await setup();
+  try {
+    const founder = await register(base, "pwatch_founder");
+    const player = await register(base, "pwatch_player");
+    const community = await createCommunity(base, founder.cookie);
+    const watch = await db.event.create({
+      data: {
+        communityId: community.id,
+        createdByUserId: founder.userId,
+        type: "WATCH",
+        title: "Watch",
+        startsAt: new Date(Date.now() + 600_000),
+        timezone: "Africa/Tunis",
+      },
+    });
+    await db.eventRsvp.create({
+      data: { eventId: watch.id, userId: player.userId, status: "CONFIRMED" },
+    });
+    const repository = new PrismaEventRepository(db);
+    assert.equal(await repository.markAttended(watch.id, player.userId), "NOT_ELIGIBLE");
+    const rsvp = await db.eventRsvp.findUniqueOrThrow({
+      where: { eventId_userId: { eventId: watch.id, userId: player.userId } },
+    });
+    assert.equal(rsvp.status, "CONFIRMED");
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

@@ -535,6 +535,9 @@ export class PrismaEventRepository implements EventRepository {
   async markAttended(eventId: string, targetUserId: string): Promise<AttendedMarkOutcome> {
     return this.db.$transaction(async (tx) => {
       await lockEvent(tx, eventId);
+      // Only Play attendance is organiser-recorded; Watch attendees check themselves in.
+      const event = await tx.event.findUnique({ where: { id: eventId }, select: { type: true } });
+      if (event?.type !== "PLAY") return "NOT_ELIGIBLE";
       const rsvp = await tx.eventRsvp.findUnique({
         where: { eventId_userId: { eventId, userId: targetUserId } },
         select: { id: true, status: true },
@@ -993,7 +996,7 @@ export class PrismaEventRepository implements EventRepository {
     return rows.map((event) => serializePublicEvent(event));
   }
 
-  /** The organiser's own list: every published or completed game, upcoming or past, public or private. */
+  /** The organiser's own list: their 100 most recent published or completed games, upcoming or past, public or private. */
   async listMinePlayEvents(userId: string) {
     const rows = await this.db.event.findMany({
       where: {

@@ -380,8 +380,7 @@ const play = {
   communityShareDone: "Partagé dans {{name}}.",
   communityShareError: "Le match n’a pas pu être partagé. Réessayez.",
   communityShareAlreadyPlaced: "Ce match est déjà partagé dans une autre communauté.",
-  communityShareMemberRequired:
-    "Vous ne pouvez partager que dans une communauté dont vous êtes membre.",
+  communityShareMemberRequired: "Tu ne peux partager que dans une communauté dont tu es membre.",
   communityShareLoadError: "Vos communautés n’ont pas pu être chargées.",
   pastGames: "Matchs passés",
   organizerRecordsAttendance: "L’organisateur enregistre la présence pour ce match.",

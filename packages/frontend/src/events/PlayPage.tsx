@@ -180,7 +180,11 @@ export function PlayPage({
       playApi.myPlayerListing(),
       playApi.actionState(),
       playApi.managedEvents(),
-      playApi.mineEvents(),
+      // Your own games load independently so one failed list never blocks the rest of the page.
+      playApi.mineEvents().catch((reason) => {
+        if (active) setMemberError(playFailure(reason, "loadPlayError", protectedError));
+        return [] as PublicEvent[];
+      }),
     ])
       .then(([listing, currentActions, managed, mine]) => {
         if (!active) return;
