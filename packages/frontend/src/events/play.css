@@ -1160,6 +1160,19 @@ button.play-event-primary-action:focus-visible,
   font-size: 24px;
   font-weight: 700;
 }
+.play-create-game fieldset.game-location-picker {
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 20px;
+  padding: 12px 16px 16px;
+  margin-inline: 0;
+  min-inline-size: 0;
+}
+.play-create-game fieldset.game-location-picker > legend {
+  font-family: "Changa One", var(--font-ui);
+  font-size: 20px;
+  font-weight: 400;
+  padding-inline: 4px;
+}
 .play-create-referee > summary,
 .play-create-referee > button {
   box-sizing: border-box;
