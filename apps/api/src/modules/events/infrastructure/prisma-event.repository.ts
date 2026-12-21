@@ -502,6 +502,8 @@ export class PrismaEventRepository implements EventRepository {
   async markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome> {
     return this.db.$transaction(async (tx) => {
       await lockEvent(tx, eventId);
+      const event = await tx.event.findUnique({ where: { id: eventId }, select: { status: true } });
+      if (!event || event.status === "CANCELLED") return "NOT_ELIGIBLE";
       const rsvp = await tx.eventRsvp.findUnique({
         where: { eventId_userId: { eventId, userId: targetUserId } },
         select: { id: true, status: true },

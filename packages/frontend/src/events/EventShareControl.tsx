@@ -19,10 +19,14 @@ export function EventShareControl({
   const [active, setActive] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [link, setLink] = useState("");
 
   useEffect(() => {
     let current = true;
     setActive(false);
+    setMessage("");
+    setError("");
+    setLink("");
     void eventApi
       .shareStatus(eventId)
       .then((status) => current && setActive(status.active))
@@ -40,6 +44,7 @@ export function EventShareControl({
       const created = await eventApi.createShare(eventId);
       url = new URL(created.path, window.location.origin).toString();
       setActive(true);
+      setLink(url);
     } catch (reason) {
       setError(playFailure(reason, "shareCreateError", protectedError));
       return;
@@ -49,8 +54,9 @@ export function EventShareControl({
         await navigator.share({ title: "HOOMA game", url });
         setMessage(playText("gameShared"));
         return;
-      } catch {
-        // Fall through to copying when the share sheet is dismissed or unavailable.
+      } catch (reason) {
+        // A dismissed share sheet ends the action; copying only applies when sharing is unavailable.
+        if (reason instanceof DOMException && reason.name === "AbortError") return;
       }
     }
     try {
@@ -84,6 +90,15 @@ export function EventShareControl({
           {t("shareStop")}
         </button>
       ) : null}
+      {link ? (
+        <input
+          className="play-share__link"
+          readOnly
+          value={link}
+          onFocus={(e) => e.currentTarget.select()}
+          aria-label={t("shareGame")}
+        />
+      ) : null}
       {message ? <p role="status">{message}</p> : null}
       {error ? <p className="error">{error}</p> : null}
     </div>
@@ -100,6 +115,12 @@ function CommunityShare({ eventId }: { readonly eventId: string }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    setChoice("");
+    setMessage("");
+    setError("");
+  }, [eventId]);
 
   useEffect(() => {
     const controller = new AbortController();
