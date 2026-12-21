@@ -1,4 +1,8 @@
 import { asyncHandler } from "../middleware/async-handler.js";
+import {
+  createRefereeInviteClaimRouter,
+  createRefereeInviteOrganizerRouter,
+} from "../../modules/officiating/http/referee-invite.routes.js";
 import { getAuth } from "../../modules/identity/http/auth-request.js";
 import { createTeamGameOfficiatingRouter } from "../../modules/teams/http/team-game-officiating.routes.js";
 import { createRideMeetingPointDirectionsRouter } from "../../modules/rides/http/ride-meeting-point-directions.routes.js";
@@ -187,6 +191,8 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/teams",
     createTeamMemberRouter(container.teamService, container.teamIdentityMediaService),
   );
+  router.use("/events", createRefereeInviteOrganizerRouter(container.refereeInvites));
+  router.use("/referee-invites", createRefereeInviteClaimRouter(container.refereeInvites));
   router.use("/events", createRefereeBoardRouter(container.playOfficiating, "PLAY"));
   router.use("/events", createEventShareMemberRouter(container.eventShareService));
   router.use(

@@ -142,8 +142,8 @@ test("Create Game holds the referee picker until the account loads and Publish s
     type("@ghost");
     assert.equal(messages().length, 0);
 
-    // Unknown handle: the refusal is shown once, by the input, and the form keeps its values.
-    refuse = "OFFICIATING_OFFICIAL_NOT_FOUND";
+    // Ineligible account: the refusal is shown once, by the input, and the form keeps its values.
+    refuse = "OFFICIATING_OFFICIAL_NOT_ELIGIBLE";
     await publish();
     await waitFor(() => assert.equal(messages().length, 1));
     assert.match(messages()[0]!, /@ghost/);

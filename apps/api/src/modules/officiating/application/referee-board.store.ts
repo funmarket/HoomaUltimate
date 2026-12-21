@@ -199,6 +199,18 @@ export interface LineupRow {
 
 export type OfficialEligibility = "ELIGIBLE" | "MISSING" | "INELIGIBLE";
 
+export interface RefereeInviteRow {
+  readonly id: string;
+  readonly handle: string;
+  readonly tokenHashes: readonly string[];
+  readonly createdByUserId: string;
+  readonly claimedByUserId: string | null;
+  readonly revokedAt: Date | null;
+  readonly eventId: string;
+  readonly startsAt: Date;
+  readonly kickedOffAt: Date | null;
+}
+
 export interface FixtureTx {
   finalizeResult?: OfficialResultWriter["apply"];
   setDeviceCommandTime?(at: Date | null): void;
@@ -257,6 +269,11 @@ export interface FixtureTx {
   directoryOfficial(username: string): Promise<string | null>;
   /** Resolve a private username selection to its canonical account inside the locked transaction. */
   officialByUsername(username: string): Promise<string | null>;
+  createRefereeInvite(boardId: string, handle: string, organizerId: string): Promise<void>;
+  findRefereeInvite(inviteId: string): Promise<RefereeInviteRow | null>;
+  claimRefereeInvite(inviteId: string, userId: string, now: Date): Promise<void>;
+  /** Unclaimed invites stop working; returns how many did. */
+  revokeOpenRefereeInvites(boardId: string, now: Date): Promise<number>;
   createDeviceRecording(
     boardId: string,
     recording: Omit<

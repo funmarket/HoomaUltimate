@@ -342,6 +342,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
       return;
     }
     const refereeSelf = data.get("refereeSelf") === "on";
+    const typedReferee = Boolean(refereeUsername);
     const frequency = playDisplayFrequencySchema.safeParse(data.get("displayFrequency"));
     const timezone = playPrefill.pitchBookingId ? playPrefill.timeZone : device.timezone;
     const placeId = String(data.get("placeId") || "").trim() || null;
@@ -429,13 +430,14 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
         },
         watch: null,
       });
-      navigate(`/events/${created.id}`, { state: successNavigationState(playText("gameCreated")) });
+      navigate(`/events/${created.id}`, {
+        // With a typed handle, the game page offers sign-up if nobody holds that handle yet.
+        state: { ...successNavigationState(playText("gameCreated")), refereeSignup: typedReferee },
+      });
     } catch (reason) {
       // A refused handle is corrected beside the referee input; anything else is a general publish failure.
       const code = reason instanceof HoomaApiError ? reason.code : undefined;
-      if (refereeUsername && code === "OFFICIATING_OFFICIAL_NOT_FOUND")
-        setRefereeError(playText("refereeHandleNotFound", { username: refereeHandle }));
-      else if (refereeUsername && code === "OFFICIATING_OFFICIAL_NOT_ELIGIBLE")
+      if (refereeUsername && code === "OFFICIATING_OFFICIAL_NOT_ELIGIBLE")
         setRefereeError(playText("refereeHandleIneligible", { username: refereeHandle }));
       else setError(playFailure(reason, "createGameError", protectedError));
     } finally {

@@ -188,6 +188,16 @@ export const officiatingResponseSchema = z
   })
   .strict();
 
+export const refereeInviteTokenSchema = z.object({ token: z.string().min(1).max(200) }).strict();
+/** What anyone holding an invite link may learn before signing in. */
+export type RefereeInvitePreview =
+  | { readonly status: "OPEN" | "CLAIMED"; readonly handle: string }
+  | { readonly status: "UNAVAILABLE" };
+/** The organizer's open invite; null when there is nothing to share. */
+export interface RefereeInviteStatus {
+  readonly invite: { readonly handle: string } | null;
+}
+
 export const officiatingRevokeSchema = z.object({ expectedRevision: revision }).strict();
 export const officiatingReportSubmitSchema = z.object({ expectedRevision: revision }).strict();
 

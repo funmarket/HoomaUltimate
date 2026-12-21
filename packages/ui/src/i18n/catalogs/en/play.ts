@@ -140,7 +140,6 @@ const play = {
   attendanceRecord: "Attendance {{rate}}% · {{games}} games",
   gameCreated: "Game created.",
   refereeHandleInvalid: "Use letters, numbers, dots, dashes or underscores (at least 3).",
-  refereeHandleNotFound: "No HOOMA account is @{{username}}. The game isn’t published yet.",
   refereeHandleIneligible: "@{{username}} can’t referee. The game isn’t published yet.",
   createGameError: "Unable to create game",
   authRequired: "Authentication required",

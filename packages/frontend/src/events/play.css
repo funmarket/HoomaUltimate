@@ -1503,3 +1503,30 @@ button.play-event-primary-action:focus-visible,
   min-width: 0;
   overflow: hidden;
 }
+
+/* Phone-first bottom sheet for signing up an invited referee. */
+.play-referee-signup {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  overflow-y: auto;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 16px 16px 0 0;
+  padding: 16px;
+  background: var(--hooma-palette-surface);
+  color: inherit;
+}
+.play-referee-signup h2 {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+  font-size: 1.35rem;
+}
+.play-referee-signup .auth-card {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}

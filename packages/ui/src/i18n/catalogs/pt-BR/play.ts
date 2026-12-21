@@ -141,7 +141,6 @@ const play = {
   attendanceRecord: "Presença {{rate}}% · {{games}} partidas",
   gameCreated: "Partida criada.",
   refereeHandleInvalid: "Use letras, números, pontos, hífens ou sublinhados (mínimo 3).",
-  refereeHandleNotFound: "Nenhuma conta HOOMA é @{{username}}. O jogo ainda não foi publicado.",
   refereeHandleIneligible: "@{{username}} não pode apitar. O jogo ainda não foi publicado.",
   createGameError: "Não deu pra criar a partida",
   authRequired: "É preciso entrar",

@@ -507,6 +507,8 @@ model User {
   officiatingPrivateParticipations OfficiatingPrivateParticipant[] @relation("OfficiatingPrivateRegisteredParticipant")
   officiatingAssignments        OfficiatingAssignment[]        @relation("OfficiatingOfficial")
   officiatingAppointments       OfficiatingAssignment[]        @relation("OfficiatingAppointer")
+  refereeInvitesSent            OfficiatingRefereeInvite[] @relation("OfficiatingInviter")
+  refereeInvitesClaimed         OfficiatingRefereeInvite[] @relation("OfficiatingInviteClaimant")
   officiatingReportsSubmitted   OfficiatingReport[]             @relation("OfficiatingReportSubmitter")
   officiatingReportActions      OfficiatingReportAction[]      @relation("OfficiatingReportActor")
   officiatingReportsReturned    OfficiatingReport[]            @relation("OfficiatingReportReturner")

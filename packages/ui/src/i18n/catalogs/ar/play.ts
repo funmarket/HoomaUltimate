@@ -141,7 +141,6 @@ const play = {
   attendanceRecord: "الحضور {{rate}}٪ · عدد الماتشات {{games}}",
   gameCreated: "الماتش تخلق.",
   refereeHandleInvalid: "استعمل حروف لاتينية، أرقام، نقطة، شرطة ولا _ (3 على الأقل).",
-  refereeHandleNotFound: "ما فماش حساب HOOMA اسمو @{{username}}. الماتش مازال ما تنشرش.",
   refereeHandleIneligible: "@{{username}} ما ينجمش يحكّم. الماتش مازال ما تنشرش.",
   createGameError: "ما نجمناش نعملوا الماتش",
   authRequired: "يلزم تسجيل الدخول",

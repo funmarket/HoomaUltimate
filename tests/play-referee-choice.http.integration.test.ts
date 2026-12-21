@@ -200,12 +200,11 @@ test("Play referee choice works without a community: yourself is active, a named
   createdGameIds.push((await db.event.findFirstOrThrow({ where: { title: atTitle } })).id);
   assert.deepEqual(await latestAssignment(coach.userId, atTitle), { status: "PENDING" });
 
-  // A valid handle that no account has is a different refusal from an ineligible account.
+  // A valid handle that no account has still publishes; the invite flow has its own test.
   const unknownTitle = `Unknown referee ${suffix}`;
   const unknown = await create(unknownTitle, { refereeUsername: `nobody_${suffix}` });
-  assert.equal(unknown.status, 404, await unknown.clone().text());
-  assert.equal((await unknown.json()).error.code, "OFFICIATING_OFFICIAL_NOT_FOUND");
-  assert.equal(await db.event.count({ where: { title: unknownTitle } }), 0);
+  assert.equal(unknown.status, 201, await unknown.clone().text());
+  createdGameIds.push((await db.event.findFirstOrThrow({ where: { title: unknownTitle } })).id);
 
   // Both at once is refused before anything is written.
   const bothTitle = `Both referees ${suffix}`;
