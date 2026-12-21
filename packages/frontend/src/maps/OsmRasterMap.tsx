@@ -76,9 +76,18 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
 
     const markerElement = document.createElement("button");
     markerElement.type = "button";
-    markerElement.className = "osm-map-marker";
+    markerElement.className = latestProps.current.markerSrc
+      ? "osm-map-marker osm-map-marker--pin"
+      : "osm-map-marker";
     markerElement.setAttribute("aria-label", initial.label);
     markerElement.title = initial.label;
+    if (latestProps.current.markerSrc) {
+      const pin = document.createElement("img");
+      pin.src = latestProps.current.markerSrc;
+      pin.alt = "";
+      pin.draggable = false;
+      markerElement.append(pin);
+    }
     markerElementInstance.current = markerElement;
     markerInstance.current = new Marker({ element: markerElement, anchor: "bottom" })
       .setLngLat([initial.longitude, initial.latitude])
@@ -93,7 +102,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       if (mapInstance.current === map) map.remove();
       mapInstance.current = null;
     };
-  }, [routeMode, tileFree, retryKey]);
+  }, [routeMode, tileFree, retryKey, props.markerSrc]);
 
   useEffect(() => {
     const marker = markerInstance.current;

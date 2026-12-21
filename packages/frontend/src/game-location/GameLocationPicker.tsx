@@ -128,7 +128,12 @@ export function GameLocationPicker({
           <input type="hidden" name="placeId" value={selected?.place.id ?? ""} />
           {selected && hasMapCoordinates(selected.place) ? (
             <div>
-              <PlaceLocationMap key={selected.place.id} place={selected.place} onDemand />
+              <PlaceLocationMap
+                key={selected.place.id}
+                place={selected.place}
+                onDemand
+                markerSrc="/brand/map-pin-registered-pitch.svg"
+              />
               <a
                 className="hooma-outline-control hooma-action"
                 href={openStreetMapHref(selected.place)}

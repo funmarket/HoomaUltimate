@@ -112,7 +112,12 @@ export function PlayVenuePicker({
           <input type="hidden" name="placeId" value={selected.id} />
           {hasMapCoordinates(selected) ? (
             <div>
-              <PlaceLocationMap key={selected.id} place={selected} onDemand />
+              <PlaceLocationMap
+                key={selected.id}
+                place={selected}
+                onDemand
+                markerSrc="/brand/map-pin-play-venue.svg"
+              />
               <a
                 className="hooma-outline-control hooma-action"
                 href={openStreetMapHref(selected)}

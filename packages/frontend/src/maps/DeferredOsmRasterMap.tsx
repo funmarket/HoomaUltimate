@@ -6,6 +6,8 @@ export interface OsmRasterMapProps {
   readonly longitude: number;
   readonly label: string;
   readonly tileFree?: boolean;
+  /** Governed pin artwork (under /brand). Omitted: the plain marker. */
+  readonly markerSrc?: string | undefined;
   readonly failureFallback?: ReactNode;
   readonly routeGeometry?: DrivingRoute["geometry"];
 }

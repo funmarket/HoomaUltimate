@@ -12,6 +12,7 @@ export function PlaceVenueDirections({ placeId }: { readonly placeId: string }) 
       venueId={placeId}
       source={source}
       externalHref={venueOpenStreetMapHref}
+      markerSrc="/brand/map-pin-places.svg"
     />
   );
 }

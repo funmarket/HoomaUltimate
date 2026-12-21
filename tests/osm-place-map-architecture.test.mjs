@@ -6,7 +6,10 @@ const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "u
 
 test("Places-owned OSM map renders after Watch events and before management", () => {
   const page = source("packages/frontend/src/places/PlaceDetailPage.tsx");
-  assert.match(page, /<PlaceLocationMap place=\{place\} \/>/);
+  assert.match(
+    page,
+    /<PlaceLocationMap place=\{place\} markerSrc="\/brand\/map-pin-places\.svg" \/>/,
+  );
   assert.ok(
     page.indexOf('<section className="place-events-section"') < page.indexOf("<PlaceLocationMap"),
   );
@@ -20,7 +23,10 @@ test("Places-owned OSM map renders after Watch events and before management", ()
 test("Pitch uses the shared on-demand directions below the contact card and before claim workflow", () => {
   const page = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
   assert.match(page, /<PitchVenueDirections placeId=\{place\.id\} \/>/);
-  assert.match(page, /<PlaceLocationMap place=\{place\} \/>/);
+  assert.match(
+    page,
+    /<PlaceLocationMap place=\{place\} markerSrc="\/brand\/map-pin-registered-pitch\.svg" \/>/,
+  );
   assert.ok(page.indexOf('className="pitch-contact-card"') < page.indexOf("<PitchVenueDirections"));
   assert.ok(
     page.indexOf("<PitchVenueDirections") <
@@ -85,7 +91,7 @@ test("shared OSM renderer keeps one map instance for coordinate and route update
     source("packages/frontend/src/maps/DrivingJourney.tsx"),
     /routeGeometry=\{route\.geometry\}/,
   );
-  assert.match(renderer, /\}, \[routeMode, tileFree, retryKey\]\)/);
+  assert.match(renderer, /\}, \[routeMode, tileFree, retryKey, props\.markerSrc\]\)/);
   assert.match(renderer, /Retry map/);
   assert.match(renderer, /marker\.setLngLat\(\[longitude, latitude\]\)/);
   assert.match(renderer, /GeoJSONSource\)\.setData\(/);
