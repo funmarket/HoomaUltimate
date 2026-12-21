@@ -61,6 +61,7 @@
     "./bottom-nav.css": "./src/navigation/bottom-nav.css",
     "./palettes.css": "./src/appearance/palettes.css",
     "./controls.css": "./src/appearance/controls.css",
+    "./fonts.css": "./src/appearance/fonts.css",
     "./teams-english": {
       "types": "./src/i18n/catalogs/en/teams.ts",
       "default": "./dist/i18n/catalogs/en/teams.js"
