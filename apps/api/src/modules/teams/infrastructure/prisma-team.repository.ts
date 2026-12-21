@@ -12,6 +12,7 @@ import type {
   TeamUpdateInput,
 } from "@hooma/contracts";
 import type {
+  OrganizerTeamPerson,
   TeamAccessRecord,
   TeamListInput,
   TeamRepository,
@@ -421,6 +422,63 @@ export class PrismaTeamRepository implements TeamRepository {
       orderBy: { name: "asc" },
     });
     return rows.map((row) => withTeamIdentityUrls(row, "member"));
+  }
+
+  async organizerTeamPeople(userId: string): Promise<OrganizerTeamPerson[]> {
+    const presentation = { select: { username: true, displayName: true } };
+    // Eligible people only: an account under an active ACCOUNT_DISABLED sanction is never offered.
+    const notDisabled: Prisma.UserWhereInput = {
+      sanctionsReceived: {
+        none: {
+          actionType: "ACCOUNT_DISABLED",
+          clearedAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
+      },
+    };
+    const rows = await this.db.team.findMany({
+      where: {
+        status: "ACTIVE",
+        OR: [
+          { players: { some: { userId, leftAt: null, active: true } } },
+          { responsibilities: { some: { userId, revokedAt: null } } },
+        ],
+      },
+      select: {
+        players: {
+          where: { leftAt: null, active: true, user: notDisabled },
+          select: { userId: true, user: { select: { presentation } } },
+        },
+        responsibilities: {
+          where: { revokedAt: null, user: notDisabled },
+          select: { role: true, userId: true, user: { select: { presentation } } },
+        },
+      },
+    });
+    const people: OrganizerTeamPerson[] = [];
+    for (const row of rows) {
+      for (const player of row.players) {
+        if (player.user.presentation) {
+          people.push({
+            userId: player.userId,
+            username: player.user.presentation.username,
+            displayName: player.user.presentation.displayName,
+            role: "PLAYER",
+          });
+        }
+      }
+      for (const responsibility of row.responsibilities) {
+        if (responsibility.user.presentation) {
+          people.push({
+            userId: responsibility.userId,
+            username: responsibility.user.presentation.username,
+            displayName: responsibility.user.presentation.displayName,
+            role: responsibility.role,
+          });
+        }
+      }
+    }
+    return people;
   }
 
   async isActiveMember(teamId: string, userId: string): Promise<boolean> {

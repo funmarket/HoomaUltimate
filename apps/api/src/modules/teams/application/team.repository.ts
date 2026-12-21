@@ -42,6 +42,8 @@ export interface TeamRepository {
   getManaged(teamId: string, userId: string, anyTeam: boolean): Promise<unknown | null>;
   isMember(teamId: string, userId: string, anyTeam: boolean): Promise<boolean>;
   listMine(userId: string): Promise<unknown>;
+  /** Active teammates and responsibility holders of the Teams where the user plays or holds a responsibility. */
+  organizerTeamPeople(userId: string): Promise<OrganizerTeamPerson[]>;
   listManaged(userId: string): Promise<unknown>;
   access(teamId: string, userId: string): Promise<TeamAccessRecord | null>;
   /** An active player or a Coach/Assistant of an active Team. */
@@ -76,4 +78,11 @@ export interface TeamRepository {
   ): Promise<unknown>;
   listGames(userId: string, limit: number): Promise<unknown>;
   getGame(gameId: string, userId: string): Promise<unknown | null>;
+}
+
+export interface OrganizerTeamPerson {
+  readonly userId: string;
+  readonly username: string;
+  readonly displayName: string;
+  readonly role: "PLAYER" | "COACH" | "ASSISTANT";
 }

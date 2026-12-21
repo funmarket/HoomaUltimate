@@ -332,6 +332,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
       return;
     }
     const refereeUsername = String(data.get("refereeUsername") ?? "").trim();
+    const refereeSelf = data.get("refereeSelf") === "on";
     const frequency = playDisplayFrequencySchema.safeParse(data.get("displayFrequency"));
     const timezone = playPrefill.pitchBookingId ? playPrefill.timeZone : device.timezone;
     const placeId = String(data.get("placeId") || "").trim() || null;
@@ -409,7 +410,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
           format: footballFormatSchema.parse(data.get("format")),
           visibility: submittedVisibility,
           reconfirmationEnabled: data.get("reconfirmation") === "on",
-          ...(refereeUsername && { refereeUsername }),
+          ...(refereeSelf ? { refereeSelf: true } : refereeUsername ? { refereeUsername } : {}),
         },
         watch: null,
       });
@@ -613,13 +614,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             </select>
             <small className="muted">{t("playFrequencyHint")}</small>
           </label>
-          <PlayCreateRefereeField
-            key={me?.id}
-            communityId={effectiveCommunity}
-            pitchBookingId={playPrefill.pitchBookingId}
-            busy={pending}
-            repeating={false}
-          />
+          <PlayCreateRefereeField key={me?.id} busy={pending} repeating={false} />
           <label>
             {t("pitchContribution")}
             <select

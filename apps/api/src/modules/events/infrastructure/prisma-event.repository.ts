@@ -28,6 +28,7 @@ import type {
   EventRepository,
   NoShowClearOutcome,
   NoShowOutcome,
+  PlayParticipantPerson,
   ReconfirmOutcome,
 } from "../application/event.repository.js";
 
@@ -149,6 +150,10 @@ export function countPublicPlayOrganizerGames(
   });
 }
 
+/** Who the organiser appoints as referee on Play creation: the organiser, or a HOOMA username that must accept. */
+export type PlayRefereeTarget =
+  { readonly mode: "SELF" } | { readonly mode: "USERNAME"; readonly username: string };
+
 export class PrismaEventRepository implements EventRepository {
   constructor(
     private readonly db: PrismaClient,
@@ -156,7 +161,7 @@ export class PrismaEventRepository implements EventRepository {
       tx: Prisma.TransactionClient,
       eventId: string,
       organizerId: string,
-      username: string,
+      target: PlayRefereeTarget,
     ) => Promise<void>,
   ) {}
 
@@ -590,7 +595,9 @@ export class PrismaEventRepository implements EventRepository {
         await this.createGame(tx, userId, {
           ...input,
           // The selected referee is invited to the first game only.
-          ...(input.play && { play: { ...input.play, refereeUsername: undefined } }),
+          ...(input.play && {
+            play: { ...input.play, refereeUsername: undefined, refereeSelf: undefined },
+          }),
           startsAt: occurrence.startsAt.toISOString(),
           endsAt: occurrence.endsAt?.toISOString() ?? null,
         });
@@ -659,9 +666,16 @@ export class PrismaEventRepository implements EventRepository {
           data: { eventId: event.id, userId, status: "CONFIRMED" },
         });
       }
-      if (input.type === "PLAY" && input.play?.refereeUsername) {
+      if (input.type === "PLAY" && (input.play?.refereeSelf || input.play?.refereeUsername)) {
         if (!this.appointPlayReferee) throw new Error("Play referee appointment is unavailable");
-        await this.appointPlayReferee(tx, event.id, userId, input.play.refereeUsername);
+        await this.appointPlayReferee(
+          tx,
+          event.id,
+          userId,
+          input.play.refereeSelf
+            ? { mode: "SELF" }
+            : { mode: "USERNAME", username: input.play.refereeUsername ?? "" },
+        );
       }
       if (input.type === "WATCH" && input.watch?.kind === "MATCH") {
         await tx.watchEventDetails.create({
@@ -1030,6 +1044,57 @@ export class PrismaEventRepository implements EventRepository {
       nextCursor:
         rows.length > query.limit && last ? `${last.startsAt.toISOString()}|${last.id}` : null,
     };
+  }
+
+  async recentPlayParticipants(
+    organizerId: string,
+    window: { from: Date; to: Date },
+  ): Promise<PlayParticipantPerson[]> {
+    const rows = await this.db.eventRsvp.findMany({
+      where: {
+        status: { in: ["CONFIRMED", "ATTENDED"] },
+        userId: { not: organizerId },
+        // Eligible people only: an account under an active ACCOUNT_DISABLED sanction is never offered.
+        user: {
+          sanctionsReceived: {
+            none: {
+              actionType: "ACCOUNT_DISABLED",
+              clearedAt: null,
+              OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+            },
+          },
+        },
+        event: {
+          type: "PLAY",
+          status: { in: ["PUBLISHED", "COMPLETED"] },
+          startsAt: { gte: window.from, lte: window.to },
+          OR: [
+            { createdByUserId: organizerId },
+            {
+              rsvps: {
+                some: { userId: organizerId, status: { in: ["CONFIRMED", "ATTENDED"] } },
+              },
+            },
+          ],
+        },
+      },
+      select: {
+        userId: true,
+        user: { select: { presentation: { select: { username: true, displayName: true } } } },
+      },
+      take: 500,
+    });
+    const people: PlayParticipantPerson[] = [];
+    for (const row of rows) {
+      if (row.user.presentation) {
+        people.push({
+          userId: row.userId,
+          username: row.user.presentation.username,
+          displayName: row.user.presentation.displayName,
+        });
+      }
+    }
+    return people;
   }
 
   async previousPlayersForInvite(input: {

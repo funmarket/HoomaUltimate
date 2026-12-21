@@ -92,6 +92,44 @@ export class PlayService {
     return this.events.listMinePlayEvents(userId, cursor, limit);
   }
 
+  /**
+   * People the organiser may choose as referee without a community: teammates, coaches and managers of the
+   * organiser's current Teams, plus players of recent Play games the organiser hosted or played in. The organiser is
+   * excluded. Eligibility is checked again by the Referee Board when the appointment is written.
+   */
+  async refereeCandidates(organizerId: string) {
+    const [teamPeople, recentPlayers] = await Promise.all([
+      this.teams.organizerTeamPeople(organizerId),
+      this.events.recentPlayParticipants(organizerId),
+    ]);
+    const byUsername = new Map<
+      string,
+      { username: string; displayName: string; roles: Set<"COACH" | "MANAGER" | "PLAYER"> }
+    >();
+    const add = (username: string, displayName: string, role: "COACH" | "MANAGER" | "PLAYER") => {
+      const existing = byUsername.get(username);
+      if (existing) existing.roles.add(role);
+      else byUsername.set(username, { username, displayName, roles: new Set([role]) });
+    };
+    for (const person of teamPeople) {
+      if (person.userId === organizerId) continue;
+      add(
+        person.username,
+        person.displayName,
+        person.role === "COACH" ? "COACH" : person.role === "ASSISTANT" ? "MANAGER" : "PLAYER",
+      );
+    }
+    for (const person of recentPlayers) {
+      if (person.userId === organizerId) continue;
+      add(person.username, person.displayName, "PLAYER");
+    }
+    return {
+      items: [...byUsername.values()]
+        .slice(0, 50)
+        .map((candidate) => ({ ...candidate, roles: [...candidate.roles] })),
+    };
+  }
+
   async sendTeamOffer(userId: string, listingId: string, input: PlayTeamOfferInput) {
     const target = await this.repository.resolveTarget(listingId, "TEAM");
     if (!target) {
