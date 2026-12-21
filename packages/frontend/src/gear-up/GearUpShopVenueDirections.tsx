@@ -12,6 +12,7 @@ export function GearUpShopVenueDirections({ placeId }: { readonly placeId: strin
       venueId={placeId}
       source={source}
       externalHref={venueOpenStreetMapHref}
+      markerSrc="/brand/map-pin-gearup.svg"
     />
   );
 }

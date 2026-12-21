@@ -7,9 +7,12 @@ import { hasMapCoordinates } from "./place-map-location";
 export function PlaceLocationMap({
   place,
   onDemand = false,
+  markerSrc,
 }: {
   readonly place: PublicPlaceSummary;
   readonly onDemand?: boolean;
+  /** The feature's governed pin (under /brand). Each feature passes its own. */
+  readonly markerSrc?: string | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
   if (!hasMapCoordinates(place)) {
@@ -25,6 +28,7 @@ export function PlaceLocationMap({
       latitude={place.latitude}
       longitude={place.longitude}
       label={place.name}
+      markerSrc={markerSrc}
     />
   );
   return onDemand ? (

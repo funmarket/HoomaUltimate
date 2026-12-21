@@ -166,7 +166,7 @@ export function GearUpShopDetailPage({ placeId }: { readonly placeId: string }) 
         {hasMapCoordinates(shop.place) ? (
           <GearUpShopVenueDirections placeId={shop.place.id} />
         ) : (
-          <PlaceLocationMap place={shop.place} onDemand />
+          <PlaceLocationMap place={shop.place} onDemand markerSrc="/brand/map-pin-gearup.svg" />
         )}
       </div>
 

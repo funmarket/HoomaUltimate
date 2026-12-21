@@ -619,7 +619,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
         {hasMapCoordinates(place) ? (
           <PlaceVenueDirections placeId={place.id} />
         ) : (
-          <PlaceLocationMap place={place} />
+          <PlaceLocationMap place={place} markerSrc="/brand/map-pin-places.svg" />
         )}
       </div>
 

@@ -292,7 +292,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         {hasMapCoordinates(place) ? (
           <PitchVenueDirections placeId={place.id} />
         ) : (
-          <PlaceLocationMap place={place} />
+          <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
         )}
       </div>
 
