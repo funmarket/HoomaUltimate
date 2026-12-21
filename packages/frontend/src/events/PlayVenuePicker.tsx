@@ -24,10 +24,10 @@ export function PlayVenuePicker({
   const dropdown = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const selected =
-    choice?.kind === "MANUAL"
-      ? null
-      : (pitches.find(({ place }) => place.id === (choice?.id ?? initialPlaceId))?.place ?? null);
+  const manual = choice?.kind === "MANUAL";
+  const selected = manual
+    ? null
+    : (pitches.find(({ place }) => place.id === (choice?.id ?? initialPlaceId))?.place ?? null);
   const matchingPitches = pitches.filter(({ place }) => matchesPlaceQuery(place, query));
 
   function close() {
@@ -44,69 +44,69 @@ export function PlayVenuePicker({
   return (
     <fieldset className="game-location-picker">
       <legend>{t("wherePlaying")}</legend>
-      <details
-        className="play-venue-picker__dropdown"
-        ref={dropdown}
-        onToggle={(event) => {
-          if (event.currentTarget.open) search.current?.focus();
-          else setQuery("");
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || !event.currentTarget.open) return;
-          event.preventDefault();
-          event.stopPropagation();
-          close();
-        }}
-      >
-        <summary ref={trigger}>
-          <span>
-            {selected?.name ?? (choice?.kind === "MANUAL" ? t("otherLocation") : "HOOMA Pitch")}
-          </span>
-        </summary>
-        <div className="play-venue-picker__menu">
-          <input
-            ref={search}
-            aria-label={t("searchPitches")}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.preventDefault();
-            }}
-            placeholder={t("pitchSearchHint")}
-            autoComplete="off"
-          />
-          <div className="game-location-picker__results play-venue-picker__results">
-            {matchingPitches.slice(0, 12).map(({ place }) => (
-              <button
-                key={place.id}
-                type="button"
-                className="game-location-picker__result"
-                aria-pressed={selected?.id === place.id}
-                onClick={() => choose({ kind: "PITCH", id: place.id })}
-              >
-                <span>
-                  <strong>{place.name}</strong>
-                  <small>
+      <p className="game-location-picker__intro">{t("playVenueRequired")}</p>
+      <div className="game-location-picker__choice-row">
+        <details
+          className="game-location-picker__dropdown"
+          ref={dropdown}
+          onToggle={(event) => {
+            if (event.currentTarget.open) search.current?.focus();
+            else setQuery("");
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !event.currentTarget.open) return;
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          }}
+        >
+          <summary className="game-location-picker__choice-control" ref={trigger}>
+            <span>{selected?.name ?? "HOOMA Pitch"}</span>
+          </summary>
+          <div className="game-location-picker__menu">
+            <input
+              ref={search}
+              className="hooma-touch-input"
+              aria-label={t("searchPitches")}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.preventDefault();
+              }}
+              placeholder={t("pitchSearchHint")}
+              autoComplete="off"
+            />
+            <div className="game-location-picker__results">
+              {matchingPitches.slice(0, 12).map(({ place }) => (
+                <button
+                  key={place.id}
+                  type="button"
+                  className="game-location-picker__pitch-row"
+                  aria-pressed={selected?.id === place.id}
+                  onClick={() => choose({ kind: "PITCH", id: place.id })}
+                >
+                  <strong dir="auto">{place.name}</strong>
+                  <small dir="auto">
                     {[place.city, place.houma].filter(Boolean).join(" · ") || place.address}
                   </small>
-                </span>
-              </button>
-            ))}
-            {!matchingPitches.length ? (
-              <p className="game-location-picker__empty">{t("noMatchingPitch")}</p>
-            ) : null}
+                </button>
+              ))}
+              {!matchingPitches.length ? (
+                <p className="game-location-picker__empty">{t("noMatchingPitch")}</p>
+              ) : null}
+            </div>
           </div>
-          <button
-            type="button"
-            className="game-location-picker__result"
-            aria-pressed={choice?.kind === "MANUAL"}
-            onClick={() => choose({ kind: "MANUAL" })}
-          >
-            {t("otherLocation")}
-          </button>
-        </div>
-      </details>
+        </details>
+        <button
+          type="button"
+          className="game-location-picker__choice-control"
+          aria-pressed={manual}
+          onClick={() => choose({ kind: "MANUAL" })}
+        >
+          <span dir="auto">{t("otherLocation")}</span>
+        </button>
+      </div>
       {selected ? (
         <>
           <input type="hidden" name="placeId" value={selected.id} />
@@ -130,11 +130,12 @@ export function PlayVenuePicker({
           ) : null}
         </>
       ) : null}
-      {choice?.kind === "MANUAL" ? (
+      {manual ? (
         <div className="game-location-picker__manual">
           <label>
             <span>{t("locationName")}</span>
             <input
+              className="hooma-touch-input"
               name="venueName"
               required
               maxLength={120}
@@ -145,6 +146,7 @@ export function PlayVenuePicker({
           <label>
             <span>{t("address")}</span>
             <input
+              className="hooma-touch-input"
               name="address"
               required
               maxLength={240}

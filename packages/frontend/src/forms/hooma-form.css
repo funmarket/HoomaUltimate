@@ -104,6 +104,12 @@
   resize: vertical;
 }
 
+/* Touch-size input for dense forms (44px minimum), opt-in per field. */
+.hooma-touch-input {
+  box-sizing: border-box;
+  min-height: 44px;
+}
+
 .hooma-field input:focus,
 .hooma-field select:focus,
 .hooma-field textarea:focus,

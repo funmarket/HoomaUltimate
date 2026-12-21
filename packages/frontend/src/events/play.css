@@ -1344,18 +1344,3 @@ button.play-event-primary-action:focus-visible,
   overflow: hidden;
 }
 
-.play-venue-picker__dropdown > summary {
-  cursor: pointer;
-  min-height: 48px;
-  padding: 12px;
-}
-
-.play-venue-picker__menu {
-  display: grid;
-  gap: 8px;
-}
-
-.play-venue-picker__results {
-  max-height: 14rem;
-  overflow-y: auto;
-}
