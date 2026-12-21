@@ -21,6 +21,8 @@ export function PlayVenuePicker({
     initialManualVenue ? { kind: "MANUAL" } : undefined,
   );
   const [query, setQuery] = useState("");
+  const [pitchStarted, setPitchStarted] = useState(false);
+  const showChooser = !choice && !initialPlaceId && !pitchStarted;
   const dropdown = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -44,6 +46,29 @@ export function PlayVenuePicker({
   return (
     <fieldset className="game-location-picker">
       <legend>{t("wherePlaying")}</legend>
+      {showChooser ? (
+        <div className="play-venue-picker__chooser">
+          <p>{t("playVenueRequired")}</p>
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            onClick={() => {
+              setPitchStarted(true);
+              if (dropdown.current) dropdown.current.open = true;
+              search.current?.focus();
+            }}
+          >
+            HOOMA Pitch
+          </button>
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            onClick={() => choose({ kind: "MANUAL" })}
+          >
+            {t("otherLocation")}
+          </button>
+        </div>
+      ) : null}
       <details
         className="play-venue-picker__dropdown"
         ref={dropdown}
