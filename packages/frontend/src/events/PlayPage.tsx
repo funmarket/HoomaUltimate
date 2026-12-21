@@ -130,6 +130,16 @@ export function PlayPage({
     }
   }, [playApi, protectedError]);
 
+  // Any change of signed-in account (including sign-out) invalidates in-flight Mine loads and clears the list.
+  const mineAccountId = me?.id ?? null;
+  useEffect(() => {
+    mineGeneration.current += 1;
+    setMineGames([]);
+    setMineError("");
+    setMineLoading(false);
+    setMineNextCursor(null);
+  }, [mineAccountId]);
+
   async function loadMoreMineGames() {
     if (!mineNextCursor || mineLoading) return;
     const generation = mineGeneration.current;
@@ -210,11 +220,6 @@ export function PlayPage({
       setMyListing(null);
       setActionState(emptyActionState);
       setManagedEvents([]);
-      mineGeneration.current += 1;
-      setMineGames([]);
-      setMineError("");
-      setMineLoading(false);
-      setMineNextCursor(null);
       return;
     }
     let active = true;
