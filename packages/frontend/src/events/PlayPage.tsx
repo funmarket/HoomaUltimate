@@ -93,6 +93,7 @@ export function PlayPage({
   const [mineGames, setMineGames] = useState<PublicEvent[]>([]);
   const [mineError, setMineError] = useState("");
   const [mineLoading, setMineLoading] = useState(false);
+  const mineGeneration = useRef(0);
   const [mineNextCursor, setMineNextCursor] = useState<string | null>(null);
   const [inviteEventId, setInviteEventId] = useState("");
   const [inviteLoading, setInviteLoading] = useState(false);
@@ -112,31 +113,38 @@ export function PlayPage({
 
   /** Your own games: its own request, its own error, reloaded every time the tab opens. */
   const loadMineGames = useCallback(async () => {
+    // Each load gets a generation; a response from an earlier account or a superseded load is dropped.
+    const generation = ++mineGeneration.current;
     setMineError("");
     setMineLoading(true);
     try {
       const page = await playApi.mineEvents();
+      if (generation !== mineGeneration.current) return;
       setMineGames(page.items);
       setMineNextCursor(page.nextCursor);
     } catch (reason) {
+      if (generation !== mineGeneration.current) return;
       setMineError(playFailure(reason, "loadPlayError", protectedError));
     } finally {
-      setMineLoading(false);
+      if (generation === mineGeneration.current) setMineLoading(false);
     }
   }, [playApi, protectedError]);
 
   async function loadMoreMineGames() {
     if (!mineNextCursor || mineLoading) return;
+    const generation = mineGeneration.current;
     setMineLoading(true);
     setMineError("");
     try {
       const page = await playApi.mineEvents(mineNextCursor);
+      if (generation !== mineGeneration.current) return;
       setMineGames((current) => [...current, ...page.items]);
       setMineNextCursor(page.nextCursor);
     } catch (reason) {
+      if (generation !== mineGeneration.current) return;
       setMineError(playFailure(reason, "loadPlayError", protectedError));
     } finally {
-      setMineLoading(false);
+      if (generation === mineGeneration.current) setMineLoading(false);
     }
   }
 
@@ -202,8 +210,10 @@ export function PlayPage({
       setMyListing(null);
       setActionState(emptyActionState);
       setManagedEvents([]);
+      mineGeneration.current += 1;
       setMineGames([]);
       setMineError("");
+      setMineLoading(false);
       setMineNextCursor(null);
       return;
     }
@@ -1009,9 +1019,9 @@ export function PlayPage({
                       </button>
                     ) : null}
                   </>
-                ) : (
+                ) : !mineError && !mineLoading ? (
                   <p className="play-mine-empty">{t("emptyMine")}</p>
-                )}
+                ) : null}
                 <PlayAgainHistory key={me.id} />
                 <h3 className="play-mine-heading">{t("waitingOnYou")}</h3>
                 <EventInvitesPanel />

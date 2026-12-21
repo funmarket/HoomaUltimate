@@ -536,8 +536,11 @@ export class PrismaEventRepository implements EventRepository {
     return this.db.$transaction(async (tx) => {
       await lockEvent(tx, eventId);
       // Only Play attendance is organiser-recorded; Watch attendees check themselves in.
-      const event = await tx.event.findUnique({ where: { id: eventId }, select: { type: true } });
-      if (event?.type !== "PLAY") return "NOT_ELIGIBLE";
+      const event = await tx.event.findUnique({
+        where: { id: eventId },
+        select: { type: true, status: true },
+      });
+      if (event?.type !== "PLAY" || event.status === "CANCELLED") return "NOT_ELIGIBLE";
       const rsvp = await tx.eventRsvp.findUnique({
         where: { eventId_userId: { eventId, userId: targetUserId } },
         select: { id: true, status: true },

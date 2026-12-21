@@ -573,3 +573,43 @@ test("Play community share: create-time and post-publish, HOOMA and Athletes, re
     await teardown(server);
   }
 });
+
+test("Attended is never recorded on a cancelled Play game, and an empty limit uses the default", async () => {
+  const { server, base } = await setup();
+  try {
+    const founder = await register(base, "pcancel_founder");
+    const player = await register(base, "pcancel_player");
+    const community = await createCommunity(base, founder.cookie);
+    const created = await createPlay(base, founder.cookie, community.id);
+    const event = (await created.json()) as { id: string };
+    await join(base, event.id, player.cookie);
+    await db.event.update({
+      where: { id: event.id },
+      data: { status: "CANCELLED", startsAt: new Date(Date.now() + 10 * 60_000) },
+    });
+    const repository = new PrismaEventRepository(db);
+    assert.equal(await repository.markAttended(event.id, player.userId), "NOT_ELIGIBLE");
+    assert.equal(
+      (
+        await db.eventRsvp.findUniqueOrThrow({
+          where: { eventId_userId: { eventId: event.id, userId: player.userId } },
+        })
+      ).status,
+      "CONFIRMED",
+    );
+
+    const live = await createPlay(base, founder.cookie, community.id, {
+      startsAt: new Date(Date.now() + 5 * 3_600_000).toISOString(),
+    });
+    assert.equal(live.status, 201, await live.clone().text());
+    const page = await fetch(`${base}/api/v1/play/managed-events?view=mine&limit=`, {
+      headers: { cookie: founder.cookie },
+    });
+    assert.equal(page.status, 200);
+    const body = (await page.json()) as { items: { id: string }[] };
+    // A limit of 0 would return no items; the empty value must fall back to the default page size.
+    assert.equal(body.items.length, 1, "an empty limit falls back to the default page size");
+  } finally {
+    await teardown(server);
+  }
+});

@@ -90,7 +90,7 @@ export function createPlayMemberRouter(service: PlayService): Router {
       if (view === "mine") {
         response.setHeader("cache-control", "private, no-store");
         const cursor = typeof request.query.cursor === "string" ? request.query.cursor : null;
-        const limit = Number(request.query.limit ?? 50);
+        const limit = Number(request.query.limit || 50);
         response.json(
           await service.minePlayEvents(
             getAuth(request).userId,
