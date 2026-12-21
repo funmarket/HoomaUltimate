@@ -102,7 +102,7 @@ export class PlayService {
       this.teams.organizerTeamPeople(organizerId),
       this.events.recentPlayParticipants(organizerId),
     ]);
-    type Role = "COACH" | "MANAGER" | "PLAYER";
+    type Role = "COACH" | "PLAYER";
     type Candidate = { username: string; displayName: string; roles: Set<Role> };
     // Each source keeps its own cap, so a large team cannot push recent Play players out of the list.
     const SOURCE_LIMIT = 50;
@@ -123,12 +123,13 @@ export class PlayService {
       }
       return [...map.values()].slice(0, SOURCE_LIMIT);
     };
+    // Assistants have no candidate label of their own (the shared candidate contract offers COACH, MANAGER,
+    // PLAYER, ORGANIZER), and a team Assistant is not a manager, so assistant-only holders are not offered here.
+    // Assistants who are also players still appear as players.
     const teamList = bySource(
-      teamPeople.map((person) => ({
-        ...person,
-        role:
-          person.role === "COACH" ? "COACH" : person.role === "ASSISTANT" ? "MANAGER" : "PLAYER",
-      })),
+      teamPeople
+        .filter((person) => person.role !== "ASSISTANT")
+        .map((person) => ({ ...person, role: person.role === "COACH" ? "COACH" : "PLAYER" })),
     );
     const recentList = bySource(
       recentPlayers.map((person) => ({ ...person, role: "PLAYER" as const })),

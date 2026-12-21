@@ -54,6 +54,7 @@ test("Play referee choice works without a community: yourself is active, a named
   const coach = await session("coach");
   const recent = await session("recent");
   const disabled = await session("disabled");
+  const assistant = await session("assistant");
 
   // The organiser's team: the organiser and the teammate play; the coach holds the COACH responsibility.
   const team = await db.team.create({
@@ -68,7 +69,12 @@ test("Play referee choice works without a community: yourself is active, a named
           { userId: disabled.userId },
         ],
       },
-      responsibilities: { create: [{ userId: coach.userId, role: "COACH" }] },
+      responsibilities: {
+        create: [
+          { userId: coach.userId, role: "COACH" },
+          { userId: assistant.userId, role: "ASSISTANT" },
+        ],
+      },
     },
   });
   const sanction = await db.userSanction.create({
@@ -126,6 +132,8 @@ test("Play referee choice works without a community: yourself is active, a named
   const byUsername = new Map(items.map((item) => [item.username, item.roles]));
   assert.deepEqual(byUsername.get(teammate.username), ["PLAYER"]);
   assert.deepEqual(byUsername.get(coach.username), ["COACH"]);
+  // An assistant has no candidate label of its own and is not a manager, so an assistant-only holder is not offered.
+  assert.equal(byUsername.has(assistant.username), false);
   assert.deepEqual(byUsername.get(recent.username), ["PLAYER"]);
   assert.equal(byUsername.has(organizer.username), false, "the organiser is never a candidate");
   assert.equal(byUsername.has(disabled.username), false, "a disabled account is never offered");
