@@ -742,7 +742,10 @@ export function EventDetailPage({
               ) : null}
             </div>
             {event.status === "PUBLISHED" && (canManage || rsvp === "CONFIRMED") ? (
-              <EventShareControl eventId={eventId} />
+              <EventShareControl
+                eventId={eventId}
+                canPlaceInCommunity={canManage && event.type === "PLAY"}
+              />
             ) : null}
             {event.type === "PLAY" && (canManage || rsvp === "CONFIRMED" || rsvp === "ATTENDED") ? (
               <Link

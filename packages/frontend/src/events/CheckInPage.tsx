@@ -79,13 +79,15 @@ export function CheckInPage({ eventId }: { readonly eventId: string }) {
   const unavailable =
     actions?.checkInUnavailableReason === "TOO_EARLY"
       ? t("checkInOpens", { date: new Date(actions.checkInOpensAt).toLocaleString(language) })
-      : actions?.checkInUnavailableReason === "CREATOR"
-        ? t("organizerNoCheckIn")
-        : actions?.checkInUnavailableReason === "ALREADY_ATTENDED"
-          ? t("checkedInAlready")
-          : actions && !actions.canCheckIn
-            ? t("checkInNotAllowed")
-            : "";
+      : actions?.checkInUnavailableReason === "ORGANIZER_RECORDS"
+        ? t("organizerRecordsAttendance")
+        : actions?.checkInUnavailableReason === "CREATOR"
+          ? t("organizerNoCheckIn")
+          : actions?.checkInUnavailableReason === "ALREADY_ATTENDED"
+            ? t("checkedInAlready")
+            : actions && !actions.canCheckIn
+              ? t("checkInNotAllowed")
+              : "";
 
   if (!ready) return <PlayCatalogPending />;
 

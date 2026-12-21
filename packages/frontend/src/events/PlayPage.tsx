@@ -90,6 +90,7 @@ export function PlayPage({
   const [offerLoading, setOfferLoading] = useState(false);
   const [inviteListing, setInviteListing] = useState<PublicPlayPlayerListing | null>(null);
   const [managedEvents, setManagedEvents] = useState<ManagedPlayEvent[]>([]);
+  const [mineGames, setMineGames] = useState<PublicEvent[]>([]);
   const [inviteEventId, setInviteEventId] = useState("");
   const [inviteLoading, setInviteLoading] = useState(false);
 
@@ -103,7 +104,9 @@ export function PlayPage({
   }, [playApi]);
 
   const loadManagedEvents = useCallback(async () => {
-    setManagedEvents(await playApi.managedEvents());
+    const [managed, mine] = await Promise.all([playApi.managedEvents(), playApi.mineEvents()]);
+    setManagedEvents(managed);
+    setMineGames(mine);
   }, [playApi]);
 
   useEffect(() => {
@@ -168,16 +171,23 @@ export function PlayPage({
       setMyListing(null);
       setActionState(emptyActionState);
       setManagedEvents([]);
+      setMineGames([]);
       return;
     }
     let active = true;
     setMemberError("");
-    void Promise.all([playApi.myPlayerListing(), playApi.actionState(), playApi.managedEvents()])
-      .then(([listing, currentActions, mineEvents]) => {
+    void Promise.all([
+      playApi.myPlayerListing(),
+      playApi.actionState(),
+      playApi.managedEvents(),
+      playApi.mineEvents(),
+    ])
+      .then(([listing, currentActions, managed, mine]) => {
         if (!active) return;
         setMyListing(listing);
         setActionState(currentActions);
-        setManagedEvents(mineEvents);
+        setManagedEvents(managed);
+        setMineGames(mine);
       })
       .catch((reason) => {
         if (active) setMemberError(playFailure(reason, "loadPlayError", protectedError));
@@ -411,7 +421,24 @@ export function PlayPage({
       </section>
     );
 
-  const upcomingGames = managedEvents.filter((match) => Date.parse(match.startsAt) >= Date.now());
+  const nowMs = Date.now();
+  const upcomingGames = mineGames
+    .filter((match) => Date.parse(match.startsAt) >= nowMs)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  const pastGames = mineGames.filter((match) => Date.parse(match.startsAt) < nowMs);
+  const mineCard = (game: PublicEvent) => (
+    <PickupMatchCard
+      key={game.id}
+      title={game.title}
+      description={game.description}
+      dateLabel={formatDate(game.startsAt, language)}
+      venueName={game.place?.name || game.venueName || game.address}
+      goingCount={game._count.rsvps}
+      capacity={game.capacity}
+      format="Organizer"
+      href={`/events/${game.id}`}
+    />
+  );
 
   return (
     <section className="play-page">
@@ -523,6 +550,7 @@ export function PlayPage({
                     <PickupMatchCard
                       key={event.id}
                       title={event.title}
+                      description={event.description}
                       dateLabel={formatDate(event.startsAt, language)}
                       venueName={event.place?.name || event.venueName || event.address}
                       communityName={event.community?.name ?? t("hoomaMatch")}
@@ -921,18 +949,18 @@ export function PlayPage({
                   )}
                 </div>
                 <h3 className="play-mine-heading">{t("yourGames")}</h3>
-                {upcomingGames.length ? (
-                  <div className="play-match-list">
-                    {upcomingGames.map((managedEvent) => (
-                      <PickupMatchCard
-                        key={managedEvent.id}
-                        title={managedEvent.title}
-                        dateLabel={formatDate(managedEvent.startsAt, language)}
-                        format="Organizer"
-                        href={`/events/${managedEvent.id}`}
-                      />
-                    ))}
-                  </div>
+                {upcomingGames.length || pastGames.length ? (
+                  <>
+                    {upcomingGames.length ? (
+                      <div className="play-match-list">{upcomingGames.map(mineCard)}</div>
+                    ) : null}
+                    {pastGames.length ? (
+                      <>
+                        <h3 className="play-mine-heading">{t("pastGames")}</h3>
+                        <div className="play-match-list">{pastGames.map(mineCard)}</div>
+                      </>
+                    ) : null}
+                  </>
                 ) : (
                   <p className="play-mine-empty">{t("emptyMine")}</p>
                 )}

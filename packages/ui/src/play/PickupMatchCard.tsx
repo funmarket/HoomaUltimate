@@ -3,6 +3,7 @@ type PickupMatchCardProps = {
   readonly dateLabel: string;
   readonly venueName?: string | null;
   readonly communityName?: string | null;
+  readonly description?: string | null;
   readonly goingCount?: number | null;
   readonly capacity?: number | null;
   readonly format?: string | null;
@@ -91,6 +92,9 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
         <strong>{props.title}</strong>
         {props.communityName ? <small>{props.communityName}</small> : null}
       </div>
+      {props.description ? (
+        <p className="pickup-match-card-description">{props.description}</p>
+      ) : null}
       <div
         className="pickup-match-card-meta"
         aria-label={props.labels?.essentials ?? "Match essentials"}

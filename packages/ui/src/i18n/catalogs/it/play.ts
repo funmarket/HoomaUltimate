@@ -369,6 +369,22 @@ const play = {
   checkInClosed: "La registrazione delle presenze non è aperta.",
   checkInConfirmed: "Solo i partecipanti confermati possono registrare la presenza.",
   matchEnded: "Questa partita non può più essere modificata.",
+  markAttended: "Segna presente",
+  undoAttended: "Annulla presenza",
+  attendanceCheckedIn:
+    "Questo giocatore ha fatto il check-in da solo; la presenza non può essere annullata.",
+  checkInOrganizerOnly: "L’organizzatore registra la presenza per questa partita.",
+  startInPast: "Il calcio d’inizio deve essere nel futuro.",
+  communityShareTitle: "Condividi in una community",
+  communityShareChoose: "Scegli una community",
+  communityShareAction: "Condividi",
+  communityShareDone: "Condivisa in {{name}}.",
+  communityShareError: "Impossibile condividere la partita. Riprova.",
+  communityShareAlreadyPlaced: "Questa partita è già condivisa in un’altra community.",
+  communityShareMemberRequired: "Puoi condividere solo in community di cui fai parte.",
+  communityShareLoadError: "Impossibile caricare le tue community.",
+  pastGames: "Partite passate",
+  organizerRecordsAttendance: "L’organizzatore registra la presenza per questa partita.",
 } satisfies PlayCatalog;
 
 export default play;

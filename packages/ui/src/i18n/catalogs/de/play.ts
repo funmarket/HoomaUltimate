@@ -371,6 +371,22 @@ const play = {
   checkInClosed: "Der Check-in ist nicht geöffnet.",
   checkInConfirmed: "Nur bestätigte Teilnehmende können einchecken.",
   matchEnded: "Dieses Spiel kann nicht mehr geändert werden.",
+  markAttended: "Als anwesend markieren",
+  undoAttended: "Anwesenheit rückgängig machen",
+  attendanceCheckedIn:
+    "Dieser Spieler hat sich selbst eingecheckt; die Anwesenheit kann nicht zurückgenommen werden.",
+  checkInOrganizerOnly: "Die Anwesenheit für dieses Spiel erfasst der Organisator.",
+  startInPast: "Der Anstoß muss in der Zukunft liegen.",
+  communityShareTitle: "In einer Community teilen",
+  communityShareChoose: "Community wählen",
+  communityShareAction: "Teilen",
+  communityShareDone: "In {{name}} geteilt.",
+  communityShareError: "Das Spiel konnte nicht geteilt werden. Versuche es erneut.",
+  communityShareAlreadyPlaced: "Dieses Spiel ist bereits in einer anderen Community geteilt.",
+  communityShareMemberRequired: "Du kannst nur in Communities teilen, denen du angehörst.",
+  communityShareLoadError: "Deine Communities konnten nicht geladen werden.",
+  pastGames: "Vergangene Spiele",
+  organizerRecordsAttendance: "Die Anwesenheit für dieses Spiel erfasst der Organisator.",
 } satisfies PlayCatalog;
 
 export default play;

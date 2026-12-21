@@ -1,6 +1,7 @@
 const common = {
   playGamesOrganized: "Games organized",
   playSharedMatches: "Shared matches",
+  playSharedMatchesError: "Shared matches could not be loaded.",
   account: {
     menuLabel: "HOOMA account",
     loading: "Loading account",

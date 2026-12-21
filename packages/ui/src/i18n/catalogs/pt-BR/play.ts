@@ -370,6 +370,22 @@ const play = {
   checkInClosed: "O registro de presença não tá aberto.",
   checkInConfirmed: "Só os participantes confirmados podem registrar presença.",
   matchEnded: "Essa partida não pode mais ser alterada.",
+  markAttended: "Marcar presença",
+  undoAttended: "Desfazer presença",
+  attendanceCheckedIn:
+    "Este jogador fez check-in por conta própria; a presença não pode ser desfeita.",
+  checkInOrganizerOnly: "O organizador registra a presença neste jogo.",
+  startInPast: "O início deve ser no futuro.",
+  communityShareTitle: "Compartilhar em uma comunidade",
+  communityShareChoose: "Escolha uma comunidade",
+  communityShareAction: "Compartilhar",
+  communityShareDone: "Compartilhado em {{name}}.",
+  communityShareError: "Não foi possível compartilhar a partida. Tente novamente.",
+  communityShareAlreadyPlaced: "Esta partida já está compartilhada em outra comunidade.",
+  communityShareMemberRequired: "Você só pode compartilhar em comunidades das quais participa.",
+  communityShareLoadError: "Não foi possível carregar suas comunidades.",
+  pastGames: "Partidas passadas",
+  organizerRecordsAttendance: "O organizador registra a presença neste jogo.",
 } satisfies PlayCatalog;
 
 export default play;

@@ -370,6 +370,22 @@ const play = {
   checkInClosed: "El registro de llegada no está abierto.",
   checkInConfirmed: "Solo los participantes confirmados pueden registrar su llegada.",
   matchEnded: "Este partido ya no se puede modificar.",
+  markAttended: "Marcar asistencia",
+  undoAttended: "Deshacer asistencia",
+  attendanceCheckedIn:
+    "Este jugador hizo check-in por sí mismo; la asistencia no se puede deshacer.",
+  checkInOrganizerOnly: "El organizador registra la asistencia de este partido.",
+  startInPast: "El inicio debe estar en el futuro.",
+  communityShareTitle: "Compartir en una comunidad",
+  communityShareChoose: "Elige una comunidad",
+  communityShareAction: "Compartir",
+  communityShareDone: "Compartido en {{name}}.",
+  communityShareError: "No se pudo compartir el partido. Inténtalo de nuevo.",
+  communityShareAlreadyPlaced: "Este partido ya está compartido en otra comunidad.",
+  communityShareMemberRequired: "Solo puedes compartir en comunidades a las que perteneces.",
+  communityShareLoadError: "No se pudieron cargar tus comunidades.",
+  pastGames: "Partidos pasados",
+  organizerRecordsAttendance: "El organizador registra la asistencia de este partido.",
 } satisfies PlayCatalog;
 
 export default play;
