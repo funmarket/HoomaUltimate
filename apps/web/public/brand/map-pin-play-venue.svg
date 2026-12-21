@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 485 587" role="img" aria-labelledby="green-football-pin-title">
-  <g transform="translate(-43.50 -37.96) scale(0.8827)">
   <title id="green-football-pin-title">HOOMA Play More map pin</title>
   <defs>
-    <linearGradient id="green-pin-fill" x1="324" y1="44" x2="324" y2="707" gradientUnits="userSpaceOnUse">
+    <linearGradient id="green-pin-fill" x1="242.5" y1="0" x2="242.5" y2="587" gradientUnits="userSpaceOnUse">
       <stop stop-color="#8bc842"/>
       <stop offset=".32" stop-color="#75bf43"/>
       <stop offset="1" stop-color="#315e2d"/>
@@ -13,7 +12,8 @@
       <stop offset="1" stop-color="#8cc645"/>
     </linearGradient>
   </defs>
-  <path fill="url(#green-pin-fill)" d="M324 43C195 43 90 148 90 278c0 48 13 84 36 123l198 307 198-307c23-39 36-75 36-123C558 148 453 43 324 43Z"/>
+  <path fill="url(#green-pin-fill)" d="M242.5 0C108.6 0 0 108.8 0 243c0 62.1 22.7 116.7 58.3 158.6l181.4 183.8a4 4 0 0 0 5.6 0l181.4-183.8C462.3 359.7 485 305.1 485 243 485 108.8 376.4 0 242.5 0Z"/>
+  <g transform="translate(-81.5 -6)">
   <circle cx="324" cy="277" r="176" fill="url(#green-pin-bezel)"/>
   <circle cx="324" cy="277" r="140" fill="#fff"/>
   <circle cx="324" cy="277" r="126" fill="#11100d"/>
