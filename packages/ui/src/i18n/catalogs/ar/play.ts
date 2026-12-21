@@ -373,6 +373,8 @@ const play = {
   communityShareLoadError: "ما نجّمناش نحمّلو الكوميونيتيات متاعك.",
   pastGames: "ماتشات فاتت",
   organizerRecordsAttendance: "المنظّم هو اللي يسجّل الحضور في الماتش هذا.",
+  retry: "عاود جرّب",
+  loadMore: "حمّل كتر",
 } satisfies PlayCatalog;
 
 export default play;

@@ -53,6 +53,12 @@ async function resetDatabase() {
   await db.user.deleteMany();
 }
 
+/** Closes the server, then removes this file's rows in dependency order so later files can reset users. */
+async function teardown(server: { close(cb: () => void): unknown }) {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await resetDatabase();
+}
+
 async function register(base: string, username: string) {
   const response = await fetch(`${base}/api/public/v1/auth/register`, {
     method: "POST",
@@ -186,6 +192,11 @@ test("Play: past kickoff is rejected, organizer owns attendance, Mine lists all 
     assert.equal((await mark(player.cookie, "PUT")).status, 403);
     assert.equal((await mark(founder.cookie, "PUT")).status, 204);
     assert.equal((await mark(founder.cookie, "PUT")).status, 204, "marking twice is idempotent");
+    const tally = async () =>
+      (await new PrismaEventRepository(db).attendanceTallies([player.userId])).get(
+        player.userId,
+      ) ?? { attended: 0, noShow: 0 };
+    assert.deepEqual(await tally(), { attended: 1, noShow: 0 }, "User Card counts the mark once");
     const rsvp = () =>
       db.eventRsvp.findUniqueOrThrow({
         where: { eventId_userId: { eventId: event.id, userId: player.userId } },
@@ -196,6 +207,7 @@ test("Play: past kickoff is rejected, organizer owns attendance, Mine lists all 
     // Accidental organizer mark is correctable and leaves no check-in history behind.
     assert.equal((await mark(founder.cookie, "DELETE")).status, 204);
     assert.equal((await rsvp()).status, "CONFIRMED");
+    assert.deepEqual(await tally(), { attended: 0, noShow: 0 }, "undo removes the count");
 
     // A recorded no-show is never overwritten by an attended mark; it must be cleared first.
     await db.eventRsvp.update({
@@ -233,7 +245,7 @@ test("Play: past kickoff is rejected, organizer owns attendance, Mine lists all 
         headers: { cookie },
       });
       assert.equal(response.status, 200);
-      return ((await response.json()) as { id: string }[]).map((row) => row.id);
+      return ((await response.json()) as { items: { id: string }[] }).items.map((row) => row.id);
     };
     const privateId = ((await privateGame.json()) as { id: string }).id;
     await db.event.update({
@@ -245,7 +257,7 @@ test("Play: past kickoff is rejected, organizer owns attendance, Mine lists all 
     assert.ok(ids.includes(privateId), "private own game is listed");
     assert.deepEqual(await mine(player.cookie), []);
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await teardown(server);
   }
 });
 
@@ -290,7 +302,7 @@ test("Play: community share places the game only in a community the sharer belon
     const second = await createCommunity(base, founder.cookie);
     await expectError(await share(founder.cookie, second.id), 409, "PLAY_SHARE_ALREADY_PLACED");
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await teardown(server);
   }
 });
 
@@ -337,7 +349,7 @@ test("Play: the organizer holds one confirmed seat and is never auto-marked atte
     assert.equal(players.find((row) => row.userId === founder.userId)?.isOrganizer, true);
     assert.equal(players.find((row) => row.userId === second.userId)?.isOrganizer, false);
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await teardown(server);
   }
 });
 
@@ -367,7 +379,7 @@ test("Attended marking applies to Play only and never writes a Watch RSVP", asyn
     });
     assert.equal(rsvp.status, "CONFIRMED");
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await teardown(server);
   }
 });
 
@@ -406,9 +418,158 @@ test("Play: only the organizer records attended, and Mine lists only games they 
     const coachMine = await fetch(`${base}/api/v1/play/managed-events?view=mine`, {
       headers: { cookie: coach.cookie },
     });
-    const ids = ((await coachMine.json()) as { id: string }[]).map((row) => row.id);
+    const ids = ((await coachMine.json()) as { items: { id: string }[] }).items.map(
+      (row) => row.id,
+    );
     assert.equal(ids.includes(event.id), false);
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await teardown(server);
+  }
+});
+
+test("Mine pages through every own game and never shows a coach a founder's private game", async () => {
+  const { server, base } = await setup();
+  try {
+    const founder = await register(base, "pmine_founder");
+    const coach = await register(base, "pmine_coach");
+    const community = await createCommunity(base, founder.cookie);
+    await db.communityMembership.create({
+      data: { communityId: community.id, userId: coach.userId, role: "COACH" },
+    });
+    const ids: string[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const created = await createPlay(base, founder.cookie, community.id, {
+        startsAt: new Date(Date.now() + (index + 2) * 3_600_000).toISOString(),
+      });
+      assert.equal(created.status, 201, await created.clone().text());
+      ids.push(((await created.json()) as { id: string }).id);
+    }
+    const privateGame = await createPlay(
+      base,
+      founder.cookie,
+      community.id,
+      {},
+      {
+        visibility: "PRIVATE",
+      },
+    );
+    const privateId = ((await privateGame.json()) as { id: string }).id;
+
+    const collected: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const query = `view=mine&limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+      const response = await fetch(`${base}/api/v1/play/managed-events?${query}`, {
+        headers: { cookie: founder.cookie },
+      });
+      assert.equal(response.status, 200);
+      const page = (await response.json()) as {
+        items: { id: string }[];
+        nextCursor: string | null;
+      };
+      collected.push(...page.items.map((row) => row.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    assert.deepEqual([...collected].sort(), [...ids, privateId].sort());
+
+    const coachMine = await fetch(`${base}/api/v1/play/managed-events?view=mine`, {
+      headers: { cookie: coach.cookie },
+    });
+    const coachPage = (await coachMine.json()) as { items: { id: string }[] };
+    assert.deepEqual(coachPage.items, []);
+
+    const badCursor = await fetch(
+      `${base}/api/v1/play/managed-events?view=mine&cursor=${encodeURIComponent("not-a-cursor")}`,
+      { headers: { cookie: founder.cookie } },
+    );
+    assert.equal(badCursor.status, 404);
+  } finally {
+    await teardown(server);
+  }
+});
+
+test("Play community share: create-time and post-publish, HOOMA and Athletes, read back by a second member", async () => {
+  const { server, base } = await setup();
+  try {
+    const founder = await register(base, "pshr_founder");
+    const member = await register(base, "pshr_member");
+    const outsider = await register(base, "pshr_outsider");
+    const home = await createCommunity(base, founder.cookie);
+    await db.communityMembership.create({
+      data: { communityId: home.id, userId: member.userId, role: "MEMBER" },
+    });
+    const athletes = await db.athletesCommunity.create({
+      data: {
+        slug: `pshr-${founder.userId}`,
+        name: "Pshr Athletes",
+        sport: "CYCLING",
+        createdByUserId: founder.userId,
+        memberships: {
+          create: [
+            { userId: founder.userId, role: "FOUNDER" },
+            { userId: member.userId, role: "MEMBER" },
+          ],
+        },
+      },
+    });
+    const readBack = async (kind: "HOOMA" | "ATHLETES", targetId: string, cookie: string) => {
+      const response = await fetch(`${base}/api/v1/events/shared-with/${kind}/${targetId}`, {
+        headers: { cookie },
+      });
+      assert.equal(response.status, 200, await response.clone().text());
+      return ((await response.json()) as { items: { id: string }[] }).items.map((row) => row.id);
+    };
+
+    // 1. Create-time share to a HOOMA community.
+    const createTime = await createPlay(
+      base,
+      founder.cookie,
+      home.id,
+      {},
+      {
+        audience: { kind: "HOOMA", targetId: home.id },
+      },
+    );
+    assert.equal(createTime.status, 201, await createTime.clone().text());
+    const createTimeId = ((await createTime.json()) as { id: string }).id;
+    assert.ok((await readBack("HOOMA", home.id, member.cookie)).includes(createTimeId));
+
+    // 2. Post-publish share to an Athletes community.
+    const postPublish = await createPlay(base, founder.cookie, home.id);
+    const postId = ((await postPublish.json()) as { id: string }).id;
+    const share = await fetch(`${base}/api/v1/events/${postId}/community-share`, {
+      method: "POST",
+      headers: headers(founder.cookie),
+      body: JSON.stringify({ kind: "ATHLETES", targetId: athletes.id }),
+    });
+    assert.equal(share.status, 204);
+    assert.ok((await readBack("ATHLETES", athletes.id, member.cookie)).includes(postId));
+
+    // 3. Outsiders cannot read a community's shared games, and cannot share into it.
+    const outsiderRead = await fetch(`${base}/api/v1/events/shared-with/ATHLETES/${athletes.id}`, {
+      headers: { cookie: outsider.cookie },
+    });
+    assert.equal(outsiderRead.status, 403);
+
+    // 4. A private match refuses a community share, through the API.
+    const privateGame = await createPlay(
+      base,
+      founder.cookie,
+      home.id,
+      {},
+      {
+        visibility: "PRIVATE",
+      },
+    );
+    const privateId = ((await privateGame.json()) as { id: string }).id;
+    const privateShare = await fetch(`${base}/api/v1/events/${privateId}/community-share`, {
+      method: "POST",
+      headers: headers(founder.cookie),
+      body: JSON.stringify({ kind: "HOOMA", targetId: home.id }),
+    });
+    await expectError(privateShare, 409, "PLAY_SHARE_UNAVAILABLE");
+    assert.equal((await readBack("HOOMA", home.id, member.cookie)).includes(privateId), false);
+  } finally {
+    await teardown(server);
   }
 });

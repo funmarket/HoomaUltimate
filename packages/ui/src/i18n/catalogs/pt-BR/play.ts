@@ -386,6 +386,8 @@ const play = {
   communityShareLoadError: "Não foi possível carregar suas comunidades.",
   pastGames: "Partidas passadas",
   organizerRecordsAttendance: "O organizador registra a presença neste jogo.",
+  retry: "Tentar novamente",
+  loadMore: "Carregar mais",
 } satisfies PlayCatalog;
 
 export default play;

@@ -385,6 +385,8 @@ const play = {
   communityShareLoadError: "Impossibile caricare le tue community.",
   pastGames: "Partite passate",
   organizerRecordsAttendance: "L’organizzatore registra la presenza per questa partita.",
+  retry: "Riprova",
+  loadMore: "Carica altri",
 } satisfies PlayCatalog;
 
 export default play;

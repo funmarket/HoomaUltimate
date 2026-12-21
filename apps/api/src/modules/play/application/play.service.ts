@@ -88,8 +88,8 @@ export class PlayService {
   }
 
   /** The creator's own list: upcoming and past, public and private, in one place. */
-  minePlayEvents(userId: string) {
-    return this.events.listMinePlayEvents(userId);
+  minePlayEvents(userId: string, cursor?: string | null, limit?: number) {
+    return this.events.listMinePlayEvents(userId, cursor, limit);
   }
 
   async sendTeamOffer(userId: string, listingId: string, input: PlayTeamOfferInput) {

@@ -89,7 +89,15 @@ export function createPlayMemberRouter(service: PlayService): Router {
       const view = request.query.view;
       if (view === "mine") {
         response.setHeader("cache-control", "private, no-store");
-        response.json(await service.minePlayEvents(getAuth(request).userId));
+        const cursor = typeof request.query.cursor === "string" ? request.query.cursor : null;
+        const limit = Number(request.query.limit ?? 50);
+        response.json(
+          await service.minePlayEvents(
+            getAuth(request).userId,
+            cursor,
+            Number.isFinite(limit) ? limit : 50,
+          ),
+        );
         return;
       }
       const history = view === "play-again";

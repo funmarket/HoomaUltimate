@@ -74,7 +74,11 @@ export function createPlayApi(transport: HoomaTransport) {
       }),
     actionState: () => request<PlayActionState>(transport, "/api/v1/play/player-actions"),
     managedEvents: () => request<ManagedPlayEvent[]>(transport, "/api/v1/play/managed-events"),
-    mineEvents: () => request<PublicEvent[]>(transport, "/api/v1/play/managed-events?view=mine"),
+    mineEvents: (cursor?: string | null) =>
+      request<{ items: PublicEvent[]; nextCursor: string | null }>(
+        transport,
+        `/api/v1/play/managed-events?view=mine${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      ),
     replayHistory: (signal: AbortSignal) =>
       request<PublicEvent[]>(transport, "/api/v1/play/managed-events?view=play-again", { signal }),
     sendTeamOffer: (listingId: string, input: PlayTeamOfferInput) =>

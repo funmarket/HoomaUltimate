@@ -997,18 +997,34 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   /** The organiser's own list: their most recent published or completed games they created, upcoming or past, public or private. */
-  async listMinePlayEvents(userId: string) {
+  async listMinePlayEvents(
+    userId: string,
+    query: { cursor?: { startsAt: Date; id: string } | null; limit: number },
+  ) {
     const rows = await this.db.event.findMany({
       where: {
         type: "PLAY",
         status: { in: ["PUBLISHED", "COMPLETED"] },
         createdByUserId: userId,
+        ...(query.cursor && {
+          OR: [
+            { startsAt: { lt: query.cursor.startsAt } },
+            { startsAt: query.cursor.startsAt, id: { lt: query.cursor.id } },
+          ],
+        }),
       },
       orderBy: [{ startsAt: "desc" }, { id: "desc" }],
-      take: 100,
+      take: query.limit + 1,
       select: publicEventSelect,
     });
-    return rows.map((event) => serializePublicEvent(event));
+    const page = rows.slice(0, query.limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((event) => serializePublicEvent(event)),
+      // More rows exist only if the extra row was fetched; the cursor is the last returned game.
+      nextCursor:
+        rows.length > query.limit && last ? `${last.startsAt.toISOString()}|${last.id}` : null,
+    };
   }
 
   async previousPlayersForInvite(input: {

@@ -382,6 +382,8 @@ const play = {
   communityShareLoadError: "Your communities could not be loaded.",
   pastGames: "Past games",
   organizerRecordsAttendance: "The organizer records attendance for this game.",
+  retry: "Try again",
+  loadMore: "Load more",
 } as const;
 
 export default play;

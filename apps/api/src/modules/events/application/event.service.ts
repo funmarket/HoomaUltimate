@@ -884,8 +884,20 @@ export class EventService {
     await this.repository.placePlayCommunityShare(userId, eventId, group);
   }
 
-  listMinePlayEvents(userId: string) {
-    return this.repository.listMinePlayEvents(userId);
+  /** Keyset pages of the creator's own games; a malformed cursor is refused, never guessed. */
+  listMinePlayEvents(userId: string, cursor?: string | null, limit = 50) {
+    let decoded: { startsAt: Date; id: string } | null = null;
+    if (cursor) {
+      const [at, id] = cursor.split("|");
+      const startsAt = at ? new Date(at) : null;
+      if (!startsAt || Number.isNaN(startsAt.getTime()) || !id)
+        throw new EventError("EVENT_NOT_FOUND", "Invalid page cursor");
+      decoded = { startsAt, id };
+    }
+    return this.repository.listMinePlayEvents(userId, {
+      cursor: decoded,
+      limit: Math.min(Math.max(1, limit), 50),
+    });
   }
 
   private async requireNoShowManage(userId: string, eventId: string) {

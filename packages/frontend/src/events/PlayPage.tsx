@@ -92,6 +92,8 @@ export function PlayPage({
   const [managedEvents, setManagedEvents] = useState<ManagedPlayEvent[]>([]);
   const [mineGames, setMineGames] = useState<PublicEvent[]>([]);
   const [mineError, setMineError] = useState("");
+  const [mineLoading, setMineLoading] = useState(false);
+  const [mineNextCursor, setMineNextCursor] = useState<string | null>(null);
   const [inviteEventId, setInviteEventId] = useState("");
   const [inviteLoading, setInviteLoading] = useState(false);
 
@@ -111,12 +113,32 @@ export function PlayPage({
   /** Your own games: its own request, its own error, reloaded every time the tab opens. */
   const loadMineGames = useCallback(async () => {
     setMineError("");
+    setMineLoading(true);
     try {
-      setMineGames(await playApi.mineEvents());
+      const page = await playApi.mineEvents();
+      setMineGames(page.items);
+      setMineNextCursor(page.nextCursor);
     } catch (reason) {
       setMineError(playFailure(reason, "loadPlayError", protectedError));
+    } finally {
+      setMineLoading(false);
     }
   }, [playApi, protectedError]);
+
+  async function loadMoreMineGames() {
+    if (!mineNextCursor || mineLoading) return;
+    setMineLoading(true);
+    setMineError("");
+    try {
+      const page = await playApi.mineEvents(mineNextCursor);
+      setMineGames((current) => [...current, ...page.items]);
+      setMineNextCursor(page.nextCursor);
+    } catch (reason) {
+      setMineError(playFailure(reason, "loadPlayError", protectedError));
+    } finally {
+      setMineLoading(false);
+    }
+  }
 
   useEffect(() => {
     setPlayersLoading(true);
@@ -182,6 +204,7 @@ export function PlayPage({
       setManagedEvents([]);
       setMineGames([]);
       setMineError("");
+      setMineNextCursor(null);
       return;
     }
     let active = true;
@@ -956,7 +979,15 @@ export function PlayPage({
                   )}
                 </div>
                 <h3 className="play-mine-heading">{t("yourGames")}</h3>
-                {mineError ? <p className="error">{mineError}</p> : null}
+                {mineError ? (
+                  <p className="error" role="alert">
+                    {mineError}{" "}
+                    <button type="button" onClick={() => void loadMineGames()}>
+                      {t("retry")}
+                    </button>
+                  </p>
+                ) : null}
+                {mineLoading ? <p className="play-mine-empty">{t("loadingGames")}</p> : null}
                 {upcomingGames.length || pastGames.length ? (
                   <>
                     {upcomingGames.length ? (
@@ -967,6 +998,15 @@ export function PlayPage({
                         <h3 className="play-mine-heading">{t("pastGames")}</h3>
                         <div className="play-match-list">{pastGames.map(mineCard)}</div>
                       </>
+                    ) : null}
+                    {mineNextCursor ? (
+                      <button
+                        type="button"
+                        disabled={mineLoading}
+                        onClick={() => void loadMoreMineGames()}
+                      >
+                        {t("loadMore")}
+                      </button>
                     ) : null}
                   </>
                 ) : (
