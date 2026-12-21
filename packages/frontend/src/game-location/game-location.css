@@ -86,7 +86,7 @@
 .game-location-picker__search > span,
 .game-location-picker__manual label > span {
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .game-location-picker__search input,
@@ -334,7 +334,7 @@
   color: var(--hooma-palette-text);
   font: inherit;
   font-family: "Saira Semi Condensed", var(--font-ui);
-  font-weight: 800;
+  font-weight: 700;
   text-align: center;
   list-style: none;
   cursor: pointer;
