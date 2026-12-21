@@ -20,6 +20,7 @@ type VenueDirectionsProps = {
     signal: AbortSignal,
   ) => Promise<DrivingDirectionsResult>;
   readonly tileFree?: boolean;
+  readonly markerSrc?: string | undefined;
   readonly revalidateWhileOpen?: boolean;
   /** The caller already shows this venue's map; the panel then draws a map only for a calculated route. */
   readonly previewShown?: boolean;
@@ -44,6 +45,7 @@ function VenueDirectionsPanel({
   load,
   routeFrom,
   tileFree,
+  markerSrc,
   externalHref,
   revalidateWhileOpen,
   previewShown,
@@ -212,6 +214,7 @@ function VenueDirectionsPanel({
           {...venue.coordinates}
           label={venue.label}
           tileFree={tileFree === true}
+          markerSrc={markerSrc}
           failureFallback={
             tileFree ? <p className="osm-map-message">Meeting-point map unavailable.</p> : undefined
           }

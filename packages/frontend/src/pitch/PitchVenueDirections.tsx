@@ -12,6 +12,7 @@ export function PitchVenueDirections({ placeId }: { readonly placeId: string }) 
       venueId={placeId}
       source={source}
       externalHref={venueOpenStreetMapHref}
+      markerSrc="/brand/map-pin-registered-pitch.svg"
     />
   );
 }

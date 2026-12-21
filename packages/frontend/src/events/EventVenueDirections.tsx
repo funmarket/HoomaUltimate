@@ -32,6 +32,7 @@ export function EventVenueDirections({ eventId }: { readonly eventId: string }) 
       load={load}
       routeFrom={routeFrom}
       externalHref={eventMapHref}
+      markerSrc="/brand/map-pin-play-venue.svg"
     />
   );
 }

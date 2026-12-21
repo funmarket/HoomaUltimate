@@ -25,10 +25,12 @@ export function SignedInVenueDirections({
   venueId,
   source,
   externalHref,
+  markerSrc,
 }: {
   readonly venueId: string;
   readonly source: VenueDirectionsSource;
   readonly externalHref: (venue: DirectionsVenue) => string;
+  readonly markerSrc?: string;
 }) {
   const { api: hoomaApi } = useHoomaFrontend();
   const load = useCallback(
@@ -55,6 +57,7 @@ export function SignedInVenueDirections({
       load={load}
       routeFrom={routeFrom}
       externalHref={externalHref}
+      markerSrc={markerSrc}
     />
   );
 }
