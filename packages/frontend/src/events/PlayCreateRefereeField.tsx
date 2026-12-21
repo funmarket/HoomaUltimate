@@ -20,6 +20,9 @@ const roleLabel = {
   ORGANIZER: "Organizer",
 } as const;
 
+export const unconfirmedRefereeMessage = (username: string) =>
+  `Press Use this referee to add @${username}, or erase the name.`;
+
 export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; repeating: boolean }) {
   const { transport } = useHoomaFrontend();
   const play = useMemo(() => createPlayApi(transport), [transport]);
@@ -116,6 +119,9 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
       : selection.kind === "USER"
         ? selection.displayName
         : "No referee";
+
+  // A typed name is not a choice until it is confirmed. It is reported to the form so Publish can stop.
+  const draft = typed.trim().replace(/^@+/, "");
 
   return (
     <>
@@ -303,7 +309,7 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
           <button
             type="button"
             className="play-referee-select__clear"
-            disabled={busy || selection.kind === "NONE"}
+            disabled={busy || (selection.kind === "NONE" && !draft)}
             onClick={() => pick({ kind: "NONE" })}
           >
             No referee
@@ -314,7 +320,12 @@ export function PlayCreateRefereeField({ busy, repeating }: { busy: boolean; rep
       {selection.kind === "USER" ? (
         <input type="hidden" name="refereeUsername" value={selection.username} />
       ) : null}
-      {selection.kind !== "NONE" ? (
+      {draft ? <input type="hidden" name="refereeDraft" value={draft} /> : null}
+      {draft ? (
+        <p className="play-referee-select__status" role="status">
+          {unconfirmedRefereeMessage(draft)}
+        </p>
+      ) : selection.kind !== "NONE" ? (
         <p className="play-referee-select__status" role="status">
           {selection.kind === "SELF" ? "Active immediately" : "Invitation pending"}
           {repeating ? ". Only the first game in this series gets this invitation." : ""}

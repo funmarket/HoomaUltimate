@@ -32,7 +32,7 @@ import { PlayVenuePicker } from "./PlayVenuePicker";
 import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
-import { PlayCreateRefereeField } from "./PlayCreateRefereeField";
+import { PlayCreateRefereeField, unconfirmedRefereeMessage } from "./PlayCreateRefereeField";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayShareWithField } from "./PlayShareWithField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
@@ -331,6 +331,11 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
       setError(playText("startInPast"));
       return;
     }
+    const refereeDraft = String(data.get("refereeDraft") ?? "");
+    if (refereeDraft) {
+      setError(unconfirmedRefereeMessage(refereeDraft));
+      return;
+    }
     const refereeUsername = String(data.get("refereeUsername") ?? "").trim();
     const refereeSelf = data.get("refereeSelf") === "on";
     const frequency = playDisplayFrequencySchema.safeParse(data.get("displayFrequency"));
@@ -410,7 +415,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
           format: footballFormatSchema.parse(data.get("format")),
           visibility: submittedVisibility,
           reconfirmationEnabled: data.get("reconfirmation") === "on",
-          // Yourself and a typed username are exclusive: Yourself is sent alone and any typed name is dropped.
+          // The picker sends Yourself or a username, never both.
           ...(refereeSelf ? { refereeSelf: true } : refereeUsername ? { refereeUsername } : {}),
         },
         watch: null,
@@ -615,7 +620,8 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             </select>
             <small className="muted">{t("playFrequencyHint")}</small>
           </label>
-          <PlayCreateRefereeField key={me?.id} busy={pending} repeating={false} />
+          {/* Held until the account loads: the key remounts the picker then, which would erase a choice. */}
+          <PlayCreateRefereeField key={me?.id} busy={pending || !me} repeating={false} />
           <label>
             {t("pitchContribution")}
             <select
