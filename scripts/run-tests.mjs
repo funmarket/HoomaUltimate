@@ -13,7 +13,10 @@ const unit = entries
   .sort();
 const files = mode === "integration" ? integration : unit;
 if (!files.length) process.exit(0);
+// Run Node with the tsx loader directly. The tsx CLI opens an IPC socket under /tmp, which
+// sandboxed runners refuse (listen EPERM) before any test starts.
 const args = [
+  "--import",
   "tsx",
   "--test",
   ...(mode === "integration" ? ["--test-concurrency=1"] : []),
@@ -30,7 +33,7 @@ const env =
         ...process.env,
         NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=${unitHeapMb}`.trim(),
       };
-const child = spawn(process.platform === "win32" ? "npx.cmd" : "npx", args, {
+const child = spawn(process.execPath, args, {
   stdio: "inherit",
   shell: false,
   env,
