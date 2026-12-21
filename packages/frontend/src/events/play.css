@@ -1344,18 +1344,57 @@ button.play-event-primary-action:focus-visible,
   overflow: hidden;
 }
 
+.play-venue-picker__chooser {
+  display: grid;
+  gap: 12px;
+}
+
+.play-venue-picker__chooser > p {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.play-venue-picker__chooser > button {
+  min-height: 56px;
+  border-radius: 14px;
+  font-weight: 800;
+}
+
 .play-venue-picker__dropdown > summary {
   cursor: pointer;
   min-height: 48px;
   padding: 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  color: var(--hooma-palette-text);
+  font-weight: 800;
 }
 
 .play-venue-picker__menu {
   display: grid;
-  gap: 8px;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.play-venue-picker__menu input[type="search"] {
+  min-height: 44px;
+  border-radius: 12px;
 }
 
 .play-venue-picker__results {
   max-height: 14rem;
   overflow-y: auto;
+}
+
+.play-venue-picker__results .game-location-picker__result[aria-pressed="true"] {
+  border-color: var(--app-positive);
+  background: color-mix(in srgb, var(--app-positive) 22%, var(--hooma-palette-surface));
+}
+
+.play-venue-picker__menu > button.game-location-picker__result {
+  min-height: 48px;
+  grid-template-columns: minmax(0, 1fr);
+  font-weight: 800;
 }
