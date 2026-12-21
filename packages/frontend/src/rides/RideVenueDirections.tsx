@@ -61,6 +61,7 @@ export function RideVenueDirections({ target }: { readonly target: RideDirection
       load={load}
       routeFrom={routeFrom}
       externalHref={destinationHref}
+      markerSrc="/brand/map-pin-drive.svg"
     />
   );
 }
