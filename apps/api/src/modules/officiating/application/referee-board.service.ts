@@ -1293,7 +1293,8 @@ export class RefereeBoardService {
         const hasStarters = (entryId: string) =>
           lineup.some((row) => row.entryId === entryId && row.role === "STARTER");
         const ready =
-          (Boolean(fixture.teamGameId) ||
+          (Boolean(fixture.playEventId) ||
+            Boolean(fixture.teamGameId) ||
             Boolean(tournament) ||
             (fixture.privateFixtureId && lineup.length === 0) ||
             (hasStarters(home) && hasStarters(away))) &&
@@ -2876,7 +2877,7 @@ export class RefereeBoardService {
           ? "CONTEXT_NOT_READY"
           : !(fixture.homeEntryId && fixture.awayEntryId)
             ? "ENTRIES_MISSING"
-            : (fixture.playEventId || fixture.privateFixtureId) && !rosterReady
+            : fixture.privateFixtureId && !rosterReady
               ? "ROSTER_NOT_READY"
               : !(this.confirmation.enabled || fixture.playEventId)
                 ? "CONFIRMATION_DISABLED"

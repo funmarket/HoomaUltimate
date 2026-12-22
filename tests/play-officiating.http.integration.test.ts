@@ -195,8 +195,14 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
   });
   assert.equal((await searchExisting(general)).status, 403);
   const path = `/api/v1/events/${event.id}/referee`;
-  const request = (user: { cookie: string }, suffix = "", body?: object, method = "POST") =>
-    fetch(origin + path + suffix, {
+  const request = (
+    user: { cookie: string },
+    suffix = "",
+    body?: object,
+    method = "POST",
+    boardPath = path,
+  ) =>
+    fetch(origin + boardPath + suffix, {
       method: body ? method : "GET",
       headers: {
         origin: config.WEB_ORIGIN,
@@ -382,4 +388,153 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
   );
   assert.equal(await db.officiatingReport.count({ where: { officiatingMatchId: after.id } }), 0);
   assert.deepEqual(await db.event.findUnique({ where: { id: event.id } }), event);
+
+  const extraPlayers = await Promise.all(
+    Array.from({ length: 7 }, (_, index) => session(`side${index}`)),
+  );
+  const players = [organizer, ...extraPlayers];
+  for (const [homeCount, awayCount] of [
+    [0, 0],
+    [3, 0],
+    [4, 4],
+  ] as const) {
+    await t.test(`Play kickoff with ${homeCount} Home and ${awayCount} Away starters`, async () => {
+      const response = await create(organizer, "Street soccer", general.username);
+      assert.equal(response.status, 201, await response.clone().text());
+      const { id } = (await response.json()) as { id: string };
+      const boardPath = `/api/v1/events/${id}/referee`;
+      const call = (user: { cookie: string }, suffix = "", body?: object) =>
+        request(user, suffix, body, "POST", boardPath);
+      async function read(user: { cookie: string }, suffix = "", body?: object) {
+        const result = await call(user, suffix, body);
+        assert.equal(result.status, 200, await result.clone().text());
+        return officiatingStateSchema.parse(await result.json());
+      }
+      const lineup = players.slice(0, homeCount + awayCount);
+      await db.eventRsvp.createMany({
+        data: extraPlayers.map(({ userId }) => ({ eventId: id, userId, status: "CONFIRMED" })),
+      });
+      const formation = lineup.length
+        ? await db.formation.create({
+            data: {
+              eventId: id,
+              createdByUserId: organizer.userId,
+              name: "Published sides",
+              format: "FIVE_V_FIVE",
+              published: true,
+              slots: {
+                create: lineup.map(({ userId }, index) => ({
+                  userId,
+                  team: index < homeCount ? "A" : "B",
+                  position: "GK",
+                  label: String(index + 1),
+                  x: 0,
+                  y: 0,
+                })),
+              },
+            },
+          })
+        : null;
+      const pending = await read(general);
+      const kickoff = (expectedRevision: number) => ({ command: "KICKOFF", expectedRevision });
+      assert.equal(pending.viewer.canKickoff, false);
+      for (const user of [general, outsider]) {
+        assert.ok(
+          [403, 404, 409].includes((await call(user, "/period", kickoff(pending.revision))).status),
+        );
+      }
+      const ready = await read(general, "/appointment/response", {
+        decision: "ACCEPT",
+        expectedRevision: pending.revision,
+      });
+      assert.equal(ready.viewer.canKickoff, true);
+      assert.equal(ready.preparation?.kickoffBlockedBy, null);
+      assert.equal(ready.preparation?.rosterReady, homeCount > 0 && awayCount > 0);
+      assert.equal(ready.preparation?.roster?.HOME.length ?? 0, homeCount);
+      assert.equal(ready.preparation?.roster?.AWAY.length ?? 0, awayCount);
+      const started = await read(general, "/period", kickoff(ready.revision));
+      assert.equal(started.phase, "FIRST_HALF");
+      if (formation) await db.formationSlot.deleteMany({ where: { formationId: formation.id } });
+      const frozen = await read(general);
+      assert.deepEqual(
+        frozen.lineup.home.players.map(({ userId }) => userId).sort(),
+        lineup
+          .slice(0, homeCount)
+          .map(({ userId }) => userId)
+          .sort(),
+      );
+      assert.deepEqual(
+        frozen.lineup.away.players.map(({ userId }) => userId).sort(),
+        lineup
+          .slice(homeCount)
+          .map(({ userId }) => userId)
+          .sort(),
+      );
+      assert.equal(
+        (await db.playEventDetails.findUniqueOrThrow({ where: { eventId: id } })).format,
+        "FIVE_V_FIVE",
+      );
+      assert.equal(await db.eventRsvp.count({ where: { eventId: id, status: "ATTENDED" } }), 0);
+      if (homeCount === 0 || awayCount > 0) return;
+
+      const foul = await read(general, "/events", {
+        kind: "FOUL",
+        side: "AWAY",
+        playerUserId: null,
+        commandKey: randomUUID(),
+        expectedRevision: frozen.revision,
+      });
+      const card = await read(general, "/events", {
+        kind: "CARD",
+        side: "AWAY",
+        playerUserId: null,
+        cardKind: "YELLOW",
+        foulEventId: foul.timeline[0]?.id,
+        commandKey: randomUUID(),
+        expectedRevision: foul.revision,
+      });
+      const named = await read(general, "/events", {
+        kind: "GOAL",
+        side: "HOME",
+        playerUserId: organizer.userId,
+        commandKey: randomUUID(),
+        expectedRevision: card.revision,
+      });
+      for (const invalid of [
+        {
+          kind: "CARD",
+          side: "AWAY",
+          playerUserId: organizer.userId,
+          cardKind: "YELLOW",
+          foulEventId: null,
+        },
+        {
+          kind: "SUB",
+          side: "HOME",
+          playerUserId: organizer.userId,
+          incomingUserId: outsider.userId,
+        },
+      ]) {
+        assert.equal(
+          (
+            await call(general, "/events", {
+              ...invalid,
+              commandKey: randomUUID(),
+              expectedRevision: named.revision,
+            })
+          ).status,
+          422,
+        );
+      }
+      const persisted = await read(general);
+      assert.deepEqual(
+        persisted.timeline.map(({ kind, side, playerUserId }) => [kind, side, playerUserId]),
+        [
+          ["GOAL", "HOME", organizer.userId],
+          ["CARD", "AWAY", null],
+          ["FOUL", "AWAY", null],
+        ],
+      );
+    });
+  }
 });
