@@ -941,3 +941,236 @@ test("shared Ride eligibility: public board audience incl. owner, and exact acce
     await db.user.deleteMany({ where: { id: { in: createdUserIds } } });
   }
 });
+
+test("selected HOOMA and Athletes members get the existing offer, request and Whistle", async (t) => {
+  const container = createContainer(config);
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const userIds: string[] = [];
+  const communityIds: string[] = [];
+  const athleteIds: string[] = [];
+  t.after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    container.redis.close();
+    await db.rideOffer.deleteMany({ where: { driverUserId: { in: userIds } } });
+    await db.rideRequest.deleteMany({ where: { requesterUserId: { in: userIds } } });
+    await db.athletesCommunity.deleteMany({ where: { id: { in: athleteIds } } });
+    await db.community.deleteMany({ where: { id: { in: communityIds } } });
+    await db.webSession.deleteMany({ where: { userId: { in: userIds } } });
+    await db.webCredential.deleteMany({ where: { userId: { in: userIds } } });
+    await db.userPresentation.deleteMany({ where: { userId: { in: userIds } } });
+    await db.user.deleteMany({ where: { id: { in: userIds } } });
+  });
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = `offers_${Date.now().toString(36)}`;
+  const driver = await register(base, `${suffix}_driver`);
+  const viewer = await register(base, `${suffix}_viewer`);
+  userIds.push(driver.userId, viewer.userId);
+  const communities = await Promise.all(
+    ["A", "B", "C"].map((letter) => createCommunity(base, driver.cookie, `${suffix} ${letter}`)),
+  );
+  communityIds.push(...communities.map(({ id }) => id));
+  const [a, b, c] = communityIds;
+  assert.ok(a && b && c);
+  await joinCommunity(base, viewer.cookie, a);
+  const offer = await db.rideOffer.create({
+    data: {
+      driverUserId: driver.userId,
+      customDestinationLabel: "Public destination",
+      originAreaLabel: "Public pickup area",
+      originLocationLabel: "Private fixture address",
+      originLatitude: 36.8,
+      originLongitude: 10.2,
+      departureAt: new Date(futureDate(90)),
+      totalSeats: 1,
+    },
+  });
+  const athlete = await db.athletesCommunity.create({
+    data: {
+      slug: `${suffix}-athletes`,
+      name: "Shared Athletes",
+      sport: "CYCLING",
+      createdByUserId: driver.userId,
+      memberships: { create: { userId: driver.userId, role: "FOUNDER" } },
+    },
+  });
+  athleteIds.push(athlete.id);
+  const unsharedAthlete = await db.athletesCommunity.create({
+    data: {
+      slug: `${suffix}-unshared`,
+      name: "Unshared Athletes",
+      sport: "CYCLING",
+      createdByUserId: viewer.userId,
+      memberships: { create: { userId: viewer.userId, role: "FOUNDER" } },
+    },
+  });
+  athleteIds.push(unsharedAthlete.id);
+  const share = (cookie: string, communityIds: string[], athletesCommunityIds = [athlete.id]) =>
+    fetch(`${base}/api/v1/rides/offers/${offer.id}/communities`, {
+      method: "PUT",
+      headers: headers(cookie),
+      body: JSON.stringify({ communityIds, athletesCommunityIds }),
+    });
+  const board = (id: string, cookie = viewer.cookie) =>
+    fetch(`${base}/api/v1/rides/communities/${id}/requests?view=board`, {
+      headers: headers(cookie),
+    });
+  assert.equal((await share(viewer.cookie, [a])).status, 404);
+  assert.equal((await share(driver.cookie, [a, b, a])).status, 200);
+  assert.equal((await share(driver.cookie, [a, b])).status, 200);
+  const outside = await createCommunity(base, viewer.cookie, `${suffix} outside`);
+  communityIds.push(outside.id);
+  assert.equal((await share(driver.cookie, [a, outside.id])).status, 403);
+  assert.equal(await db.rideOfferCommunityAudience.count({ where: { rideOfferId: offer.id } }), 2);
+  const refusedRequest = await createRideRequest(base, driver.cookie, "Refused destination", {
+    scope: "COMMUNITY",
+    selection: "SELECTED",
+    communityIds: [a, outside.id],
+  });
+  assert.equal(refusedRequest.status, 403);
+  assert.equal((await share(driver.cookie, [a], [unsharedAthlete.id])).status, 403);
+  assert.equal(await db.rideOfferAthletesAudience.count({ where: { rideOfferId: offer.id } }), 1);
+  const request = await createRideRequest(base, driver.cookie, "Request destination", {
+    scope: "COMMUNITY",
+    selection: "SELECTED",
+    communityIds: [a, b, a],
+    athletesCommunityIds: [athlete.id, athlete.id],
+  });
+  assert.equal(request.status, 201, await request.clone().text());
+  const { id: requestId } = await request.json();
+  assert.equal(
+    await db.rideRequestCommunityAudience.count({ where: { rideRequestId: requestId } }),
+    2,
+  );
+
+  const athletePath = `${base}/api/v1/rides/communities/${athlete.id}/requests`;
+  const requestPath = `${athletePath}/${requestId}`;
+  const whistlePath = `${base}/api/v1/whistles/contexts/RIDE/${requestId}`;
+  // Use an Athletes-only audience first so existing HOOMA memberships cannot mask a missing Whistle grant.
+  const editUrl = `${base}/api/v1/rides/requests/${requestId}`;
+  const changeRequestAudience = async (hoomas: string[]) => {
+    const response = await fetch(editUrl, {
+      method: "PATCH",
+      headers: headers(driver.cookie),
+      body: JSON.stringify({
+        audience: {
+          scope: "COMMUNITY",
+          selection: "SELECTED",
+          communityIds: hoomas,
+          athletesCommunityIds: [athlete.id],
+        },
+      }),
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.ok(
+      (await response.json()).audience.communities.some(
+        ({ id, kind }: { id: string; kind?: string }) => id === athlete.id && kind === "ATHLETES",
+      ),
+    );
+  };
+  await changeRequestAudience([]);
+  assert.equal(
+    (await fetch(`${athletePath}?view=board&kind=ATHLETES`, { headers: headers(viewer.cookie) }))
+      .status,
+    403,
+  );
+  assert.equal((await fetch(whistlePath, { headers: headers(viewer.cookie) })).status, 403);
+  await db.athletesMembership.create({
+    data: { athletesCommunityId: athlete.id, userId: viewer.userId },
+  });
+  assert.equal(
+    (await fetch(`${requestPath}?kind=ATHLETES`, { headers: headers(viewer.cookie) })).status,
+    200,
+  );
+  const interaction = await fetch(`${requestPath}/interaction?kind=ATHLETES`, {
+    headers: headers(viewer.cookie),
+  });
+  assert.equal(interaction.status, 200);
+  assert.equal((await interaction.json()).canWhistle, true);
+  assert.equal((await fetch(whistlePath, { headers: headers(viewer.cookie) })).status, 200);
+  await changeRequestAudience([a, b]);
+  await changeRequestAudience([a, b]);
+  assert.equal(
+    await db.rideRequestAthletesAudience.count({ where: { rideRequestId: requestId } }),
+    1,
+  );
+  assert.equal((await board(b)).status, 403);
+  await joinCommunity(base, viewer.cookie, b);
+  await joinCommunity(base, viewer.cookie, c);
+  const api = createRideApi({ baseUrl: base, getHeaders: () => headers(viewer.cookie) });
+  for (const communityId of [a, b]) {
+    const result = await api.listCommunityBoardRequests(communityId);
+    assert.deepEqual(
+      result.items.map(({ id }) => id),
+      [requestId],
+    );
+    assert.deepEqual(result.offers, [
+      {
+        id: offer.id,
+        destinationLabel: "Public destination",
+        originAreaLabel: "Public pickup area",
+        departureAt: offer.departureAt.toISOString(),
+        availableSeats: 1,
+      },
+    ]);
+    assert.equal(
+      (
+        await fetch(`${base}/api/v1/rides/communities/${communityId}/requests/${requestId}`, {
+          headers: headers(viewer.cookie),
+        })
+      ).status,
+      200,
+    );
+  }
+  const athleteBoard = await api.listCommunityBoardRequests(athlete.id, undefined, "ATHLETES");
+  assert.equal(athleteBoard.offers?.[0]?.id, offer.id);
+  assert.equal(athleteBoard.items[0]?.id, requestId);
+  assert.deepEqual(
+    await api.listCommunityBoardRequests(unsharedAthlete.id, undefined, "ATHLETES"),
+    { items: [] },
+  );
+  assert.deepEqual(await api.listCommunityBoardRequests(c), { items: [] });
+  assert.equal((await fetch(`${base}/api/public/v1/rides/offers/${offer.id}`)).status, 200);
+
+  for (const status of ["FULL", "DEPARTED", "COMPLETED", "CANCELLED", "EXPIRED"] as const) {
+    await db.rideOffer.update({ where: { id: offer.id }, data: { status } });
+    assert.equal((await api.listCommunityBoardRequests(a)).offers, undefined);
+  }
+  await db.rideOffer.update({
+    where: { id: offer.id },
+    data: { status: "OPEN", departureAt: new Date(Date.now() - 1000) },
+  });
+  assert.equal((await api.listCommunityBoardRequests(a)).offers, undefined);
+  await db.rideOffer.update({ where: { id: offer.id }, data: { departureAt: offer.departureAt } });
+
+  const seatPath = `${base}/api/v1/rides/offers/${offer.id}/participations`;
+  const booked = await fetch(seatPath, {
+    method: "POST",
+    headers: headers(viewer.cookie),
+    body: JSON.stringify({ seatCount: 1, termsVersion: offer.termsVersion }),
+  });
+  assert.equal(booked.status, 201, await booked.clone().text());
+  const seat = await booked.json();
+  const accepted = await fetch(`${seatPath}/${seat.id}/accept`, {
+    method: "POST",
+    headers: headers(driver.cookie),
+  });
+  assert.equal(accepted.status, 200, await accepted.clone().text());
+  assert.equal((await api.listCommunityBoardRequests(a)).offers, undefined);
+  await db.rideOffer.update({
+    where: { id: offer.id },
+    data: { departureAt: new Date(Date.now() - 1000) },
+  });
+  const history = await fetch(`${base}/api/v1/rides/offers/${offer.id}/history`, {
+    headers: headers(viewer.cookie),
+  });
+  assert.equal(history.status, 200);
+  assert.equal(
+    (await db.rideParticipation.findUniqueOrThrow({ where: { id: seat.id } })).status,
+    "ACCEPTED",
+  );
+  await db.rideRequest.update({ where: { id: requestId }, data: { status: "MATCHED" } });
+  assert.deepEqual(await api.listCommunityBoardRequests(a), { items: [] });
+});

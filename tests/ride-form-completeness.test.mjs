@@ -42,18 +42,34 @@ test("Ride create forms build explicit context compensation and audience contrac
   assert.match(requestCreatePage, /scope:\s*"GLOBAL"/);
   assert.match(requestCreatePage, /selection:\s*"ONE"/);
   assert.match(requestCreatePage, /selection:\s*"ALL_CURRENT"/);
-  assert.doesNotMatch(requestCreatePage, /communityIds/);
+  assert.match(
+    requestCreatePage,
+    /selection: "SELECTED",\s*\.\.\.rideCommunityTargets\(selectedCommunityIds\)/,
+  );
   assert.doesNotMatch(offerCreatePage, /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/);
   assert.doesNotMatch(requestCreatePage, /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/);
 });
 
-test("Ride request Share with is one labelled select with exactly three writable audience choices", () => {
-  assert.match(requestCreatePage, />SHARE WITH</);
+test("Ride request Share with is one labelled select with four writable audience choices", () => {
+  assert.match(requestCreatePage, /rideSharing.shareWith/);
   assert.equal((requestCreatePage.match(/Who should see this Ride request\?/g) ?? []).length, 0);
-  assert.match(requestCreatePage, /<span>Share with<\/span>\s*<select/);
-  assert.match(requestCreatePage, /<option value="GLOBAL">Everyone<\/option>/);
-  assert.match(requestCreatePage, /<option value="ONE"[^>]*>\s*One of my HOOMAs\s*<\/option>/);
-  assert.match(requestCreatePage, /<option value="ALL_CURRENT"[^>]*>\s*All my HOOMAs\s*<\/option>/);
+  assert.match(requestCreatePage, /<span>{t\("rideSharing.shareWith"\)}<\/span>\s*<select/);
+  assert.match(
+    requestCreatePage,
+    /<option value="GLOBAL"[^>]*>\s*{t\("rideSharing.everyone"\)}\s*<\/option>/,
+  );
+  assert.match(
+    requestCreatePage,
+    /<option value="ONE"[^>]*>\s*{t\("rideSharing.one"\)}\s*<\/option>/,
+  );
+  assert.match(
+    requestCreatePage,
+    /<option value="SELECTED"[^>]*>\s*{t\("rideSharing.selected"\)}\s*<\/option>/,
+  );
+  assert.match(
+    requestCreatePage,
+    /<option value="ALL_CURRENT"[^>]*>\s*{t\("rideSharing.all"\)}\s*<\/option>/,
+  );
   assert.doesNotMatch(
     requestCreatePage,
     /type="radio"|ride-audience-choice|name="ride-request-audience"/,
@@ -63,7 +79,7 @@ test("Ride request Share with is one labelled select with exactly three writable
     `${ridesCss}\n${rideMobileCss}`,
     /ride-audience-choice|ride-request-audience/,
   );
-  assert.match(requestCreatePage, /Choose one HOOMA/);
+  assert.match(requestCreatePage, /rideSharing.one/);
   assert.doesNotMatch(
     requestCreatePage,
     /setSelectedCommunityId\(\(current\) =>\s*current && rows/,
@@ -77,9 +93,8 @@ test("Ride audience choices never fall back to Everyone or another HOOMA", () =>
 });
 
 test("Ride request success copy keeps one canonical request across audience choices", () => {
-  assert.match(requestCreatePage, /Your Ride request is live/);
-  assert.match(requestCreatePage, /HOOMA NOW for/);
-  assert.match(requestCreatePage, /HOOMAs\./);
+  assert.match(requestCreatePage, /rideSharing.requestShared/);
+  assert.match(requestCreatePage, /rideSharing.requestSaved/);
   assert.doesNotMatch(requestCreatePage, /requests created/i);
 });
 

@@ -19,6 +19,7 @@ export type CommunityNowCopy = Record<
   | "kindPlay"
   | "kindPitch"
   | "kindRide"
+  | "kindRideOffered"
   | "kickoff"
   | "pitchSlot"
   | "join"
@@ -70,6 +71,7 @@ const typeLabel = {
   PLAY_MATCH: "kindPlay",
   PITCH_RENTAL: "kindPitch",
   RIDE_NEEDED: "kindRide",
+  RIDE_OFFERED: "kindRideOffered",
 } as const;
 
 function CardHeader({
@@ -98,7 +100,7 @@ function CardHeader({
   return (
     <header className="community-now__announcement">
       <p className="community-now__type">
-        {kind === "RIDE_NEEDED" ? (
+        {kind === "RIDE_NEEDED" || kind === "RIDE_OFFERED" ? (
           <CarIcon size={20} />
         ) : (
           <svg
@@ -148,6 +150,7 @@ const bannerArtwork = {
   PLAY_MATCH: "/community-now/hooma-match-day-banner.png",
   PITCH_RENTAL: "/community-now/hooma-pitch-fallback.png",
   RIDE_NEEDED: "/community-now/hooma-ride-banner.png",
+  RIDE_OFFERED: "/community-now/hooma-ride-banner.png",
 } satisfies Record<Card["kind"], string>;
 
 function Cover({ url, fallback }: { readonly url: string | null; readonly fallback: string }) {
@@ -567,7 +570,7 @@ export function CommunityNowCard({
             onCalendarPromoted={onCalendarPromoted}
           />
         ) : null}
-        {card.kind === "RIDE_NEEDED" ? (
+        {card.kind === "RIDE_NEEDED" || card.kind === "RIDE_OFFERED" ? (
           <>
             <div className="community-now__details">
               <BoardTime at={card.scheduledAt} locale={locale} label={copy.departure} />
@@ -580,9 +583,21 @@ export function CommunityNowCard({
               <p>{copy.pickupDestination}</p>
               <div className="community-now__facts">
                 <span>
-                  {t(card.passengerCount === 1 ? "nowBoard.rideDemandOne" : "nowBoard.rideDemand", {
-                    passengers: card.passengerCount.toLocaleString(locale),
-                  })}
+                  {card.kind === "RIDE_OFFERED"
+                    ? t(
+                        card.availableSeats === 1 ? "nowBoard.rideSeatsOne" : "nowBoard.rideSeats",
+                        {
+                          seats: card.availableSeats.toLocaleString(locale),
+                        },
+                      )
+                    : t(
+                        card.passengerCount === 1
+                          ? "nowBoard.rideDemandOne"
+                          : "nowBoard.rideDemand",
+                        {
+                          passengers: card.passengerCount.toLocaleString(locale),
+                        },
+                      )}
                 </span>
               </div>
             </div>

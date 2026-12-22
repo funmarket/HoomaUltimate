@@ -62,11 +62,13 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
   const scope = useIdentityScope();
   const [query] = useSearchParams();
   const communityId = query.get("community");
+  const kind = query.get("kind") === "ATHLETES" ? "ATHLETES" : undefined;
   return (
     <RideRequestDetailContent
-      key={JSON.stringify([scope, communityId, requestId])}
+      key={JSON.stringify([scope, communityId, kind, requestId])}
       requestId={requestId}
       communityId={communityId}
+      kind={kind}
       signedIn={scope != null}
     />
   );
@@ -75,10 +77,12 @@ export function RideRequestDetailPage({ requestId }: { readonly requestId: strin
 function RideRequestDetailContent({
   requestId,
   communityId,
+  kind,
   signedIn,
 }: {
   readonly requestId: string;
   readonly communityId: string | null;
+  readonly kind: "ATHLETES" | undefined;
   readonly signedIn: boolean;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
@@ -150,7 +154,7 @@ function RideRequestDetailContent({
     setError("");
     const load = Promise.allSettled([
       communityId !== null
-        ? api.getCommunityRequest(communityId, requestId, signal)
+        ? api.getCommunityRequest(communityId, requestId, signal, kind)
         : api.getRequest(requestId, signal),
       api.manageRequest(requestId, signal),
     ]);
@@ -164,7 +168,7 @@ function RideRequestDetailContent({
             publicResult.value.status === "OPEN"
           ) {
             const { expiresAt } = publicResult.value;
-            void getRideRequestCommunityInteraction(transport, communityId, requestId, signal)
+            void getRideRequestCommunityInteraction(transport, communityId, requestId, signal, kind)
               .then((interaction) => {
                 if (!isCurrentRead()) return;
                 setCommunityRoom(
@@ -239,6 +243,7 @@ function RideRequestDetailContent({
   }, [
     api,
     communityId,
+    kind,
     contextIdentity,
     protectedError,
     requestId,

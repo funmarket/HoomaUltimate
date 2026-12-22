@@ -22,6 +22,9 @@ import type {
   RideParticipationCancelReason,
   RideParticipationStatus,
   RideCommunityBoardFeed,
+  RideCommunityBoardOffer,
+  RideCommunityKind,
+  RideCommunityTargets,
   RideRequestCommunityFeed,
   RideRequestCommunityFeedItem,
   RideRequestCreateInput,
@@ -54,6 +57,7 @@ import type {
 } from "../application/ride-request.repository.js";
 import {
   activeMembershipCommunities,
+  activeAthletesCommunities,
   communityRequestAudienceWhere,
 } from "./ride-community-audience.js";
 import {
@@ -213,6 +217,10 @@ const ownerRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>()({
   pickupLatitude: true,
   pickupLongitude: true,
   requesterUserId: true,
+  athletesAudiences: {
+    orderBy: { athletesCommunityId: "asc" },
+    select: { athletesCommunity: { select: { id: true, name: true, slug: true, status: true } } },
+  },
   communityAudiences: {
     orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
     select: { community: { select: { id: true, name: true, slug: true, status: true } } },
@@ -293,6 +301,113 @@ export class PrismaRideOfferRepository
   implements RideOfferRepository, RideParticipationRepository, RideMeetingPointRepository
 {
   constructor(private readonly db: PrismaClient) {}
+
+  async listForCommunityBoard(
+    userId: string,
+    communityId: string,
+    limit: number,
+    kind: RideCommunityKind = "HOOMA",
+  ): Promise<RideCommunityBoardOffer[]> {
+    const athlete = kind === "ATHLETES";
+    const audienceTable = athlete
+      ? Prisma.sql`"RideOfferAthletesAudience"`
+      : Prisma.sql`"RideOfferCommunityAudience"`;
+    const communityTable = athlete ? Prisma.sql`"AthletesCommunity"` : Prisma.sql`"Community"`;
+    const membershipTable = athlete
+      ? Prisma.sql`"AthletesMembership"`
+      : Prisma.sql`"CommunityMembership"`;
+    const targetColumn = athlete ? Prisma.sql`"athletesCommunityId"` : Prisma.sql`"communityId"`;
+    const rows = await this.db.$queryRaw<
+      Array<Omit<RideCommunityBoardOffer, "departureAt"> & { departureAt: Date }>
+    >`
+      SELECT offer.id, offer."originAreaLabel", offer."departureAt",
+        COALESCE(event.title, place.name, offer."customDestinationLabel") AS "destinationLabel",
+        (offer."totalSeats" - seats.occupied)::integer AS "availableSeats"
+      FROM ${audienceTable} audience
+      JOIN ${communityTable} community ON community.id = audience.${targetColumn} AND community.status = 'ACTIVE'
+      JOIN "RideOffer" offer ON offer.id = audience."rideOfferId"
+      LEFT JOIN "Event" event ON event.id = offer."eventId"
+      LEFT JOIN "Place" place ON place.id = offer."destinationPlaceId"
+      CROSS JOIN LATERAL (
+        SELECT COALESCE(SUM(p."seatCount"), 0) AS occupied
+        FROM "RideParticipation" p
+        WHERE p."rideOfferId" = offer.id AND p.status = 'ACCEPTED'
+      ) seats
+      WHERE audience.${targetColumn} = ${communityId}
+        AND offer.status = 'OPEN'
+        AND offer."departureAt" > CAST(${new Date().toISOString()} AS timestamp)
+        AND offer."totalSeats" > seats.occupied
+        AND EXISTS (
+          SELECT 1 FROM ${membershipTable} m
+          WHERE m.${targetColumn} = community.id AND m."userId" = ${userId} AND m."leftAt" IS NULL
+        )
+        AND EXISTS (
+          SELECT 1 FROM ${membershipTable} m
+          WHERE m.${targetColumn} = community.id AND m."userId" = offer."driverUserId" AND m."leftAt" IS NULL
+        )
+      ORDER BY offer."departureAt", offer.id
+      LIMIT ${limit}
+    `;
+    return rows.map((row) => ({ ...row, departureAt: row.departureAt.toISOString() }));
+  }
+
+  async getCommunityTargets(userId: string, offerId: string) {
+    const offer = await this.db.rideOffer.findFirst({
+      where: { id: offerId, driverUserId: userId },
+      select: {
+        communityAudiences: { select: { communityId: true }, orderBy: { communityId: "asc" } },
+        athletesAudiences: {
+          select: { athletesCommunityId: true },
+          orderBy: { athletesCommunityId: "asc" },
+        },
+      },
+    });
+    if (!offer) throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
+    return {
+      communityIds: offer.communityAudiences.map(({ communityId }) => communityId),
+      athletesCommunityIds: offer.athletesAudiences.map(
+        ({ athletesCommunityId }) => athletesCommunityId,
+      ),
+    };
+  }
+
+  async setCommunityTargets(userId: string, offerId: string, targets: RideCommunityTargets) {
+    return this.db.$transaction(async (tx) => {
+      const offer = await lockRideOffer(tx, offerId);
+      if (!offer || offer.driverUserId !== userId)
+        throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
+      if (!["OPEN", "FULL"].includes(offer.status) || offer.departureAt <= new Date())
+        throw new RideError("RIDE_OFFER_NOT_MUTABLE", "Ride offer is closed to community sharing");
+
+      const { communityIds: ids, athletesCommunityIds } = await requireSelectedCommunities(
+        tx,
+        userId,
+        targets,
+      );
+      await tx.rideOfferAthletesAudience.deleteMany({
+        where: { rideOfferId: offerId, athletesCommunityId: { notIn: athletesCommunityIds } },
+      });
+      if (athletesCommunityIds.length) {
+        await tx.rideOfferAthletesAudience.createMany({
+          data: athletesCommunityIds.map((athletesCommunityId) => ({
+            rideOfferId: offerId,
+            athletesCommunityId,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      await tx.rideOfferCommunityAudience.deleteMany({
+        where: { rideOfferId: offerId, communityId: { notIn: ids } },
+      });
+      if (ids.length) {
+        await tx.rideOfferCommunityAudience.createMany({
+          data: ids.map((communityId) => ({ rideOfferId: offerId, communityId })),
+          skipDuplicates: true,
+        });
+      }
+      return { communityIds: ids, athletesCommunityIds };
+    });
+  }
 
   async listPublic(input: RideOfferListInput): Promise<PublicRideOfferList> {
     const now = new Date();
@@ -1158,6 +1273,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
       where: communityRequestAudienceWhere({
         viewerUserId: input.viewerUserId,
         communityId: input.communityId,
+        ...(input.kind ? { kind: input.kind } : {}),
       }),
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       take: input.limit + 1,
@@ -1178,6 +1294,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
       where: communityRequestAudienceWhere({
         viewerUserId: input.viewerUserId,
         communityId: input.communityId,
+        ...(input.kind ? { kind: input.kind } : {}),
       }),
       orderBy: [{ desiredDepartureAt: "asc" }, { id: "asc" }],
       take: input.limit,
@@ -1280,6 +1397,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     communityId: string;
     viewerUserId: string;
     rideRequestId: string;
+    kind?: RideCommunityKind;
   }): Promise<PublicRideRequest | null> {
     const row = await this.readDetailSnapshot((tx) =>
       tx.rideRequest.findFirst({
@@ -1350,6 +1468,11 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
           note: input.note ?? null,
           expiresAt: new Date(input.expiresAt),
           audienceScope: audience.scope,
+          athletesAudiences: {
+            create: audience.athletesCommunityIds.map((athletesCommunityId) => ({
+              athletesCommunityId,
+            })),
+          },
           communityAudiences: {
             create: audience.communityIds.map((communityId) => ({ communityId })),
           },
@@ -1414,6 +1537,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
         ? await resolveAudienceForWrite(tx, requesterUserId, input.audience)
         : null;
       if (audience) {
+        await tx.rideRequestAthletesAudience.deleteMany({ where: { rideRequestId } });
         await tx.rideRequestCommunityAudience.deleteMany({ where: { rideRequestId } });
       }
 
@@ -1454,6 +1578,11 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
           ...(audience
             ? {
                 audienceScope: audience.scope,
+                athletesAudiences: {
+                  create: audience.athletesCommunityIds.map((athletesCommunityId) => ({
+                    athletesCommunityId,
+                  })),
+                },
                 communityAudiences: {
                   create: audience.communityIds.map((communityId) => ({ communityId })),
                 },
@@ -1752,13 +1881,23 @@ function serializeOwnerRideRequest(row: OwnerRideRequestRow): RideRequestForOwne
         ? { scope: "GLOBAL" }
         : {
             scope: "COMMUNITY",
-            communities: row.communityAudiences
-              .filter((audience) => audience.community.status === "ACTIVE")
-              .map((audience) => ({
-                id: audience.community.id,
-                name: audience.community.name,
-                slug: audience.community.slug,
-              })),
+            communities: [
+              ...row.communityAudiences
+                .filter((audience) => audience.community.status === "ACTIVE")
+                .map((audience) => ({
+                  id: audience.community.id,
+                  name: audience.community.name,
+                  slug: audience.community.slug,
+                })),
+              ...row.athletesAudiences
+                .filter(({ athletesCommunity }) => athletesCommunity.status === "ACTIVE")
+                .map(({ athletesCommunity: { id, name, slug } }) => ({
+                  id,
+                  name,
+                  slug,
+                  kind: "ATHLETES" as const,
+                })),
+            ],
           },
   };
 }
@@ -2276,7 +2415,31 @@ function participationStatusData(
 type ResolvedRideRequestAudience = {
   readonly scope: "GLOBAL" | "COMMUNITY";
   readonly communityIds: readonly string[];
+  readonly athletesCommunityIds: readonly string[];
 };
+
+async function requireSelectedCommunities(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  targets: RideCommunityTargets,
+) {
+  const communityIds = [...new Set(targets.communityIds)].sort();
+  const athletesCommunityIds = [...new Set(targets.athletesCommunityIds)].sort();
+  const [memberships, athleteMemberships] = await Promise.all([
+    communityIds.length ? activeMembershipCommunities(tx, userId) : [],
+    athletesCommunityIds.length ? activeAthletesCommunities(tx, userId) : [],
+  ]);
+  if (
+    communityIds.some((id) => !memberships.some((target) => target.id === id)) ||
+    athletesCommunityIds.some((id) => !athleteMemberships.some((target) => target.id === id))
+  ) {
+    throw new RideError(
+      "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN",
+      "Community target is not available for this Ride",
+    );
+  }
+  return { communityIds, athletesCommunityIds };
+}
 
 async function resolveAudienceForWrite(
   tx: Prisma.TransactionClient,
@@ -2284,8 +2447,15 @@ async function resolveAudienceForWrite(
   command: RideRequestCreateInput["audience"],
 ): Promise<ResolvedRideRequestAudience> {
   const audience = command ?? { scope: "GLOBAL" as const };
-  if (audience.scope === "GLOBAL") return { scope: "GLOBAL", communityIds: [] };
+  if (audience.scope === "GLOBAL")
+    return { scope: "GLOBAL", communityIds: [], athletesCommunityIds: [] };
 
+  if (audience.selection === "SELECTED") {
+    return {
+      scope: "COMMUNITY",
+      ...(await requireSelectedCommunities(tx, requesterUserId, audience)),
+    };
+  }
   const memberships = await activeMembershipCommunities(tx, requesterUserId);
   if (audience.selection === "ALL_CURRENT") {
     if (memberships.length === 0) {
@@ -2294,7 +2464,11 @@ async function resolveAudienceForWrite(
         "Join or create a HOOMA to share this Ride request with a community",
       );
     }
-    return { scope: "COMMUNITY", communityIds: memberships.map((membership) => membership.id) };
+    return {
+      scope: "COMMUNITY",
+      communityIds: memberships.map((membership) => membership.id),
+      athletesCommunityIds: [],
+    };
   }
 
   const selected = memberships.find((membership) => membership.id === audience.communityId);
@@ -2304,5 +2478,5 @@ async function resolveAudienceForWrite(
       "Community target is not available for this Ride request",
     );
   }
-  return { scope: "COMMUNITY", communityIds: [selected.id] };
+  return { scope: "COMMUNITY", communityIds: [selected.id], athletesCommunityIds: [] };
 }

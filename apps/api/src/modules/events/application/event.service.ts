@@ -99,7 +99,7 @@ export class EventService {
   listOpenPlay(input: Omit<EventOpenPlayListInput, "from"> & { from?: Date }) {
     return this.repository.listOpenPlay({
       ...input,
-      from: input.from ?? new Date(Date.now() - 6 * 60 * 60_000),
+      from: input.from ?? new Date(),
       limit: Math.min(Math.max(input.limit, 1), 100),
     });
   }

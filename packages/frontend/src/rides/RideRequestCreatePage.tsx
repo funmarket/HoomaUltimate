@@ -17,6 +17,7 @@ import type {
   RidePrivateLocation,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
+import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import {
@@ -47,11 +48,16 @@ import {
   type DestinationFormState,
 } from "./ride-view-model";
 
-type RideRequestAudienceChoice = "GLOBAL" | "ONE" | "ALL_CURRENT" | "SAVED";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import {
+  RideCommunityChoices,
+  rideCommunityKey,
+  rideCommunityTargets,
+} from "./RideCommunityChoices";
+
+type RideRequestAudienceChoice = "GLOBAL" | "ONE" | "SELECTED" | "ALL_CURRENT" | "SAVED";
 type WritableRideRequestAudienceChoice = Exclude<RideRequestAudienceChoice, "SAVED">;
 type HoomaMembership = MeResponse["communities"][number];
-
-const communityAudienceCopy = "Join or create a HOOMA to share this Ride request with a community.";
 
 function requestIsEditable(request: RideRequestForOwner | null): boolean {
   return Boolean(
@@ -62,9 +68,17 @@ function requestIsEditable(request: RideRequestForOwner | null): boolean {
 function buildRideRequestAudience(
   choice: WritableRideRequestAudienceChoice,
   selectedCommunityId: string,
+  selectedCommunityIds: string[],
 ): RideRequestAudienceCommand {
   if (choice === "ONE") {
     return { scope: "COMMUNITY", selection: "ONE", communityId: selectedCommunityId };
+  }
+  if (choice === "SELECTED") {
+    return {
+      scope: "COMMUNITY",
+      selection: "SELECTED",
+      ...rideCommunityTargets(selectedCommunityIds),
+    };
   }
   if (choice === "ALL_CURRENT") {
     return { scope: "COMMUNITY", selection: "ALL_CURRENT" };
@@ -81,18 +95,8 @@ function writableAudienceChoice(
   return choice;
 }
 
-function audienceSuccessMessage(request: RideRequestForOwner, editing: boolean): string {
-  const prefix = editing ? "Your Ride request is updated" : "Your Ride request is live";
-  if (request.audience.scope === "GLOBAL") return `${prefix} in Ride.`;
-  const count = request.audience.communities.length;
-  if (count === 1) {
-    return `${prefix} in HOOMA NOW for ${request.audience.communities[0]?.name}.`;
-  }
-  return `${prefix} in HOOMA NOW for ${count} HOOMAs.`;
-}
-
-function savedAudienceLabel(request: RideRequestForOwner): string {
-  if (request.audience.scope === "GLOBAL") return "Everyone";
+function savedAudienceLabel(request: RideRequestForOwner, everyone: string): string {
+  if (request.audience.scope === "GLOBAL") return everyone;
   return request.audience.communities.map((community) => community.name).join(", ");
 }
 
@@ -195,6 +199,7 @@ function shortcutEndpointPolicy(
 }
 
 export function RideRequestCreatePage({ requestId }: { readonly requestId?: string }) {
+  const { t, language } = useHoomaTranslation();
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(requestId);
@@ -350,6 +355,10 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [compensation, setCompensation] = useState(defaultRideCompensationState);
   const [note, setNote] = useState("");
   const [audienceChoice, setAudienceChoice] = useState<RideRequestAudienceChoice>("GLOBAL");
+  const [selectedCommunityIds, setSelectedCommunityIds] = useState<string[]>([]);
+  const [athleteMemberships, setAthleteMemberships] = useState<MeResponse["athletesCommunities"]>(
+    [],
+  );
   const [audienceDirty, setAudienceDirty] = useState(false);
   const [selectedCommunityId, setSelectedCommunityId] = useState("");
   const [memberships, setMemberships] = useState<HoomaMembership[]>([]);
@@ -406,9 +415,15 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const eventSource = matchDayRide ? ("watch" as const) : ("published" as const);
   const eventLabelText = matchDayRide ? "Watch football event" : "Published event";
 
+  const sharingCommunities = [
+    ...memberships,
+    ...athleteMemberships.map((community) => ({ ...community, kind: "ATHLETES" as const })),
+  ];
   const hasCommunityMemberships = memberships.length > 0;
   const selectedMembership = memberships.some((community) => community.id === selectedCommunityId);
   // Community choices are selectable only after the lookup has answered with at least one membership.
+  const selectedChoiceAvailable =
+    !loadingMemberships && !membershipsFailed && sharingCommunities.length > 0;
   const communityChoiceAvailable =
     !loadingMemberships && !membershipsFailed && hasCommunityMemberships;
   // An edit that leaves the audience untouched sends no audience, so a failed lookup never blocks it.
@@ -417,28 +432,30 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
       ? false
       : audienceChoice === "SAVED" ||
         (audienceChoice === "ALL_CURRENT" && !communityChoiceAvailable) ||
+        (audienceChoice === "SELECTED" &&
+          (!selectedChoiceAvailable || !selectedCommunityIds.length)) ||
         (audienceChoice === "ONE" && (!communityChoiceAvailable || !selectedMembership));
 
   function communityAudienceBlockReason(): string {
-    if (membershipsFailed)
-      return "Your HOOMAs could not be loaded, so a community audience cannot be saved. Choose Everyone, or reload the page.";
-    if (loadingMemberships)
-      return "Your HOOMAs are still loading, so a community audience cannot be saved yet.";
-    if (!hasCommunityMemberships) return communityAudienceCopy;
-    if (audienceChoice === "ONE") return "Choose one HOOMA before saving this Ride request.";
-    return "Choose a new audience before saving this Ride request.";
+    if (membershipsFailed) return t("rideSharing.loadedFailed");
+    if (loadingMemberships) return t("rideSharing.loading");
+    if (audienceChoice === "SELECTED")
+      return t(selectedChoiceAvailable ? "rideSharing.required" : "rideSharing.join");
+    if (!hasCommunityMemberships) return t("rideSharing.join");
+    if (audienceChoice === "ONE") return t("rideSharing.required");
+    return t("rideSharing.required");
   }
 
   const audienceHelp = communityAudienceInvalid
     ? communityAudienceBlockReason()
     : membershipsFailed
-      ? "Your HOOMAs could not be loaded, so community audiences are unavailable."
+      ? t("rideSharing.loadedFailed")
       : audienceChoice === "GLOBAL"
-        ? "Visible in normal Ride request discovery."
-        : audienceChoice === "ONE"
-          ? "Only members of the HOOMA you choose can see it."
+        ? t("rideSharing.publicHelp")
+        : audienceChoice === "ONE" || audienceChoice === "SELECTED"
+          ? t("rideSharing.selectedHelp")
           : audienceChoice === "ALL_CURRENT"
-            ? "Shared with every HOOMA where you are currently a member; the server resolves them when you save."
+            ? t("rideSharing.allHelp")
             : "";
 
   useEffect(() => {
@@ -557,6 +574,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         if (!active) return;
         const rows = me?.communities ?? [];
         setMemberships(rows);
+        const athletes = me?.athletesCommunities ?? [];
+        setAthleteMemberships(athletes);
+        const eligible = new Set([
+          ...rows.map(rideCommunityKey),
+          ...athletes.map((community) => rideCommunityKey({ ...community, kind: "ATHLETES" })),
+        ]);
+        setSelectedCommunityIds((ids) => ids.filter((id) => eligible.has(id)));
+
         setMembershipsFailed(false);
         // A chosen HOOMA that is no longer eligible is cleared; another HOOMA is never substituted.
         setSelectedCommunityId((current) =>
@@ -567,6 +592,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         if (!active) return;
         // The chosen intent is kept, but no community audience can be saved until the lookup succeeds.
         setMemberships([]);
+        setAthleteMemberships([]);
         setMembershipsFailed(true);
       })
       .finally(() => {
@@ -581,6 +607,18 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
 
   function chooseAudience(choice: WritableRideRequestAudienceChoice) {
     // Only the explicit choice changes the audience. The chosen HOOMA, if any, is kept until it is ineligible.
+    if (
+      choice === "SELECTED" &&
+      !audienceDirty &&
+      existingRequest?.audience.scope === "COMMUNITY"
+    ) {
+      const allowed = new Set(sharingCommunities.map(rideCommunityKey));
+      setSelectedCommunityIds(
+        existingRequest.audience.communities
+          .map(rideCommunityKey)
+          .filter((key) => allowed.has(key)),
+      );
+    }
     setAudienceChoice(choice);
     setAudienceDirty(true);
   }
@@ -684,6 +722,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   audience: buildRideRequestAudience(
                     writableAudienceChoice(audienceChoice),
                     selectedCommunityId,
+                    selectedCommunityIds,
                   ),
                 }
               : {}),
@@ -695,18 +734,19 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
             audience: buildRideRequestAudience(
               writableAudienceChoice(audienceChoice),
               selectedCommunityId,
+              selectedCommunityIds,
             ),
           } satisfies RideRequestCreateInput);
       setExistingRequest(saved);
       setSavedRequest(saved);
       setAudienceDirty(false);
     } catch (reason) {
-      setError(
-        protectedError(
-          reason,
-          editing ? "Unable to update Ride request" : "Unable to create Ride request",
-        ),
-      );
+      const detail = protectedError(reason, "Unable to save Ride request");
+      const audienceRefused =
+        reason instanceof HoomaApiError &&
+        (reason.code === "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN" ||
+          reason.code === "RIDE_REQUEST_COMMUNITY_AUDIENCE_EMPTY");
+      setError(audienceRefused ? t("rideSharing.saveFailed") : detail);
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -924,7 +964,15 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
             <p className="eyebrow">{editing ? "RIDE REQUEST UPDATED" : "RIDE REQUEST CREATED"}</p>
             <h2>{destinationLabel(savedRequest.destination)}</h2>
             <RideCompensationBadge terms={savedRequest.compensationTerms} mode="request" />
-            <p>{audienceSuccessMessage(savedRequest, editing)}</p>
+            <p>
+              {savedRequest.audience.scope === "COMMUNITY"
+                ? t("rideSharing.requestShared", {
+                    count: savedRequest.audience.communities.length.toLocaleString(
+                      language === "ar" ? "ar-u-nu-latn" : language,
+                    ),
+                  })
+                : t("rideSharing.requestSaved")}
+            </p>
             <p>
               {editing
                 ? "Your changes are saved."
@@ -1027,16 +1075,16 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
             />
             <section className="ride-form-section ride-share-with">
               <div className="ride-form-section__header">
-                <p className="eyebrow">SHARE WITH</p>
+                <p className="eyebrow">{t("rideSharing.shareWith")}</p>
               </div>
               {editing && audienceChoice === "SAVED" && existingRequest ? (
                 <p className="ride-audience-current">
-                  Current saved audience: <strong>{savedAudienceLabel(existingRequest)}</strong>. It
-                  stays unchanged unless you choose a new option below.
+                  {t("rideSharing.retained")}{" "}
+                  <strong>{savedAudienceLabel(existingRequest, t("rideSharing.everyone"))}</strong>
                 </p>
               ) : null}
               <label className="ride-field">
-                <span>Share with</span>
+                <span>{t("rideSharing.shareWith")}</span>
                 <select
                   value={audienceChoice}
                   onChange={(event) =>
@@ -1044,23 +1092,34 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                   }
                   aria-describedby="ride-audience-help"
                 >
-                  <option value="GLOBAL">Everyone</option>
+                  <option value="GLOBAL">{t("rideSharing.everyone")}</option>
                   <option value="ONE" disabled={!communityChoiceAvailable}>
-                    One of my HOOMAs
+                    {t("rideSharing.one")}
+                  </option>
+                  <option value="SELECTED" disabled={!selectedChoiceAvailable}>
+                    {t("rideSharing.selected")}
                   </option>
                   <option value="ALL_CURRENT" disabled={!communityChoiceAvailable}>
-                    All my HOOMAs
+                    {t("rideSharing.all")}
                   </option>
                   {audienceChoice === "SAVED" ? (
                     <option value="SAVED" disabled>
-                      Saved audience (unchanged)
+                      {t("rideSharing.retained")}
                     </option>
                   ) : null}
                 </select>
               </label>
+              {audienceChoice === "SELECTED" ? (
+                <RideCommunityChoices
+                  communities={sharingCommunities}
+                  selected={selectedCommunityIds}
+                  onChange={setSelectedCommunityIds}
+                  disabled={!selectedChoiceAvailable}
+                />
+              ) : null}
               {audienceChoice === "ONE" ? (
                 <label className="ride-field ride-community-select">
-                  <span>Choose one HOOMA</span>
+                  <span>{t("rideSharing.one")}</span>
                   <select
                     value={selectedMembership ? selectedCommunityId : ""}
                     onChange={(event) => {
@@ -1070,7 +1129,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                     disabled={!communityChoiceAvailable}
                     required
                   >
-                    <option value="">Choose a HOOMA</option>
+                    <option value="">{t("rideSharing.choose")}</option>
                     {memberships.map((community) => (
                       <option key={community.id} value={community.id}>
                         {community.name}
@@ -1107,12 +1166,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
               disabled={saving || communityAudienceInvalid}
             >
               {saving
-                ? editing
-                  ? "Saving..."
-                  : "Creating..."
-                : editing
-                  ? "Save Ride request"
-                  : "Request a Ride"}
+                ? t("rideSharing.saving")
+                : t(editing ? "rideSharing.saveRequest" : "rideSharing.createRequest")}
             </button>
           </form>
         )}

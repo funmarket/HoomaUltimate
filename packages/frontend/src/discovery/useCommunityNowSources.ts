@@ -16,18 +16,12 @@ import {
 const MAX_TIMEOUT_MS = 2_147_000_000;
 
 function cutoffInstant(item: CommunityNowSourceItem): number {
-  const timestamp =
-    item.kind === "PLAY_MATCH"
-      ? item.scheduledAt
-      : item.kind === "PITCH_RENTAL"
-        ? item.endsAt
-        : item.expiresAt;
+  const timestamp = item.kind === "RIDE_NEEDED" ? item.expiresAt : item.scheduledAt;
   return timestamp ? Date.parse(timestamp) : Infinity;
 }
 
-const HOOMA_SOURCES = ["play", "pitch", "ride"] as const;
-const ATHLETES_SOURCES = ["play", "pitch"] as const;
-export type CommunityNowSource = (typeof HOOMA_SOURCES)[number];
+const SOURCES = ["play", "pitch", "ride"] as const;
+export type CommunityNowSource = (typeof SOURCES)[number];
 
 type Scope = {
   readonly accountId: string;
@@ -112,11 +106,12 @@ async function readSource(
       }));
     }
     case "ride": {
-      const { items } = await createRideApi(transport).listCommunityBoardRequests(
+      const { items, offers = [] } = await createRideApi(transport).listCommunityBoardRequests(
         group.targetId,
         signal,
+        group.kind,
       );
-      return items.map(
+      const requests: CommunityNowSourceItem[] = items.map(
         ({
           id,
           destinationLabel,
@@ -128,6 +123,7 @@ async function readSource(
           id,
           kind: "RIDE_NEEDED",
           communityId: group.targetId,
+          communityKind: group.kind,
           destinationLabel,
           pickupAreaLabel,
           scheduledAt: desiredDepartureAt,
@@ -135,6 +131,15 @@ async function readSource(
           expiresAt,
         }),
       );
+      return [
+        ...requests,
+        ...offers.map(({ departureAt, originAreaLabel, ...offer }) => ({
+          ...offer,
+          kind: "RIDE_OFFERED" as const,
+          scheduledAt: departureAt,
+          pickupAreaLabel: originAreaLabel,
+        })),
+      ];
     }
   }
 }
@@ -147,7 +152,7 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
     () => (accountId && isMember ? { accountId, group: { kind, targetId }, transport } : null),
     [accountId, isMember, kind, targetId, transport],
   );
-  const enabled = kind === "HOOMA" ? HOOMA_SOURCES : ATHLETES_SOURCES;
+  const enabled = SOURCES;
   const [clock, setClock] = useState(Date.now);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const activeScope = useRef<Scope | null>(null);
@@ -285,7 +290,7 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
   }, [scope, accessDenied, refresh]);
 
   useEffect(() => {
-    if (!scope || accessDenied || kind !== "HOOMA") return;
+    if (!scope || accessDenied) return;
     const scheduler = startRideDiscoveryRefresh(
       async () => {
         await refresh("ride");
@@ -297,12 +302,16 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
       scheduler.dispose();
       if (rideScheduler.current === scheduler) rideScheduler.current = null;
     };
-  }, [scope, accessDenied, kind, refresh]);
+  }, [scope, accessDenied, refresh]);
 
   useEffect(() => {
     rideScheduler.current?.updateCutoffs(
       sources.ride.items.flatMap((item) =>
-        item.kind === "RIDE_NEEDED" && item.expiresAt ? [item.expiresAt] : [],
+        item.kind === "RIDE_NEEDED" && item.expiresAt
+          ? [item.expiresAt]
+          : item.kind === "RIDE_OFFERED" && item.scheduledAt
+            ? [item.scheduledAt]
+            : [],
       ),
     );
   }, [scope, accessDenied, sources.ride.items]);

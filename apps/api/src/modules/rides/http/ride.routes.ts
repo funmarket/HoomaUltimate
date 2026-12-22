@@ -3,6 +3,8 @@ import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
   rideCommunityBoardQuerySchema,
+  rideCommunityTargetsSchema,
+  rideCommunityKindSchema,
   rideMeetingPointInputSchema,
   rideLocationReverseInputSchema,
   rideLocationSearchInputSchema,
@@ -185,6 +187,33 @@ export function createRideMemberRouter(service: RideService): Router {
             rideOfferCreateSchema.parse(request.body),
           ),
         );
+    }),
+  );
+
+  router.get(
+    "/offers/:offerId/communities",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(
+        await service.getOfferCommunityTargets(
+          getAuth(request).userId,
+          String(request.params.offerId),
+        ),
+      );
+    }),
+  );
+
+  router.put(
+    "/offers/:offerId/communities",
+    asyncHandler(async (request, response) => {
+      const targets = rideCommunityTargetsSchema.parse(request.body);
+      response.json(
+        await service.setOfferCommunityTargets(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          targets,
+        ),
+      );
     }),
   );
 
@@ -487,8 +516,8 @@ export function createRideMemberRouter(service: RideService): Router {
       const communityId = String(request.params.communityId);
       if (request.query.view !== undefined) {
         response.set("cache-control", "private, no-store");
-        const { limit } = rideCommunityBoardQuerySchema.parse(request.query);
-        response.json(await service.listCommunityBoardRequests(userId, communityId, limit));
+        const { limit, kind } = rideCommunityBoardQuerySchema.parse(request.query);
+        response.json(await service.listCommunityBoardRequests(userId, communityId, limit, kind));
         return;
       }
       response.json(
@@ -506,6 +535,7 @@ export function createRideMemberRouter(service: RideService): Router {
           getAuth(request).userId,
           String(request.params.communityId),
           String(request.params.requestId),
+          rideCommunityKindSchema.optional().parse(request.query.kind),
         ),
       );
     }),

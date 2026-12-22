@@ -50,6 +50,7 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
     kindPlay: t("nowBoard.kindPlay"),
     kindPitch: t("nowBoard.kindPitch"),
     kindRide: t("nowBoard.kindRide"),
+    kindRideOffered: t("nowBoard.kindRideOffered"),
     kickoff: t("nowBoard.kickoff"),
     pitchSlot: t("nowBoard.pitchSlot"),
     join: t("nowBoard.join"),

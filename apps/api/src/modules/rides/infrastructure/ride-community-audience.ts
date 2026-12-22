@@ -44,3 +44,12 @@ export function activeSharedCommunityWhere(input: {
 }
 
 export { communityRequestAudienceWhere } from "@hooma/database";
+
+export async function activeAthletesCommunities(db: Db, userId: string) {
+  const rows = await db.athletesMembership.findMany({
+    where: { userId, leftAt: null, athletesCommunity: { status: "ACTIVE" } },
+    orderBy: [{ joinedAt: "asc" }, { athletesCommunityId: "asc" }],
+    select: { athletesCommunity: { select: { id: true, name: true, slug: true } } },
+  });
+  return rows.map(({ athletesCommunity }) => ({ ...athletesCommunity, kind: "ATHLETES" as const }));
+}

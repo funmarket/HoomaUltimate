@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { groupPlayBoardResponseSchema } from "@hooma/contracts/events";
@@ -16,7 +17,7 @@ const config = loadApiConfig({
   DATABASE_URL: databaseUrl,
   WEB_ORIGIN: "http://localhost:5173",
   TELEGRAM_ORIGIN: "http://localhost:5174",
-  TELEGRAM_BOT_TOKEN: "integration-test-token",
+  TELEGRAM_BOT_TOKEN: randomUUID(),
 });
 const db = getDatabaseClient();
 
@@ -50,7 +51,7 @@ async function register(base: string, username: string) {
     headers: { "content-type": "application/json", origin: config.WEB_ORIGIN },
     body: JSON.stringify({
       loginUsername: username,
-      password: "correct horse battery staple",
+      password: randomUUID(),
       displayUsername: username,
       displayName: username,
     }),
@@ -368,6 +369,20 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     });
     assert.equal(completeResponse.status, 200);
 
+    const homePlayIds = async () => {
+      const response = await fetch(`${base}/api/public/v1/discovery/now?limit=50`);
+      assert.equal(response.status, 200);
+      const { items } = (await response.json()) as {
+        items: { activityType: string; sourceId: string }[];
+      };
+      return items
+        .filter(({ activityType }) => activityType === "PLAY_EVENT")
+        .map(({ sourceId }) => sourceId);
+    };
+    assert.ok(
+      (await homePlayIds()).includes(openEvent.id),
+      "Home shows eligible Play before kickoff",
+    );
     const visibleIds = await openMatchIds(base, outsiderCookie);
     assert.ok(visibleIds.includes(openEvent.id));
     assert.equal(visibleIds.includes(privateEvent.id), false);
@@ -391,6 +406,18 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
       assert.equal(response.headers.get("cache-control"), "private, no-store");
       return ((await response.json()) as { id: string }[]).map(({ id }) => id);
     };
+    await db.event.update({
+      where: { id: openEvent.id },
+      data: { startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 60_000) },
+    });
+    assert.deepEqual(
+      [
+        (await openMatchIds(base, outsiderCookie)).includes(openEvent.id),
+        (await homePlayIds()).includes(openEvent.id),
+      ],
+      [false, false],
+      "a started Play card leaves both discovery feeds even while the game is still being played",
+    );
     const replayIds = await replayHistory(founderCookie);
     assert.ok(replayIds.includes(openEvent.id));
     assert.ok(replayIds.includes(completedEvent.id));
@@ -442,6 +469,77 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
       items.some((match) => "creator" in match),
       false,
     );
+
+    const [organizer, anotherOrganizer] = await Promise.all(
+      ["discovery_privacy_founder", "discovery_privacy_outsider"].map((username) =>
+        db.userPresentation.findUniqueOrThrow({ where: { username }, select: { userId: true } }),
+      ),
+    );
+    const historyNow = Date.now();
+    await db.event.updateMany({
+      where: { id: { in: [openEvent.id, privateEvent.id, completedEvent.id] } },
+      data: { startsAt: new Date(historyNow - 5 * 86_400_000), endsAt: null },
+    });
+    const historyFixtures = [
+      ...Array.from({ length: 12 }, (_, i) => ({
+        id: `retention-past-${String(i).padStart(2, "0")}`,
+        createdByUserId: organizer.userId,
+        startsAt: new Date(historyNow - Math.floor(i / 3) * 86_400_000 - 300_000),
+        ...(i === 2 && { endsAt: new Date(historyNow + 60_000) }),
+      })),
+      ...Array.from({ length: 3 }, (_, i) => ({
+        id: `retention-future-${i}`,
+        createdByUserId: organizer.userId,
+        startsAt: new Date(historyNow + (i + 4) * 3_600_000),
+      })),
+      {
+        id: "retention-somebody-elses-game",
+        createdByUserId: anotherOrganizer.userId,
+        startsAt: new Date(historyNow - 60_000),
+      },
+    ];
+    await db.event.createMany({
+      data: historyFixtures.map((game) => ({
+        ...game,
+        communityId: community.id,
+        type: "PLAY",
+        status: "PUBLISHED",
+        title: game.id,
+        timezone: "Africa/Tunis",
+      })),
+    });
+    const expected = [
+      ...historyFixtures.slice(0, 3).reverse(),
+      ...historyFixtures.slice(3, 6).reverse(),
+      ...historyFixtures.slice(6, 9).reverse(),
+      historyFixtures[11],
+    ].map(({ id }) => id);
+    assert.deepEqual(await replayHistory(founderCookie), expected);
+    const mineItems: { id: string; startsAt: string }[] = [];
+    let cursor: string | null = null;
+    do {
+      const params = new URLSearchParams({ view: "mine", limit: "4" });
+      if (cursor) params.set("cursor", cursor);
+      const response = await fetch(`${base}/api/v1/play/managed-events?${params}`, {
+        headers: { cookie: founderCookie },
+      });
+      assert.equal(response.status, 200);
+      const page = (await response.json()) as {
+        items: typeof mineItems;
+        nextCursor: string | null;
+      };
+      mineItems.push(...page.items);
+      cursor = page.nextCursor;
+      assert.ok(mineItems.length <= 20, "pagination must terminate");
+    } while (cursor);
+    assert.deepEqual(
+      mineItems.filter(({ startsAt }) => Date.parse(startsAt) < historyNow).map(({ id }) => id),
+      expected,
+    );
+    for (const { id } of historyFixtures.slice(12, 15)) {
+      assert.ok(mineItems.some((match) => match.id === id));
+    }
+    assert.equal(await db.event.count({ where: { id: { startsWith: "retention-" } } }), 16);
 
     const missingDetail = await fetch(`${base}/api/v1/play/matches/event-does-not-exist`, {
       headers: { cookie: outsiderCookie },

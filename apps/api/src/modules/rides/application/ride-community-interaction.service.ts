@@ -1,3 +1,4 @@
+import type { RideCommunityKind } from "@hooma/contracts/rides";
 import type { RideRequestCommunityInteraction } from "@hooma/contracts/ride-community-interaction";
 import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
 import type { RideCommunityMembershipReader } from "./ride-community-membership.reader.js";
@@ -15,15 +16,17 @@ export class RideCommunityInteractionService {
     viewerUserId: string,
     communityId: string,
     requestId: string,
+    kind?: RideCommunityKind,
   ): Promise<RideRequestCommunityInteraction> {
     const canView = await this.communityMemberships.isActiveMemberOfCommunity(
       viewerUserId,
       communityId,
+      kind,
     );
     if (!canView) {
       throw new RideError(
         "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN",
-        "Community Ride requests are visible only to active HOOMA members",
+        "Community Ride requests are visible only to active members of the selected community",
       );
     }
 
@@ -31,6 +34,7 @@ export class RideCommunityInteractionService {
       viewerUserId,
       communityId,
       requestId,
+      ...(kind ? { kind } : {}),
     });
     if (!record) {
       throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");

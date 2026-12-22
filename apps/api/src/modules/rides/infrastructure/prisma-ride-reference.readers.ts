@@ -1,3 +1,4 @@
+import type { RideCommunityKind } from "@hooma/contracts/rides";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
   RideCommunityMembershipReader,
@@ -11,7 +12,11 @@ import type {
   RideEventReferenceReader,
   RidePlaceReferenceReader,
 } from "../application/ride-reference.readers.js";
-import { activeMembershipCommunities, isActiveCommunityMember } from "./ride-community-audience.js";
+import {
+  activeAthletesCommunities,
+  activeMembershipCommunities,
+  isActiveCommunityMember,
+} from "./ride-community-audience.js";
 import {
   hasPrivateVenue,
   isEligibleDestinationPlace,
@@ -165,7 +170,28 @@ export class PrismaRideReferenceReader
     return activeMembershipCommunities(this.db, userId);
   }
 
-  async isActiveMemberOfCommunity(userId: string, communityId: string): Promise<boolean> {
+  async listActiveMembershipAthletes(userId: string) {
+    return activeAthletesCommunities(this.db, userId);
+  }
+
+  async isActiveMemberOfCommunity(
+    userId: string,
+    communityId: string,
+    kind?: RideCommunityKind,
+  ): Promise<boolean> {
+    if (kind === "ATHLETES") {
+      return Boolean(
+        await this.db.athletesMembership.findFirst({
+          where: {
+            userId,
+            leftAt: null,
+            athletesCommunityId: communityId,
+            athletesCommunity: { status: "ACTIVE" },
+          },
+          select: { id: true },
+        }),
+      );
+    }
     return isActiveCommunityMember(this.db, userId, communityId);
   }
 }

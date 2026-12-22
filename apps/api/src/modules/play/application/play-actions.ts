@@ -38,7 +38,11 @@ export interface PlayEventInviteRecord {
 }
 
 export interface PlayEventGateway {
-  listOpenPlay(input: { limit: number; cursor?: string }): Promise<PublicEventPage>;
+  listOpenPlay(input: {
+    limit: number;
+    cursor?: string;
+    availableOnly?: boolean;
+  }): Promise<PublicEventPage>;
   getVisiblePlay(eventId: string, viewerUserId: string): Promise<PublicEvent>;
   invitePlayer(actorUserId: string, eventId: string, targetUserId: string): Promise<unknown>;
   pendingPlayerInvitesForManager(actorUserId: string): Promise<PlayEventInviteRecord[]>;

@@ -2,10 +2,12 @@ import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import {
   RIDE_DRIVER_DISPLAY_POLICY_VERSION,
-  rideCommunityBoardFeedSchema,
+  rideCommunityBoardWithOffersSchema,
 } from "@hooma/contracts/rides";
 import type {
   PublicRideOffer,
+  RideCommunityKind,
+  RideCommunityTargets,
   PublicRideMapLocation,
   RideDriverProfileMine,
   RideDriverRegistration,
@@ -497,17 +499,42 @@ export function createRideApi(transport: HoomaTransport) {
           }).toString()}`,
         ),
       ),
-    listCommunityBoardRequests: (communityId: string, signal?: AbortSignal) =>
+    getOfferCommunityTargets: (offerId: string, signal: AbortSignal) =>
+      request<
+        RideCommunityTargets & { communities: { id: string; name: string; kind?: "ATHLETES" }[] }
+      >(transport, ridePath(`/offers/${encodeURIComponent(offerId)}/communities`), { signal }),
+    setOfferCommunityTargets: (
+      offerId: string,
+      targets: RideCommunityTargets,
+      signal: AbortSignal,
+    ) =>
+      request<RideCommunityTargets>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(offerId)}/communities`),
+        { method: "PUT", body: JSON.stringify(targets), signal },
+      ),
+    listCommunityBoardRequests: (
+      communityId: string,
+      signal?: AbortSignal,
+      kind?: RideCommunityKind,
+    ) =>
       request<unknown>(
         transport,
-        ridePath(`/communities/${encodeURIComponent(communityId)}/requests?view=board`),
+        ridePath(
+          `/communities/${encodeURIComponent(communityId)}/requests?view=board${kind === "ATHLETES" ? "&kind=ATHLETES" : ""}`,
+        ),
         { signal: signal ?? null },
-      ).then((body) => rideCommunityBoardFeedSchema.parse(body)),
-    getCommunityRequest: (communityId: string, requestId: string, signal?: AbortSignal) =>
+      ).then((body) => rideCommunityBoardWithOffersSchema.parse(body)),
+    getCommunityRequest: (
+      communityId: string,
+      requestId: string,
+      signal?: AbortSignal,
+      kind?: RideCommunityKind,
+    ) =>
       request<PublicRideRequest>(
         transport,
         ridePath(
-          `/communities/${encodeURIComponent(communityId)}/requests/${encodeURIComponent(requestId)}`,
+          `/communities/${encodeURIComponent(communityId)}/requests/${encodeURIComponent(requestId)}${kind === "ATHLETES" ? "?kind=ATHLETES" : ""}`,
         ),
         { signal: signal ?? null },
       ),

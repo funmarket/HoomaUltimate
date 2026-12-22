@@ -1,3 +1,4 @@
+import type { RideCommunityKind } from "@hooma/contracts/rides";
 import type { PrismaClient } from "@hooma/database";
 import type {
   RideCommunityInteractionRecord,
@@ -11,12 +12,14 @@ export class PrismaRideCommunityInteractionRepository implements RideCommunityIn
   async getActiveCommunityRequest(input: {
     readonly viewerUserId: string;
     readonly communityId: string;
+    readonly kind?: RideCommunityKind;
     readonly requestId: string;
   }): Promise<RideCommunityInteractionRecord | null> {
     const row = await this.db.rideRequest.findFirst({
       where: communityRequestAudienceWhere({
         viewerUserId: input.viewerUserId,
         communityId: input.communityId,
+        ...(input.kind ? { kind: input.kind } : {}),
         rideRequestId: input.requestId,
       }),
       select: { requesterUserId: true },

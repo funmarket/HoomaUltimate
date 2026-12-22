@@ -3,6 +3,7 @@ import type { DiscoveryNowItem } from "@hooma/contracts/discovery";
 import { HoomaNowFeed, useHoomaTranslation } from "@hooma/ui/i18n";
 import { useHoomaFrontend } from "../context";
 import { createDiscoveryApi } from "./api";
+import { usePlayKickoffClock } from "../events/usePlayKickoffClock";
 
 function messageFrom(reason: unknown, fallback: string): string {
   return reason instanceof Error ? reason.message : fallback;
@@ -16,6 +17,16 @@ export function HoomaNowSection() {
   loadFailed.current = t("now.loadFailed");
   const discoveryApi = useMemo(() => createDiscoveryApi(transport), [transport]);
   const [items, setItems] = useState<DiscoveryNowItem[]>([]);
+  const playItems = useMemo(
+    () => items.filter(({ activityType }) => activityType === "PLAY_EVENT"),
+    [items],
+  );
+  const now = usePlayKickoffClock(playItems);
+  const visibleItems = items.filter(
+    (item) =>
+      item.activityType !== "PLAY_EVENT" ||
+      (item.startsAt !== null && Date.parse(item.startsAt) > now),
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [focusCommunityId, setFocusCommunityId] = useState<string | undefined>();
@@ -103,7 +114,7 @@ export function HoomaNowSection() {
       </header>
 
       {loading ? <p className="hooma-now__state">{t("now.loading")}</p> : null}
-      {!loading && error && items.length === 0 ? (
+      {!loading && error && visibleItems.length === 0 ? (
         <div className="hooma-now__state hooma-now__state--error" role="status">
           <p>{error}</p>
           <button type="button" onClick={() => void load(true)}>
@@ -111,11 +122,11 @@ export function HoomaNowSection() {
           </button>
         </div>
       ) : null}
-      {!loading && !error && items.length === 0 ? (
+      {!loading && !error && visibleItems.length === 0 ? (
         <p className="hooma-now__state">{t("now.empty")}</p>
       ) : null}
-      {items.length > 0 ? <HoomaNowFeed items={items} /> : null}
-      {error && items.length > 0 ? (
+      {visibleItems.length > 0 ? <HoomaNowFeed items={visibleItems} /> : null}
+      {error && visibleItems.length > 0 ? (
         <p className="hooma-now__refresh-warning" role="status">
           {t("now.refreshPaused")}
         </p>

@@ -3,6 +3,9 @@ import { footballFormatSchema } from "./football-format.js";
 import { cashCurrencySchema } from "./money.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
+/** Number of started Play games returned in an organizer's shared history. */
+export const PLAY_ORGANIZER_HISTORY_LIMIT = 10;
+
 export const playDisplayFrequencySchema = z.enum(["CURRENT", "WEEKLY", "BIWEEKLY", "MONTHLY"]);
 export type PlayDisplayFrequency = z.infer<typeof playDisplayFrequencySchema>;
 

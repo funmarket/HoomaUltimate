@@ -1,3 +1,4 @@
+import type { RideCommunityKind } from "@hooma/contracts/rides";
 import type {
   PublicRideRequest,
   PublicRideRequestList,
@@ -57,6 +58,7 @@ export interface RideWhistleContextRecord {
 }
 
 export interface RideCommunityRequestListInput {
+  readonly kind?: RideCommunityKind;
   readonly communityId: string;
   readonly viewerUserId: string;
   readonly limit: number;
@@ -75,6 +77,7 @@ export interface RideRequestRepository {
   ): Promise<RideRequestForOwnerList>;
   getPublic(rideRequestId: string): Promise<PublicRideRequest | null>;
   getForCommunity(input: {
+    readonly kind?: RideCommunityKind;
     readonly communityId: string;
     readonly viewerUserId: string;
     readonly rideRequestId: string;

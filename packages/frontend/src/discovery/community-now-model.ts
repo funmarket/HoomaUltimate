@@ -33,10 +33,18 @@ type PitchRental = {
 type RideNeeded = {
   readonly kind: "RIDE_NEEDED";
   readonly communityId: string;
+  readonly communityKind?: "HOOMA" | "ATHLETES";
   readonly destinationLabel: string;
   readonly pickupAreaLabel: string;
   readonly passengerCount: number;
   readonly expiresAt?: string;
+};
+
+type RideOffered = {
+  readonly kind: "RIDE_OFFERED";
+  readonly destinationLabel: string;
+  readonly pickupAreaLabel: string;
+  readonly availableSeats: number;
 };
 
 type Schedule = {
@@ -51,6 +59,7 @@ export type CommunityNowSourceItem = Schedule &
     | (Pick<PitchRental, "kind" | "placeId" | "placeName" | "fieldName" | "state"> &
         Partial<PitchRental>)
     | RideNeeded
+    | RideOffered
   );
 
 type NormalizedSchedule = {
@@ -63,7 +72,7 @@ export type CommunityNowCard = NormalizedSchedule &
   (
     | (PlayMatch & { readonly viewGameHref: string })
     | (PitchRental & { readonly viewPitchHref: string })
-    | (RideNeeded & { readonly openRideHref: string })
+    | ((RideNeeded | RideOffered) & { readonly openRideHref: string })
   );
 
 type PitchCard = Extract<CommunityNowCard, { kind: "PITCH_RENTAL" }>;
@@ -79,6 +88,7 @@ const TYPE_ORDER: Readonly<Record<CommunityNowCard["kind"], number>> = {
   PLAY_MATCH: 0,
   PITCH_RENTAL: 1,
   RIDE_NEEDED: 2,
+  RIDE_OFFERED: 3,
 };
 
 const ISO_INSTANT =
@@ -140,6 +150,15 @@ function normalizeCard(item: CommunityNowSourceItem): CommunityNowCard | null {
         viewPitchHref: `/pitch/${encodeURIComponent(item.placeId)}`,
       };
     }
+    case "RIDE_OFFERED":
+      return {
+        ...schedule,
+        kind: item.kind,
+        destinationLabel: item.destinationLabel,
+        pickupAreaLabel: item.pickupAreaLabel,
+        availableSeats: item.availableSeats,
+        openRideHref: `/rides/offers/${encodeURIComponent(item.id)}`,
+      };
     case "RIDE_NEEDED":
       return {
         ...schedule,
@@ -149,7 +168,7 @@ function normalizeCard(item: CommunityNowSourceItem): CommunityNowCard | null {
         pickupAreaLabel: item.pickupAreaLabel,
         passengerCount: item.passengerCount,
         ...(item.expiresAt ? { expiresAt: item.expiresAt } : {}),
-        openRideHref: `/rides/requests/${encodeURIComponent(item.id)}?community=${encodeURIComponent(item.communityId)}`,
+        openRideHref: `/rides/requests/${encodeURIComponent(item.id)}?community=${encodeURIComponent(item.communityId)}${item.communityKind === "ATHLETES" ? "&kind=ATHLETES" : ""}`,
       };
   }
 }

@@ -140,8 +140,8 @@ test("requires a signed-in confirmed member and retries only the failed enabled 
     await f.waitFor(() =>
       assert.equal(f.view.queryByRole("button", { name: "Retry Play matches" }), null),
     );
-    assert.deepEqual(f.calls.map(({ source }) => source).sort(), ["pitch", "play", "play"]);
-    assert.ok(f.calls.every(({ path }) => path.endsWith("?view=board")));
+    assert.deepEqual(f.calls.map(({ source }) => source).sort(), ["pitch", "play", "play", "ride"]);
+    assert.ok(f.calls.every(({ path }) => path.includes("?view=board")));
   } finally {
     f.close();
   }
@@ -333,7 +333,10 @@ test("proposal actions preserve the Pitch card ID and keep the active slide and 
       f.calls.filter(({ source, method }) => source === "pitch" && method === "GET").length,
       3,
     );
-    assert.ok(f.calls.every(({ source }) => source !== "ride"));
+    assert.deepEqual(
+      f.calls.filter(({ source }) => source === "ride").map(({ path }) => path),
+      ["/api/v1/rides/communities/athletes-one/requests?view=board&kind=ATHLETES"],
+    );
   } finally {
     f.close();
   }
@@ -341,21 +344,30 @@ test("proposal actions preserve the Pitch card ID and keep the active slide and 
 
 test("an open HOOMA board drops each source at its own cutoff", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2030-12-21T17:59:00Z") });
+  const laterBooking = { ...booking, startsAt: "2030-12-21T18:05:00Z" };
   const expiredMatch = { ...match, id: "old-game", startsAt: "2030-12-21T17:00:00Z" };
   const expiredBooking = {
     ...booking,
     cardId: "old-pitch",
     startsAt: "2030-12-21T17:00:00Z",
-    endsAt: "2030-12-21T17:30:00Z",
+    endsAt: "2030-12-21T18:30:00Z",
+  };
+  const offer = {
+    id: "offer-one",
+    originAreaLabel: "Driver area",
+    destinationLabel: "Pitch",
+    departureAt: "2030-12-21T18:08:00Z",
+    availableSeats: 2,
   };
   const f = await mount(
     (source) =>
       jsonResponse({
+        ...(source === "ride" ? { offers: [offer] } : {}),
         items:
           source === "play"
             ? [expiredMatch, match]
             : source === "pitch"
-              ? [expiredBooking, booking]
+              ? [expiredBooking, laterBooking]
               : [ride],
       }),
     true,
@@ -373,11 +385,10 @@ test("an open HOOMA board drops each source at its own cutoff", async (t) => {
     await f.waitFor(() =>
       assert.deepEqual(
         f.state().slides.map(({ card }) => card.id),
-        [match.id, ride.id],
+        [match.id, offer.id, ride.id],
       ),
     );
     assert.equal(f.state().slides[0]?.linkedPitch?.id, booking.cardId);
-
     async function reachCutoff(instant: string, expectedDelay: number) {
       const timer = [...timers.values()].find(({ delay }) => delay === expectedDelay);
       assert.ok(timer, `missing cutoff timer for ${instant}`);
@@ -390,14 +401,19 @@ test("an open HOOMA board drops each source at its own cutoff", async (t) => {
     await reachCutoff(kickoff, 60_000);
     assert.deepEqual(
       f.state().slides.map(({ card }) => card.kind),
-      ["PITCH_RENTAL", "RIDE_NEEDED"],
+      ["PITCH_RENTAL", "RIDE_OFFERED", "RIDE_NEEDED"],
     );
-    await reachCutoff(ride.expiresAt, 10 * 60_000);
+    await reachCutoff(laterBooking.startsAt, 5 * 60_000);
     assert.deepEqual(
       f.state().slides.map(({ card }) => card.kind),
-      ["PITCH_RENTAL"],
+      ["RIDE_OFFERED", "RIDE_NEEDED"],
     );
-    await reachCutoff(booking.endsAt, 20 * 60_000);
+    await reachCutoff(offer.departureAt, 3 * 60_000);
+    assert.deepEqual(
+      f.state().slides.map(({ card }) => card.kind),
+      ["RIDE_NEEDED"],
+    );
+    await reachCutoff(ride.expiresAt, 2 * 60_000);
     assert.deepEqual(f.state().slides, []);
   } finally {
     f.close();
@@ -442,6 +458,7 @@ test("available combined Play serializes rapid taps and only the refreshed read 
   let reads = 0;
   const f = await mount((source, path) => {
     if (source === "pitch") return jsonResponse({ items: [booking] });
+    if (source === "ride") return jsonResponse({ items: [] });
     if (path.endsWith("/join")) return joinResult;
     if (++reads === 2) return readResult;
     return jsonResponse({ items: [{ ...match, availability: seats(2) }] });
@@ -507,7 +524,7 @@ for (const scenario of [
   test(`keeps server ${scenario.label} state when availability refresh fails and retries only the read`, async () => {
     let reads = 0;
     const f = await mount((source, path) => {
-      if (source === "pitch") return jsonResponse({ items: [] });
+      if (source !== "play") return jsonResponse({ items: [] });
       if (path.endsWith("/join")) return jsonResponse({ status: scenario.result });
       reads++;
       if (reads === 2) return jsonResponse({}, 503);
@@ -650,6 +667,44 @@ test("the earliest card takes the initial position when a slower source returns"
     assert.equal(first.getAttribute("aria-current"), "true");
     assert.ok(f.within(first).getByRole("link", { name: "View Game" }));
     assert.equal(f.view.getByLabelText("Visible activity").textContent, "1 / 2");
+  } finally {
+    f.close();
+  }
+});
+
+test("one community rail renders distinct Ride offer and request actions", async () => {
+  const f = await mount((source) =>
+    jsonResponse({
+      items: source === "ride" ? [ride] : [],
+      ...(source === "ride"
+        ? {
+            offers: [
+              {
+                id: "offer",
+                originAreaLabel: "Driver area",
+                destinationLabel: "Pitch",
+                departureAt: kickoff,
+                availableSeats: 2,
+              },
+            ],
+          }
+        : {}),
+    }),
+  );
+  try {
+    f.show("member", community);
+    await f.view.findByText("Ride offered");
+    const rail = document.querySelector(".community-now__rail");
+    assert.ok(
+      rail?.querySelector(
+        '.community-now__card[data-kind="RIDE_OFFERED"] a[href="/rides/offers/offer"]',
+      ),
+    );
+    assert.ok(
+      rail?.querySelector(
+        `.community-now__card[data-kind="RIDE_NEEDED"] a[href="/rides/requests/${ride.id}?community=${community.targetId}"]`,
+      ),
+    );
   } finally {
     f.close();
   }

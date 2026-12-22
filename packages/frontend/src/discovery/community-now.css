@@ -88,7 +88,7 @@
   --now-ink: var(--app-warning);
 }
 
-.community-now__card[data-kind="RIDE_NEEDED"] {
+.community-now__card:is([data-kind="RIDE_NEEDED"], [data-kind="RIDE_OFFERED"]) {
   --now-ink: var(--hooma-palette-info);
 }
 
@@ -215,7 +215,11 @@
   font: 700 1.1rem / 1.2 var(--now-title);
 }
 
-.community-now__card:is([data-kind="PITCH_RENTAL"], [data-kind="RIDE_NEEDED"])
+.community-now__card:is(
+    [data-kind="PITCH_RENTAL"],
+    [data-kind="RIDE_NEEDED"],
+    [data-kind="RIDE_OFFERED"]
+  )
   .hooma-touch-action--primary {
   --hooma-palette-accent: var(--now-ink);
 }
