@@ -551,13 +551,50 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
         commandKey: randomUUID(),
         expectedRevision: foul.revision,
       });
-      const named = await read(general, "/events", {
+      const participant = extraPlayers[0]!;
+      const privateRecords = (user: { cookie: string }, query = "") =>
+        request(user, query, undefined, "GET", "/api/v1/officiating/records/me");
+      const credited = await read(general, "/events", {
         kind: "GOAL",
         side: "HOME",
-        playerUserId: organizer.userId,
+        playerUserId: participant.userId,
         commandKey: randomUUID(),
         expectedRevision: card.revision,
       });
+      const named = await read(general, "/events", {
+        kind: "CARD",
+        side: "HOME",
+        playerUserId: participant.userId,
+        cardKind: "YELLOW",
+        foulEventId: null,
+        commandKey: randomUUID(),
+        expectedRevision: credited.revision,
+      });
+      const liveResponse = await privateRecords(participant);
+      assert.equal(liveResponse.status, 200, await liveResponse.clone().text());
+      assert.equal(liveResponse.headers.get("cache-control"), "private, no-store");
+      assert.deepEqual(
+        await liveResponse
+          .json()
+          .then(({ goals, yellowCards, liveMatches, playedMatches, provisionalPlay }) => ({
+            goals,
+            yellowCards,
+            liveMatches,
+            playedMatches,
+            provisionalPlay,
+          })),
+        { goals: 1, yellowCards: 1, liveMatches: 1, playedMatches: 0, provisionalPlay: true },
+      );
+      const unrelatedResponse = await privateRecords(outsider, `?userId=${participant.userId}`);
+      assert.equal(unrelatedResponse.status, 200);
+      assert.deepEqual(
+        await unrelatedResponse.json().then(({ goals, yellowCards, trackedMatches }) => ({
+          goals,
+          yellowCards,
+          trackedMatches,
+        })),
+        { goals: 0, yellowCards: 0, trackedMatches: 0 },
+      );
       for (const invalid of [
         {
           kind: "CARD",
@@ -588,7 +625,8 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       assert.deepEqual(
         persisted.timeline.map(({ kind, side, playerUserId }) => [kind, side, playerUserId]),
         [
-          ["GOAL", "HOME", organizer.userId],
+          ["CARD", "HOME", participant.userId],
+          ["GOAL", "HOME", participant.userId],
           ["CARD", "AWAY", null],
           ["FOUL", "AWAY", null],
         ],
@@ -615,7 +653,8 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       const corrected = await read(general, "/events", {
         kind: "GOAL",
         side: "HOME",
-        playerUserId: extraPlayers[0]!.userId,
+        playerUserId: participant.userId,
+        assistUserId: organizer.userId,
         correctsEventId: named.timeline.find((entry) => entry.kind === "GOAL")!.id,
         commandKey: randomUUID(),
         expectedRevision: review.revision,
@@ -697,6 +736,20 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       assert.equal(cancel.status, 409);
       assert.equal(sealed.report?.status, "CONFIRMED");
       assert.equal(sealed.fixture.completed, true);
+      const finalResponse = await privateRecords(participant);
+      assert.equal(finalResponse.status, 200, await finalResponse.clone().text());
+      assert.deepEqual(
+        await finalResponse
+          .json()
+          .then(({ goals, yellowCards, liveMatches, playedMatches, provisionalPlay }) => ({
+            goals,
+            yellowCards,
+            liveMatches,
+            playedMatches,
+            provisionalPlay,
+          })),
+        { goals: 1, yellowCards: 1, liveMatches: 0, playedMatches: 1, provisionalPlay: undefined },
+      );
       assert.equal((await read(general, "/period", seal)).revision, sealed.revision);
       assert.equal((await read(general)).report?.status, "CONFIRMED");
       assert.equal(await db.eventRsvp.count({ where: { eventId: id, status: "ATTENDED" } }), 0);
@@ -736,8 +789,9 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
               fact &&
               typeof fact === "object" &&
               !Array.isArray(fact) &&
-              fact.userId === extraPlayers[0]!.userId &&
-              fact.goals === 1,
+              fact.userId === participant.userId &&
+              fact.goals === 1 &&
+              fact.yellowCards === 1,
           ),
       );
     });

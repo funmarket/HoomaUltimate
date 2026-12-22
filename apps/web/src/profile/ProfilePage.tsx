@@ -45,7 +45,11 @@ function FootballRecords({
   return (
     <section aria-label="Football records">
       <h2>Football records</h2>
-      {records.liveMatches > 0 ? <p role="status">Includes live matches</p> : null}
+      {records.liveMatches > 0 ? (
+        <p role="status">
+          {records.provisionalPlay ? "Includes provisional Play facts" : "Includes live matches"}
+        </p>
+      ) : null}
       <dl className="hooma-passport-stats">
         <div>
           <dt>Matches played</dt>
