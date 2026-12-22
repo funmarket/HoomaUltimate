@@ -47,24 +47,6 @@
   scroll-snap-align: start;
 }
 
-.community-now__card {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--hooma-palette-sport);
-  font-family: var(--font-ui, "Source Sans 3", system-ui, sans-serif);
-  overflow-wrap: anywhere;
-}
-
-.community-now__details {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  min-inline-size: 0;
-}
-
 .community-now__navigation,
 .community-now__actions,
 .community-now__notice {
@@ -90,93 +72,208 @@
   outline-offset: -3px;
 }
 
-.community-now__card h3 {
-  color: var(--hooma-palette-text-strong);
-  font: 700 1.35rem / 1.15
-    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
-  text-align: start;
+/* Grid stretches every slide to the tallest card, including at larger text sizes. */
+.community-now__slide {
+  display: grid;
+}
+
+.community-now__card {
+  --now-ink: var(--app-positive);
+  --now-title: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 31rem;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 16px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  overflow-wrap: anywhere;
+}
+
+.community-now__card[data-kind="PITCH_RENTAL"] {
+  --now-ink: var(--app-warning);
+}
+
+.community-now__card[data-kind="RIDE_NEEDED"] {
+  --now-ink: var(--hooma-palette-info);
+}
+
+.community-now__banner {
+  aspect-ratio: 3 / 1;
+  flex: none;
+  background: var(--hooma-palette-sport);
+  border-radius: 15px 15px 0 0;
+  overflow: hidden;
+}
+
+.community-now__banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.community-now__announcement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  margin-inline: 14px;
+  border-block-end: 1px solid var(--hooma-palette-outline);
 }
 
 .community-now__type {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--app-positive, var(--hooma-palette-accent));
-  font: 700 0.875rem / 1.2
-    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  gap: 10px;
+  font: 800 1.45rem / 1.15 var(--now-title);
+  color: var(--hooma-palette-text-strong);
   text-transform: uppercase;
 }
 
-.community-now__type svg {
+.community-now__type svg,
+.community-now__place svg {
   flex: none;
-  color: var(--hooma-palette-muted);
 }
 
 .community-now__type span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.community-now__type span::before {
-  content: "";
-  align-self: stretch;
   border-inline-start: 1px solid var(--hooma-palette-outline);
+  padding-inline-start: 10px;
 }
 
-.community-now__cover {
-  display: block;
-  inline-size: 100%;
-  aspect-ratio: 16 / 6;
-  object-fit: cover;
-  border-radius: 8px;
+.community-now__share {
+  background: transparent;
+  border: 0;
+  color: inherit;
 }
 
-.community-now__facts,
-.community-now__route {
+.community-now__copy-status {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+}
+
+.community-now__copy-status:not(:empty) {
+  padding-block-end: 4px;
+}
+
+.community-now__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 14px;
+}
+
+.community-now__body::after {
+  content: "";
+  flex: 1;
+}
+
+.community-now__details,
+.community-now__links {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.community-now__details {
+  order: -1;
+}
+
+.community-now__links {
+  order: 1;
+}
+
+.community-now__links .hooma-touch-action--primary {
+  font: 700 1.1rem / 1.2 var(--now-title);
+}
+
+.community-now__card:is([data-kind="PITCH_RENTAL"], [data-kind="RIDE_NEEDED"])
+  .hooma-touch-action--primary {
+  --hooma-palette-accent: var(--now-ink);
+}
+
+.community-now__secondary {
+  border: 1px solid var(--hooma-palette-outline);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font: 700 1.1rem / 1.2 var(--now-title);
+}
+
+.community-now__schedule {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--now-ink);
 }
 
-.community-now__facts {
-  inline-size: 100%;
-  justify-content: space-between;
-  color: var(--hooma-palette-accent);
-  font-weight: 600;
+.community-now__schedule > div {
+  display: grid;
+  min-inline-size: 0;
 }
 
-[data-hooma-text-direction="rtl"] .community-now__route > span,
-.community-now__route:dir(rtl) > span {
+.community-now__date strong,
+.community-now__clock time,
+.community-now__place,
+.community-now__details h3 {
+  font: 800 1.35rem / 1.15 var(--now-title);
+  color: var(--hooma-palette-text-strong);
+}
+
+.community-now__clock time {
+  font-size: 1.75rem;
+  unicode-bidi: isolate;
+}
+
+.community-now__schedule[data-compact="true"] time {
+  font-size: 1.25rem;
+}
+
+.community-now__schedule span {
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+}
+
+.community-now__place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.community-now__place bdi {
+  min-inline-size: 0;
+}
+
+[data-hooma-text-direction="rtl"] .community-now__route > span {
   transform: scaleX(-1);
 }
 
-.community-now__links {
-  display: grid;
-  gap: 4px;
-  inline-size: 100%;
+.community-now__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.community-now__details > a.hooma-touch-action {
-  justify-self: stretch;
-}
-
-.community-now__secondary {
-  background: var(--hooma-palette-raised);
-  color: var(--hooma-palette-text);
-}
-
-.community-now__status {
-  justify-self: start;
+.community-now__facts > span {
   padding: 2px 8px;
+  border: 1px solid var(--hooma-palette-outline);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--hooma-palette-accent) 17%, var(--hooma-palette-sport));
-  color: var(--hooma-palette-text);
-  font-weight: 600;
+  font-weight: 700;
 }
 
-.community-now__status[data-waiting="true"] {
-  background: var(--hooma-palette-raised);
-  box-shadow: inset 0 0 0 1px var(--hooma-palette-outline);
+.community-now__type {
+  color: color-mix(in srgb, var(--hooma-palette-text-strong) 36%, var(--now-ink));
+}
+
+[data-theme="light"] .community-now__card[data-kind="PITCH_RENTAL"] {
+  --now-ink: var(--hooma-paper-warning);
 }

@@ -44,6 +44,11 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
   const { joins, join, retry: retryPlay } = useCommunityNowJoin(revalidatePlay);
   const { language, t } = useHoomaTranslation();
   const copy = {
+    shareLink: t("nowBoard.shareLink"),
+    linkCopied: t("nowBoard.linkCopied"),
+    copyError: t("nowBoard.copyError"),
+    departure: t("nowBoard.departure"),
+    pickupDestination: t("nowBoard.pickupDestination"),
     kindPlay: t("nowBoard.kindPlay"),
     kindPitch: t("nowBoard.kindPitch"),
     kindRide: t("nowBoard.kindRide"),
@@ -63,7 +68,6 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
     closed: t("nowBoard.closed"),
     error: t("nowBoard.error"),
     availability: t("nowBoard.availability"),
-    confirmed: t("nowBoard.confirmed"),
     waiting: t("nowBoard.waiting"),
     going: t("nowBoard.going"),
     maybe: t("nowBoard.maybe"),
@@ -72,7 +76,6 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
     add: t("nowBoard.add"),
     calendar: t("nowBoard.calendar"),
     pitchError: t("nowBoard.pitchError"),
-    passengers: t("nowBoard.passengers"),
     sourcePlay: t("nowBoard.sourcePlay"),
     sourcePitch: t("nowBoard.sourcePitch"),
     sourceRide: t("nowBoard.sourceRide"),

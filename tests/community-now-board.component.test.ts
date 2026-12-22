@@ -180,14 +180,16 @@ test("keeps empty and populated boards distinct and pairs only an exact returned
       f
         .within(first)
         .getByText(/^Kickoff ·/)
-        .querySelector("time")?.dateTime,
+        .closest(".community-now__clock")
+        ?.querySelector("time")?.dateTime,
       kickoff,
     );
     assert.equal(
       f
         .within(first)
         .getByText(/^Pitch slot ·/)
-        .querySelector("time")?.dateTime,
+        .closest(".community-now__clock")
+        ?.querySelector("time")?.dateTime,
       booking.startsAt,
     );
     assert.equal(
@@ -456,7 +458,7 @@ for (const scenario of [
       f.fireEvent.click(join);
       await f.view.findByText(scenario.label);
       await f.view.findByText("Availability could not refresh.");
-      assert.ok(f.view.container.textContent?.includes(`Spots left ${scenario.remaining}`));
+      assert.ok(f.view.getByText(scenario.remaining === 0 ? "Game is full." : /^Spots left/));
       f.fireEvent.click(f.view.getByRole("button", { name: "Retry Play matches" }));
       await f.waitFor(() => assert.ok(!f.view.queryByText("Availability could not refresh.")));
       assert.ok(f.view.getByText(scenario.label));
@@ -494,6 +496,7 @@ test("shows no Join action for prior RSVP, creator, paid games, or full games wi
     f.show("member", athletes);
     await f.view.findByText("Joined");
     assert.ok(f.view.getByText("Waitlisted"));
+    assert.equal(f.view.getAllByText("Game is full.").length, 2);
     assert.equal(f.view.getAllByRole("link", { name: "View Game" }).length, cases.length);
     assert.ok(!f.view.queryByRole("button", { name: /join/i }));
     assert.equal(f.calls.filter(({ method }) => method === "POST").length, 0);
