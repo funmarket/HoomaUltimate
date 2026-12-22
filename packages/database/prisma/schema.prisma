@@ -534,7 +534,6 @@ model User {
   teamChallengeMessages         TeamChallengeMessage[]
   eventsCreated                 Event[]                        @relation("EventCreator")
   eventSharesCreated            EventShare[]                   @relation("EventShareCreator")
-  archivedPlayTotals            ArchivedPlayTotals?
   eventRsvps                    EventRsvp[]
   eventInvitesReceived          EventPlayerInvite[]            @relation("EventInviteTarget")
   eventInvitesSent              EventPlayerInvite[]            @relation("EventInviteSender")
@@ -542,7 +541,6 @@ model User {
   formationSlots                FormationSlot[]
   eventCheckIns                 EventCheckIn[]
   eventChatMessages             EventChatMessage[]
-  archivedRideDriverActivity    ArchivedRideDriverActivity?
   rideOffersDriven              RideOffer[]                    @relation("RideOfferDriver")
   rideDriverProfile             RideDriverProfile?
   rideRequestsCreated           RideRequest[]                  @relation("RideRequestRequester")
@@ -1304,15 +1302,6 @@ model Event {
   @@index([createdByUserId])
 }
 
-/// Only aggregate outcomes from Play games removed by retention. No match ids or venue data.
-model ArchivedPlayTotals {
-  userId String @id
-  attended Int @default(0)
-  noShows Int @default(0)
-  gamesOrganized Int @default(0)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
 /// Revocable link a Play game's sharer created; only the SHA-256 of the token is stored.
 model EventShare {
   id              String    @id @default(cuid())
@@ -1539,12 +1528,6 @@ model RideOffer {
   @@index([destinationPlaceId, status, departureAt])
   @@index([originPlaceId])
   @@index([originEventId])
-}
-
-/// The driver's historical offer qualified for the opt-in Driver status; no listing fields are retained.
-model ArchivedRideDriverActivity {
-  userId String @id
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// One reusable current/default Ride vehicle per User. RideOffer fields and photos remain snapshots.

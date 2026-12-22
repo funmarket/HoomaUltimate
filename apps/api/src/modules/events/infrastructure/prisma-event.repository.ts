@@ -18,7 +18,7 @@ import {
   EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC,
 } from "@hooma/contracts/events";
 import { AppError } from "../../../http/errors/app-error.js";
-import { Prisma, utcTimestamp, type PrismaClient } from "@hooma/database";
+import { Prisma, type PrismaClient } from "@hooma/database";
 import { eventChatWindow, eventCheckInOpensAt } from "../domain/event-policy.js";
 import type {
   FormationSaveOutcome,
@@ -170,54 +170,51 @@ async function requirePlayShareMembership(
     throw new AppError(403, "PLAY_SHARE_MEMBER_REQUIRED", "Active community membership required");
 }
 
-/** One snapshot of recorded Play outcomes, whether the match is still retained or already removed. */
-export async function attendanceTalliesFor(db: Pick<PrismaClient, "$queryRaw">, userIds: string[]) {
-  if (!userIds.length) return new Map<string, { attended: number; noShow: number }>();
-  const ids = Prisma.join([...new Set(userIds)]);
-  const rows = await db.$queryRaw<{ userId: string; attended: number; noShow: number }[]>`
-    SELECT counts."userId",
-      SUM(counts.attended)::integer AS attended,
-      SUM(counts."noShow")::integer AS "noShow"
-    FROM (
-      SELECT r."userId",
-        COUNT(*) FILTER (WHERE r.status = 'ATTENDED') AS attended,
-        COUNT(*) FILTER (WHERE r.status = 'NO_SHOW') AS "noShow"
-      FROM "EventRsvp" r JOIN "Event" e ON e.id = r."eventId"
-      WHERE e.type = 'PLAY' AND r.status IN ('ATTENDED', 'NO_SHOW') AND r."userId" IN (${ids})
-      GROUP BY r."userId"
-      UNION ALL
-      SELECT "userId", attended, "noShows" FROM "ArchivedPlayTotals" WHERE "userId" IN (${ids})
-    ) counts
-    GROUP BY counts."userId"
-  `;
-  return new Map(rows.map(({ userId, attended, noShow }) => [userId, { attended, noShow }]));
+/** Recorded Play outcomes per user: ATTENDED and NO_SHOW rows on Play games only. */
+export async function attendanceTalliesFor(db: Pick<PrismaClient, "eventRsvp">, userIds: string[]) {
+  const tallies = new Map<string, { attended: number; noShow: number }>();
+  if (userIds.length === 0) return tallies;
+  const rows = await db.eventRsvp.groupBy({
+    by: ["userId", "status"],
+    where: {
+      userId: { in: userIds },
+      status: { in: ["ATTENDED", "NO_SHOW"] },
+      event: { type: "PLAY" },
+    },
+    _count: { _all: true },
+  });
+  for (const row of rows) {
+    const tally = tallies.get(row.userId) ?? { attended: 0, noShow: 0 };
+    if (row.status === "ATTENDED") tally.attended = row._count._all;
+    else tally.noShow = row._count._all;
+    tallies.set(row.userId, tally);
+  }
+  return tallies;
 }
 
-/** Public User Card totals; only the counts are returned, including private Play outcomes. */
+/** Public User Card totals; counts only, derived from the same recorded outcomes as the organizer's view. */
 export async function playAttendanceTotals(
-  db: Pick<PrismaClient, "$queryRaw">,
+  db: Pick<PrismaClient, "eventRsvp">,
   userId: string,
 ): Promise<{ attended: number; noShows: number }> {
   const tally = (await attendanceTalliesFor(db, [userId])).get(userId);
   return { attended: tally?.attended ?? 0, noShows: tally?.noShow ?? 0 };
 }
 
-/** Public organizer activity excludes cancelled and private games, including after retention. */
-export async function countPublicPlayOrganizerGames(
-  db: Pick<PrismaClient, "$queryRaw">,
+export function countPublicPlayOrganizerGames(
+  db: Pick<PrismaClient, "event">,
   userId: string,
   now = new Date(),
 ) {
-  const [row] = await db.$queryRaw<{ total: number }[]>`
-    SELECT (COUNT(*) + COALESCE((
-      SELECT a."gamesOrganized" FROM "ArchivedPlayTotals" a WHERE a."userId" = ${userId}
-    ), 0))::integer AS total
-    FROM "Event" e JOIN "PlayEventDetails" p ON p."eventId" = e.id
-    WHERE e."createdByUserId" = ${userId}
-      AND e.type = 'PLAY' AND e.status IN ('PUBLISHED', 'COMPLETED')
-      AND e."startsAt" <= ${utcTimestamp(now)} AND p.visibility = 'OPEN'
-  `;
-  return row?.total ?? 0;
+  return db.event.count({
+    where: {
+      createdByUserId: userId,
+      type: "PLAY",
+      status: { in: ["PUBLISHED", "COMPLETED"] },
+      startsAt: { lte: now },
+      playDetails: { is: { visibility: "OPEN" } },
+    },
+  });
 }
 
 /** Who the organiser appoints as referee on Play creation: the organiser, or a HOOMA username that must accept. */

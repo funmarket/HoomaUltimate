@@ -1,4 +1,3 @@
-import { EVENT_NO_SHOW_WINDOW_MS } from "@hooma/domain/events";
 import {
   MATCHDAY_CHAT_CLOSE_AFTER_MS,
   MATCHDAY_CHAT_OPEN_BEFORE_MS,
@@ -15,7 +14,7 @@ export const eventChatWindow = matchdayChatWindow;
 export const eventCheckInOpensAt = matchdayCheckInOpensAt;
 
 /** Organisers may record a no-show for 24 hours after the game ends (start when no end is set). */
-export { EVENT_NO_SHOW_WINDOW_MS };
+export const EVENT_NO_SHOW_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export function eventNoShowWindow(
   startsAt: Date,
