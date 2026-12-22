@@ -74,7 +74,8 @@ test("scoped Ride detail uses the canonical request Whistle context", () => {
 
 test("the community board uses scoped Ride reads and live expiry filtering", () => {
   assert.match(sources, /listCommunityBoardRequests/);
-  assert.match(sources, /nextRideDiscoveryRefreshDelay/);
+  assert.match(sources, /startRideDiscoveryRefresh/);
+  assert.match(sources, /updateCutoffs/);
   assert.match(sources, /Date\.parse\(item\.expiresAt\) > now/);
   assert.doesNotMatch(sources, /listCommunityRequests\(/);
 });
