@@ -332,7 +332,9 @@ export function RefereeBoardPanel({
   const bench = sideLineup.players.filter((player) => !player.onField && !player.dismissed);
   const privateTeamsOnly = isPrivateTeamOnly(state);
   const sheetsAreOptional = !state.privateFixtureId && !state.playEventId;
-  const teamOnlyIncidents = privateTeamsOnly || (sheetsAreOptional && !sideLineup.players.length);
+  const sideSheetEmpty = sideLineup.players.length === 0;
+  const teamOnlyGoals = privateTeamsOnly || (sheetsAreOptional && sideSheetEmpty);
+  const teamOnlyIncidents = privateTeamsOnly || (!state.privateFixtureId && sideSheetEmpty);
   const incidentPlayers = sideLineup.players.filter((player) => !player.dismissed);
   const focusEventSheet = (kind: RefereeEventKind, target: HTMLButtonElement) => {
     eventTrigger.current = target;
@@ -1367,7 +1369,7 @@ export function RefereeBoardPanel({
                       ))}
                   </select>
                 </label>
-                {!teamOnlyIncidents ? (
+                {!teamOnlyGoals ? (
                   <>
                     <label className="referee-board-panel__field">
                       <span>{isArabic ? "مسجّل الهدف" : "Scorer"}</span>
