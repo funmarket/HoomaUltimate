@@ -13,6 +13,18 @@ import {
   type CommunityNowSourceItem,
 } from "./community-now-model";
 
+const MAX_TIMEOUT_MS = 2_147_000_000;
+
+function cutoffInstant(item: CommunityNowSourceItem): number {
+  const timestamp =
+    item.kind === "PLAY_MATCH"
+      ? item.scheduledAt
+      : item.kind === "PITCH_RENTAL"
+        ? item.endsAt
+        : item.expiresAt;
+  return timestamp ? Date.parse(timestamp) : Infinity;
+}
+
 const HOOMA_SOURCES = ["play", "pitch", "ride"] as const;
 const ATHLETES_SOURCES = ["play", "pitch"] as const;
 export type CommunityNowSource = (typeof HOOMA_SOURCES)[number];
@@ -136,6 +148,7 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
     [accountId, isMember, kind, targetId, transport],
   );
   const enabled = kind === "HOOMA" ? HOOMA_SOURCES : ATHLETES_SOURCES;
+  const [clock, setClock] = useState(Date.now);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const activeScope = useRef<Scope | null>(null);
   const pending = useRef(new Map<CommunityNowSource, Read>());
@@ -221,20 +234,55 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
   const current = snapshot?.scope === scope ? snapshot : null;
   const sources = current?.sources ?? initialSources;
   const accessDenied = current?.accessDenied ?? false;
-  const slides = useMemo(() => {
-    if (!scope || accessDenied) return [];
-    const now = Date.now();
-    const items = enabled
-      .flatMap((source) => sources[source].items)
-      .filter(
-        (item) =>
-          item.kind !== "RIDE_NEEDED" || !item.expiresAt || Date.parse(item.expiresAt) > now,
-      );
-    return buildCommunityNowSlides(
-      normalizeCommunityNowCards(items),
-      !sources.play.stale && sources.play.status !== "failed",
+  const { slides, cutoffs } = useMemo(() => {
+    if (!scope || accessDenied) return { slides: [], cutoffs: [] };
+    const now = Math.max(clock, Date.now());
+    const cutoffs: { source: CommunityNowSource; at: number }[] = [];
+    const items = enabled.flatMap((source) =>
+      sources[source].items.filter((item) => {
+        const at = cutoffInstant(item);
+        if (!(at > now)) return false;
+        if (Number.isFinite(at)) cutoffs.push({ source, at });
+        return true;
+      }),
     );
-  }, [scope, accessDenied, enabled, sources]);
+    return {
+      slides: buildCommunityNowSlides(
+        normalizeCommunityNowCards(items),
+        !sources.play.stale && sources.play.status !== "failed",
+      ),
+      cutoffs,
+    };
+  }, [scope, accessDenied, enabled, sources, clock]);
+
+  useEffect(() => {
+    if (!scope || accessDenied || !cutoffs.length) return;
+    const next = Math.min(...cutoffs.map(({ at }) => at));
+    const timer = window.setTimeout(
+      () => {
+        const now = Date.now();
+        setClock(now);
+        // Hide expired cards even if the API is slow or unavailable. Refill Play/Pitch
+        // after their cutoffs; Ride already has its own refresh for these timestamps.
+        const due = new Set(cutoffs.filter(({ at }) => at <= now).map(({ source }) => source));
+        for (const source of due) if (source !== "ride") void refresh(source);
+      },
+      Math.min(MAX_TIMEOUT_MS, Math.max(0, next - Date.now())),
+    );
+    return () => window.clearTimeout(timer);
+  }, [scope, accessDenied, cutoffs, refresh]);
+
+  useEffect(() => {
+    if (!scope || accessDenied) return;
+    function onVisibilityChange() {
+      if (document.visibilityState !== "visible") return;
+      setClock(Date.now());
+      void refresh("play");
+      void refresh("pitch");
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [scope, accessDenied, refresh]);
 
   useEffect(() => {
     if (!scope || accessDenied || kind !== "HOOMA") return;

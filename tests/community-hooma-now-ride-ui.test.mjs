@@ -32,14 +32,20 @@ test("each community entry has an independent board below its header", async () 
       /import "\.\.\/discovery\/community-now\.css"/,
     );
   }
-  assert.match(
-    hooma,
-    /<CommunityNowBoard[\s\S]*?t\("neighborhoodHq"\)[\s\S]*?<CommunityActiveRides[\s\S]*?<HoomaWhistleBoard/,
-  );
+  assert.match(hooma, /<CommunityNowBoard[\s\S]*?t\("neighborhoodHq"\)[\s\S]*?<HoomaWhistleBoard/);
   assert.match(
     athletes,
     /<CommunityNowBoard[\s\S]*?<AthletesCalendar[\s\S]*?<AthletesPhotoBoard[\s\S]*?<AthletesWhistleBoard/,
   );
+});
+
+test("community routes do not mount or fetch account-wide Ride activity", () => {
+  for (const page of [hooma, athletes]) {
+    assert.doesNotMatch(
+      page,
+      /CommunityActiveRides|useActiveRides|getMyRides|getMyRequestResponses/,
+    );
+  }
 });
 
 test("Open Ride links to the exact request with the selected community", () => {
@@ -81,7 +87,6 @@ test("the community board uses scoped Ride reads and live expiry filtering", () 
   assert.match(sources, /listCommunityBoardRequests/);
   assert.match(sources, /startRideDiscoveryRefresh/);
   assert.match(sources, /updateCutoffs/);
-  assert.match(sources, /Date\.parse\(item\.expiresAt\) > now/);
   assert.doesNotMatch(sources, /listCommunityRequests\(/);
 });
 

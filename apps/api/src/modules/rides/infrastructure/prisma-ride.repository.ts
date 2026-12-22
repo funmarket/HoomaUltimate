@@ -298,7 +298,7 @@ export class PrismaRideOfferRepository
     const now = new Date();
     const rows = await this.db.rideOffer.findMany({
       where: {
-        status: { in: ["OPEN", "FULL"] },
+        status: "OPEN",
         departureAt: { gt: input.from && input.from > now ? input.from : now },
         ...(input.context ? { context: input.context } : {}),
         ...(input.eventId ? { eventId: input.eventId } : {}),

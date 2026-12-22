@@ -34,7 +34,11 @@ import type {
   SharedPlayBoardRead,
 } from "../application/event.repository.js";
 
-const occupiedRsvpWhere: Prisma.EventRsvpWhereInput = { status: { in: ["CONFIRMED", "ATTENDED"] } };
+const occupiedRsvpStatuses = ["CONFIRMED", "ATTENDED"] as const;
+const occupiedRsvpWhere: Prisma.EventRsvpWhereInput = { status: { in: [...occupiedRsvpStatuses] } };
+const occupiedRsvpStatusesSql = Prisma.join(
+  occupiedRsvpStatuses.map((status) => Prisma.sql`CAST(${status} AS "EventRsvpStatus")`),
+);
 
 const publicEventSelect = Prisma.validator<Prisma.EventSelect>()({
   id: true,
@@ -226,24 +230,57 @@ export class PrismaEventRepository implements EventRepository {
     group: PlayShareGroup,
     now: Date,
   ): Promise<SharedPlayBoardRead[]> {
-    const rows = await this.db.event.findMany({
-      ...(await this.sharedPlayQuery(userId, group, now)),
-      select: {
-        id: true,
-        title: true,
-        startsAt: true,
-        timezone: true,
-        venueName: true,
-        capacity: true,
-        waitlistEnabled: true,
-        entryFeeMinor: true,
-        createdByUserId: true,
-        playDetails: { select: { format: true } },
-        place: { select: { id: true, name: true, moderationStatus: true, archivedAt: true } },
-        rsvps: { where: { userId }, select: { status: true } },
-        _count: { select: { rsvps: { where: occupiedRsvpWhere } } },
+    const rows = await this.db.$transaction(
+      async (tx) => {
+        await requirePlayShareMembership(tx, userId, group);
+        const targetColumn =
+          group.kind === "HOOMA" ? Prisma.sql`p."shareHoomaId"` : Prisma.sql`p."shareAthletesId"`;
+        // Compare the occupied RSVP count against each event's own capacity before limiting.
+        // Membership, eligibility and projection share one snapshot so a concurrent RSVP
+        // cannot make the selected ID page disagree with the projected seat count.
+        // startsAt is UTC in a timestamp column; compare as UTC without the session timezone.
+        const eligible = await tx.$queryRaw<{ id: string }[]>`
+          SELECT e.id
+          FROM "Event" e
+          JOIN "PlayEventDetails" p ON p."eventId" = e.id
+          WHERE ${targetColumn} = ${group.targetId}
+            AND p."visibility" = 'OPEN'
+            AND e."type" = 'PLAY'
+            AND e."status" = 'PUBLISHED'
+            AND e."startsAt" > CAST(${now.toISOString()} AS timestamp)
+            AND (
+              e."capacity" IS NULL OR (
+                SELECT COUNT(*)
+                FROM "EventRsvp" r
+                WHERE r."eventId" = e.id AND r."status" IN (${occupiedRsvpStatusesSql})
+              ) < e."capacity"
+            )
+          ORDER BY e."startsAt", e.id
+          LIMIT 30
+        `;
+        if (eligible.length === 0) return [];
+        return tx.event.findMany({
+          where: { id: { in: eligible.map(({ id }) => id) } },
+          orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            title: true,
+            startsAt: true,
+            timezone: true,
+            venueName: true,
+            capacity: true,
+            waitlistEnabled: true,
+            entryFeeMinor: true,
+            createdByUserId: true,
+            playDetails: { select: { format: true } },
+            place: { select: { id: true, name: true, moderationStatus: true, archivedAt: true } },
+            rsvps: { where: { userId }, select: { status: true } },
+            _count: { select: { rsvps: { where: occupiedRsvpWhere } } },
+          },
+        });
       },
-    });
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
     const publicPlaces = new Map<string, string>();
     for (const { place } of rows) {
       if (place?.moderationStatus === "APPROVED" && place.archivedAt === null)
@@ -1681,7 +1718,14 @@ async function joinEvent(
   await lockEvent(tx, eventId);
   const event = await tx.event.findUniqueOrThrow({
     where: { id: eventId },
-    select: { status: true, capacity: true, waitlistEnabled: true, createdByUserId: true },
+    select: {
+      status: true,
+      type: true,
+      startsAt: true,
+      capacity: true,
+      waitlistEnabled: true,
+      createdByUserId: true,
+    },
   });
   if (event.status !== "PUBLISHED") throw new Error("EVENT_NOT_ACTIVE");
   if (event.createdByUserId === userId) throw new Error("EVENT_CREATOR_PARTICIPATION_FORBIDDEN");
@@ -1695,9 +1739,8 @@ async function joinEvent(
     return { status: "CONFIRMED" };
   }
   if (existing?.status === "WAITLISTED") return { status: "WAITLISTED" };
-  const confirmed = await tx.eventRsvp.count({
-    where: { eventId, status: { in: ["CONFIRMED", "ATTENDED"] } },
-  });
+  if (event.type === "PLAY" && event.startsAt <= new Date()) throw new Error("EVENT_NOT_ACTIVE");
+  const confirmed = await tx.eventRsvp.count({ where: { eventId, ...occupiedRsvpWhere } });
   const hasSeat = event.capacity === null || confirmed < event.capacity;
   if (!hasSeat && !event.waitlistEnabled) throw new Error("EVENT_FULL");
   if (hasSeat) {

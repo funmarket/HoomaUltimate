@@ -50,6 +50,16 @@ export function startRideLifecycleRefresh(refresh: () => void | Promise<void>): 
   };
 }
 
+/** Cached discovery ads end at their cutoff even if the next network read fails. */
+export function keepUnexpiredRideDiscoveryItems<T>(
+  items: readonly T[],
+  cutoffOf: (item: T) => string,
+  now = Date.now(),
+): readonly T[] {
+  const live = items.filter((item) => Date.parse(cutoffOf(item)) > now);
+  return live.length === items.length ? items : live;
+}
+
 export function nextRideDiscoveryRefreshDelay(
   timestamps: readonly string[],
   now = Date.now(),

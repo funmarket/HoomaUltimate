@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { loadRideDiscoveryPages, startRideDiscoveryRefresh } from "./ride-discovery-refresh";
+import {
+  keepUnexpiredRideDiscoveryItems,
+  loadRideDiscoveryPages,
+  startRideDiscoveryRefresh,
+} from "./ride-discovery-refresh";
 import { errorMessage } from "./ride-view-model";
 
 type Page<T> = { readonly items: readonly T[]; readonly nextCursor: string | null };
@@ -33,7 +37,7 @@ export function useRideDiscoveryList<T extends { readonly id: string }>(
     setError("");
 
     function accept(page: Page<T>) {
-      rows = page.items;
+      rows = keepUnexpiredRideDiscoveryItems(page.items, cutoffOf);
       nextCursor = page.nextCursor;
       setItems(rows);
       setCursor(nextCursor);
@@ -43,6 +47,12 @@ export function useRideDiscoveryList<T extends { readonly id: string }>(
 
     const refresh = startRideDiscoveryRefresh(
       async (signal) => {
+        const unexpired = keepUnexpiredRideDiscoveryItems(rows, cutoffOf);
+        if (unexpired !== rows) {
+          rows = unexpired;
+          setItems(rows);
+          refresh.updateCutoffs(rows.map(cutoffOf));
+        }
         initial?.abort();
         initial = undefined;
         pagination?.abort();
