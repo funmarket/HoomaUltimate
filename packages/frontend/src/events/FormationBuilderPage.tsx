@@ -9,7 +9,7 @@ import {
 } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
-import type { FormationRecord, FormationRosterPlayer, PublicEvent } from "./api";
+import type { EventLineupSlot, FormationRecord, FormationRosterPlayer, PublicEvent } from "./api";
 import "./formation-builder-pitch.css";
 import { useEventApi } from "./useEventApi";
 
@@ -246,6 +246,53 @@ function makeSlots(format: Format, presetId = defaultFormation(format).id): Slot
   );
 }
 
+/** Places the saved players on the preset whose shape matches the saved lineup; otherwise keeps the saved slots. */
+function slotsFromLineup(
+  format: Format,
+  saved: readonly EventLineupSlot[],
+): { presetId: string; slots: Slot[] } {
+  const shape = (rows: readonly { team: Team; position: string }[]) =>
+    (["A", "B"] as const).map((team) =>
+      rows
+        .filter((row) => row.team === team)
+        .map((row) => row.position)
+        .sort()
+        .join(","),
+    );
+  const savedShape = shape(saved).join("|");
+  for (const preset of FORMATION_PRESETS[format]) {
+    const slots = makeSlots(format, preset.id);
+    if (shape(slots).join("|") !== savedShape) continue;
+    const unused = [...saved];
+    return {
+      presetId: preset.id,
+      slots: slots.map((slot) => {
+        const index = unused.findIndex(
+          (candidate) => candidate.team === slot.team && candidate.position === slot.position,
+        );
+        const match = index === -1 ? undefined : unused.splice(index, 1)[0];
+        return { ...slot, userId: match?.userId ?? null };
+      }),
+    };
+  }
+  const counts: Record<Team, number> = { A: 0, B: 0 };
+  return {
+    presetId: defaultFormation(format).id,
+    slots: saved.map((slot) => {
+      const index = counts[slot.team]++;
+      return {
+        id: `${slot.team}-${index}`,
+        team: slot.team,
+        position: slot.position,
+        label: slot.label,
+        x: slot.x,
+        y: slot.y,
+        userId: slot.userId,
+      };
+    }),
+  };
+}
+
 function reshapeSlots(previous: Slot[], format: Format, presetId: string): Slot[] {
   const next = makeSlots(format, presetId);
   return next.map((slot) => ({
@@ -321,6 +368,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [players, setPlayers] = useState<FormationRosterPlayer[]>([]);
   const [formations, setFormations] = useState<FormationRecord[]>([]);
+  const [editableTeams, setEditableTeams] = useState<Team[]>([]);
   const [format, setFormat] = useState<Format>("SEVEN_V_SEVEN");
   const [formationId, setFormationId] = useState(() => defaultFormation("SEVEN_V_SEVEN").id);
   const [slots, setSlots] = useState<Slot[]>(() => makeSlots("SEVEN_V_SEVEN"));
@@ -335,23 +383,28 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
     async function load() {
       setError("");
       try {
-        const [eventResult, rosterResult, formationResult] = await Promise.all([
-          eventApi.manage(eventId),
-          eventApi.formationRoster(eventId),
-          eventApi.formations(eventId),
+        const [eventResult, lineup] = await Promise.all([
+          eventApi.publicDetail(eventId),
+          eventApi.lineup(eventId),
         ]);
         if (!active) return;
-        const eventFormat = eventResult.playDetails?.format;
+        const eventFormat = lineup.format ?? eventResult.playDetails?.format;
         if (eventResult.type !== "PLAY" || !isFormat(eventFormat)) {
           throw new Error(playText("formationAuthority"));
         }
-        const initialFormation = defaultFormation(eventFormat);
+        const saved = lineup.slots.length
+          ? slotsFromLineup(eventFormat, lineup.slots)
+          : { presetId: defaultFormation(eventFormat).id, slots: makeSlots(eventFormat) };
         setEvent(eventResult);
-        setPlayers(rosterResult.players);
-        setFormations(formationResult);
+        setPlayers(lineup.players);
+        setEditableTeams(lineup.editableTeams);
         setFormat(eventFormat);
-        setFormationId(initialFormation.id);
-        setSlots(makeSlots(eventFormat, initialFormation.id));
+        setFormationId(saved.presetId);
+        setSlots(saved.slots);
+        if (lineup.editableTeams.length) {
+          const formationResult = await eventApi.formations(eventId);
+          if (active) setFormations(formationResult);
+        }
       } catch (reason) {
         if (active) setError(playFailure(reason, "formationLoadError", protectedError));
       }
@@ -371,6 +424,9 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
     () => players.filter((player) => !assigned.has(player.userId)),
     [assigned, players],
   );
+
+  const editing = editableTeams.length > 0;
+  const canEditTeam = (team: Team) => editableTeams.includes(team);
 
   function changeFormation(nextFormationId: string) {
     setFormationId(nextFormationId);
@@ -445,36 +501,50 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
           <a href={`/events/${eventId}`}>{t("backToMatch")}</a>
         </header>
 
-        <div className="formation-toolbar panel formation-toolbar--builder">
-          <label>
-            {t("formationName")}
-            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} />
-          </label>
-          <div className="formation-builder__selectors">
+        {editing ? (
+          <div className="formation-toolbar panel formation-toolbar--builder">
             <label>
-              {t("matchSize")}
-              <strong>{formatLabel(format)}</strong>
+              {t("formationName")}
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                maxLength={80}
+              />
             </label>
-            <label>
-              {t("formation")}
-              <select value={formationId} onChange={(event) => changeFormation(event.target.value)}>
-                {FORMATION_PRESETS[format].map((preset) => (
-                  <option value={preset.id} key={preset.id}>
-                    {preset.label}
-                  </option>
-                ))}
-              </select>
+            <div className="formation-builder__selectors">
+              <label>
+                {t("matchSize")}
+                <strong>{formatLabel(format)}</strong>
+              </label>
+              <label>
+                {t("formation")}
+                <select
+                  value={formationId}
+                  onChange={(event) => changeFormation(event.target.value)}
+                >
+                  {FORMATION_PRESETS[format].map((preset) => (
+                    <option value={preset.id} key={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="formation-publish">
+              <input
+                type="checkbox"
+                checked={published}
+                onChange={(event) => setPublished(event.target.checked)}
+              />{" "}
+              {t("publishRoster")}
             </label>
           </div>
-          <label className="formation-publish">
-            <input
-              type="checkbox"
-              checked={published}
-              onChange={(event) => setPublished(event.target.checked)}
-            />{" "}
-            {t("publishRoster")}
-          </label>
-        </div>
+        ) : (
+          <p className="formation-viewer-note">
+            {formatLabel(format)} ·{" "}
+            {FORMATION_PRESETS[format].find((preset) => preset.id === formationId)?.label}
+          </p>
+        )}
 
         <div className="formation-pitches">
           {(["A", "B"] as const).map((team) => {
@@ -510,101 +580,124 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
                             key={slot.id}
                             style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
                           >
-                            <button
-                              className="formation-slot__tap-target"
-                              type="button"
-                              onClick={() => openSlotPicker(slot.id)}
-                              aria-label={t("editFormationSlot", { team, position: slot.position })}
-                            >
-                              <span className="formation-slot__marker formation-slot__marker--game">
-                                <PlayerPortrait player={player} fallback={slot.label} />
-                                <span className="formation-slot__position">{slot.position}</span>
-                              </span>
-                              <span className="formation-slot__name">
-                                {player ? playerName(player) : slot.position}
-                              </span>
-                            </button>
-                            <select
-                              ref={(node) => {
-                                selectRefs.current[slot.id] = node;
-                              }}
-                              aria-label={t("formationSlot", { team, position: slot.position })}
-                              value={slot.userId || ""}
-                              onChange={(event) => assign(slot.id, event.target.value)}
-                            >
-                              <option value="">{slot.position}</option>
-                              {players.map((candidate) => (
-                                <option
-                                  value={candidate.userId}
-                                  key={candidate.userId}
-                                  disabled={
-                                    assigned.has(candidate.userId) &&
-                                    candidate.userId !== slot.userId
-                                  }
-                                >
-                                  {playerName(candidate)}
-                                </option>
-                              ))}
-                            </select>
+                            {canEditTeam(team) ? (
+                              <button
+                                className="formation-slot__tap-target"
+                                type="button"
+                                onClick={() => openSlotPicker(slot.id)}
+                                aria-label={t("editFormationSlot", {
+                                  team,
+                                  position: slot.position,
+                                })}
+                              >
+                                <span className="formation-slot__marker formation-slot__marker--game">
+                                  <PlayerPortrait player={player} fallback={slot.label} />
+                                  <span className="formation-slot__position">{slot.position}</span>
+                                </span>
+                                <span className="formation-slot__name">
+                                  {player ? playerName(player) : slot.position}
+                                </span>
+                              </button>
+                            ) : (
+                              <div className="formation-slot__tap-target">
+                                <span className="formation-slot__marker formation-slot__marker--game">
+                                  <PlayerPortrait player={player} fallback={slot.label} />
+                                  <span className="formation-slot__position">{slot.position}</span>
+                                </span>
+                                <span className="formation-slot__name">
+                                  {player ? playerName(player) : slot.position}
+                                </span>
+                              </div>
+                            )}
+                            {canEditTeam(team) ? (
+                              <select
+                                ref={(node) => {
+                                  selectRefs.current[slot.id] = node;
+                                }}
+                                aria-label={t("formationSlot", { team, position: slot.position })}
+                                value={slot.userId || ""}
+                                onChange={(event) => assign(slot.id, event.target.value)}
+                              >
+                                <option value="">{slot.position}</option>
+                                {players.map((candidate) => (
+                                  <option
+                                    value={candidate.userId}
+                                    key={candidate.userId}
+                                    disabled={
+                                      assigned.has(candidate.userId) &&
+                                      candidate.userId !== slot.userId
+                                    }
+                                  >
+                                    {playerName(candidate)}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : null}
                           </div>
                         );
                       })}
                   </div>
                 </div>
 
-                <section className="formation-bench" aria-label={t("benchAvailable", { team })}>
-                  <div className="formation-bench__header">
-                    <strong>{t("bench")}</strong>
-                    <span>{t("availableCount", { count: benchPlayers.length })}</span>
-                  </div>
-                  <div className="formation-bench__players">
-                    {benchPlayers.map((player) => (
-                      <button
-                        type="button"
-                        className="formation-bench-player"
-                        key={`${team}-${player.userId}`}
-                        title={`${playerName(player)} is currently unassigned`}
-                      >
-                        <span className="formation-bench-player__portrait">
-                          <PlayerPortrait player={player} fallback={playerInitials(player)} />
-                        </span>
-                        <span>{playerName(player)}</span>
-                      </button>
-                    ))}
-                    {!benchPlayers.length ? <p className="muted">{t("noBench")}</p> : null}
-                  </div>
-                  <p className="formation-bench__hint">{t("formationAssignHelp")}</p>
-                </section>
+                {canEditTeam(team) ? (
+                  <section className="formation-bench" aria-label={t("benchAvailable", { team })}>
+                    <div className="formation-bench__header">
+                      <strong>{t("bench")}</strong>
+                      <span>{t("availableCount", { count: benchPlayers.length })}</span>
+                    </div>
+                    <div className="formation-bench__players">
+                      {benchPlayers.map((player) => (
+                        <button
+                          type="button"
+                          className="formation-bench-player"
+                          key={`${team}-${player.userId}`}
+                          title={`${playerName(player)} is currently unassigned`}
+                        >
+                          <span className="formation-bench-player__portrait">
+                            <PlayerPortrait player={player} fallback={playerInitials(player)} />
+                          </span>
+                          <span>{playerName(player)}</span>
+                        </button>
+                      ))}
+                      {!benchPlayers.length ? <p className="muted">{t("noBench")}</p> : null}
+                    </div>
+                    <p className="formation-bench__hint">{t("formationAssignHelp")}</p>
+                  </section>
+                ) : null}
               </section>
             );
           })}
         </div>
 
-        <section className="formation-roster panel">
-          <div>
-            <p className="eyebrow">{t("confirmedRoster")}</p>
-            <h2>{t("availablePlayers")}</h2>
-          </div>
-          <div className="formation-roster__list">
-            {players.map((player) => (
-              <span key={player.userId} data-assigned={assigned.has(player.userId)}>
-                {playerName(player)}
-                {player.status === "ATTENDED" ? " · checked in" : ""}
-              </span>
-            ))}
-            {!players.length ? <p className="muted">{t("noConfirmed")}</p> : null}
-          </div>
-        </section>
+        {editing ? (
+          <>
+            <section className="formation-roster panel">
+              <div>
+                <p className="eyebrow">{t("confirmedRoster")}</p>
+                <h2>{t("availablePlayers")}</h2>
+              </div>
+              <div className="formation-roster__list">
+                {players.map((player) => (
+                  <span key={player.userId} data-assigned={assigned.has(player.userId)}>
+                    {playerName(player)}
+                    {player.status === "ATTENDED" ? " · checked in" : ""}
+                  </span>
+                ))}
+                {!players.length ? <p className="muted">{t("noConfirmed")}</p> : null}
+              </div>
+            </section>
 
-        <button
-          className="formation-save"
-          type="button"
-          disabled={saving || !name.trim()}
-          onClick={() => void save()}
-        >
-          {saving ? t("saving") : t("saveFormation")}
-        </button>
-        {success ? <p className="success">{success}</p> : null}
+            <button
+              className="formation-save"
+              type="button"
+              disabled={saving || !name.trim()}
+              onClick={() => void save()}
+            >
+              {saving ? t("saving") : t("saveFormation")}
+            </button>
+            {success ? <p className="success">{success}</p> : null}
+          </>
+        ) : null}
         {error ? <p className="error">{error}</p> : null}
 
         {formations.length ? (

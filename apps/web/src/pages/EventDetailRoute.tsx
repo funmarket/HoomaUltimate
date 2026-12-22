@@ -1,4 +1,5 @@
 import type { PlayMatchCreator } from "@hooma/contracts/events";
+import type { FormationRosterPlayer } from "@hooma/frontend/entries/events";
 import { EventDetailPage } from "@hooma/frontend/entries/events";
 import { useAccount } from "../account/AccountProvider";
 import { UserCardSheet } from "../profile/UserCardSheet";
@@ -21,6 +22,17 @@ function CreatorCard({
   );
 }
 
+function PlayerCard({ player, onClose }: { player: FormationRosterPlayer; onClose: () => void }) {
+  if (!player.presentation) return null;
+  return (
+    <UserCardSheet
+      presentation={{ ...player.presentation, bio: null }}
+      openWhistle={false}
+      onClose={onClose}
+    />
+  );
+}
+
 export function EventDetailRoutePage({ eventId }: { readonly eventId: string }) {
   const { me } = useAccount();
   return (
@@ -28,6 +40,7 @@ export function EventDetailRoutePage({ eventId }: { readonly eventId: string }) 
       key={JSON.stringify([me?.id, eventId])}
       eventId={eventId}
       CreatorCard={CreatorCard}
+      PlayerCard={PlayerCard}
       whistleViewer={me?.presentation.username}
     />
   );
