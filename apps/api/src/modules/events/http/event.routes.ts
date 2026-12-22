@@ -6,6 +6,7 @@ import {
   eventCheckInSchema,
   eventCreateSchema,
   eventFormationSchema,
+  eventLineupManagerSchema,
   eventUpdateSchema,
 } from "@hooma/contracts";
 import {
@@ -399,6 +400,26 @@ export function createEventMemberRouter(
     "/:eventId/lineup",
     asyncHandler(async (request, response) =>
       response.json(await service.lineup(getAuth(request).userId, String(request.params.eventId))),
+    ),
+  );
+  router.put(
+    "/:eventId/lineup-manager",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await service.appointLineupManager(
+          getAuth(request).userId,
+          String(request.params.eventId),
+          eventLineupManagerSchema.parse(request.body).userId,
+        ),
+      ),
+    ),
+  );
+  router.delete(
+    "/:eventId/lineup-manager",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await service.removeLineupManager(getAuth(request).userId, String(request.params.eventId)),
+      ),
     ),
   );
   router.get(

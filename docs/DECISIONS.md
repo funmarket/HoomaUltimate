@@ -906,3 +906,11 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **Supersedes:** the earlier rule that a Play creator does not participate through an RSVP, for Play only; the creator still cannot join or cancel through participant RSVP. Watch and other event types keep self check-in.
 
 **Consequences:** no schema change. Capacity counts the organizer's seat. Unlike Pitch group sharing, which keeps several targets per booking with unshare, a Play game keeps its single existing HOOMA and Athletes placement slots and has no unshare yet.
+
+## ADR-091 — One organizer-appointed lineup manager per Play match
+
+**Decision (22 December 2026; Product Owner):** The organizer may appoint one joined player to edit the whole match lineup. Both editors share one player pool and one lineup record history; there is no per-team lock and no edit session lock. Events rechecks authority and eligibility under the Event row lock and refuses a changed save whose base record is no longer current.
+
+**Unchanged:** Community Founder and Coach save permission on their Community's Play games.
+
+**Consequences:** one additive migration (`20261222090000_play_lineup_manager`). A save without a base record may only replace the saver's own lineup.

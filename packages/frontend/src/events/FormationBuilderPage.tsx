@@ -8,8 +8,9 @@ import {
   type FootballFormatInput,
 } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
+import { HoomaApiError } from "../http";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
-import type { EventLineupSlot, FormationRosterPlayer, PublicEvent } from "./api";
+import type { EventLineup, EventLineupSlot, FormationRosterPlayer, PublicEvent } from "./api";
 import "./formation-builder-pitch.css";
 import { PlayRoster, type PlayerCardComponent } from "./PlayRoster";
 import { createPlayApi } from "./play-api";
@@ -395,11 +396,18 @@ export function FormationBuilderPage({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [baseRecordId, setBaseRecordId] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const [loadRequest, setLoadRequest] = useState(0);
+  const [lineupManager, setLineupManager] = useState<EventLineup["lineupManager"]>(null);
+  const [appointing, setAppointing] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function load() {
       setError("");
+      setSuccess("");
+      setStale(false);
       setEvent(null);
       setEditableTeams([]);
       try {
@@ -433,6 +441,8 @@ export function FormationBuilderPage({
         setEvent(eventResult);
         setPlayers(lineup.players);
         setEditableTeams(lineup.editableTeams);
+        setLineupManager(lineup.lineupManager);
+        setBaseRecordId(lineup.recordId);
         setFormat(eventFormat);
         setFormationId(saved.presetId);
         setSlots(saved.slots);
@@ -444,7 +454,7 @@ export function FormationBuilderPage({
     return () => {
       active = false;
     };
-  }, [eventApi, eventId, playApi, protectedError]);
+  }, [eventApi, eventId, loadRequest, playApi, protectedError]);
 
   const assigned = useMemo(
     () => new Set(slots.map((slot) => slot.userId).filter((id): id is string => Boolean(id))),
@@ -500,6 +510,7 @@ export function FormationBuilderPage({
         name: name.trim(),
         format,
         published,
+        baseRecordId,
         slots: slots.map(({ team, position, label, x, y, userId }) => ({
           team,
           position,
@@ -510,11 +521,35 @@ export function FormationBuilderPage({
         })),
       });
       setCurrentRecord(record);
+      setBaseRecordId(record.id);
+      setStale(false);
       setSuccess(playText("formationSaved"));
     } catch (reason) {
-      setError(playFailure(reason, "formationSaveError", protectedError));
+      // The editor's changes stay on screen; loading the newer lineup is their choice.
+      const newer = reason instanceof HoomaApiError && reason.code === "EVENT_FORMATION_STALE";
+      setStale(newer);
+      setError(
+        newer
+          ? playText("lineupChanged")
+          : playFailure(reason, "formationSaveError", protectedError),
+      );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function chooseManager(userId: string) {
+    setAppointing(true);
+    setError("");
+    try {
+      const chosen = userId
+        ? await eventApi.appointLineupManager(eventId, userId)
+        : await eventApi.removeLineupManager(eventId);
+      setLineupManager((current) => current && { ...current, userId: chosen.userId });
+    } catch (reason) {
+      setError(playFailure(reason, "lineupManagerError", protectedError));
+    } finally {
+      setAppointing(false);
     }
   }
 
@@ -569,6 +604,30 @@ export function FormationBuilderPage({
               />{" "}
               {t("publishRoster")}
             </label>
+            {lineupManager ? (
+              <label className="formation-manager">
+                {t("lineupManager")}
+                <select
+                  value={
+                    lineupManager.candidateIds.includes(lineupManager.userId ?? "")
+                      ? (lineupManager.userId ?? "")
+                      : ""
+                  }
+                  disabled={appointing}
+                  onChange={(event) => void chooseManager(event.target.value)}
+                >
+                  <option value="">{t("noLineupManager")}</option>
+                  {lineupManager.candidateIds.map((id) => {
+                    const candidate = byId.get(id);
+                    return candidate ? (
+                      <option value={id} key={id}>
+                        {playerName(candidate)}
+                      </option>
+                    ) : null;
+                  })}
+                </select>
+              </label>
+            ) : null}
           </div>
         ) : event ? (
           <p className="formation-viewer-note">
@@ -715,6 +774,15 @@ export function FormationBuilderPage({
           </>
         ) : null}
         {error ? <p className="error">{error}</p> : null}
+        {stale ? (
+          <button
+            type="button"
+            className="formation-save"
+            onClick={() => setLoadRequest((count) => count + 1)}
+          >
+            {t("loadLatestLineup")}
+          </button>
+        ) : null}
 
         {currentRecord ? (
           <section className="formation-history">

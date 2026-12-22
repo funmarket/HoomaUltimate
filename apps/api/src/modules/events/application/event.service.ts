@@ -666,7 +666,12 @@ export class EventService {
   }
 
   async createFormation(userId: string, eventId: string, input: EventFormationInput) {
-    const access = await this.requireManage(userId, eventId);
+    const access = await this.repository.access(eventId);
+    if (!access) throw new EventError("EVENT_NOT_FOUND", "Event not found");
+    // Anyone else may save only as the appointed lineup manager, decided under the event lock.
+    const asLineupManager = !(await this.canManage(userId, access));
+    if (asLineupManager && (await this.repository.lineupManager(eventId)) !== userId)
+      throw new EventError("EVENT_MANAGE_FORBIDDEN", "You cannot edit this lineup");
     if (access.type !== "PLAY" || !access.playFormat) {
       throw new EventError(
         "EVENT_FORMATION_INVALID_CONTEXT",
@@ -688,17 +693,9 @@ export class EventService {
         `Formation must contain exactly ${expectedTeamSize} slots per team`,
       );
     }
-    const roster = await this.repository.formationRoster(eventId);
-    const allowed = new Set(roster.map((player) => player.userId));
     const used = new Set<string>();
     for (const slot of input.slots) {
       if (!slot.userId) continue;
-      if (!allowed.has(slot.userId)) {
-        throw new EventError(
-          "EVENT_FORMATION_INVALID_PLAYER",
-          "Formation players must have a confirmed or attended RSVP for this event",
-        );
-      }
       if (used.has(slot.userId)) {
         throw new EventError(
           "EVENT_FORMATION_DUPLICATE_PLAYER",
@@ -707,7 +704,40 @@ export class EventService {
       }
       used.add(slot.userId);
     }
-    return this.repository.createFormation(userId, eventId, input);
+    const outcome = await this.repository.createFormation(userId, eventId, input, asLineupManager);
+    if ("record" in outcome) return outcome.record;
+    if (outcome.refused === "FORBIDDEN")
+      throw new EventError("EVENT_MANAGE_FORBIDDEN", "You cannot edit this lineup");
+    if (outcome.refused === "STALE")
+      throw new EventError("EVENT_FORMATION_STALE", "A newer lineup was saved");
+    throw new EventError(
+      "EVENT_FORMATION_INVALID_PLAYER",
+      "Formation players must have a confirmed or attended RSVP for this event",
+    );
+  }
+
+  /** Only the organizer chooses the lineup manager, from the players already in the match. */
+  async appointLineupManager(userId: string, eventId: string, managerUserId: string) {
+    await this.requireLineupOwner(userId, eventId);
+    if (!(await this.repository.appointLineupManager(eventId, managerUserId)))
+      throw new EventError(
+        "EVENT_LINEUP_MANAGER_INELIGIBLE",
+        "Choose a joined player of this match",
+      );
+    return { userId: managerUserId };
+  }
+
+  async removeLineupManager(userId: string, eventId: string) {
+    await this.requireLineupOwner(userId, eventId);
+    await this.repository.removeLineupManager(eventId);
+    return { userId: null };
+  }
+
+  private async requireLineupOwner(userId: string, eventId: string): Promise<void> {
+    const access = await this.repository.access(eventId);
+    if (!access) throw new EventError("EVENT_NOT_FOUND", "Event not found");
+    if (access.type !== "PLAY" || access.createdByUserId !== userId)
+      throw new EventError("EVENT_MANAGE_FORBIDDEN", "Only the organizer appoints the manager");
   }
 
   async listFormations(userId: string, eventId: string) {
@@ -719,26 +749,42 @@ export class EventService {
 
   /**
    * The lineup anyone allowed to open the Play game may see: the latest published formation
-   * (the organizer also sees the newest draft), the confirmed roster, and the teams the viewer
-   * may edit. Only the organizer edits in this read.
+   * (its editors also see the newest draft), the confirmed roster, and the teams the viewer
+   * may edit. The organizer and the appointed lineup manager edit both.
    */
   async lineup(userId: string, eventId: string) {
     await this.getVisiblePlay(eventId, userId);
     const access = await this.repository.access(eventId);
     if (!access) throw new EventError("EVENT_NOT_FOUND", "Event not found");
     const isOrganizer = access.createdByUserId === userId;
-    const [formation, players] = await Promise.all([
-      this.repository.latestFormation(eventId, isOrganizer),
+    const [players, managerUserId] = await Promise.all([
       this.repository.formationRoster(eventId),
+      this.repository.lineupManager(eventId),
     ]);
+    const isManager =
+      !isOrganizer &&
+      access.status === "PUBLISHED" &&
+      managerUserId === userId &&
+      players.some((player) => player.userId === userId);
+    const canEdit = isOrganizer || isManager;
+    const formation = await this.repository.latestFormation(eventId, canEdit);
     return {
-      // Name, publish state, format and slots all come from this one record.
+      // Record id, name, publish state, format and slots all come from this one record.
+      recordId: formation?.id ?? null,
       name: formation?.name ?? null,
       published: formation?.published ?? null,
       format: formation?.format ?? null,
       slots: formation?.slots ?? [],
       players,
-      editableTeams: isOrganizer ? (["A", "B"] as const) : ([] as const),
+      editableTeams: canEdit ? (["A", "B"] as const) : ([] as const),
+      lineupManager: isOrganizer
+        ? {
+            userId: managerUserId,
+            candidateIds: players
+              .map((player) => player.userId)
+              .filter((id) => id !== access.createdByUserId),
+          }
+        : null,
     };
   }
 

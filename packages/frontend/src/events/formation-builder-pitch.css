@@ -10,7 +10,8 @@
 }
 
 .formation-builder__selectors label,
-.formation-toolbar--builder > label:first-child {
+.formation-toolbar--builder > label:first-child,
+.formation-manager {
   display: grid;
   gap: 7px;
   color: var(--hooma-palette-muted);
@@ -21,7 +22,8 @@
 }
 
 .formation-builder__selectors select,
-.formation-toolbar--builder > label:first-child input {
+.formation-toolbar--builder > label:first-child input,
+.formation-manager select {
   width: 100%;
   min-height: 48px;
   border: 1px solid var(--hooma-field-outline);

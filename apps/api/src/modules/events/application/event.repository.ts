@@ -64,7 +64,11 @@ export interface PreviousPlayerForInvite {
   } | null;
 }
 
+export type FormationSaveOutcome =
+  { readonly record: unknown } | { readonly refused: "FORBIDDEN" | "STALE" | "PLAYER_NOT_JOINED" };
+
 export interface LineupFormation {
+  readonly id: string;
   readonly name: string;
   readonly published: boolean;
   readonly format: FootballFormatInput;
@@ -185,7 +189,16 @@ export interface EventRepository {
     targetUserId: string,
   ): Promise<{ invite: unknown; rsvp: { status: "CONFIRMED" | "WAITLISTED" } } | null>;
   declinePlayerInvite(inviteId: string, targetUserId: string): Promise<unknown | null>;
-  createFormation(userId: string, eventId: string, input: EventFormationInput): Promise<unknown>;
+  /** Saves under the event lock; authority, roster and the base record are checked there. */
+  createFormation(
+    userId: string,
+    eventId: string,
+    input: EventFormationInput,
+    asLineupManager: boolean,
+  ): Promise<FormationSaveOutcome>;
+  lineupManager(eventId: string): Promise<string | null>;
+  appointLineupManager(eventId: string, userId: string): Promise<boolean>;
+  removeLineupManager(eventId: string): Promise<void>;
   canViewMemberContent(eventId: string, userId: string): Promise<boolean>;
   listFormations(eventId: string, includeDrafts: boolean): Promise<unknown>;
   latestFormation(eventId: string, includeDrafts: boolean): Promise<LineupFormation | null>;

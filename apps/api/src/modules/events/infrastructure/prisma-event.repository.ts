@@ -20,6 +20,7 @@ import { AppError } from "../../../http/errors/app-error.js";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { eventChatWindow, eventCheckInOpensAt } from "../domain/event-policy.js";
 import type {
+  FormationSaveOutcome,
   AttendedClearOutcome,
   AttendedMarkOutcome,
   EventAccessRecord,
@@ -969,6 +970,11 @@ export class PrismaEventRepository implements EventRepository {
         where: { id: existing.id },
         data: { status: "CANCELLED", waitlistSequence: null, reconfirmedAt: null },
       });
+      // Leaving the match ends the lineup appointment; rejoining does not restore it.
+      await tx.playEventDetails.updateMany({
+        where: { eventId, lineupManagerUserId: userId },
+        data: { lineupManagerUserId: null },
+      });
       await tx.formationSlot.updateMany({
         where: { userId, formation: { eventId } },
         data: { userId: null },
@@ -1354,28 +1360,84 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   /** Saving the current lineup again returns it; only a changed lineup adds a record. */
-  createFormation(userId: string, eventId: string, input: EventFormationInput) {
+  createFormation(
+    userId: string,
+    eventId: string,
+    input: EventFormationInput,
+    asLineupManager: boolean,
+  ): Promise<FormationSaveOutcome> {
     const include = {
       slots: { orderBy: [{ team: "asc" }, { position: "asc" }] },
     } satisfies Prisma.FormationInclude;
-    return this.db.$transaction(async (tx) => {
+    const { baseRecordId, ...lineup } = input;
+    return this.db.$transaction(async (tx): Promise<FormationSaveOutcome> => {
       await lockEvent(tx, eventId);
+      if (asLineupManager && !(await isActingLineupManager(tx, eventId, userId)))
+        return { refused: "FORBIDDEN" };
+      const joined = new Set(
+        (
+          await tx.eventRsvp.findMany({
+            where: { eventId, status: { in: ["CONFIRMED", "ATTENDED"] } },
+            select: { userId: true },
+          })
+        ).map((row) => row.userId),
+      );
+      if (lineup.slots.some((slot) => slot.userId && !joined.has(slot.userId)))
+        return { refused: "PLAYER_NOT_JOINED" };
       const current = await tx.formation.findFirst({
         where: { eventId },
         include,
         orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       });
-      if (current && formationFingerprint(current) === formationFingerprint(input)) return current;
-      return tx.formation.create({
+      if (current && formationFingerprint(current) === formationFingerprint(lineup))
+        return { record: current };
+      // Without a base record a save may only replace the saver's own lineup.
+      const stale =
+        baseRecordId === undefined
+          ? asLineupManager || (current !== null && current.createdByUserId !== userId)
+          : baseRecordId !== (current?.id ?? null);
+      if (stale) return { refused: "STALE" };
+      const record = await tx.formation.create({
         data: {
           eventId,
           createdByUserId: userId,
-          name: input.name,
-          format: input.format,
-          published: input.published,
-          slots: { create: input.slots.map((slot) => ({ ...slot, userId: slot.userId ?? null })) },
+          name: lineup.name,
+          format: lineup.format,
+          published: lineup.published,
+          slots: { create: lineup.slots.map((slot) => ({ ...slot, userId: slot.userId ?? null })) },
         },
         include,
+      });
+      return { record };
+    });
+  }
+
+  async lineupManager(eventId: string): Promise<string | null> {
+    const details = await this.db.playEventDetails.findUnique({
+      where: { eventId },
+      select: { lineupManagerUserId: true },
+    });
+    return details?.lineupManagerUserId ?? null;
+  }
+
+  appointLineupManager(eventId: string, userId: string): Promise<boolean> {
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      if (!(await isJoinedPlayer(tx, eventId, userId))) return false;
+      await tx.playEventDetails.update({
+        where: { eventId },
+        data: { lineupManagerUserId: userId },
+      });
+      return true;
+    });
+  }
+
+  async removeLineupManager(eventId: string): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      await tx.playEventDetails.updateMany({
+        where: { eventId },
+        data: { lineupManagerUserId: null },
       });
     });
   }
@@ -1413,6 +1475,7 @@ export class PrismaEventRepository implements EventRepository {
     return this.db.formation.findFirst({
       where: { eventId, ...(includeDrafts ? {} : { published: true }) },
       select: {
+        id: true,
         name: true,
         published: true,
         format: true,
@@ -1619,6 +1682,37 @@ function formationFingerprint(formation: {
     )
     .sort();
   return JSON.stringify([formation.name, formation.format, formation.published, slots]);
+}
+
+/** A confirmed or attended player of a published game, other than its organizer. */
+async function isJoinedPlayer(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  userId: string,
+): Promise<boolean> {
+  return Boolean(
+    await tx.eventRsvp.findFirst({
+      where: {
+        eventId,
+        userId,
+        status: { in: ["CONFIRMED", "ATTENDED"] },
+        event: { type: "PLAY", status: "PUBLISHED", createdByUserId: { not: userId } },
+      },
+      select: { id: true },
+    }),
+  );
+}
+
+async function isActingLineupManager(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  userId: string,
+): Promise<boolean> {
+  const details = await tx.playEventDetails.findUnique({
+    where: { eventId },
+    select: { lineupManagerUserId: true },
+  });
+  return details?.lineupManagerUserId === userId && (await isJoinedPlayer(tx, eventId, userId));
 }
 
 async function lockEvent(tx: Prisma.TransactionClient, eventId: string): Promise<void> {

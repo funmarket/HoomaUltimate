@@ -510,3 +510,193 @@ test("lineup is readable by whoever can open the game", async () => {
     await resetDatabase();
   }
 });
+
+test("the organizer's lineup manager edits both teams, and never overwrites a newer save", async () => {
+  await resetDatabase();
+  const app = createApp(config, createContainer(config));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+
+  try {
+    const organizer = await register(base, "manager_organizer");
+    const ana = await register(base, "manager_ana");
+    const bilel = await register(base, "manager_bilel");
+    const waiting = await register(base, "manager_waiting");
+    const outsider = await register(base, "manager_outsider");
+
+    const created = await fetch(`${base}/api/v1/events`, {
+      method: "POST",
+      headers: headers(organizer.cookie),
+      body: JSON.stringify({
+        type: "PLAY",
+        title: "Managed Five",
+        startsAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+        timezone: "Africa/Tunis",
+        entryFeeMinor: 0,
+        play: {
+          pitchType: "FIVE_A_SIDE",
+          skillLevel: "MIXED",
+          format: "FIVE_V_FIVE",
+          visibility: "PRIVATE",
+        },
+      }),
+    });
+    assert.equal(created.status, 201);
+    const eventId = ((await created.json()) as { id: string }).id;
+    await db.eventRsvp.createMany({
+      data: [
+        { eventId, userId: ana.userId, status: "CONFIRMED" },
+        { eventId, userId: bilel.userId, status: "CONFIRMED" },
+        { eventId, userId: waiting.userId, status: "WAITLISTED", waitlistSequence: 1n },
+      ],
+    });
+
+    type Lineup = {
+      recordId: string | null;
+      published: boolean;
+      name: string;
+      editableTeams: string[];
+      players: { userId: string }[];
+      lineupManager: { userId: string | null; candidateIds: string[] } | null;
+    };
+    const api = (path: string, cookie: string, method = "GET", body?: unknown) =>
+      fetch(`${base}/api/v1/events/${eventId}${path}`, {
+        method,
+        headers: headers(cookie),
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    const read = async (cookie: string) => {
+      const response = await api("/lineup", cookie);
+      assert.equal(response.status, 200);
+      return (await response.json()) as Lineup;
+    };
+    const slots = formationSlots(ana.userId, bilel.userId);
+    const swapped = formationSlots(bilel.userId, ana.userId);
+    const payload = (name: string, extra: Record<string, unknown> = {}) => ({
+      name,
+      format: "FIVE_V_FIVE",
+      published: false,
+      slots,
+      ...extra,
+    });
+    const save = (cookie: string, name: string, extra?: Record<string, unknown>) =>
+      api("/formations", cookie, "POST", payload(name, extra));
+    const saved = async (response: Response) => {
+      assert.equal(response.status, 201);
+      return ((await response.json()) as { id: string }).id;
+    };
+    const refused = async (response: Response, status: number, code: string) => {
+      assert.equal(response.status, status);
+      assert.equal(await errorCode(response), code);
+    };
+    const forbidden = (response: Response) => refused(response, 403, "EVENT_MANAGE_FORBIDDEN");
+    const appoint = (cookie: string, userId: string) =>
+      api("/lineup-manager", cookie, "PUT", { userId });
+    const count = () => db.formation.count({ where: { eventId } });
+
+    const published = await saved(await save(organizer.cookie, "Published", { published: true }));
+
+    // Only the organizer appoints, and only a joined player.
+    await forbidden(await appoint(ana.cookie, ana.userId));
+    for (const userId of [waiting.userId, outsider.userId, organizer.userId])
+      await refused(
+        await appoint(organizer.cookie, userId),
+        400,
+        "EVENT_LINEUP_MANAGER_INELIGIBLE",
+      );
+    assert.equal((await appoint(organizer.cookie, ana.userId)).status, 200);
+    assert.equal(await count(), 1, "appointing publishes nothing");
+
+    const organizerRead = await read(organizer.cookie);
+    assert.equal(organizerRead.lineupManager?.userId, ana.userId);
+    assert.deepEqual(
+      [...(organizerRead.lineupManager?.candidateIds ?? [])].sort(),
+      [ana.userId, bilel.userId].sort(),
+    );
+    const managerRead = await read(ana.cookie);
+    assert.deepEqual(managerRead.editableTeams, ["A", "B"]);
+    assert.equal(managerRead.lineupManager, null);
+    assert.deepEqual(managerRead.players, organizerRead.players, "one shared pool");
+    assert.equal(managerRead.recordId, published);
+
+    for (const viewer of [bilel, waiting]) {
+      assert.deepEqual((await read(viewer.cookie)).editableTeams, []);
+      await forbidden(await save(viewer.cookie, "Nope", { baseRecordId: published }));
+    }
+    assert.equal((await api("/lineup", outsider.cookie)).status, 404);
+    await forbidden(await save(outsider.cookie, "Nope", { baseRecordId: published }));
+
+    // The manager moves players across both teams; the draft stays a draft.
+    const managerDraft = await saved(
+      await save(ana.cookie, "Ana draft", { slots: swapped, baseRecordId: published }),
+    );
+    assert.equal((await read(organizer.cookie)).recordId, managerDraft);
+    assert.equal((await read(bilel.cookie)).recordId, published);
+    await refused(
+      await save(ana.cookie, "Twice", {
+        slots: formationSlots(ana.userId, ana.userId),
+        baseRecordId: managerDraft,
+      }),
+      400,
+      "EVENT_FORMATION_DUPLICATE_PLAYER",
+    );
+
+    // A changed save from an older screen is refused; an identical repeat stays harmless.
+    const stale = "EVENT_FORMATION_STALE";
+    await refused(await save(organizer.cookie, "Old", { baseRecordId: published }), 409, stale);
+    await refused(await save(organizer.cookie, "No base"), 409, stale);
+    await refused(await save(ana.cookie, "No base"), 409, stale);
+    assert.equal(
+      await saved(await save(ana.cookie, "Ana draft", { slots: swapped, baseRecordId: published })),
+      managerDraft,
+    );
+    assert.equal(await count(), 2);
+    const race = await Promise.all([
+      save(organizer.cookie, "Organizer wins?", { baseRecordId: managerDraft }),
+      save(ana.cookie, "Manager wins?", { baseRecordId: managerDraft }),
+    ]);
+    assert.deepEqual(race.map((response) => response.status).sort(), [201, 409]);
+    assert.equal(await count(), 3);
+
+    // Replaced, removed, no-show, cancelled RSVP: the open tab can no longer save.
+    const current = async () => (await read(organizer.cookie)).recordId;
+    const blocked = async (cookie: string) => {
+      await forbidden(await save(cookie, "After", { baseRecordId: await current() }));
+      assert.deepEqual((await read(cookie)).editableTeams, []);
+    };
+    assert.equal((await appoint(organizer.cookie, bilel.userId)).status, 200);
+    await blocked(ana.cookie);
+    await forbidden(await api("/lineup-manager", bilel.cookie, "DELETE"));
+    assert.equal((await api("/lineup-manager", organizer.cookie, "DELETE")).status, 200);
+    await blocked(bilel.cookie);
+
+    await appoint(organizer.cookie, bilel.userId);
+    const bilelRsvp = { eventId_userId: { eventId, userId: bilel.userId } };
+    await db.eventRsvp.update({ where: bilelRsvp, data: { status: "NO_SHOW" } });
+    // A no-show also loses the private game itself (404 on the read), so only the save is left to try.
+    await forbidden(await save(bilel.cookie, "No show", { baseRecordId: await current() }));
+    assert.equal((await api("/lineup", bilel.cookie)).status, 404);
+    await db.eventRsvp.update({ where: bilelRsvp, data: { status: "CONFIRMED" } });
+
+    await appoint(organizer.cookie, ana.userId);
+    assert.equal((await api("/rsvp", ana.cookie, "DELETE")).status, 200);
+    assert.equal((await read(organizer.cookie)).lineupManager?.userId, null);
+    await db.eventRsvp.update({
+      where: { eventId_userId: { eventId, userId: ana.userId } },
+      data: { status: "CONFIRMED" },
+    });
+    await forbidden(await save(ana.cookie, "Rejoined", { baseRecordId: await current() }));
+
+    await appoint(organizer.cookie, ana.userId);
+    await db.event.update({ where: { id: eventId }, data: { status: "CANCELLED" } });
+    await forbidden(await save(ana.cookie, "Cancelled game", { baseRecordId: managerDraft }));
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+    await resetDatabase();
+  }
+});

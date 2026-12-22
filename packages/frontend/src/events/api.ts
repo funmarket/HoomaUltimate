@@ -97,12 +97,15 @@ export type EventLineupSlot = {
   userId: string | null;
 };
 export type EventLineup = {
+  recordId: string | null;
   name: string | null;
   published: boolean | null;
   format: string | null;
   slots: EventLineupSlot[];
   players: FormationRosterPlayer[];
   editableTeams: ("A" | "B")[];
+  /** Only the organizer receives it. */
+  lineupManager: { userId: string | null; candidateIds: string[] } | null;
 };
 export type FormationRecord = {
   id: string;
@@ -262,6 +265,18 @@ export function createEventApi(transport: HoomaTransport) {
       request(transport, `/api/v1/events/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
     complete: (id: string) =>
       request(transport, `/api/v1/events/${encodeURIComponent(id)}/complete`, { method: "POST" }),
+    appointLineupManager: (id: string, userId: string) =>
+      request<{ userId: string }>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/lineup-manager`,
+        { method: "PUT", body: JSON.stringify({ userId }) },
+      ),
+    removeLineupManager: (id: string) =>
+      request<{ userId: null }>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/lineup-manager`,
+        { method: "DELETE" },
+      ),
     formations: (id: string) =>
       request<FormationRecord[]>(transport, `/api/v1/events/${encodeURIComponent(id)}/formations`),
     createFormation: (id: string, input: EventFormationInput) =>
