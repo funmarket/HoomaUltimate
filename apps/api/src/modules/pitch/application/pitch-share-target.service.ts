@@ -1,4 +1,6 @@
 import type {
+  PitchBoardBookingCards,
+  PitchBoardTargetType,
   PitchBookingShareTargets,
   PitchGroupBookingCards,
   PitchProposalPromoted,
@@ -66,6 +68,24 @@ export class PitchShareTargetService {
         targetType === "ATHLETES" && (await this.membership.canPromote(userId, targetId)),
       ),
       canPin: await this.membership.canPin(userId, targetType, targetId),
+    };
+  }
+
+  async listBoardCards(
+    userId: string,
+    targetType: PitchBoardTargetType,
+    targetId: string,
+  ): Promise<PitchBoardBookingCards> {
+    await this.requireMember(userId, { targetType, targetId });
+    return {
+      items: await this.repository.listBoardCards(
+        targetType,
+        targetId,
+        this.clock(),
+        CARD_LIMIT,
+        userId,
+        targetType === "ATHLETES" && (await this.membership.canPromote(userId, targetId)),
+      ),
     };
   }
 

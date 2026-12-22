@@ -1,12 +1,16 @@
 import { RideVenueDirections } from "./RideVenueDirections";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import type { RideRequestCommunityInteraction } from "@hooma/contracts/ride-community-interaction";
 import type { PublicRideRequest, RideRequestForOwner } from "@hooma/contracts/rides";
 import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
-import { HoomaApiError } from "../http";
+import { HoomaApiError, type HoomaTransport } from "../http";
 import { DeferredOsmRasterMap } from "../maps/DeferredOsmRasterMap";
 import { createRideApi } from "./api";
+import { getRideRequestCommunityInteraction } from "./community-interaction-api";
+import { RideWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { RideRequestDestinationMap } from "./RideRequestDestinationMap";
 import {
@@ -17,7 +21,11 @@ import {
   rideDirectionLabel,
 } from "./ride-view-model";
 import { RideRequestResponsePanel } from "./RideRequestResponses";
-import { isCurrentRideOperation, startRideLifecycleRefresh } from "./ride-discovery-refresh";
+import {
+  isCurrentRideOperation,
+  nextRideDiscoveryRefreshDelay,
+  startRideLifecycleRefresh,
+} from "./ride-discovery-refresh";
 
 function isOwnerAccessDenied(reason: unknown): boolean {
   return (
@@ -52,14 +60,35 @@ function isDefinitiveUnavailable(reason: unknown): boolean {
 
 export function RideRequestDetailPage({ requestId }: { readonly requestId: string }) {
   const scope = useIdentityScope();
-  return <RideRequestDetailContent key={scope ?? "anonymous"} requestId={requestId} />;
+  const [query] = useSearchParams();
+  const communityId = query.get("community");
+  return (
+    <RideRequestDetailContent
+      key={JSON.stringify([scope, communityId, requestId])}
+      requestId={requestId}
+      communityId={communityId}
+      signedIn={scope != null}
+    />
+  );
 }
 
-function RideRequestDetailContent({ requestId }: { readonly requestId: string }) {
+function RideRequestDetailContent({
+  requestId,
+  communityId,
+  signedIn,
+}: {
+  readonly requestId: string;
+  readonly communityId: string | null;
+  readonly signedIn: boolean;
+}) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
-  const communityId = new URLSearchParams(window.location.search).get("community");
   const [item, setItem] = useState<PublicRideRequest | RideRequestForOwner | null>(null);
+  const [communityRoom, setCommunityRoom] = useState<{
+    readonly interaction: RideRequestCommunityInteraction;
+    readonly transport: HoomaTransport;
+    readonly expiresAt: string;
+  } | null>(null);
   const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -92,8 +121,22 @@ function RideRequestDetailContent({ requestId }: { readonly requestId: string })
   );
   useEffect(() => startRideLifecycleRefresh(() => setRefreshToken((value) => value + 1)), []);
   useEffect(() => {
-    let active = true;
+    if (!communityRoom) return;
+    const delay = nextRideDiscoveryRefreshDelay([communityRoom.expiresAt]);
+    if (delay === null) return;
+    const timeout = window.setTimeout(() => setCommunityRoom(null), delay);
+    return () => window.clearTimeout(timeout);
+  }, [communityRoom]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     const generation = ++readGeneration.current;
+    const isCurrentRead = () =>
+      !signal.aborted &&
+      isCurrentRideOperation(
+        { resourceId: contextIdentity, generation },
+        { resourceId: currentContextIdentity.current, generation: readGeneration.current },
+      );
     const initialLoad = displayedContextIdentity.current !== contextIdentity;
     if (initialLoad) {
       setLoading(true);
@@ -106,18 +149,36 @@ function RideRequestDetailContent({ requestId }: { readonly requestId: string })
     }
     setError("");
     const load = Promise.allSettled([
-      communityId ? api.getCommunityRequest(communityId, requestId) : api.getRequest(requestId),
-      api.manageRequest(requestId),
+      communityId !== null
+        ? api.getCommunityRequest(communityId, requestId, signal)
+        : api.getRequest(requestId, signal),
+      api.manageRequest(requestId, signal),
     ]);
     void load
       .then(([publicResult, ownerResult]) => {
-        if (
-          active &&
-          isCurrentRideOperation(
-            { resourceId: contextIdentity, generation },
-            { resourceId: currentContextIdentity.current, generation: readGeneration.current },
-          )
-        ) {
+        if (isCurrentRead()) {
+          if (
+            signedIn &&
+            communityId !== null &&
+            publicResult.status === "fulfilled" &&
+            publicResult.value.status === "OPEN"
+          ) {
+            const { expiresAt } = publicResult.value;
+            void getRideRequestCommunityInteraction(transport, communityId, requestId, signal)
+              .then((interaction) => {
+                if (!isCurrentRead()) return;
+                setCommunityRoom(
+                  interaction.requestId === requestId && Date.parse(expiresAt) > Date.now()
+                    ? { interaction, transport, expiresAt }
+                    : null,
+                );
+              })
+              .catch(() => {
+                if (isCurrentRead()) setCommunityRoom(null);
+              });
+          } else {
+            setCommunityRoom(null);
+          }
           if (ownerResult.status === "fulfilled") {
             authorizedOwnerApi.current = api;
             setItem(ownerResult.value);
@@ -172,19 +233,19 @@ function RideRequestDetailContent({ requestId }: { readonly requestId: string })
         }
       })
       .finally(() => {
-        if (
-          active &&
-          isCurrentRideOperation(
-            { resourceId: contextIdentity, generation },
-            { resourceId: currentContextIdentity.current, generation: readGeneration.current },
-          )
-        )
-          setLoading(false);
+        if (isCurrentRead()) setLoading(false);
       });
-    return () => {
-      active = false;
-    };
-  }, [api, communityId, contextIdentity, protectedError, requestId, refreshToken]);
+    return () => controller.abort();
+  }, [
+    api,
+    communityId,
+    contextIdentity,
+    protectedError,
+    requestId,
+    refreshToken,
+    signedIn,
+    transport,
+  ]);
   async function update(action: "match" | "complete" | "cancel") {
     const generation = ++mutationGeneration.current;
     const authorizationGeneration = ownerAuthorizationGeneration.current;
@@ -394,6 +455,15 @@ function RideRequestDetailContent({ requestId }: { readonly requestId: string })
             rideLabel={directionLabel}
             refreshToken={refreshToken}
             onChanged={retry}
+          />
+        ) : null}
+        {communityRoom?.transport === transport &&
+        item.status === "OPEN" &&
+        requestUnexpired &&
+        Date.parse(communityRoom.expiresAt) > Date.now() ? (
+          <RideWhistleBoard
+            rideRequestId={requestId}
+            canCompose={communityRoom.interaction.canWhistle}
           />
         ) : null}
       </section>

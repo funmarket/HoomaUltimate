@@ -11,6 +11,7 @@ export function createRideCommunityInteractionRouter(
   router.get(
     "/communities/:communityId/requests/:requestId/interaction",
     asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
       response.json(
         await service.getRequestInteraction(
           getAuth(request).userId,

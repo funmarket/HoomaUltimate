@@ -38,7 +38,10 @@ async function setup() {
       { transport: { baseUrl: "http://api.test" } },
       child as never,
     );
-  return { React, wrap, RideRequestResponsePanel, RideMineResponseCard, ...testing };
+  const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
+  const wrapMember = (child: import("react").ReactNode) =>
+    wrap(React.createElement(HoomaIdentityScope, { accountId: "test-member" }, child));
+  return { React, wrap, wrapMember, RideRequestResponsePanel, RideMineResponseCard, ...testing };
 }
 
 type ResponsePanelProps = Parameters<
@@ -677,49 +680,95 @@ const communityItem = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-/** Opens the Community HOOMA NOW card for one Request with the given Request-owned reads. */
-async function openCommunityCard(
-  interaction: Record<string, unknown> | { status: number },
-  item = communityItem(),
-  ownerResponses = false,
-) {
+/** Opens the destination reached by an Open Ride card in the member community. */
+async function openCommunityRide({
+  owner = false,
+  ordinary = false,
+  denied = false,
+  beforeAccept,
+}: {
+  owner?: boolean;
+  ordinary?: boolean;
+  denied?: boolean;
+  beforeAccept?: () => Promise<void>;
+} = {}) {
   const t = await setup();
-  const { CommunityHoomaNowSection } =
-    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  const { RideRequestDetailPage } =
+    await import("../packages/frontend/src/rides/RideRequestDetailPage");
+  const { MemoryRouter } = await import("react-router-dom");
   const calls: string[] = [];
   const original = globalThis.fetch;
+  let accepted = false;
+  let offered = false;
+  const facts = () =>
+    communityItem({
+      destination: { type: "CUSTOM", label: "Sousse" },
+      status: accepted ? "MATCHED" : "OPEN",
+      ...(ordinary ? { endpointPolicy: null } : {}),
+    });
   globalThis.fetch = async (input, init) => {
-    const url = String(input);
-    calls.push(`${init?.method ?? "GET"} ${url.replace("http://api.test/api/v1", "")}`);
-    if (url.includes("/whistles/contexts/RIDE/"))
+    const path = new URL(String(input)).pathname;
+    calls.push(`${init?.method ?? "GET"} ${path}`);
+    if (path.includes("/whistles/contexts/"))
       return json({ items: [], remainingToday: 5, resetsAt: at, nextCursor: null });
-    if (url.includes("/interaction"))
-      return "status" in interaction
-        ? json(
-            { error: { code: "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN", message: "No" } },
-            interaction.status,
-          )
-        : json(interaction);
-    if (init?.method === "POST") return json(response("OFFERED"), 201);
-    if (url.endsWith("/responses/me")) return json({ response: null, canRespond: true });
-    if (url.includes("/responses"))
+    if (path.endsWith("/interaction"))
       return json({
-        items: ownerResponses
+        requestId: "request-1",
+        requester: { displayName: "Maya", username: "maya", photoUrl: null },
+        canWhistle: !owner,
+        isRequester: owner,
+      });
+    if (path.endsWith("/manage"))
+      return owner
+        ? json({
+            ...facts(),
+            requesterUserId: "test-member",
+            audience: { scope: "GLOBAL" },
+            pickupPlaceId: null,
+            pickupEventId: null,
+          })
+        : json({ error: { code: "RIDE_REQUEST_MANAGE_FORBIDDEN" } }, 403);
+    if (path.includes("/rides/communities/"))
+      return denied
+        ? json({ error: { code: "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN" } }, 403)
+        : json(facts());
+    if (path.endsWith("/accept")) {
+      await beforeAccept?.();
+      accepted = true;
+      return json(response("ACCEPTED"));
+    }
+    if (path.endsWith("/responses/me"))
+      return json({
+        response: offered ? response("OFFERED") : null,
+        canRespond: !offered && !denied && !ordinary,
+      });
+    if (path.endsWith("/responses") && init?.method === "POST") {
+      offered = true;
+      return json(response("OFFERED"), 201);
+    }
+    if (path.endsWith("/responses"))
+      return json({
+        items: owner
           ? [
               {
-                ...response("OFFERED"),
+                ...response(accepted ? "ACCEPTED" : "OFFERED"),
                 driver: { displayName: "Sami", username: "sami", photoUrl: null },
               },
             ]
           : [],
         nextCursor: null,
       });
-    return json({ items: [item], nextCursor: null });
+    throw new Error(`Unexpected fixture route: ${path}`);
   };
   const view = t.render(
-    t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+    t.wrapMember(
+      t.React.createElement(
+        MemoryRouter,
+        { initialEntries: ["/rides/requests/request-1?community=community-1"] },
+        t.React.createElement(RideRequestDetailPage, { requestId: "request-1" }),
+      ),
+    ),
   );
-  t.fireEvent.click(await view.findByText("View ride request"));
   return {
     t,
     view,
@@ -731,76 +780,56 @@ async function openCommunityCard(
   };
 }
 
-const requester = { displayName: "Maya", username: "maya", photoUrl: null };
-
-test("an eligible Community member offers a lift from the shared Request and sees no internal ID or repeated facts", async () => {
-  const card = await openCommunityCard({
-    requestId: "request-1",
-    requester,
-    canWhistle: true,
-    isRequester: false,
-  });
+test("an eligible member opens the exact scoped Ride detail and offers a lift through its existing owner", async () => {
+  const card = await openCommunityRide();
   try {
+    await card.view.findByRole("heading", { name: "Sousse" });
     card.t.fireEvent.click(await card.view.findByText("Offer a lift"));
-    await card.view.findByText("Open Ride request details");
-    assert.ok(card.calls.includes("POST /rides/requests/request-1/responses"));
-    assert.equal(card.view.queryByText(/Request ID/), null);
-    assert.equal(card.view.queryByText("Hi"), null);
-    assert.equal(card.view.getAllByText("Note: Hi").length, 1);
-    assert.equal(card.view.queryByText(/Depart:/), null);
-    // Community membership never reads the owner or pickup endpoints.
-    assert.equal(
-      card.calls.some((call) => /\/manage|meeting-point/.test(call)),
-      false,
+    await card.view.findByText("Pending");
+    assert.ok(card.calls.includes("POST /api/v1/rides/requests/request-1/responses"));
+    assert.ok(
+      card.calls.includes(
+        "GET /api/v1/rides/communities/community-1/requests/request-1/interaction",
+      ),
     );
+    await card.t.waitFor(() =>
+      assert.ok(card.calls.includes("GET /api/v1/whistles/contexts/RIDE/request-1")),
+    );
+    assert.equal(card.view.getAllByText("Hi").length, 1);
+    assert.ok(!card.view.queryByText(/Request ID|Private pickup/));
+    assert.ok(!card.calls.some((call) => call.includes("meeting-point")));
   } finally {
     card.done();
   }
 });
 
-test("the Request owner manages driver responses from the shared Request through the owner endpoint only", async () => {
-  const card = await openCommunityCard(
-    { requestId: "request-1", requester, canWhistle: false, isRequester: true },
-    communityItem(),
-    true,
-  );
+test("the owner manages driver responses through the existing Ride detail owner read", async () => {
+  const card = await openCommunityRide({ owner: true });
   try {
     await card.view.findByText("Sami (@sami)");
-    assert.ok(card.view.getByText("Manage this Ride request"));
-    assert.ok(
-      card.calls.some((call) => call.startsWith("GET /rides/requests/request-1/responses?")),
-    );
-    assert.equal(card.calls.includes("GET /rides/requests/request-1/responses/me"), false);
-    assert.equal(card.view.queryByText("Offer a lift"), null);
+    assert.ok(card.view.getByText("Edit request"));
+    assert.ok(card.calls.includes("GET /api/v1/rides/requests/request-1/manage"));
+    assert.ok(card.calls.includes("GET /api/v1/rides/requests/request-1/responses"));
+    assert.ok(!card.calls.includes("GET /api/v1/rides/requests/request-1/responses/me"));
+    assert.ok(!card.view.queryByText("Offer a lift"));
   } finally {
     card.done();
   }
 });
 
-test("an ordinary Request and an unauthorized viewer load no driver-response reads", async () => {
-  const ordinary = await openCommunityCard(
-    { requestId: "request-1", requester, canWhistle: true, isRequester: false },
-    communityItem({ endpointPolicy: null, matchDayLeg: null }),
-  );
-  try {
-    await ordinary.view.findByText("REQUESTED BY");
-    assert.equal(
-      ordinary.calls.some((call) => /\/requests\/[^/?]+\/responses/.test(call)),
-      false,
-    );
-  } finally {
-    ordinary.done();
-  }
-  const denied = await openCommunityCard({ status: 403 });
-  try {
-    await denied.view.findByRole("alert").catch(() => undefined);
-    assert.equal(denied.view.queryByText("Offer a lift"), null);
-    assert.equal(
-      denied.calls.some((call) => /\/requests\/[^/?]+\/responses/.test(call)),
-      false,
-    );
-  } finally {
-    denied.done();
+test("ordinary and denied scoped Ride details expose no driver response actions", async () => {
+  for (const options of [{ ordinary: true }, { denied: true }]) {
+    const card = await openCommunityRide(options);
+    try {
+      await card.view.findByText(
+        options.denied ? "This Ride request is no longer open to view." : "Sousse",
+      );
+      assert.ok(!card.view.queryByText("Offer a lift"));
+      assert.ok(!card.view.queryByText("Edit request"));
+      if (options.denied) assert.ok(!card.calls.some((call) => /interaction|whistles/.test(call)));
+    } finally {
+      card.done();
+    }
   }
 });
 
@@ -896,17 +925,15 @@ function activeRideTransport(options: { passenger: boolean; driver: boolean }, c
   };
 }
 
-test("HOOMA NOW shows a compact Your Ride row only for the viewer's own live accepted Rides", async () => {
+test("HOOMA shows a separate Your Ride row only for the viewer's own live accepted Rides", async () => {
   const t = await setup();
-  const { CommunityHoomaNowSection } =
-    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  const { CommunityActiveRides } =
+    await import("../packages/frontend/src/rides/CommunityActiveRides");
   const original = globalThis.fetch;
   const calls: string[] = [];
   try {
     globalThis.fetch = activeRideTransport({ passenger: true, driver: true }, calls);
-    const view = t.render(
-      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
-    );
+    const view = t.render(t.wrapMember(t.React.createElement(CommunityActiveRides)));
     await view.findByText("Tunis Airport");
     await view.findByText("Stade Olympique");
     const links = view
@@ -931,11 +958,10 @@ test("HOOMA NOW shows a compact Your Ride row only for the viewer's own live acc
 
     // A member who is neither the passenger nor the selected driver (for example a rejected driver)
     // gets empty selections from the server, so no row and no private link is rendered.
-    globalThis.fetch = activeRideTransport({ passenger: false, driver: false }, []);
-    const unrelated = t.render(
-      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
-    );
-    await unrelated.findByText(/No live Ride requests in HOOMA NOW/);
+    const emptyCalls: string[] = [];
+    globalThis.fetch = activeRideTransport({ passenger: false, driver: false }, emptyCalls);
+    const unrelated = t.render(t.wrapMember(t.React.createElement(CommunityActiveRides)));
+    await t.waitFor(() => assert.equal(emptyCalls.length, 2));
     assert.equal(unrelated.queryByText("Open Ride"), null);
   } finally {
     t.cleanup();
@@ -995,8 +1021,8 @@ test("My Rides shows each active Ride once above the category tabs and keeps eve
 
 test("Active Rides load every page and clear when authorization is lost", async () => {
   const t = await setup();
-  const { CommunityHoomaNowSection } =
-    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  const { CommunityActiveRides } =
+    await import("../packages/frontend/src/rides/CommunityActiveRides");
   Object.defineProperty(globalThis.document, "visibilityState", {
     value: "visible",
     configurable: true,
@@ -1022,9 +1048,7 @@ test("Active Rides load every page and clear when authorization is lost", async 
     });
   };
   try {
-    const view = t.render(
-      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
-    );
+    const view = t.render(t.wrapMember(t.React.createElement(CommunityActiveRides)));
     await view.findByText("First");
     await view.findByText("Second");
     denied = true;
@@ -1038,155 +1062,47 @@ test("Active Rides load every page and clear when authorization is lost", async 
   }
 });
 
-test("accepting a driver never leaves the owner without Open Ride, whichever read finishes", async () => {
-  const t = await setup();
-  const { CommunityHoomaNowSection } =
-    await import("../packages/frontend/src/discovery/HoomaNowSection");
-  const original = globalThis.fetch;
-  let accepted = false;
-  let activeReadFails = false;
-  let feedReads = 0;
-  globalThis.fetch = async (input, init) => {
-    const url = String(input);
-    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
-    if (url.includes("/whistles/contexts/"))
-      return json({ items: [], remainingToday: 5, resetsAt: at, nextCursor: null });
-    if (url.includes("/interaction"))
-      return json({ requestId: "request-1", requester, canWhistle: false, isRequester: true });
-    if (init?.method === "POST") {
-      accepted = true;
-      return json(response("ACCEPTED"));
-    }
-    if (url.includes("selection=active")) {
-      if (activeReadFails && accepted) return json({ error: { message: "down" } }, 500);
-      if (url.includes("/mine/responses?")) return json({ items: [], nextCursor: null });
-      return json({
-        offers: { items: [], nextCursor: null },
-        requests: {
-          items: accepted ? [activeRequest("request-1", "Sousse")] : [],
-          nextCursor: null,
-        },
-        participations: { items: [], nextCursor: null },
-      });
-    }
-    if (url.includes("/rides/communities/")) {
-      feedReads++;
-      return json({ items: accepted ? [] : [communityItem()], nextCursor: null });
-    }
-    return json({
-      items: [
-        {
-          ...response(accepted ? "ACCEPTED" : "OFFERED"),
-          driver: { displayName: "Sami", username: "sami", photoUrl: null },
-        },
-      ],
-      nextCursor: null,
-    });
-  };
+test("accepting a driver keeps the owner on the authorized Ride while the public card is retired", async () => {
+  const card = await openCommunityRide({ owner: true });
   try {
-    for (const failActiveRead of [false, true]) {
-      accepted = false;
-      activeReadFails = failActiveRead;
-      feedReads = 0;
-      const view = t.render(
-        t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
-      );
-      t.fireEvent.click(await view.findByText("View ride request"));
-      t.fireEvent.click(await view.findByText("Accept"));
-      // Whether or not the private list could be read, the member keeps one Open Ride entry (adopted
-      // from the accept) and the public card leaves with the feed.
-      const row = await view.findByText("YOUR RIDE · PASSENGER");
-      assert.ok(row);
-      await t.waitFor(() => assert.ok(!view.queryByText("View ride request")));
-      assert.equal(view.getAllByText("Open Ride").length, 1);
-      t.cleanup();
-    }
+    card.t.fireEvent.click(await card.view.findByText("Accept"));
+    await card.view.findByText("RIDE REQUEST · MATCHED");
+    assert.ok(card.view.getByRole("heading", { name: "Sousse" }));
+    assert.ok(card.view.getByRole("link", { name: "My Rides" }));
+    assert.ok(card.view.getByText("Mark fulfilled"));
+    await card.t.waitFor(() =>
+      assert.ok(
+        card.calls.includes("GET /api/v1/whistles/contexts/RIDE_REQUEST_RESPONSE/response-1"),
+      ),
+    );
   } finally {
-    t.cleanup();
-    globalThis.fetch = original;
+    card.done();
   }
 });
 
-test("an accepted Ride stays reachable from the member's own entry while public polling runs independently", async () => {
-  const t = await setup();
-  const { CommunityHoomaNowSection } =
-    await import("../packages/frontend/src/discovery/HoomaNowSection");
-  Object.defineProperty(globalThis.document, "visibilityState", {
-    value: "visible",
-    configurable: true,
+test("the owner retains access to the Ride while driver acceptance is in flight", async () => {
+  let finish!: () => void;
+  const holdAcceptance = new Promise<void>((resolve) => {
+    finish = resolve;
   });
-  const original = globalThis.fetch;
-  let accepted = false;
-  let activeReadable = false;
-  let releaseActive: () => void = () => undefined;
-  const activeGate = new Promise<void>((resolve) => (releaseActive = resolve));
-  globalThis.fetch = async (input, init) => {
-    const url = String(input);
-    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
-    if (url.includes("/whistles/contexts/"))
-      return json({ items: [], remainingToday: 5, resetsAt: at, nextCursor: null });
-    if (url.includes("/interaction"))
-      return json({ requestId: "request-1", requester, canWhistle: false, isRequester: true });
-    if (init?.method === "POST") {
-      accepted = true;
-      return json(response("ACCEPTED"));
-    }
-    if (url.includes("selection=active")) {
-      if (accepted) await activeGate;
-      if (url.includes("/mine/responses?")) return json({ items: [], nextCursor: null });
-      return json({
-        offers: { items: [], nextCursor: null },
-        requests: {
-          items: accepted && activeReadable ? [activeRequest("request-1", "Sousse")] : [],
-          nextCursor: null,
-        },
-        participations: { items: [], nextCursor: null },
-      });
-    }
-    if (url.includes("/rides/communities/"))
-      return json({ items: accepted ? [] : [communityItem()], nextCursor: null });
-    return json({
-      items: [
-        {
-          ...response(accepted ? "ACCEPTED" : "OFFERED"),
-          driver: { displayName: "Sami", username: "sami", photoUrl: null },
-        },
-      ],
-      nextCursor: null,
-    });
-  };
+  const card = await openCommunityRide({ owner: true, beforeAccept: () => holdAcceptance });
   try {
-    const view = t.render(
-      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
-    );
-    t.fireEvent.click(await view.findByText("View ride request"));
-    t.fireEvent.click(await view.findByText("Accept"));
-    await t.waitFor(() => assert.equal(accepted, true));
-    // The member returns to the tab: the poll's feed read no longer lists the Request, but the
-    // authorized Ride entry is not readable yet, so the accepted card (and its Open Ride) must stay.
-    t.act(() => {
-      globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
-    });
-    // The feed is authoritative: the public card leaves with the server's feed. The member's own
-    // entry is already there (adopted from the accept) although the private read is still in flight.
-    await view.findByText("YOUR RIDE · PASSENGER");
-    await t.waitFor(() => assert.ok(!view.queryByText("Hide details")));
-    assert.equal(view.getAllByText("Open Ride").length, 1);
-    // The authoritative read then confirms it: still exactly one entry.
-    activeReadable = true;
-    releaseActive();
-    await t.waitFor(() => assert.equal(view.getAllByText("YOUR RIDE · PASSENGER").length, 1));
-    assert.equal(view.getAllByText("Open Ride").length, 1);
+    card.t.fireEvent.click(await card.view.findByText("Accept"));
+    assert.ok(card.view.getByRole("heading", { name: "Sousse" }));
+    assert.ok(card.view.getByRole("link", { name: "My Rides" }));
+    finish();
+    await card.view.findByText("RIDE REQUEST · MATCHED");
+    assert.ok(card.view.getByRole("heading", { name: "Sousse" }));
   } finally {
-    t.cleanup();
-    globalThis.fetch = original;
+    finish();
+    card.done();
   }
 });
 
 test("a changed or signed-out account never sees the previous account's Active Rides", async () => {
   const t = await setup();
-  const { CommunityHoomaNowSection } =
-    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  const { CommunityActiveRides } =
+    await import("../packages/frontend/src/rides/CommunityActiveRides");
   const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
   const original = globalThis.fetch;
   let account = "account-a";
@@ -1218,7 +1134,7 @@ test("a changed or signed-out account never sees the previous account's Active R
       t.React.createElement(
         HoomaIdentityScope,
         { accountId },
-        t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" }),
+        t.React.createElement(CommunityActiveRides),
       ),
     );
   try {
@@ -1303,74 +1219,81 @@ test("the page-depth safety cap shows a lower bound instead of a complete Active
   }
 });
 
-test("the public feed stays authoritative: a Request that left it is never kept because a private read failed", async () => {
-  const t = await setup();
-  const { CommunityHoomaNowSection } =
-    await import("../packages/frontend/src/discovery/HoomaNowSection");
-  Object.defineProperty(globalThis.document, "visibilityState", {
-    value: "visible",
-    configurable: true,
-  });
-  const original = globalThis.fetch;
-  let feedHasRequest = true;
-  globalThis.fetch = async (input) => {
-    const url = String(input);
-    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
-    // Every private Ride read fails.
-    if (url.includes("selection=active")) return json({ error: { message: "down" } }, 500);
-    if (url.includes("/rides/communities/"))
-      return json({ items: feedHasRequest ? [communityItem()] : [], nextCursor: null });
-    throw new Error(`Unexpected ${url}`);
-  };
-  try {
-    const view = t.render(
-      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
+const rideBoardItem = {
+  id: "request-1",
+  destinationLabel: "Sousse",
+  pickupAreaLabel: "Ariana",
+  desiredDepartureAt: "2099-12-01T10:00:00.000Z",
+  passengerCount: 1,
+  status: "OPEN",
+  expiresAt: "2099-12-02T10:00:00.000Z",
+};
+
+async function rideBoardFixture(t: Awaited<ReturnType<typeof setup>>) {
+  const { useCommunityNowSources } =
+    await import("../packages/frontend/src/discovery/useCommunityNowSources");
+  const { CommunityActiveRides } =
+    await import("../packages/frontend/src/rides/CommunityActiveRides");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
+  const transport = { baseUrl: "http://api.test" };
+  let snapshot!: ReturnType<typeof useCommunityNowSources>;
+  function BoardProbe() {
+    snapshot = useCommunityNowSources({ kind: "HOOMA", targetId: "community-1" }, true);
+    return t.React.createElement(CommunityActiveRides);
+  }
+  const page = (accountId: string | null) =>
+    t.React.createElement(
+      HoomaFrontendProvider,
+      { transport },
+      t.React.createElement(HoomaIdentityScope, { accountId }, t.React.createElement(BoardProbe)),
     );
-    await view.findByText("View ride request");
-    // The Request is cancelled, expires, is withdrawn or the member loses access to the Community:
-    // the server stops listing it. The failing private read must not keep the advertisement alive.
-    feedHasRequest = false;
-    t.act(() => {
-      globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
+  return { page, state: () => snapshot };
+}
+
+test("a withdrawn Ride leaves the authoritative board when the private Your Ride read fails", async () => {
+  const t = await setup();
+  const fixture = await rideBoardFixture(t);
+  const original = globalThis.fetch;
+  let available = true;
+  try {
+    globalThis.fetch = async (input) => {
+      const path = String(input);
+      if (path.includes("selection=active")) return json({ error: { message: "down" } }, 500);
+      return json({
+        items: path.includes("/rides/communities/") && available ? [rideBoardItem] : [],
+      });
+    };
+    t.render(fixture.page("account-a"));
+    await t.waitFor(() => assert.equal(fixture.state().slides[0]?.card.id, rideBoardItem.id));
+    available = false;
+    await t.act(async () => {
+      await fixture.state().refresh("ride");
     });
-    await t.waitFor(() => assert.ok(!view.queryByText("View ride request")));
-    await view.findByText(/No live Ride requests in HOOMA NOW/);
+    assert.equal(fixture.state().slides.length, 0);
   } finally {
     t.cleanup();
     globalThis.fetch = original;
   }
 });
 
-test("a Request that expires far in the future never arms an out-of-range timer that spins the feed", async () => {
+test("a board Ride that expires far in the future cannot overflow the expiry timer", async () => {
   const t = await setup();
-  const { CommunityHoomaNowSection } =
-    await import("../packages/frontend/src/discovery/HoomaNowSection");
+  const fixture = await rideBoardFixture(t);
   const original = globalThis.fetch;
   const delays: number[] = [];
   const realSetTimeout = globalThis.window.setTimeout.bind(globalThis.window);
   globalThis.window.setTimeout = ((handler: TimerHandler, delay?: number, ...rest: unknown[]) => {
     delays.push(Number(delay ?? 0));
-    // A browser clamps a delay above 2^31-1 ms to 1 ms; never run such a timer here.
     return realSetTimeout(handler, delay && delay > 2147483647 ? 3_600_000 : delay, ...rest);
   }) as typeof globalThis.window.setTimeout;
-  globalThis.fetch = async (input) => {
-    const url = String(input);
-    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
-    if (url.includes("selection=active")) return json({ error: { message: "down" } }, 500);
-    if (url.includes("/rides/communities/"))
-      return json({ items: [communityItem()], nextCursor: null });
-    throw new Error(`Unexpected ${url}`);
-  };
   try {
-    const view = t.render(
-      t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
-    );
-    await view.findByText("View ride request");
+    globalThis.fetch = async (input) =>
+      json({ items: String(input).includes("/rides/communities/") ? [rideBoardItem] : [] });
+    t.render(fixture.page("account-a"));
+    await t.waitFor(() => assert.equal(fixture.state().slides.length, 1));
     assert.ok(delays.length > 0);
-    assert.ok(
-      delays.every((delay) => delay <= 2147483647),
-      `timer delays must stay within the 32-bit limit: ${delays.filter((d) => d > 2147483647)}`,
-    );
+    assert.ok(delays.every((delay) => delay <= 2147483647));
   } finally {
     globalThis.window.setTimeout = realSetTimeout as typeof globalThis.window.setTimeout;
     t.cleanup();
@@ -1433,69 +1356,29 @@ test("My Rides history and Community response state never carry over to a differ
   }
 });
 
-test("an older public feed read can never overwrite a newer one or another account's view", async () => {
+test("parallel Ride board reads are deduplicated and old results cannot cross accounts", async () => {
   const t = await setup();
-  const { CommunityHoomaNowSection } =
-    await import("../packages/frontend/src/discovery/HoomaNowSection");
-  const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
-  Object.defineProperty(globalThis.document, "visibilityState", {
-    value: "visible",
-    configurable: true,
-  });
+  const fixture = await rideBoardFixture(t);
   const original = globalThis.fetch;
-  const feedReads: Array<(items: unknown[]) => void> = [];
-  globalThis.fetch = async (input) => {
-    const url = String(input);
-    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
-    if (url.includes("selection=active")) return json({ items: [], nextCursor: null });
-    if (url.includes("/rides/communities/"))
-      return new Promise<Response>((resolve) =>
-        feedReads.push((items) => resolve(json({ items, nextCursor: null }))),
-      );
-    throw new Error(`Unexpected ${url}`);
-  };
-  const transport = { baseUrl: "http://api.test" };
-  const section = (accountId: string | null) =>
-    t.React.createElement(
-      HoomaFrontendProvider,
-      { transport },
-      t.React.createElement(
-        HoomaIdentityScope,
-        { accountId },
-        t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" }),
-      ),
-    );
+  const held: Array<(items: unknown[]) => void> = [];
   try {
-    const view = t.render(section("account-a"));
-    await t.waitFor(() => assert.equal(feedReads.length, 1));
-    await t.act(async () => feedReads[0]!([communityItem()]));
-    await view.findByText("View ride request");
-
-    // An older read (started first) resolves AFTER a newer one: the newer answer must stand.
-    t.act(() => {
-      globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
+    globalThis.fetch = async (input) => {
+      if (!String(input).includes("/rides/communities/")) return json({ items: [] });
+      return new Promise<Response>((resolve) => held.push((items) => resolve(json({ items }))));
+    };
+    const view = t.render(fixture.page("account-a"));
+    await t.waitFor(() => assert.equal(held.length, 1));
+    await t.act(async () => {
+      assert.equal(await fixture.state().refresh("ride"), false);
     });
-    t.act(() => {
-      globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
-    });
-    await t.waitFor(() => assert.equal(feedReads.length, 3));
-    await t.act(async () => feedReads[2]!([]));
-    await t.waitFor(() => assert.ok(!view.queryByText("View ride request")));
-    await t.act(async () => feedReads[1]!([communityItem()]));
-    assert.ok(!view.queryByText("View ride request"));
-
-    // A read begun for account A resolves after the identity changed: it must not appear for B.
-    t.act(() => {
-      globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
-    });
-    await t.waitFor(() => assert.equal(feedReads.length, 4));
-    view.rerender(section("account-b"));
-    await t.waitFor(() => assert.equal(feedReads.length, 5));
-    await t.act(async () => feedReads[3]!([communityItem()]));
-    assert.ok(!view.queryByText("View ride request"));
-    await t.act(async () => feedReads[4]!([]));
-    await view.findByText(/No live Ride requests in HOOMA NOW/);
+    assert.equal(held.length, 1);
+    view.rerender(fixture.page("account-b"));
+    await t.waitFor(() => assert.equal(held.length, 2));
+    await t.act(async () => held[0]!([rideBoardItem]));
+    assert.equal(fixture.state().slides.length, 0);
+    await t.act(async () => held[1]!([]));
+    assert.equal(fixture.state().sources.ride.status, "ready");
+    assert.equal(fixture.state().slides.length, 0);
   } finally {
     t.cleanup();
     globalThis.fetch = original;
@@ -1563,54 +1446,37 @@ test("an accept confirmed for a previous identity cannot touch the current accou
   }
 });
 
-test("an explicit access denial clears the Community feed at once, while a transient fault keeps it", async () => {
+test("Ride board access denial clears the card and a transient fault preserves the last read", async () => {
   const t = await setup();
-  const { CommunityHoomaNowSection } =
-    await import("../packages/frontend/src/discovery/HoomaNowSection");
-  Object.defineProperty(globalThis.document, "visibilityState", {
-    value: "visible",
-    configurable: true,
-  });
+  const fixture = await rideBoardFixture(t);
   const original = globalThis.fetch;
-  type Outcome = "ok" | "revoked" | "signed-out" | "fault";
-  let outcome: Outcome = "ok";
+  let outcome: "ok" | "revoked" | "signed-out" | "fault" = "ok";
   globalThis.fetch = async (input) => {
-    const url = String(input);
-    if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
-    if (url.includes("selection=active")) return json({ items: [], nextCursor: null });
-    if (url.includes("/rides/communities/")) {
-      if (outcome === "revoked")
-        return json(
-          { error: { code: "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN", message: "no" } },
-          403,
-        );
-      if (outcome === "signed-out")
-        return json({ error: { code: "AUTH_REQUIRED", message: "sign in" } }, 401);
-      if (outcome === "fault") return json({ error: { message: "down" } }, 500);
-      return json({ items: [communityItem()], nextCursor: null });
-    }
-    throw new Error(`Unexpected ${url}`);
+    const path = String(input);
+    if (!path.includes("/rides/communities/")) return json({ items: [] });
+    if (outcome === "revoked")
+      return json({ error: { code: "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN" } }, 403);
+    if (outcome === "signed-out") return json({ error: { code: "AUTH_REQUIRED" } }, 401);
+    if (outcome === "fault") return json({ error: { message: "down" } }, 500);
+    return json({ items: [rideBoardItem] });
   };
-  const poll = () =>
-    t.act(() => {
-      globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
-    });
   try {
     for (const denial of ["revoked", "signed-out"] as const) {
       outcome = "ok";
-      const view = t.render(
-        t.wrap(t.React.createElement(CommunityHoomaNowSection, { communityId: "community-1" })),
-      );
-      await view.findByText("View ride request");
-      // A transient fault keeps the last known feed (and says the refresh paused)...
+      t.render(fixture.page("account-a"));
+      await t.waitFor(() => assert.equal(fixture.state().slides.length, 1));
       outcome = "fault";
-      poll();
-      await view.findByText(/Live refresh paused/);
-      assert.ok(view.queryByText("View ride request"));
-      // ...but an explicit denial leaves no restricted advertisement on screen.
+      await t.act(async () => {
+        await fixture.state().refresh("ride");
+      });
+      assert.equal(fixture.state().slides.length, 1);
+      assert.equal(fixture.state().sources.ride.stale, true);
       outcome = denial;
-      poll();
-      await t.waitFor(() => assert.ok(!view.queryByText("View ride request")));
+      await t.act(async () => {
+        await fixture.state().refresh("ride");
+      });
+      assert.equal(fixture.state().slides.length, 0);
+      assert.equal(fixture.state().accessDenied, true);
       t.cleanup();
     }
   } finally {

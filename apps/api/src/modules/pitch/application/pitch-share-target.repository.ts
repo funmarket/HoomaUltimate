@@ -1,4 +1,6 @@
 import type {
+  PitchBoardBookingCard,
+  PitchBoardTargetType,
   PitchGroupBookingCard,
   PitchProposalRsvpStatus,
   PitchShareTarget,
@@ -87,6 +89,14 @@ export interface PitchShareTargetRepository {
     viewerUserId: string,
     canPromote: boolean,
   ): Promise<PitchGroupBookingCard[]>;
+  listBoardCards(
+    targetType: PitchBoardTargetType,
+    targetId: string,
+    now: Date,
+    limit: number,
+    viewerUserId: string,
+    canPromote: boolean,
+  ): Promise<PitchBoardBookingCard[]>;
 }
 
 /**

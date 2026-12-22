@@ -2,6 +2,7 @@ import { acceptedLanguages } from "../../geolocation/http/accept-language.js";
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
+  rideCommunityBoardQuerySchema,
   rideMeetingPointInputSchema,
   rideLocationReverseInputSchema,
   rideLocationSearchInputSchema,
@@ -482,12 +483,16 @@ export function createRideMemberRouter(service: RideService): Router {
   router.get(
     "/communities/:communityId/requests",
     asyncHandler(async (request, response) => {
+      const { userId } = getAuth(request);
+      const communityId = String(request.params.communityId);
+      if (request.query.view !== undefined) {
+        response.set("cache-control", "private, no-store");
+        const { limit } = rideCommunityBoardQuerySchema.parse(request.query);
+        response.json(await service.listCommunityBoardRequests(userId, communityId, limit));
+        return;
+      }
       response.json(
-        await service.listCommunityRequests(
-          getAuth(request).userId,
-          String(request.params.communityId),
-          listQuery(request.query),
-        ),
+        await service.listCommunityRequests(userId, communityId, listQuery(request.query)),
       );
     }),
   );
@@ -495,6 +500,7 @@ export function createRideMemberRouter(service: RideService): Router {
   router.get(
     "/communities/:communityId/requests/:requestId",
     asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
       response.json(
         await service.getCommunityRequest(
           getAuth(request).userId,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
+import { groupPlayBoardResponseSchema } from "@hooma/contracts/events";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
@@ -180,6 +181,19 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
 
     const groupRequest = async (cookie: string, path: string) =>
       fetch(`${base}/api/v1/events/${path}`, { headers: { cookie } });
+    const boardItems = async (cookie: string, path: string) => {
+      const response = await groupRequest(cookie, `${path}?view=board`);
+      assert.equal(response.status, 200);
+      return groupPlayBoardResponseSchema.parse(await response.json()).items;
+    };
+    const expectBoardRefusal = async (cookie: string, path: string) => {
+      const response = await groupRequest(cookie, `${path}?view=board`);
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      const body = await response.json();
+      assert.deepEqual(Object.keys(body), ["error"]);
+      assert.equal(body.error.code, "PLAY_SHARE_MEMBER_REQUIRED");
+    };
     const destinations = await groupRequest(founderCookie, "share-targets");
     assert.equal(destinations.status, 200);
     assert.ok(
@@ -209,6 +223,16 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     assert.equal(feed.status, 200);
     assert.ok((await feed.json()).items.some((match: { id: string }) => match.id === postedId));
     assert.equal((await groupRequest(outsiderCookie, groupPath)).status, 403);
+    assert.deepEqual(
+      (await boardItems(founderCookie, groupPath)).map(({ id }) => id),
+      [postedId],
+    );
+    await expectBoardRefusal(outsiderCookie, groupPath);
+    for (const query of ["view=unknown", "view=board&view=board"]) {
+      const response = await groupRequest(founderCookie, `${groupPath}?${query}`);
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).error.code, "VALIDATION_ERROR");
+    }
     const eventReadback = await fetch(`${base}/api/v1/play/matches/${postedId}`, {
       headers: { cookie: outsiderCookie },
     });
@@ -257,6 +281,7 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     assert.equal(privatePost.status, 201);
     const { id: privatePostedId } = await privatePost.json();
     const athletesPath = `shared-with/ATHLETES/${athletes.id}`;
+    await expectBoardRefusal(founderCookie, `shared-with/HOOMA/${athletes.id}`);
     const memberFeed = await groupRequest(outsiderCookie, athletesPath);
     assert.equal(memberFeed.status, 200);
     assert.deepEqual((await memberFeed.json()).items, []);
@@ -265,6 +290,7 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
         (match: { id: string }) => match.id === privatePostedId,
       ),
     );
+    assert.deepEqual(await boardItems(outsiderCookie, athletesPath), []);
     const athletesPost = await createAsFounder(
       { audience: athletesAudience },
       "Public Athletes match",
@@ -275,6 +301,10 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
       (await (await groupRequest(outsiderCookie, athletesPath)).json()).items.some(
         (match: { id: string }) => match.id === athletesPostedId,
       ),
+    );
+    assert.deepEqual(
+      (await boardItems(outsiderCookie, athletesPath)).map(({ id }) => id),
+      [athletesPostedId],
     );
     for (const visibility of ["PRIVATE", "OPEN"]) {
       const edited = await fetch(`${base}/api/v1/events/${athletesPostedId}`, {
@@ -288,12 +318,14 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
           (match: { id: string }) => match.id === athletesPostedId,
         ),
       );
+      assert.deepEqual(await boardItems(outsiderCookie, athletesPath), []);
     }
     await db.athletesMembership.updateMany({
       where: { athletesCommunityId: athletes.id, userId: outsider.userId },
       data: { leftAt: new Date() },
     });
     assert.equal((await groupRequest(outsiderCookie, athletesPath)).status, 403);
+    await expectBoardRefusal(outsiderCookie, athletesPath);
 
     const openEvent = await createPlayEvent(
       base,

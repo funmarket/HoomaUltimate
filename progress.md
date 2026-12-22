@@ -12,6 +12,39 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
 
 ## Durable implementation evidence and Pitch checklist
 
+### Community HOOMA NOW model
+
+- The frontend model defines distinct Play, Pitch and Ride cards and normalizes authorized
+  inputs by scheduled instant, card type and domain ID. The model preserves missing facts,
+  rejects invalid schedules and keeps links scoped to each card's owning resource.
+- The 12-slide limit applies after exact-link pairing. The model leaves source eligibility and
+  cutoff decisions with Events, Pitch and Ride. Focused tests cover ordering, missing facts,
+  invalid schedules and separate actions.
+- Events provides an opt-in community Play board projection through the existing member read.
+  PostgreSQL tests verify kickoff ordering before the legacy cutoff, safe venue covers, and
+  viewer-only availability and RSVP states against the existing Join action. The legacy
+  community lists still use their existing response shape.
+- Pitch provides an opt-in community board read with live bookings ordered by start time and
+  share-target card ID. The projection keeps the venue, public cover and authorized proposal
+  facts. Sharer identity and Play join eligibility are excluded. The existing Team pin order and
+  Athletes RSVP and Calendar actions keep their current ownership.
+- Ride provides an opt-in community board read ordered by departure and request ID before the
+  source limit. Its member projection exposes the destination, approximate pickup area, schedule
+  and passenger demand. Scoped Ride detail reuses the existing request Whistle after an exact
+  community interaction check. A local browser verified replies, scope changes and removal of
+  the room on expiry or matching. The existing community entry still works.
+- The standalone board composes the authorized Play, Pitch and Ride reads with independent
+  loading and retry. Exact links pair only within returned results, and the 12-slide limit
+  applies after pairing. Focused tests cover account and group changes, partial results, and
+  stable slide identity and focus during refresh.
+- The standalone Play, Pitch and Ride cards use the approved outline headers, authorized covers
+  and scoped actions. Play sends the existing RSVP command once per pending viewer and event.
+  Confirmed outcomes survive transient availability failures, and retry refreshes only the read.
+  Local integration verifies that joining leaves recorded attendance and check-ins unchanged.
+- HOOMA and Athletes mount the shared board immediately before their own Whistle Board. HOOMA
+  keeps private Your Ride separate, and Athletes keeps Calendar and Photo Board above the pair.
+  Cold-route browser checks exercise the native rail with authorized fixtures at phone widths.
+
 ### Pitch architecture recovery
 
 - Pitch presentation styles, contracts, API routes and booking persistence are divided into

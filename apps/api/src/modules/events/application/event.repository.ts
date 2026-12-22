@@ -5,6 +5,7 @@ import type {
   FootballFormatInput,
 } from "@hooma/contracts";
 import type {
+  GroupPlayBoardMatch,
   GroupPlayMatch,
   PlayShareGroup,
   PlayShareTarget,
@@ -44,6 +45,17 @@ export interface EventAccessRecord {
 }
 
 export type EventRsvpState = "CONFIRMED" | "WAITLISTED" | "CANCELLED" | "ATTENDED" | "NO_SHOW";
+
+export interface SharedPlayBoardRead {
+  readonly match: Omit<GroupPlayBoardMatch, "availability" | "joinStatus">;
+  readonly capacity: number | null;
+  readonly occupiedSeats: number;
+  readonly waitlistEnabled: boolean;
+  readonly isCreator: boolean;
+  readonly hasEntryFee: boolean;
+  readonly viewerRsvp: EventRsvpState | null;
+}
+
 export type EventPlayerInviteState = "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED";
 
 export interface EventPlayerInviteRecord {
@@ -113,6 +125,11 @@ export type AttendedClearOutcome = "CLEARED" | "NOT_MARKED" | "CHECKED_IN";
 export interface EventRepository {
   listPlayShareTargets(userId: string): Promise<PlayShareTarget[]>;
   listSharedPlay(userId: string, group: PlayShareGroup, now: Date): Promise<GroupPlayMatch[]>;
+  listSharedPlayBoard(
+    userId: string,
+    group: PlayShareGroup,
+    now: Date,
+  ): Promise<SharedPlayBoardRead[]>;
   listPublic(input: EventPublicListInput): Promise<PublicEventPage>;
   listOpenPlay(input: EventOpenPlayListInput): Promise<PublicEventPage>;
   getPublic(

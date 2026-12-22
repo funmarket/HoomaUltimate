@@ -11,6 +11,7 @@ import {
 } from "@hooma/contracts";
 import {
   eventDirectionsInputSchema,
+  groupPlayReadViewSchema,
   playShareAudienceSchema,
   playShareGroupSchema,
   playRefereeUserSearchQuerySchema,
@@ -125,7 +126,13 @@ export function createEventMemberRouter(
       });
       if (group.kind === "EVERYONE")
         throw new AppError(400, "PLAY_SHARE_GROUP_REQUIRED", "Choose a community");
-      response.json({ items: await service.listSharedPlay(getAuth(request).userId, group) });
+      const view = groupPlayReadViewSchema.parse(request.query.view);
+      const { userId } = getAuth(request);
+      const items =
+        view === "board"
+          ? await service.listSharedPlayBoard(userId, group)
+          : await service.listSharedPlay(userId, group);
+      response.json({ items });
     }),
   );
   router.get(

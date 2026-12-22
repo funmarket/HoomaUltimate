@@ -1,6 +1,4 @@
 import { useCommunityText, type CommunityTranslator } from "./use-community-text";
-import { GroupPlayMatchLinks } from "../events/GroupPlayMatchLinks";
-import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { MeResponse } from "@hooma/contracts";
 import type { CommunityRole } from "@hooma/contracts/communities";
@@ -15,7 +13,8 @@ import type {
 } from "../api";
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
-import { CommunityHoomaNowSection } from "../discovery/HoomaNowSection";
+import { CommunityNowBoard } from "../discovery/CommunityNowBoard";
+import { CommunityActiveRides } from "../rides/CommunityActiveRides";
 import { successNavigationState } from "../interaction-feedback";
 import { HoomaWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { CommunityLogo, CommunityMediaSurface } from "./CommunityMedia";
@@ -733,18 +732,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
         </div>
       ) : null}
 
-      {membership ? (
-        <>
-          <GroupPlayMatchLinks key={community.id} kind="HOOMA" targetId={community.id} />
-          <PitchGroupBookingCards targetType="COMMUNITY" targetId={community.id} />
-        </>
-      ) : null}
-
-      {membership ? (
-        <div className="hooma-lane--content">
-          <CommunityHoomaNowSection communityId={community.id} />
-        </div>
-      ) : (
+      {!membership ? (
         <div className="hooma-lane--content">
           <section
             className="hooma-now hooma-now--community is-locked"
@@ -766,10 +754,10 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
             <p className="hooma-now__state">{t("privateRides")}</p>
           </section>
         </div>
-      )}
+      ) : null}
 
       <div className="hooma-lane--content">
-        <section className="hooma-hq-grid">
+        <section className={membership ? undefined : "hooma-hq-grid"}>
           <article className="panel hooma-hq-module">
             <span className="eyebrow">{t("communityUpper")}</span>
             <h2>{t("neighborhoodHq")}</h2>
@@ -779,18 +767,26 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
               <a href="/play">{t("playNearby")}</a>
             </div>
           </article>
-          {membership ? (
-            <HoomaWhistleBoard communityId={community.id} />
-          ) : (
+          {!membership ? (
             <article className="panel hooma-hq-module whistle-module is-locked">
               <span className="eyebrow">{t("privateUpper")}</span>
               <h2>Whistle Board</h2>
               <p>{t("privateBoardHint")}</p>
               <span className="whistle-status">{t("membersOnly")}</span>
             </article>
-          )}
+          ) : null}
         </section>
       </div>
+
+      {membership ? (
+        <>
+          <CommunityActiveRides />
+          <div className="hooma-lane--content community-now-pair">
+            <CommunityNowBoard group={{ kind: "HOOMA", targetId: community.id }} isMember />
+            <HoomaWhistleBoard communityId={community.id} />
+          </div>
+        </>
+      ) : null}
 
       {membership ? (
         <div className="hooma-lane--content">

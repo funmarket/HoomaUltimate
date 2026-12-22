@@ -1,9 +1,12 @@
 import type {
+  PitchBoardBookingCard,
+  PitchBoardTargetType,
   PitchGroupBookingCard,
   PitchProposalRsvpStatus,
   PitchShareTarget,
 } from "@hooma/contracts/pitch";
-import type { PrismaClient } from "@hooma/database";
+import type { Prisma, PrismaClient } from "@hooma/database";
+import { normalizeExternalPlaceImageUrl } from "../../places/boundary/external-place-image-url.js";
 import { enqueuePitchShareTargetNotices } from "./pitch-share-target-notice.js";
 import type { PitchPlayLinkReader } from "../application/pitch-play-link.reader.js";
 import { canJoinFromPitchShare, pitchShareState } from "@hooma/domain/pitch";
@@ -12,6 +15,78 @@ import type {
   PitchShareTargetBooking,
   PitchShareTargetRepository,
 } from "../application/pitch-share-target.repository.js";
+
+const groupCardSelect = {
+  id: true,
+  promotedEntryId: true,
+  rsvps: { select: { userId: true, status: true } },
+  booking: {
+    select: {
+      id: true,
+      status: true,
+      confirmedAt: true,
+      startsAt: true,
+      endsAt: true,
+      resource: {
+        select: {
+          name: true,
+          format: true,
+          pitchCapability: {
+            select: {
+              place: { select: { id: true, name: true, city: true, timezone: true } },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.PitchBookingShareTargetSelect;
+
+type GroupCardRow = Prisma.PitchBookingShareTargetGetPayload<{ select: typeof groupCardSelect }>;
+
+const chronologicalOrder = [
+  { booking: { startsAt: "asc" } },
+  { id: "asc" },
+] satisfies Prisma.PitchBookingShareTargetOrderByWithRelationInput[];
+
+function liveCardsWhere(targetType: PitchShareTarget["targetType"], targetId: string, now: Date) {
+  return {
+    targetType,
+    targetId,
+    booking: { status: "ACTIVE", endsAt: { gt: now } },
+  } satisfies Prisma.PitchBookingShareTargetWhereInput;
+}
+
+function groupCardFacts(
+  { id, promotedEntryId, rsvps, booking }: GroupCardRow,
+  isAthletes: boolean,
+  viewerUserId: string,
+  canPromote: boolean,
+) {
+  const place = booking.resource.pitchCapability.place;
+  return {
+    cardId: id,
+    startsAt: booking.startsAt.toISOString(),
+    endsAt: booking.endsAt.toISOString(),
+    timeZone: place.timezone,
+    placeId: place.id,
+    placeName: place.name,
+    fieldName: booking.resource.name,
+    format: booking.resource.format,
+    proposal: isAthletes
+      ? {
+          counts: {
+            going: rsvps.filter((row) => row.status === "GOING").length,
+            maybe: rsvps.filter((row) => row.status === "MAYBE").length,
+            notGoing: rsvps.filter((row) => row.status === "NOT_GOING").length,
+          },
+          myStatus: rsvps.find((row) => row.userId === viewerUserId)?.status ?? null,
+          promotedEntryId,
+          canPromote: canPromote && promotedEntryId === null,
+        }
+      : null,
+  };
+}
 
 export class PrismaPitchShareTargetRepository implements PitchShareTargetRepository {
   constructor(
@@ -229,81 +304,91 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
     canPromote: boolean,
   ): Promise<PitchGroupBookingCard[]> {
     const rows = await this.db.pitchBookingShareTarget.findMany({
-      where: {
-        targetType,
-        targetId,
-        booking: { status: "ACTIVE", endsAt: { gt: now } },
-      },
-      orderBy: [
-        { pinnedAt: { sort: "desc", nulls: "last" } },
-        { booking: { startsAt: "asc" } },
-        { id: "asc" },
-      ],
+      where: liveCardsWhere(targetType, targetId, now),
+      orderBy: [{ pinnedAt: { sort: "desc", nulls: "last" } }, ...chronologicalOrder],
       take: limit,
       select: {
-        id: true,
+        ...groupCardSelect,
         pinnedAt: true,
-        promotedEntryId: true,
-        rsvps: { select: { userId: true, status: true } },
         createdBy: { select: { presentation: { select: { username: true, displayName: true } } } },
-        booking: {
-          select: {
-            id: true,
-            status: true,
-            confirmedAt: true,
-            startsAt: true,
-            endsAt: true,
-            resource: {
-              select: {
-                name: true,
-                format: true,
-                pitchCapability: {
-                  select: {
-                    place: { select: { id: true, name: true, city: true, timezone: true } },
-                  },
-                },
-              },
-            },
-          },
-        },
       },
     });
     const links = await this.playLinks.findLinks(rows.map((row) => row.booking.id));
-    return rows.map(({ id, pinnedAt, promotedEntryId, rsvps, createdBy, booking }) => {
-      const place = booking.resource.pitchCapability.place;
+    return rows.map((row) => {
+      const { booking, pinnedAt, createdBy } = row;
       const link = links.get(booking.id);
       return {
-        cardId: id,
+        ...groupCardFacts(row, targetType === "ATHLETES", viewerUserId, canPromote),
         state: pitchShareState(booking),
         canJoin: canJoinFromPitchShare(booking, now),
-        startsAt: booking.startsAt.toISOString(),
-        endsAt: booking.endsAt.toISOString(),
-        timeZone: place.timezone,
-        placeId: place.id,
-        placeName: place.name,
-        city: place.city,
-        fieldName: booking.resource.name,
-        format: booking.resource.format,
+        city: booking.resource.pitchCapability.place.city,
         playEventId: link?.status === "PUBLISHED" ? link.eventId : null,
         pinned: pinnedAt !== null,
-        proposal:
-          targetType === "ATHLETES"
-            ? {
-                counts: {
-                  going: rsvps.filter((row) => row.status === "GOING").length,
-                  maybe: rsvps.filter((row) => row.status === "MAYBE").length,
-                  notGoing: rsvps.filter((row) => row.status === "NOT_GOING").length,
-                },
-                myStatus: rsvps.find((row) => row.userId === viewerUserId)?.status ?? null,
-                promotedEntryId,
-                canPromote: canPromote && promotedEntryId === null,
-              }
-            : null,
         sharedBy: {
           username: createdBy.presentation?.username ?? "",
           displayName: createdBy.presentation?.displayName ?? "",
         },
       };
+    });
+  }
+
+  async listBoardCards(
+    targetType: PitchBoardTargetType,
+    targetId: string,
+    now: Date,
+    limit: number,
+    viewerUserId: string,
+    canPromote: boolean,
+  ): Promise<PitchBoardBookingCard[]> {
+    const rows = await this.db.pitchBookingShareTarget.findMany({
+      where: liveCardsWhere(targetType, targetId, now),
+      orderBy: chronologicalOrder,
+      take: limit,
+      select: groupCardSelect,
+    });
+    if (!rows.length) return [];
+
+    const placeIds = [
+      ...new Set(rows.map(({ booking }) => booking.resource.pitchCapability.place.id)),
+    ];
+    const [links, places] = await Promise.all([
+      this.playLinks.findLinks(
+        rows.map(({ booking }) => booking.id),
+        { openPublishedOnly: true },
+      ),
+      this.db.place.findMany({
+        where: {
+          id: { in: placeIds },
+          moderationStatus: "APPROVED",
+          archivedAt: null,
+          capabilities: { some: { kind: "PITCH", status: "APPROVED" } },
+        },
+        select: {
+          id: true,
+          images: {
+            orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+            take: 1,
+            select: { imageUrl: true },
+          },
+        },
+      }),
+    ]);
+    const covers = new Map(places.map(({ id, images }) => [id, images[0]?.imageUrl]));
+
+    return rows.flatMap((row) => {
+      const state = pitchShareState(row.booking);
+      if (state === "CANCELLED" || state === "COMPLETED") return [];
+
+      const facts = groupCardFacts(row, targetType === "ATHLETES", viewerUserId, canPromote);
+      const cover = covers.get(facts.placeId);
+      return [
+        {
+          ...facts,
+          state,
+          playEventId: links.get(row.booking.id)?.eventId ?? null,
+          coverUrl: cover ? normalizeExternalPlaceImageUrl(cover) : null,
+        },
+      ];
     });
   }
 }

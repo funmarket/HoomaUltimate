@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { footballFormatSchema } from "./football-format.js";
 import { cashCurrencySchema } from "./money.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
@@ -40,8 +41,31 @@ export const playShareTargetsResponseSchema = z.object({
 export const groupPlayMatchesResponseSchema = z.object({
   items: z.array(groupPlayMatchSchema),
 });
+export const groupPlayReadViewSchema = z.literal("board").optional();
+
+const groupPlayBoardMatchSchema = groupPlayMatchSchema
+  .extend({
+    venueLabel: z.string().nullable(),
+    format: footballFormatSchema.nullable(),
+    coverUrl: z.string().nullable(),
+    availability: z.discriminatedUnion("kind", [
+      z
+        .object({ kind: z.literal("LIMITED"), remainingSeats: z.number().int().nonnegative() })
+        .strict(),
+      z.object({ kind: z.literal("UNCAPPED") }).strict(),
+    ]),
+    joinStatus: z.enum(["CAN_JOIN", "CAN_WAITLIST", "JOINED", "WAITLISTED", "UNAVAILABLE"]),
+  })
+  .strict();
+export const groupPlayBoardResponseSchema = z
+  .object({
+    items: z.array(groupPlayBoardMatchSchema),
+  })
+  .strict();
+
 export type PlayShareTarget = Readonly<z.infer<typeof playShareTargetSchema>>;
 export type GroupPlayMatch = Readonly<z.infer<typeof groupPlayMatchSchema>>;
+export type GroupPlayBoardMatch = Readonly<z.infer<typeof groupPlayBoardMatchSchema>>;
 
 export const playPitchSurfaceSchema = z.enum([
   "NATURAL_GRASS",

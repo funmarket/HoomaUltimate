@@ -3,6 +3,7 @@ import type {
   PublicRideRequestList,
   RideContext,
   RideMineListQuery,
+  RideCommunityBoardFeed,
   RideRequestCommunityFeed,
   RideDestinationInput,
   RideEndpointPolicy,
@@ -65,6 +66,9 @@ export interface RideCommunityRequestListInput {
 export interface RideRequestRepository {
   listPublic(input: RideRequestListInput): Promise<PublicRideRequestList>;
   listForCommunity(input: RideCommunityRequestListInput): Promise<RideRequestCommunityFeed>;
+  listForCommunityBoard(
+    input: Omit<RideCommunityRequestListInput, "cursor">,
+  ): Promise<RideCommunityBoardFeed>;
   listForRequester(
     requesterUserId: string,
     input: RideMineListQuery,

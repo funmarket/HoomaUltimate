@@ -8,5 +8,9 @@ export interface PitchPlayLink {
 }
 
 export interface PitchPlayLinkReader {
-  findLinks(bookingIds: readonly string[]): Promise<ReadonlyMap<string, PitchPlayLink>>;
+  /** The board only uses published OPEN links as pairing candidates. */
+  findLinks(
+    bookingIds: readonly string[],
+    options?: { readonly openPublishedOnly: true },
+  ): Promise<ReadonlyMap<string, PitchPlayLink>>;
 }

@@ -1,0 +1,182 @@
+.community-now-pair {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.community-now {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  color: var(--hooma-palette-text);
+}
+
+.community-now h2,
+.community-now h3,
+.community-now p,
+.community-now__rail {
+  margin: 0;
+}
+
+.community-now__rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 0 12px;
+  scroll-padding-inline: 12px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline mandatory;
+  list-style: none;
+}
+
+[data-hooma-text-direction="rtl"] .community-now__rail,
+[data-hooma-text-direction="rtl"] .community-now__navigation {
+  direction: rtl;
+}
+
+.community-now__rail:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -2px;
+}
+
+.community-now__slide {
+  min-inline-size: 0;
+  scroll-snap-align: start;
+}
+
+.community-now__card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--hooma-palette-sport);
+  font-family: var(--font-ui, "Source Sans 3", system-ui, sans-serif);
+  overflow-wrap: anywhere;
+}
+
+.community-now__details {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.community-now__navigation,
+.community-now__actions,
+.community-now__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.community-now__navigation {
+  justify-content: center;
+}
+
+.community-now .hooma-touch-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+}
+
+.community-now .hooma-touch-action:focus-visible {
+  outline-offset: -3px;
+}
+
+.community-now__card h3 {
+  color: var(--hooma-palette-text-strong);
+  font: 700 1.35rem / 1.15
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  text-align: start;
+}
+
+.community-now__type {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--app-positive, var(--hooma-palette-accent));
+  font: 700 0.875rem / 1.2
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  text-transform: uppercase;
+}
+
+.community-now__type svg {
+  flex: none;
+  color: var(--hooma-palette-muted);
+}
+
+.community-now__type span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.community-now__type span::before {
+  content: "";
+  align-self: stretch;
+  border-inline-start: 1px solid var(--hooma-palette-outline);
+}
+
+.community-now__cover {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 16 / 6;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.community-now__facts,
+.community-now__route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.community-now__facts {
+  inline-size: 100%;
+  justify-content: space-between;
+  color: var(--hooma-palette-accent);
+  font-weight: 600;
+}
+
+[data-hooma-text-direction="rtl"] .community-now__route > span,
+.community-now__route:dir(rtl) > span {
+  transform: scaleX(-1);
+}
+
+.community-now__links {
+  display: grid;
+  gap: 4px;
+  inline-size: 100%;
+}
+
+.community-now__details > a.hooma-touch-action {
+  justify-self: stretch;
+}
+
+.community-now__secondary {
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+}
+
+.community-now__status {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hooma-palette-accent) 17%, var(--hooma-palette-sport));
+  color: var(--hooma-palette-text);
+  font-weight: 600;
+}
+
+.community-now__status[data-waiting="true"] {
+  background: var(--hooma-palette-raised);
+  box-shadow: inset 0 0 0 1px var(--hooma-palette-outline);
+}
