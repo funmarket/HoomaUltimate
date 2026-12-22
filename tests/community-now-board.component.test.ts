@@ -332,6 +332,30 @@ test("proposal actions preserve the Pitch card ID and keep the active slide and 
   }
 });
 
+test("foreground return refreshes Ride only, without polling Play or Pitch", async () => {
+  const f = await mount(() => jsonResponse({ items: [] }));
+  try {
+    f.show("member", community);
+    await f.waitFor(() =>
+      assert.deepEqual(f.calls.map(({ source }) => source).sort(), ["pitch", "play", "ride"]),
+    );
+    const playReads = f.calls.filter(({ source }) => source === "play").length;
+    const pitchReads = f.calls.filter(({ source }) => source === "pitch").length;
+    const rideReads = f.calls.filter(({ source }) => source === "ride").length;
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    await f.act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await f.waitFor(() =>
+      assert.equal(f.calls.filter(({ source }) => source === "ride").length, rideReads + 1),
+    );
+    assert.equal(f.calls.filter(({ source }) => source === "play").length, playReads);
+    assert.equal(f.calls.filter(({ source }) => source === "pitch").length, pitchReads);
+  } finally {
+    f.close();
+  }
+});
+
 const seats = (remainingSeats: number) => ({ kind: "LIMITED", remainingSeats });
 
 test("available combined Play serializes rapid taps and only the refreshed read changes seats", async () => {

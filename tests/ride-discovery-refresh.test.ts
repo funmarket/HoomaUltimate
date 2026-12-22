@@ -206,3 +206,70 @@ test("discovery pauses hidden polling and coalesces expiry and pagination on one
     }
   }
 });
+
+test("community Ride refresh handles staggered expiries and refreshes again on foreground return", async (t) => {
+  let now = Date.parse("2026-12-14T12:00:00Z");
+  t.mock.method(Date, "now", () => now);
+  const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  let timer: { callback: () => void; at: number } | undefined;
+  const window = {
+    setTimeout(callback: () => void, delay: number) {
+      timer = { callback, at: now + delay };
+      return 1;
+    },
+    clearTimeout() {
+      timer = undefined;
+    },
+  };
+  const descriptors = ["window", "document"].map((key) =>
+    Object.getOwnPropertyDescriptor(globalThis, key),
+  );
+  Object.defineProperty(globalThis, "window", { value: window, configurable: true });
+  Object.defineProperty(globalThis, "document", { value: document, configurable: true });
+
+  let scheduler: ReturnType<typeof startRideDiscoveryRefresh>;
+  let refreshes = 0;
+  scheduler = startRideDiscoveryRefresh(
+    async () => {
+      refreshes++;
+      if (refreshes === 1)
+        scheduler.updateCutoffs([new Date(Date.parse("2026-12-14T12:00:20Z")).toISOString()]);
+    },
+    () => {},
+  );
+  try {
+    scheduler.updateCutoffs([
+      new Date(Date.parse("2026-12-14T12:00:10Z")).toISOString(),
+      new Date(Date.parse("2026-12-14T12:00:20Z")).toISOString(),
+    ]);
+    assert.equal(timer?.at, now + 10_000);
+    now += 10_000;
+    const firstExpiry = timer;
+    timer = undefined;
+    firstExpiry?.callback();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(refreshes, 1);
+    assert.equal(timer?.at, now + 10_000);
+
+    now += 10_000;
+    const secondExpiry = timer;
+    timer = undefined;
+    secondExpiry?.callback();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(refreshes, 2);
+
+    document.dispatchEvent(new Event("visibilitychange"));
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(refreshes, 3);
+  } finally {
+    scheduler.dispose();
+    for (const [index, key] of ["window", "document"].entries()) {
+      const descriptor = descriptors[index];
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+});

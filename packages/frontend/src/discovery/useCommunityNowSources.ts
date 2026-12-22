@@ -6,7 +6,7 @@ import { HoomaApiError, type HoomaTransport } from "../http";
 import { useIdentityScope } from "../identity-scope";
 import { createPitchApi } from "../pitch/api";
 import { createRideApi } from "../rides/api";
-import { nextRideDiscoveryRefreshDelay } from "../rides/ride-discovery-refresh";
+import { startRideDiscoveryRefresh } from "../rides/ride-discovery-refresh";
 import {
   buildCommunityNowSlides,
   normalizeCommunityNowCards,
@@ -139,7 +139,7 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const activeScope = useRef<Scope | null>(null);
   const pending = useRef(new Map<CommunityNowSource, Read>());
-  const [expiryTick, setExpiryTick] = useState(0);
+  const rideScheduler = useRef<ReturnType<typeof startRideDiscoveryRefresh> | null>(null);
 
   const refresh = useCallback(
     async (source: CommunityNowSource) => {
@@ -234,21 +234,30 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
       normalizeCommunityNowCards(items),
       !sources.play.stale && sources.play.status !== "failed",
     );
-  }, [scope, accessDenied, enabled, sources, expiryTick]);
+  }, [scope, accessDenied, enabled, sources]);
 
   useEffect(() => {
     if (!scope || accessDenied || kind !== "HOOMA") return;
-    const now = Date.now();
-    const expiries = sources.ride.items.flatMap((item) =>
-      item.kind === "RIDE_NEEDED" && item.expiresAt && Date.parse(item.expiresAt) > now
-        ? [item.expiresAt]
-        : [],
+    const scheduler = startRideDiscoveryRefresh(
+      async () => {
+        await refresh("ride");
+      },
+      () => {},
     );
-    const delay = nextRideDiscoveryRefreshDelay(expiries, now);
-    if (delay === null) return;
-    const timer = window.setTimeout(() => setExpiryTick((value) => value + 1), delay);
-    return () => window.clearTimeout(timer);
-  }, [scope, accessDenied, kind, sources.ride.items, expiryTick]);
+    rideScheduler.current = scheduler;
+    return () => {
+      scheduler.dispose();
+      if (rideScheduler.current === scheduler) rideScheduler.current = null;
+    };
+  }, [scope, accessDenied, kind, refresh]);
+
+  useEffect(() => {
+    rideScheduler.current?.updateCutoffs(
+      sources.ride.items.flatMap((item) =>
+        item.kind === "RIDE_NEEDED" && item.expiresAt ? [item.expiresAt] : [],
+      ),
+    );
+  }, [scope, accessDenied, sources.ride.items]);
 
   async function revalidatePlay() {
     const previous = pending.current.get("play");

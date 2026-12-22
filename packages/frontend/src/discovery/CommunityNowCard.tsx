@@ -6,13 +6,57 @@ import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "../pitch/api";
 import { pitchReservationTimeLabel } from "../pitch/pitch-booking-labels";
 import { CarIcon } from "../ui/HoomaIcons";
-import { communityNowCopy } from "./community-now-copy";
 import type { CommunityNowCard as Card, CommunityNowSlide } from "./community-now-model";
 import type { JoinState } from "./useCommunityNowJoin";
 
 type PitchCard = Extract<Card, { kind: "PITCH_RENTAL" }>;
 type PlayCard = Extract<Card, { kind: "PLAY_MATCH" }>;
-type Copy = (typeof communityNowCopy)["en"];
+export type CommunityNowCopy = Record<
+  | "kindPlay"
+  | "kindPitch"
+  | "kindRide"
+  | "kickoff"
+  | "pitchSlot"
+  | "join"
+  | "joinWaitlist"
+  | "joining"
+  | "joined"
+  | "waitlisted"
+  | "viewGame"
+  | "viewPitch"
+  | "openRide"
+  | "uncapped"
+  | "spots"
+  | "full"
+  | "closed"
+  | "error"
+  | "availability"
+  | "confirmed"
+  | "waiting"
+  | "going"
+  | "maybe"
+  | "notGoing"
+  | "answer"
+  | "add"
+  | "calendar"
+  | "pitchError"
+  | "passengers"
+  | "sourcePlay"
+  | "sourcePitch"
+  | "sourceRide"
+  | "boardDenied"
+  | "boardLoading"
+  | "boardEmpty"
+  | "boardFailed"
+  | "boardStale"
+  | "boardRetry"
+  | "boardActivities"
+  | "boardPrevious"
+  | "boardNext"
+  | "boardVisible",
+  string
+>;
+type Copy = CommunityNowCopy;
 
 const proposalAnswers = [
   ["GOING", "going"],
@@ -21,9 +65,9 @@ const proposalAnswers = [
 ] as const;
 
 const typeLabel = {
-  PLAY_MATCH: "soccer",
-  PITCH_RENTAL: "pitch",
-  RIDE_NEEDED: "ride",
+  PLAY_MATCH: "kindPlay",
+  PITCH_RENTAL: "kindPitch",
+  RIDE_NEEDED: "kindRide",
 } as const;
 
 function CardHeader({ kind, copy }: { readonly kind: Card["kind"]; readonly copy: Copy }) {
@@ -338,6 +382,7 @@ function PitchDetails({
 
 export function CommunityNowCard({
   slide,
+  copy,
   athletesId,
   playReady,
   playStale,
@@ -347,6 +392,7 @@ export function CommunityNowCard({
   onCalendarPromoted,
 }: {
   readonly slide: CommunityNowSlide;
+  readonly copy: Copy;
   readonly athletesId: string | null;
   readonly playReady: boolean;
   readonly playStale: boolean;
@@ -356,7 +402,6 @@ export function CommunityNowCard({
   readonly onCalendarPromoted: (() => void) | undefined;
 }) {
   const { language } = useHoomaTranslation();
-  const copy = communityNowCopy[language];
   const locale = language === "ar" ? "ar-u-nu-arab" : language;
   const { card, linkedPitch } = slide;
   const pitch = card.kind === "PITCH_RENTAL" ? card : linkedPitch;

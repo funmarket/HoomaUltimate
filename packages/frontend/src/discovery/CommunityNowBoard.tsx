@@ -2,8 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "re
 import type { PlayShareGroup } from "@hooma/contracts/events";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useIdentityScope } from "../identity-scope";
-import { communityNowBoardCopy } from "./community-now-copy";
-import { CommunityNowCard } from "./CommunityNowCard";
+import { CommunityNowCard, type CommunityNowCopy } from "./CommunityNowCard";
 import { selectCommunityNowSlide, type CommunityNowSlide } from "./community-now-model";
 import { useCommunityNowJoin } from "./useCommunityNowJoin";
 import { useCommunityNowSources } from "./useCommunityNowSources";
@@ -43,8 +42,56 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
   const { sources, enabled, slides, accessDenied, refresh, revalidatePlay } =
     useCommunityNowSources(group, isMember);
   const { joins, join, retry: retryPlay } = useCommunityNowJoin(revalidatePlay);
-  const { language } = useHoomaTranslation();
-  const copy = communityNowBoardCopy[language];
+  const { language, t } = useHoomaTranslation();
+  const copy = {
+    kindPlay: t("nowBoard.kindPlay"),
+    kindPitch: t("nowBoard.kindPitch"),
+    kindRide: t("nowBoard.kindRide"),
+    kickoff: t("nowBoard.kickoff"),
+    pitchSlot: t("nowBoard.pitchSlot"),
+    join: t("nowBoard.join"),
+    joinWaitlist: t("nowBoard.joinWaitlist"),
+    joining: t("nowBoard.joining"),
+    joined: t("nowBoard.joined"),
+    waitlisted: t("nowBoard.waitlisted"),
+    viewGame: t("nowBoard.viewGame"),
+    viewPitch: t("nowBoard.viewPitch"),
+    openRide: t("nowBoard.openRide"),
+    uncapped: t("nowBoard.uncapped"),
+    spots: t("nowBoard.spots"),
+    full: t("nowBoard.full"),
+    closed: t("nowBoard.closed"),
+    error: t("nowBoard.error"),
+    availability: t("nowBoard.availability"),
+    confirmed: t("nowBoard.confirmed"),
+    waiting: t("nowBoard.waiting"),
+    going: t("nowBoard.going"),
+    maybe: t("nowBoard.maybe"),
+    notGoing: t("nowBoard.notGoing"),
+    answer: t("nowBoard.answer"),
+    add: t("nowBoard.add"),
+    calendar: t("nowBoard.calendar"),
+    pitchError: t("nowBoard.pitchError"),
+    passengers: t("nowBoard.passengers"),
+    sourcePlay: t("nowBoard.sourcePlay"),
+    sourcePitch: t("nowBoard.sourcePitch"),
+    sourceRide: t("nowBoard.sourceRide"),
+    boardDenied: t("nowBoard.boardDenied"),
+    boardLoading: t("nowBoard.boardLoading"),
+    boardEmpty: t("nowBoard.boardEmpty"),
+    boardFailed: t("nowBoard.boardFailed"),
+    boardStale: t("nowBoard.boardStale"),
+    boardRetry: t("nowBoard.boardRetry"),
+    boardActivities: t("nowBoard.boardActivities"),
+    boardPrevious: t("nowBoard.boardPrevious"),
+    boardNext: t("nowBoard.boardNext"),
+    boardVisible: t("nowBoard.boardVisible"),
+  } satisfies CommunityNowCopy;
+  const sourceLabels = {
+    play: copy.sourcePlay,
+    pitch: copy.sourcePitch,
+    ride: copy.sourceRide,
+  };
   const number = new Intl.NumberFormat(language === "ar" ? "ar-u-nu-arab" : language);
   const headingId = useId();
   const railId = useId();
@@ -155,19 +202,19 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
         HOOMA NOW
       </h2>
       {accessDenied ? (
-        <p role="status">{copy.denied}</p>
+        <p role="status">{copy.boardDenied}</p>
       ) : (
         <>
-          {loading && slides.length === 0 ? <p role="status">{copy.loading}</p> : null}
-          {empty ? <p>{copy.empty}</p> : null}
+          {loading && slides.length === 0 ? <p role="status">{copy.boardLoading}</p> : null}
+          {empty ? <p>{copy.boardEmpty}</p> : null}
           {enabled.map((source) => {
             const state = sources[source];
             if (state.status !== "failed" && !state.stale) return null;
             return (
               <div key={source} className="community-now__notice">
                 <p role="status">
-                  {copy.failed.replace("{source}", copy[source])}
-                  {state.stale ? ` ${copy.stale}` : ""}
+                  {copy.boardFailed.replace("{source}", sourceLabels[source])}
+                  {state.stale ? ` ${copy.boardStale}` : ""}
                 </p>
                 <button
                   type="button"
@@ -175,7 +222,7 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
                   disabled={state.status === "loading"}
                   onClick={() => void (source === "play" ? retryPlay() : refresh(source))}
                 >
-                  {copy.retry.replace("{source}", copy[source])}
+                  {copy.boardRetry.replace("{source}", sourceLabels[source])}
                 </button>
               </div>
             );
@@ -195,7 +242,7 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
                 }}
                 onKeyDown={onRailKeyDown}
                 tabIndex={slides.length > 1 ? 0 : undefined}
-                aria-label={copy.activities}
+                aria-label={copy.boardActivities}
               >
                 {slides.map((slide, index) => (
                   <li
@@ -213,6 +260,7 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
                   >
                     <CommunityNowCard
                       slide={slide}
+                      copy={copy}
                       athletesId={group.kind === "ATHLETES" ? group.targetId : null}
                       playStale={sources.play.stale}
                       playReady={sources.play.status === "ready" && !sources.play.stale}
@@ -237,10 +285,10 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
                     aria-disabled={selectedIndex <= 0}
                     onClick={() => move(selectedIndex - 1)}
                   >
-                    {copy.previous}
+                    {copy.boardPrevious}
                   </button>
                 ) : null}
-                <output dir="ltr" aria-label={copy.visible} aria-live="polite">
+                <output dir="ltr" aria-label={copy.boardVisible} aria-live="polite">
                   {number.format(selectedIndex + 1)} / {number.format(slides.length)}
                 </output>
                 {slides.length > 1 ? (
@@ -251,7 +299,7 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
                     aria-disabled={selectedIndex >= slides.length - 1}
                     onClick={() => move(selectedIndex + 1)}
                   >
-                    {copy.next}
+                    {copy.boardNext}
                   </button>
                 ) : null}
               </div>
