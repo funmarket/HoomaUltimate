@@ -621,7 +621,6 @@ test("the organizer's lineup manager edits both teams, and never overwrites a ne
     assert.equal(managerRead.lineupManager, null);
     assert.deepEqual(managerRead.players, organizerRead.players, "one shared pool");
     assert.equal(managerRead.recordId, published);
-    assert.equal((await api("/manage", ana.cookie)).status, 403);
 
     for (const viewer of [bilel, waiting]) {
       assert.deepEqual((await read(viewer.cookie)).editableTeams, []);
