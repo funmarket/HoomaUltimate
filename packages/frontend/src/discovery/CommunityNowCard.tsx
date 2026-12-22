@@ -144,15 +144,13 @@ function CardHeader({
   );
 }
 
-const pitchArtwork = "/pitch/reservation-turf.webp";
+const bannerArtwork = {
+  PLAY_MATCH: "/community-now/hooma-match-day-banner.png",
+  PITCH_RENTAL: "/community-now/hooma-pitch-fallback.png",
+  RIDE_NEEDED: "/community-now/hooma-ride-banner.png",
+} satisfies Record<Card["kind"], string>;
 
-function Cover({
-  url,
-  fallback,
-}: {
-  readonly url: string | null;
-  readonly fallback: string | undefined;
-}) {
+function Cover({ url, fallback }: { readonly url: string | null; readonly fallback: string }) {
   const [failed, setFailed] = useState(false);
   const src = failed ? fallback : (url ?? fallback);
   return (
@@ -490,11 +488,7 @@ export function CommunityNowCard({
 
   return (
     <article className="community-now__card" data-kind={card.kind}>
-      <Cover
-        key={photo ?? card.kind}
-        url={photo}
-        fallback={card.kind === "PITCH_RENTAL" ? pitchArtwork : undefined}
-      />
+      <Cover key={photo ?? card.kind} url={photo} fallback={bannerArtwork[card.kind]} />
       <CardHeader key={href} kind={card.kind} label={label} href={href} copy={copy} />
       <div className="community-now__body">
         {card.kind === "PLAY_MATCH" ? (
