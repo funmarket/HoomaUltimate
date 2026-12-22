@@ -937,28 +937,6 @@
   padding: 4px;
   font-size: 9px;
 }
-.formation-roster {
-  display: grid;
-  gap: 12px;
-}
-.formation-roster h3 {
-  margin: 0;
-  color: var(--app-text-strong);
-  font-size: 14px;
-}
-.formation-roster__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-.formation-roster__list span {
-  padding: 7px 9px;
-  border: 1px solid var(--app-line-strong);
-  border-radius: 999px;
-  color: var(--app-text-secondary);
-  font-size: 12px;
-}
-
 .formation-viewer-note {
   margin: 0;
   color: var(--app-text-secondary);
@@ -1007,12 +985,10 @@
   box-shadow: 0 0 0 2px #f2c94c;
 }
 .play-roster__portrait > * {
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
-}
-.formation-roster__list span[data-assigned="true"] {
-  border-color: var(--hooma-palette-accent);
-  color: var(--hooma-palette-text);
 }
 .formation-save {
   width: 100%;

@@ -358,7 +358,6 @@ const play = {
   availablePlayers: "Verfügbare Spieler",
   noConfirmed: "Noch keine bestätigten Spieler.",
   saveFormation: "Aufstellung speichern",
-  savedFormations: "Gespeicherte Aufstellungen",
   published: "Veröffentlicht",
   draft: "Entwurf",
   assignedCount: "Zugewiesen: {{count}}",

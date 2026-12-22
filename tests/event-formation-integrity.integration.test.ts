@@ -372,12 +372,42 @@ test("lineup is readable by whoever can open the game", async () => {
     });
     assert.equal(draft.status, 201);
 
+    // Saving the same lineup again, even twice at once, creates no new record; a change does.
+    const save = async (name: string, published: boolean, labelPrefix = "") => {
+      const response = await fetch(`${base}/api/v1/events/${openId}/formations`, {
+        method: "POST",
+        headers: headers(founder.cookie),
+        body: JSON.stringify({
+          name,
+          format: "FIVE_V_FIVE",
+          published,
+          slots: publishedSlots
+            .map((slot) => ({ ...slot, label: `${labelPrefix}${slot.label}` }))
+            .reverse(),
+        }),
+      });
+      assert.equal(response.status, 201);
+      return ((await response.json()) as { id: string }).id;
+    };
+    const count = () => db.formation.count({ where: { eventId: openId } });
+    const draftId = ((await draft.json()) as { id: string }).id;
+    assert.equal(await save("Draft five", false, "Draft "), draftId);
+    assert.equal(await count(), 2);
+    const twice = await Promise.all([
+      save("Draft six", false, "Draft "),
+      save("Draft six", false, "Draft "),
+    ]);
+    assert.equal(twice[0], twice[1]);
+    assert.equal(await count(), 3);
+
     const lineupOf = (eventId: string, cookie?: string) =>
       fetch(`${base}/api/v1/events/${eventId}/lineup`, {
         headers: cookie ? { cookie } : {},
       });
     const body = async (response: Response) =>
       (await response.json()) as {
+        name: string;
+        published: boolean;
         format: string;
         slots: { team: string; position: string; label: string; userId: string | null }[];
         players: { userId: string }[];
@@ -428,6 +458,37 @@ test("lineup is readable by whoever can open the game", async () => {
     const organizerLineup = await body(organizerView);
     assert.equal(keeperA(organizerLineup)?.label, "Draft A1");
     assert.deepEqual(organizerLineup.editableTeams, ["A", "B"]);
+
+    // Name, publish state and slots always describe one record, also after a save elsewhere.
+    const resave = async () => {
+      const current = await body(await lineupOf(openId, founder.cookie));
+      const before = await count();
+      const response = await fetch(`${base}/api/v1/events/${openId}/formations`, {
+        method: "POST",
+        headers: headers(founder.cookie),
+        body: JSON.stringify({
+          name: current.name,
+          format: current.format,
+          published: current.published,
+          slots: current.slots,
+        }),
+      });
+      assert.equal(response.status, 201);
+      assert.equal(await count(), before, "an unchanged save after reload adds nothing");
+      return [current.name, current.published, keeperA(current)?.label];
+    };
+    const viewerSees = async () => {
+      const seen = await body(await lineupOf(openId, outsider.cookie));
+      return [seen.name, seen.published, keeperA(seen)?.label];
+    };
+    assert.deepEqual(await resave(), ["Draft six", false, "Draft A1"]);
+    assert.deepEqual(await viewerSees(), ["Published five", true, "A1"]);
+    await save("Other tab", true, "Tab ");
+    assert.deepEqual(await resave(), ["Other tab", true, "Tab A1"]);
+    assert.deepEqual(await viewerSees(), ["Other tab", true, "Tab A1"]);
+    await save("Later draft", false, "Draft ");
+    assert.deepEqual(await resave(), ["Later draft", false, "Draft A1"]);
+    assert.deepEqual(await viewerSees(), ["Other tab", true, "Tab A1"]);
 
     const hidden = await lineupOf(privateId, outsider.cookie);
     assert.equal(hidden.status, 404);

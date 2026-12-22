@@ -352,7 +352,6 @@ const play = {
   availablePlayers: "Available players",
   noConfirmed: "No confirmed players yet.",
   saveFormation: "Save formation",
-  savedFormations: "Saved formations",
   published: "Published",
   draft: "Draft",
   assignedCount: "Assigned: {{count}}",

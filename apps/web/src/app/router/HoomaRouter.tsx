@@ -325,8 +325,8 @@ const RefereeInvitePage = lazyWithReload(() =>
   })),
 );
 const FormationBuilderPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({
-    default: m.FormationBuilderPage,
+  import("../../pages/FormationBuilderRoute").then((m) => ({
+    default: m.FormationBuilderRoutePage,
   })),
 );
 const EventChatPage = lazyWithReload(() =>

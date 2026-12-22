@@ -97,6 +97,8 @@ export type EventLineupSlot = {
   userId: string | null;
 };
 export type EventLineup = {
+  name: string | null;
+  published: boolean | null;
   format: string | null;
   slots: EventLineupSlot[];
   players: FormationRosterPlayer[];

@@ -9,8 +9,9 @@ import {
 } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
-import type { EventLineupSlot, FormationRecord, FormationRosterPlayer, PublicEvent } from "./api";
+import type { EventLineupSlot, FormationRosterPlayer, PublicEvent } from "./api";
 import "./formation-builder-pitch.css";
+import { PlayRoster, type PlayerCardComponent } from "./PlayRoster";
 import { createPlayApi } from "./play-api";
 import { useEventApi } from "./useEventApi";
 
@@ -272,7 +273,9 @@ function slotsFromLineup(
           (candidate) => candidate.team === slot.team && candidate.position === slot.position,
         );
         const match = index === -1 ? undefined : unused.splice(index, 1)[0];
-        return { ...slot, userId: match?.userId ?? null };
+        if (!match) return slot;
+        // Keep the saved placement: equal positions would otherwise swap sides on reload.
+        return { ...slot, label: match.label, x: match.x, y: match.y, userId: match.userId };
       }),
     };
   }
@@ -361,7 +364,20 @@ function PitchMarkings() {
   );
 }
 
-export function FormationBuilderPage({ eventId }: { readonly eventId: string }) {
+type CurrentRecord = {
+  readonly name: string;
+  readonly published: boolean;
+  readonly format: string;
+  readonly slots: readonly { readonly userId: string | null }[];
+};
+
+export function FormationBuilderPage({
+  eventId,
+  PlayerCard,
+}: {
+  readonly eventId: string;
+  readonly PlayerCard?: PlayerCardComponent | undefined;
+}) {
   const { t, ready } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { protectedError, transport } = useHoomaFrontend();
@@ -369,7 +385,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
   const selectRefs = useRef<Record<string, HTMLSelectElement | null>>({});
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [players, setPlayers] = useState<FormationRosterPlayer[]>([]);
-  const [formations, setFormations] = useState<FormationRecord[]>([]);
+  const [currentRecord, setCurrentRecord] = useState<CurrentRecord | null>(null);
   const [editableTeams, setEditableTeams] = useState<Team[]>([]);
   const [format, setFormat] = useState<Format>("SEVEN_V_SEVEN");
   const [formationId, setFormationId] = useState(() => defaultFormation("SEVEN_V_SEVEN").id);
@@ -400,16 +416,26 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
         const saved = lineup.slots.length
           ? slotsFromLineup(eventFormat, lineup.slots)
           : { presetId: defaultFormation(eventFormat).id, slots: makeSlots(eventFormat) };
+        // The editor starts from the one record the lineup came from, so an unchanged save
+        // stays unchanged and a draft is not published by default.
+        setCurrentRecord(
+          lineup.editableTeams.length && lineup.name !== null
+            ? {
+                name: lineup.name,
+                published: lineup.published === true,
+                format: eventFormat,
+                slots: lineup.slots,
+              }
+            : null,
+        );
+        setName(lineup.name ?? "Matchday formation");
+        setPublished(lineup.published ?? true);
         setEvent(eventResult);
         setPlayers(lineup.players);
         setEditableTeams(lineup.editableTeams);
         setFormat(eventFormat);
         setFormationId(saved.presetId);
         setSlots(saved.slots);
-        if (lineup.editableTeams.length) {
-          const formationResult = await eventApi.formations(eventId);
-          if (active) setFormations(formationResult);
-        }
       } catch (reason) {
         if (active) setError(playFailure(reason, "formationLoadError", protectedError));
       }
@@ -470,7 +496,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
     setError("");
     setSuccess("");
     try {
-      await eventApi.createFormation(eventId, {
+      const record = await eventApi.createFormation(eventId, {
         name: name.trim(),
         format,
         published,
@@ -483,7 +509,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
           userId,
         })),
       });
-      setFormations(await eventApi.formations(eventId));
+      setCurrentRecord(record);
       setSuccess(playText("formationSaved"));
     } catch (reason) {
       setError(playFailure(reason, "formationSaveError", protectedError));
@@ -578,6 +604,19 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
                       .filter((slot) => slot.team === team)
                       .map((slot) => {
                         const player = slot.userId ? byId.get(slot.userId) : undefined;
+                        const marker = (
+                          <>
+                            <span className="formation-slot__marker formation-slot__marker--game">
+                              <PlayerPortrait player={player} fallback={slot.position} />
+                              {player ? (
+                                <span className="formation-slot__position">{slot.position}</span>
+                              ) : null}
+                            </span>
+                            {player ? (
+                              <span className="formation-slot__name">{playerName(player)}</span>
+                            ) : null}
+                          </>
+                        );
                         return (
                           <div
                             className="formation-slot formation-slot--game"
@@ -595,24 +634,10 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
                                   position: slot.position,
                                 })}
                               >
-                                <span className="formation-slot__marker formation-slot__marker--game">
-                                  <PlayerPortrait player={player} fallback={slot.label} />
-                                  <span className="formation-slot__position">{slot.position}</span>
-                                </span>
-                                <span className="formation-slot__name">
-                                  {player ? playerName(player) : slot.position}
-                                </span>
+                                {marker}
                               </button>
                             ) : (
-                              <div className="formation-slot__tap-target">
-                                <span className="formation-slot__marker formation-slot__marker--game">
-                                  <PlayerPortrait player={player} fallback={slot.label} />
-                                  <span className="formation-slot__position">{slot.position}</span>
-                                </span>
-                                <span className="formation-slot__name">
-                                  {player ? playerName(player) : slot.position}
-                                </span>
-                              </div>
+                              <div className="formation-slot__tap-target">{marker}</div>
                             )}
                             {canEditTeam(team) ? (
                               <select
@@ -623,7 +648,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
                                 value={slot.userId || ""}
                                 onChange={(event) => assign(slot.id, event.target.value)}
                               >
-                                <option value="">{slot.position}</option>
+                                <option value="">—</option>
                                 {players.map((candidate) => (
                                   <option
                                     value={candidate.userId}
@@ -674,24 +699,10 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
           })}
         </div>
 
+        {event ? <PlayRoster players={players} PlayerCard={PlayerCard} /> : null}
+
         {editing ? (
           <>
-            <section className="formation-roster panel">
-              <div>
-                <p className="eyebrow">{t("confirmedRoster")}</p>
-                <h2>{t("availablePlayers")}</h2>
-              </div>
-              <div className="formation-roster__list">
-                {players.map((player) => (
-                  <span key={player.userId} data-assigned={assigned.has(player.userId)}>
-                    {playerName(player)}
-                    {player.status === "ATTENDED" ? " · checked in" : ""}
-                  </span>
-                ))}
-                {!players.length ? <p className="muted">{t("noConfirmed")}</p> : null}
-              </div>
-            </section>
-
             <button
               className="formation-save"
               type="button"
@@ -705,21 +716,22 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
         ) : null}
         {error ? <p className="error">{error}</p> : null}
 
-        {formations.length ? (
+        {currentRecord ? (
           <section className="formation-history">
-            <p className="eyebrow">{t("savedFormations")}</p>
-            {formations.map((formation) => (
-              <article className="panel" key={formation.id}>
-                <strong>{formation.name}</strong>
-                <span>
-                  {formation.format.replaceAll("_", " ")} ·{" "}
-                  {t("assignedCount", {
-                    count: formation.slots.filter((slot) => slot.userId).length,
-                  })}{" "}
-                  · {formation.published ? t("published") : t("draft")}
-                </span>
-              </article>
-            ))}
+            <p className="eyebrow">{t("formation")}</p>
+            <article className="panel">
+              <strong>{currentRecord.name}</strong>
+              <span>
+                {isFormat(currentRecord.format)
+                  ? formatLabel(currentRecord.format)
+                  : currentRecord.format}{" "}
+                ·{" "}
+                {t("assignedCount", {
+                  count: currentRecord.slots.filter((slot) => slot.userId).length,
+                })}{" "}
+                · {currentRecord.published ? t("published") : t("draft")}
+              </span>
+            </article>
           </section>
         ) : null}
       </section>

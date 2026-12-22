@@ -65,6 +65,8 @@ export interface PreviousPlayerForInvite {
 }
 
 export interface LineupFormation {
+  readonly name: string;
+  readonly published: boolean;
   readonly format: FootballFormatInput;
   readonly slots: readonly {
     readonly team: "A" | "B";
