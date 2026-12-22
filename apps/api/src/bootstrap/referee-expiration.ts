@@ -45,6 +45,7 @@ export async function expireRefereeBoards(
                 phase: "FULL_TIME",
                 report: { status: "SUBMITTED" },
                 OR: [
+                  { playEventId: { not: null } },
                   { teamGameId: { not: null } },
                   { privateFixtureId: { not: null } },
                   { match: { tournament: { competition: "LEAGUE" } } },

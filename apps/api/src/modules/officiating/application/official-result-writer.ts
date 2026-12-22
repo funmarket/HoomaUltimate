@@ -10,7 +10,8 @@ export interface OfficialResultWriter {
     context:
       | { type: "TOURNAMENT"; tournamentId: string; matchId: string }
       | { type: "TEAM_GAME"; gameId: string }
-      | { type: "PRIVATE"; fixtureId: string };
+      | { type: "PRIVATE"; fixtureId: string }
+      | { type: "PLAY"; eventId: string };
     homeScore: number;
     awayScore: number;
     reportRef: string;

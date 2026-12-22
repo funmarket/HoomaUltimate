@@ -216,10 +216,14 @@ export interface FixtureTx {
   setDeviceCommandTime?(at: Date | null): void;
   deviceCommandTime?(): Date | null;
   /**
-   * Serialises every command on the fixture: locks the owning Tournament row first (the same lock Tournament's own
-   * result and participant writes take), then the board row, then returns the board read after those locks.
+   * Locks the fixture owner before the Board and returns the Board after both locks are held.
+   * The sealed Play exception serves only seal retries and Worker races.
    */
-  lockBoard(tournamentId: string, tournamentMatchId: string): Promise<BoardRow>;
+  lockBoard(
+    tournamentId: string,
+    tournamentMatchId: string,
+    allowSealedPlayRetry?: boolean,
+  ): Promise<BoardRow>;
   tournamentKickoffFixture?(
     tournamentId: string,
     matchId: string,

@@ -7,10 +7,11 @@ import { officiatingStateSchema } from "@hooma/contracts/officiating";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiration.js";
+import { createPitchBookingEventCancelHandler } from "../apps/worker/src/events/pitch-booking-event-cancel.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 
 const db = getDatabaseClient();
-test("Play creates, appoints and replaces referees under Event owner lock without an official result writer", async (t) => {
+test("Play creates, appoints and replaces referees under Event owner lock and finalizes Events-owned official results", async (t) => {
   const config = loadApiConfig({
     ...process.env,
     NODE_ENV: "test",
@@ -61,6 +62,7 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
   });
   // Registered before any game exists, so a failing assertion cannot leave rows behind.
   t.after(async () => {
+    await db.playOfficialResult.deleteMany({ where: { event: { communityId: community.id } } });
     await db.officiatingMatch.deleteMany({ where: { playEvent: { communityId: community.id } } });
     await db.event.deleteMany({ where: { communityId: community.id } });
     await db.community.delete({ where: { id: community.id } });
@@ -160,6 +162,12 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
   assert.equal(unassigned.status, 201, await unassigned.clone().text());
   const unassignedId = (await unassigned.json()).id as string;
   assert.equal(await db.officiatingMatch.count({ where: { playEventId: unassignedId } }), 0);
+  const untrackedComplete = await fetch(`${origin}/api/v1/events/${unassignedId}/complete`, {
+    method: "POST",
+    headers: { origin: config.WEB_ORIGIN, cookie: organizer.cookie },
+  });
+  assert.equal(untrackedComplete.status, 200, await untrackedComplete.clone().text());
+  assert.equal(await db.playOfficialResult.count({ where: { eventId: unassignedId } }), 0);
 
   const created = await create(organizer, "Play Board", `@${general.username}`);
   assert.equal(created.status, 201, await created.clone().text());
@@ -372,22 +380,37 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
     }),
     after,
   );
-  assert.ok(after.operationalDeadlineAt);
-  assert.equal(await expireRefereeBoards(db, after.operationalDeadlineAt), 1);
+  board = await state(current, "/period", {
+    command: "PAUSE",
+    expectedRevision: board.revision,
+  });
+  assert.ok(board.pausedAt);
+  const pausedBoard = await db.officiatingMatch.findUniqueOrThrow({ where: { id: after.id } });
+  assert.ok(pausedBoard.operationalDeadlineAt);
+  assert.equal(
+    await expireRefereeBoards(db, new Date(pausedBoard.operationalDeadlineAt.getTime() - 1)),
+    0,
+  );
+  assert.equal(await expireRefereeBoards(db, pausedBoard.operationalDeadlineAt), 1);
   board = await state(current);
   assert.equal(board.phase, "FULL_TIME");
-  assert.equal(board.viewer.canSealReport, false);
+  assert.equal(board.viewer.canSealReport, true);
+  assert.equal(board.report?.status, "SUBMITTED");
+  assert.equal(await db.playOfficialResult.count({ where: { eventId: event.id } }), 0);
+  assert.ok(board.reviewDeadlineAt);
   assert.equal(
-    (
-      await request(current, "/period", {
-        command: "SEAL_REPORT",
-        expectedRevision: board.revision,
-      })
-    ).status,
-    409,
+    await expireRefereeBoards(db, new Date(new Date(board.reviewDeadlineAt).getTime() - 1)),
+    0,
   );
-  assert.equal(await db.officiatingReport.count({ where: { officiatingMatchId: after.id } }), 0);
+  assert.ok(board.report.id);
   assert.deepEqual(await db.event.findUnique({ where: { id: event.id } }), event);
+
+  assert.equal(await expireRefereeBoards(db, new Date(board.reviewDeadlineAt)), 1);
+  const workerResult = await db.playOfficialResult.findUniqueOrThrow({
+    where: { eventId: event.id },
+  });
+  assert.deepEqual([workerResult.homeScore, workerResult.awayScore], [0, 0]);
+  assert.equal((await state(current)).report?.status, "CONFIRMED");
 
   const extraPlayers = await Promise.all(
     Array.from({ length: 7 }, (_, index) => session(`side${index}`)),
@@ -475,7 +498,42 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
         "FIVE_V_FIVE",
       );
       assert.equal(await db.eventRsvp.count({ where: { eventId: id, status: "ATTENDED" } }), 0);
-      if (homeCount === 0 || awayCount > 0) return;
+      if (homeCount === 0) {
+        const clock = await db.officiatingMatch.findUniqueOrThrow({ where: { playEventId: id } });
+        assert.ok(clock.operationalDeadlineAt);
+        assert.equal(await expireRefereeBoards(db, clock.operationalDeadlineAt), 1);
+        const zeroReview = await read(general);
+        assert.ok(zeroReview.reviewDeadlineAt && zeroReview.report?.id);
+        const [manual] = await Promise.all([
+          call(general, "/period", {
+            command: "SEAL_REPORT",
+            reportId: zeroReview.report.id,
+            expectedRevision: zeroReview.revision,
+          }),
+          expireRefereeBoards(db, new Date(zeroReview.reviewDeadlineAt)),
+        ]);
+        assert.equal(manual.status, 200, await manual.clone().text());
+        assert.equal(await db.playOfficialResult.count({ where: { eventId: id } }), 1);
+        return;
+      }
+      if (awayCount > 0) {
+        // This is the shape left by the old Play cutoff. It carries no review to seal.
+        await db.officiatingMatch.update({
+          where: { playEventId: id },
+          data: {
+            phase: "FULL_TIME",
+            periodStartedAt: null,
+            operationalDeadlineAt: null,
+            timedOutAt: new Date(),
+          },
+        });
+        const legacy = await read(general);
+        assert.equal(legacy.report, null);
+        assert.equal(legacy.viewer.canSealReport, false);
+        assert.equal(await expireRefereeBoards(db), 0);
+        assert.equal(await db.playOfficialResult.count({ where: { eventId: id } }), 0);
+        return;
+      }
 
       const foul = await read(general, "/events", {
         kind: "FOUL",
@@ -534,6 +592,153 @@ test("Play creates, appoints and replaces referees under Event owner lock withou
           ["CARD", "AWAY", null],
           ["FOUL", "AWAY", null],
         ],
+      );
+      const interval = await read(general, "/period", {
+        command: "END_FIRST_PERIOD",
+        expectedRevision: persisted.revision,
+      });
+      await db.officiatingMatch.update({
+        where: { playEventId: id },
+        data: { halfTimeEndsAt: new Date(0) },
+      });
+      const secondHalf = await read(general, "/period", {
+        command: "START_SECOND_HALF",
+        expectedRevision: interval.revision,
+      });
+      const review = await read(general, "/period", {
+        command: "FULL_TIME",
+        expectedRevision: secondHalf.revision,
+      });
+      assert.equal(review.report?.status, "SUBMITTED");
+      assert.ok(review.report.id);
+      assert.equal(await db.playOfficialResult.count({ where: { eventId: id } }), 0);
+      const corrected = await read(general, "/events", {
+        kind: "GOAL",
+        side: "HOME",
+        playerUserId: extraPlayers[0]!.userId,
+        correctsEventId: named.timeline.find((entry) => entry.kind === "GOAL")!.id,
+        commandKey: randomUUID(),
+        expectedRevision: review.revision,
+      });
+      const seal = {
+        command: "SEAL_REPORT",
+        expectedRevision: corrected.revision,
+        reportId: review.report.id,
+      };
+      const dirtyRecordingId = randomUUID();
+      await db.officiatingDeviceRecording.create({
+        data: {
+          id: dirtyRecordingId,
+          official: { connect: { id: general.userId } },
+          tokenDigest: randomUUID(),
+          officiatingMatch: { connect: { playEventId: id } },
+          clientClockAnchor: new Date(),
+          serverClockAnchor: new Date(),
+        },
+      });
+      assert.equal((await call(general, "/period", seal)).status, 409);
+      assert.equal(await db.playOfficialResult.count({ where: { eventId: id } }), 0);
+      assert.ok(review.reviewDeadlineAt);
+      assert.equal(await expireRefereeBoards(db, new Date(review.reviewDeadlineAt)), 0);
+      await db.officiatingDeviceRecording.update({
+        where: { id: dirtyRecordingId },
+        data: { state: "OVERRIDDEN" },
+      });
+      assert.equal((await call(general, "/period", seal)).status, 409);
+      assert.equal(await db.playOfficialResult.count({ where: { eventId: id } }), 0);
+      await db.officiatingDeviceRecording.delete({ where: { id: dirtyRecordingId } });
+      for (const invalid of [
+        { ...seal, reportId: randomUUID() },
+        { ...seal, expectedRevision: corrected.revision - 1 },
+      ]) {
+        assert.equal((await call(general, "/period", invalid)).status, 409);
+      }
+      assert.equal(await db.playOfficialResult.count({ where: { eventId: id } }), 0);
+      const eventPath = `/api/v1/events/${id}`;
+      const ownerAction = (suffix: string) => request(organizer, suffix, {}, "POST", eventPath);
+      assert.equal((await call(organizer, "/period", seal)).status, 403);
+      const bookingId = randomUUID();
+      await db.event.update({ where: { id }, data: { pitchBookingId: bookingId } });
+      const pitchCancel = createPitchBookingEventCancelHandler(db);
+      const release = {
+        payload: { bookingId, cancelledAt: new Date().toISOString() },
+      } as Parameters<typeof pitchCancel>[0];
+      await pitchCancel(release);
+      assert.equal((await db.event.findUniqueOrThrow({ where: { id } })).status, "PUBLISHED");
+
+      // Force failure after the owner writes, so rollback must undo both the result and Event completion.
+      await db.$executeRawUnsafe(`
+        CREATE FUNCTION reject_play_seal_test() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'test report confirmation rollback'; END; $$
+      `);
+      try {
+        await db.$executeRawUnsafe(`
+          CREATE TRIGGER reject_play_seal_test BEFORE UPDATE ON "OfficiatingReport"
+          FOR EACH ROW WHEN (NEW.status = 'CONFIRMED') EXECUTE FUNCTION reject_play_seal_test()
+        `);
+        assert.equal((await call(general, "/period", seal)).status, 500);
+        assert.equal(await db.playOfficialResult.count({ where: { eventId: id } }), 0);
+        assert.equal((await db.event.findUniqueOrThrow({ where: { id } })).status, "PUBLISHED");
+        assert.equal((await read(general)).report?.status, "SUBMITTED");
+      } finally {
+        await db.$executeRawUnsafe(
+          'DROP TRIGGER IF EXISTS reject_play_seal_test ON "OfficiatingReport"',
+        );
+        await db.$executeRawUnsafe("DROP FUNCTION reject_play_seal_test()");
+      }
+
+      const [sealed, complete, cancel] = await Promise.all([
+        read(general, "/period", seal),
+        ownerAction("/complete"),
+        ownerAction("/cancel"),
+        pitchCancel(release),
+      ]);
+      assert.equal(complete.status, 409);
+      assert.equal(cancel.status, 409);
+      assert.equal(sealed.report?.status, "CONFIRMED");
+      assert.equal(sealed.fixture.completed, true);
+      assert.equal((await read(general, "/period", seal)).revision, sealed.revision);
+      assert.equal((await read(general)).report?.status, "CONFIRMED");
+      assert.equal(await db.eventRsvp.count({ where: { eventId: id, status: "ATTENDED" } }), 0);
+      assert.equal(
+        (await call(general, "/period", { ...seal, expectedRevision: sealed.revision })).status,
+        409,
+      );
+      assert.equal(
+        (
+          await call(general, "/events", {
+            kind: "FOUL",
+            side: "AWAY",
+            playerUserId: null,
+            commandKey: randomUUID(),
+            expectedRevision: sealed.revision,
+          })
+        ).status,
+        404,
+      );
+      const managed = await request(organizer, "/manage", undefined, "GET", eventPath);
+      assert.equal(managed.status, 200, await managed.clone().text());
+      assert.deepEqual((await managed.json()).officialResult, { homeScore: 1, awayScore: 0 });
+      assert.notEqual(
+        (await request(outsider, "/manage", undefined, "GET", eventPath)).status,
+        200,
+      );
+
+      const result = await db.playOfficialResult.findUniqueOrThrow({ where: { eventId: id } });
+      assert.deepEqual(
+        [result.homeScore, result.awayScore, result.reportId],
+        [1, 0, review.report.id],
+      );
+      assert.ok(
+        Array.isArray(result.facts) &&
+          result.facts.some(
+            (fact) =>
+              fact &&
+              typeof fact === "object" &&
+              !Array.isArray(fact) &&
+              fact.userId === extraPlayers[0]!.userId &&
+              fact.goals === 1,
+          ),
       );
     });
   }

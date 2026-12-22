@@ -471,6 +471,13 @@ export class PrismaEventRepository implements EventRepository {
     return this.serializePage(rows, input.limit, false);
   }
 
+  async getPlayOfficialResult(eventId: string) {
+    return this.db.playOfficialResult.findUnique({
+      where: { eventId, report: { status: "CONFIRMED" }, event: { status: "COMPLETED" } },
+      select: { homeScore: true, awayScore: true },
+    });
+  }
+
   async getPublic(eventId: string, includeCancelled = false, includePlayCreator = false) {
     const row = await this.db.event.findFirst({
       where: {
@@ -1060,9 +1067,10 @@ export class PrismaEventRepository implements EventRepository {
       await lockEvent(tx, eventId);
       const event = await tx.event.findUniqueOrThrow({
         where: { id: eventId },
-        select: { status: true },
+        select: { status: true, officiatingMatch: { select: { kickedOffAt: true } } },
       });
-      if (event.status !== "PUBLISHED") throw new Error("EVENT_NOT_CANCELLABLE");
+      if (event.status !== "PUBLISHED" || event.officiatingMatch?.kickedOffAt)
+        throw new Error("EVENT_NOT_CANCELLABLE");
       // Cancelling frees the reservation so the customer can open a new game on it.
       await tx.event.update({
         where: { id: eventId },
@@ -1092,9 +1100,10 @@ export class PrismaEventRepository implements EventRepository {
       await lockEvent(tx, eventId);
       const event = await tx.event.findUniqueOrThrow({
         where: { id: eventId },
-        select: { status: true },
+        select: { status: true, officiatingMatch: { select: { kickedOffAt: true } } },
       });
-      if (event.status !== "PUBLISHED") throw new Error("EVENT_NOT_COMPLETABLE");
+      if (event.status !== "PUBLISHED" || event.officiatingMatch?.kickedOffAt)
+        throw new Error("EVENT_NOT_COMPLETABLE");
       await tx.event.update({ where: { id: eventId }, data: { status: "COMPLETED" } });
       await tx.eventPlayerInvite.updateMany({
         where: { eventId, status: "PENDING" },

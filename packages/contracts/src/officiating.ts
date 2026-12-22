@@ -239,6 +239,7 @@ export const officiatingReportActionSchema = z.object({
 
 /** The official report as stored. Shown to the people running the board only. */
 export const officiatingReportSchema = z.object({
+  id: id.optional(),
   submittedAt: z.string().datetime(),
   submittedByName: z.string().nullable(),
   boardRevision: z.number().int().min(1),
@@ -462,6 +463,7 @@ export const officiatingPeriodSchema = z
       "ANNOUNCE_WINNER",
     ]),
     expectedRevision: revision,
+    reportId: id.optional(),
     preparation: officiatingPreparationInputSchema.optional(),
     shootoutCommand: z
       .object({

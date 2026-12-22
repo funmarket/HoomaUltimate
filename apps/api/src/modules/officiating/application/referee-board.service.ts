@@ -856,7 +856,7 @@ export class RefereeBoardService {
     input: OfficiatingPeriod,
   ): Promise<OfficiatingState> {
     const fixture = await this.requireFixture(actorUserId, tournamentId, tournamentMatchId);
-    // Competition kickoff requires its official result path. Play may record Board facts but cannot finalize an Event.
+    // Play kickoff uses its own Event result path independently of the competition rollout flag.
     if (input.command === "KICKOFF" && !this.confirmation.enabled && !fixture.playEventId) {
       throw new OfficiatingError(
         "OFFICIATING_CONFIRMATION_NOT_ENABLED",
@@ -864,7 +864,11 @@ export class RefereeBoardService {
       );
     }
     await this.store.transaction(async (tx) => {
-      const board = await tx.lockBoard(tournamentId, tournamentMatchId);
+      const board = await tx.lockBoard(
+        tournamentId,
+        tournamentMatchId,
+        Boolean(fixture.playEventId && input.command === "SEAL_REPORT"),
+      );
       const now = tx.deviceCommandTime?.() ?? this.now();
       if (
         fixture.privateFixtureId &&
@@ -964,7 +968,18 @@ export class RefereeBoardService {
       if (input.command === "SEAL_REPORT" && tx.finalizeResult) {
         const official = await this.requireActiveOfficial(tx, board, actorUserId, now, true);
         const report = await tx.findReport(board.id);
+        if (fixture.playEventId && (input.reportId !== report?.id || !report || input.shootout)) {
+          throw new OfficiatingError(
+            "OFFICIATING_INVALID_TRANSITION",
+            "Choose the current Play report",
+          );
+        }
         if (report?.status === "CONFIRMED") {
+          if (fixture.playEventId)
+            this.requireRevision(
+              { ...board, revision: report.boardRevision - 1 },
+              input.expectedRevision,
+            );
           if (
             input.shootout &&
             (input.shootout.home !== report.homePenalties ||
@@ -1584,8 +1599,7 @@ export class RefereeBoardService {
 
   /** The Worker advances the same lifecycle under the same owner-first lock. */
   async expire(
-    context:
-      Parameters<OfficialResultWriter["apply"]>[0]["context"] | { type: "PLAY"; eventId: string },
+    context: Parameters<OfficialResultWriter["apply"]>[0]["context"],
     cutoff: Date,
     competition?: RefereeFixture["competition"],
   ): Promise<boolean> {
@@ -1606,8 +1620,8 @@ export class RefereeBoardService {
             ? context.eventId
             : context.matchId;
     return this.store.transaction(async (tx) => {
-      const board = await tx.lockBoard(ownerId, matchId);
-      if ((!tx.finalizeResult && context.type !== "PLAY") || !board.kickedOffAt) return false;
+      const board = await tx.lockBoard(ownerId, matchId, context.type === "PLAY");
+      if (!tx.finalizeResult || !board.kickedOffAt) return false;
       const official = await tx.openAssignment(board.id);
       if (official?.status !== "ACTIVE") return false;
       if (
@@ -1686,7 +1700,10 @@ export class RefereeBoardService {
           !report.advancementMethod
         )
           return false;
+        if (context.type === "PLAY" && !(await this.hasResolvedDeviceEvidence(tx, board, false)))
+          return false;
         const fixture = {
+          ...(context.type === "PLAY" && { playEventId: context.eventId }),
           ...(context.type === "TEAM_GAME" && { teamGameId: context.gameId }),
           ...(context.type === "PRIVATE" && {
             privateFixtureId: context.fixtureId,
@@ -1723,7 +1740,6 @@ export class RefereeBoardService {
         extraTimeHalfTimeEndsAt: null,
         revision: board.revision + 1,
       });
-      if (context.type === "PLAY") return true;
       const events = await tx.listEvents(board.id);
       const score = goalsFor(effectiveMatchEvents(events));
       if (competition === "KNOCKOUT" && score.home === score.away) {
@@ -1805,7 +1821,10 @@ export class RefereeBoardService {
     tx: FixtureTx,
     board: BoardRow,
     report: ReportRow,
-    fixture: Pick<RefereeFixture, "teamGameId" | "privateFixtureId" | "competition">,
+    fixture: Pick<
+      RefereeFixture,
+      "teamGameId" | "privateFixtureId" | "playEventId" | "competition"
+    >,
     tournamentId: string,
     matchId: string,
     officialUserId: string,
@@ -1813,7 +1832,7 @@ export class RefereeBoardService {
     now: Date,
     shootout?: { home: number; away: number },
   ): Promise<void> {
-    if (!(await this.hasResolvedDeviceEvidence(tx, board))) {
+    if (!(await this.hasResolvedDeviceEvidence(tx, board, !fixture.playEventId))) {
       throw new OfficiatingError(
         "OFFICIATING_DEVICE_CONFLICT",
         "The original recording must be synchronized and closed before sealing",
@@ -1854,11 +1873,13 @@ export class RefereeBoardService {
     const revision = board.revision + 1;
     const factsDigest = eventLogDigest(events);
     await tx.finalizeResult!({
-      context: fixture.privateFixtureId
-        ? { type: "PRIVATE", fixtureId: fixture.privateFixtureId }
-        : fixture.teamGameId
-          ? { type: "TEAM_GAME", gameId: fixture.teamGameId }
-          : { type: "TOURNAMENT", tournamentId, matchId },
+      context: fixture.playEventId
+        ? { type: "PLAY", eventId: fixture.playEventId }
+        : fixture.privateFixtureId
+          ? { type: "PRIVATE", fixtureId: fixture.privateFixtureId }
+          : fixture.teamGameId
+            ? { type: "TEAM_GAME", gameId: fixture.teamGameId }
+            : { type: "TOURNAMENT", tournamentId, matchId },
       homeScore: score.home,
       awayScore: score.away,
       reportRef: report.id,
@@ -2723,9 +2744,14 @@ export class RefereeBoardService {
     };
   }
 
-  private async hasResolvedDeviceEvidence(tx: FixtureTx, board: BoardRow): Promise<boolean> {
+  private async hasResolvedDeviceEvidence(
+    tx: FixtureTx,
+    board: BoardRow,
+    allowOverride = true,
+  ): Promise<boolean> {
     const recording = await tx.latestDeviceRecording(board.id);
-    if (!recording || recording.state === "OVERRIDDEN") return true;
+    if (!recording) return true;
+    if (recording.state === "OVERRIDDEN") return allowOverride;
     if (
       recording.state !== "CLOSED" ||
       recording.closureSequence === null ||
@@ -3255,6 +3281,7 @@ export class RefereeBoardService {
       report:
         privileged && report
           ? {
+              ...(fixture.playEventId && { id: report.id }),
               submittedAt: report.submittedAt.toISOString(),
               submittedByName: names.get(report.submittedByUserId) ?? null,
               boardRevision: report.boardRevision,
