@@ -416,6 +416,8 @@ RideRequest audiences are `GLOBAL` or `COMMUNITY`. User-facing `Everyone` create
 
 Community-scoped RideRequests are excluded from public Ride request discovery and public exact-ID Ride request detail. They appear only in the selected Community page's HOOMA NOW surface for active members, while the canonical RideRequest is `OPEN`, unexpired, targets that Community, the requester still belongs to that Community, and the Community remains active. Whistle remains separate and does not store RideRequests.
 
+Ride Offer announcements use exact driver-selected Community targets. A target adds only community board placement; existing public offer, booking and coordination rules apply to the linked offer. Request owners may also select a subset of their active HOOMAs.
+
 **Reason:** HOOMA NOW needs live Community Ride coordination without creating a second Ride owner, lifecycle or feed table. Persisting exact targets keeps `All my HOOMAs` deterministic at write time while preserving one canonical RideRequest ID across every selected HOOMA.
 
 ## ADR-054 — Athletes is an independent HOOMA-connected domain

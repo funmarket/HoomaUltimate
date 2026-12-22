@@ -42,17 +42,18 @@ test("Ride create forms build explicit context compensation and audience contrac
   assert.match(requestCreatePage, /scope:\s*"GLOBAL"/);
   assert.match(requestCreatePage, /selection:\s*"ONE"/);
   assert.match(requestCreatePage, /selection:\s*"ALL_CURRENT"/);
-  assert.doesNotMatch(requestCreatePage, /communityIds/);
+  assert.match(requestCreatePage, /selection: "SELECTED", communityIds: selectedCommunityIds/);
   assert.doesNotMatch(offerCreatePage, /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/);
   assert.doesNotMatch(requestCreatePage, /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/);
 });
 
-test("Ride request Share with is one labelled select with exactly three writable audience choices", () => {
+test("Ride request Share with is one labelled select with four writable audience choices", () => {
   assert.match(requestCreatePage, />SHARE WITH</);
   assert.equal((requestCreatePage.match(/Who should see this Ride request\?/g) ?? []).length, 0);
   assert.match(requestCreatePage, /<span>Share with<\/span>\s*<select/);
   assert.match(requestCreatePage, /<option value="GLOBAL">Everyone<\/option>/);
   assert.match(requestCreatePage, /<option value="ONE"[^>]*>\s*One of my HOOMAs\s*<\/option>/);
+  assert.match(requestCreatePage, /<option value="SELECTED"[^>]*>\s*Selected HOOMAs\s*<\/option>/);
   assert.match(requestCreatePage, /<option value="ALL_CURRENT"[^>]*>\s*All my HOOMAs\s*<\/option>/);
   assert.doesNotMatch(
     requestCreatePage,

@@ -107,11 +107,11 @@ async function readSource(
       }));
     }
     case "ride": {
-      const { items } = await createRideApi(transport).listCommunityBoardRequests(
+      const { items, offers = [] } = await createRideApi(transport).listCommunityBoardRequests(
         group.targetId,
         signal,
       );
-      return items.map(
+      const requests: CommunityNowSourceItem[] = items.map(
         ({
           id,
           destinationLabel,
@@ -130,6 +130,15 @@ async function readSource(
           expiresAt,
         }),
       );
+      return [
+        ...requests,
+        ...offers.map(({ departureAt, originAreaLabel, ...offer }) => ({
+          ...offer,
+          kind: "RIDE_OFFERED" as const,
+          scheduledAt: departureAt,
+          pickupAreaLabel: originAreaLabel,
+        })),
+      ];
     }
   }
 }
@@ -297,7 +306,11 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
   useEffect(() => {
     rideScheduler.current?.updateCutoffs(
       sources.ride.items.flatMap((item) =>
-        item.kind === "RIDE_NEEDED" && item.expiresAt ? [item.expiresAt] : [],
+        item.kind === "RIDE_NEEDED" && item.expiresAt
+          ? [item.expiresAt]
+          : item.kind === "RIDE_OFFERED" && item.scheduledAt
+            ? [item.scheduledAt]
+            : [],
       ),
     );
   }, [scope, accessDenied, sources.ride.items]);

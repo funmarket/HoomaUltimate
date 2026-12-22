@@ -901,6 +901,7 @@ model Community {
   teams           Team[]
   events          Event[]
   rideRequestAudiences RideRequestCommunityAudience[]
+  rideOfferAudiences RideOfferCommunityAudience[]
   donationPublisherOffers DonationOffer[] @relation("DonationPublisherCommunity")
   donationAudienceOffers DonationOffer[] @relation("DonationAudienceCommunity")
   fundraiserPublisherCampaigns Fundraiser[] @relation("FundraiserPublisherCommunity")
@@ -1520,6 +1521,7 @@ model RideOffer {
   participations         RideParticipation[]
   waypoints              RideOfferWaypoint[]
   vehiclePhoto           RideOfferVehiclePhoto?
+  communityAudiences     RideOfferCommunityAudience[]
 
   @@index([status, departureAt, id])
   @@index([context, status, departureAt, id])
@@ -1528,6 +1530,16 @@ model RideOffer {
   @@index([destinationPlaceId, status, departureAt])
   @@index([originPlaceId])
   @@index([originEventId])
+}
+
+model RideOfferCommunityAudience {
+  rideOfferId String
+  communityId String
+  rideOffer   RideOffer @relation(fields: [rideOfferId], references: [id], onDelete: Cascade)
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Restrict)
+
+  @@id([rideOfferId, communityId])
+  @@index([communityId, rideOfferId])
 }
 
 /// One reusable current/default Ride vehicle per User. RideOffer fields and photos remain snapshots.

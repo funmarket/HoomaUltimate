@@ -2,7 +2,7 @@ import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import {
   RIDE_DRIVER_DISPLAY_POLICY_VERSION,
-  rideCommunityBoardFeedSchema,
+  rideCommunityBoardWithOffersSchema,
 } from "@hooma/contracts/rides";
 import type {
   PublicRideOffer,
@@ -497,12 +497,28 @@ export function createRideApi(transport: HoomaTransport) {
           }).toString()}`,
         ),
       ),
+    getOfferCommunityTargets: (offerId: string, signal: AbortSignal) =>
+      request<{ communityIds: string[]; communities: { id: string; name: string }[] }>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(offerId)}/communities`),
+        { signal },
+      ),
+    setOfferCommunityTargets: (
+      offerId: string,
+      communityIds: readonly string[],
+      signal: AbortSignal,
+    ) =>
+      request<{ communityIds: string[] }>(
+        transport,
+        ridePath(`/offers/${encodeURIComponent(offerId)}/communities`),
+        { method: "PUT", body: JSON.stringify({ communityIds }), signal },
+      ),
     listCommunityBoardRequests: (communityId: string, signal?: AbortSignal) =>
       request<unknown>(
         transport,
         ridePath(`/communities/${encodeURIComponent(communityId)}/requests?view=board`),
         { signal: signal ?? null },
-      ).then((body) => rideCommunityBoardFeedSchema.parse(body)),
+      ).then((body) => rideCommunityBoardWithOffersSchema.parse(body)),
     getCommunityRequest: (communityId: string, requestId: string, signal?: AbortSignal) =>
       request<PublicRideRequest>(
         transport,

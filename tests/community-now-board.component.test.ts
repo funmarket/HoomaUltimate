@@ -349,9 +349,17 @@ test("an open HOOMA board drops each source at its own cutoff", async (t) => {
     startsAt: "2030-12-21T17:00:00Z",
     endsAt: "2030-12-21T18:30:00Z",
   };
+  const offer = {
+    id: "offer-one",
+    originAreaLabel: "Driver area",
+    destinationLabel: "Pitch",
+    departureAt: "2030-12-21T18:08:00Z",
+    availableSeats: 2,
+  };
   const f = await mount(
     (source) =>
       jsonResponse({
+        ...(source === "ride" ? { offers: [offer] } : {}),
         items:
           source === "play"
             ? [expiredMatch, match]
@@ -374,11 +382,10 @@ test("an open HOOMA board drops each source at its own cutoff", async (t) => {
     await f.waitFor(() =>
       assert.deepEqual(
         f.state().slides.map(({ card }) => card.id),
-        [match.id, ride.id],
+        [match.id, offer.id, ride.id],
       ),
     );
     assert.equal(f.state().slides[0]?.linkedPitch?.id, booking.cardId);
-
     async function reachCutoff(instant: string, expectedDelay: number) {
       const timer = [...timers.values()].find(({ delay }) => delay === expectedDelay);
       assert.ok(timer, `missing cutoff timer for ${instant}`);
@@ -391,14 +398,19 @@ test("an open HOOMA board drops each source at its own cutoff", async (t) => {
     await reachCutoff(kickoff, 60_000);
     assert.deepEqual(
       f.state().slides.map(({ card }) => card.kind),
-      ["PITCH_RENTAL", "RIDE_NEEDED"],
+      ["PITCH_RENTAL", "RIDE_OFFERED", "RIDE_NEEDED"],
     );
     await reachCutoff(laterBooking.startsAt, 5 * 60_000);
     assert.deepEqual(
       f.state().slides.map(({ card }) => card.kind),
+      ["RIDE_OFFERED", "RIDE_NEEDED"],
+    );
+    await reachCutoff(offer.departureAt, 3 * 60_000);
+    assert.deepEqual(
+      f.state().slides.map(({ card }) => card.kind),
       ["RIDE_NEEDED"],
     );
-    await reachCutoff(ride.expiresAt, 5 * 60_000);
+    await reachCutoff(ride.expiresAt, 2 * 60_000);
     assert.deepEqual(f.state().slides, []);
   } finally {
     f.close();
@@ -651,6 +663,44 @@ test("the earliest card takes the initial position when a slower source returns"
     assert.equal(first.getAttribute("aria-current"), "true");
     assert.ok(f.within(first).getByRole("link", { name: "View Game" }));
     assert.equal(f.view.getByLabelText("Visible activity").textContent, "1 / 2");
+  } finally {
+    f.close();
+  }
+});
+
+test("one community rail renders distinct Ride offer and request actions", async () => {
+  const f = await mount((source) =>
+    jsonResponse({
+      items: source === "ride" ? [ride] : [],
+      ...(source === "ride"
+        ? {
+            offers: [
+              {
+                id: "offer",
+                originAreaLabel: "Driver area",
+                destinationLabel: "Pitch",
+                departureAt: kickoff,
+                availableSeats: 2,
+              },
+            ],
+          }
+        : {}),
+    }),
+  );
+  try {
+    f.show("member", community);
+    await f.view.findByText("Ride offered");
+    const rail = document.querySelector(".community-now__rail");
+    assert.ok(
+      rail?.querySelector(
+        '.community-now__card[data-kind="RIDE_OFFERED"] a[href="/rides/offers/offer"]',
+      ),
+    );
+    assert.ok(
+      rail?.querySelector(
+        `.community-now__card[data-kind="RIDE_NEEDED"] a[href="/rides/requests/${ride.id}?community=${community.targetId}"]`,
+      ),
+    );
   } finally {
     f.close();
   }

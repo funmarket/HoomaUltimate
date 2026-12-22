@@ -4,6 +4,7 @@ import type {
   RideMeetingPoint,
   RideMeetingPointInput,
   RideContext,
+  RideCommunityBoardOffer,
   RideMineListQuery,
   RideMineOfferList,
   RideOfferCreateInput,
@@ -70,6 +71,17 @@ export type RideOfferForOwnerRecord = PublicRideOffer & {
 };
 
 export interface RideOfferRepository {
+  listForCommunityBoard(
+    userId: string,
+    communityId: string,
+    limit: number,
+  ): Promise<RideCommunityBoardOffer[]>;
+  getCommunityTargets(userId: string, offerId: string): Promise<string[]>;
+  setCommunityTargets(
+    userId: string,
+    offerId: string,
+    communityIds: readonly string[],
+  ): Promise<string[]>;
   listPublic(input: RideOfferListInput): Promise<PublicRideOfferList>;
   listForDriver(driverUserId: string, input: RideMineListQuery): Promise<RideMineOfferList>;
   getPublic(rideOfferId: string): Promise<PublicRideOffer | null>;

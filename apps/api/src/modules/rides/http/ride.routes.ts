@@ -3,6 +3,7 @@ import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
   rideCommunityBoardQuerySchema,
+  rideCommunityTargetsSchema,
   rideMeetingPointInputSchema,
   rideLocationReverseInputSchema,
   rideLocationSearchInputSchema,
@@ -185,6 +186,33 @@ export function createRideMemberRouter(service: RideService): Router {
             rideOfferCreateSchema.parse(request.body),
           ),
         );
+    }),
+  );
+
+  router.get(
+    "/offers/:offerId/communities",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(
+        await service.getOfferCommunityTargets(
+          getAuth(request).userId,
+          String(request.params.offerId),
+        ),
+      );
+    }),
+  );
+
+  router.put(
+    "/offers/:offerId/communities",
+    asyncHandler(async (request, response) => {
+      const { communityIds } = rideCommunityTargetsSchema.parse(request.body);
+      response.json(
+        await service.setOfferCommunityTargets(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          communityIds,
+        ),
+      );
     }),
   );
 

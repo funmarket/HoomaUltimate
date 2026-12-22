@@ -22,6 +22,7 @@ import type {
   RideParticipationCancelReason,
   RideParticipationStatus,
   RideCommunityBoardFeed,
+  RideCommunityBoardOffer,
   RideRequestCommunityFeed,
   RideRequestCommunityFeedItem,
   RideRequestCreateInput,
@@ -293,6 +294,78 @@ export class PrismaRideOfferRepository
   implements RideOfferRepository, RideParticipationRepository, RideMeetingPointRepository
 {
   constructor(private readonly db: PrismaClient) {}
+
+  async listForCommunityBoard(
+    userId: string,
+    communityId: string,
+    limit: number,
+  ): Promise<RideCommunityBoardOffer[]> {
+    const rows = await this.db.$queryRaw<
+      Array<Omit<RideCommunityBoardOffer, "departureAt"> & { departureAt: Date }>
+    >`
+      SELECT offer.id, offer."originAreaLabel", offer."departureAt",
+        COALESCE(event.title, place.name, offer."customDestinationLabel") AS "destinationLabel",
+        (offer."totalSeats" - seats.occupied)::integer AS "availableSeats"
+      FROM "RideOfferCommunityAudience" audience
+      JOIN "Community" community ON community.id = audience."communityId" AND community.status = 'ACTIVE'
+      JOIN "RideOffer" offer ON offer.id = audience."rideOfferId"
+      LEFT JOIN "Event" event ON event.id = offer."eventId"
+      LEFT JOIN "Place" place ON place.id = offer."destinationPlaceId"
+      CROSS JOIN LATERAL (
+        SELECT COALESCE(SUM(p."seatCount"), 0) AS occupied
+        FROM "RideParticipation" p
+        WHERE p."rideOfferId" = offer.id AND p.status = 'ACCEPTED'
+      ) seats
+      WHERE audience."communityId" = ${communityId}
+        AND offer.status = 'OPEN'
+        AND offer."departureAt" > CAST(${new Date().toISOString()} AS timestamp)
+        AND offer."totalSeats" > seats.occupied
+        AND EXISTS (
+          SELECT 1 FROM "CommunityMembership" m
+          WHERE m."communityId" = community.id AND m."userId" = ${userId} AND m."leftAt" IS NULL
+        )
+        AND EXISTS (
+          SELECT 1 FROM "CommunityMembership" m
+          WHERE m."communityId" = community.id AND m."userId" = offer."driverUserId" AND m."leftAt" IS NULL
+        )
+      ORDER BY offer."departureAt", offer.id
+      LIMIT ${limit}
+    `;
+    return rows.map((row) => ({ ...row, departureAt: row.departureAt.toISOString() }));
+  }
+
+  async getCommunityTargets(userId: string, offerId: string) {
+    const offer = await this.db.rideOffer.findFirst({
+      where: { id: offerId, driverUserId: userId },
+      select: {
+        communityAudiences: { select: { communityId: true }, orderBy: { communityId: "asc" } },
+      },
+    });
+    if (!offer) throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
+    return offer.communityAudiences.map(({ communityId }) => communityId);
+  }
+
+  async setCommunityTargets(userId: string, offerId: string, communityIds: readonly string[]) {
+    return this.db.$transaction(async (tx) => {
+      const offer = await lockRideOffer(tx, offerId);
+      if (!offer || offer.driverUserId !== userId)
+        throw new RideError("RIDE_OFFER_NOT_FOUND", "Ride offer not found");
+      if (!["OPEN", "FULL"].includes(offer.status) || offer.departureAt <= new Date())
+        throw new RideError("RIDE_OFFER_NOT_MUTABLE", "Ride offer is closed to community sharing");
+
+      const ids = await requireSelectedCommunities(tx, userId, communityIds);
+      await tx.rideOfferCommunityAudience.deleteMany({
+        where: { rideOfferId: offerId, communityId: { notIn: ids } },
+      });
+      if (ids.length) {
+        await tx.rideOfferCommunityAudience.createMany({
+          data: ids.map((communityId) => ({ rideOfferId: offerId, communityId })),
+          skipDuplicates: true,
+        });
+      }
+      return ids;
+    });
+  }
 
   async listPublic(input: RideOfferListInput): Promise<PublicRideOfferList> {
     const now = new Date();
@@ -2278,6 +2351,23 @@ type ResolvedRideRequestAudience = {
   readonly communityIds: readonly string[];
 };
 
+async function requireSelectedCommunities(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  communityIds: readonly string[],
+) {
+  const ids = [...new Set(communityIds)].sort();
+  const memberships = await activeMembershipCommunities(tx, userId);
+  const eligible = new Set(memberships.map(({ id }) => id));
+  if (ids.some((id) => !eligible.has(id))) {
+    throw new RideError(
+      "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN",
+      "Community target is not available for this Ride",
+    );
+  }
+  return ids;
+}
+
 async function resolveAudienceForWrite(
   tx: Prisma.TransactionClient,
   requesterUserId: string,
@@ -2286,6 +2376,12 @@ async function resolveAudienceForWrite(
   const audience = command ?? { scope: "GLOBAL" as const };
   if (audience.scope === "GLOBAL") return { scope: "GLOBAL", communityIds: [] };
 
+  if (audience.selection === "SELECTED") {
+    return {
+      scope: "COMMUNITY",
+      communityIds: await requireSelectedCommunities(tx, requesterUserId, audience.communityIds),
+    };
+  }
   const memberships = await activeMembershipCommunities(tx, requesterUserId);
   if (audience.selection === "ALL_CURRENT") {
     if (memberships.length === 0) {

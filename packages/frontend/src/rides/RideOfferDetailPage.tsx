@@ -1,3 +1,4 @@
+import { RideOfferCommunitySharing } from "./RideCommunityChoices";
 import { RideVenueDirections } from "./RideVenueDirections";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
@@ -688,6 +689,10 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
                   setPhotoRevision((value) => value + 1);
                 }}
               />
+            ) : null}
+            {["OPEN", "FULL"].includes(offer.status) &&
+            Date.parse(offer.departureAt) > Date.now() ? (
+              <RideOfferCommunitySharing key={`${accountId}:${offerId}`} offerId={offerId} />
             ) : null}
             {driverCanActOnOpenOffer ? (
               <div className="ride-actions">

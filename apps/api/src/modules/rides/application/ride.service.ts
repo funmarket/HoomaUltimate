@@ -698,11 +698,22 @@ export class RideService {
 
   async listCommunityBoardRequests(viewerUserId: string, communityId: string, limit: number) {
     await this.requireCommunityRequestMembership(viewerUserId, communityId);
-    return this.requests.listForCommunityBoard({
-      communityId,
-      viewerUserId,
-      limit: normalizeLimit(limit),
-    });
+    const size = normalizeLimit(limit);
+    const [requests, offers] = await Promise.all([
+      this.requests.listForCommunityBoard({ communityId, viewerUserId, limit: size }),
+      this.offers.listForCommunityBoard(viewerUserId, communityId, size),
+    ]);
+    return offers.length ? { ...requests, offers } : requests;
+  }
+
+  async getOfferCommunityTargets(userId: string, offerId: string) {
+    const communityIds = await this.offers.getCommunityTargets(userId, offerId);
+    const communities = await this.communityMemberships.listActiveMembershipCommunities(userId);
+    return { communityIds, communities };
+  }
+
+  async setOfferCommunityTargets(userId: string, offerId: string, communityIds: readonly string[]) {
+    return { communityIds: await this.offers.setCommunityTargets(userId, offerId, communityIds) };
   }
 
   private async requireCommunityRequestMembership(viewerUserId: string, communityId: string) {
@@ -1208,11 +1219,13 @@ export class RideService {
       }
       return;
     }
-    const isMember = await this.communityMemberships.isActiveMemberOfCommunity(
-      requesterUserId,
-      audience.communityId,
+    const ids = audience.selection === "SELECTED" ? audience.communityIds : [audience.communityId];
+    const memberships = await Promise.all(
+      [...new Set(ids)].map((communityId) =>
+        this.communityMemberships.isActiveMemberOfCommunity(requesterUserId, communityId),
+      ),
     );
-    if (!isMember) {
+    if (memberships.some((isMember) => !isMember)) {
       throw new RideError(
         "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN",
         "Community target is not available for this Ride request",

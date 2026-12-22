@@ -484,6 +484,14 @@ export const rideOfferUpdateSchema = rideOfferCreateSchema
   })
   .partial();
 
+export const rideCommunityTargetsSchema = z
+  .object({
+    communityIds: z.array(idSchema).max(100),
+  })
+  .strict();
+
+export type RideCommunityTargets = z.infer<typeof rideCommunityTargetsSchema>;
+
 export const rideRequestAudienceScopeSchema = z.enum(["GLOBAL", "COMMUNITY"]);
 
 export const rideRequestAudienceCommandSchema = z.discriminatedUnion("scope", [
@@ -500,6 +508,11 @@ export const rideRequestAudienceCommandSchema = z.discriminatedUnion("scope", [
         communityId: idSchema,
       })
       .strict(),
+    rideCommunityTargetsSchema.extend({
+      scope: z.literal("COMMUNITY"),
+      selection: z.literal("SELECTED"),
+      communityIds: z.array(idSchema).min(1).max(100),
+    }),
     z
       .object({
         scope: z.literal("COMMUNITY"),
@@ -766,6 +779,18 @@ export const rideCommunityBoardQuerySchema = z
   })
   .strict();
 
+export const rideCommunityBoardOfferSchema = z
+  .object({
+    id: idSchema,
+    destinationLabel: z.string().min(1),
+    originAreaLabel: z.string().min(1),
+    departureAt: z.string().datetime(),
+    availableSeats: z.number().int().positive(),
+  })
+  .strict();
+
+export type RideCommunityBoardOffer = z.infer<typeof rideCommunityBoardOfferSchema>;
+
 export const rideCommunityBoardFeedSchema = z
   .object({
     items: z
@@ -787,6 +812,10 @@ export const rideCommunityBoardFeedSchema = z
   .strict();
 
 export type RideCommunityBoardFeed = z.infer<typeof rideCommunityBoardFeedSchema>;
+
+export const rideCommunityBoardWithOffersSchema = rideCommunityBoardFeedSchema.extend({
+  offers: z.array(rideCommunityBoardOfferSchema).max(100).optional(),
+});
 
 export const rideMineQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
