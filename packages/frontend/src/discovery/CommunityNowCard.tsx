@@ -101,6 +101,7 @@ function PlayDetails({
   copy,
   locale,
   ready,
+  linked,
   stale,
   join,
   onJoin,
@@ -109,6 +110,7 @@ function PlayDetails({
   readonly copy: Copy;
   readonly locale: string;
   readonly ready: boolean;
+  readonly linked: boolean;
   readonly stale: boolean;
   readonly join: JoinState | undefined;
   readonly onJoin: (eventId: string) => Promise<void>;
@@ -131,6 +133,12 @@ function PlayDetails({
     <div className="community-now__details">
       <h3 dir="auto">{card.title}</h3>
       <p>
+        {linked ? (
+          <>
+            {copy.kickoff}
+            {" · "}
+          </>
+        ) : null}
         <BoardTime at={card.scheduledAt} timeZone={card.timeZone} locale={locale} />
         {card.venueLabel ? (
           <>
@@ -248,6 +256,12 @@ function PitchDetails({
         <bdi>{card.placeName}</bdi> · <bdi>{card.fieldName}</bdi>
       </h3>
       <p>
+        {linked ? (
+          <>
+            {copy.pitchSlot}
+            {" · "}
+          </>
+        ) : null}
         {slot ? (
           <time dateTime={card.scheduledAt}>
             {slot.device}
@@ -357,6 +371,7 @@ export function CommunityNowCard({
           copy={copy}
           locale={locale}
           ready={playReady}
+          linked={linkedPitch !== null}
           stale={playStale}
           join={playJoin}
           onJoin={onJoinPlay}

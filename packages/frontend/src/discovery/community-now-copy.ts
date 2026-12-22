@@ -4,6 +4,8 @@ type CommunityNowCopyKey =
   | "soccer"
   | "pitch"
   | "ride"
+  | "kickoff"
+  | "pitchSlot"
   | "join"
   | "joinWaitlist"
   | "joining"
@@ -31,6 +33,8 @@ type CommunityNowCopyKey =
 
 export const communityNowCopy = {
   en: {
+    kickoff: "Kickoff",
+    pitchSlot: "Pitch slot",
     soccer: "Soccer match",
     pitch: "Pitch booking",
     ride: "Ride needed",
@@ -60,6 +64,8 @@ export const communityNowCopy = {
     passengers: "Passengers",
   },
   ar: {
+    kickoff: "انطلاق المباراة",
+    pitchSlot: "موعد حجز الملعب",
     soccer: "مباراة كرة قدم",
     pitch: "حجز ملعب",
     ride: "مطلوب توصيلة",
@@ -89,6 +95,8 @@ export const communityNowCopy = {
     passengers: "الركاب",
   },
   fr: {
+    kickoff: "Coup d’envoi",
+    pitchSlot: "Créneau du terrain",
     soccer: "Match de football",
     pitch: "Réservation de terrain",
     ride: "Trajet recherché",
@@ -118,6 +126,8 @@ export const communityNowCopy = {
     passengers: "Passagers",
   },
   it: {
+    kickoff: "Calcio d’inizio",
+    pitchSlot: "Orario del campo",
     soccer: "Partita di calcio",
     pitch: "Prenotazione campo",
     ride: "Passaggio richiesto",
@@ -147,6 +157,8 @@ export const communityNowCopy = {
     passengers: "Passeggeri",
   },
   es: {
+    kickoff: "Inicio del partido",
+    pitchSlot: "Horario de cancha",
     soccer: "Partido de fútbol",
     pitch: "Reserva de cancha",
     ride: "Se busca viaje",
@@ -176,6 +188,8 @@ export const communityNowCopy = {
     passengers: "Pasajeros",
   },
   "pt-BR": {
+    kickoff: "Início da partida",
+    pitchSlot: "Horário da quadra",
     soccer: "Partida de futebol",
     pitch: "Reserva de campo",
     ride: "Carona necessária",
@@ -205,6 +219,8 @@ export const communityNowCopy = {
     passengers: "Passageiros",
   },
   de: {
+    kickoff: "Anstoß",
+    pitchSlot: "Platzbuchungszeit",
     soccer: "Fußballspiel",
     pitch: "Platzbuchung",
     ride: "Mitfahrt gesucht",

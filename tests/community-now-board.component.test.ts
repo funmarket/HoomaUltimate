@@ -177,6 +177,20 @@ test("keeps empty and populated boards distinct and pairs only an exact returned
       [kickoff, booking.startsAt],
     );
     assert.equal(
+      f
+        .within(first)
+        .getByText(/^Kickoff ·/)
+        .querySelector("time")?.dateTime,
+      kickoff,
+    );
+    assert.equal(
+      f
+        .within(first)
+        .getByText(/^Pitch slot ·/)
+        .querySelector("time")?.dateTime,
+      booking.startsAt,
+    );
+    assert.equal(
       f.view.getByRole("link", { name: "Open Ride" }).getAttribute("href"),
       "/rides/requests/ride-1?community=group-one",
     );
