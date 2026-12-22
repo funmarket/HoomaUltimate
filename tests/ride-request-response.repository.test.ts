@@ -214,7 +214,9 @@ test("a driver's history link needs an authorized Community context and never gu
     destinationPlace: null,
   });
   let authorized: string | null = "community-1";
+  let authorizedAthletes: string | null = "athletes-1";
   const audienceQueries: Array<Record<string, unknown>> = [];
+  const athletesQueries: Array<Record<string, unknown>> = [];
   const db = {
     rideRequestDriverResponse: {
       findMany: async () =>
@@ -233,6 +235,12 @@ test("a driver's history link needs an authorized Community context and never gu
         return authorized ? { communityId: authorized } : null;
       },
     },
+    rideRequestAthletesAudience: {
+      findFirst: async (args: Record<string, unknown>) => {
+        athletesQueries.push(args);
+        return authorizedAthletes ? { athletesCommunityId: authorizedAthletes } : null;
+      },
+    },
   };
   const repository = new PrismaRideRequestResponseRepository(db as unknown as PrismaClient);
   const withContext = await repository.listForDriver("driver-1", { limit: 20 });
@@ -244,12 +252,36 @@ test("a driver's history link needs an authorized Community context and never gu
   assert.equal(audienceQueries.length, 1);
   assert.match(JSON.stringify(audienceQueries[0]), /requester-1/);
 
+  assert.deepEqual(athletesQueries, [], "an authorized HOOMA takes precedence");
   authorized = null;
+  const withAthletes = await repository.listForDriver("driver-1", { limit: 20 });
+  assert.deepEqual(
+    withAthletes.items.map((item) => item.detailHref),
+    ["/rides/requests/global", "/rides/requests/shared?community=athletes-1&kind=ATHLETES", null],
+  );
+  const expectedAthletesQuery = {
+    where: {
+      rideRequestId: "shared",
+      athletesCommunity: {
+        status: "ACTIVE",
+        AND: [
+          { memberships: { some: { userId: "driver-1", leftAt: null } } },
+          { memberships: { some: { userId: "requester-1", leftAt: null } } },
+        ],
+      },
+    },
+    orderBy: { athletesCommunityId: "asc" },
+    select: { athletesCommunityId: true },
+  };
+  assert.deepEqual(athletesQueries, [expectedAthletesQuery]);
+
+  authorizedAthletes = null;
   const without = await repository.listForDriver("driver-1", { limit: 20 });
   assert.deepEqual(
     without.items.map((item) => item.detailHref),
     ["/rides/requests/global", null, null],
   );
+  assert.deepEqual(athletesQueries, [expectedAthletesQuery, expectedAthletesQuery]);
 });
 
 test("the driver's active selection read keeps only this driver's accepted response on a MATCHED Request", async () => {

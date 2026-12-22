@@ -57,17 +57,26 @@ test("Open Ride links to the exact request with the selected community", () => {
   assert.doesNotMatch(cards, /RideRequestResponsePanel|RideWhistleBoard|exactPickup/);
 });
 
-test("only scoped Ride detail checks fresh community interaction permission", () => {
+test("only scoped Ride detail checks fresh community interaction permission", async () => {
   assert.match(detail, /query\.get\("community"\)/);
   assert.match(
     detail,
-    /getRideRequestCommunityInteraction\(transport, communityId, requestId, signal\)/,
+    /const kind = query\.get\("kind"\) === "ATHLETES" \? "ATHLETES" : undefined/,
+  );
+  assert.match(detail, /kind=\{kind\}/);
+  assert.match(
+    detail,
+    /if \(\s*signedIn &&\s*communityId !== null &&\s*publicResult\.status === "fulfilled" &&\s*publicResult\.value\.status === "OPEN"\s*\) \{\s*const \{ expiresAt \} = publicResult\.value;\s*void getRideRequestCommunityInteraction\(transport, communityId, requestId, signal, kind\)/,
   );
   assert.match(
     roomApi,
     /\/api\/v1\/rides\/communities\/\$\{encodeURIComponent\(communityId\)\}\/requests/,
   );
-  assert.match(roomApi, /interaction/);
+  assert.match(roomApi, /\/interaction\$\{kind \? "\?kind=ATHLETES" : ""\}/);
+  assert.match(
+    await read("apps/api/src/modules/rides/http/ride-community-interaction.routes.ts"),
+    /service\.getRequestInteraction\(\s*getAuth\(request\)\.userId,\s*String\(request\.params\.communityId\),\s*String\(request\.params\.requestId\),\s*rideCommunityKindSchema\.optional\(\)\.parse\(request\.query\.kind\)/,
+  );
 });
 
 test("scoped Ride detail uses the canonical request Whistle context", () => {
