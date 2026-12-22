@@ -246,7 +246,11 @@ export class EventService {
     const checkInOpensAt = eventCheckInOpensAt(access.startsAt);
     const now = new Date();
     const attended = rsvp?.status === "ATTENDED";
-    const canJoin = active && !isCreator && (!rsvp || rsvp.status === "CANCELLED");
+    const canJoin =
+      active &&
+      (access.type !== "PLAY" || now < access.startsAt) &&
+      !isCreator &&
+      (!rsvp || rsvp.status === "CANCELLED");
     const canCancelRsvp =
       active && !isCreator && Boolean(rsvp && ["CONFIRMED", "WAITLISTED"].includes(rsvp.status));
     // On a Play game the organiser records attendance; a player never self-marks it.

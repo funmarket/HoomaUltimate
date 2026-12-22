@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { groupPlayBoardResponseSchema } from "@hooma/contracts/events";
-import { getDatabaseClient } from "@hooma/database";
+import { getDatabaseClient, PrismaClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { PrismaEventRepository } from "../apps/api/src/modules/events/infrastructure/prisma-event.repository.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
@@ -599,7 +599,7 @@ test("Play community share: create-time and post-publish, HOOMA and Athletes, re
   }
 });
 
-test("Play board caps 31 shared matches by kickoff and ID and projects only viewer-safe facts", async () => {
+test("Play board filters unavailable games before the kickoff cap and projects only viewer-safe facts", async () => {
   const { server, base } = await setup();
   try {
     const founder = await register(base, "playboard_founder");
@@ -612,8 +612,9 @@ test("Play board caps 31 shared matches by kickoff and ID and projects only view
 
     const firstKickoff = Date.now() + 2 * 3_600_000;
     const matches: { id: string; startsAt: string }[] = [];
-    for (let index = 0; index < 31; index++) {
-      const startsAt = new Date(firstKickoff + Math.max(0, index - 1) * 3_600_000).toISOString();
+    for (let index = 0; index < 33; index++) {
+      const kickoffOffset = index === 3 ? 0 : Math.max(0, index - 1);
+      const startsAt = new Date(firstKickoff + kickoffOffset * 3_600_000).toISOString();
       const response = await createPlay(
         base,
         founder.cookie,
@@ -641,6 +642,7 @@ test("Play board caps 31 shared matches by kickoff and ID and projects only view
     const setEvent = (id: string, data: Parameters<typeof db.event.update>[0]["data"]) =>
       db.event.update({ where: { id }, data });
     await setEvent(limited, { capacity: 3 });
+    await setEvent(memberJoined, { capacity: 3 });
     await setEvent(full, { waitlistEnabled: false });
     await setEvent(uncapped, {
       capacity: null,
@@ -707,8 +709,10 @@ test("Play board caps 31 shared matches by kickoff and ID and projects only view
     assert.deepEqual(await client.sharedPlayBoard({ kind: "HOOMA", targetId: home.id }), {
       items,
     });
-    const expected = matches.slice(0, 2).sort((left, right) => (left.id < right.id ? -1 : 1));
-    expected.push(...matches.slice(2, 30));
+    const sorted = [...matches].sort(
+      (left, right) => left.startsAt.localeCompare(right.startsAt) || (left.id < right.id ? -1 : 1),
+    );
+    const expected = sorted.filter(({ id }) => id !== full && id !== waitlisted).slice(0, 30);
     assert.deepEqual(
       items.map(({ id, startsAt }) => ({ id, startsAt })),
       expected,
@@ -721,17 +725,20 @@ test("Play board caps 31 shared matches by kickoff and ID and projects only view
     const legacy = await fetch(path, { headers: { cookie: member.cookie } });
     assert.equal(legacy.status, 200);
     assert.deepEqual(await legacy.json(), {
-      items: items.map(({ id, title, startsAt, timezone }) => ({ id, title, startsAt, timezone })),
+      items: sorted.slice(0, 30).map(({ id, startsAt }) => ({
+        id,
+        title: `Board match ${matches.findIndex((match) => match.id === id)}`,
+        startsAt,
+        timezone: "Africa/Tunis",
+      })),
     });
     const byId = new Map(items.map((item) => [item.id, item]));
     assert.deepEqual(byId.get(limited)?.availability, { kind: "LIMITED", remainingSeats: 2 });
     assert.equal(byId.get(limited)?.format, "FIVE_V_FIVE");
     assert.equal(byId.get(limited)?.venueLabel, "Approved pitch");
     assert.equal(byId.get(limited)?.coverUrl, cover);
-    assert.equal(byId.get(waitlisted)?.coverUrl, cover);
-    assert.deepEqual(byId.get(waitlisted)?.availability, { kind: "LIMITED", remainingSeats: 0 });
-    assert.equal(byId.get(waitlisted)?.joinStatus, "CAN_WAITLIST");
-    assert.equal(byId.get(full)?.joinStatus, "UNAVAILABLE");
+    assert.equal(byId.has(waitlisted), false);
+    assert.equal(byId.has(full), false);
     assert.deepEqual(byId.get(uncapped)?.availability, { kind: "UNCAPPED" });
     assert.equal(byId.get(uncapped)?.venueLabel, "Municipal pitch");
     assert.equal(byId.get(uncapped)?.coverUrl, null);
@@ -810,10 +817,69 @@ test("Play board caps 31 shared matches by kickoff and ID and projects only view
     assert.equal(waiting.status, 200);
     assert.deepEqual(await waiting.json(), { status: "WAITLISTED" });
     assert.equal(
-      (await readBoard(member.cookie)).find(({ id }) => id === waitlisted)?.joinStatus,
-      "WAITLISTED",
+      (await readBoard(member.cookie)).some(({ id }) => id === waitlisted),
+      false,
     );
     assert.deepEqual(await readAttendance(), beforeAttendance);
+
+    // Free a seat via the real route; discovery must backfill and include this game again.
+    const withdraw = await fetch(`${base}/api/v1/events/${full}/rsvp`, {
+      method: "DELETE",
+      headers: headers(attendee.cookie),
+    });
+    assert.equal(withdraw.status, 200);
+    const reopened = (await readBoard(member.cookie)).find(({ id }) => id === full);
+    assert.deepEqual(reopened?.availability, { kind: "LIMITED", remainingSeats: 1 });
+
+    // The board drops a game at the exact instant of kickoff; old RSVP readbacks still work.
+    const kickoff = new Date(Date.now() - 1_000);
+    await setEvent(full, { startsAt: kickoff });
+    await setEvent(memberJoined, { startsAt: kickoff });
+    const singleConnectionUrl = new URL(databaseUrl);
+    singleConnectionUrl.searchParams.set("connection_limit", "1");
+    const zonedDb = new PrismaClient({ datasourceUrl: singleConnectionUrl.href });
+    try {
+      // HOOMA stores UTC instants in timestamp columns. Applying the server's session zone
+      // at comparison time would hide a game one hour before its actual Tunis kickoff.
+      await zonedDb.$executeRaw`SET TIME ZONE 'Africa/Tunis'`;
+      const repository = new PrismaEventRepository(zonedDb);
+      const group = { kind: "HOOMA", targetId: home.id } as const;
+      const beforeKickoff = await repository.listSharedPlayBoard(
+        member.userId,
+        group,
+        new Date(kickoff.getTime() - 1),
+      );
+      assert.equal(
+        beforeKickoff.some(({ match }) => match.id === full),
+        true,
+      );
+      const atKickoff = await repository.listSharedPlayBoard(member.userId, group, kickoff);
+      assert.equal(
+        atKickoff.some(({ match }) => match.id === full || match.id === memberJoined),
+        false,
+      );
+    } finally {
+      await zonedDb.$disconnect();
+    }
+    assert.equal(
+      (await readBoard(member.cookie)).some(({ id }) => id === full),
+      false,
+    );
+    await expectError(await joinAttempt(full, member.cookie), 409, "EVENT_NOT_ACTIVE");
+    await expectError(await joinAttempt(full, attendee.cookie), 409, "EVENT_NOT_ACTIVE");
+    const retry = await joinAttempt(memberJoined, member.cookie);
+    assert.equal(retry.status, 200);
+    assert.deepEqual(await retry.json(), { status: "CONFIRMED" });
+    const rsvp = await fetch(`${base}/api/v1/events/${memberJoined}/rsvp`, {
+      headers: headers(member.cookie),
+    });
+    assert.equal(rsvp.status, 200);
+    assert.equal((await rsvp.json()).rsvp.status, "CONFIRMED");
+    const lateRsvp = await fetch(`${base}/api/v1/events/${full}/rsvp`, {
+      headers: headers(member.cookie),
+    });
+    assert.equal(lateRsvp.status, 200);
+    assert.equal((await lateRsvp.json()).actions.canJoin, false);
   } finally {
     await teardown(server);
   }

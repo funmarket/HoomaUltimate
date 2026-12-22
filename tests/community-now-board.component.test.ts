@@ -339,7 +339,72 @@ test("proposal actions preserve the Pitch card ID and keep the active slide and 
   }
 });
 
-test("foreground return refreshes Ride only, without polling Play or Pitch", async () => {
+test("an open HOOMA board drops each source at its own cutoff", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2030-12-21T17:59:00Z") });
+  const expiredMatch = { ...match, id: "old-game", startsAt: "2030-12-21T17:00:00Z" };
+  const expiredBooking = {
+    ...booking,
+    cardId: "old-pitch",
+    startsAt: "2030-12-21T17:00:00Z",
+    endsAt: "2030-12-21T17:30:00Z",
+  };
+  const f = await mount(
+    (source) =>
+      jsonResponse({
+        items:
+          source === "play"
+            ? [expiredMatch, match]
+            : source === "pitch"
+              ? [expiredBooking, booking]
+              : [ride],
+      }),
+    true,
+  );
+  try {
+    const timers = new Map<number, { run: () => void; delay: number }>();
+    let sequence = 0;
+    t.mock.method(window, "setTimeout", (run: () => void, delay: number) => {
+      const id = ++sequence;
+      timers.set(id, { run, delay });
+      return id;
+    });
+    t.mock.method(window, "clearTimeout", (id: number) => timers.delete(id));
+    f.show("member", community);
+    await f.waitFor(() =>
+      assert.deepEqual(
+        f.state().slides.map(({ card }) => card.id),
+        [match.id, ride.id],
+      ),
+    );
+    assert.equal(f.state().slides[0]?.linkedPitch?.id, booking.cardId);
+
+    async function reachCutoff(instant: string, expectedDelay: number) {
+      const timer = [...timers.values()].find(({ delay }) => delay === expectedDelay);
+      assert.ok(timer, `missing cutoff timer for ${instant}`);
+      await f.act(async () => {
+        t.mock.timers.setTime(Date.parse(instant));
+        timer.run();
+      });
+    }
+
+    await reachCutoff(kickoff, 60_000);
+    assert.deepEqual(
+      f.state().slides.map(({ card }) => card.kind),
+      ["PITCH_RENTAL", "RIDE_NEEDED"],
+    );
+    await reachCutoff(ride.expiresAt, 10 * 60_000);
+    assert.deepEqual(
+      f.state().slides.map(({ card }) => card.kind),
+      ["PITCH_RENTAL"],
+    );
+    await reachCutoff(booking.endsAt, 20 * 60_000);
+    assert.deepEqual(f.state().slides, []);
+  } finally {
+    f.close();
+  }
+});
+
+test("foreground return revalidates the community sources", async () => {
   const f = await mount(() => jsonResponse({ items: [] }));
   try {
     f.show("member", community);
@@ -356,8 +421,8 @@ test("foreground return refreshes Ride only, without polling Play or Pitch", asy
     await f.waitFor(() =>
       assert.equal(f.calls.filter(({ source }) => source === "ride").length, rideReads + 1),
     );
-    assert.equal(f.calls.filter(({ source }) => source === "play").length, playReads);
-    assert.equal(f.calls.filter(({ source }) => source === "pitch").length, pitchReads);
+    assert.equal(f.calls.filter(({ source }) => source === "play").length, playReads + 1);
+    assert.equal(f.calls.filter(({ source }) => source === "pitch").length, pitchReads + 1);
   } finally {
     f.close();
   }

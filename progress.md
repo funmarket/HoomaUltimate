@@ -41,8 +41,9 @@ Do not store current branch heads, pull-request state, commit SHAs, CI run IDs, 
   and scoped actions. Play sends the existing RSVP command once per pending viewer and event.
   Confirmed outcomes survive transient availability failures, and retry refreshes only the read.
   Local integration verifies that joining leaves recorded attendance and check-ins unchanged.
-- HOOMA and Athletes mount the shared board immediately before their own Whistle Board. HOOMA
-  keeps private Your Ride separate, and Athletes keeps Calendar and Photo Board above the pair.
+- HOOMA and Athletes mount the shared board below their headers. Account-wide Your Ride
+  activity remains in My Rides, not on Community pages. The board removes cards at the owning
+  domain's time cutoff before pairing, so a linked Pitch can stay visible after Play kickoff.
   Cold-route browser checks exercise the native rail with authorized fixtures at phone widths.
 
 ### Pitch architecture recovery

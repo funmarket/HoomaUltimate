@@ -14,7 +14,6 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
 import { CommunityNowBoard } from "../discovery/CommunityNowBoard";
-import { CommunityActiveRides } from "../rides/CommunityActiveRides";
 import { successNavigationState } from "../interaction-feedback";
 import { HoomaWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { CommunityLogo, CommunityMediaSurface } from "./CommunityMedia";
@@ -786,7 +785,6 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
 
       {membership ? (
         <>
-          <CommunityActiveRides />
           <div className="hooma-lane--content">
             <HoomaWhistleBoard communityId={community.id} />
           </div>

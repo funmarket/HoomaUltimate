@@ -925,15 +925,27 @@ function activeRideTransport(options: { passenger: boolean; driver: boolean }, c
   };
 }
 
-test("HOOMA shows a separate Your Ride row only for the viewer's own live accepted Rides", async () => {
+async function activeRideProbe(t: Awaited<ReturnType<typeof setup>>) {
+  const { useActiveRides } = await import("../packages/frontend/src/rides/useActiveRides");
+  const { ActiveRideRow } = await import("../packages/frontend/src/rides/ActiveRideRow");
+  return function ActiveRideProbe() {
+    const { rides } = useActiveRides();
+    return t.React.createElement(
+      t.React.Fragment,
+      null,
+      ...rides.map((ride) => t.React.createElement(ActiveRideRow, { key: ride.requestId, ride })),
+    );
+  };
+}
+
+test("the Active Rides hook reads only the viewer's own live accepted Rides", async () => {
   const t = await setup();
-  const { CommunityActiveRides } =
-    await import("../packages/frontend/src/rides/CommunityActiveRides");
+  const ActiveRideProbe = await activeRideProbe(t);
   const original = globalThis.fetch;
   const calls: string[] = [];
   try {
     globalThis.fetch = activeRideTransport({ passenger: true, driver: true }, calls);
-    const view = t.render(t.wrapMember(t.React.createElement(CommunityActiveRides)));
+    const view = t.render(t.wrapMember(t.React.createElement(ActiveRideProbe)));
     await view.findByText("Tunis Airport");
     await view.findByText("Stade Olympique");
     const links = view
@@ -960,7 +972,7 @@ test("HOOMA shows a separate Your Ride row only for the viewer's own live accept
     // gets empty selections from the server, so no row and no private link is rendered.
     const emptyCalls: string[] = [];
     globalThis.fetch = activeRideTransport({ passenger: false, driver: false }, emptyCalls);
-    const unrelated = t.render(t.wrapMember(t.React.createElement(CommunityActiveRides)));
+    const unrelated = t.render(t.wrapMember(t.React.createElement(ActiveRideProbe)));
     await t.waitFor(() => assert.equal(emptyCalls.length, 2));
     assert.equal(unrelated.queryByText("Open Ride"), null);
   } finally {
@@ -1021,8 +1033,7 @@ test("My Rides shows each active Ride once above the category tabs and keeps eve
 
 test("Active Rides load every page and clear when authorization is lost", async () => {
   const t = await setup();
-  const { CommunityActiveRides } =
-    await import("../packages/frontend/src/rides/CommunityActiveRides");
+  const ActiveRideProbe = await activeRideProbe(t);
   Object.defineProperty(globalThis.document, "visibilityState", {
     value: "visible",
     configurable: true,
@@ -1048,7 +1059,7 @@ test("Active Rides load every page and clear when authorization is lost", async 
     });
   };
   try {
-    const view = t.render(t.wrapMember(t.React.createElement(CommunityActiveRides)));
+    const view = t.render(t.wrapMember(t.React.createElement(ActiveRideProbe)));
     await view.findByText("First");
     await view.findByText("Second");
     denied = true;
@@ -1101,8 +1112,7 @@ test("the owner retains access to the Ride while driver acceptance is in flight"
 
 test("a changed or signed-out account never sees the previous account's Active Rides", async () => {
   const t = await setup();
-  const { CommunityActiveRides } =
-    await import("../packages/frontend/src/rides/CommunityActiveRides");
+  const ActiveRideProbe = await activeRideProbe(t);
   const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
   const original = globalThis.fetch;
   let account = "account-a";
@@ -1134,7 +1144,7 @@ test("a changed or signed-out account never sees the previous account's Active R
       t.React.createElement(
         HoomaIdentityScope,
         { accountId },
-        t.React.createElement(CommunityActiveRides),
+        t.React.createElement(ActiveRideProbe),
       ),
     );
   try {
@@ -1232,15 +1242,13 @@ const rideBoardItem = {
 async function rideBoardFixture(t: Awaited<ReturnType<typeof setup>>) {
   const { useCommunityNowSources } =
     await import("../packages/frontend/src/discovery/useCommunityNowSources");
-  const { CommunityActiveRides } =
-    await import("../packages/frontend/src/rides/CommunityActiveRides");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
   const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
   const transport = { baseUrl: "http://api.test" };
   let snapshot!: ReturnType<typeof useCommunityNowSources>;
   function BoardProbe() {
     snapshot = useCommunityNowSources({ kind: "HOOMA", targetId: "community-1" }, true);
-    return t.React.createElement(CommunityActiveRides);
+    return null;
   }
   const page = (accountId: string | null) =>
     t.React.createElement(
@@ -1251,15 +1259,16 @@ async function rideBoardFixture(t: Awaited<ReturnType<typeof setup>>) {
   return { page, state: () => snapshot };
 }
 
-test("a withdrawn Ride leaves the authoritative board when the private Your Ride read fails", async () => {
+test("a withdrawn Ride leaves the scoped board without fetching private Ride activity", async () => {
   const t = await setup();
   const fixture = await rideBoardFixture(t);
   const original = globalThis.fetch;
   let available = true;
+  const privateReads: string[] = [];
   try {
     globalThis.fetch = async (input) => {
       const path = String(input);
-      if (path.includes("selection=active")) return json({ error: { message: "down" } }, 500);
+      if (path.includes("/rides/mine")) privateReads.push(path);
       return json({
         items: path.includes("/rides/communities/") && available ? [rideBoardItem] : [],
       });
@@ -1271,6 +1280,7 @@ test("a withdrawn Ride leaves the authoritative board when the private Your Ride
       await fixture.state().refresh("ride");
     });
     assert.equal(fixture.state().slides.length, 0);
+    assert.deepEqual(privateReads, []);
   } finally {
     t.cleanup();
     globalThis.fetch = original;

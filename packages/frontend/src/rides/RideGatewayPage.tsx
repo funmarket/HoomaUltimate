@@ -9,7 +9,13 @@ import { contextQuery } from "./RideContextSelector";
 import { RideFeatureGrid } from "./RideFeatureGrid";
 import { RideCarPlusIcon, RideHistoryIcon } from "./RideIcons";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
-import { startRideDiscoveryRefresh } from "./ride-discovery-refresh";
+import {
+  keepUnexpiredRideDiscoveryItems,
+  startRideDiscoveryRefresh,
+} from "./ride-discovery-refresh";
+
+const offerCutoff = (offer: PublicRideOffer) => offer.departureAt;
+const requestCutoff = (request: PublicRideRequest) => request.expiresAt;
 
 export function RidesPage({ context }: { readonly context?: "MATCHDAY" | "GENERAL" }) {
   return context ? <RideGatewayPage context={context} /> : <RideGatewayPage />;
@@ -19,8 +25,8 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
   const { t } = useRideText();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
-  const [offers, setOffers] = useState<PublicRideOffer[]>([]);
-  const [requests, setRequests] = useState<PublicRideRequest[]>([]);
+  const [offers, setOffers] = useState<readonly PublicRideOffer[]>([]);
+  const [requests, setRequests] = useState<readonly PublicRideRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const copy = heroCopy(context);
@@ -41,13 +47,13 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
           api.listRequests(query, signal),
         ]);
         if (signal.aborted) return;
-        setOffers(offerPage.items);
-        setRequests(requestPage.items);
+        const now = Date.now();
+        const liveOffers = keepUnexpiredRideDiscoveryItems(offerPage.items, offerCutoff, now);
+        const liveRequests = keepUnexpiredRideDiscoveryItems(requestPage.items, requestCutoff, now);
+        setOffers(liveOffers);
+        setRequests(liveRequests);
         setError("");
-        refresh.updateCutoffs([
-          ...offerPage.items.map((offer) => offer.departureAt),
-          ...requestPage.items.map((request) => request.expiresAt),
-        ]);
+        refresh.updateCutoffs([...liveOffers.map(offerCutoff), ...liveRequests.map(requestCutoff)]);
       } catch (reason) {
         if (!signal.aborted)
           setError(
@@ -65,6 +71,9 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
 
     const refresh = startRideDiscoveryRefresh(
       (signal) => {
+        const now = Date.now();
+        setOffers((current) => keepUnexpiredRideDiscoveryItems(current, offerCutoff, now));
+        setRequests((current) => keepUnexpiredRideDiscoveryItems(current, requestCutoff, now));
         initial.abort();
         initialPending = false;
         return load(signal, false);

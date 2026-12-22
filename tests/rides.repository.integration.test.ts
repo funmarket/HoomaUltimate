@@ -532,6 +532,17 @@ test("Ride participation acceptance serializes final-seat capacity and cannot ov
 
     const publicOffer = await offerRepository.getPublic(fixture.offer.id);
     assert.equal(publicOffer?.availableSeats, 0);
+
+    // Filling the last seat retires the advertisement, not the accepted passenger's Ride.
+    const list = await offerRepository.listPublic({ limit: 100 });
+    assert.ok(!list.items.some((offer) => offer.id === fixture.offer.id));
+    const accepted = fulfilled.find((participation) => participation?.status === "ACCEPTED");
+    assert.ok(accepted);
+    const history = await offerRepository.getAuthorizedHistory(
+      fixture.offer.id,
+      accepted.passengerUserId,
+    );
+    assert.equal(history?.status, "FULL");
   } finally {
     await cleanupRideFixture(fixture);
   }

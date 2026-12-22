@@ -246,6 +246,38 @@ for (const kind of ["gateway", "offers", "requests", "mine", "request-create"] a
   });
 }
 
+for (const kind of ["gateway", "offers", "requests"] as const) {
+  test(`${kind} removes an elapsed advertisement even when the refresh fails`, async (t) => {
+    let now = Date.parse("2029-01-01T10:00:00.000Z");
+    t.mock.method(Date, "now", () => now);
+    const cutoff = new Date(now + 10_000).toISOString();
+    const context = await renderWithDeferredInitial(kind);
+    try {
+      const item = (label: string) => ({ ...offer(label), ...rideRequest(label) });
+      context.initial.resolve(
+        json({
+          items: [
+            { ...item("Elapsed Airport"), departureAt: cutoff, expiresAt: cutoff },
+            item("Later Airport"),
+          ],
+          nextCursor: null,
+        }),
+      );
+      await context.waitFor(() => assert.ok(context.view.getAllByText("Elapsed Airport").length));
+      context.failNextRefresh();
+      now = Date.parse(cutoff);
+      context.refresh();
+      await context.waitFor(() =>
+        assert.ok(context.view.getAllByText(/Ride refresh failed|unavailable/).length),
+      );
+      assert.equal(context.view.queryAllByText("Elapsed Airport").length, 0);
+      assert.ok(context.view.getAllByText("Later Airport").length);
+    } finally {
+      context.close();
+    }
+  });
+}
+
 test("My Rides keeps existing history visible when driver responses fail on load and refresh", async () => {
   const context = await renderWithDeferredInitial("mine", 503);
   try {
