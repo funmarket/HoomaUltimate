@@ -387,6 +387,15 @@ function AthletesDetailContent({
           </div>
         </section>
       </div>
+      {detail.viewerRole ? (
+        <div className="hooma-lane--content">
+          <CommunityNowBoard
+            group={{ kind: "ATHLETES", targetId: id }}
+            isMember
+            onCalendarPromoted={() => setCalendarVersion((value) => value + 1)}
+          />
+        </div>
+      ) : null}
       {notice ? (
         <div className="hooma-lane--content">
           <div className="success-box" role="status">
@@ -499,12 +508,7 @@ function AthletesDetailContent({
               viewerRole={detail.viewerRole}
             />
           </div>
-          <div className="hooma-lane--content community-now-pair">
-            <CommunityNowBoard
-              group={{ kind: "ATHLETES", targetId: id }}
-              isMember
-              onCalendarPromoted={() => setCalendarVersion((value) => value + 1)}
-            />
+          <div className="hooma-lane--content">
             <AthletesWhistleBoard athletesCommunityId={id} />
           </div>
           <div className="hooma-lane--content">

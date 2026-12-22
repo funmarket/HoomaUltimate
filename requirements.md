@@ -1531,7 +1531,7 @@ Requirements when implemented:
 - no fake engagement counters;
 - no duplicated Event/Team/Place/Community records.
 
-The shared community board presents scheduled Play, Pitch and Ride in HOOMA Community and Play and Pitch in Athletes. Cards use a shared 3:1 banner and grow with content or text zoom. A linked Play and Pitch slide uses the Play kickoff as its headline and identifies the Pitch slot separately. Card Share copies the existing detail URL, retaining Ride community context and existing authorization. Clipboard confirmation follows a successful write.
+The shared community board presents scheduled Play, Pitch and Ride in HOOMA Community and Play and Pitch in Athletes. The board sits below each community header in its own content lane. Cards use a shared 3:1 banner and grow with content or text zoom. A linked Play and Pitch slide uses the Play kickoff as its headline and shows the Pitch slot and field in a compact row below it. Card Share copies the existing detail URL, retaining Ride community context and existing authorization. Clipboard confirmation follows a successful write.
 
 ---
 

@@ -172,6 +172,11 @@ test("keeps empty and populated boards distinct and pairs only an exact returned
       f.within(first).getByRole("link", { name: "View Pitch" }).getAttribute("href"),
       "/pitch/venue-1",
     );
+    assert.equal(first.querySelectorAll(".community-now__schedule").length, 1);
+    assert.match(
+      first.querySelector(".community-now__linked-slot")?.textContent ?? "",
+      /Fixture Pitch.*Field 1/,
+    );
     assert.deepEqual(
       [...first.querySelectorAll("time")].map((time) => time.dateTime),
       [kickoff, booking.startsAt],
@@ -188,7 +193,7 @@ test("keeps empty and populated boards distinct and pairs only an exact returned
       f
         .within(first)
         .getByText(/^Pitch slot ·/)
-        .closest(".community-now__clock")
+        .closest(".community-now__linked-slot")
         ?.querySelector("time")?.dateTime,
       booking.startsAt,
     );

@@ -16,13 +16,11 @@ type BoardProps = {
 function inlineDistance(rail: HTMLElement, slide: HTMLElement): number {
   const viewport = rail.getBoundingClientRect();
   const card = slide.getBoundingClientRect();
-  const style = window.getComputedStyle(rail);
-  const inset = Number.parseFloat(style.scrollPaddingInlineStart) || 0;
-  // Client rects include CSS zoom, while scrollLeft and scroll padding use layout pixels.
+  // Client rects include CSS zoom, while scrollLeft uses layout pixels.
   const scale = rail.offsetWidth ? viewport.width / rail.offsetWidth : 1;
-  return style.direction === "rtl"
-    ? (card.right - viewport.right) / scale + inset
-    : (card.left - viewport.left) / scale - inset;
+  return window.getComputedStyle(rail).direction === "rtl"
+    ? (card.right - viewport.right) / scale
+    : (card.left - viewport.left) / scale;
 }
 
 function alignSlide(rail: HTMLElement | null, slide: HTMLElement | undefined) {

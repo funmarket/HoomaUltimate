@@ -14,16 +14,15 @@ const roomApi = await frontend("rides/community-interaction-api.ts");
 const room = await frontend("whistle/HoomaWhistleBoard.tsx");
 const frontendApi = await frontend("api.ts");
 
-test("each community entry has one board immediately above its existing Whistle", async () => {
+test("each community entry has an independent board below its header", async () => {
   for (const [page, kind, whistle, entry] of [
     [hooma, "HOOMA", "HoomaWhistleBoard", "communities"],
     [athletes, "ATHLETES", "AthletesWhistleBoard", "athletes"],
   ]) {
     assert.equal([...page.matchAll(/<CommunityNowBoard\b/g)].length, 1);
-    assert.match(
-      page,
-      new RegExp(`<CommunityNowBoard[\\s\\S]*?kind: "${kind}"[\\s\\S]*?/>\\s*<${whistle}\\b`),
-    );
+    assert.match(page, new RegExp(`<CommunityNowBoard[\\s\\S]*?kind: "${kind}"`));
+    assert.match(page, new RegExp(`<div className="hooma-lane--content">\\s*<${whistle}\\b`));
+    assert.doesNotMatch(page, /community-now-pair/);
     assert.doesNotMatch(
       page,
       /<GroupPlayMatchLinks|<PitchGroupBookingCards|<CommunityHoomaNowSection/,
@@ -33,8 +32,14 @@ test("each community entry has one board immediately above its existing Whistle"
       /import "\.\.\/discovery\/community-now\.css"/,
     );
   }
-  assert.match(hooma, /<CommunityActiveRides \/>[\s\S]*?<CommunityNowBoard/);
-  assert.match(athletes, /<AthletesCalendar[\s\S]*?<AthletesPhotoBoard[\s\S]*?<CommunityNowBoard/);
+  assert.match(
+    hooma,
+    /<CommunityNowBoard[\s\S]*?t\("neighborhoodHq"\)[\s\S]*?<CommunityActiveRides[\s\S]*?<HoomaWhistleBoard/,
+  );
+  assert.match(
+    athletes,
+    /<CommunityNowBoard[\s\S]*?<AthletesCalendar[\s\S]*?<AthletesPhotoBoard[\s\S]*?<AthletesWhistleBoard/,
+  );
 });
 
 test("Open Ride links to the exact request with the selected community", () => {
@@ -90,6 +95,7 @@ test("the community carousel uses scoped, native, phone-width scrolling", async 
   const style = await frontend("discovery/community-now.css");
   assert.match(style, /grid-auto-columns:\s*100%/);
   assert.match(style, /scroll-snap-type:\s*inline mandatory/);
-  assert.match(style, /scroll-padding-inline:\s*12px/);
+  assert.match(style, /\.community-now__rail\s*\{[^}]*padding:\s*0;/);
+  assert.doesNotMatch(style, /scroll-padding-inline/);
   assert.doesNotMatch(style, /!important|touch-action:\s*none/);
 });

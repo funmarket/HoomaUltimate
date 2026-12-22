@@ -166,14 +166,14 @@ function BoardTime({
   timeZone,
   locale,
   label,
-  compact = false,
+  relativeTo,
 }: {
   readonly at: string;
   readonly end?: string | null;
   readonly timeZone?: string | null;
   readonly locale: string;
   readonly label: string;
-  readonly compact?: boolean;
+  readonly relativeTo?: Pick<PlayCard, "scheduledAt" | "timeZone"> | undefined;
 }) {
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const start = new Date(at);
@@ -190,16 +190,38 @@ function BoardTime({
     .formatToParts(start)
     .find(({ type }) => type === "timeZoneName")?.value;
 
+  const time = (
+    <time dateTime={at}>{end ? clock.formatRange(start, new Date(end)) : clock.format(start)}</time>
+  );
+  if (relativeTo) {
+    const matchDay = new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "short",
+      timeZone: relativeTo.timeZone ?? undefined,
+    }).format(new Date(relativeTo.scheduledAt));
+    return (
+      <p>
+        {label} ·{" "}
+        {!crossesDay && matchDay !== date.format(start) ? <>{date.format(start)} · </> : null}
+        {time}
+        {zoneLabel ? (
+          <>
+            {" "}
+            · <bdi>{zoneLabel}</bdi>
+          </>
+        ) : null}
+      </p>
+    );
+  }
+
   return (
-    <div className="community-now__schedule" data-compact={compact}>
+    <div className="community-now__schedule">
       <div className="community-now__date">
         <strong>{date.format(start)}</strong>
         <span>{day.format(start)}</span>
       </div>
       <div className="community-now__clock">
-        <time dateTime={at}>
-          {end ? clock.formatRange(start, new Date(end)) : clock.format(start)}
-        </time>
+        {time}
         <span>
           {label}
           {zoneLabel ? (
@@ -311,7 +333,7 @@ function PitchDetails({
   copy,
   locale,
   athletesId,
-  linked,
+  match,
   onChanged,
   onCalendarPromoted,
 }: {
@@ -319,7 +341,7 @@ function PitchDetails({
   readonly copy: Copy;
   readonly locale: string;
   readonly athletesId: string | null;
-  readonly linked: boolean;
+  readonly match: PlayCard | null;
   readonly onChanged: () => Promise<void>;
   readonly onCalendarPromoted: (() => void) | undefined;
 }) {
@@ -364,37 +386,50 @@ function PitchDetails({
 
   return (
     <>
-      <div className="community-now__details" data-linked={linked}>
-        <BoardTime
-          at={card.scheduledAt}
-          end={card.endsAt}
-          timeZone={card.timeZone}
-          locale={locale}
-          label={copy.pitchSlot}
-          compact={linked}
-        />
-        <h3 className="community-now__place">
-          <PinIcon size={20} />
-          <bdi>{card.placeName}</bdi>
-        </h3>
-        <p dir="auto">{card.fieldName}</p>
-        <div className="community-now__facts">
-          {linked ? (
-            <span>{card.state === "CONFIRMED" ? copy.kindPitch : copy.waiting}</span>
-          ) : null}
+      {match ? (
+        <div className="community-now__details community-now__linked-slot">
+          <BoardTime
+            at={card.scheduledAt}
+            end={card.endsAt}
+            timeZone={card.timeZone}
+            locale={locale}
+            label={copy.pitchSlot}
+            relativeTo={match}
+          />
+          <p>
+            <bdi>{card.placeName}</bdi> · <bdi>{card.fieldName}</bdi>
+            {card.state !== "CONFIRMED" ? <> · {copy.waiting}</> : null}
+          </p>
+        </div>
+      ) : (
+        <div className="community-now__details">
+          <BoardTime
+            at={card.scheduledAt}
+            end={card.endsAt}
+            timeZone={card.timeZone}
+            locale={locale}
+            label={copy.pitchSlot}
+          />
+          <h3 className="community-now__place">
+            <PinIcon size={20} />
+            <bdi>{card.placeName}</bdi>
+          </h3>
+          <p dir="auto">{card.fieldName}</p>
           {players ? (
-            <span>
-              <bdi>
-                {players} × {players}
-              </bdi>
-            </span>
+            <div className="community-now__facts">
+              <span>
+                <bdi>
+                  {players} × {players}
+                </bdi>
+              </span>
+            </div>
           ) : null}
         </div>
-      </div>
+      )}
       <div className="community-now__links">
         <a
           className={
-            linked
+            match
               ? "hooma-touch-action community-now__secondary"
               : "hooma-touch-action hooma-touch-action--primary"
           }
@@ -508,7 +543,7 @@ export function CommunityNowCard({
             card={pitch}
             copy={copy}
             locale={locale}
-            linked={linkedPitch !== null}
+            match={card.kind === "PLAY_MATCH" ? card : null}
             athletesId={athletesId}
             onChanged={onPitchChanged}
             onCalendarPromoted={onCalendarPromoted}

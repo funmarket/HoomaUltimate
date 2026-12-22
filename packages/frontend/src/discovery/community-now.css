@@ -1,12 +1,6 @@
-.community-now-pair {
-  display: grid;
-  gap: 12px;
-  min-inline-size: 0;
-}
-
 .community-now {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   min-inline-size: 0;
   color: var(--hooma-palette-text);
 }
@@ -24,8 +18,7 @@
   grid-auto-columns: 100%;
   gap: 12px;
   min-inline-size: 0;
-  padding: 0 12px;
-  scroll-padding-inline: 12px;
+  padding: 0;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scroll-snap-type: inline mandatory;
@@ -83,7 +76,6 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  min-block-size: 31rem;
   border: 1px solid var(--hooma-palette-outline);
   border-radius: 16px;
   background: var(--hooma-palette-surface);
@@ -120,7 +112,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 8px;
-  margin-inline: 14px;
+  margin-inline: 12px;
   border-block-end: 1px solid var(--hooma-palette-outline);
 }
 
@@ -141,6 +133,8 @@
 .community-now__type span {
   border-inline-start: 1px solid var(--hooma-palette-outline);
   padding-inline-start: 10px;
+  min-inline-size: 0;
+  overflow-wrap: normal;
 }
 
 .community-now__share {
@@ -162,14 +156,8 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
   min-inline-size: 0;
-  padding: 14px;
-}
-
-.community-now__body::after {
-  content: "";
-  flex: 1;
+  padding: 10px 12px 12px;
 }
 
 .community-now__details,
@@ -185,6 +173,16 @@
 
 .community-now__links {
   order: 1;
+}
+
+.community-now__body > .community-now__links {
+  margin-block-start: auto;
+  padding-block-start: 8px;
+}
+
+.community-now__body > .community-now__links ~ .community-now__links {
+  margin-block-start: 0;
+  padding-block-start: 6px;
 }
 
 .community-now__links .hooma-touch-action--primary {
@@ -234,12 +232,19 @@
   unicode-bidi: isolate;
 }
 
-.community-now__card[data-kind="PLAY_MATCH"] .community-now__schedule[data-compact="false"] time {
+.community-now__card[data-kind="PLAY_MATCH"] .community-now__schedule time {
   font-size: 2.5rem;
 }
 
-.community-now__schedule[data-compact="true"] time {
-  font-size: 1.4rem;
+.community-now__linked-slot {
+  padding-block-start: 6px;
+  margin-block-start: 8px;
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.community-now__linked-slot time {
+  font-weight: 700;
+  unicode-bidi: isolate;
 }
 
 .community-now__schedule span {

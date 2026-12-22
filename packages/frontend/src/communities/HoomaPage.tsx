@@ -726,6 +726,12 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
         </CommunityMediaSurface>
       </div>
 
+      {membership ? (
+        <div className="hooma-lane--content">
+          <CommunityNowBoard group={{ kind: "HOOMA", targetId: community.id }} isMember />
+        </div>
+      ) : null}
+
       {error ? (
         <div className="hooma-lane--content">
           <div className="error-box">{language === "en" ? error : t("membershipError")}</div>
@@ -781,8 +787,7 @@ export function HoomaDetailPage({ communityId }: { readonly communityId: string 
       {membership ? (
         <>
           <CommunityActiveRides />
-          <div className="hooma-lane--content community-now-pair">
-            <CommunityNowBoard group={{ kind: "HOOMA", targetId: community.id }} isMember />
+          <div className="hooma-lane--content">
             <HoomaWhistleBoard communityId={community.id} />
           </div>
         </>
