@@ -64,6 +64,18 @@ export interface PreviousPlayerForInvite {
   } | null;
 }
 
+export interface LineupFormation {
+  readonly format: FootballFormatInput;
+  readonly slots: readonly {
+    readonly team: "A" | "B";
+    readonly position: string;
+    readonly label: string;
+    readonly x: number;
+    readonly y: number;
+    readonly userId: string | null;
+  }[];
+}
+
 export interface FormationRosterPlayer {
   readonly userId: string;
   readonly status: "CONFIRMED" | "ATTENDED";
@@ -174,6 +186,7 @@ export interface EventRepository {
   createFormation(userId: string, eventId: string, input: EventFormationInput): Promise<unknown>;
   canViewMemberContent(eventId: string, userId: string): Promise<boolean>;
   listFormations(eventId: string, includeDrafts: boolean): Promise<unknown>;
+  latestFormation(eventId: string, includeDrafts: boolean): Promise<LineupFormation | null>;
   checkIn(
     eventId: string,
     userId: string,

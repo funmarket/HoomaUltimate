@@ -717,6 +717,28 @@ export class EventService {
     return this.repository.listFormations(eventId, await this.canManage(userId, access));
   }
 
+  /**
+   * The lineup anyone allowed to open the Play game may see: the latest published formation
+   * (the organizer also sees the newest draft), the confirmed roster, and the teams the viewer
+   * may edit. Only the organizer edits in this read.
+   */
+  async lineup(userId: string, eventId: string) {
+    await this.getVisiblePlay(eventId, userId);
+    const access = await this.repository.access(eventId);
+    if (!access) throw new EventError("EVENT_NOT_FOUND", "Event not found");
+    const isOrganizer = access.createdByUserId === userId;
+    const [formation, players] = await Promise.all([
+      this.repository.latestFormation(eventId, isOrganizer),
+      this.repository.formationRoster(eventId),
+    ]);
+    return {
+      format: formation?.format ?? null,
+      slots: formation?.slots ?? [],
+      players,
+      editableTeams: isOrganizer ? (["A", "B"] as const) : ([] as const),
+    };
+  }
+
   async checkIn(
     userId: string,
     eventId: string,

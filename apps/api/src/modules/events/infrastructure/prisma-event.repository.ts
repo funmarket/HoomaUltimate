@@ -1382,6 +1382,20 @@ export class PrismaEventRepository implements EventRepository {
     });
   }
 
+  latestFormation(eventId: string, includeDrafts: boolean) {
+    return this.db.formation.findFirst({
+      where: { eventId, ...(includeDrafts ? {} : { published: true }) },
+      select: {
+        format: true,
+        slots: {
+          orderBy: [{ team: "asc" }, { position: "asc" }],
+          select: { team: true, position: true, label: true, x: true, y: true, userId: true },
+        },
+      },
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    });
+  }
+
   listFormations(eventId: string, includeDrafts: boolean) {
     return this.db.formation.findMany({
       where: { eventId, ...(includeDrafts ? {} : { published: true }) },
