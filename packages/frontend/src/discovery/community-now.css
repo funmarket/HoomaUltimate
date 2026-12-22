@@ -225,13 +225,21 @@
   color: var(--hooma-palette-text-strong);
 }
 
+.community-now__date strong {
+  font-size: 1.6rem;
+}
+
 .community-now__clock time {
-  font-size: 1.75rem;
+  font-size: 2.15rem;
   unicode-bidi: isolate;
 }
 
+.community-now__card[data-kind="PLAY_MATCH"] .community-now__schedule[data-compact="false"] time {
+  font-size: 2.5rem;
+}
+
 .community-now__schedule[data-compact="true"] time {
-  font-size: 1.25rem;
+  font-size: 1.4rem;
 }
 
 .community-now__schedule span {

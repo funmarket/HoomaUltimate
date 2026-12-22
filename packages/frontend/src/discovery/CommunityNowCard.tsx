@@ -470,7 +470,7 @@ export function CommunityNowCard({
   readonly onCalendarPromoted: (() => void) | undefined;
 }) {
   const { language, t } = useHoomaTranslation();
-  const locale = language === "ar" ? "ar-u-nu-arab" : language;
+  const locale = language === "ar" ? "ar-u-nu-latn" : language;
   const { card, linkedPitch } = slide;
   const pitch = card.kind === "PITCH_RENTAL" ? card : linkedPitch;
 

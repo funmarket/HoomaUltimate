@@ -95,7 +95,7 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
     pitch: copy.sourcePitch,
     ride: copy.sourceRide,
   };
-  const number = new Intl.NumberFormat(language === "ar" ? "ar-u-nu-arab" : language);
+  const number = new Intl.NumberFormat(language === "ar" ? "ar-u-nu-latn" : language);
   const headingId = useId();
   const railId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
