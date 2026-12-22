@@ -353,7 +353,6 @@ const play = {
   availablePlayers: "Joueurs disponibles",
   noConfirmed: "Pas encore de joueurs confirmés.",
   saveFormation: "Enregistrer la composition",
-  savedFormations: "Compositions enregistrées",
   published: "Publiée",
   draft: "Brouillon",
   assignedCount: "Joueurs placés : {{count}}",

@@ -372,6 +372,34 @@ test("lineup is readable by whoever can open the game", async () => {
     });
     assert.equal(draft.status, 201);
 
+    // Saving the same lineup again, even twice at once, creates no new record; a change does.
+    const save = async (name: string, published: boolean, labelPrefix = "") => {
+      const response = await fetch(`${base}/api/v1/events/${openId}/formations`, {
+        method: "POST",
+        headers: headers(founder.cookie),
+        body: JSON.stringify({
+          name,
+          format: "FIVE_V_FIVE",
+          published,
+          slots: publishedSlots
+            .map((slot) => ({ ...slot, label: `${labelPrefix}${slot.label}` }))
+            .reverse(),
+        }),
+      });
+      assert.equal(response.status, 201);
+      return ((await response.json()) as { id: string }).id;
+    };
+    const count = () => db.formation.count({ where: { eventId: openId } });
+    const draftId = ((await draft.json()) as { id: string }).id;
+    assert.equal(await save("Draft five", false, "Draft "), draftId);
+    assert.equal(await count(), 2);
+    const twice = await Promise.all([
+      save("Draft six", false, "Draft "),
+      save("Draft six", false, "Draft "),
+    ]);
+    assert.equal(twice[0], twice[1]);
+    assert.equal(await count(), 3);
+
     const lineupOf = (eventId: string, cookie?: string) =>
       fetch(`${base}/api/v1/events/${eventId}/lineup`, {
         headers: cookie ? { cookie } : {},

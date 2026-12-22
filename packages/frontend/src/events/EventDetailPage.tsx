@@ -734,9 +734,9 @@ export function EventDetailPage({
           <EventVenueDirections key={`${eventId}:${event.place.id}`} eventId={eventId} />
         ) : null}
 
-        <EventWhistleBoard eventId={eventId} />
-
         {!isWatch ? <PlayRoster players={lineupPlayers} PlayerCard={PlayerCard} /> : null}
+
+        <EventWhistleBoard eventId={eventId} />
 
         {!isWatch ? (
           <section className="play-matchday-hub" aria-labelledby="play-matchday-title">

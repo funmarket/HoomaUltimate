@@ -343,7 +343,6 @@ const play = {
   availablePlayers: "اللاعبين المتاحين",
   noConfirmed: "ما فماش لاعبين أكّدوا توّا.",
   saveFormation: "احفظ التشكيلة",
-  savedFormations: "التشكيلات المحفوظة",
   published: "منشورة",
   draft: "مسودّة",
   assignedCount: "اللاعبين اللي عندهم مراكز: {{count}}",

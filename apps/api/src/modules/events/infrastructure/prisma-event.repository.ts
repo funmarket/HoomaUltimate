@@ -1353,17 +1353,30 @@ export class PrismaEventRepository implements EventRepository {
     });
   }
 
+  /** Saving the current lineup again returns it; only a changed lineup adds a record. */
   createFormation(userId: string, eventId: string, input: EventFormationInput) {
-    return this.db.formation.create({
-      data: {
-        eventId,
-        createdByUserId: userId,
-        name: input.name,
-        format: input.format,
-        published: input.published,
-        slots: { create: input.slots.map((slot) => ({ ...slot, userId: slot.userId ?? null })) },
-      },
-      include: { slots: { orderBy: [{ team: "asc" }, { position: "asc" }] } },
+    const include = {
+      slots: { orderBy: [{ team: "asc" }, { position: "asc" }] },
+    } satisfies Prisma.FormationInclude;
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId);
+      const current = await tx.formation.findFirst({
+        where: { eventId },
+        include,
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      });
+      if (current && formationFingerprint(current) === formationFingerprint(input)) return current;
+      return tx.formation.create({
+        data: {
+          eventId,
+          createdByUserId: userId,
+          name: input.name,
+          format: input.format,
+          published: input.published,
+          slots: { create: input.slots.map((slot) => ({ ...slot, userId: slot.userId ?? null })) },
+        },
+        include,
+      });
     });
   }
 
@@ -1582,6 +1595,28 @@ async function joinEvent(
     update: { status: "WAITLISTED", waitlistSequence, checkedInAt: null, reconfirmedAt: null },
   });
   return { status: "WAITLISTED" };
+}
+
+/** Everything a save can change, independent of slot order. */
+function formationFingerprint(formation: {
+  name: string;
+  format: string;
+  published: boolean;
+  slots: readonly {
+    team: string;
+    position: string;
+    label: string;
+    x: number;
+    y: number;
+    userId?: string | null | undefined;
+  }[];
+}): string {
+  const slots = formation.slots
+    .map((slot) =>
+      JSON.stringify([slot.team, slot.position, slot.label, slot.x, slot.y, slot.userId ?? null]),
+    )
+    .sort();
+  return JSON.stringify([formation.name, formation.format, formation.published, slots]);
 }
 
 async function lockEvent(tx: Prisma.TransactionClient, eventId: string): Promise<void> {
