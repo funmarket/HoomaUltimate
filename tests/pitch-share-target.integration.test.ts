@@ -271,12 +271,12 @@ test("only the booker shares, only members share to or read a group, and non-mem
   }
 });
 
-test("Pitch board HTTP reads omit private fields and links while preserving live community bookings", async () => {
+test("Pitch board hides started bookings without removing booking records or changing legacy reads", async () => {
   const f = await fixture();
   try {
     const community = { targetType: "COMMUNITY", targetId: f.community.id } as const;
     const athletes = { targetType: "ATHLETES", targetId: f.athletes.id } as const;
-    const service = f.service("2030-03-04T09:30:00Z");
+    const service = f.service("2030-03-04T08:59:59.999Z");
     await db.pitchBooking.update({
       where: { id: f.booking.id },
       data: {
@@ -337,7 +337,7 @@ test("Pitch board HTTP reads omit private fields and links while preserving live
       assert.equal(
         initial.items.length,
         1,
-        "an active reservation that has already started stays visible",
+        "an eligible reservation stays visible right up to its start",
       );
       assert.deepEqual(initial.items[0], {
         cardId: initial.items[0]?.cardId,
@@ -381,12 +381,22 @@ test("Pitch board HTTP reads omit private fields and links while preserving live
       assert.equal((await read(community)).items[0]?.coverUrl, null);
       assert.equal((await read(athletes)).items[0]?.coverUrl, null);
 
-      assert.deepEqual(
-        await f
-          .service("2030-03-04T10:00:00Z")
-          .listBoardCards(f.mate.id, "COMMUNITY", f.community.id),
-        { items: [] },
+      for (const at of ["2030-03-04T09:00:00Z", "2030-03-04T09:30:00Z"]) {
+        for (const target of [community, athletes]) {
+          assert.deepEqual(
+            await f.service(at).listBoardCards(f.mate.id, target.targetType, target.targetId),
+            { items: [] },
+          );
+        }
+      }
+      const ongoing = f.service("2030-03-04T09:30:00Z");
+      assert.equal(
+        (await ongoing.listGroupCards(f.mate.id, "COMMUNITY", f.community.id)).items.length,
+        1,
       );
+      const retained = await db.pitchBooking.findUniqueOrThrow({ where: { id: f.booking.id } });
+      assert.equal(retained.status, "ACTIVE");
+      assert.equal(retained.paymentStatus, "PAID");
       await db.pitchBooking.update({ where: { id: f.booking.id }, data: { status: "CANCELLED" } });
       assert.deepEqual(await read(community), { items: [] });
       assert.deepEqual(await read(athletes), { items: [] });

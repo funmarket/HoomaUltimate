@@ -16,26 +16,17 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
         where: {
           status: "PUBLISHED",
           startsAt: { lte: input.lookaheadUntil },
-          AND: [
+          OR: [
             {
-              OR: [
-                {
-                  type: "PLAY",
-                  community: { visibility: "PUBLIC" },
-                  playDetails: { is: { visibility: "OPEN" } },
-                },
-                {
-                  type: "WATCH",
-                  place: { moderationStatus: "APPROVED", archivedAt: null },
-                },
-              ],
+              type: "PLAY",
+              startsAt: { gt: input.now },
+              community: { visibility: "PUBLIC" },
+              playDetails: { is: { visibility: "OPEN" } },
             },
             {
-              OR: [
-                { startsAt: { gte: input.now } },
-                { startsAt: { gte: input.justStartedSince } },
-                { endsAt: { gt: input.now } },
-              ],
+              type: "WATCH",
+              place: { moderationStatus: "APPROVED", archivedAt: null },
+              OR: [{ startsAt: { gte: input.justStartedSince } }, { endsAt: { gt: input.now } }],
             },
           ],
         },

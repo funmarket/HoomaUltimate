@@ -521,18 +521,16 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
   }
 
   async hasQualifyingDriverActivity(userId: string): Promise<boolean> {
-    const [offer, acceptedGlobalResponse] = await Promise.all([
-      this.db.rideOffer.findFirst({ where: { driverUserId: userId }, select: { id: true } }),
-      this.db.rideRequestDriverResponse.findFirst({
-        where: {
-          driverUserId: userId,
-          status: "ACCEPTED",
-          rideRequest: { audienceScope: "GLOBAL" },
-        },
-        select: { id: true },
-      }),
-    ]);
-    return offer !== null || acceptedGlobalResponse !== null;
+    const [activity] = await this.db.$queryRaw<{ qualifying: boolean }[]>`
+      SELECT EXISTS (SELECT 1 FROM "ArchivedRideDriverActivity" a WHERE a."userId" = ${userId})
+        OR EXISTS (SELECT 1 FROM "RideOffer" o WHERE o."driverUserId" = ${userId})
+        OR EXISTS (
+          SELECT 1 FROM "RideRequestDriverResponse" r
+          JOIN "RideRequest" q ON q.id = r."rideRequestId"
+          WHERE r."driverUserId" = ${userId} AND r.status = 'ACCEPTED' AND q."audienceScope" = 'GLOBAL'
+        ) AS qualifying
+    `;
+    return activity?.qualifying ?? false;
   }
 }
 

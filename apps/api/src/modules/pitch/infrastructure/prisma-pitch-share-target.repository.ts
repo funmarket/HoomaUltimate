@@ -340,8 +340,9 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
     viewerUserId: string,
     canPromote: boolean,
   ): Promise<PitchBoardBookingCard[]> {
+    const eligible = liveCardsWhere(targetType, targetId, now);
     const rows = await this.db.pitchBookingShareTarget.findMany({
-      where: liveCardsWhere(targetType, targetId, now),
+      where: { ...eligible, booking: { ...eligible.booking, startsAt: { gt: now } } },
       orderBy: chronologicalOrder,
       take: limit,
       select: groupCardSelect,

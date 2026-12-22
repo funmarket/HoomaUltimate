@@ -34,8 +34,12 @@ import { PlayPlayerCard, type PlayIntention } from "./PlayPlayerCard";
 import { PlayRequestsPane } from "./PlayRequestsPane";
 import { RefereeDirectory } from "./RefereeDirectory";
 import { PlayAgainHistory } from "./PlayAgainHistory";
+import { usePlayKickoffClock } from "./usePlayKickoffClock";
+import { PLAY_ORGANIZER_HISTORY_LIMIT } from "@hooma/contracts/events";
 
 type PlayView = "games" | "players" | "requests" | "mine";
+
+const emptySchedule: readonly PublicEvent[] = [];
 
 const emptyActionState: PlayActionState = { teamOffers: [], eventInvites: [] };
 
@@ -454,6 +458,10 @@ export function PlayPage({
     setOpenPlayer(null);
   }, [accountId, activeView, peopleView]);
 
+  const visibleSchedule =
+    activeView === "mine" ? mineGames : activeView === "games" ? events : emptySchedule;
+  const nowMs = usePlayKickoffClock(visibleSchedule);
+  const visibleEvents = events.filter((event) => Date.parse(event.startsAt) > nowMs);
   const banner = <PageBanner placementId="PLAY_TOP" className="page-banner--play" />;
   if (!ready)
     return (
@@ -463,11 +471,12 @@ export function PlayPage({
       </section>
     );
 
-  const nowMs = Date.now();
   const upcomingGames = mineGames
-    .filter((match) => Date.parse(match.startsAt) >= nowMs)
+    .filter((match) => Date.parse(match.startsAt) > nowMs)
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-  const pastGames = mineGames.filter((match) => Date.parse(match.startsAt) < nowMs);
+  const pastGames = mineGames
+    .filter((match) => Date.parse(match.startsAt) <= nowMs)
+    .slice(0, PLAY_ORGANIZER_HISTORY_LIMIT);
   const mineCard = (game: PublicEvent) => (
     <PickupMatchCard
       key={game.id}
@@ -588,10 +597,10 @@ export function PlayPage({
                 {t("loadGamesError")}: {eventsError}
               </div>
             ) : null}
-            {!eventsError && me && events.length ? (
+            {!eventsError && me && (visibleEvents.length || eventsNextCursor) ? (
               <>
                 <div className="play-match-list">
-                  {events.map((event) => (
+                  {visibleEvents.map((event) => (
                     <PickupMatchCard
                       key={event.id}
                       title={event.title}
@@ -624,7 +633,7 @@ export function PlayPage({
                 ) : null}
               </>
             ) : null}
-            {!eventsLoading && !eventsError && me && !events.length ? (
+            {!eventsLoading && !eventsError && me && !visibleEvents.length && !eventsNextCursor ? (
               <div className="play-state panel">
                 <strong>{t("emptyGames")}</strong>
                 <span>{t("firstGame")}</span>
@@ -1006,7 +1015,7 @@ export function PlayPage({
                 {upcomingGames.length ? (
                   <div className="play-match-list">{upcomingGames.map(mineCard)}</div>
                 ) : null}
-                <PlayAgainHistory key={me.id} />
+                <PlayAgainHistory key={me.id} latestHistoryId={pastGames[0]?.id} />
                 {pastGames.length ? (
                   <>
                     <h3 className="play-mine-heading">{t("pastGames")}</h3>

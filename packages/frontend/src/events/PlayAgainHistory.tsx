@@ -7,7 +7,7 @@ import { useHoomaFrontend } from "../context";
 import { createPlayApi } from "./play-api";
 import { playAgainHref } from "./play-event-prefill";
 
-export function PlayAgainHistory() {
+export function PlayAgainHistory({ latestHistoryId }: { latestHistoryId?: string | undefined }) {
   const { t, language } = useHoomaTranslation("play");
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createPlayApi(transport), [transport]);
@@ -26,7 +26,7 @@ export function PlayAgainHistory() {
       },
     );
     return () => controller.abort();
-  }, [api, open, attempt]);
+  }, [api, open, attempt, latestHistoryId]);
   const dates = useMemo(
     () =>
       new Intl.DateTimeFormat(language, {

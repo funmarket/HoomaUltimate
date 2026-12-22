@@ -108,6 +108,8 @@ import { createPitchSlotReleasedHandler } from "./pitch/pitch-slot-released.js";
 import { expireDueFundraisers } from "./fundraising/fundraiser-expiry.js";
 import { expireDueRequests } from "./requests/request-expiry.js";
 import { type OutboxHandler, OutboxRunner } from "./outbox/outbox.runner.js";
+import { cleanupOldPlayGames } from "./events/play-retention.js";
+import { cleanupEndedRideListings } from "./rides/ride-retention.js";
 import { createRideVehiclePhotoCleanupHandler } from "./rides/ride-vehicle-photo-cleanup.js";
 import { createRideDriverProfilePhotoCleanupHandler } from "./rides/ride-driver-profile-photo-cleanup.js";
 import { expireDueRides } from "./rides/ride-expiry.js";
@@ -121,6 +123,8 @@ import {
   createPageBannerReconcileHandler,
 } from "./page-banner/page-banner-cleanup.js";
 
+// Activation is separate from deploying the additive totals migration and API readers.
+const eventRetentionEnabled = process.env.HOOMA_EVENT_RETENTION_ENABLED === "true";
 const EVENT_CHAT_CLEANUP_INTERVAL_MS = 60_000;
 const GAMER_MATCH_RECONCILIATION_INTERVAL_MS = 15_000;
 const OUTBOX_POLL_INTERVAL_MS = 5_000;
@@ -341,8 +345,12 @@ async function runEventChatCleanup(): Promise<void> {
       if (result.deletedMessages > 0 || result.deletedRooms > 0) {
         console.log("Event chat cleanup completed", result);
       }
+      if (eventRetentionEnabled) {
+        const removed = await cleanupOldPlayGames(database);
+        if (removed) console.log("Play retention removed expired detail", { removed });
+      }
     } catch (error) {
-      console.error("Event chat cleanup failed", error);
+      console.error("Event cleanup failed", error);
     } finally {
       cleanupRunning = false;
       cleanupPromise = null;
@@ -423,8 +431,13 @@ async function runRideExpiry(): Promise<void> {
       const result = await expireDueRides(database);
       if (result.expiredOffers || result.expiredRequests)
         console.log("Ride expiry completed", result);
+      if (eventRetentionEnabled) {
+        const removed = await cleanupEndedRideListings(database);
+        if (removed.removedOffers || removed.removedRequests || removed.queuedPhotos)
+          console.log("Ride retention completed", removed);
+      }
     } catch (error) {
-      console.error("Ride expiry failed", error);
+      console.error("Ride expiry or retention failed", error);
     } finally {
       rideExpiryRunning = false;
       rideExpiryPromise = null;

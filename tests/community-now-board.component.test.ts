@@ -341,12 +341,13 @@ test("proposal actions preserve the Pitch card ID and keep the active slide and 
 
 test("an open HOOMA board drops each source at its own cutoff", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2030-12-21T17:59:00Z") });
+  const laterBooking = { ...booking, startsAt: "2030-12-21T18:05:00Z" };
   const expiredMatch = { ...match, id: "old-game", startsAt: "2030-12-21T17:00:00Z" };
   const expiredBooking = {
     ...booking,
     cardId: "old-pitch",
     startsAt: "2030-12-21T17:00:00Z",
-    endsAt: "2030-12-21T17:30:00Z",
+    endsAt: "2030-12-21T18:30:00Z",
   };
   const f = await mount(
     (source) =>
@@ -355,7 +356,7 @@ test("an open HOOMA board drops each source at its own cutoff", async (t) => {
           source === "play"
             ? [expiredMatch, match]
             : source === "pitch"
-              ? [expiredBooking, booking]
+              ? [expiredBooking, laterBooking]
               : [ride],
       }),
     true,
@@ -392,12 +393,12 @@ test("an open HOOMA board drops each source at its own cutoff", async (t) => {
       f.state().slides.map(({ card }) => card.kind),
       ["PITCH_RENTAL", "RIDE_NEEDED"],
     );
-    await reachCutoff(ride.expiresAt, 10 * 60_000);
+    await reachCutoff(laterBooking.startsAt, 5 * 60_000);
     assert.deepEqual(
       f.state().slides.map(({ card }) => card.kind),
-      ["PITCH_RENTAL"],
+      ["RIDE_NEEDED"],
     );
-    await reachCutoff(booking.endsAt, 20 * 60_000);
+    await reachCutoff(ride.expiresAt, 5 * 60_000);
     assert.deepEqual(f.state().slides, []);
   } finally {
     f.close();

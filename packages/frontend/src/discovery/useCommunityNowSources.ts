@@ -16,12 +16,7 @@ import {
 const MAX_TIMEOUT_MS = 2_147_000_000;
 
 function cutoffInstant(item: CommunityNowSourceItem): number {
-  const timestamp =
-    item.kind === "PLAY_MATCH"
-      ? item.scheduledAt
-      : item.kind === "PITCH_RENTAL"
-        ? item.endsAt
-        : item.expiresAt;
+  const timestamp = item.kind === "RIDE_NEEDED" ? item.expiresAt : item.scheduledAt;
   return timestamp ? Date.parse(timestamp) : Infinity;
 }
 
