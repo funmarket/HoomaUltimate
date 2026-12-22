@@ -134,6 +134,37 @@ async function requirePlayShareMembership(
 }
 
 /** Public organizer activity, not a count of completed or private matches. */
+/** Recorded Play outcomes per user: ATTENDED and NO_SHOW rows on Play games only. */
+export async function attendanceTalliesFor(db: Pick<PrismaClient, "eventRsvp">, userIds: string[]) {
+  const tallies = new Map<string, { attended: number; noShow: number }>();
+  if (userIds.length === 0) return tallies;
+  const rows = await db.eventRsvp.groupBy({
+    by: ["userId", "status"],
+    where: {
+      userId: { in: userIds },
+      status: { in: ["ATTENDED", "NO_SHOW"] },
+      event: { type: "PLAY" },
+    },
+    _count: { _all: true },
+  });
+  for (const row of rows) {
+    const tally = tallies.get(row.userId) ?? { attended: 0, noShow: 0 };
+    if (row.status === "ATTENDED") tally.attended = row._count._all;
+    else tally.noShow = row._count._all;
+    tallies.set(row.userId, tally);
+  }
+  return tallies;
+}
+
+/** Public User Card totals; counts only, derived from the same recorded outcomes as the organizer's view. */
+export async function playAttendanceTotals(
+  db: Pick<PrismaClient, "eventRsvp">,
+  userId: string,
+): Promise<{ attended: number; noShows: number }> {
+  const tally = (await attendanceTalliesFor(db, [userId])).get(userId);
+  return { attended: tally?.attended ?? 0, noShows: tally?.noShow ?? 0 };
+}
+
 export function countPublicPlayOrganizerGames(
   db: Pick<PrismaClient, "event">,
   userId: string,
@@ -483,25 +514,8 @@ export class PrismaEventRepository implements EventRepository {
     }));
   }
 
-  async attendanceTallies(userIds: string[]) {
-    const tallies = new Map<string, { attended: number; noShow: number }>();
-    if (userIds.length === 0) return tallies;
-    const rows = await this.db.eventRsvp.groupBy({
-      by: ["userId", "status"],
-      where: {
-        userId: { in: userIds },
-        status: { in: ["ATTENDED", "NO_SHOW"] },
-        event: { type: "PLAY" },
-      },
-      _count: { _all: true },
-    });
-    for (const row of rows) {
-      const tally = tallies.get(row.userId) ?? { attended: 0, noShow: 0 };
-      if (row.status === "ATTENDED") tally.attended = row._count._all;
-      else tally.noShow = row._count._all;
-      tallies.set(row.userId, tally);
-    }
-    return tallies;
+  attendanceTallies(userIds: string[]) {
+    return attendanceTalliesFor(this.db, userIds);
   }
 
   async markNoShow(eventId: string, targetUserId: string): Promise<NoShowOutcome> {

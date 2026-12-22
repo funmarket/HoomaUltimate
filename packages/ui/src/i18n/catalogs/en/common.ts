@@ -1,5 +1,7 @@
 const common = {
   playGamesOrganized: "Games organized",
+  playAttended: "Attended",
+  playNoShows: "No-shows",
   playSharedMatches: "Shared matches",
   playSharedMatchesError: "Shared matches could not be loaded.",
   account: {
