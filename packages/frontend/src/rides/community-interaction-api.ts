@@ -6,12 +6,13 @@ export function getRideRequestCommunityInteraction(
   communityId: string,
   requestId: string,
   signal?: AbortSignal,
+  kind?: "ATHLETES",
 ) {
   return request<unknown>(
     transport,
     `/api/v1/rides/communities/${encodeURIComponent(communityId)}/requests/${encodeURIComponent(
       requestId,
-    )}/interaction`,
+    )}/interaction${kind ? "?kind=ATHLETES" : ""}`,
     { signal: signal ?? null },
   ).then((body) => rideRequestCommunityInteractionSchema.parse(body));
 }

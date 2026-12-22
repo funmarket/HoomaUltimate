@@ -3,6 +3,7 @@ import { canViewRideMeetingPoint, isAcceptedParticipationLive } from "../domain/
 import { isSelectedResponseLive } from "@hooma/domain/rides";
 import {
   activeMembershipCommunities,
+  activeAthletesCommunities,
   communityRequestAudienceWhere,
 } from "./ride-community-audience.js";
 
@@ -12,9 +13,15 @@ export class PrismaRideWhistleBoardReader {
   async legacy(userId: string, ids?: string[]) {
     const selectors = ids
       ? ids.map((rideRequestId) => ({ rideRequestId }))
-      : (await activeMembershipCommunities(this.db, userId)).map(({ id }) => ({
-          communityId: id,
-        }));
+      : [
+          ...(await activeMembershipCommunities(this.db, userId)).map(({ id }) => ({
+            communityId: id,
+          })),
+          ...(await activeAthletesCommunities(this.db, userId)).map(({ id, kind }) => ({
+            communityId: id,
+            kind,
+          })),
+        ];
     if (!selectors.length) return [];
     return this.db.rideRequest.findMany({
       where: {

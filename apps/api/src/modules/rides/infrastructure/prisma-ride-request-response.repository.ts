@@ -201,7 +201,23 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
       orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
       select: { communityId: true },
     });
-    return audience ? `${base}?community=${encodeURIComponent(audience.communityId)}` : null;
+    if (audience) return `${base}?community=${encodeURIComponent(audience.communityId)}`;
+    const athletes = await this.db.rideRequestAthletesAudience.findFirst({
+      where: {
+        rideRequestId: request.id,
+        athletesCommunity: {
+          status: "ACTIVE",
+          AND: [driverUserId, request.requesterUserId].map((userId) => ({
+            memberships: { some: { userId, leftAt: null } },
+          })),
+        },
+      },
+      orderBy: { athletesCommunityId: "asc" },
+      select: { athletesCommunityId: true },
+    });
+    return athletes
+      ? `${base}?community=${encodeURIComponent(athletes.athletesCommunityId)}&kind=ATHLETES`
+      : null;
   }
 
   async submit(input: {

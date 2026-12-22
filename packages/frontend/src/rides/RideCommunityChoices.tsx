@@ -1,8 +1,23 @@
 import { useEffect, useRef, useState } from "react";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import type { RideCommunityTargets } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 
-type CommunityChoice = { id: string; name: string };
+type CommunityChoice = { id: string; name: string; kind?: "ATHLETES" | undefined };
+
+export function rideCommunityKey({ id, kind }: CommunityChoice) {
+  return kind === "ATHLETES" ? `athletes:${id}` : `hooma:${id}`;
+}
+
+export function rideCommunityTargets(keys: readonly string[]): RideCommunityTargets {
+  return {
+    communityIds: keys.filter((key) => key.startsWith("hooma:")).map((key) => key.slice(6)),
+    athletesCommunityIds: keys
+      .filter((key) => key.startsWith("athletes:"))
+      .map((key) => key.slice(9)),
+  };
+}
 
 export function RideCommunityChoices({
   communities,
@@ -15,32 +30,40 @@ export function RideCommunityChoices({
   onChange: (ids: string[]) => void;
   disabled: boolean;
 }) {
+  const { t } = useHoomaTranslation();
   return (
     <fieldset className="ride-form-section" disabled={disabled}>
-      <legend>Choose HOOMAs</legend>
-      {communities.map(({ id, name }) => (
-        <label className="hooma-touch-action" key={id}>
-          <input
-            type="checkbox"
-            checked={selected.includes(id)}
-            onChange={(event) =>
-              onChange(
-                event.target.checked ? [...selected, id] : selected.filter((item) => item !== id),
-              )
-            }
-          />
-          {name}
-        </label>
-      ))}
+      <legend>{t("rideSharing.choose")}</legend>
+      {communities.map((community) => {
+        const key = rideCommunityKey(community);
+        return (
+          <label className="hooma-touch-action" key={key}>
+            <input
+              type="checkbox"
+              checked={selected.includes(key)}
+              onChange={(event) =>
+                onChange(
+                  event.target.checked
+                    ? [...selected, key]
+                    : selected.filter((item) => item !== key),
+                )
+              }
+            />
+            <bdi>{community.name}</bdi> ·{" "}
+            {t(community.kind === "ATHLETES" ? "rideSharing.athletes" : "rideSharing.hooma")}
+          </label>
+        );
+      })}
     </fieldset>
   );
 }
 
 export function RideOfferCommunitySharing({ offerId }: { offerId: string }) {
+  const { t } = useHoomaTranslation();
   const { transport, protectedError } = useHoomaFrontend();
   const [communities, setCommunities] = useState<CommunityChoice[] | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<"loadedFailed" | "saveFailed" | "saved" | "">("");
   const [saving, setSaving] = useState(false);
   const active = useRef<AbortController | null>(null);
 
@@ -53,11 +76,21 @@ export function RideOfferCommunitySharing({ offerId }: { offerId: string }) {
         if (controller.signal.aborted) return;
         setCommunities(data.communities);
         setSelected(
-          data.communityIds.filter((id) => data.communities.some((item) => item.id === id)),
+          data.communities
+            .filter(({ id, kind }) =>
+              (kind === "ATHLETES"
+                ? (data.athletesCommunityIds ?? [])
+                : data.communityIds
+              ).includes(id),
+            )
+            .map(rideCommunityKey),
         );
       })
       .catch((reason) => {
-        if (!controller.signal.aborted) setStatus(protectedError(reason, "Unable to load HOOMAs"));
+        if (!controller.signal.aborted) {
+          protectedError(reason, "");
+          setStatus("loadedFailed");
+        }
       });
     return () => controller.abort();
   }, [offerId, protectedError, transport]);
@@ -68,16 +101,18 @@ export function RideOfferCommunitySharing({ offerId }: { offerId: string }) {
     setSaving(true);
     setStatus("");
     try {
-      const result = await createRideApi(transport).setOfferCommunityTargets(
+      await createRideApi(transport).setOfferCommunityTargets(
         offerId,
-        selected,
+        rideCommunityTargets(selected),
         signal,
       );
       if (signal.aborted) return;
-      setSelected(result.communityIds);
-      setStatus("HOOMA sharing saved");
+      setStatus("saved");
     } catch (reason) {
-      if (!signal.aborted) setStatus(protectedError(reason, "Unable to save HOOMA sharing"));
+      if (!signal.aborted) {
+        protectedError(reason, "");
+        setStatus("saveFailed");
+      }
     } finally {
       if (!signal.aborted) setSaving(false);
     }
@@ -85,7 +120,7 @@ export function RideOfferCommunitySharing({ offerId }: { offerId: string }) {
 
   return (
     <section className="ride-form-section ride-share-with">
-      <h3>Share with</h3>
+      <h3>{t("rideSharing.shareWith")}</h3>
       {communities?.length ? (
         <>
           <RideCommunityChoices
@@ -100,13 +135,13 @@ export function RideOfferCommunitySharing({ offerId }: { offerId: string }) {
             disabled={saving}
             onClick={() => void save()}
           >
-            Save HOOMA sharing
+            {t("rideSharing.save")}
           </button>
         </>
       ) : communities ? (
-        <p>Join or create a HOOMA to share this Ride offer.</p>
+        <p>{t("rideSharing.join")}</p>
       ) : null}
-      <p role="status">{status}</p>
+      <p role="status">{status ? t(`rideSharing.${status}`) : null}</p>
     </section>
   );
 }

@@ -44,12 +44,14 @@ export type ManagedPlayEvent = {
 };
 
 export type OpenPlayMatchQuery = {
+  availableOnly?: boolean;
   cursor?: string;
   limit?: number;
 };
 
 function openMatchesPath(query: OpenPlayMatchQuery = {}): string {
   const params = new URLSearchParams({ limit: String(query.limit ?? 50) });
+  if (query.availableOnly) params.set("available", "1");
   if (query.cursor) params.set("cursor", query.cursor);
   return `/api/v1/play/open-matches?${params.toString()}`;
 }

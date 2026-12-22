@@ -24,6 +24,7 @@ export interface EventPublicListInput {
 }
 
 export interface EventOpenPlayListInput {
+  readonly availableOnly?: boolean;
   readonly from: Date;
   readonly limit: number;
   readonly cursor?: string;

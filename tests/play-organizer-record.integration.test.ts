@@ -704,7 +704,27 @@ test("Play board filters unavailable games before the kickoff cap and projects o
       );
       return groupPlayBoardResponseSchema.parse(JSON.parse(raw)).items;
     };
+    const readPublicPlay = async (limit: number) => {
+      const response = await fetch(`${base}/api/v1/play/open-matches?limit=${limit}&available=1`, {
+        headers: headers(member.cookie),
+      });
+      assert.equal(response.status, 200, await response.clone().text());
+      return (await response.json()).items.map(({ id }: { id: string }) => id);
+    };
+    await db.community.update({ where: { id: home.id }, data: { visibility: "PUBLIC" } });
+    const readHomepagePlay = async (limit: number) => {
+      const response = await fetch(`${base}/api/public/v1/discovery/now?limit=${limit}`);
+      assert.equal(response.status, 200, await response.clone().text());
+      return (await response.json()).items
+        .filter(({ activityType }: { activityType: string }) => activityType === "PLAY_EVENT")
+        .map(({ sourceId }: { sourceId: string }) => sourceId);
+    };
     const items = await readBoard(member.cookie);
+    for (const read of [readPublicPlay, readHomepagePlay]) {
+      const ids = await read(3);
+      assert.equal(ids.length, 3, "closed matches must not consume the result cap");
+      assert.ok(!ids.includes(full) && !ids.includes(waitlisted));
+    }
     const client = createEventApi({ baseUrl: base, getHeaders: () => ({ cookie: member.cookie }) });
     assert.deepEqual(await client.sharedPlayBoard({ kind: "HOOMA", targetId: home.id }), {
       items,
@@ -828,6 +848,8 @@ test("Play board filters unavailable games before the kickoff cap and projects o
       headers: headers(attendee.cookie),
     });
     assert.equal(withdraw.status, 200);
+    assert.ok((await readPublicPlay(30)).includes(full));
+    assert.ok((await readHomepagePlay(30)).includes(full));
     const reopened = (await readBoard(member.cookie)).find(({ id }) => id === full);
     assert.deepEqual(reopened?.availability, { kind: "LIMITED", remainingSeats: 1 });
 
@@ -835,6 +857,8 @@ test("Play board filters unavailable games before the kickoff cap and projects o
     const kickoff = new Date(Date.now() - 1_000);
     await setEvent(full, { startsAt: kickoff });
     await setEvent(memberJoined, { startsAt: kickoff });
+    assert.ok(!(await readPublicPlay(30)).includes(full));
+    assert.ok(!(await readHomepagePlay(30)).includes(full));
     const singleConnectionUrl = new URL(databaseUrl);
     singleConnectionUrl.searchParams.set("connection_limit", "1");
     const zonedDb = new PrismaClient({ datasourceUrl: singleConnectionUrl.href });

@@ -202,7 +202,7 @@ export function PlayPage({
     setEventsLoading(true);
     setEventsError("");
     void playApi
-      .openMatches({ limit: 50 })
+      .openMatches({ limit: 50, availableOnly: true })
       .then((page) => {
         if (!active) return;
         setEvents(page.items);
@@ -260,7 +260,11 @@ export function PlayPage({
     setEventsLoading(true);
     setEventsError("");
     try {
-      const page = await playApi.openMatches({ limit: 50, cursor: eventsNextCursor });
+      const page = await playApi.openMatches({
+        limit: 50,
+        cursor: eventsNextCursor,
+        availableOnly: true,
+      });
       setEvents((current) => [...current, ...page.items]);
       setEventsNextCursor(page.nextCursor);
     } catch (reason) {

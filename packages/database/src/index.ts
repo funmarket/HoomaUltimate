@@ -60,3 +60,5 @@ export { utcTimestamp } from "./utc-timestamp.js";
 export { teamCapabilityTeamFilters, teamCapabilityUserWhere } from "./team-eligibility.js";
 
 export { trackedTeamGameReport } from "./officiating-team-game-activity.js";
+
+export { occupiedPlayRsvpStatuses, openPlayCapacitySql } from "./play-discovery.js";

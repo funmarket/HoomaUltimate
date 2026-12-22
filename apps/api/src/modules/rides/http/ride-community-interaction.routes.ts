@@ -1,3 +1,4 @@
+import { rideCommunityKindSchema } from "@hooma/contracts/rides";
 import { Router } from "express";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -17,6 +18,7 @@ export function createRideCommunityInteractionRouter(
           getAuth(request).userId,
           String(request.params.communityId),
           String(request.params.requestId),
+          rideCommunityKindSchema.optional().parse(request.query.kind),
         ),
       );
     }),

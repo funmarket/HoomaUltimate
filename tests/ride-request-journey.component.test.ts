@@ -1196,16 +1196,16 @@ test("Share with sends exactly the Everyone, one HOOMA and all-HOOMAs payloads",
       await fillDestination(view);
       await waitForCommunityChoice(view, "One of my HOOMAs");
       assert.equal(
-        view.queryByLabelText("Choose one HOOMA"),
+        view.queryByLabelText("One of my HOOMAs"),
         null,
         "no picker before One is chosen",
       );
       chooseShareWith(view, "ONE");
-      const picker = view.getByLabelText("Choose one HOOMA") as HTMLSelectElement;
+      const picker = view.getByLabelText("One of my HOOMAs") as HTMLSelectElement;
       assert.equal(picker.value, "", "no HOOMA is substituted for the owner");
       submitForm(view);
       assert.equal(calls.length, 0, "an empty HOOMA choice blocks the write");
-      assert.match(errorText(view), /Choose one HOOMA before saving/);
+      assert.match(errorText(view), /Choose at least one community before saving/);
       rtl.fireEvent.change(picker, { target: { value: hoomaB.id } });
       submitForm(view);
       await waitForRequest(calls);
@@ -1226,7 +1226,7 @@ test("Share with sends exactly the Everyone, one HOOMA and all-HOOMAs payloads",
       await fillDestination(view);
       await waitForCommunityChoice(view, "All my HOOMAs");
       chooseShareWith(view, "ALL_CURRENT");
-      assert.equal(view.queryByLabelText("Choose one HOOMA"), null, "All shows no picker");
+      assert.equal(view.queryByLabelText("One of my HOOMAs"), null, "All shows no picker");
       submitForm(view);
       await waitForRequest(calls);
       assert.deepEqual(calls[0]?.body?.audience, { scope: "COMMUNITY", selection: "ALL_CURRENT" });
@@ -1240,7 +1240,7 @@ test("a failed HOOMA lookup blocks a community audience with no public write and
     async (view, calls) => {
       await fillDestination(view);
       await rtl.waitFor(() => {
-        if (!/could not be loaded/.test(errorNote(view)))
+        if (!/Unable to load communities/.test(errorNote(view)))
           throw new Error("lookup failure not shown");
       });
       assert.equal(
@@ -1251,7 +1251,7 @@ test("a failed HOOMA lookup blocks a community audience with no public write and
       chooseShareWith(view, "ALL_CURRENT");
       submitForm(view);
       assert.equal(calls.length, 0, "no request may be sent while the community lookup has failed");
-      assert.match(errorText(view), /Choose Everyone/);
+      assert.match(errorText(view), /Unable to load communities/);
       chooseShareWith(view, "GLOBAL");
       submitForm(view);
       await waitForRequest(calls);
@@ -1296,7 +1296,7 @@ test("a chosen HOOMA that is no longer eligible is cleared and never replaced by
     async (view, calls) => {
       await waitForCommunityChoice(view, "One of my HOOMAs");
       chooseShareWith(view, "ONE");
-      const picker = view.getByLabelText("Choose one HOOMA") as HTMLSelectElement;
+      const picker = view.getByLabelText("One of my HOOMAs") as HTMLSelectElement;
       assert.equal(picker.value, "", "the ineligible HOOMA is not pre-selected");
       submitForm(view);
       assert.equal(calls.length, 0, "no write under One until an eligible HOOMA is chosen");
@@ -1365,7 +1365,7 @@ test("a saved two-HOOMA request opens with no implicit community choice: One sta
     async (view, calls) => {
       await waitForCommunityChoice(view, "One of my HOOMAs");
       chooseShareWith(view, "ONE");
-      const picker = view.getByLabelText("Choose one HOOMA") as HTMLSelectElement;
+      const picker = view.getByLabelText("One of my HOOMAs") as HTMLSelectElement;
       assert.equal(picker.value, "", "the first saved HOOMA is not pre-selected");
       submitForm(view);
       assert.equal(calls.length, 0, "no PATCH before the owner picks a HOOMA");

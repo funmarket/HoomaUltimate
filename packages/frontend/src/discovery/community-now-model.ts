@@ -33,6 +33,7 @@ type PitchRental = {
 type RideNeeded = {
   readonly kind: "RIDE_NEEDED";
   readonly communityId: string;
+  readonly communityKind?: "HOOMA" | "ATHLETES";
   readonly destinationLabel: string;
   readonly pickupAreaLabel: string;
   readonly passengerCount: number;
@@ -167,7 +168,7 @@ function normalizeCard(item: CommunityNowSourceItem): CommunityNowCard | null {
         pickupAreaLabel: item.pickupAreaLabel,
         passengerCount: item.passengerCount,
         ...(item.expiresAt ? { expiresAt: item.expiresAt } : {}),
-        openRideHref: `/rides/requests/${encodeURIComponent(item.id)}?community=${encodeURIComponent(item.communityId)}`,
+        openRideHref: `/rides/requests/${encodeURIComponent(item.id)}?community=${encodeURIComponent(item.communityId)}${item.communityKind === "ATHLETES" ? "&kind=ATHLETES" : ""}`,
       };
   }
 }

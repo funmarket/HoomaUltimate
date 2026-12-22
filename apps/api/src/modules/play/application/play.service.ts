@@ -53,10 +53,11 @@ export class PlayService {
     };
   }
 
-  openMatches(limit = 50, cursor?: string) {
+  openMatches(limit = 50, cursor?: string, availableOnly = false) {
     return this.events.listOpenPlay({
       limit: Math.min(Math.max(limit, 1), 100),
       ...(cursor ? { cursor } : {}),
+      ...(availableOnly ? { availableOnly } : {}),
     });
   }
 

@@ -31,7 +31,13 @@ export function createPlayMemberRouter(service: PlayService): Router {
     "/open-matches",
     asyncHandler(async (request, response) => {
       const cursor = typeof request.query.cursor === "string" ? request.query.cursor : undefined;
-      response.json(await service.openMatches(numberQuery(request.query.limit, 50), cursor));
+      response.json(
+        await service.openMatches(
+          numberQuery(request.query.limit, 50),
+          cursor,
+          request.query.available === "1",
+        ),
+      );
     }),
   );
   router.get(

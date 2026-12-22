@@ -1,3 +1,4 @@
+import { occupiedPlayRsvpStatuses, openPlayCapacitySql } from "@hooma/database";
 import {
   footballFormatLabel,
   type EventCreateInput,
@@ -63,11 +64,9 @@ function organizerPlayHistory<T extends Prisma.EventSelect>(
   });
 }
 
-const occupiedRsvpStatuses = ["CONFIRMED", "ATTENDED"] as const;
-const occupiedRsvpWhere: Prisma.EventRsvpWhereInput = { status: { in: [...occupiedRsvpStatuses] } };
-const occupiedRsvpStatusesSql = Prisma.join(
-  occupiedRsvpStatuses.map((status) => Prisma.sql`CAST(${status} AS "EventRsvpStatus")`),
-);
+const occupiedRsvpWhere: Prisma.EventRsvpWhereInput = {
+  status: { in: [...occupiedPlayRsvpStatuses] },
+};
 
 const publicEventSelect = Prisma.validator<Prisma.EventSelect>()({
   id: true,
@@ -276,13 +275,7 @@ export class PrismaEventRepository implements EventRepository {
             AND e."type" = 'PLAY'
             AND e."status" = 'PUBLISHED'
             AND e."startsAt" > CAST(${now.toISOString()} AS timestamp)
-            AND (
-              e."capacity" IS NULL OR (
-                SELECT COUNT(*)
-                FROM "EventRsvp" r
-                WHERE r."eventId" = e.id AND r."status" IN (${occupiedRsvpStatusesSql})
-              ) < e."capacity"
-            )
+            AND ${openPlayCapacitySql}
           ORDER BY e."startsAt", e.id
           LIMIT 30
         `;
@@ -430,18 +423,51 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async listOpenPlay(input: EventOpenPlayListInput) {
-    const rows = await this.db.event.findMany({
-      where: {
-        type: "PLAY",
-        playDetails: { is: { visibility: "OPEN" } },
-        status: "PUBLISHED",
-        startsAt: { gt: input.from },
+    // Other callers, such as Ride's destination picker, can still link to a full future game.
+    if (!input.availableOnly) {
+      const rows = await this.db.event.findMany({
+        where: {
+          type: "PLAY",
+          playDetails: { is: { visibility: "OPEN" } },
+          status: "PUBLISHED",
+          startsAt: { gt: input.from },
+        },
+        orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+        take: input.limit + 1,
+        ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
+        select: publicEventSelect,
+      });
+      return this.serializePage(rows, input.limit, false);
+    }
+
+    const rows = await this.db.$transaction(
+      async (tx) => {
+        const cursor = input.cursor
+          ? await tx.event.findUnique({
+              where: { id: input.cursor },
+              select: { startsAt: true, id: true },
+            })
+          : null;
+        if (input.cursor && !cursor) return [];
+        const from = new Date(Math.max(Date.now(), input.from.getTime()));
+        const eligible = await tx.$queryRaw<{ id: string }[]>`
+        SELECT e.id FROM "Event" e
+        JOIN "PlayEventDetails" play ON play."eventId" = e.id
+        WHERE e.type = 'PLAY' AND e.status = 'PUBLISHED' AND play.visibility = 'OPEN'
+          AND e."startsAt" > CAST(${from.toISOString()} AS timestamp)
+          AND ${openPlayCapacitySql}
+          ${cursor ? Prisma.sql`AND (e."startsAt", e.id) > (CAST(${cursor.startsAt.toISOString()} AS timestamp), ${cursor.id})` : Prisma.empty}
+        ORDER BY e."startsAt", e.id
+        LIMIT ${input.limit + 1}
+      `;
+        return tx.event.findMany({
+          where: { id: { in: eligible.map(({ id }) => id) } },
+          orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+          select: publicEventSelect,
+        });
       },
-      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
-      take: input.limit + 1,
-      ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
-      select: publicEventSelect,
-    });
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
     return this.serializePage(rows, input.limit, false);
   }
 

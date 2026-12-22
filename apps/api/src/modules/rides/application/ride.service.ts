@@ -1,3 +1,4 @@
+import type { RideCommunityKind, RideCommunityTargets } from "@hooma/contracts/rides";
 import { LocationProviderError } from "../../geolocation/application/location-provider-error.js";
 import type { LocationProvider } from "../../geolocation/application/location-provider.js";
 import {
@@ -299,11 +300,19 @@ export class RideService {
     return request;
   }
 
-  async getCommunityRequest(viewerUserId: string, communityId: string, rideRequestId: string) {
+  async getCommunityRequest(
+    viewerUserId: string,
+    communityId: string,
+    rideRequestId: string,
+    kind?: RideCommunityKind,
+  ) {
+    if (kind === "ATHLETES")
+      await this.requireCommunityRequestMembership(viewerUserId, communityId, kind);
     const request = await this.requests.getForCommunity({
       viewerUserId,
       communityId,
       rideRequestId,
+      ...(kind ? { kind } : {}),
     });
     if (!request) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
     return request;
@@ -696,35 +705,53 @@ export class RideService {
     });
   }
 
-  async listCommunityBoardRequests(viewerUserId: string, communityId: string, limit: number) {
-    await this.requireCommunityRequestMembership(viewerUserId, communityId);
+  async listCommunityBoardRequests(
+    viewerUserId: string,
+    communityId: string,
+    limit: number,
+    kind?: RideCommunityKind,
+  ) {
+    await this.requireCommunityRequestMembership(viewerUserId, communityId, kind);
     const size = normalizeLimit(limit);
     const [requests, offers] = await Promise.all([
-      this.requests.listForCommunityBoard({ communityId, viewerUserId, limit: size }),
-      this.offers.listForCommunityBoard(viewerUserId, communityId, size),
+      this.requests.listForCommunityBoard({
+        communityId,
+        viewerUserId,
+        limit: size,
+        ...(kind ? { kind } : {}),
+      }),
+      this.offers.listForCommunityBoard(viewerUserId, communityId, size, kind),
     ]);
     return offers.length ? { ...requests, offers } : requests;
   }
 
   async getOfferCommunityTargets(userId: string, offerId: string) {
-    const communityIds = await this.offers.getCommunityTargets(userId, offerId);
-    const communities = await this.communityMemberships.listActiveMembershipCommunities(userId);
-    return { communityIds, communities };
+    const [targets, hoomas, athletes] = await Promise.all([
+      this.offers.getCommunityTargets(userId, offerId),
+      this.communityMemberships.listActiveMembershipCommunities(userId),
+      this.communityMemberships.listActiveMembershipAthletes?.(userId) ?? [],
+    ]);
+    return { ...targets, communities: [...hoomas, ...athletes] };
   }
 
-  async setOfferCommunityTargets(userId: string, offerId: string, communityIds: readonly string[]) {
-    return { communityIds: await this.offers.setCommunityTargets(userId, offerId, communityIds) };
+  async setOfferCommunityTargets(userId: string, offerId: string, targets: RideCommunityTargets) {
+    return this.offers.setCommunityTargets(userId, offerId, targets);
   }
 
-  private async requireCommunityRequestMembership(viewerUserId: string, communityId: string) {
+  private async requireCommunityRequestMembership(
+    viewerUserId: string,
+    communityId: string,
+    kind?: RideCommunityKind,
+  ) {
     const canView = await this.communityMemberships.isActiveMemberOfCommunity(
       viewerUserId,
       communityId,
+      kind,
     );
     if (!canView) {
       throw new RideError(
         "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN",
-        "Community Ride requests are visible only to active HOOMA members",
+        "Community Ride requests are visible only to active members of the selected community",
       );
     }
   }
@@ -1225,7 +1252,15 @@ export class RideService {
         this.communityMemberships.isActiveMemberOfCommunity(requesterUserId, communityId),
       ),
     );
-    if (memberships.some((isMember) => !isMember)) {
+    const athleteIds =
+      audience.selection === "SELECTED" ? (audience.athletesCommunityIds ?? []) : [];
+    const athletes = athleteIds.length
+      ? ((await this.communityMemberships.listActiveMembershipAthletes?.(requesterUserId)) ?? [])
+      : [];
+    if (
+      memberships.some((isMember) => !isMember) ||
+      athleteIds.some((id) => !athletes.some((target) => target.id === id))
+    ) {
       throw new RideError(
         "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN",
         "Community target is not available for this Ride request",

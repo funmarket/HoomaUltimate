@@ -484,9 +484,13 @@ export const rideOfferUpdateSchema = rideOfferCreateSchema
   })
   .partial();
 
+export const rideCommunityKindSchema = z.enum(["HOOMA", "ATHLETES"]);
+export type RideCommunityKind = z.infer<typeof rideCommunityKindSchema>;
+
 export const rideCommunityTargetsSchema = z
   .object({
     communityIds: z.array(idSchema).max(100),
+    athletesCommunityIds: z.array(idSchema).max(100).optional(),
   })
   .strict();
 
@@ -494,33 +498,41 @@ export type RideCommunityTargets = z.infer<typeof rideCommunityTargetsSchema>;
 
 export const rideRequestAudienceScopeSchema = z.enum(["GLOBAL", "COMMUNITY"]);
 
-export const rideRequestAudienceCommandSchema = z.discriminatedUnion("scope", [
-  z
-    .object({
-      scope: z.literal("GLOBAL"),
-    })
-    .strict(),
-  z.discriminatedUnion("selection", [
+export const rideRequestAudienceCommandSchema = z
+  .discriminatedUnion("scope", [
     z
       .object({
-        scope: z.literal("COMMUNITY"),
-        selection: z.literal("ONE"),
-        communityId: idSchema,
+        scope: z.literal("GLOBAL"),
       })
       .strict(),
-    rideCommunityTargetsSchema.extend({
-      scope: z.literal("COMMUNITY"),
-      selection: z.literal("SELECTED"),
-      communityIds: z.array(idSchema).min(1).max(100),
-    }),
-    z
-      .object({
+    z.discriminatedUnion("selection", [
+      z
+        .object({
+          scope: z.literal("COMMUNITY"),
+          selection: z.literal("ONE"),
+          communityId: idSchema,
+        })
+        .strict(),
+      rideCommunityTargetsSchema.extend({
         scope: z.literal("COMMUNITY"),
-        selection: z.literal("ALL_CURRENT"),
-      })
-      .strict(),
-  ]),
-]);
+        selection: z.literal("SELECTED"),
+        communityIds: z.array(idSchema).max(100),
+      }),
+      z
+        .object({
+          scope: z.literal("COMMUNITY"),
+          selection: z.literal("ALL_CURRENT"),
+        })
+        .strict(),
+    ]),
+  ])
+  .refine(
+    (value) =>
+      value.scope !== "COMMUNITY" ||
+      value.selection !== "SELECTED" ||
+      value.communityIds.length + (value.athletesCommunityIds?.length ?? 0) > 0,
+    { message: "Select at least one community" },
+  );
 
 export const rideRequestCreateSchema = z.object({
   context: rideContextSchema.default("MATCHDAY"),
@@ -724,6 +736,7 @@ export const publicRideRequestSchema = z.object({
 });
 
 export const rideRequestAudienceCommunitySchema = z.object({
+  kind: z.literal("ATHLETES").optional(),
   id: idSchema,
   name: z.string().min(1),
   slug: z.string().min(1),
@@ -775,6 +788,7 @@ export const rideRequestCommunityFeedSchema = z.object({
 export const rideCommunityBoardQuerySchema = z
   .object({
     view: z.literal("board"),
+    kind: rideCommunityKindSchema.optional(),
     limit: z.coerce.number().int().min(1).max(100).default(30),
   })
   .strict();

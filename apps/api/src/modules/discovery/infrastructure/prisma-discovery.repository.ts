@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@hooma/database";
+import { openPlayCapacitySql, Prisma, type PrismaClient } from "@hooma/database";
 import type { DiscoveryRecord, DiscoveryRepository } from "../application/discovery.repository.js";
 
 export class PrismaDiscoveryRepository implements DiscoveryRepository {
@@ -12,41 +12,52 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
     readonly limit: number;
   }): Promise<DiscoveryRecord[]> {
     const [events, teamGames, gamerMatches] = await Promise.all([
-      this.db.event.findMany({
-        where: {
-          status: "PUBLISHED",
-          startsAt: { lte: input.lookaheadUntil },
-          OR: [
-            {
-              type: "PLAY",
-              startsAt: { gt: input.now },
-              community: { visibility: "PUBLIC" },
-              playDetails: { is: { visibility: "OPEN" } },
+      this.db.$transaction(
+        async (tx) => {
+          const plays = await tx.$queryRaw<{ id: string }[]>`
+          SELECT e.id FROM "Event" e
+          JOIN "PlayEventDetails" play ON play."eventId" = e.id
+          JOIN "Community" community ON community.id = e."communityId"
+          WHERE e.type = 'PLAY' AND e.status = 'PUBLISHED' AND play.visibility = 'OPEN'
+            AND community.visibility = 'PUBLIC'
+            AND e."startsAt" > CAST(${input.now.toISOString()} AS timestamp)
+            AND e."startsAt" <= CAST(${input.lookaheadUntil.toISOString()} AS timestamp)
+            AND ${openPlayCapacitySql}
+          ORDER BY e."startsAt", e.id
+          LIMIT ${input.limit}
+        `;
+          return tx.event.findMany({
+            where: {
+              status: "PUBLISHED",
+              startsAt: { lte: input.lookaheadUntil },
+              OR: [
+                { id: { in: plays.map(({ id }) => id) } },
+                {
+                  type: "WATCH",
+                  place: { moderationStatus: "APPROVED", archivedAt: null },
+                  OR: [
+                    { startsAt: { gte: input.justStartedSince } },
+                    { endsAt: { gt: input.now } },
+                  ],
+                },
+              ],
             },
-            {
-              type: "WATCH",
-              place: { moderationStatus: "APPROVED", archivedAt: null },
-              OR: [{ startsAt: { gte: input.justStartedSince } }, { endsAt: { gt: input.now } }],
+            orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+            take: input.limit,
+            select: {
+              id: true,
+              type: true,
+              title: true,
+              description: true,
+              startsAt: true,
+              endsAt: true,
+              community: { select: { id: true, name: true, city: true, houma: true } },
+              place: { select: { city: true, houma: true } },
             },
-          ],
+          });
         },
-        orderBy: [{ startsAt: "asc" }, { id: "asc" }],
-        take: input.limit,
-        select: {
-          id: true,
-          type: true,
-          title: true,
-          description: true,
-          startsAt: true,
-          endsAt: true,
-          community: {
-            select: { id: true, name: true, city: true, houma: true },
-          },
-          place: {
-            select: { city: true, houma: true },
-          },
-        },
-      }),
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      ),
       this.db.teamGame.findMany({
         where: {
           status: "CONFIRMED",

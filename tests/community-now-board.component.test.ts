@@ -140,8 +140,8 @@ test("requires a signed-in confirmed member and retries only the failed enabled 
     await f.waitFor(() =>
       assert.equal(f.view.queryByRole("button", { name: "Retry Play matches" }), null),
     );
-    assert.deepEqual(f.calls.map(({ source }) => source).sort(), ["pitch", "play", "play"]);
-    assert.ok(f.calls.every(({ path }) => path.endsWith("?view=board")));
+    assert.deepEqual(f.calls.map(({ source }) => source).sort(), ["pitch", "play", "play", "ride"]);
+    assert.ok(f.calls.every(({ path }) => path.includes("?view=board")));
   } finally {
     f.close();
   }
@@ -333,7 +333,10 @@ test("proposal actions preserve the Pitch card ID and keep the active slide and 
       f.calls.filter(({ source, method }) => source === "pitch" && method === "GET").length,
       3,
     );
-    assert.ok(f.calls.every(({ source }) => source !== "ride"));
+    assert.deepEqual(
+      f.calls.filter(({ source }) => source === "ride").map(({ path }) => path),
+      ["/api/v1/rides/communities/athletes-one/requests?view=board&kind=ATHLETES"],
+    );
   } finally {
     f.close();
   }
@@ -455,6 +458,7 @@ test("available combined Play serializes rapid taps and only the refreshed read 
   let reads = 0;
   const f = await mount((source, path) => {
     if (source === "pitch") return jsonResponse({ items: [booking] });
+    if (source === "ride") return jsonResponse({ items: [] });
     if (path.endsWith("/join")) return joinResult;
     if (++reads === 2) return readResult;
     return jsonResponse({ items: [{ ...match, availability: seats(2) }] });
@@ -520,7 +524,7 @@ for (const scenario of [
   test(`keeps server ${scenario.label} state when availability refresh fails and retries only the read`, async () => {
     let reads = 0;
     const f = await mount((source, path) => {
-      if (source === "pitch") return jsonResponse({ items: [] });
+      if (source !== "play") return jsonResponse({ items: [] });
       if (path.endsWith("/join")) return jsonResponse({ status: scenario.result });
       reads++;
       if (reads === 2) return jsonResponse({}, 503);

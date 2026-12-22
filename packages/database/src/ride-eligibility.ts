@@ -1,5 +1,5 @@
 import { isSelectedResponseLive } from "@hooma/domain/rides";
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 
 /**
  * Persistence adapter for the Ride-owned eligibility rules shared by every runtime that must agree on
@@ -51,17 +51,61 @@ export function communityRequestAudienceWhere(input: {
   readonly viewerUserId: string;
   readonly rideRequestId?: string;
   readonly communityId?: string;
+  readonly kind?: "HOOMA" | "ATHLETES";
 }): Prisma.RideRequestWhereInput {
+  const athletes = {
+    some: {
+      ...(input.communityId ? { athletesCommunityId: input.communityId } : {}),
+      athletesCommunity: {
+        status: "ACTIVE" as const,
+        AND: [
+          { memberships: { some: { userId: input.viewerUserId, leftAt: null } } },
+          ...(input.rideRequestId
+            ? [
+                {
+                  memberships: {
+                    some: {
+                      leftAt: null,
+                      user: { rideRequestsCreated: { some: { id: input.rideRequestId } } },
+                    },
+                  },
+                },
+              ]
+            : []),
+        ],
+      },
+    },
+  };
+  if (input.kind === "ATHLETES") {
+    return {
+      ...openCommunityRequestWhere(input.rideRequestId),
+      athletesAudiences: athletes,
+      ...(!input.rideRequestId && input.communityId
+        ? {
+            requester: {
+              athletesMemberships: {
+                some: { leftAt: null, athletesCommunityId: input.communityId },
+              },
+            },
+          }
+        : {}),
+    };
+  }
   const viewerMember = activeCommunityMemberWhere(input.viewerUserId);
   if (input.rideRequestId) {
     return {
       ...openCommunityRequestWhere(input.rideRequestId),
-      communityAudiences: {
-        some: {
-          ...(input.communityId ? { communityId: input.communityId } : {}),
-          community: { AND: [requesterCommunityWhere(input.rideRequestId), viewerMember] },
+      OR: [
+        {
+          communityAudiences: {
+            some: {
+              ...(input.communityId ? { communityId: input.communityId } : {}),
+              community: { AND: [requesterCommunityWhere(input.rideRequestId), viewerMember] },
+            },
+          },
         },
-      },
+        ...(!input.communityId && !input.kind ? [{ athletesAudiences: athletes }] : []),
+      ],
     };
   }
   const { communityId } = input;
@@ -91,7 +135,7 @@ export const MAX_PUBLIC_RECIPIENT_CANDIDATES = 200;
 
 export type RideEligibilityDatabase = Pick<
   PrismaClient,
-  "rideRequest" | "rideRequestDriverResponse"
+  "rideRequest" | "rideRequestDriverResponse" | "$queryRaw"
 >;
 
 export interface RidePublicActorAuthorization {
@@ -149,31 +193,32 @@ export function createRideEligibility(db: RideEligibilityDatabase): RideEligibil
         throw new RangeError("Too many public Ride recipient candidates");
       }
       if (candidates.length === 0) return [];
-      // One nested read, however many candidates: the targeted Communities that hold the requester,
-      // and the candidates among each one's active members.
-      const request = await db.rideRequest.findFirst({
-        where: openCommunityRequestWhere(rideRequestId),
-        select: {
-          communityAudiences: {
-            where: { community: requesterCommunityWhere(rideRequestId) },
-            select: {
-              community: {
-                select: {
-                  memberships: {
-                    where: { userId: { in: candidates }, leftAt: null },
-                    select: { userId: true },
-                  },
-                },
-              },
-            },
-          },
-        },
-      });
-      const eligible = new Set(
-        request?.communityAudiences.flatMap((audience) =>
-          audience.community.memberships.map((membership) => membership.userId),
-        ),
-      );
+      // Use one statement and one snapshot across the two canonical membership tables.
+      const rows = await db.$queryRaw<{ userId: string }[]>`
+        WITH live AS (
+          SELECT id, "requesterUserId" FROM "RideRequest"
+          WHERE id = ${rideRequestId} AND "audienceScope" = 'COMMUNITY'
+            AND status = 'OPEN' AND "expiresAt" > CAST(${new Date().toISOString()} AS timestamp)
+        )
+        SELECT member."userId"
+        FROM live
+        JOIN "RideRequestCommunityAudience" target ON target."rideRequestId" = live.id
+        JOIN "Community" community ON community.id = target."communityId" AND community.status = 'ACTIVE'
+        JOIN "CommunityMembership" owner ON owner."communityId" = community.id
+          AND owner."userId" = live."requesterUserId" AND owner."leftAt" IS NULL
+        JOIN "CommunityMembership" member ON member."communityId" = community.id
+          AND member."leftAt" IS NULL AND member."userId" IN (${Prisma.join(candidates)})
+        UNION
+        SELECT member."userId"
+        FROM live
+        JOIN "RideRequestAthletesAudience" target ON target."rideRequestId" = live.id
+        JOIN "AthletesCommunity" community ON community.id = target."athletesCommunityId" AND community.status = 'ACTIVE'
+        JOIN "AthletesMembership" owner ON owner."athletesCommunityId" = community.id
+          AND owner."userId" = live."requesterUserId" AND owner."leftAt" IS NULL
+        JOIN "AthletesMembership" member ON member."athletesCommunityId" = community.id
+          AND member."leftAt" IS NULL AND member."userId" IN (${Prisma.join(candidates)})
+      `;
+      const eligible = new Set(rows.map(({ userId }) => userId));
       return candidates.filter((userId) => eligible.has(userId));
     },
 

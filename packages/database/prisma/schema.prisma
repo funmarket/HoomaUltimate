@@ -973,6 +973,8 @@ model AthletesCommunity {
   sharedPlayMatches PlayEventDetails[] @relation("PlayShareAthletes")
   joinRequests    AthletesJoinRequest[]
   photos          AthletesPhoto[]
+  rideOfferAudiences RideOfferAthletesAudience[]
+  rideRequestAudiences RideRequestAthletesAudience[]
   donationPublisherOffers DonationOffer[] @relation("DonationPublisherAthletesCommunity")
   donationAudienceOffers DonationOffer[] @relation("DonationAudienceAthletesCommunity")
   fundraiserPublisherCampaigns Fundraiser[] @relation("FundraiserPublisherAthletesCommunity")
@@ -1521,6 +1523,7 @@ model RideOffer {
   participations         RideParticipation[]
   waypoints              RideOfferWaypoint[]
   vehiclePhoto           RideOfferVehiclePhoto?
+  athletesAudiences RideOfferAthletesAudience[]
   communityAudiences     RideOfferCommunityAudience[]
 
   @@index([status, departureAt, id])
@@ -1540,6 +1543,16 @@ model RideOfferCommunityAudience {
 
   @@id([rideOfferId, communityId])
   @@index([communityId, rideOfferId])
+}
+
+model RideOfferAthletesAudience {
+  rideOfferId String
+  athletesCommunityId String
+  rideOffer RideOffer @relation(fields: [rideOfferId], references: [id], onDelete: Cascade)
+  athletesCommunity AthletesCommunity @relation(fields: [athletesCommunityId], references: [id], onDelete: Restrict)
+
+  @@id([rideOfferId, athletesCommunityId])
+  @@index([athletesCommunityId, rideOfferId])
 }
 
 /// One reusable current/default Ride vehicle per User. RideOffer fields and photos remain snapshots.
@@ -1649,6 +1662,7 @@ model RideRequest {
   destinationPlace       Place?            @relation("RideRequestDestinationPlace", fields: [destinationPlaceId], references: [id], onDelete: Restrict)
   pickupPlace            Place?            @relation("RideRequestPickupPlace", fields: [pickupPlaceId], references: [id], onDelete: Restrict)
   pickupEvent            Event?            @relation("RideRequestPickupEvent", fields: [pickupEventId], references: [id], onDelete: Restrict)
+  athletesAudiences RideRequestAthletesAudience[]
   communityAudiences     RideRequestCommunityAudience[]
   driverResponses        RideRequestDriverResponse[]
 
@@ -1671,6 +1685,16 @@ model RideRequestCommunityAudience {
 
   @@id([rideRequestId, communityId])
   @@index([communityId, rideRequestId])
+}
+
+model RideRequestAthletesAudience {
+  rideRequestId String
+  athletesCommunityId String
+  rideRequest RideRequest @relation(fields: [rideRequestId], references: [id], onDelete: Cascade)
+  athletesCommunity AthletesCommunity @relation(fields: [athletesCommunityId], references: [id], onDelete: Restrict)
+
+  @@id([rideRequestId, athletesCommunityId])
+  @@index([athletesCommunityId, rideRequestId])
 }
 
 /// One driver's saved response to one Ride Request. At most one response per Request is ACCEPTED

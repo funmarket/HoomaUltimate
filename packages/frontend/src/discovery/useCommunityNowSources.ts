@@ -20,9 +20,8 @@ function cutoffInstant(item: CommunityNowSourceItem): number {
   return timestamp ? Date.parse(timestamp) : Infinity;
 }
 
-const HOOMA_SOURCES = ["play", "pitch", "ride"] as const;
-const ATHLETES_SOURCES = ["play", "pitch"] as const;
-export type CommunityNowSource = (typeof HOOMA_SOURCES)[number];
+const SOURCES = ["play", "pitch", "ride"] as const;
+export type CommunityNowSource = (typeof SOURCES)[number];
 
 type Scope = {
   readonly accountId: string;
@@ -110,6 +109,7 @@ async function readSource(
       const { items, offers = [] } = await createRideApi(transport).listCommunityBoardRequests(
         group.targetId,
         signal,
+        group.kind,
       );
       const requests: CommunityNowSourceItem[] = items.map(
         ({
@@ -123,6 +123,7 @@ async function readSource(
           id,
           kind: "RIDE_NEEDED",
           communityId: group.targetId,
+          communityKind: group.kind,
           destinationLabel,
           pickupAreaLabel,
           scheduledAt: desiredDepartureAt,
@@ -151,7 +152,7 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
     () => (accountId && isMember ? { accountId, group: { kind, targetId }, transport } : null),
     [accountId, isMember, kind, targetId, transport],
   );
-  const enabled = kind === "HOOMA" ? HOOMA_SOURCES : ATHLETES_SOURCES;
+  const enabled = SOURCES;
   const [clock, setClock] = useState(Date.now);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const activeScope = useRef<Scope | null>(null);
@@ -289,7 +290,7 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
   }, [scope, accessDenied, refresh]);
 
   useEffect(() => {
-    if (!scope || accessDenied || kind !== "HOOMA") return;
+    if (!scope || accessDenied) return;
     const scheduler = startRideDiscoveryRefresh(
       async () => {
         await refresh("ride");
@@ -301,7 +302,7 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
       scheduler.dispose();
       if (rideScheduler.current === scheduler) rideScheduler.current = null;
     };
-  }, [scope, accessDenied, kind, refresh]);
+  }, [scope, accessDenied, refresh]);
 
   useEffect(() => {
     rideScheduler.current?.updateCutoffs(
