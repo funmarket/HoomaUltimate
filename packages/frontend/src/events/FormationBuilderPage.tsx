@@ -11,6 +11,7 @@ import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { EventLineupSlot, FormationRecord, FormationRosterPlayer, PublicEvent } from "./api";
 import "./formation-builder-pitch.css";
+import { createPlayApi } from "./play-api";
 import { useEventApi } from "./useEventApi";
 
 type Format = FootballFormatInput;
@@ -363,7 +364,8 @@ function PitchMarkings() {
 export function FormationBuilderPage({ eventId }: { readonly eventId: string }) {
   const { t, ready } = useHoomaTranslation("play");
   const eventApi = useEventApi();
-  const { protectedError } = useHoomaFrontend();
+  const { protectedError, transport } = useHoomaFrontend();
+  const playApi = useMemo(() => createPlayApi(transport), [transport]);
   const selectRefs = useRef<Record<string, HTMLSelectElement | null>>({});
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [players, setPlayers] = useState<FormationRosterPlayer[]>([]);
@@ -382,9 +384,12 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
     let active = true;
     async function load() {
       setError("");
+      setEvent(null);
+      setEditableTeams([]);
       try {
         const [eventResult, lineup] = await Promise.all([
-          eventApi.publicDetail(eventId),
+          // The public event read answers 404 for every Play game.
+          playApi.matchDetail(eventId),
           eventApi.lineup(eventId),
         ]);
         if (!active) return;
@@ -413,7 +418,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
     return () => {
       active = false;
     };
-  }, [eventApi, eventId, protectedError]);
+  }, [eventApi, eventId, playApi, protectedError]);
 
   const assigned = useMemo(
     () => new Set(slots.map((slot) => slot.userId).filter((id): id is string => Boolean(id))),
@@ -487,7 +492,7 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
     }
   }
 
-  if (!ready) return <PlayCatalogPending />;
+  if (!ready || (!event && !error)) return <PlayCatalogPending />;
 
   return (
     <div className="hooma-lane--content">
@@ -539,15 +544,15 @@ export function FormationBuilderPage({ eventId }: { readonly eventId: string }) 
               {t("publishRoster")}
             </label>
           </div>
-        ) : (
+        ) : event ? (
           <p className="formation-viewer-note">
             {formatLabel(format)} ·{" "}
             {FORMATION_PRESETS[format].find((preset) => preset.id === formationId)?.label}
           </p>
-        )}
+        ) : null}
 
         <div className="formation-pitches">
-          {(["A", "B"] as const).map((team) => {
+          {(event ? (["A", "B"] as const) : []).map((team) => {
             const accent = team === "A" ? "#31f56f" : "#f2c94c";
             const teamStyle = { "--formation-accent": accent } as CSSProperties;
             return (

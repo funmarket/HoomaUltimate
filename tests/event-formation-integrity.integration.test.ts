@@ -387,6 +387,25 @@ test("lineup is readable by whoever can open the game", async () => {
     const anonymous = await lineupOf(openId);
     assert.equal(anonymous.status, 401);
 
+    // The builder pairs the lineup with the signed-in match read; the public read never serves Play.
+    assert.equal((await fetch(`${base}/api/public/v1/events/${openId}`)).status, 404);
+    for (const [eventId, viewer, expected] of [
+      [openId, founder, 200],
+      [openId, outsider, 200],
+      [privateId, founder, 200],
+      [privateId, outsider, 404],
+    ] as const) {
+      const match = await fetch(`${base}/api/v1/play/matches/${eventId}`, {
+        headers: { cookie: viewer.cookie },
+      });
+      assert.equal(match.status, expected);
+      assert.equal((await lineupOf(eventId, viewer.cookie)).status, expected);
+      if (expected !== 200) continue;
+      const read = (await match.json()) as { type: string; playDetails: { format: string } };
+      assert.equal(read.type, "PLAY");
+      assert.equal(read.playDetails.format, "FIVE_V_FIVE");
+    }
+
     const playerView = await lineupOf(openId, playerA.cookie);
     assert.equal(playerView.status, 200);
     const playerLineup = await body(playerView);

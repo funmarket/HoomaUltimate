@@ -41,7 +41,7 @@ const json = (value: unknown) =>
     headers: { "content-type": "application/json" },
   });
 
-async function mountBuilder(editableTeams: ("A" | "B")[]) {
+async function mountBuilder(editableTeams: ("A" | "B")[], canSee = true) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/events/e1/formation",
   });
@@ -63,7 +63,7 @@ async function mountBuilder(editableTeams: ("A" | "B")[]) {
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     calls.push(url.pathname);
-    if (url.pathname === "/api/public/v1/events/e1") {
+    if (url.pathname === "/api/v1/play/matches/e1" && canSee) {
       return json({
         id: "e1",
         type: "PLAY",
@@ -71,7 +71,7 @@ async function mountBuilder(editableTeams: ("A" | "B")[]) {
         playDetails: { format: "FIVE_V_FIVE" },
       });
     }
-    if (url.pathname === "/api/v1/events/e1/lineup") return json(lineup(editableTeams));
+    if (url.pathname === "/api/v1/events/e1/lineup" && canSee) return json(lineup(editableTeams));
     if (url.pathname === "/api/v1/events/e1/formations") return json([]);
     return new Response("{}", { status: 404, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
@@ -128,6 +128,19 @@ test("the organizer gets pickers for both teams and the Save control", async () 
     assert.equal(page.view.container.querySelectorAll(".formation-pitches select").length, 10);
     assert.ok(page.view.getByRole("button", { name: /save/i }));
     assert.ok(page.calls.includes("/api/v1/events/e1/formations"));
+  } finally {
+    page.close();
+  }
+});
+
+test("a game that cannot be loaded shows the error and no default pitch", async () => {
+  const page = await mountBuilder([], false);
+  try {
+    await page.waitFor(() =>
+      assert.ok(page.view.container.querySelector(".formation-builder .error")),
+    );
+    assert.equal(page.view.container.querySelectorAll(".formation-team").length, 0);
+    assert.equal(page.view.queryByRole("button", { name: /save/i }), null);
   } finally {
     page.close();
   }
