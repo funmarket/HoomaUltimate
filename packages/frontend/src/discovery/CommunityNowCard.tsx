@@ -238,6 +238,7 @@ function BoardTime({
 
 function PlayDetails({
   card,
+  linkedPitch,
   copy,
   locale,
   ready,
@@ -246,6 +247,7 @@ function PlayDetails({
   onJoin,
 }: {
   readonly card: PlayCard;
+  readonly linkedPitch: PitchCard | null;
   readonly copy: Copy;
   readonly locale: string;
   readonly ready: boolean;
@@ -320,9 +322,19 @@ function PlayDetails({
         ) : null}
         {join?.phase === "accepted" && stale ? <p role="status">{copy.availability}</p> : null}
         {join?.phase === "failed" ? <p role="alert">{copy[join.reason]}</p> : null}
-        <a className="hooma-touch-action community-now__secondary" href={card.viewGameHref}>
-          {copy.viewGame}
-        </a>
+        <div className="community-now__view-links">
+          <a className="hooma-touch-action community-now__secondary" href={card.viewGameHref}>
+            {copy.viewGame}
+          </a>
+          {linkedPitch ? (
+            <a
+              className="hooma-touch-action community-now__secondary"
+              href={linkedPitch.viewPitchHref}
+            >
+              {copy.viewPitch}
+            </a>
+          ) : null}
+        </div>
       </div>
     </>
   );
@@ -426,59 +438,64 @@ function PitchDetails({
           ) : null}
         </div>
       )}
-      <div className="community-now__links">
-        <a
-          className={
-            match
-              ? "hooma-touch-action community-now__secondary"
-              : "hooma-touch-action hooma-touch-action--primary"
-          }
-          href={card.viewPitchHref}
-        >
-          {copy.viewPitch}
-        </a>
-        {proposal ? (
-          proposal.promotedEntryId ? (
-            <p>{copy.calendar}</p>
-          ) : (
-            <div className="community-now__details">
-              <p>
-                {proposalAnswers.map(([, label], index) => (
-                  <span key={label}>
-                    {index ? " · " : ""}
-                    {copy[label]} <bdi>{proposal.counts[label].toLocaleString(locale)}</bdi>
-                  </span>
-                ))}
-              </p>
-              <div role="group" aria-label={copy.answer} className="community-now__actions">
-                {proposalAnswers.map(([status, label]) => (
+      {!match || proposal || error ? (
+        <div className="community-now__links">
+          {!match ? (
+            <a className="hooma-touch-action hooma-touch-action--primary" href={card.viewPitchHref}>
+              {copy.viewPitch}
+            </a>
+          ) : null}
+          {proposal ? (
+            proposal.promotedEntryId ? (
+              <p>{copy.calendar}</p>
+            ) : (
+              <div className={match ? "community-now__compact-proposal" : "community-now__details"}>
+                {!match ? (
+                  <p>
+                    {proposalAnswers.map(([, label], index) => (
+                      <span key={label}>
+                        {index ? " · " : ""}
+                        {copy[label]} <bdi>{proposal.counts[label].toLocaleString(locale)}</bdi>
+                      </span>
+                    ))}
+                  </p>
+                ) : null}
+                <div role="group" aria-label={copy.answer} className="community-now__actions">
+                  {proposalAnswers.map(([status, label]) => {
+                    const count = proposal.counts[label].toLocaleString(locale);
+                    return (
+                      <button
+                        className="hooma-touch-action"
+                        key={status}
+                        type="button"
+                        disabled={busy}
+                        aria-label={match ? copy[label] : undefined}
+                        aria-description={match ? count : undefined}
+                        aria-pressed={proposal.myStatus === status}
+                        onClick={() => void update(status)}
+                      >
+                        {copy[label]}
+                        {match ? <bdi aria-hidden="true">{count}</bdi> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+                {proposal.canPromote ? (
                   <button
                     className="hooma-touch-action"
-                    key={status}
                     type="button"
                     disabled={busy}
-                    aria-pressed={proposal.myStatus === status}
-                    onClick={() => void update(status)}
+                    onClick={() => void update()}
                   >
-                    {copy[label]}
+                    {copy.add}
                   </button>
-                ))}
+                ) : null}
               </div>
-              {proposal.canPromote ? (
-                <button
-                  className="hooma-touch-action"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void update()}
-                >
-                  {copy.add}
-                </button>
-              ) : null}
-            </div>
-          )
-        ) : null}
-        {error ? <p role="alert">{copy.pitchError}</p> : null}
-      </div>
+            )
+          ) : null}
+          {error ? <p role="alert">{copy.pitchError}</p> : null}
+        </div>
+      ) : null}
     </>
   );
 }
@@ -529,6 +546,7 @@ export function CommunityNowCard({
         {card.kind === "PLAY_MATCH" ? (
           <PlayDetails
             card={card}
+            linkedPitch={linkedPitch}
             copy={copy}
             locale={locale}
             ready={playReady}

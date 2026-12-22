@@ -185,6 +185,32 @@
   padding-block-start: 6px;
 }
 
+/* Content-sized flex bases let translated controls share a row or wrap at their natural width. */
+.community-now__view-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.community-now__view-links > a,
+.community-now__compact-proposal .community-now__actions > button {
+  flex: 1 1 auto;
+  min-inline-size: 48px;
+}
+
+.community-now__compact-proposal {
+  display: grid;
+  gap: 4px;
+}
+
+.community-now__compact-proposal .community-now__actions {
+  gap: 4px;
+}
+
+.community-now__compact-proposal .community-now__actions > button {
+  gap: 5px;
+}
+
 .community-now__links .hooma-touch-action--primary {
   font: 700 1.1rem / 1.2 var(--now-title);
 }
