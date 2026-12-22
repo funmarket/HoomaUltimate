@@ -31,6 +31,7 @@ const localizedErrors: Readonly<Record<string, string>> = {
   EVENT_CHECK_IN_REQUIRES_CONFIRMED_RSVP: "checkInConfirmed",
   EVENT_NOT_EDITABLE: "matchEnded",
   EVENT_NOT_CANCELLABLE: "matchEnded",
+  EVENT_LINEUP_MANAGER_INELIGIBLE: "lineupManagerIneligible",
 };
 
 /** Keep the existing auth recovery and server message for any unrecognized failure. */

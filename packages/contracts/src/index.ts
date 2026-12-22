@@ -511,6 +511,8 @@ export const eventFormationSchema = z.object({
   name: z.string().trim().min(1).max(80),
   format: footballFormatSchema,
   published: z.boolean().default(false),
+  /** The saved record the editor started from; a changed save is refused if a newer one exists. */
+  baseRecordId: z.string().min(1).optional().nullable(),
   slots: z
     .array(
       z.object({
@@ -524,6 +526,7 @@ export const eventFormationSchema = z.object({
     )
     .max(30),
 });
+export const eventLineupManagerSchema = z.object({ userId: z.string().min(1) });
 export const eventCheckInSchema = z.object({
   latitude: z.number().min(-90).max(90).optional().nullable(),
   longitude: z.number().min(-180).max(180).optional().nullable(),

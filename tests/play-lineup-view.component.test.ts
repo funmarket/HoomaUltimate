@@ -24,6 +24,8 @@ function slot(team: "A" | "B", position: string, index: number, userId: string |
 }
 
 const lineup = (editableTeams: ("A" | "B")[]) => ({
+  recordId: "r1",
+  lineupManager: null as { userId: string | null; candidateIds: string[] } | null,
   name: "Matchday formation",
   published: true,
   format: "FIVE_V_FIVE",
@@ -43,7 +45,12 @@ const json = (value: unknown) =>
     headers: { "content-type": "application/json" },
   });
 
-type MountOptions = { canSee?: boolean; formations?: unknown[]; view?: unknown };
+type MountOptions = {
+  canSee?: boolean;
+  formations?: unknown[];
+  view?: unknown;
+  saveError?: string;
+};
 
 async function mountBuilder(editableTeams: ("A" | "B")[], options: MountOptions = {}) {
   const canSee = options.canSee ?? true;
@@ -66,12 +73,22 @@ async function mountBuilder(editableTeams: ("A" | "B")[], options: MountOptions 
   const originalFetch = globalThis.fetch;
   const calls: string[] = [];
   const saved: Record<string, unknown>[] = [];
+  const appointments: string[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     calls.push(url.pathname);
+    if (url.pathname === "/api/v1/events/e1/lineup-manager") {
+      appointments.push(`${init?.method} ${init?.body ? String(init.body) : ""}`.trim());
+      return json(init?.body ? JSON.parse(String(init.body)) : { userId: null });
+    }
     if (init?.method === "POST") {
       const record = JSON.parse(String(init.body)) as Record<string, unknown>;
       saved.push(record);
+      if (options.saveError)
+        return new Response(JSON.stringify({ error: { code: options.saveError, message: "x" } }), {
+          status: 409,
+          headers: { "content-type": "application/json" },
+        });
       return json({ id: "saved", ...record });
     }
     if (url.pathname === "/api/v1/play/matches/e1" && canSee) {
@@ -110,6 +127,7 @@ async function mountBuilder(editableTeams: ("A" | "B")[], options: MountOptions 
     view,
     calls,
     saved,
+    appointments,
     waitFor,
     fireEvent,
     close() {
@@ -230,6 +248,68 @@ test("the editor loads one record, even when another tab saved a different one",
     assert.deepEqual(
       (page.saved[0]?.slots as Record<string, unknown>[]).map(key).sort(),
       view.slots.map(key).sort(),
+    );
+  } finally {
+    page.close();
+  }
+});
+
+test("the organizer appoints and removes a lineup manager from the joined players", async () => {
+  const view = { ...lineup(["A", "B"]), lineupManager: { userId: null, candidateIds: ["u2"] } };
+  const page = await mountBuilder(["A", "B"], { view });
+  try {
+    const select = await page.waitFor(
+      () => page.view.getByLabelText("Lineup manager") as HTMLSelectElement,
+    );
+    assert.deepEqual(
+      [...select.options].map((option) => option.textContent),
+      ["No lineup manager", "Bilel Trabelsi"],
+    );
+    page.fireEvent.change(select, { target: { value: "u2" } });
+    await page.waitFor(() => assert.equal(select.disabled, false));
+    assert.equal(select.value, "u2");
+    page.fireEvent.change(select, { target: { value: "" } });
+    await page.waitFor(() => assert.equal(select.disabled, false));
+    assert.equal(select.value, "");
+    assert.deepEqual(page.appointments, ['PUT {"userId":"u2"}', "DELETE"]);
+    assert.equal(page.saved.length, 0, "appointing saves no lineup");
+  } finally {
+    page.close();
+  }
+});
+
+test("a manager edits both teams without the appointment control", async () => {
+  const page = await mountBuilder(["A", "B"]);
+  try {
+    await page.waitFor(() => page.view.getByRole("button", { name: /save/i }));
+    assert.equal(page.view.queryByLabelText("Lineup manager"), null);
+    assert.equal(page.view.container.querySelectorAll(".formation-pitches select").length, 10);
+    page.fireEvent.click(page.view.getByRole("button", { name: /save/i }));
+    await page.waitFor(() => assert.equal(page.saved.length, 1));
+    assert.equal(page.saved[0]?.baseRecordId, "r1");
+  } finally {
+    page.close();
+  }
+});
+
+test("a newer save keeps the editor's changes and offers the latest lineup", async () => {
+  const page = await mountBuilder(["A", "B"], { saveError: "EVENT_FORMATION_STALE" });
+  try {
+    await page.waitFor(() => page.view.getByRole("button", { name: /save/i }));
+    const name = page.view.getByLabelText("Formation name") as HTMLInputElement;
+    page.fireEvent.change(name, { target: { value: "My change" } });
+    page.fireEvent.click(page.view.getByRole("button", { name: /save/i }));
+    await page.waitFor(() => page.view.getByText(/newer lineup was saved/i));
+    assert.equal(name.value, "My change");
+    const reads = () => page.calls.filter((path) => path === "/api/v1/events/e1/lineup").length;
+    assert.equal(reads(), 1);
+    page.fireEvent.click(page.view.getByRole("button", { name: "Load the latest lineup" }));
+    await page.waitFor(() => assert.equal(reads(), 2));
+    await page.waitFor(() =>
+      assert.equal(
+        (page.view.getByLabelText("Formation name") as HTMLInputElement).value,
+        "Matchday formation",
+      ),
     );
   } finally {
     page.close();

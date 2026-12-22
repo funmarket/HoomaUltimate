@@ -340,6 +340,13 @@ const play = {
   matchSize: "Nombre de joueurs par équipe",
   formation: "Composition",
   publishRoster: "Publier pour les participants",
+  lineupManager: "Responsable de la composition",
+  noLineupManager: "Aucun responsable de composition",
+  lineupChanged:
+    "Une composition plus récente a été enregistrée. Vos modifications sont toujours là.",
+  loadLatestLineup: "Charger la dernière composition",
+  lineupManagerError: "Impossible de modifier le responsable de la composition.",
+  lineupManagerIneligible: "Choisissez une personne inscrite à ce match.",
   team: "Équipe",
   editFormationSlot: "Modifier Équipe {{team}} {{position}}",
   formationSlot: "Équipe {{team}} · {{position}}",
