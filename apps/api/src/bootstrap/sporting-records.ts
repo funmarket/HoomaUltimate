@@ -1,4 +1,6 @@
 import type { PrismaClient } from "@hooma/database";
+import { calculatePlayHoomaScore } from "../modules/events/domain/play-hooma-score.js";
+import { readPlayScoringParticipation } from "../modules/events/infrastructure/prisma-play-scoring-participation.js";
 import { createPlaySportingRecords } from "./play-sporting-records.js";
 import { goalsFor } from "../modules/officiating/domain/match-clock.js";
 import { effectiveMatchEvents } from "../modules/officiating/domain/official-facts.js";
@@ -46,7 +48,7 @@ export function createSportingRecords(
           : readLivePlayerFacts(tournamentBoardStore, tournamentMatchId!, userId),
       ),
     );
-    const [tournament, games, play] = await Promise.all([
+    const [tournament, games, play, participation] = await Promise.all([
       tournamentService.confirmedFactsForUser(userId, userId),
       database.teamGameOfficialFact.findMany({
         where: { userId, role: "PLAYER" },
@@ -62,6 +64,7 @@ export function createSportingRecords(
         },
       }),
       readPlayRecords(userId),
+      readPlayScoringParticipation(database, userId),
     ]);
     const records = summarizeMatchRecords(
       [
@@ -73,7 +76,11 @@ export function createSportingRecords(
       ],
       [...active.filter((fact) => fact !== null), ...play.live],
     );
-    return play.live.length ? { ...records, provisionalPlay: true } : records;
+    return {
+      ...records,
+      hoomaScore: calculatePlayHoomaScore([...play.final, ...play.live], participation),
+      ...(play.live.length && { provisionalPlay: true }),
+    };
   };
   const teamMatchRecords = async (teamId: string, userId: string) => {
     if (!(await teamService.canManageTeamEvents(teamId, userId))) return null;

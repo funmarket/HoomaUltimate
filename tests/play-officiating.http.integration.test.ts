@@ -554,6 +554,16 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       const participant = extraPlayers[0]!;
       const privateRecords = (user: { cookie: string }, query = "") =>
         request(user, query, undefined, "GET", "/api/v1/officiating/records/me");
+      await db.user.update({ where: { id: participant.userId }, data: { identities: ["PLAYER"] } });
+      await db.playerProfile.create({
+        data: {
+          userId: participant.userId,
+          skillLevel: "MIXED",
+          preferredPositions: [],
+          overallRating: 77,
+        },
+      });
+      assert.equal((await (await privateRecords(participant)).json()).hoomaScore, 50);
       const credited = await read(general, "/events", {
         kind: "GOAL",
         side: "HOME",
@@ -573,6 +583,7 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       const liveResponse = await privateRecords(participant);
       assert.equal(liveResponse.status, 200, await liveResponse.clone().text());
       assert.equal(liveResponse.headers.get("cache-control"), "private, no-store");
+      assert.equal((await liveResponse.clone().json()).hoomaScore, 62);
       assert.deepEqual(
         await liveResponse
           .json()
@@ -653,12 +664,13 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       const corrected = await read(general, "/events", {
         kind: "GOAL",
         side: "HOME",
-        playerUserId: participant.userId,
-        assistUserId: organizer.userId,
+        playerUserId: organizer.userId,
         correctsEventId: named.timeline.find((entry) => entry.kind === "GOAL")!.id,
         commandKey: randomUUID(),
         expectedRevision: review.revision,
       });
+      assert.equal((await (await privateRecords(participant)).json()).hoomaScore, 43);
+      assert.equal((await (await privateRecords(organizer)).json()).hoomaScore, 75);
       const seal = {
         command: "SEAL_REPORT",
         expectedRevision: corrected.revision,
@@ -738,6 +750,20 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       assert.equal(sealed.fixture.completed, true);
       const finalResponse = await privateRecords(participant);
       assert.equal(finalResponse.status, 200, await finalResponse.clone().text());
+      assert.equal((await finalResponse.clone().json()).hoomaScore, 43);
+      const publicProfile = await request(
+        outsider,
+        "",
+        undefined,
+        "GET",
+        `/api/public/v1/profiles/${participant.username}`,
+      );
+      assert.equal(publicProfile.status, 200);
+      const publicBody = await publicProfile.json();
+      assert.equal(publicBody.player.overallRating, 77);
+      assert.equal(publicBody.hoomaScore, undefined);
+      assert.equal(publicBody.player.hoomaScore, undefined);
+
       assert.deepEqual(
         await finalResponse
           .json()
@@ -748,7 +774,7 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
             playedMatches,
             provisionalPlay,
           })),
-        { goals: 1, yellowCards: 1, liveMatches: 0, playedMatches: 1, provisionalPlay: undefined },
+        { goals: 0, yellowCards: 1, liveMatches: 0, playedMatches: 1, provisionalPlay: undefined },
       );
       assert.equal((await read(general, "/period", seal)).revision, sealed.revision);
       assert.equal((await read(general)).report?.status, "CONFIRMED");
@@ -790,10 +816,53 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
               typeof fact === "object" &&
               !Array.isArray(fact) &&
               fact.userId === participant.userId &&
-              fact.goals === 1 &&
+              fact.goals === 0 &&
               fact.yellowCards === 1,
           ),
       );
     });
   }
+  await t.test(
+    "organizer credit requires nine other attended players in a completed 5v5",
+    async () => {
+      const response = await create(manager, "Organizer threshold");
+      assert.equal(response.status, 201, await response.clone().text());
+      const { id } = (await response.json()) as { id: string };
+      const others = [organizer, coach, player, general, outsider, ...extraPlayers.slice(0, 4)];
+      await db.eventRsvp.createMany({
+        data: others.map(({ userId }, index) => ({
+          eventId: id,
+          userId,
+          status: index === 8 ? "CONFIRMED" : "ATTENDED",
+        })),
+      });
+      const score = async () => {
+        const result = await request(
+          manager,
+          "",
+          undefined,
+          "GET",
+          "/api/v1/officiating/records/me",
+        );
+        assert.equal(result.status, 200);
+        return (await result.json()).hoomaScore;
+      };
+      assert.equal(await score(), 50);
+      const completed = await request(manager, "/complete", {}, "POST", `/api/v1/events/${id}`);
+      assert.equal(completed.status, 200, await completed.clone().text());
+      assert.equal(await score(), 50);
+      await db.eventRsvp.update({
+        where: { eventId_userId: { eventId: id, userId: others[8]!.userId } },
+        data: { status: "ATTENDED" },
+      });
+      assert.equal(await score(), 78);
+      const ownerRsvp = { eventId_userId: { eventId: id, userId: manager.userId } };
+      assert.equal(
+        (await db.eventRsvp.findUniqueOrThrow({ where: ownerRsvp })).status,
+        "CONFIRMED",
+      );
+      await db.eventRsvp.update({ where: ownerRsvp, data: { status: "ATTENDED" } });
+      assert.equal(await score(), 78);
+    },
+  );
 });

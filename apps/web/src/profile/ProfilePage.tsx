@@ -41,47 +41,54 @@ function FootballRecords({
   readonly load: (signal: AbortSignal) => Promise<PlayerMatchRecords>;
 }) {
   const records = useVisibleSportingRead(load, keepRecordsCurrent);
-  if (!records?.trackedMatches) return null;
+  if (!records) return null;
   return (
     <section aria-label="Football records">
       <h2>Football records</h2>
+      {records.hoomaScore !== undefined ? (
+        <p>
+          HOOMA Score <strong>{records.hoomaScore}</strong>
+        </p>
+      ) : null}
       {records.liveMatches > 0 ? (
         <p role="status">
           {records.provisionalPlay ? "Includes provisional Play facts" : "Includes live matches"}
         </p>
       ) : null}
-      <dl className="hooma-passport-stats">
-        <div>
-          <dt>Matches played</dt>
-          <dd>{records.playedMatches}</dd>
-        </div>
-        <div>
-          <dt>Goals</dt>
-          <dd>{records.goals}</dd>
-        </div>
-        <div>
-          <dt>Assists</dt>
-          <dd>{records.assists}</dd>
-        </div>
-        <div>
-          <dt>Fouls</dt>
-          <dd>{records.fouls}</dd>
-        </div>
-        <div>
-          <dt>Yellow cards</dt>
-          <dd>{records.yellowCards}</dd>
-        </div>
-        <div>
-          <dt>Red cards</dt>
-          <dd>{records.redCards}</dd>
-        </div>
-        {records.playingSeconds === null ? null : (
+      {records.trackedMatches > 0 ? (
+        <dl className="hooma-passport-stats">
           <div>
-            <dt>Minutes recorded</dt>
-            <dd>{Math.floor(records.playingSeconds / 60)}</dd>
+            <dt>Matches played</dt>
+            <dd>{records.playedMatches}</dd>
           </div>
-        )}
-      </dl>
+          <div>
+            <dt>Goals</dt>
+            <dd>{records.goals}</dd>
+          </div>
+          <div>
+            <dt>Assists</dt>
+            <dd>{records.assists}</dd>
+          </div>
+          <div>
+            <dt>Fouls</dt>
+            <dd>{records.fouls}</dd>
+          </div>
+          <div>
+            <dt>Yellow cards</dt>
+            <dd>{records.yellowCards}</dd>
+          </div>
+          <div>
+            <dt>Red cards</dt>
+            <dd>{records.redCards}</dd>
+          </div>
+          {records.playingSeconds === null ? null : (
+            <div>
+              <dt>Minutes recorded</dt>
+              <dd>{Math.floor(records.playingSeconds / 60)}</dd>
+            </div>
+          )}
+        </dl>
+      ) : null}
     </section>
   );
 }
