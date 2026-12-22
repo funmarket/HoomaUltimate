@@ -2,6 +2,8 @@ import type { CommonCatalog } from "../types.js";
 
 const common: CommonCatalog = {
   playGamesOrganized: "Partite organizzate",
+  playAttended: "Presenze",
+  playNoShows: "Assenze",
   playSharedMatches: "Partite condivise",
   playSharedMatchesError: "Impossibile caricare le partite condivise.",
   account: {

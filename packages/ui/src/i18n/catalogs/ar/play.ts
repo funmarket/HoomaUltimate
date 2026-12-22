@@ -146,7 +146,7 @@ const play = {
   authRequired: "يلزم تسجيل الدخول",
   createGame: "نظّم مباراة",
   communityRole: "يلزمك صلاحية مؤسّس ولا مدرّب في مجتمع HOOMA باش تعمل ماتش للمجتمع.",
-  hoomaCommunity: "مجتمع HOOMA",
+  hoomaCommunity: "الحومة",
   bookingOnly: "من غير مجتمع، الحجز متاعي برك",
   gameTitle: "اسم المباراة",
   description: "الوصف",

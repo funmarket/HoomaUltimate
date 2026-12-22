@@ -9,7 +9,12 @@ import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { EventWhistleBoard } from "../whistle/HoomaWhistleBoard";
-import type { EventParticipationActions, EventRsvpState, PublicEvent } from "./api";
+import type {
+  EventParticipationActions,
+  EventRsvpState,
+  FormationRosterPlayer,
+  PublicEvent,
+} from "./api";
 import { EventVenueDirections } from "./EventVenueDirections";
 import { EventAttendancePanel } from "./EventAttendancePanel";
 import { RefereeInviteCopy } from "./RefereeInviteCopy";
@@ -18,6 +23,7 @@ import { canReplayPlayMatch, playAgainHref } from "./play-event-prefill";
 import { UserAvatar } from "@hooma/ui/media";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { EventShareControl } from "./EventShareControl";
+import { PlayRoster, type PlayerCardComponent } from "./PlayRoster";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
 
@@ -102,9 +108,11 @@ const playYellow = "#f2c94c";
 export function EventDetailPage({
   eventId,
   CreatorCard,
+  PlayerCard,
   whistleViewer,
 }: {
   readonly eventId: string;
+  readonly PlayerCard?: PlayerCardComponent;
   readonly CreatorCard?: ComponentType<{
     creator: PlayMatchCreator;
     openWhistle: boolean;
@@ -144,6 +152,25 @@ export function EventDetailPage({
   const participationRequest = useRef(0);
   const activePlay = event?.id === eventId && event.type === "PLAY";
   const activeWatch = event?.id === eventId && event.type === "WATCH";
+  const [lineupPlayers, setLineupPlayers] = useState<FormationRosterPlayer[]>([]);
+  useEffect(() => {
+    if (!activePlay) {
+      setLineupPlayers([]);
+      return;
+    }
+    let active = true;
+    eventApi.lineup(eventId).then(
+      (lineup) => {
+        if (active) setLineupPlayers(lineup.players);
+      },
+      () => {
+        if (active) setLineupPlayers([]);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [activePlay, eventApi, eventId]);
   useEffect(() => {
     if (activePlay || activeWatch) {
       void setInterfaceProduct(activeWatch ? "watch" : "play").catch(() => undefined);
@@ -708,6 +735,8 @@ export function EventDetailPage({
         ) : null}
 
         <EventWhistleBoard eventId={eventId} />
+
+        {!isWatch ? <PlayRoster players={lineupPlayers} PlayerCard={PlayerCard} /> : null}
 
         {!isWatch ? (
           <section className="play-matchday-hub" aria-labelledby="play-matchday-title">

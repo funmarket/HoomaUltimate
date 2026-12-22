@@ -396,6 +396,12 @@ export function createEventMemberRouter(
     }),
   );
   router.get(
+    "/:eventId/lineup",
+    asyncHandler(async (request, response) =>
+      response.json(await service.lineup(getAuth(request).userId, String(request.params.eventId))),
+    ),
+  );
+  router.get(
     "/:eventId/formations",
     asyncHandler(async (request, response) =>
       response.json(

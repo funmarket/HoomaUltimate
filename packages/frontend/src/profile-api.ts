@@ -14,6 +14,7 @@ import { whistleListPath } from "./whistle/history";
 
 export type CanonicalPublicProfile = {
   playGamesOrganized?: number;
+  playAttendance?: { attended: number; noShows: number };
   refereeHireAvailable?: true;
   presentation: {
     username: string;

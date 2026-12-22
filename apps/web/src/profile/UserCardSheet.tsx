@@ -119,7 +119,7 @@ export function UserCardSheet({
           <p className="user-card__username">@{identity.username}</p>
           {profile ? <PassportBadges identities={profile.identities} /> : null}
           {identity.bio ? <p className="user-card__bio">{identity.bio}</p> : null}
-          {profile?.player || profile?.playGamesOrganized != null ? (
+          {profile?.player || profile?.playGamesOrganized != null || profile?.playAttendance ? (
             <dl className="user-card__stats">
               {profile.player ? (
                 <>
@@ -144,6 +144,26 @@ export function UserCardSheet({
                     <bdi>{new Intl.NumberFormat(language).format(profile.playGamesOrganized)}</bdi>
                   </dd>
                 </div>
+              ) : null}
+              {profile.playAttendance ? (
+                <>
+                  <div>
+                    <dt>{t("playAttended")}</dt>
+                    <dd>
+                      <bdi>
+                        {new Intl.NumberFormat(language).format(profile.playAttendance.attended)}
+                      </bdi>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("playNoShows")}</dt>
+                    <dd>
+                      <bdi>
+                        {new Intl.NumberFormat(language).format(profile.playAttendance.noShows)}
+                      </bdi>
+                    </dd>
+                  </div>
+                </>
               ) : null}
             </dl>
           ) : null}

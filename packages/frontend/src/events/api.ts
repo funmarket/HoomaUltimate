@@ -88,6 +88,20 @@ export type FormationRosterPlayer = {
   presentation: { displayName: string; username: string; photoUrl: string | null } | null;
 };
 export type FormationRoster = { players: FormationRosterPlayer[] };
+export type EventLineupSlot = {
+  team: "A" | "B";
+  position: string;
+  label: string;
+  x: number;
+  y: number;
+  userId: string | null;
+};
+export type EventLineup = {
+  format: string | null;
+  slots: EventLineupSlot[];
+  players: FormationRosterPlayer[];
+  editableTeams: ("A" | "B")[];
+};
 export type FormationRecord = {
   id: string;
   name: string;
@@ -188,6 +202,10 @@ export function createEventApi(transport: HoomaTransport) {
         transport,
         `/api/v1/events/${encodeURIComponent(id)}/formation-roster`,
       ),
+    lineup: (id: string, signal?: AbortSignal) =>
+      request<EventLineup>(transport, `/api/v1/events/${encodeURIComponent(id)}/lineup`, {
+        signal: signal ?? null,
+      }),
     create: (input: EventCreateInput) =>
       request<PublicEvent>(transport, "/api/v1/events", {
         method: "POST",

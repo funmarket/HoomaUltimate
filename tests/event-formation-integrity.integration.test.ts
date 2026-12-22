@@ -287,3 +287,146 @@ test("Formation preserves Event-owned integrity", async () => {
     await resetDatabase();
   }
 });
+
+function keeperA(lineup: { slots: { team: string; position: string }[] }) {
+  return lineup.slots.find((slot) => slot.team === "A" && slot.position === "GK");
+}
+
+test("lineup is readable by whoever can open the game", async () => {
+  await resetDatabase();
+  const app = createApp(config, createContainer(config));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+
+  try {
+    const founder = await register(base, "lineup_founder");
+    const playerA = await register(base, "lineup_player_a");
+    const playerB = await register(base, "lineup_player_b");
+    const outsider = await register(base, "lineup_outsider");
+
+    const communityResponse = await fetch(`${base}/api/v1/communities`, {
+      method: "POST",
+      headers: headers(founder.cookie),
+      body: JSON.stringify({ name: "Lineup Read" }),
+    });
+    assert.equal(communityResponse.status, 201);
+    const community = (await communityResponse.json()) as { id: string };
+
+    const createPlay = async (title: string, visibility: "OPEN" | "PRIVATE") => {
+      const response = await fetch(`${base}/api/v1/events`, {
+        method: "POST",
+        headers: headers(founder.cookie),
+        body: JSON.stringify({
+          communityId: community.id,
+          type: "PLAY",
+          title,
+          startsAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+          timezone: "Africa/Tunis",
+          entryFeeMinor: 0,
+          play: {
+            pitchType: "FIVE_A_SIDE",
+            skillLevel: "MIXED",
+            format: "FIVE_V_FIVE",
+            visibility,
+          },
+        }),
+      });
+      assert.equal(response.status, 201);
+      return ((await response.json()) as { id: string }).id;
+    };
+    const openId = await createPlay("Open Five", "OPEN");
+    const privateId = await createPlay("Closed Five", "PRIVATE");
+
+    await db.eventRsvp.createMany({
+      data: [
+        { eventId: openId, userId: playerA.userId, status: "CONFIRMED" },
+        { eventId: openId, userId: playerB.userId, status: "CONFIRMED" },
+      ],
+    });
+
+    const publishedSlots = formationSlots(playerA.userId, playerB.userId);
+    const publish = await fetch(`${base}/api/v1/events/${openId}/formations`, {
+      method: "POST",
+      headers: headers(founder.cookie),
+      body: JSON.stringify({
+        name: "Published five",
+        format: "FIVE_V_FIVE",
+        published: true,
+        slots: publishedSlots,
+      }),
+    });
+    assert.equal(publish.status, 201);
+    // A newer draft must not reach anyone but the organizer.
+    const draft = await fetch(`${base}/api/v1/events/${openId}/formations`, {
+      method: "POST",
+      headers: headers(founder.cookie),
+      body: JSON.stringify({
+        name: "Draft five",
+        format: "FIVE_V_FIVE",
+        published: false,
+        slots: publishedSlots.map((slot) => ({ ...slot, label: `Draft ${slot.label}` })),
+      }),
+    });
+    assert.equal(draft.status, 201);
+
+    const lineupOf = (eventId: string, cookie?: string) =>
+      fetch(`${base}/api/v1/events/${eventId}/lineup`, {
+        headers: cookie ? { cookie } : {},
+      });
+    const body = async (response: Response) =>
+      (await response.json()) as {
+        format: string;
+        slots: { team: string; position: string; label: string; userId: string | null }[];
+        players: { userId: string }[];
+        editableTeams: string[];
+      };
+
+    const anonymous = await lineupOf(openId);
+    assert.equal(anonymous.status, 401);
+
+    const playerView = await lineupOf(openId, playerA.cookie);
+    assert.equal(playerView.status, 200);
+    const playerLineup = await body(playerView);
+    assert.equal(playerLineup.format, "FIVE_V_FIVE");
+    assert.equal(playerLineup.slots.length, 10);
+    assert.equal(keeperA(playerLineup)?.label, "A1");
+    assert.equal(keeperA(playerLineup)?.userId, playerA.userId);
+    // The organizer is a confirmed player too (ADR-090), so the roster is a superset.
+    const rosterIds = playerLineup.players.map((player) => player.userId);
+    assert.ok(rosterIds.includes(playerA.userId));
+    assert.ok(rosterIds.includes(playerB.userId));
+    assert.deepEqual(playerLineup.editableTeams, []);
+
+    const outsiderView = await lineupOf(openId, outsider.cookie);
+    assert.equal(outsiderView.status, 200);
+    assert.deepEqual((await body(outsiderView)).editableTeams, []);
+
+    const organizerView = await lineupOf(openId, founder.cookie);
+    assert.equal(organizerView.status, 200);
+    const organizerLineup = await body(organizerView);
+    assert.equal(keeperA(organizerLineup)?.label, "Draft A1");
+    assert.deepEqual(organizerLineup.editableTeams, ["A", "B"]);
+
+    const hidden = await lineupOf(privateId, outsider.cookie);
+    assert.equal(hidden.status, 404);
+    assert.equal(await errorCode(hidden), "EVENT_NOT_FOUND");
+
+    const cancel = await fetch(`${base}/api/v1/events/${openId}/rsvp`, {
+      method: "DELETE",
+      headers: headers(playerA.cookie),
+    });
+    assert.equal(cancel.status, 200);
+
+    const afterCancel = await body(await lineupOf(openId, playerB.cookie));
+    assert.equal(keeperA(afterCancel)?.userId, null);
+    assert.ok(!afterCancel.players.some((player) => player.userId === playerA.userId));
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+    await resetDatabase();
+  }
+});

@@ -613,3 +613,57 @@ test("Attended is never recorded on a cancelled Play game, and an empty limit us
     await teardown(server);
   }
 });
+
+test("User Card shows attended and no-show totals that follow the organizer's record", async () => {
+  const { server, base } = await setup();
+  try {
+    const founder = await register(base, "c2_founder");
+    const player = await register(base, "c2_player");
+    const community = await createCommunity(base, founder.cookie);
+    const created = await createPlay(base, founder.cookie, community.id);
+    assert.equal(created.status, 201, await created.clone().text());
+    const event = (await created.json()) as { id: string };
+    await join(base, event.id, player.cookie);
+    await db.event.update({
+      where: { id: event.id },
+      data: { startsAt: new Date(Date.now() + 10 * 60_000) },
+    });
+
+    const card = async () => {
+      const response = await fetch(`${base}/api/public/v1/profiles/c2_player`);
+      assert.equal(response.status, 200);
+      const body = (await response.json()) as {
+        playAttendance?: { attended: number; noShows: number };
+      };
+      return body.playAttendance;
+    };
+    const record = (verb: "PUT" | "DELETE", kind: "attended" | "no-show") =>
+      fetch(`${base}/api/v1/events/${event.id}/attendance/${player.userId}/${kind}`, {
+        method: verb,
+        headers: headers(founder.cookie),
+      });
+
+    assert.deepEqual(await card(), { attended: 0, noShows: 0 });
+    assert.equal((await record("PUT", "attended")).status, 204);
+    assert.deepEqual(await card(), { attended: 1, noShows: 0 }, "mark counts once");
+    assert.equal((await record("PUT", "attended")).status, 204);
+    assert.deepEqual(await card(), { attended: 1, noShows: 0 }, "a second mark adds nothing");
+    assert.equal((await record("DELETE", "attended")).status, 204);
+    assert.deepEqual(await card(), { attended: 0, noShows: 0 }, "undo removes the count");
+
+    // No-shows open only after the game has ended; attendance stays open for 24 hours after.
+    await db.event.update({
+      where: { id: event.id },
+      data: {
+        startsAt: new Date(Date.now() - 2 * 3_600_000),
+        endsAt: new Date(Date.now() - 30 * 60_000),
+      },
+    });
+    assert.equal((await record("PUT", "no-show")).status, 204);
+    assert.deepEqual(await card(), { attended: 0, noShows: 1 }, "no-show is counted");
+    assert.equal((await record("DELETE", "no-show")).status, 204);
+    assert.deepEqual(await card(), { attended: 0, noShows: 0 }, "clearing no-show returns to zero");
+  } finally {
+    await teardown(server);
+  }
+});

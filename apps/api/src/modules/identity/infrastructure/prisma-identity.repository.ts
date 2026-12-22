@@ -24,6 +24,9 @@ export class PrismaIdentityRepository implements IdentityRepository {
     private readonly db: PrismaClient,
     private readonly publicTeamFilter: Prisma.TeamWhereInput,
     private readonly countPublicPlayGames?: (userId: string) => Promise<number>,
+    private readonly playAttendanceTotals?: (
+      userId: string,
+    ) => Promise<{ attended: number; noShows: number }>,
   ) {}
 
   async createWebIdentity(input: {
@@ -260,8 +263,10 @@ export class PrismaIdentityRepository implements IdentityRepository {
       presentation.user.identities.includes("REFEREE") &&
       presentation.user.sanctionsReceived.length === 0;
     const playGamesOrganized = await this.countPublicPlayGames?.(presentation.userId);
+    const playAttendance = await this.playAttendanceTotals?.(presentation.userId);
     return {
       ...(playGamesOrganized !== undefined && { playGamesOrganized }),
+      ...(playAttendance !== undefined && { playAttendance }),
       ...(refereeHireAvailable && { refereeHireAvailable: true as const }),
       presentation: {
         username: presentation.username,

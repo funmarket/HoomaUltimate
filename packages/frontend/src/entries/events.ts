@@ -17,3 +17,5 @@ export * from "../events/CheckInPage";
 export { PlayRefereePage } from "../officiating/PlayRefereePage";
 export * from "../watch/WatchPage";
 export { RefereeInvitePage } from "../officiating/RefereeInvitePage";
+
+export type { FormationRosterPlayer } from "../events/api";
