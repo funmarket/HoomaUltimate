@@ -554,6 +554,8 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       const participant = extraPlayers[0]!;
       const privateRecords = (user: { cookie: string }, query = "") =>
         request(user, query, undefined, "GET", "/api/v1/officiating/records/me");
+      const publicCard = () =>
+        request(outsider, "", undefined, "GET", `/api/public/v1/profiles/${participant.username}`);
       await db.user.update({ where: { id: participant.userId }, data: { identities: ["PLAYER"] } });
       await db.playerProfile.create({
         data: {
@@ -564,6 +566,9 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
         },
       });
       assert.equal((await (await privateRecords(participant)).json()).hoomaScore, 50);
+      const baselineCard = await publicCard();
+      assert.equal(baselineCard.status, 200);
+      assert.equal((await baselineCard.json()).player.overallRating, 50);
       const credited = await read(general, "/events", {
         kind: "GOAL",
         side: "HOME",
@@ -584,6 +589,12 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       assert.equal(liveResponse.status, 200, await liveResponse.clone().text());
       assert.equal(liveResponse.headers.get("cache-control"), "private, no-store");
       assert.equal((await liveResponse.clone().json()).hoomaScore, 62);
+      const liveCard = await publicCard();
+      const liveCardBody = await liveCard.json();
+      assert.equal(liveCardBody.player.overallRating, 62);
+      assert.equal(liveCardBody.player.hoomaScore, undefined);
+      assert.equal(liveCardBody.timeline, undefined);
+      assert.equal(liveCardBody.events, undefined);
       assert.deepEqual(
         await liveResponse
           .json()
@@ -670,6 +681,8 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
         expectedRevision: review.revision,
       });
       assert.equal((await (await privateRecords(participant)).json()).hoomaScore, 43);
+      const correctedCard = await publicCard();
+      assert.equal((await correctedCard.json()).player.overallRating, 43);
       assert.equal((await (await privateRecords(organizer)).json()).hoomaScore, 75);
       const seal = {
         command: "SEAL_REPORT",
@@ -751,18 +764,19 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       const finalResponse = await privateRecords(participant);
       assert.equal(finalResponse.status, 200, await finalResponse.clone().text());
       assert.equal((await finalResponse.clone().json()).hoomaScore, 43);
-      const publicProfile = await request(
-        outsider,
-        "",
-        undefined,
-        "GET",
-        `/api/public/v1/profiles/${participant.username}`,
-      );
+      const publicProfile = await publicCard();
       assert.equal(publicProfile.status, 200);
       const publicBody = await publicProfile.json();
-      assert.equal(publicBody.player.overallRating, 77);
+      assert.equal(publicBody.player.overallRating, 43);
       assert.equal(publicBody.hoomaScore, undefined);
       assert.equal(publicBody.player.hoomaScore, undefined);
+      assert.equal(publicBody.timeline, undefined);
+      assert.equal(publicBody.events, undefined);
+      assert.deepEqual(Object.keys(publicBody.player).sort(), [
+        "overallRating",
+        "preferredPositions",
+        "skillLevel",
+      ]);
 
       assert.deepEqual(
         await finalResponse

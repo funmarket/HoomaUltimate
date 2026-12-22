@@ -3,6 +3,7 @@ import {
   readViewerMatchStats,
 } from "../modules/officiating/application/player-match-records.js";
 import { createSportingRecords } from "./sporting-records.js";
+import { createPlayHoomaScoreReader } from "./play-hooma-score.js";
 import { teamGameRefereeBoard } from "./team-game-referee-board.js";
 import { appointRefereeOnPlayCreation } from "../modules/officiating/infrastructure/prisma-referee-board.store.js";
 import { playRefereeBoard, playRefereeInvites } from "./play-referee-board.js";
@@ -294,6 +295,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     publicTeamWhere(),
     (userId) => countPublicPlayOrganizerGames(database, userId),
     (userId) => playAttendanceTotals(database, userId),
+    createPlayHoomaScoreReader(database),
   );
   const webSessionActivity = new PrismaWebSessionActivity(database);
   const identityService = new IdentityService(

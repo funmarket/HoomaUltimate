@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@hooma/database";
-import { calculatePlayHoomaScore } from "../modules/events/domain/play-hooma-score.js";
-import { readPlayScoringParticipation } from "../modules/events/infrastructure/prisma-play-scoring-participation.js";
+import { calculatePlayScoreFromRecords } from "./play-hooma-score.js";
 import { createPlaySportingRecords } from "./play-sporting-records.js";
+import { readPlayScoringParticipation } from "../modules/events/infrastructure/prisma-play-scoring-participation.js";
 import { goalsFor } from "../modules/officiating/domain/match-clock.js";
 import { effectiveMatchEvents } from "../modules/officiating/domain/official-facts.js";
 import {
@@ -78,7 +78,7 @@ export function createSportingRecords(
     );
     return {
       ...records,
-      hoomaScore: calculatePlayHoomaScore([...play.final, ...play.live], participation),
+      hoomaScore: calculatePlayScoreFromRecords(play, participation),
       ...(play.live.length && { provisionalPlay: true }),
     };
   };

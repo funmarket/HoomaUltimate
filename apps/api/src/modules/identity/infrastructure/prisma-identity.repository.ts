@@ -27,6 +27,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
     private readonly playAttendanceTotals?: (
       userId: string,
     ) => Promise<{ attended: number; noShows: number }>,
+    private readonly playHoomaScore?: (userId: string) => Promise<number>,
   ) {}
 
   async createWebIdentity(input: {
@@ -264,6 +265,9 @@ export class PrismaIdentityRepository implements IdentityRepository {
       presentation.user.sanctionsReceived.length === 0;
     const playGamesOrganized = await this.countPublicPlayGames?.(presentation.userId);
     const playAttendance = await this.playAttendanceTotals?.(presentation.userId);
+    const playHoomaScore = identities.includes("PLAYER")
+      ? await this.playHoomaScore?.(presentation.userId)
+      : undefined;
     return {
       ...(playGamesOrganized !== undefined && { playGamesOrganized }),
       ...(playAttendance !== undefined && { playAttendance }),
@@ -275,7 +279,13 @@ export class PrismaIdentityRepository implements IdentityRepository {
         bio: presentation.bio,
       },
       identities,
-      player: identities.includes("PLAYER") ? presentation.user.playerProfile : null,
+      player:
+        identities.includes("PLAYER") && presentation.user.playerProfile
+          ? {
+              ...presentation.user.playerProfile,
+              ...(playHoomaScore !== undefined && { overallRating: playHoomaScore }),
+            }
+          : null,
       teams: presentation.user.teamPlayers.map((row) => row.team),
     };
   }
