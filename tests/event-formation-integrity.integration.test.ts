@@ -406,6 +406,8 @@ test("lineup is readable by whoever can open the game", async () => {
       });
     const body = async (response: Response) =>
       (await response.json()) as {
+        name: string;
+        published: boolean;
         format: string;
         slots: { team: string; position: string; label: string; userId: string | null }[];
         players: { userId: string }[];
@@ -456,6 +458,37 @@ test("lineup is readable by whoever can open the game", async () => {
     const organizerLineup = await body(organizerView);
     assert.equal(keeperA(organizerLineup)?.label, "Draft A1");
     assert.deepEqual(organizerLineup.editableTeams, ["A", "B"]);
+
+    // Name, publish state and slots always describe one record, also after a save elsewhere.
+    const resave = async () => {
+      const current = await body(await lineupOf(openId, founder.cookie));
+      const before = await count();
+      const response = await fetch(`${base}/api/v1/events/${openId}/formations`, {
+        method: "POST",
+        headers: headers(founder.cookie),
+        body: JSON.stringify({
+          name: current.name,
+          format: current.format,
+          published: current.published,
+          slots: current.slots,
+        }),
+      });
+      assert.equal(response.status, 201);
+      assert.equal(await count(), before, "an unchanged save after reload adds nothing");
+      return [current.name, current.published, keeperA(current)?.label];
+    };
+    const viewerSees = async () => {
+      const seen = await body(await lineupOf(openId, outsider.cookie));
+      return [seen.name, seen.published, keeperA(seen)?.label];
+    };
+    assert.deepEqual(await resave(), ["Draft six", false, "Draft A1"]);
+    assert.deepEqual(await viewerSees(), ["Published five", true, "A1"]);
+    await save("Other tab", true, "Tab ");
+    assert.deepEqual(await resave(), ["Other tab", true, "Tab A1"]);
+    assert.deepEqual(await viewerSees(), ["Other tab", true, "Tab A1"]);
+    await save("Later draft", false, "Draft ");
+    assert.deepEqual(await resave(), ["Later draft", false, "Draft A1"]);
+    assert.deepEqual(await viewerSees(), ["Other tab", true, "Tab A1"]);
 
     const hidden = await lineupOf(privateId, outsider.cookie);
     assert.equal(hidden.status, 404);

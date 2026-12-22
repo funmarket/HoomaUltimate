@@ -9,7 +9,7 @@ import {
 } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
-import type { EventLineupSlot, FormationRecord, FormationRosterPlayer, PublicEvent } from "./api";
+import type { EventLineupSlot, FormationRosterPlayer, PublicEvent } from "./api";
 import "./formation-builder-pitch.css";
 import { PlayRoster, type PlayerCardComponent } from "./PlayRoster";
 import { createPlayApi } from "./play-api";
@@ -364,6 +364,13 @@ function PitchMarkings() {
   );
 }
 
+type CurrentRecord = {
+  readonly name: string;
+  readonly published: boolean;
+  readonly format: string;
+  readonly slots: readonly { readonly userId: string | null }[];
+};
+
 export function FormationBuilderPage({
   eventId,
   PlayerCard,
@@ -378,7 +385,7 @@ export function FormationBuilderPage({
   const selectRefs = useRef<Record<string, HTMLSelectElement | null>>({});
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [players, setPlayers] = useState<FormationRosterPlayer[]>([]);
-  const [formations, setFormations] = useState<FormationRecord[]>([]);
+  const [currentRecord, setCurrentRecord] = useState<CurrentRecord | null>(null);
   const [editableTeams, setEditableTeams] = useState<Team[]>([]);
   const [format, setFormat] = useState<Format>("SEVEN_V_SEVEN");
   const [formationId, setFormationId] = useState(() => defaultFormation("SEVEN_V_SEVEN").id);
@@ -409,14 +416,20 @@ export function FormationBuilderPage({
         const saved = lineup.slots.length
           ? slotsFromLineup(eventFormat, lineup.slots)
           : { presetId: defaultFormation(eventFormat).id, slots: makeSlots(eventFormat) };
-        // The organizer's save controls start from the current lineup, so an unchanged
-        // save stays unchanged and a draft is not published by default.
-        const records = lineup.editableTeams.length ? await eventApi.formations(eventId) : [];
-        if (!active) return;
-        const current = records[0];
-        setFormations(records);
-        setName(current?.name ?? "Matchday formation");
-        setPublished(current?.published ?? true);
+        // The editor starts from the one record the lineup came from, so an unchanged save
+        // stays unchanged and a draft is not published by default.
+        setCurrentRecord(
+          lineup.editableTeams.length && lineup.name !== null
+            ? {
+                name: lineup.name,
+                published: lineup.published === true,
+                format: eventFormat,
+                slots: lineup.slots,
+              }
+            : null,
+        );
+        setName(lineup.name ?? "Matchday formation");
+        setPublished(lineup.published ?? true);
         setEvent(eventResult);
         setPlayers(lineup.players);
         setEditableTeams(lineup.editableTeams);
@@ -443,7 +456,6 @@ export function FormationBuilderPage({
     [assigned, players],
   );
 
-  const latestFormation = formations[0];
   const editing = editableTeams.length > 0;
   const canEditTeam = (team: Team) => editableTeams.includes(team);
 
@@ -484,7 +496,7 @@ export function FormationBuilderPage({
     setError("");
     setSuccess("");
     try {
-      await eventApi.createFormation(eventId, {
+      const record = await eventApi.createFormation(eventId, {
         name: name.trim(),
         format,
         published,
@@ -497,7 +509,7 @@ export function FormationBuilderPage({
           userId,
         })),
       });
-      setFormations(await eventApi.formations(eventId));
+      setCurrentRecord(record);
       setSuccess(playText("formationSaved"));
     } catch (reason) {
       setError(playFailure(reason, "formationSaveError", protectedError));
@@ -704,20 +716,20 @@ export function FormationBuilderPage({
         ) : null}
         {error ? <p className="error">{error}</p> : null}
 
-        {latestFormation ? (
+        {currentRecord ? (
           <section className="formation-history">
             <p className="eyebrow">{t("formation")}</p>
             <article className="panel">
-              <strong>{latestFormation.name}</strong>
+              <strong>{currentRecord.name}</strong>
               <span>
-                {isFormat(latestFormation.format)
-                  ? formatLabel(latestFormation.format)
-                  : latestFormation.format}{" "}
+                {isFormat(currentRecord.format)
+                  ? formatLabel(currentRecord.format)
+                  : currentRecord.format}{" "}
                 ·{" "}
                 {t("assignedCount", {
-                  count: latestFormation.slots.filter((slot) => slot.userId).length,
+                  count: currentRecord.slots.filter((slot) => slot.userId).length,
                 })}{" "}
-                · {latestFormation.published ? t("published") : t("draft")}
+                · {currentRecord.published ? t("published") : t("draft")}
               </span>
             </article>
           </section>

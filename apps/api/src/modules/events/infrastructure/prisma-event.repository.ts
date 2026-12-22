@@ -1413,6 +1413,8 @@ export class PrismaEventRepository implements EventRepository {
     return this.db.formation.findFirst({
       where: { eventId, ...(includeDrafts ? {} : { published: true }) },
       select: {
+        name: true,
+        published: true,
         format: true,
         slots: {
           orderBy: [{ team: "asc" }, { position: "asc" }],

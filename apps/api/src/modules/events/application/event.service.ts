@@ -732,6 +732,9 @@ export class EventService {
       this.repository.formationRoster(eventId),
     ]);
     return {
+      // Name, publish state, format and slots all come from this one record.
+      name: formation?.name ?? null,
+      published: formation?.published ?? null,
       format: formation?.format ?? null,
       slots: formation?.slots ?? [],
       players,

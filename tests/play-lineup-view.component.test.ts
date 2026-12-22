@@ -24,6 +24,8 @@ function slot(team: "A" | "B", position: string, index: number, userId: string |
 }
 
 const lineup = (editableTeams: ("A" | "B")[]) => ({
+  name: "Matchday formation",
+  published: true,
   format: "FIVE_V_FIVE",
   slots: [
     slot("A", "GK", 0, "u1"),
@@ -68,8 +70,9 @@ async function mountBuilder(editableTeams: ("A" | "B")[], options: MountOptions 
     const url = new URL(String(input));
     calls.push(url.pathname);
     if (init?.method === "POST") {
-      saved.push(JSON.parse(String(init.body)));
-      return json({});
+      const record = JSON.parse(String(init.body)) as Record<string, unknown>;
+      saved.push(record);
+      return json({ id: "saved", ...record });
     }
     if (url.pathname === "/api/v1/play/matches/e1" && canSee) {
       return json({
@@ -142,7 +145,19 @@ test("the organizer gets pickers for both teams and the Save control", async () 
     await page.waitFor(() => page.view.getAllByText("Ana Saleh").length > 0);
     assert.equal(page.view.container.querySelectorAll(".formation-pitches select").length, 10);
     assert.ok(page.view.getByRole("button", { name: /save/i }));
-    assert.ok(page.calls.includes("/api/v1/events/e1/formations"));
+    // One shared pool: every picker on both sides offers the same players, each usable once.
+    const pickers = [
+      ...page.view.container.querySelectorAll<HTMLSelectElement>(".formation-pitches select"),
+    ];
+    for (const picker of pickers) {
+      const options = [...picker.options].filter((option) => option.value);
+      assert.deepEqual(
+        options.map((option) => option.value),
+        ["u1", "u2"],
+      );
+      for (const option of options)
+        assert.equal(option.disabled, option.value !== picker.value, "assigned once");
+    }
   } finally {
     page.close();
   }
@@ -192,27 +207,23 @@ test("an empty slot names its position once; an assigned slot keeps badge and na
   }
 });
 
-test("saving a reloaded lineup sends the saved name, publish state and coordinates", async () => {
-  const view = lineup(["A", "B"]);
+test("the editor loads one record, even when another tab saved a different one", async () => {
+  const view = { ...lineup(["A", "B"]), name: "Cup draft", published: false };
   view.slots = view.slots.map((item) => ({ ...item, x: item.x + 0.5 }));
-  const record = (name: string, published: boolean) => ({
-    id: name,
-    name,
-    format: "FIVE_V_FIVE",
-    published,
-    slots: view.slots,
-  });
+  // What a second tab saved and published: none of it may leak into the editor's draft.
   const page = await mountBuilder(["A", "B"], {
     view,
-    formations: [record("Cup final", false), record("Older", true)],
+    formations: [
+      { id: "f2", name: "Other tab", format: "FIVE_V_FIVE", published: true, slots: [] },
+    ],
   });
   try {
     await page.waitFor(() => page.view.getByRole("button", { name: /save/i }));
     assert.equal(page.view.container.querySelectorAll(".formation-history article").length, 1);
-    assert.equal(page.view.queryByText("Older"), null);
+    assert.equal(page.view.queryByText("Other tab"), null);
     page.fireEvent.click(page.view.getByRole("button", { name: /save/i }));
     await page.waitFor(() => assert.equal(page.saved.length, 1));
-    assert.equal(page.saved[0]?.name, "Cup final");
+    assert.equal(page.saved[0]?.name, "Cup draft");
     assert.equal(page.saved[0]?.published, false);
     const key = (item: Record<string, unknown>) =>
       [item.team, item.position, item.x, item.y, item.userId].join();
