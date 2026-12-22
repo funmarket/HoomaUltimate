@@ -1083,6 +1083,13 @@ export class PrismaEventRepository implements EventRepository {
           orderBy: [{ waitlistSequence: "asc" }, { createdAt: "asc" }],
         });
         if (next) {
+          const event = await tx.event.findUniqueOrThrow({
+            where: { id: eventId },
+            select: { type: true, startsAt: true },
+          });
+          // The withdrawal is valid, but after Play kickoff it can't confirm a replacement.
+          if (event.type === "PLAY" && event.startsAt <= new Date())
+            return { cancelled: true, promotedUserId: null };
           await tx.eventRsvp.update({
             where: { id: next.id },
             data: { status: "CONFIRMED", waitlistSequence: null },

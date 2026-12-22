@@ -70,6 +70,33 @@ async function fixture() {
   };
 }
 
+test("Play withdrawal at kickoff does not promote or notify a waitlisted player", async (t) => {
+  const f = await fixture();
+  try {
+    const kickoff = new Date();
+    await db.event.update({ where: { id: f.game.id }, data: { startsAt: kickoff } });
+    await db.eventRsvp.createMany({
+      data: [
+        { eventId: f.game.id, userId: f.first.id, status: "CONFIRMED" },
+        { eventId: f.game.id, userId: f.second.id, status: "WAITLISTED", waitlistSequence: 1n },
+      ],
+    });
+    t.mock.timers.enable({ apis: ["Date"], now: kickoff });
+
+    assert.deepEqual(await repository.cancelRsvp(f.game.id, f.first.id), {
+      cancelled: true,
+      promotedUserId: null,
+    });
+    assert.equal((await repository.getRsvp(f.game.id, f.first.id))?.status, "CANCELLED");
+    assert.equal((await repository.getRsvp(f.game.id, f.second.id))?.status, "WAITLISTED");
+    assert.equal((await f.rows(EVENT_WAITLIST_PROMOTED_NOTIFY_TOPIC)).length, 0);
+    assert.equal(await f.notices("EVENT_WAITLIST_PROMOTED", f.second.id), 0);
+  } finally {
+    t.mock.timers.reset();
+    await f.cleanup();
+  }
+});
+
 test("waitlist promotion is announced per episode, never repeated by a retry", async () => {
   const f = await fixture();
   const handler = createEventWaitlistPromotedNotificationHandler(db);
