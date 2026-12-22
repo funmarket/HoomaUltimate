@@ -759,6 +759,35 @@ export const rideRequestCommunityFeedSchema = z.object({
   nextCursor: z.string().min(1).nullable(),
 });
 
+export const rideCommunityBoardQuerySchema = z
+  .object({
+    view: z.literal("board"),
+    limit: z.coerce.number().int().min(1).max(100).default(30),
+  })
+  .strict();
+
+export const rideCommunityBoardFeedSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            id: idSchema,
+            status: z.literal("OPEN"),
+            destinationLabel: z.string().min(1),
+            pickupAreaLabel: z.string().min(1),
+            desiredDepartureAt: z.string().datetime(),
+            passengerCount: z.number().int().positive(),
+            expiresAt: z.string().datetime(),
+          })
+          .strict(),
+      )
+      .max(100),
+  })
+  .strict();
+
+export type RideCommunityBoardFeed = z.infer<typeof rideCommunityBoardFeedSchema>;
+
 export const rideMineQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   offerCursor: idSchema.optional(),

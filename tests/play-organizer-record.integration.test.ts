@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
+import { groupPlayBoardResponseSchema } from "@hooma/contracts/events";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { PrismaEventRepository } from "../apps/api/src/modules/events/infrastructure/prisma-event.repository.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { createEventApi } from "../packages/frontend/src/events/api.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -513,11 +515,22 @@ test("Play community share: create-time and post-publish, HOOMA and Athletes, re
       },
     });
     const readBack = async (kind: "HOOMA" | "ATHLETES", targetId: string, cookie: string) => {
-      const response = await fetch(`${base}/api/v1/events/shared-with/${kind}/${targetId}`, {
+      const path = `${base}/api/v1/events/shared-with/${kind}/${targetId}`;
+      const response = await fetch(path, {
         headers: { cookie },
       });
       assert.equal(response.status, 200, await response.clone().text());
-      return ((await response.json()) as { items: { id: string }[] }).items.map((row) => row.id);
+      const legacyIds = ((await response.json()) as { items: { id: string }[] }).items.map(
+        (row) => row.id,
+      );
+      const board = await fetch(`${path}?view=board`, { headers: { cookie } });
+      assert.equal(board.status, 200, await board.clone().text());
+      const { items } = groupPlayBoardResponseSchema.parse(await board.json());
+      assert.deepEqual(
+        items.map(({ id }) => id),
+        legacyIds,
+      );
+      return legacyIds;
     };
 
     // 1. Create-time share to a HOOMA community.
@@ -534,16 +547,28 @@ test("Play community share: create-time and post-publish, HOOMA and Athletes, re
     const createTimeId = ((await createTime.json()) as { id: string }).id;
     assert.ok((await readBack("HOOMA", home.id, member.cookie)).includes(createTimeId));
 
-    // 2. Post-publish share to an Athletes community.
+    const placeMatch = (eventId: string, kind: "HOOMA" | "ATHLETES", targetId: string) =>
+      fetch(`${base}/api/v1/events/${eventId}/community-share`, {
+        method: "POST",
+        headers: headers(founder.cookie),
+        body: JSON.stringify({ kind, targetId }),
+      });
+    const postHooma = await createPlay(base, founder.cookie, home.id);
+    assert.equal(postHooma.status, 201);
+    const { id: postHoomaId } = (await postHooma.json()) as { id: string };
+    assert.equal((await placeMatch(postHoomaId, "HOOMA", home.id)).status, 204);
+    assert.ok((await readBack("HOOMA", home.id, member.cookie)).includes(postHoomaId));
+
+    // 2. Post-publish share to an Athletes community and preserve placement on retry.
     const postPublish = await createPlay(base, founder.cookie, home.id);
     const postId = ((await postPublish.json()) as { id: string }).id;
-    const share = await fetch(`${base}/api/v1/events/${postId}/community-share`, {
-      method: "POST",
-      headers: headers(founder.cookie),
-      body: JSON.stringify({ kind: "ATHLETES", targetId: athletes.id }),
-    });
+    const share = await placeMatch(postId, "ATHLETES", athletes.id);
     assert.equal(share.status, 204);
     assert.ok((await readBack("ATHLETES", athletes.id, member.cookie)).includes(postId));
+    assert.equal((await placeMatch(postId, "ATHLETES", athletes.id)).status, 204);
+    await expectError(await placeMatch(postId, "HOOMA", home.id), 409, "PLAY_SHARE_ALREADY_PLACED");
+    assert.ok((await readBack("ATHLETES", athletes.id, member.cookie)).includes(postId));
+    assert.ok(!(await readBack("HOOMA", home.id, member.cookie)).includes(postId));
 
     // 3. Outsiders cannot read a community's shared games, and cannot share into it.
     const outsiderRead = await fetch(`${base}/api/v1/events/shared-with/ATHLETES/${athletes.id}`, {
@@ -569,6 +594,226 @@ test("Play community share: create-time and post-publish, HOOMA and Athletes, re
     });
     await expectError(privateShare, 409, "PLAY_SHARE_UNAVAILABLE");
     assert.equal((await readBack("HOOMA", home.id, member.cookie)).includes(privateId), false);
+  } finally {
+    await teardown(server);
+  }
+});
+
+test("Play board caps 31 shared matches by kickoff and ID and projects only viewer-safe facts", async () => {
+  const { server, base } = await setup();
+  try {
+    const founder = await register(base, "playboard_founder");
+    const member = await register(base, "playboard_member");
+    const attendee = await register(base, "playboard_attendee");
+    const home = await createCommunity(base, founder.cookie);
+    await db.communityMembership.create({
+      data: { communityId: home.id, userId: member.userId, role: "MEMBER" },
+    });
+
+    const firstKickoff = Date.now() + 2 * 3_600_000;
+    const matches: { id: string; startsAt: string }[] = [];
+    for (let index = 0; index < 31; index++) {
+      const startsAt = new Date(firstKickoff + Math.max(0, index - 1) * 3_600_000).toISOString();
+      const response = await createPlay(
+        base,
+        founder.cookie,
+        home.id,
+        { title: `Board match ${index}`, startsAt, capacity: 2 },
+        { audience: { kind: "HOOMA", targetId: home.id } },
+      );
+      assert.equal(response.status, 201, await response.clone().text());
+      matches.push({ id: ((await response.json()) as { id: string }).id, startsAt });
+    }
+
+    const [limited, waitlisted, full, uncapped, noShow, paid, memberJoined, archived, cancelled] =
+      matches.map(({ id }) => id);
+    assert.ok(
+      limited &&
+        waitlisted &&
+        full &&
+        uncapped &&
+        noShow &&
+        paid &&
+        memberJoined &&
+        archived &&
+        cancelled,
+    );
+    const setEvent = (id: string, data: Parameters<typeof db.event.update>[0]["data"]) =>
+      db.event.update({ where: { id }, data });
+    await setEvent(limited, { capacity: 3 });
+    await setEvent(full, { waitlistEnabled: false });
+    await setEvent(uncapped, {
+      capacity: null,
+      venueName: "Municipal pitch",
+      address: "Fixture private street address",
+    });
+    await setEvent(paid, { entryFeeMinor: 500n });
+    await setEvent(cancelled, { waitlistEnabled: false });
+    const cover = "https://example.test/approved-cover.webp";
+    const place = await db.place.create({
+      data: {
+        slug: "board-pitch",
+        name: "Approved pitch",
+        address: "Fixture private venue address",
+        suggestedByUserId: founder.userId,
+        moderationStatus: "APPROVED",
+        images: {
+          create: [
+            { imageUrl: "https://example.test/second.webp", sortOrder: 1 },
+            { imageUrl: cover, sortOrder: 0, objectKey: "fixture-private-object-key" },
+          ],
+        },
+      },
+    });
+    const archivedPlace = await db.place.create({
+      data: {
+        slug: "archived-board-pitch",
+        name: "Archived fixture place",
+        address: "Fixture private street address",
+        suggestedByUserId: founder.userId,
+        moderationStatus: "APPROVED",
+        archivedAt: new Date(),
+        images: { create: { imageUrl: "https://example.test/archived-cover.webp" } },
+      },
+    });
+    await setEvent(limited, { placeId: place.id });
+    await setEvent(waitlisted, { placeId: place.id });
+    await setEvent(archived, { placeId: archivedPlace.id });
+    await db.eventRsvp.createMany({
+      data: [
+        { eventId: limited, userId: attendee.userId, status: "WAITLISTED", waitlistSequence: 1n },
+        { eventId: waitlisted, userId: attendee.userId, status: "ATTENDED" },
+        { eventId: full, userId: attendee.userId, status: "CONFIRMED" },
+        { eventId: noShow, userId: member.userId, status: "NO_SHOW" },
+        { eventId: cancelled, userId: member.userId, status: "CANCELLED" },
+      ],
+    });
+    await join(base, memberJoined, member.cookie);
+
+    const path = `${base}/api/v1/events/shared-with/HOOMA/${home.id}`;
+    const readBoard = async (cookie: string) => {
+      const response = await fetch(`${path}?view=board`, { headers: { cookie } });
+      assert.equal(response.status, 200, await response.clone().text());
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      const raw = await response.text();
+      assert.doesNotMatch(
+        raw,
+        /fixture-private-object-key|Fixture private|archived-cover|playboard_attendee/,
+      );
+      return groupPlayBoardResponseSchema.parse(JSON.parse(raw)).items;
+    };
+    const items = await readBoard(member.cookie);
+    const client = createEventApi({ baseUrl: base, getHeaders: () => ({ cookie: member.cookie }) });
+    assert.deepEqual(await client.sharedPlayBoard({ kind: "HOOMA", targetId: home.id }), {
+      items,
+    });
+    const expected = matches.slice(0, 2).sort((left, right) => (left.id < right.id ? -1 : 1));
+    expected.push(...matches.slice(2, 30));
+    assert.deepEqual(
+      items.map(({ id, startsAt }) => ({ id, startsAt })),
+      expected,
+    );
+    assert.equal(
+      items.some(({ id }) => id === matches.at(-1)?.id),
+      false,
+    );
+
+    const legacy = await fetch(path, { headers: { cookie: member.cookie } });
+    assert.equal(legacy.status, 200);
+    assert.deepEqual(await legacy.json(), {
+      items: items.map(({ id, title, startsAt, timezone }) => ({ id, title, startsAt, timezone })),
+    });
+    const byId = new Map(items.map((item) => [item.id, item]));
+    assert.deepEqual(byId.get(limited)?.availability, { kind: "LIMITED", remainingSeats: 2 });
+    assert.equal(byId.get(limited)?.format, "FIVE_V_FIVE");
+    assert.equal(byId.get(limited)?.venueLabel, "Approved pitch");
+    assert.equal(byId.get(limited)?.coverUrl, cover);
+    assert.equal(byId.get(waitlisted)?.coverUrl, cover);
+    assert.deepEqual(byId.get(waitlisted)?.availability, { kind: "LIMITED", remainingSeats: 0 });
+    assert.equal(byId.get(waitlisted)?.joinStatus, "CAN_WAITLIST");
+    assert.equal(byId.get(full)?.joinStatus, "UNAVAILABLE");
+    assert.deepEqual(byId.get(uncapped)?.availability, { kind: "UNCAPPED" });
+    assert.equal(byId.get(uncapped)?.venueLabel, "Municipal pitch");
+    assert.equal(byId.get(uncapped)?.coverUrl, null);
+    assert.equal(byId.get(uncapped)?.joinStatus, "CAN_JOIN");
+    assert.equal(byId.get(noShow)?.joinStatus, "UNAVAILABLE");
+    assert.equal(byId.get(paid)?.joinStatus, "UNAVAILABLE");
+    assert.equal(byId.get(memberJoined)?.joinStatus, "JOINED");
+    assert.equal(byId.get(cancelled)?.joinStatus, "CAN_JOIN");
+    assert.equal(byId.get(archived)?.venueLabel, null);
+    assert.equal(byId.get(archived)?.coverUrl, null);
+    assert.equal(
+      (await readBoard(founder.cookie)).find(({ id }) => id === limited)?.joinStatus,
+      "UNAVAILABLE",
+    );
+
+    const joinAttempt = (id: string, cookie: string) =>
+      fetch(`${base}/api/v1/events/${id}/join`, {
+        method: "POST",
+        headers: headers(cookie),
+      });
+    const readAttendance = async () => ({
+      tallies: [
+        ...(await new PrismaEventRepository(db).attendanceTallies([
+          founder.userId,
+          member.userId,
+          attendee.userId,
+        ])),
+      ],
+      checkIns: await db.eventCheckIn.count(),
+      attended: await db.eventRsvp.findMany({
+        where: { status: "ATTENDED" },
+        orderBy: { id: "asc" },
+        select: { eventId: true, userId: true, checkedInAt: true },
+      }),
+    });
+    const beforeAttendance = await readAttendance();
+    const repeated = await Promise.all([
+      joinAttempt(limited, member.cookie),
+      joinAttempt(limited, member.cookie),
+    ]);
+    for (const response of repeated) {
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { status: "CONFIRMED" });
+    }
+    const joined = (await readBoard(member.cookie)).find(({ id }) => id === limited);
+    assert.equal(joined?.joinStatus, "JOINED");
+    assert.deepEqual(joined?.availability, { kind: "LIMITED", remainingSeats: 1 });
+    assert.equal(
+      await db.eventRsvp.count({
+        where: { eventId: limited, userId: member.userId, status: "CONFIRMED" },
+      }),
+      1,
+    );
+
+    await setEvent(cancelled, { status: "CANCELLED" });
+    await expectError(await joinAttempt(cancelled, member.cookie), 404, "EVENT_NOT_FOUND");
+    assert.ok(!(await readBoard(member.cookie)).some(({ id }) => id === cancelled));
+    assert.equal(
+      (
+        await db.eventRsvp.findUniqueOrThrow({
+          where: { eventId_userId: { eventId: cancelled, userId: member.userId } },
+        })
+      ).status,
+      "CANCELLED",
+    );
+
+    await expectError(await joinAttempt(paid, member.cookie), 409, "EVENT_PAYMENTS_NOT_ENABLED");
+    await expectError(await joinAttempt(full, member.cookie), 409, "EVENT_FULL");
+    await expectError(await joinAttempt(noShow, member.cookie), 409, "EVENT_NOT_ACTIVE");
+    await expectError(
+      await joinAttempt(limited, founder.cookie),
+      409,
+      "EVENT_CREATOR_PARTICIPATION_FORBIDDEN",
+    );
+    const waiting = await joinAttempt(waitlisted, member.cookie);
+    assert.equal(waiting.status, 200);
+    assert.deepEqual(await waiting.json(), { status: "WAITLISTED" });
+    assert.equal(
+      (await readBoard(member.cookie)).find(({ id }) => id === waitlisted)?.joinStatus,
+      "WAITLISTED",
+    );
+    assert.deepEqual(await readAttendance(), beforeAttendance);
   } finally {
     await teardown(server);
   }

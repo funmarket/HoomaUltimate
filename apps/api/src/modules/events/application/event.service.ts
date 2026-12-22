@@ -5,7 +5,11 @@ import {
   type EventFormationInput,
   type EventUpdateInput,
 } from "@hooma/contracts";
-import type { EventDirectionsVenue, PlayShareGroup } from "@hooma/contracts/events";
+import type {
+  EventDirectionsVenue,
+  GroupPlayBoardMatch,
+  PlayShareGroup,
+} from "@hooma/contracts/events";
 import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import {
   isGeographicCoordinates,
@@ -30,6 +34,7 @@ import type {
   EventOpenPlayListInput,
   EventPublicListInput,
   EventRepository,
+  SharedPlayBoardRead,
 } from "./event.repository.js";
 
 function hasErrorCode(error: unknown, code: string): boolean {
@@ -38,6 +43,18 @@ function hasErrorCode(error: unknown, code: string): boolean {
 }
 
 type ManageFacts = Pick<EventAccessRecord, "createdByUserId" | "type" | "communityId">;
+
+/** The board read guarantees OPEN/PUBLISHED visibility. Join still revalidates at mutation time. */
+function sharedPlayJoinStatus(
+  row: SharedPlayBoardRead,
+  remainingSeats: number | null,
+): GroupPlayBoardMatch["joinStatus"] {
+  if (row.isCreator || row.hasEntryFee || row.viewerRsvp === "NO_SHOW") return "UNAVAILABLE";
+  if (row.viewerRsvp === "CONFIRMED" || row.viewerRsvp === "ATTENDED") return "JOINED";
+  if (row.viewerRsvp === "WAITLISTED") return "WAITLISTED";
+  if (remainingSeats === 0) return row.waitlistEnabled ? "CAN_WAITLIST" : "UNAVAILABLE";
+  return "CAN_JOIN";
+}
 
 export class EventService {
   constructor(
@@ -55,6 +72,20 @@ export class EventService {
 
   listSharedPlay(userId: string, group: PlayShareGroup) {
     return this.repository.listSharedPlay(userId, group, new Date());
+  }
+
+  async listSharedPlayBoard(userId: string, group: PlayShareGroup): Promise<GroupPlayBoardMatch[]> {
+    const rows = await this.repository.listSharedPlayBoard(userId, group, new Date());
+    return rows.map((row) => {
+      const remainingSeats =
+        row.capacity === null ? null : Math.max(0, row.capacity - row.occupiedSeats);
+      return {
+        ...row.match,
+        availability:
+          remainingSeats === null ? { kind: "UNCAPPED" } : { kind: "LIMITED", remainingSeats },
+        joinStatus: sharedPlayJoinStatus(row, remainingSeats),
+      };
+    });
   }
 
   listPublic(input: Omit<EventPublicListInput, "from"> & { from?: Date }) {

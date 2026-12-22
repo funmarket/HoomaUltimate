@@ -1,17 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pitchGroupBookingCardsSchema } from "@hooma/contracts/pitch";
+import express from "express";
+import { pitchBoardBookingCardsSchema, pitchGroupBookingCardsSchema } from "@hooma/contracts/pitch";
 import { getDatabaseClient } from "@hooma/database";
 import { createPitchShareTargetMembership } from "../apps/api/src/bootstrap/pitch-share-target-membership.js";
+import { errorHandler } from "../apps/api/src/http/errors/error-handler.js";
 import { AthletesContentAuthorization } from "../apps/api/src/modules/athletes/application/athletes-content-authorizer.js";
 import { PrismaAthletesRepository } from "../apps/api/src/modules/athletes/infrastructure/prisma-athletes.repository.js";
 import { CommunityService } from "../apps/api/src/modules/communities/application/community.service.js";
 import { PrismaCommunityRepository } from "../apps/api/src/modules/communities/infrastructure/prisma-community.repository.js";
+import type { AuthenticatedRequest } from "../apps/api/src/modules/identity/http/auth-request.js";
 import { PitchShareTargetService } from "../apps/api/src/modules/pitch/application/pitch-share-target.service.js";
 import { PrismaPitchShareTargetRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
+import { registerPitchShareTargetRoutes } from "../apps/api/src/modules/pitch/http/pitch-member-share-targets.routes.js";
 import { PrismaEventPitchLinkReader } from "../apps/api/src/modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 import { TeamService } from "../apps/api/src/modules/teams/application/team.service.js";
 import { PrismaTeamRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team.repository.js";
+import { createPitchApi } from "../packages/frontend/src/pitch/api.js";
 
 const db = getDatabaseClient();
 const code = (expected: string) => (error: unknown) =>
@@ -152,6 +157,8 @@ async function fixture() {
     mate,
     stranger,
     booking,
+    place,
+    resource,
     community,
     team,
     athletes,
@@ -174,6 +181,31 @@ async function fixture() {
       await db.user.deleteMany({ where: { id: { in: users.map((u) => u.id) } } });
     },
   };
+}
+
+async function withPitchReads(
+  service: PitchShareTargetService,
+  userId: string,
+  assertions: (base: string) => Promise<void>,
+) {
+  const app = express();
+  app.use((request, _response, next) => {
+    (request as AuthenticatedRequest).auth = { userId } as AuthenticatedRequest["auth"];
+    next();
+  });
+  const router = express.Router();
+  registerPitchShareTargetRoutes(router, service);
+  app.use("/api/v1/pitch", router);
+  app.use(errorHandler);
+  const server = app.listen(0, "127.0.0.1");
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    await assertions(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 }
 
 test("a booker shares a live reservation with a Community, Team and Athletes group they belong to; members see one card", async () => {
@@ -235,6 +267,228 @@ test("only the booker shares, only members share to or read a group, and non-mem
       code("PITCH_SHARE_TARGET_MEMBER_REQUIRED"),
     );
   } finally {
+    await f.cleanup();
+  }
+});
+
+test("Pitch board HTTP reads omit private fields and links while preserving live community bookings", async () => {
+  const f = await fixture();
+  try {
+    const community = { targetType: "COMMUNITY", targetId: f.community.id } as const;
+    const athletes = { targetType: "ATHLETES", targetId: f.athletes.id } as const;
+    const service = f.service("2030-03-04T09:30:00Z");
+    await db.pitchBooking.update({
+      where: { id: f.booking.id },
+      data: {
+        confirmedAt: null,
+        quotedPriceMinor: 5719,
+        paymentMethod: "CASH",
+        paymentStatus: "UNPAID",
+      },
+    });
+    for (const target of [community, athletes]) {
+      await service.shareWithGroup(f.booker.id, f.booking.id, target);
+    }
+    const coverUrl = "https://example.test/pitch-approved.webp";
+    await db.placeImage.createMany({
+      data: [
+        { placeId: f.place.id, imageUrl: "https://example.test/pitch-second.webp", sortOrder: 1 },
+        {
+          placeId: f.place.id,
+          imageUrl: coverUrl,
+          sortOrder: 0,
+          objectKey: "fixture-private-object",
+        },
+      ],
+    });
+    const link = await db.event.create({
+      data: {
+        type: "PLAY",
+        title: "Fixture private match",
+        startsAt: f.booking.startsAt,
+        timezone: "Africa/Tunis",
+        pitchBookingId: f.booking.id,
+        createdByUserId: f.booker.id,
+        playDetails: {
+          create: { pitchType: "FIVE_A_SIDE", format: "FIVE_V_FIVE", visibility: "PRIVATE" },
+        },
+      },
+    });
+    const path = (base: string, target: typeof community | typeof athletes) =>
+      `${base}/api/v1/pitch/share-targets/${target.targetType.toLowerCase()}/${target.targetId}/bookings?view=board`;
+    await withPitchReads(service, f.mate.id, async (base) => {
+      const read = async (target: typeof community | typeof athletes) => {
+        const response = await fetch(path(base, target));
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("cache-control"), "private, no-store");
+        const raw = await response.text();
+        for (const secret of [
+          f.booking.id,
+          f.booker.id,
+          "Booker One",
+          "20123456",
+          "5719",
+          "fixture-private-object",
+        ])
+          assert.equal(raw.includes(secret), false);
+        return pitchBoardBookingCardsSchema.parse(JSON.parse(raw));
+      };
+      const initial = await read(community);
+      assert.equal(
+        initial.items.length,
+        1,
+        "an active reservation that has already started stays visible",
+      );
+      assert.deepEqual(initial.items[0], {
+        cardId: initial.items[0]?.cardId,
+        state: "AWAITING_CONFIRMATION",
+        startsAt: f.booking.startsAt.toISOString(),
+        endsAt: f.booking.endsAt.toISOString(),
+        timeZone: "Africa/Tunis",
+        placeId: f.place.id,
+        placeName: f.place.name,
+        fieldName: f.resource.name,
+        format: "FIVE_V_FIVE",
+        proposal: null,
+        playEventId: null,
+        coverUrl,
+      });
+      const api = createPitchApi({ baseUrl: base });
+      assert.deepEqual(await api.listBoardBookingCards("COMMUNITY", f.community.id), initial);
+      const legacy = await api.listGroupBookingCards("COMMUNITY", f.community.id);
+      assert.equal(legacy.items[0]?.sharedBy.displayName, "Booker One");
+      assert.equal(legacy.items[0]?.playEventId, link.id, "legacy link contract is unchanged");
+      const proposal = (await read(athletes)).items[0];
+      assert.ok(proposal && proposal.cardId !== initial.items[0]?.cardId);
+      assert.equal(proposal.proposal?.canPromote, false);
+      assert.equal(proposal.proposal?.myStatus, null);
+
+      await db.pitchBooking.update({
+        where: { id: f.booking.id },
+        data: { confirmedAt: new Date("2030-03-04T08:00:00Z"), paymentStatus: "PAID" },
+      });
+      await db.playEventDetails.update({
+        where: { eventId: link.id },
+        data: { visibility: "OPEN" },
+      });
+      const confirmed = (await read(community)).items[0];
+      assert.equal(confirmed?.state, "CONFIRMED");
+      assert.equal(confirmed?.playEventId, link.id);
+      await db.place.update({
+        where: { id: f.place.id },
+        data: { archivedAt: new Date("2030-03-04T09:00:00Z") },
+      });
+      assert.equal((await read(community)).items[0]?.coverUrl, null);
+      assert.equal((await read(athletes)).items[0]?.coverUrl, null);
+
+      assert.deepEqual(
+        await f
+          .service("2030-03-04T10:00:00Z")
+          .listBoardCards(f.mate.id, "COMMUNITY", f.community.id),
+        { items: [] },
+      );
+      await db.pitchBooking.update({ where: { id: f.booking.id }, data: { status: "CANCELLED" } });
+      assert.deepEqual(await read(community), { items: [] });
+      assert.deepEqual(await read(athletes), { items: [] });
+      await db.pitchBooking.update({ where: { id: f.booking.id }, data: { status: "ACTIVE" } });
+      for (const target of [community, athletes]) {
+        assert.equal((await read(target)).items.length, 1);
+        await service.stopSharingWithGroup(f.booker.id, f.booking.id, target);
+        assert.deepEqual(await read(target), { items: [] });
+      }
+    });
+    await withPitchReads(service, f.stranger.id, async (base) => {
+      for (const target of [community, athletes]) {
+        const refused = await fetch(path(base, target));
+        assert.equal(refused.status, 403);
+        const body = await refused.json();
+        assert.deepEqual(Object.keys(body), ["error"]);
+        assert.equal(body.error.code, "PITCH_SHARE_TARGET_MEMBER_REQUIRED");
+      }
+    });
+  } finally {
+    await db.event.deleteMany({ where: { pitchBookingId: f.booking.id } });
+    await f.cleanup();
+  }
+});
+
+test("Pitch board orders by booking start and card ID before taking 50", async () => {
+  const f = await fixture();
+  const extra: string[] = [];
+  let tieResourceId: string | undefined;
+  try {
+    const start = f.booking.startsAt.getTime();
+    const hour = 3_600_000;
+    const tieResource = await db.pitchResource.create({
+      data: {
+        pitchCapabilityId: f.resource.pitchCapabilityId,
+        name: "Second field",
+        format: f.resource.format,
+        surfaceType: f.resource.surfaceType,
+        environment: f.resource.environment,
+      },
+    });
+    tieResourceId = tieResource.id;
+    const bookings = await db.pitchBooking.createManyAndReturn({
+      data: Array.from({ length: 50 }, (_, index) => ({
+        resourceId: index === 0 ? tieResource.id : f.resource.id,
+        bookedByUserId: f.booker.id,
+        startsAt: new Date(start + index * hour),
+        endsAt: new Date(start + (index + 1) * hour),
+        durationMinutes: 60,
+        quotedPriceMinor: 0,
+        quotedCurrency: "TND",
+        idempotencyKey: `0f1c2d3e-4a5b-4c6d-8e7f-${String(index).padStart(12, "0")}`,
+      })),
+      select: { id: true, startsAt: true },
+    });
+    extra.push(...bookings.map(({ id }) => id));
+    const bookingTimes = new Map(bookings.map((booking) => [booking.id, booking.startsAt]));
+    bookingTimes.set(f.booking.id, f.booking.startsAt);
+    const latest = bookings.find(({ startsAt }) => startsAt.getTime() === start + 49 * hour);
+    assert.ok(latest);
+
+    // A synthetic legacy pin and the newest placement both favor the furthest booking.
+    const shares = await db.pitchBookingShareTarget.createManyAndReturn({
+      data: [...bookingTimes].map(([bookingId, startsAt]) => ({
+        bookingId,
+        targetType: "COMMUNITY",
+        targetId: f.community.id,
+        createdByUserId: f.booker.id,
+        createdAt: new Date(startsAt.getTime() - 10 * 24 * hour),
+        pinnedAt: bookingId === latest.id ? new Date(startsAt.getTime() - 9 * 24 * hour) : null,
+      })),
+      select: { id: true, bookingId: true },
+    });
+    const expected = shares.map(({ id, bookingId }) => {
+      const startsAt = bookingTimes.get(bookingId);
+      assert.ok(startsAt);
+      return { id, startsAt: startsAt.toISOString() };
+    });
+    expected.sort(
+      (left, right) => left.startsAt.localeCompare(right.startsAt) || (left.id < right.id ? -1 : 1),
+    );
+    const board = await f.service().listBoardCards(f.mate.id, "COMMUNITY", f.community.id);
+    assert.deepEqual(
+      board.items.map(({ cardId, startsAt }) => ({ id: cardId, startsAt })),
+      expected.slice(0, 50),
+    );
+    assert.equal(
+      board.items.some(
+        ({ cardId }) => cardId === shares.find(({ bookingId }) => bookingId === latest.id)?.id,
+      ),
+      false,
+    );
+    const legacy = await f.service().listGroupCards(f.mate.id, "COMMUNITY", f.community.id);
+    assert.equal(
+      legacy.items[0]?.cardId,
+      shares.find(({ bookingId }) => bookingId === latest.id)?.id,
+    );
+    assert.equal(legacy.canPin, false);
+  } finally {
+    await db.pitchBookingShareTarget.deleteMany({ where: { bookingId: { in: extra } } });
+    await db.pitchBooking.deleteMany({ where: { id: { in: extra } } });
+    if (tieResourceId) await db.pitchResource.delete({ where: { id: tieResourceId } });
     await f.cleanup();
   }
 });
@@ -363,6 +617,10 @@ test("Athletes members answer a proposal card and only the Founder promotes it t
     const answered = await read(f.mate.id);
     assert.deepEqual(answered.proposal?.counts, { going: 0, maybe: 1, notGoing: 0 });
     assert.equal(answered.proposal?.myStatus, "MAYBE");
+    const board = async (userId: string) =>
+      (await f.service().listBoardCards(userId, "ATHLETES", f.athletes.id)).items[0];
+    assert.deepEqual((await board(f.mate.id))?.proposal, answered.proposal);
+    assert.equal((await board(f.booker.id))?.proposal?.canPromote, true);
     await assert.rejects(
       f.service().answerProposal(f.stranger.id, f.athletes.id, card.cardId, "GOING"),
       code("PITCH_SHARE_TARGET_MEMBER_REQUIRED"),
@@ -380,6 +638,8 @@ test("Athletes members answer a proposal card and only the Founder promotes it t
     assert.equal(f.created.length, 1);
     const promoted = await read(f.mate.id);
     assert.equal(promoted.proposal?.promotedEntryId, first.entryId);
+    assert.equal((await board(f.mate.id))?.proposal?.promotedEntryId, first.entryId);
+    assert.equal((await board(f.booker.id))?.proposal?.canPromote, false);
     assert.equal((await read(f.booker.id)).proposal?.canPromote, false);
     await assert.rejects(
       f.service().answerProposal(f.mate.id, f.athletes.id, card.cardId, "GOING"),

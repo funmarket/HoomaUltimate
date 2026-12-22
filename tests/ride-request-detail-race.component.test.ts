@@ -69,7 +69,7 @@ async function setup(
   } = {},
 ) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
-    url: `http://localhost/${options.communityId ? `?community=${options.communityId}` : ""}`,
+    url: `http://localhost/rides/requests/request-1${options.communityId ? `?community=${encodeURIComponent(options.communityId)}` : ""}`,
   });
   for (const [key, value] of Object.entries({
     window: dom.window,
@@ -94,6 +94,7 @@ async function setup(
     writable: true,
   });
   const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { BrowserRouter, Route, Routes, useParams } = await import("react-router-dom");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
   const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
   const { RideRequestDetailPage } =
@@ -116,6 +117,11 @@ async function setup(
     if (url.endsWith("/responses/me"))
       return options.ownResponse ?? json({ response: null, canRespond: false });
     if (requestId && method === "GET" && !url.endsWith("/manage")) {
+      const expectedPath =
+        community === "public"
+          ? `/api/public/v1/rides/requests/${requestId}`
+          : `/api/v1/rides/communities/${encodeURIComponent(community)}/requests/${requestId}`;
+      assert.equal(new URL(url).pathname, expectedPath);
       publicReads++;
       const requestRead = (publicReadsByRequest.get(accessKey) ?? 0) + 1;
       publicReadsByRequest.set(accessKey, requestRead);
@@ -166,8 +172,24 @@ async function setup(
     throw new Error(`Unexpected Ride detail request: ${method} ${url}`);
   };
   const transport = { baseUrl: "http://api.test" };
+  function DetailRoute() {
+    const { requestId } = useParams();
+    assert.ok(requestId);
+    return React.createElement(RideRequestDetailPage, { requestId });
+  }
   const accountView = (accountId: string | null | undefined) => {
-    const page = React.createElement(RideRequestDetailPage, { requestId: "request-1" });
+    const page = React.createElement(
+      BrowserRouter,
+      null,
+      React.createElement(
+        Routes,
+        null,
+        React.createElement(Route, {
+          path: "/rides/requests/:requestId",
+          element: React.createElement(DetailRoute),
+        }),
+      ),
+    );
     return React.createElement(
       HoomaFrontendProvider,
       { transport },
@@ -191,23 +213,20 @@ async function setup(
       view.rerender(accountView(accountId));
     },
     rerender(requestId: string) {
-      view.rerender(
-        React.createElement(
-          HoomaFrontendProvider,
-          { transport: { baseUrl: "http://api.test" } },
-          React.createElement(RideRequestDetailPage, { requestId }),
-        ),
-      );
+      act(() => {
+        dom.window.history.pushState(
+          null,
+          "",
+          `/rides/requests/${requestId}${dom.window.location.search}`,
+        );
+        dom.window.dispatchEvent(new dom.window.PopStateEvent("popstate"));
+      });
     },
     rerenderCommunity(communityId: string) {
-      dom.reconfigure({ url: `http://localhost/?community=${communityId}` });
-      view.rerender(
-        React.createElement(
-          HoomaFrontendProvider,
-          { transport: { baseUrl: "http://api.test" } },
-          React.createElement(RideRequestDetailPage, { requestId: "request-1" }),
-        ),
-      );
+      act(() => {
+        dom.window.history.pushState(null, "", `?community=${encodeURIComponent(communityId)}`);
+        dom.window.dispatchEvent(new dom.window.PopStateEvent("popstate"));
+      });
     },
     get readCounts() {
       return { publicReads, ownerReads };

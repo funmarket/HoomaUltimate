@@ -1,6 +1,5 @@
 import { useAthletesText } from "./use-athletes-text";
-import { GroupPlayMatchLinks } from "../events/GroupPlayMatchLinks";
-import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
+import { CommunityNowBoard } from "../discovery/CommunityNowBoard";
 import { useAthletesDetail } from "./useAthletesDetail";
 import { useAthletesMembershipPages } from "./useAthletesMembershipPages";
 import { sports, sportLabel } from "./sports";
@@ -388,6 +387,15 @@ function AthletesDetailContent({
           </div>
         </section>
       </div>
+      {detail.viewerRole ? (
+        <div className="hooma-lane--content">
+          <CommunityNowBoard
+            group={{ kind: "ATHLETES", targetId: id }}
+            isMember
+            onCalendarPromoted={() => setCalendarVersion((value) => value + 1)}
+          />
+        </div>
+      ) : null}
       {notice ? (
         <div className="hooma-lane--content">
           <div className="success-box" role="status">
@@ -490,12 +498,6 @@ function AthletesDetailContent({
       ) : null}
       {detail.viewerRole ? (
         <>
-          <GroupPlayMatchLinks key={id} kind="ATHLETES" targetId={id} />
-          <PitchGroupBookingCards
-            targetType="ATHLETES"
-            targetId={id}
-            onPromoted={() => setCalendarVersion((value) => value + 1)}
-          />
           <div className="hooma-lane--content">
             <AthletesCalendar key={calendarVersion} athletesCommunityId={id} founder={founder} />
           </div>

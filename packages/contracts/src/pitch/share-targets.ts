@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pitchSharedBookingSchema } from "./shares.js";
+import { pitchSharedBookingSchema, pitchSharedBookingStateSchema } from "./shares.js";
 
 export const pitchShareTargetTypeSchema = z.enum(["COMMUNITY", "TEAM", "ATHLETES"]);
 export type PitchShareTargetType = z.infer<typeof pitchShareTargetTypeSchema>;
@@ -63,3 +63,21 @@ export const pitchGroupBookingCardsSchema = z
   })
   .strict();
 export type PitchGroupBookingCards = z.infer<typeof pitchGroupBookingCardsSchema>;
+
+export const pitchBoardTargetTypeSchema = pitchShareTargetTypeSchema.exclude(["TEAM"]);
+export type PitchBoardTargetType = z.infer<typeof pitchBoardTargetTypeSchema>;
+export const pitchGroupReadViewSchema = z.literal("board").optional();
+
+const pitchBoardBookingCardSchema = pitchGroupBookingCardSchema
+  .omit({ sharedBy: true, canJoin: true, pinned: true, city: true })
+  .extend({
+    state: pitchSharedBookingStateSchema.extract(["CONFIRMED", "AWAITING_CONFIRMATION"]),
+    coverUrl: z.string().nullable(),
+  })
+  .strict();
+
+export type PitchBoardBookingCard = z.infer<typeof pitchBoardBookingCardSchema>;
+export const pitchBoardBookingCardsSchema = z
+  .object({ items: z.array(pitchBoardBookingCardSchema).max(50) })
+  .strict();
+export type PitchBoardBookingCards = z.infer<typeof pitchBoardBookingCardsSchema>;

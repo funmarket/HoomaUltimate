@@ -31,7 +31,10 @@ import type {
   NoShowOutcome,
   PlayParticipantPerson,
   ReconfirmOutcome,
+  SharedPlayBoardRead,
 } from "../application/event.repository.js";
+
+const occupiedRsvpWhere: Prisma.EventRsvpWhereInput = { status: { in: ["CONFIRMED", "ATTENDED"] } };
 
 const publicEventSelect = Prisma.validator<Prisma.EventSelect>()({
   id: true,
@@ -69,7 +72,7 @@ const publicEventSelect = Prisma.validator<Prisma.EventSelect>()({
   watchDetails: true,
   _count: {
     select: {
-      rsvps: { where: { status: { in: ["CONFIRMED", "ATTENDED"] } } },
+      rsvps: { where: occupiedRsvpWhere },
       checkIns: true,
     },
   },
@@ -211,9 +214,68 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async listSharedPlay(userId: string, group: PlayShareGroup, now: Date) {
+    const rows = await this.db.event.findMany({
+      ...(await this.sharedPlayQuery(userId, group, now)),
+      select: { id: true, title: true, startsAt: true, timezone: true },
+    });
+    return rows.map((row) => ({ ...row, startsAt: row.startsAt.toISOString() }));
+  }
+
+  async listSharedPlayBoard(
+    userId: string,
+    group: PlayShareGroup,
+    now: Date,
+  ): Promise<SharedPlayBoardRead[]> {
+    const rows = await this.db.event.findMany({
+      ...(await this.sharedPlayQuery(userId, group, now)),
+      select: {
+        id: true,
+        title: true,
+        startsAt: true,
+        timezone: true,
+        venueName: true,
+        capacity: true,
+        waitlistEnabled: true,
+        entryFeeMinor: true,
+        createdByUserId: true,
+        playDetails: { select: { format: true } },
+        place: { select: { id: true, name: true, moderationStatus: true, archivedAt: true } },
+        rsvps: { where: { userId }, select: { status: true } },
+        _count: { select: { rsvps: { where: occupiedRsvpWhere } } },
+      },
+    });
+    const publicPlaces = new Map<string, string>();
+    for (const { place } of rows) {
+      if (place?.moderationStatus === "APPROVED" && place.archivedAt === null)
+        publicPlaces.set(place.id, place.name);
+    }
+    const covers = await this.placeCovers([...publicPlaces.keys()], {
+      moderationStatus: "APPROVED",
+      archivedAt: null,
+    });
+    return rows.map((row) => ({
+      match: {
+        id: row.id,
+        title: row.title,
+        startsAt: row.startsAt.toISOString(),
+        timezone: row.timezone,
+        venueLabel: row.place ? (publicPlaces.get(row.place.id) ?? null) : row.venueName,
+        format: row.playDetails?.format ?? null,
+        coverUrl: row.place ? (covers.get(row.place.id) ?? null) : null,
+      },
+      capacity: row.capacity,
+      waitlistEnabled: row.waitlistEnabled,
+      occupiedSeats: row._count.rsvps,
+      isCreator: row.createdByUserId === userId,
+      hasEntryFee: row.entryFeeMinor > 0n,
+      viewerRsvp: row.rsvps[0]?.status ?? null,
+    }));
+  }
+
+  private async sharedPlayQuery(userId: string, group: PlayShareGroup, now: Date) {
     await requirePlayShareMembership(this.db, userId, group);
     const target = { id: group.targetId, ...activeShareMembership(userId) };
-    const rows = await this.db.event.findMany({
+    return {
       where: {
         type: "PLAY",
         status: "PUBLISHED",
@@ -228,9 +290,7 @@ export class PrismaEventRepository implements EventRepository {
       },
       orderBy: [{ startsAt: "asc" }, { id: "asc" }],
       take: 30,
-      select: { id: true, title: true, startsAt: true, timezone: true },
-    });
-    return rows.map((row) => ({ ...row, startsAt: row.startsAt.toISOString() }));
+    } satisfies Prisma.EventFindManyArgs;
   }
 
   /** Places an existing upcoming public Play game in one community the sharer belongs to. */
@@ -1584,17 +1644,7 @@ export class PrismaEventRepository implements EventRepository {
     const placeIds = [
       ...new Set(pageRows.map((event) => event.placeId).filter((id): id is string => Boolean(id))),
     ];
-    const placeImages = placeIds.length
-      ? await this.db.placeImage.findMany({
-          where: { placeId: { in: placeIds } },
-          orderBy: [{ placeId: "asc" }, { sortOrder: "asc" }, { id: "asc" }],
-          select: { placeId: true, imageUrl: true },
-        })
-      : [];
-    const coverByPlace = new Map<string, string>();
-    for (const image of placeImages) {
-      if (!coverByPlace.has(image.placeId)) coverByPlace.set(image.placeId, image.imageUrl);
-    }
+    const coverByPlace = await this.placeCovers(placeIds);
     const culturalByEvent = new Map(culturalRows.map((details) => [details.eventId, details]));
     return {
       items: pageRows.map((event) =>
@@ -1606,6 +1656,20 @@ export class PrismaEventRepository implements EventRepository {
       ),
       nextCursor: rows.length > limit ? (rows[limit - 1]?.id ?? null) : null,
     };
+  }
+
+  private async placeCovers(placeIds: string[], place?: Prisma.PlaceWhereInput) {
+    const covers = new Map<string, string>();
+    if (!placeIds.length) return covers;
+    const images = await this.db.placeImage.findMany({
+      where: { placeId: { in: placeIds }, ...(place ? { place } : {}) },
+      orderBy: [{ placeId: "asc" }, { sortOrder: "asc" }, { id: "asc" }],
+      select: { placeId: true, imageUrl: true },
+    });
+    for (const image of images) {
+      if (!covers.has(image.placeId)) covers.set(image.placeId, image.imageUrl);
+    }
+    return covers;
   }
 }
 

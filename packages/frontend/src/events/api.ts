@@ -10,6 +10,7 @@ import type {
   PublicEventPage,
 } from "@hooma/contracts/events";
 import {
+  groupPlayBoardResponseSchema,
   groupPlayMatchesResponseSchema,
   playShareTargetsResponseSchema,
 } from "@hooma/contracts/events";
@@ -137,6 +138,10 @@ function publicWatchPath(query: PublicWatchQuery = {}): string {
   return `/api/public/v1/events?${params.toString()}`;
 }
 
+function sharedPlayPath(group: PlayShareGroup) {
+  return `/api/v1/events/shared-with/${group.kind}/${encodeURIComponent(group.targetId)}`;
+}
+
 export function createEventApi(transport: HoomaTransport) {
   return {
     playShareTargets: (signal?: AbortSignal) =>
@@ -144,11 +149,13 @@ export function createEventApi(transport: HoomaTransport) {
         signal: signal ?? null,
       }).then((body) => playShareTargetsResponseSchema.parse(body)),
     sharedPlay: (group: PlayShareGroup, signal?: AbortSignal) =>
-      request<unknown>(
-        transport,
-        `/api/v1/events/shared-with/${group.kind}/${encodeURIComponent(group.targetId)}`,
-        { signal: signal ?? null },
-      ).then((body) => groupPlayMatchesResponseSchema.parse(body)),
+      request<unknown>(transport, sharedPlayPath(group), { signal: signal ?? null }).then((body) =>
+        groupPlayMatchesResponseSchema.parse(body),
+      ),
+    sharedPlayBoard: (group: PlayShareGroup, signal?: AbortSignal) =>
+      request<unknown>(transport, `${sharedPlayPath(group)}?view=board`, {
+        signal: signal ?? null,
+      }).then((body) => groupPlayBoardResponseSchema.parse(body)),
     refereeCandidates: (query: string, scope: PlayRefereeUserSearchScope, signal: AbortSignal) => {
       const params = new URLSearchParams({ query });
       if (scope.eventId) params.set("eventId", scope.eventId);

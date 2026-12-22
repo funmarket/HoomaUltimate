@@ -687,6 +687,25 @@ export class RideService {
     communityId: string,
     input: PublicRideRequestListInput = {},
   ) {
+    await this.requireCommunityRequestMembership(viewerUserId, communityId);
+    return this.requests.listForCommunity({
+      communityId,
+      viewerUserId,
+      limit: normalizeLimit(input.limit),
+      ...(input.cursor ? { cursor: input.cursor } : {}),
+    });
+  }
+
+  async listCommunityBoardRequests(viewerUserId: string, communityId: string, limit: number) {
+    await this.requireCommunityRequestMembership(viewerUserId, communityId);
+    return this.requests.listForCommunityBoard({
+      communityId,
+      viewerUserId,
+      limit: normalizeLimit(limit),
+    });
+  }
+
+  private async requireCommunityRequestMembership(viewerUserId: string, communityId: string) {
     const canView = await this.communityMemberships.isActiveMemberOfCommunity(
       viewerUserId,
       communityId,
@@ -697,12 +716,6 @@ export class RideService {
         "Community Ride requests are visible only to active HOOMA members",
       );
     }
-    return this.requests.listForCommunity({
-      communityId,
-      viewerUserId,
-      limit: normalizeLimit(input.limit),
-      ...(input.cursor ? { cursor: input.cursor } : {}),
-    });
   }
 
   async listMyRideRequestAudienceCommunities(actorUserId: string) {

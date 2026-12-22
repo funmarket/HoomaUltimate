@@ -34,6 +34,40 @@ async function withRoutes(
 
 const json = { "content-type": "application/json" };
 
+test("board view is explicit and restricted to community targets, while Team uses the legacy read", async () => {
+  const calls: unknown[] = [];
+  await withRoutes(
+    {
+      async listGroupCards(...args) {
+        calls.push(["legacy", ...args]);
+        return { items: [], canPin: true };
+      },
+      async listBoardCards(...args) {
+        calls.push(["board", ...args]);
+        return { items: [] };
+      },
+    },
+    async (base) => {
+      const path = (target: string) => `${base}/pitch/share-targets/${target}/group/bookings`;
+      assert.deepEqual(await (await fetch(path("team"))).json(), { items: [], canPin: true });
+      for (const target of ["community", "athletes"]) {
+        const board = await fetch(`${path(target)}?view=board`);
+        assert.equal(board.status, 200);
+        assert.equal(board.headers.get("cache-control"), "private, no-store");
+        assert.deepEqual(await board.json(), { items: [] });
+      }
+      assert.equal((await fetch(`${path("team")}?view=board`)).status, 400);
+      assert.equal((await fetch(`${path("community")}?view=other`)).status, 400);
+      assert.equal((await fetch(`${path("athletes")}?view=board&view=board`)).status, 400);
+      assert.deepEqual(calls, [
+        ["legacy", "member-1", "TEAM", "group"],
+        ["board", "member-1", "COMMUNITY", "group"],
+        ["board", "member-1", "ATHLETES", "group"],
+      ]);
+    },
+  );
+});
+
 test("pin and unpin act as the caller on the named group card and answer 204", async () => {
   const calls: unknown[] = [];
   await withRoutes(

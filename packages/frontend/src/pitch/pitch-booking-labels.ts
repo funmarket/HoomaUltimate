@@ -56,15 +56,15 @@ export interface PitchReservationTimeLabel {
   readonly venue: string | null;
 }
 
-function pitchRange(startsAt: Date, endsAt: Date, timeZone?: string): string {
+function pitchRange(startsAt: Date, endsAt: Date, timeZone?: string, locale?: string): string {
   const zone = timeZone ? { timeZone } : {};
-  const day = (date: Date) => date.toLocaleDateString(undefined, { ...zone, dateStyle: "full" });
+  const day = (date: Date) => date.toLocaleDateString(locale, { ...zone, dateStyle: "full" });
   const zoneName = (date: Date) =>
-    new Intl.DateTimeFormat(undefined, { ...zone, timeZoneName: "short" })
+    new Intl.DateTimeFormat(locale, { ...zone, timeZoneName: "short" })
       .formatToParts(date)
       .find((part) => part.type === "timeZoneName")?.value ?? "";
   const clock = (date: Date, withZone: boolean) =>
-    date.toLocaleTimeString(undefined, {
+    date.toLocaleTimeString(locale, {
       ...zone,
       hour: "numeric",
       minute: "2-digit",
@@ -86,11 +86,12 @@ export function pitchReservationTimeLabel(
   startsAtIso: string,
   endsAtIso: string,
   venueTimeZone: string | null,
+  locale?: string,
 ): PitchReservationTimeLabel {
   const startsAt = new Date(startsAtIso);
   const endsAt = new Date(endsAtIso);
-  const device = pitchRange(startsAt, endsAt);
-  const venue = venueTimeZone ? pitchRange(startsAt, endsAt, venueTimeZone) : null;
+  const device = pitchRange(startsAt, endsAt, undefined, locale);
+  const venue = venueTimeZone ? pitchRange(startsAt, endsAt, venueTimeZone, locale) : null;
   return { device, venue: venue && venue !== device ? venue : null };
 }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
+import { rideCommunityBoardFeedSchema } from "@hooma/contracts/rides";
 import {
   PrismaClient,
   communityRequestAudienceWhere as audienceRule,
@@ -11,6 +12,7 @@ import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { PrismaRideCommunityInteractionRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
 import { communityRequestAudienceWhere } from "../apps/api/src/modules/rides/infrastructure/ride-community-audience.js";
+import { createRideApi } from "../packages/frontend/src/rides/api.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl)
@@ -72,7 +74,13 @@ async function joinCommunity(base: string, cookie: string, communityId: string) 
   assert.equal(response.status, 201);
 }
 
-async function createRideRequest(base: string, cookie: string, label: string, audience: unknown) {
+async function createRideRequest(
+  base: string,
+  cookie: string,
+  label: string,
+  audience: unknown,
+  desiredDepartureAt = futureDate(90),
+) {
   const response = await fetch(`${base}/api/v1/rides/requests`, {
     method: "POST",
     headers: headers(cookie),
@@ -85,7 +93,7 @@ async function createRideRequest(base: string, cookie: string, label: string, au
         longitude: 10.2,
       },
       pickupAreaLabel: `${label} pickup area`,
-      desiredDepartureAt: futureDate(90),
+      desiredDepartureAt,
       passengerCount: 2,
       compensationTerms: { type: "FREE" },
       expiresAt: futureDate(45),
@@ -227,6 +235,153 @@ test("Community RideRequest audience targets one HOOMA without global public lea
     await db.telegramIdentity.deleteMany({ where: { userId: { in: createdUserIds } } });
     await db.userPresentation.deleteMany({ where: { userId: { in: createdUserIds } } });
     await db.user.deleteMany({ where: { id: { in: createdUserIds } } });
+  }
+});
+
+test("community Ride board orders departures before the 30-item cutoff and preserves the legacy feed", async () => {
+  const container = createContainer(config);
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = `ride_board_${Date.now().toString(36)}`;
+  const userIds: string[] = [];
+  const communityIds: string[] = [];
+  const rideIds: string[] = [];
+
+  try {
+    const requester = await register(base, `${suffix}_r`);
+    const viewer = await register(base, `${suffix}_v`);
+    userIds.push(requester.userId, viewer.userId);
+    const community = await createCommunity(base, requester.cookie, `${suffix} A`);
+    const other = await createCommunity(base, requester.cookie, `${suffix} B`);
+    communityIds.push(community.id, other.id);
+    await joinCommunity(base, viewer.cookie, community.id);
+
+    const nearest = futureDate(75);
+    const later = futureDate(90);
+    const creationBase = Date.now() - 60_000;
+    let firstExpiresAt: string | undefined;
+    for (let index = 0; index < 31; index++) {
+      const response = await createRideRequest(
+        base,
+        requester.cookie,
+        `Ride ${index}`,
+        {
+          scope: "COMMUNITY",
+          selection: "ONE",
+          communityId: community.id,
+        },
+        index === 0 ? nearest : later,
+      );
+      assert.equal(response.status, 201, await response.clone().text());
+      const created = (await response.json()) as { id: string; expiresAt: string };
+      rideIds.push(created.id);
+      if (index === 0) firstExpiresAt = created.expiresAt;
+      await db.rideRequest.update({
+        where: { id: created.id },
+        data: { createdAt: new Date(creationBase + index * 1000) },
+      });
+    }
+    const [first, expired, withdrawn, matched] = rideIds;
+    assert.ok(first && expired && withdrawn && matched);
+    await db.rideRequest.update({
+      where: { id: first },
+      data: {
+        pickupLocationLabel: "Fixture secret pickup",
+        pickupLatitude: 12.345678,
+        pickupLongitude: 45.678912,
+      },
+    });
+
+    const endpoint = `${base}/api/v1/rides/communities/${community.id}/requests`;
+    const boardUrl = `${endpoint}?view=board&limit=30`;
+    const read = async (url: string) => {
+      const response = await fetch(url, { headers: headers(viewer.cookie) });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      const raw = await response.text();
+      assert.doesNotMatch(
+        raw,
+        /Fixture secret pickup|Meet near the public gate|12\.345678|45\.678912/,
+      );
+      return rideCommunityBoardFeedSchema.parse(JSON.parse(raw));
+    };
+    const board = await read(boardUrl);
+    assert.deepEqual(
+      board.items.map(({ id }) => id),
+      [first, ...rideIds.slice(1).sort().slice(0, 29)],
+    );
+    assert.deepEqual(board.items[0], {
+      id: first,
+      status: "OPEN",
+      destinationLabel: "Ride 0",
+      pickupAreaLabel: "Ride 0 pickup area",
+      desiredDepartureAt: nearest,
+      passengerCount: 2,
+      expiresAt: firstExpiresAt,
+    });
+    const api = createRideApi({ baseUrl: base, getHeaders: () => headers(viewer.cookie) });
+    assert.deepEqual(await api.listCommunityBoardRequests(community.id), board);
+
+    const legacy = await fetch(`${endpoint}?limit=30`, { headers: headers(viewer.cookie) });
+    assert.equal(legacy.status, 200);
+    const before = await legacy.json();
+    assert.deepEqual(
+      before.items.map(({ id }: { id: string }) => id),
+      rideIds.slice(1).reverse(),
+    );
+    assert.equal(typeof before.nextCursor, "string");
+    const legacyTail = await fetch(`${endpoint}?limit=30&cursor=${before.nextCursor}`, {
+      headers: headers(viewer.cookie),
+    });
+    assert.equal(legacyTail.status, 200);
+    assert.deepEqual(
+      (await legacyTail.json()).items.map(({ id }: { id: string }) => id),
+      [first],
+    );
+
+    await db.rideRequest.update({
+      where: { id: expired },
+      data: { expiresAt: new Date(Date.now() - 1_000) },
+    });
+    await db.rideRequest.update({ where: { id: withdrawn }, data: { status: "CANCELLED" } });
+    await db.rideRequest.update({ where: { id: matched }, data: { status: "MATCHED" } });
+    const remaining = await read(boardUrl);
+    assert.deepEqual(
+      remaining.items.map(({ id }) => id),
+      [first, ...rideIds.slice(4).sort()],
+    );
+    const refused = async (url: string) => {
+      const response = await fetch(url, { headers: headers(viewer.cookie) });
+      assert.equal(response.status, 403);
+      assert.equal((await response.json()).error.code, "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN");
+    };
+    await refused(boardUrl.replace(community.id, other.id));
+    await joinCommunity(base, viewer.cookie, other.id);
+    assert.deepEqual(await read(boardUrl.replace(community.id, other.id)), { items: [] });
+    const invalidView = await fetch(`${endpoint}?view=board&cursor=${first}`, {
+      headers: headers(viewer.cookie),
+    });
+    assert.equal(invalidView.status, 400);
+    const leave = await fetch(`${base}/api/v1/communities/${community.id}/membership`, {
+      method: "DELETE",
+      headers: headers(viewer.cookie),
+    });
+    assert.equal(leave.status, 200);
+    await refused(boardUrl);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    container.redis.close();
+    await db.rideRequest.deleteMany({ where: { id: { in: rideIds } } });
+    await db.community.deleteMany({ where: { id: { in: communityIds } } });
+    await db.webSession.deleteMany({ where: { userId: { in: userIds } } });
+    await db.webCredential.deleteMany({ where: { userId: { in: userIds } } });
+    await db.userPresentation.deleteMany({ where: { userId: { in: userIds } } });
+    await db.user.deleteMany({ where: { id: { in: userIds } } });
   }
 });
 

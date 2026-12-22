@@ -101,6 +101,7 @@ for (const name of [
     configurable: true,
   });
 const React = await import("react");
+const { MemoryRouter } = await import("react-router-dom");
 globalThis.React = React;
 const { render, fireEvent, cleanup, act, waitFor } = await import("@testing-library/react");
 const { OsmLocationPicker } = await import("../packages/frontend/src/maps/OsmLocationPicker.tsx");
@@ -493,7 +494,11 @@ test("Pick Me Up detail shows the owner pickup on a tile-free map and removes it
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
-      React.createElement(RideRequestDetailPage, { requestId: "request-1" }),
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ["/rides/requests/request-1"] },
+        React.createElement(RideRequestDetailPage, { requestId: "request-1" }),
+      ),
     ),
   );
   try {

@@ -1,5 +1,7 @@
 import type { Router } from "express";
 import {
+  pitchBoardTargetTypeSchema,
+  pitchGroupReadViewSchema,
   pitchProposalRsvpInputSchema,
   pitchShareTargetSchema,
   pitchShareTargetTypeSchema,
@@ -58,17 +60,28 @@ export function registerPitchShareTargetRoutes(
   );
   router.get(
     "/share-targets/:targetType/:targetId/bookings",
-    asyncHandler(async (request, response) =>
+    asyncHandler(async (request, response) => {
+      const { userId } = getAuth(request);
+      const targetType = String(request.params.targetType).toUpperCase();
+      const targetId = String(request.params.targetId);
+      const view = pitchGroupReadViewSchema.parse(request.query.view);
+      if (view === "board") {
+        response.setHeader("cache-control", "private, no-store");
+        const boardTarget = pitchBoardTargetTypeSchema.parse(targetType);
+        response.json(
+          await mapPitchResourceError(() =>
+            shareTargets.listBoardCards(userId, boardTarget, targetId),
+          ),
+        );
+        return;
+      }
+      const legacyTarget = pitchShareTargetTypeSchema.parse(targetType);
       response.json(
         await mapPitchResourceError(() =>
-          shareTargets.listGroupCards(
-            getAuth(request).userId,
-            pitchShareTargetTypeSchema.parse(String(request.params.targetType).toUpperCase()),
-            String(request.params.targetId),
-          ),
+          shareTargets.listGroupCards(userId, legacyTarget, targetId),
         ),
-      ),
-    ),
+      );
+    }),
   );
   const pinRoute = (action: "pinCard" | "unpinCard") =>
     asyncHandler(async (request, response) => {

@@ -21,6 +21,7 @@ import type {
   RideParticipationRequestInput,
   RideParticipationCancelReason,
   RideParticipationStatus,
+  RideCommunityBoardFeed,
   RideRequestCommunityFeed,
   RideRequestCommunityFeedItem,
   RideRequestCreateInput,
@@ -1170,6 +1171,52 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     };
   }
 
+  async listForCommunityBoard(
+    input: Omit<RideCommunityRequestListInput, "cursor">,
+  ): Promise<RideCommunityBoardFeed> {
+    const rows = await this.db.rideRequest.findMany({
+      where: communityRequestAudienceWhere({
+        viewerUserId: input.viewerUserId,
+        communityId: input.communityId,
+      }),
+      orderBy: [{ desiredDepartureAt: "asc" }, { id: "asc" }],
+      take: input.limit,
+      select: {
+        id: true,
+        eventId: true,
+        destinationPlaceId: true,
+        customDestinationLabel: true,
+        destinationEvent: publicRideRequestSelect.destinationEvent,
+        destinationPlace: publicRideRequestSelect.destinationPlace,
+        pickupAreaLabel: true,
+        desiredDepartureAt: true,
+        passengerCount: true,
+        expiresAt: true,
+      },
+    });
+
+    return {
+      items: rows.map((row) => {
+        const destination = rideRequestDestinationSummary(row);
+        const destinationLabel =
+          destination.type === "EVENT"
+            ? destination.title
+            : destination.type === "PLACE"
+              ? destination.name
+              : destination.label;
+        return {
+          id: row.id,
+          status: "OPEN",
+          destinationLabel,
+          pickupAreaLabel: row.pickupAreaLabel,
+          desiredDepartureAt: row.desiredDepartureAt.toISOString(),
+          passengerCount: row.passengerCount,
+          expiresAt: row.expiresAt.toISOString(),
+        };
+      }),
+    };
+  }
+
   async listForRequester(
     requesterUserId: string,
     input: RideMineListQuery,
@@ -1860,7 +1907,16 @@ function rideDestinationSummary(
   return { type: "CUSTOM", label: row.customDestinationLabel };
 }
 
-function rideRequestDestinationSummary(row: PublicRideRequestRow): RideDestinationSummary {
+function rideRequestDestinationSummary(
+  row: Pick<
+    PublicRideRequestRow,
+    | "eventId"
+    | "destinationEvent"
+    | "destinationPlaceId"
+    | "destinationPlace"
+    | "customDestinationLabel"
+  >,
+): RideDestinationSummary {
   if (row.eventId) {
     if (!row.destinationEvent) throw new Error("RIDE_DESTINATION_EVENT_MISSING");
 

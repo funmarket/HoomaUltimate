@@ -30,6 +30,7 @@ import type {
   PitchBookingShareCreated,
   PitchShareStatus,
   PitchBookingShareTargets,
+  PitchBoardTargetType,
   PitchGroupBookingCards,
   PitchProposalPromoted,
   PitchProposalRsvpStatus,
@@ -47,11 +48,16 @@ import type {
 import {
   PITCH_BOOKING_PRICE_CHANGED_CODE,
   PITCH_BOOKING_QUOTE_REQUIRED_CODE,
+  pitchBoardBookingCardsSchema,
 } from "@hooma/contracts/pitch";
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { normalizePlaceMedia } from "../places/api";
+
+function groupBookingCardsPath(targetType: PitchShareTargetType, targetId: string) {
+  return `/api/v1/pitch/share-targets/${targetType.toLowerCase()}/${encodeURIComponent(targetId)}/bookings`;
+}
 
 function bookingHistorySearch(query: Partial<PitchPlaceBookingQuery>): string {
   const params = new URLSearchParams();
@@ -301,10 +307,15 @@ export function createPitchApi(transport: HoomaTransport) {
         { method: "DELETE", body: JSON.stringify(target) },
       ),
     listGroupBookingCards: (targetType: PitchShareTargetType, targetId: string) =>
-      request<PitchGroupBookingCards>(
-        transport,
-        `/api/v1/pitch/share-targets/${targetType.toLowerCase()}/${encodeURIComponent(targetId)}/bookings`,
-      ),
+      request<PitchGroupBookingCards>(transport, groupBookingCardsPath(targetType, targetId)),
+    listBoardBookingCards: (
+      targetType: PitchBoardTargetType,
+      targetId: string,
+      signal?: AbortSignal,
+    ) =>
+      request<unknown>(transport, `${groupBookingCardsPath(targetType, targetId)}?view=board`, {
+        signal: signal ?? null,
+      }).then((body) => pitchBoardBookingCardsSchema.parse(body)),
     pinGroupBookingCard: (targetType: PitchShareTargetType, targetId: string, cardId: string) =>
       request<void>(
         transport,

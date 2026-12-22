@@ -1,0 +1,318 @@
+.community-now {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  color: var(--hooma-palette-text);
+}
+
+.community-now h2,
+.community-now h3,
+.community-now p,
+.community-now__rail {
+  margin: 0;
+}
+
+.community-now__rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline mandatory;
+  list-style: none;
+}
+
+[data-hooma-text-direction="rtl"] .community-now__rail,
+[data-hooma-text-direction="rtl"] .community-now__navigation {
+  direction: rtl;
+}
+
+.community-now__rail:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -2px;
+}
+
+.community-now__slide {
+  min-inline-size: 0;
+  scroll-snap-align: start;
+}
+
+.community-now__navigation,
+.community-now__actions,
+.community-now__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.community-now__navigation {
+  justify-content: center;
+}
+
+.community-now .hooma-touch-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+}
+
+.community-now .hooma-touch-action:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Grid stretches every slide to the tallest card, including at larger text sizes. */
+.community-now__slide {
+  display: grid;
+}
+
+.community-now__card {
+  --now-ink: var(--app-positive);
+  --now-title: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 16px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  overflow-wrap: anywhere;
+}
+
+.community-now__card[data-kind="PITCH_RENTAL"] {
+  --now-ink: var(--app-warning);
+}
+
+.community-now__card[data-kind="RIDE_NEEDED"] {
+  --now-ink: var(--hooma-palette-info);
+}
+
+.community-now__banner {
+  aspect-ratio: 3 / 1;
+  flex: none;
+  background: var(--hooma-palette-sport);
+  border-radius: 15px 15px 0 0;
+  overflow: hidden;
+}
+
+.community-now__banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.community-now__announcement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  margin-inline: 12px;
+  border-block-end: 1px solid var(--hooma-palette-outline);
+}
+
+.community-now__type {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 800 1.45rem / 1.15 var(--now-title);
+  color: var(--hooma-palette-text-strong);
+  text-transform: uppercase;
+}
+
+.community-now__type svg,
+.community-now__place svg {
+  flex: none;
+}
+
+.community-now__type span {
+  border-inline-start: 1px solid var(--hooma-palette-outline);
+  padding-inline-start: 10px;
+  min-inline-size: 0;
+  overflow-wrap: normal;
+}
+
+.community-now__share {
+  background: transparent;
+  border: 0;
+  color: inherit;
+}
+
+.community-now__copy-status {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+}
+
+.community-now__copy-status:not(:empty) {
+  padding-block-end: 4px;
+}
+
+.community-now__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: 10px 12px 12px;
+}
+
+.community-now__details,
+.community-now__links {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.community-now__details {
+  order: -1;
+}
+
+.community-now__links {
+  order: 1;
+}
+
+.community-now__body > .community-now__links {
+  margin-block-start: auto;
+  padding-block-start: 8px;
+}
+
+.community-now__body > .community-now__links ~ .community-now__links {
+  margin-block-start: 0;
+  padding-block-start: 6px;
+}
+
+/* Content-sized flex bases let translated controls share a row or wrap at their natural width. */
+.community-now__view-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.community-now__view-links > a,
+.community-now__compact-proposal .community-now__actions > button {
+  flex: 1 1 auto;
+  min-inline-size: 48px;
+}
+
+.community-now__compact-proposal {
+  display: grid;
+  gap: 4px;
+}
+
+.community-now__compact-proposal .community-now__actions {
+  gap: 4px;
+}
+
+.community-now__compact-proposal .community-now__actions > button {
+  gap: 5px;
+}
+
+.community-now__links .hooma-touch-action--primary {
+  font: 700 1.1rem / 1.2 var(--now-title);
+}
+
+.community-now__card:is([data-kind="PITCH_RENTAL"], [data-kind="RIDE_NEEDED"])
+  .hooma-touch-action--primary {
+  --hooma-palette-accent: var(--now-ink);
+}
+
+.community-now__secondary {
+  border: 1px solid var(--hooma-palette-outline);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font: 700 1.1rem / 1.2 var(--now-title);
+}
+
+.community-now__schedule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--now-ink);
+}
+
+.community-now__schedule > div {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.community-now__date strong,
+.community-now__clock time,
+.community-now__place,
+.community-now__details h3 {
+  font: 800 1.35rem / 1.15 var(--now-title);
+  color: var(--hooma-palette-text-strong);
+}
+
+.community-now__date strong {
+  font-size: 1.6rem;
+}
+
+.community-now__clock time {
+  font-size: 2.15rem;
+  unicode-bidi: isolate;
+}
+
+.community-now__card[data-kind="PLAY_MATCH"] .community-now__schedule time {
+  font-size: 2.5rem;
+}
+
+.community-now__linked-slot {
+  padding-block-start: 6px;
+  margin-block-start: 8px;
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.community-now__linked-slot time {
+  font-weight: 700;
+  unicode-bidi: isolate;
+}
+
+.community-now__schedule span {
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+}
+
+.community-now__place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.community-now__place bdi {
+  min-inline-size: 0;
+}
+
+[data-hooma-text-direction="rtl"] .community-now__route > span {
+  transform: scaleX(-1);
+}
+
+.community-now__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.community-now__facts > span {
+  padding: 2px 8px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.community-now__type {
+  color: color-mix(in srgb, var(--hooma-palette-text-strong) 36%, var(--now-ink));
+}
+
+[data-theme="light"] .community-now__card[data-kind="PITCH_RENTAL"] {
+  --now-ink: var(--hooma-paper-warning);
+}
