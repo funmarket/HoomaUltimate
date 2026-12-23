@@ -55,6 +55,10 @@ test("Home renders real feed cards in a horizontal rail and opens their canonica
   );
   try {
     await waitFor(() => assert.ok(view.queryByText("Fixture match")));
+    const badge = view.queryByLabelText("Live activity feed");
+    assert.ok(badge, "Home keeps its localized LIVE indicator");
+    assert.equal(badge.textContent?.trim(), "LIVE");
+    assert.ok(badge.querySelector('span[aria-hidden="true"]'));
     const rail = view.container.querySelector(".community-now__rail");
     assert.ok(rail, "phone-width rail shares the community carousel");
     assert.equal(rail.querySelectorAll(":scope > li").length, 2);

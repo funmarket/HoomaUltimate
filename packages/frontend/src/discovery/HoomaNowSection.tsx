@@ -89,9 +89,14 @@ function HomeNowContent({ member }: { readonly member: boolean }) {
 
   return (
     <section className="community-now" aria-labelledby={headingId}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        HOOMA NOW
-      </h2>
+      <header className="home-now__heading">
+        <h2 id={headingId} ref={heading} tabIndex={-1}>
+          HOOMA NOW
+        </h2>
+        <span className="hooma-now__live" role="img" aria-label={home("now.liveLabel")}>
+          <span aria-hidden="true" /> {home("now.live")}
+        </span>
+      </header>
       {visibleItems.length > 1 ? (
         <div className="community-now__notice">
           <button
