@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   RIDE_REGISTRATION_COUNTRY_CODES,
   RIDE_DRIVER_REGISTRATION_SLOTS,
@@ -40,11 +40,9 @@ const message = (cause: unknown, fallback: string) =>
 export function RideDriverVehicleEditor({
   rideApi,
   profileApi,
-  back,
 }: {
   rideApi: RideApi;
   profileApi: ProfileApi;
-  back?: ReactNode;
 }) {
   const [record, setRecord] = useState<RideDriverRegistration | null>(null);
   const [draft, setDraft] = useState(blank);
@@ -227,10 +225,7 @@ export function RideDriverVehicleEditor({
 
   return (
     <section className="driver-registration" aria-labelledby="driver-registration-title">
-      <ProfileStadiumHeading
-        title={<h1 id="driver-registration-title">Create Driver Card</h1>}
-        back={back}
-      >
+      <ProfileStadiumHeading title={<h1 id="driver-registration-title">Create Driver Card</h1>}>
         Set up your official HOOMA Driver Card with your vehicle details and private registration
         photos.
       </ProfileStadiumHeading>

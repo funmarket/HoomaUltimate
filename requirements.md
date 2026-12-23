@@ -138,6 +138,8 @@ Home | Play | Watch | HOOMA | Athletes
 
 Pitch remains a real standalone product at `/pitch` and a Home gateway. Removing Pitch from permanent bottom navigation does not remove, merge, or deprecate the Pitch domain.
 
+**Page return navigation.** Secondary pages and account/detail/edit routes use one shared, theme-aware Back chevron in the sticky top bar, transparent at rest with circular hover/press feedback. Primary bottom-navigation destinations and Telegram Home remain unchanged. Web and Telegram Back dismiss the topmost registered layer first, return through known app history where available, and use a safe owning route for direct entries. Explicit workflow return and Cancel actions retain their original semantics. The full-screen Create Match wizard uses that same chevron and returns one form step at a time; Back leaves only from the first step. The dedicated Driver Card screen keeps its own minimal return chrome without adding account or bottom navigation.
+
 ## 2.2 Home gateway
 
 Home contains these six primary product gateways in this exact current order:

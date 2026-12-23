@@ -86,5 +86,4 @@ export const ClockIcon = () =>
       <path d="M12 7v5l3 2" />
     </>,
   );
-export const BackIcon = () => icon(<path d="M20 12H4M11 5l-7 7 7 7" />);
 export const CheckIcon = () => icon(<path d="m5 12.5 4.5 4.5L19 7" />);

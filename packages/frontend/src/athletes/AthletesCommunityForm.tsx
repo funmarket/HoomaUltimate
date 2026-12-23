@@ -1,6 +1,7 @@
 import type { AthletesSport, AthletesPublicDetail } from "@hooma/contracts/athletes";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useHoomaFrontend } from "../context";
+import { useDismissibleLayer } from "../navigation/dismissible-layers";
 import { externalIdentityUrl } from "./identity-url-option";
 import { sports, sportLabel } from "./sports";
 
@@ -14,6 +15,8 @@ export function AthletesCommunityForm({
   readonly onCancel: () => void;
 }) {
   const { api, protectedError } = useHoomaFrontend();
+  // Editing lives inside the community route: Back closes the editor first.
+  useDismissibleLayer(onCancel, Boolean(community));
   const [sport, setSport] = useState<AthletesSport>(community?.sport ?? "RUNNING");
   const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">(
     community?.visibility ?? "PUBLIC",
@@ -107,11 +110,6 @@ export function AthletesCommunityForm({
 
   return (
     <div className="page athletes-page athletes-create-page" data-sport={sport}>
-      <div className="hooma-lane--content">
-        <button type="button" className="team-management-back athletes-back" onClick={onCancel}>
-          ← Back
-        </button>
-      </div>
       <div className="hooma-lane--media">
         <section
           className="athletes-surface athletes-hero athletes-hero--create"

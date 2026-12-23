@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import {
   HoomaAccountHeader,
+  HoomaBackButton,
   HoomaBottomNav,
   PRIMARY_NAV_ITEMS,
   setInterfaceProduct,
@@ -22,6 +23,7 @@ import type { TelegramRuntime } from "../../telegram/runtime";
 import { useTelegramBackButton } from "../../telegram/useTelegramBackButton";
 import { interfaceProductForRoute } from "./interface-product-for-route";
 import { buildAccountMenuSections } from "./account-menu-model";
+import { showShellBack } from "./back-navigation";
 import { shellPresentationForPath } from "./page-presentation";
 import {
   navigateWithPageBannerPrefetch,
@@ -59,7 +61,7 @@ export function HoomaShell({
   }, [languageProduct, pathname]);
   useAccountInterfaceLanguage(me);
   const languageControl = useInterfaceLanguageControl(me?.id ?? null);
-  useTelegramBackButton(runtime);
+  const goBack = useTelegramBackButton(runtime);
 
   useEffect(() => runtime.connect(), [runtime]);
 
@@ -179,6 +181,7 @@ export function HoomaShell({
               onNavigate={navigate}
             />
           }
+          {...(showShellBack(pathname) ? { onBack: goBack } : {})}
           onHome={() =>
             navigateWithPageBannerPrefetch(
               "/",
@@ -197,7 +200,11 @@ export function HoomaShell({
           onMenuOpen={() => void loadAccountAuthority()}
           {...(!hasTelegramIdentity ? { onSignOut: () => void signOut() } : {})}
         />
-      ) : null}
+      ) : (
+        <header className="hooma-topbar" data-page-back="true">
+          <HoomaBackButton label={t("goBack")} onClick={goBack} />
+        </header>
+      )}
       {interactionNotice ? (
         <div className="hooma-lane--content">
           <p className="status success" role="status" aria-live="polite">

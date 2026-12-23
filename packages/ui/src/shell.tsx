@@ -22,3 +22,4 @@ export { useHoomaTranslation } from "./i18n/instance.js";
 export { translate } from "./i18n/index.js";
 
 export { prepareInterfaceOverlay, setInterfaceProduct } from "./i18n/instance.js";
+export { HoomaBackButton } from "./navigation/HoomaBackButton.js";

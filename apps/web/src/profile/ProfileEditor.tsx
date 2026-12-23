@@ -220,16 +220,6 @@ export function ProfileEditor({
             {t("editProfile")}
           </h1>
         }
-        back={
-          <button
-            className="profile-heading-back"
-            type="button"
-            onClick={onCancel}
-            aria-label={t("backToMyProfile")}
-          >
-            <ProfileIcon name="back" />
-          </button>
-        }
       >
         {t("makeItYoursShowYourGameYourPassionsYourRide")}
       </ProfileStadiumHeading>

@@ -15,6 +15,7 @@ const common: CommonCatalog = {
   playNoShows: "Assenze",
   playSharedMatches: "Partite condivise",
   playSharedMatchesError: "Impossibile caricare le partite condivise.",
+  goBack: "Indietro",
   account: {
     menuLabel: "Account HOOMA",
     loading: "Caricamento account",

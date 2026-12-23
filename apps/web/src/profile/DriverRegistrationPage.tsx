@@ -1,11 +1,10 @@
 import { useLayoutEffect, useMemo } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { createProfileApi, createRideApi, useHoomaFrontend } from "@hooma/frontend/profile";
 import { useAccount } from "../account/AccountProvider";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 import { RideDriverVehicleEditor } from "./RideDriverVehicleEditor";
 import { DriverDisplayPolicyConsent } from "./DriverDisplayPolicyConsent";
-import { ProfileIcon } from "./ProfileArtwork";
 
 export function DriverRegistrationPage() {
   const { hash } = useLocation();
@@ -27,16 +26,7 @@ export function DriverRegistrationPage() {
     <div className="driver-registration-screen hooma-lane--content">
       {me ? (
         <>
-          <RideDriverVehicleEditor
-            key={me.id}
-            rideApi={rideApi}
-            profileApi={profileApi}
-            back={
-              <Link className="profile-heading-back" to="/profile" aria-label="Back to My Profile">
-                <ProfileIcon name="back" />
-              </Link>
-            }
-          />
+          <RideDriverVehicleEditor key={me.id} rideApi={rideApi} profileApi={profileApi} />
           <DriverDisplayPolicyConsent key={me.id} rideApi={rideApi} />
         </>
       ) : loading ? (

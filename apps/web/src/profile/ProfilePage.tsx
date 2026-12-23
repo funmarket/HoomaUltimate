@@ -251,9 +251,6 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             {passport ? (
               <>
                 <header className="profile-passport-intro profile-field-stage">
-                  <Link to="/profile" aria-label={t("backToMyProfile")}>
-                    ‹
-                  </Link>
                   <div>
                     <h2>{t("myPassport")}</h2>
                     <p>{t("yourIdentitiesFootballAndAffiliations")}</p>

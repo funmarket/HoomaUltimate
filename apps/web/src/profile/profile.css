@@ -679,15 +679,6 @@
   align-items: center;
   gap: 0.55rem;
 }
-.profile-passport-intro a {
-  display: grid;
-  place-items: center;
-  flex: 0 0 var(--hooma-ui-touch-target);
-  height: var(--hooma-ui-touch-target);
-  color: var(--app-text-strong);
-  font-size: 1.55rem;
-  text-decoration: none;
-}
 .profile-passport-intro p {
   margin: 0;
   color: var(--app-text-secondary);
@@ -794,7 +785,6 @@
   color: var(--app-text-strong);
 }
 
-.profile-heading-back,
 .profile-portrait-camera,
 .profile-portrait__name :is(a, button) {
   display: inline-grid;
@@ -811,14 +801,6 @@
   cursor: pointer;
 }
 
-.profile-heading-back {
-  background: color-mix(in srgb, var(--app-surface) 85%, transparent);
-  border: 1px solid var(--app-outline);
-  font-size: 1.75rem;
-  line-height: 1;
-}
-
-.profile-heading-back svg,
 .profile-portrait-camera svg,
 .profile-portrait__name svg {
   width: 1.1rem;

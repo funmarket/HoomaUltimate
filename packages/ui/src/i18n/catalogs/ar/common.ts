@@ -15,6 +15,7 @@ const common: CommonCatalog = {
   playNoShows: "لم يحضر",
   playSharedMatches: "الماتشات المشاركة",
   playSharedMatchesError: "ما نجّمناش نحمّلو الماتشات المشاركة.",
+  goBack: "ارجع",
   account: {
     menuLabel: "حساب HOOMA",
     loading: "جارٍ تحميل الحساب",
