@@ -38,13 +38,18 @@ export function PlayMatchFields({
     readonly pitchSurface: string;
     readonly skillLevel: string;
     readonly capacity: string;
+    readonly isPlayAgain: boolean;
   };
 }) {
   const { t } = useHoomaTranslation("play");
-  const initial = footballFormatSchema.parse(prefill.format || "FIVE_V_FIVE");
+  // A link can carry anything; an unknown value falls back like an absent one.
+  const initial = footballFormatSchema.safeParse(prefill.format).data ?? "FIVE_V_FIVE";
+  const skill = SKILLS.find(([value]) => value === prefill.skillLevel)?.[0] ?? "MIXED";
   const [format, setFormat] = useState(initial);
   const [capacity, setCapacity] = useState(
-    prefill.capacity || String(FOOTBALL_FORMAT_PLAYER_COUNTS[initial] * 2),
+    // A replayed match without a limit stays without one.
+    prefill.capacity ||
+      (prefill.isPlayAgain ? "" : String(FOOTBALL_FORMAT_PLAYER_COUNTS[initial] * 2)),
   );
   return (
     <>
@@ -82,7 +87,7 @@ export function PlayMatchFields({
         legend={t("skill")}
         name="skillLevel"
         layout="levels"
-        defaultValue={prefill.skillLevel || "MIXED"}
+        defaultValue={skill}
         options={SKILLS.map(([value, key, level]) => ({
           value,
           label: t(key),

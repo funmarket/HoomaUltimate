@@ -54,7 +54,9 @@ export function PlayShareWithField({ enabled }: { readonly enabled: boolean }) {
           { value: "HOOMA", label: t("playShareHooma") },
           { value: "ATHLETES", label: t("playShareAthletes") },
         ]}
-      />
+      >
+        <p className="play-hint">{t("playShareVisibilityHint")}</p>
+      </PlayChoices>
       {kind !== "EVERYONE" ? (
         <PlayChoices
           legend={t("playShareChooseTarget")}

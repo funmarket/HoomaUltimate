@@ -128,7 +128,7 @@
 }
 
 .play-field--fill > .play-input {
-  flex: 1 0 76px;
+  flex: 1 0 56px;
   resize: none;
 }
 
@@ -193,7 +193,12 @@
   }
 
   .play-field--fill > .play-input {
-    flex-basis: 48px;
+    flex-basis: 46px;
+  }
+
+  /* The fullest screen: six groups and the description. */
+  .play-step[data-step="who"] {
+    gap: 9px;
   }
 
   .play-steps__foot {
