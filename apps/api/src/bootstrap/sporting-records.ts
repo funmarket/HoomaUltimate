@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@hooma/database";
-import { calculatePlayScoreFromRecords } from "./play-hooma-score.js";
+import { calculatePlayScoreFromRecords, readOfficialScoreFacts } from "./play-hooma-score.js";
 import { createPlaySportingRecords } from "./play-sporting-records.js";
 import { readPlayScoringParticipation } from "../modules/events/infrastructure/prisma-play-scoring-participation.js";
 import { goalsFor } from "../modules/officiating/domain/match-clock.js";
@@ -48,7 +48,7 @@ export function createSportingRecords(
           : readLivePlayerFacts(tournamentBoardStore, tournamentMatchId!, userId),
       ),
     );
-    const [tournament, games, play, participation] = await Promise.all([
+    const [tournament, games, play, participation, officialScoreFacts] = await Promise.all([
       tournamentService.confirmedFactsForUser(userId, userId),
       database.teamGameOfficialFact.findMany({
         where: { userId, role: "PLAYER" },
@@ -65,6 +65,7 @@ export function createSportingRecords(
       }),
       readPlayRecords(userId),
       readPlayScoringParticipation(database, userId),
+      readOfficialScoreFacts(database, userId),
     ]);
     const records = summarizeMatchRecords(
       [
@@ -78,7 +79,7 @@ export function createSportingRecords(
     );
     return {
       ...records,
-      hoomaScore: calculatePlayScoreFromRecords(play, participation),
+      hoomaScore: calculatePlayScoreFromRecords(play, participation, officialScoreFacts),
       ...(play.live.length && { provisionalPlay: true }),
     };
   };

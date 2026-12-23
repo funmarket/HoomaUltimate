@@ -9,6 +9,7 @@ import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiration.js";
 import { createPitchBookingEventCancelHandler } from "../apps/worker/src/events/pitch-booking-event-cancel.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { PrismaTeamGameOfficialResultWriter } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-official-result.writer.js";
 
 const db = getDatabaseClient();
 test("Play creates, appoints and replaces referees under Event owner lock and finalizes Events-owned official results", async (t) => {
@@ -877,6 +878,215 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       );
       await db.eventRsvp.update({ where: ownerRsvp, data: { status: "ATTENDED" } });
       assert.equal(await score(), 78);
+    },
+  );
+  await t.test(
+    "adopted Teams and Tournament facts feed one private and public HOOMA Score",
+    async (st) => {
+      const scorePlayer = await session("score_player");
+      const unrelatedViewer = await session("score_viewer");
+      await db.user.update({
+        where: { id: scorePlayer.userId },
+        data: { identities: ["PLAYER"] },
+      });
+      await db.playerProfile.create({
+        data: {
+          userId: scorePlayer.userId,
+          skillLevel: "MIXED",
+          preferredPositions: [],
+          overallRating: 77,
+        },
+      });
+      const suffix = randomUUID().slice(0, 8);
+      const home = await db.team.create({
+        data: {
+          slug: `score-home-${suffix}`,
+          name: "Score Home",
+          createdByUserId: organizer.userId,
+        },
+      });
+      const away = await db.team.create({
+        data: { slug: `score-away-${suffix}`, name: "Score Away", createdByUserId: coach.userId },
+      });
+      const challenge = await db.teamChallenge.create({
+        data: {
+          challengerTeamId: home.id,
+          challengedTeamId: away.id,
+          createdByUserId: organizer.userId,
+          format: "FIVE_V_FIVE",
+          status: "ACCEPTED",
+        },
+      });
+      const game = await db.teamGame.create({
+        data: {
+          challengeId: challenge.id,
+          format: "FIVE_V_FIVE",
+          homeTeamId: home.id,
+          awayTeamId: away.id,
+          status: "CONFIRMED",
+          scheduledAt: new Date(Date.now() - 60_000),
+        },
+      });
+      const tournament = await db.tournament.create({
+        data: {
+          organizerUserId: organizer.userId,
+          name: `Score Tournament ${suffix}`,
+          format: "FIVE_V_FIVE",
+          competition: "LEAGUE",
+          maxTeams: 2,
+          timezone: "UTC",
+          status: "IN_PROGRESS",
+          entries: {
+            create: [
+              { teamId: home.id, registeredByUserId: organizer.userId, status: "ACCEPTED" },
+              { teamId: away.id, registeredByUserId: coach.userId, status: "ACCEPTED" },
+            ],
+          },
+        },
+        include: { entries: true },
+      });
+      const tournamentMatch = await db.tournamentMatch.create({
+        data: {
+          tournamentId: tournament.id,
+          round: 1,
+          position: 1,
+          homeEntryId: tournament.entries[0]!.id,
+          awayEntryId: tournament.entries[1]!.id,
+        },
+      });
+      st.after(async () => {
+        await db.playerProfile.deleteMany({ where: { userId: scorePlayer.userId } });
+        await db.tournament.delete({ where: { id: tournament.id } });
+        await db.teamGameOfficialResult.deleteMany({ where: { gameId: game.id } });
+        await db.teamGame.delete({ where: { id: game.id } });
+        await db.teamChallenge.delete({ where: { id: challenge.id } });
+        await db.team.deleteMany({ where: { id: { in: [home.id, away.id] } } });
+      });
+      await db.teamGameParticipant.create({
+        data: {
+          gameId: game.id,
+          teamId: home.id,
+          side: "HOME",
+          userId: scorePlayer.userId,
+          source: "TEAM_PLAYER",
+          selectedByUserId: organizer.userId,
+        },
+      });
+      const privateScore = async () => {
+        const result = await request(
+          scorePlayer,
+          "",
+          undefined,
+          "GET",
+          "/api/v1/officiating/records/me",
+        );
+        assert.equal(result.status, 200, await result.clone().text());
+        return (await result.json()).hoomaScore as number;
+      };
+      const publicScore = async () => {
+        const result = await request(
+          unrelatedViewer,
+          "",
+          undefined,
+          "GET",
+          `/api/public/v1/profiles/${scorePlayer.username}`,
+        );
+        assert.equal(result.status, 200, await result.clone().text());
+        const body = await result.json();
+        assert.equal(body.player.hoomaScore, undefined);
+        assert.equal(body.timeline, undefined);
+        assert.equal(body.events, undefined);
+        return body.player.overallRating as number;
+      };
+      assert.equal(await privateScore(), 50);
+      assert.equal(await publicScore(), 50);
+      const writer = new PrismaTeamGameOfficialResultWriter(db);
+      await writer.record({
+        gameId: game.id,
+        homeScore: 1,
+        awayScore: 0,
+        reportRef: `score-team-report-${suffix}`,
+        recordedByUserId: coach.userId,
+        facts: [
+          {
+            userId: scorePlayer.userId,
+            role: "PLAYER",
+            side: "HOME",
+            appearance: true,
+            goals: 1,
+            yellowCards: 0,
+            redCards: 0,
+            fouls: 0,
+          },
+        ],
+      });
+      await db.teamGameOfficialResult.create({
+        data: {
+          gameId: game.id,
+          revision: 2,
+          reportRef: `score-team-correction-${suffix}`,
+          homeScore: 1,
+          awayScore: 0,
+          recordedByUserId: coach.userId,
+          facts: {
+            create: {
+              userId: scorePlayer.userId,
+              role: "PLAYER",
+              side: "HOME",
+              appearance: true,
+              goals: 1,
+              assists: 0,
+              playingSeconds: null,
+              yellowCards: 0,
+              redCards: 0,
+              fouls: 0,
+            },
+          },
+        },
+      });
+      assert.equal(await privateScore(), 75);
+      assert.equal(await publicScore(), 75);
+      assert.equal(await privateScore(), 75);
+      assert.equal(await publicScore(), 75);
+      await db.tournamentConfirmedFact.create({
+        data: {
+          tournamentMatchId: tournamentMatch.id,
+          userId: scorePlayer.userId,
+          role: "PLAYER",
+          appearance: true,
+          goals: 1,
+          assists: 0,
+          yellowCards: 0,
+          redCards: 0,
+          fouls: 0,
+        },
+      });
+      assert.equal(await privateScore(), 75);
+      assert.equal(await publicScore(), 75);
+      await db.tournamentMatch.update({
+        where: { id: tournamentMatch.id },
+        data: {
+          homeScore: 1,
+          awayScore: 0,
+          winnerEntryId: tournament.entries[0]!.id,
+          completedAt: new Date(),
+        },
+      });
+      await db.tournamentMatchResultRevision.create({
+        data: {
+          matchId: tournamentMatch.id,
+          revision: 1,
+          source: "OFFICIAL",
+          officialReportRef: `score-tournament-report-${suffix}`,
+          homeScore: 1,
+          awayScore: 0,
+          recordedByUserId: coach.userId,
+        },
+      });
+      assert.equal(await privateScore(), 83);
+      assert.equal(await publicScore(), 83);
+      assert.equal(await privateScore(), 83);
+      assert.equal(await publicScore(), 83);
     },
   );
 });
