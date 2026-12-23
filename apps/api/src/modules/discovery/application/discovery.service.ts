@@ -1,4 +1,9 @@
-import type { DiscoveryNowItem, DiscoveryNowResponse } from "@hooma/contracts/discovery";
+import {
+  homeNowRailFor,
+  homeNowRailOrder,
+  type DiscoveryNowItem,
+  type DiscoveryNowResponse,
+} from "@hooma/contracts/discovery";
 import {
   DISCOVERY_GAMER_ACTIVE_HOURS,
   DISCOVERY_JUST_STARTED_MINUTES,
@@ -34,6 +39,7 @@ export class DiscoveryService {
     focusCommunityId?: string,
     order: "default" | "soonest" = "default",
     viewerUserId?: string,
+    layout?: "sections",
   ): Promise<DiscoveryNowResponse> {
     const safeLimit = Math.max(1, Math.min(limit, 50));
     const [core, extras] = await Promise.allSettled([
@@ -43,6 +49,7 @@ export class DiscoveryService {
         justStartedSince: new Date(now.getTime() - DISCOVERY_JUST_STARTED_MINUTES * MINUTE),
         gamerActiveSince: new Date(now.getTime() - DISCOVERY_GAMER_ACTIVE_HOURS * HOUR),
         limit: safeLimit * 3,
+        ...(layout === "sections" ? { separateEventTypes: true } : {}),
       }),
       order === "soonest" ? this.homeSources?.read(now, viewerUserId) : undefined,
     ]);
@@ -72,11 +79,17 @@ export class DiscoveryService {
         ...(coverUrl !== undefined ? { coverUrl } : {}),
       });
     }
-    const items = [...merged.values()]
-      .sort((a, b) =>
-        order === "soonest" ? compareNextAction(a, b, now) : compareItems(a, b, focusCommunityId),
-      )
-      .slice(0, safeLimit);
+    const ordered = [...merged.values()].sort((a, b) =>
+      order === "soonest" ? compareNextAction(a, b, now) : compareItems(a, b, focusCommunityId),
+    );
+    const items =
+      layout === "sections"
+        ? homeNowRailOrder.flatMap((rail) =>
+            ordered
+              .filter((item) => homeNowRailFor(item.activityType) === rail)
+              .slice(0, safeLimit),
+          )
+        : ordered.slice(0, safeLimit);
     const partial =
       core.status === "rejected" || extras.status === "rejected" || extras.value?.partial === true;
 

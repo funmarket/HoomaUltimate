@@ -81,3 +81,43 @@ test("Home merges additional canonical sources, drops expired cards, and keeps t
     ["/rides/requests/soon?community=member-community&kind=ATHLETES", "/rides/requests/later"],
   );
 });
+
+test("Home section layout caps each rail independently without duplicating cards", async () => {
+  const now = new Date("2030-05-20T10:00:00Z");
+  const context = { communityId: null, communityName: null, city: null, houma: null };
+  const card = (id: string, activityType: "PLAY_EVENT" | "RIDE_OFFERED" | "GEAR_UP_PRODUCT") => ({
+    id,
+    sourceId: id,
+    activityType,
+    sourceDomain: "EVENTS" as const,
+    href: "/events/" + id,
+    title: id,
+    summary: null,
+    sourceLabel: activityType,
+    urgency: "UPCOMING" as const,
+    startsAt: "2030-05-21T10:00:00Z",
+    occurredAt: null,
+    endsAt: null,
+    context,
+  });
+  const service = new DiscoveryService(
+    { listCurrent: async () => [] },
+    {
+      read: async () => ({
+        partial: false,
+        items: [
+          card("a-play", "PLAY_EVENT"),
+          card("b-play", "PLAY_EVENT"),
+          card("c-play", "PLAY_EVENT"),
+          card("d-ride", "RIDE_OFFERED"),
+          card("e-other", "GEAR_UP_PRODUCT"),
+        ],
+      }),
+    },
+  );
+  const result = await service.now(now, 2, undefined, "soonest", undefined, "sections");
+  assert.deepEqual(
+    result.items.map(({ id }) => id),
+    ["a-play", "b-play", "d-ride", "e-other"],
+  );
+});

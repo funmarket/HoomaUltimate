@@ -12,7 +12,16 @@ export function createDiscoveryPublicRouter(service: DiscoveryService): Router {
       const limit = Number.isFinite(requestedLimit) ? requestedLimit : 30;
       const focusCommunityId = String(req.query.communityId ?? "").trim() || undefined;
       const order = req.query.order === "soonest" ? "soonest" : "default";
-      res.json(await service.now(new Date(), limit, focusCommunityId, order));
+      res.json(
+        await service.now(
+          new Date(),
+          limit,
+          focusCommunityId,
+          order,
+          undefined,
+          req.query.layout === "sections" && order === "soonest" ? "sections" : undefined,
+        ),
+      );
     }),
   );
   return router;
@@ -33,6 +42,7 @@ export function createDiscoveryMemberRouter(service: DiscoveryService): Router {
           undefined,
           "soonest",
           getAuth(request).userId,
+          request.query.layout === "sections" ? "sections" : undefined,
         ),
       );
     }),

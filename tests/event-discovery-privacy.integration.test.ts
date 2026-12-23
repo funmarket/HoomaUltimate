@@ -9,6 +9,8 @@ import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { HOME_NOW_SOURCE_LIMIT } from "../apps/api/src/modules/discovery/application/home-now-card.js";
 
+import { PrismaDiscoveryRepository } from "../apps/api/src/modules/discovery/infrastructure/prisma-discovery.repository.js";
+
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl)
   throw new Error("DATABASE_URL is required for discovery privacy integration tests");
@@ -330,6 +332,67 @@ test("Play discovery preserves Event privacy and Event-free listings", async (t)
       }
     });
 
+    await t.test("ended Team games cannot fill the source cap", async () => {
+      const now = new Date();
+      const { userId } = await db.userPresentation.findUniqueOrThrow({
+        where: { username: "discovery_privacy_founder" },
+        select: { userId: true },
+      });
+      const [home, away] = await Promise.all(
+        ["Home", "Away"].map((name) =>
+          db.team.create({ data: { name, slug: randomUUID(), createdByUserId: userId } }),
+        ),
+      );
+      const teams = { homeTeamId: home!.id, awayTeamId: away!.id };
+      const challenges: string[] = [];
+      const game = async (start: number, end: number | null) => {
+        const challenge = await db.teamChallenge.create({
+          data: {
+            challengerTeamId: teams.homeTeamId,
+            challengedTeamId: teams.awayTeamId,
+            createdByUserId: userId,
+            status: "ACCEPTED",
+            format: "FIVE_V_FIVE",
+          },
+        });
+        challenges.push(challenge.id);
+        return db.teamGame.create({
+          data: {
+            ...teams,
+            challengeId: challenge.id,
+            status: "CONFIRMED",
+            format: "FIVE_V_FIVE",
+            scheduledAt: new Date(+now + start),
+            endsAt: end === null ? null : new Date(+now + end),
+          },
+        });
+      };
+      try {
+        for (let i = 0; i < 3; i++) await game(-180_000 + i, -60_000);
+        const upcoming = await game(60_000, 3_600_000);
+        const repository = new PrismaDiscoveryRepository(db);
+        const readTeamIds = async (limit: number) =>
+          (
+            await repository.listCurrent({
+              now,
+              limit,
+              justStartedSince: new Date(+now - 15 * 60_000),
+              lookaheadUntil: new Date(+now + 60 * 60_000),
+              gamerActiveSince: now,
+            })
+          ).flatMap((record) => (record.kind === "TEAM_GAME" ? [record.id] : []));
+        assert.deepEqual(await readTeamIds(3), [upcoming.id]);
+        const active = await game(-600_000, 60_000);
+        const recent = await game(-30_000, null);
+        await game(-3_600_000, null);
+        assert.deepEqual(await readTeamIds(3), [active.id, recent.id, upcoming.id]);
+      } finally {
+        await db.teamGame.deleteMany({ where: teams });
+        await db.teamChallenge.deleteMany({ where: { id: { in: challenges } } });
+        await db.team.deleteMany({ where: { id: { in: Object.values(teams) } } });
+      }
+    });
+
     const localFixture = {
       type: "PLAY",
       venueName: "Municipal pitch",
@@ -378,6 +441,54 @@ test("Play discovery preserves Event privacy and Event-free listings", async (t)
     assert.equal(optedIn.status, 201);
     const { id: optedInId } = await optedIn.json();
     assert.ok((await getHome()).some((item) => item.sourceId === optedInId));
+    await t.test(
+      "section layout keeps an eligible Play card behind the Watch source cap",
+      async () => {
+        const now = new Date();
+        const { userId } = await db.userPresentation.findUniqueOrThrow({
+          where: { username: "discovery_privacy_founder" },
+          select: { userId: true },
+        });
+        const venue = await db.place.create({
+          data: {
+            name: "Separated source caps",
+            slug: randomUUID(),
+            address: "Fixture address",
+            moderationStatus: "APPROVED",
+            suggestedByUserId: userId,
+          },
+        });
+        const watches = Array.from({ length: 4 }, (_, index) => ({
+          id: randomUUID(),
+          type: "WATCH" as const,
+          timezone: "Africa/Tunis",
+          title: "Watch cap fixture",
+          placeId: venue.id,
+          createdByUserId: userId,
+          startsAt: new Date(+now + (index + 1) * 60_000),
+          endsAt: new Date(+now + (index + 20) * 60_000),
+        }));
+        try {
+          await db.event.createMany({ data: watches });
+          for (const [path, cookie] of [
+            ["/api/public/v1/discovery/now", undefined],
+            ["/api/v1/discovery/now", outsiderCookie],
+          ] as const) {
+            const response = await fetch(
+              base + path + "?limit=1&order=soonest&layout=sections",
+              cookie ? { headers: headers(cookie) } : undefined,
+            );
+            assert.equal(response.status, 200);
+            const { items } = discoveryNowResponseSchema.parse(await response.json());
+            assert.ok(items.some((item) => item.sourceId === optedInId));
+            assert.ok(items.some((item) => item.activityType === "WATCH_EVENT"));
+          }
+        } finally {
+          await db.event.deleteMany({ where: { placeId: venue.id } });
+          await db.place.delete({ where: { id: venue.id } });
+        }
+      },
+    );
     const privateOptIn = await createLocal({
       ...localFixture,
       play: { ...localFixture.play, visibility: "PRIVATE", shareToHomeNow: true },
