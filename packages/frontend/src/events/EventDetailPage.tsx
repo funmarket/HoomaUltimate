@@ -7,7 +7,7 @@ import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
-import { HoomaApiError } from "../http";
+import { HoomaApiError, isSignedOut } from "../http";
 import { EventWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import type {
   EventParticipationActions,
@@ -144,6 +144,7 @@ export function EventDetailPage({
   const [rsvp, setRsvp] = useState<ActiveRsvpState>(null);
   const [actions, setActions] = useState<EventParticipationActions | null>(null);
   const [canManage, setCanManage] = useState(false);
+  const [guest, setGuest] = useState(false);
   const [participationLoading, setParticipationLoading] = useState(true);
   const [actionPending, setActionPending] = useState(false);
   const [status, setStatus] = useState("");
@@ -215,6 +216,7 @@ export function EventDetailPage({
     try {
       const result = await eventApi.myRsvp(eventId);
       if (request !== participationRequest.current) return;
+      setGuest(false);
       setRsvp(activeRsvp(result.rsvp?.status));
       setActions(result.actions);
       setCanManage(result.actions.canManage);
@@ -223,6 +225,7 @@ export function EventDetailPage({
       // Fail closed: manage authority exists only after a successful server read.
       setCanManage(false);
       if (reason instanceof HoomaApiError && reason.status === 401) {
+        setGuest(isSignedOut(reason));
         setRsvp(null);
         setActions(null);
       } else setError(reason instanceof Error ? reason.message : "Unable to load RSVP state");
@@ -317,7 +320,14 @@ export function EventDetailPage({
   }
   const location = isWatch
     ? event.place?.name || watchText("venuePending")
-    : event.place?.name || event.venueName || event.address || t("venuePending");
+    : event.place?.name ||
+      event.venueName ||
+      event.address ||
+      t(guest ? "guestAddress" : "venuePending");
+  // A visitor sees Join like anyone else; pressing it asks for an account and comes back here.
+  const canJoin =
+    actions?.canJoin ??
+    (guest && event.status === "PUBLISHED" && Date.parse(event.startsAt) > Date.now());
   const play = event.playDetails;
   const rsvpLabel =
     rsvp === "WAITLISTED"
@@ -412,7 +422,7 @@ export function EventDetailPage({
             </div>
 
             <div className="watch-event-detail__actions" aria-label={watchText("eventActions")}>
-              {actions?.canJoin ? (
+              {canJoin ? (
                 <button
                   className="watch-event-detail__action watch-event-detail__action--primary"
                   type="button"
@@ -715,7 +725,7 @@ export function EventDetailPage({
                     ? t("leaveWaitlist")
                     : t("cancelRsvp")}
               </button>
-            ) : actions?.canJoin ? (
+            ) : canJoin ? (
               <button
                 className="play-event-primary-action"
                 type="button"

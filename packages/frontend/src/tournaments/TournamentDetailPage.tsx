@@ -63,7 +63,7 @@ function TournamentDetail({
   tournamentId: string;
   matchId: string | undefined;
 }) {
-  const { api, transport, authenticationHref } = useHoomaFrontend();
+  const { api, transport } = useHoomaFrontend();
   const venueCopy = useTournamentVenueCopy();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -93,19 +93,8 @@ function TournamentDetail({
       api.teams.publicList({ search, limit: 20, ...(cursor && { cursor }) }),
     [api],
   );
-  const {
-    detail,
-    error,
-    errorScope,
-    notice,
-    busy,
-    stale,
-    signInRequired,
-    retryable,
-    reload,
-    run,
-    fail,
-  } = useTournamentDetail(tournaments, tournamentId);
+  const { detail, error, errorScope, notice, busy, stale, retryable, reload, run, fail } =
+    useTournamentDetail(tournaments, tournamentId);
   const [tab, setTab] = useState<TournamentTab | null>(
     invitationEntry ? "teams" : (arrival.tab ?? null),
   );
@@ -126,9 +115,6 @@ function TournamentDetail({
   });
 
   if (!detail) {
-    const signInHref = signInRequired
-      ? authenticationHref(`/tournaments/${encodeURIComponent(tournamentId)}`)
-      : null;
     return (
       <div className="page tournaments-page">
         <div className="hooma-lane--content tournaments-stack" aria-busy={!error}>
@@ -137,11 +123,7 @@ function TournamentDetail({
               <div className="error-box" role="alert">
                 {error}
               </div>
-              {signInHref ? (
-                <a className="hooma-outline-control hooma-action" href={signInHref}>
-                  Sign in
-                </a>
-              ) : retryable && !signInRequired ? (
+              {retryable ? (
                 <button
                   type="button"
                   className="hooma-outline-control hooma-action"

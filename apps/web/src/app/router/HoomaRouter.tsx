@@ -12,6 +12,7 @@ import {
 } from "react-router-dom";
 import { HoomaFrontendProvider, useHoomaFrontend } from "@hooma/frontend/shell";
 import { AccountProvider, useAccount } from "../../account/AccountProvider";
+import { RequireAccount } from "../../account/RequireAccount";
 import { HomePage } from "../../home/HomePage";
 import { createTelegramRuntime } from "../../telegram/runtime";
 import { HoomaShell } from "../shell/HoomaShell";
@@ -436,18 +437,6 @@ function AthletesHubRoute() {
   );
 }
 
-function CreateAthletesRoute() {
-  const { authenticationHref } = useHoomaFrontend();
-  const { me, loading, error } = useAccount();
-
-  if (loading) return <p className="status">Loading account…</p>;
-  if (me) return <CreateAthletesPage />;
-  if (error) return <p className="status">{error}</p>;
-
-  const href = authenticationHref("/athletes/new");
-  return href ? <Navigate to={href} replace /> : <p className="status">Authentication required.</p>;
-}
-
 function AthletesDetailRoute() {
   const { athletesCommunityId } = useParams();
   const { me } = useAccount();
@@ -782,7 +771,14 @@ function HoomaRoutes() {
               <Route path="/pitch/bookings" element={<PitchMyBookingsPage />} />
               <Route path="/pitch/bookings/:bookingId" element={<PitchBookingDetailRoute />} />
               <Route path="/pitch/shared/:token" element={<PitchSharedBookingRoute />} />
-              <Route path="/pitch/new" element={<PitchAddPage />} />
+              <Route
+                path="/pitch/new"
+                element={
+                  <RequireAccount>
+                    <PitchAddPage />
+                  </RequireAccount>
+                }
+              />
               <Route path="/pitch/manage" element={<PitchManagePage />} />
               <Route path="/pitch/edit" element={<PitchListingEditRoute />} />
               <Route path="/pitch/:placeId" element={<PitchDetailRoute />} />
@@ -797,17 +793,38 @@ function HoomaRoutes() {
               <Route path="/rides" element={<RidesPage />} />
               <Route path="/rides/matchday" element={<MatchdayRideRoute />} />
               <Route path="/rides/anywhere" element={<AnywhereRideRoute />} />
-              <Route path="/rides/request" element={<RideRequestCreatePage />} />
+              <Route
+                path="/rides/request"
+                element={
+                  <RequireAccount>
+                    <RideRequestCreatePage />
+                  </RequireAccount>
+                }
+              />
               <Route path="/rides/requests" element={<RideRequestsPage />} />
               <Route path="/rides/requests/:requestId" element={<RideRequestDetailRoute />} />
               <Route path="/rides/requests/:requestId/edit" element={<RideRequestEditRoute />} />
               <Route path="/rides/offers" element={<RideOffersPage />} />
-              <Route path="/rides/offers/new" element={<RideOfferCreatePage />} />
+              <Route
+                path="/rides/offers/new"
+                element={
+                  <RequireAccount>
+                    <RideOfferCreatePage />
+                  </RequireAccount>
+                }
+              />
               <Route path="/rides/offers/:offerId/edit" element={<RideOfferEditRoute />} />
               <Route path="/rides/offers/:offerId" element={<RideOfferDetailRoute />} />
               <Route path="/rides/mine" element={<RideMinePage />} />
               <Route path="/places" element={<PlacesPage />} />
-              <Route path="/places/new" element={<LegacyAddPlaceRoute />} />
+              <Route
+                path="/places/new"
+                element={
+                  <RequireAccount>
+                    <LegacyAddPlaceRoute />
+                  </RequireAccount>
+                }
+              />
               <Route path="/places/:placeId/edit" element={<PlaceEditRoute />} />
               <Route path="/places/:placeId" element={<PlaceDetailRoute />} />
               <Route path="/events/new" element={<CreateEventPage />} />
@@ -832,11 +849,25 @@ function HoomaRoutes() {
               <Route path="/events/:eventId/chat" element={<EventChatRoute />} />
               <Route path="/events/:eventId/check-in" element={<EventCheckInRoute />} />
               <Route path="/hooma" element={<HoomaPage />} />
-              <Route path="/hooma/new" element={<CreateHoomaPage />} />
+              <Route
+                path="/hooma/new"
+                element={
+                  <RequireAccount>
+                    <CreateHoomaPage />
+                  </RequireAccount>
+                }
+              />
               <Route path="/hooma/:communityId/edit" element={<HoomaEditRoute />} />
               <Route path="/hooma/:communityId" element={<HoomaDetailRoute />} />
               <Route path="/athletes" element={<AthletesHubRoute />} />
-              <Route path="/athletes/new" element={<CreateAthletesRoute />} />
+              <Route
+                path="/athletes/new"
+                element={
+                  <RequireAccount>
+                    <CreateAthletesPage />
+                  </RequireAccount>
+                }
+              />
               <Route path="/athletes/gear-up" element={<GearUpPage />} />
               <Route path="/athletes/gear-up/add-store" element={<AddGearUpShopPage />} />
               <Route

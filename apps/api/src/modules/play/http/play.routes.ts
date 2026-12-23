@@ -14,8 +14,30 @@ function numberQuery(value: unknown, fallback: number) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function openMatchesHandler(service: PlayService, guest: boolean) {
+  return asyncHandler(async (request, response) => {
+    const cursor = typeof request.query.cursor === "string" ? request.query.cursor : undefined;
+    response.json(
+      await service.openMatches(
+        numberQuery(request.query.limit, 50),
+        cursor,
+        request.query.available === "1",
+        guest,
+      ),
+    );
+  });
+}
+
+/** Signed-out browsing: public reads only, each a privacy-safe twin of a member read. */
 export function createPlayPublicRouter(service: PlayService): Router {
   const router = Router();
+  router.get("/open-matches", openMatchesHandler(service, true));
+  router.get(
+    "/matches/:eventId",
+    asyncHandler(async (request, response) => {
+      response.json(await service.guestMatchDetail(String(request.params.eventId)));
+    }),
+  );
   router.get(
     "/player-listings",
     asyncHandler(async (request, response) => {
@@ -27,19 +49,7 @@ export function createPlayPublicRouter(service: PlayService): Router {
 
 export function createPlayMemberRouter(service: PlayService): Router {
   const router = Router();
-  router.get(
-    "/open-matches",
-    asyncHandler(async (request, response) => {
-      const cursor = typeof request.query.cursor === "string" ? request.query.cursor : undefined;
-      response.json(
-        await service.openMatches(
-          numberQuery(request.query.limit, 50),
-          cursor,
-          request.query.available === "1",
-        ),
-      );
-    }),
-  );
+  router.get("/open-matches", openMatchesHandler(service, false));
   router.get(
     "/matches/:eventId",
     asyncHandler(async (request, response) => {

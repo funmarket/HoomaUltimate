@@ -30,7 +30,7 @@ test("Athletes create entry delegates authentication to app account state", () =
 
   const hubRoute = router.slice(
     router.indexOf("function AthletesHubRoute()"),
-    router.indexOf("function CreateAthletesRoute()"),
+    router.indexOf("function AthletesDetailRoute()"),
   );
   assert.match(hubRoute, /useAccount\(\)/);
   assert.match(hubRoute, /if \(loading\) return;/);
@@ -46,22 +46,16 @@ test("Athletes create entry delegates authentication to app account state", () =
   assert.match(router, /path="\/athletes" element=\{<AthletesHubRoute \/>\}/);
 });
 
-test("direct Athletes creation route requires a resolved signed-in HOOMA account", () => {
-  const createRoute = router.slice(
-    router.indexOf("function CreateAthletesRoute()"),
-    router.indexOf("function AthletesDetailRoute()"),
-  );
-  assert.match(createRoute, /useAccount\(\)/);
-  assert.match(createRoute, /if \(loading\) return/);
-  assert.match(createRoute, /if \(me\) return <CreateAthletesPage \/>/);
-  assert.match(createRoute, /if \(error\) return/);
-  assert.ok(
-    createRoute.indexOf("if (me)") < createRoute.indexOf("if (error)"),
-    "direct create route must allow a resolved signed-in account before auxiliary errors",
-  );
-  assert.match(createRoute, /authenticationHref\("\/athletes\/new"\)/);
-  assert.match(createRoute, /<Navigate to=\{href\} replace \/>/);
-  assert.match(router, /path="\/athletes\/new" element=\{<CreateAthletesRoute \/>\}/);
+test("create forms that need an account ask for it before the visitor types", () => {
+  for (const path of [
+    "/athletes/new",
+    "/hooma/new",
+    "/pitch/new",
+    "/places/new",
+    "/rides/offers/new",
+    "/rides/request",
+  ])
+    assert.match(router, new RegExp(`path="${path}"\\s*element=\\{\\s*<RequireAccount>`));
 });
 
 test("HOOMA page links Athletes separately from HOOMA Community creation", () => {

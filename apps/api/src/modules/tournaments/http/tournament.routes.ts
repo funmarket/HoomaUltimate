@@ -16,6 +16,48 @@ import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { TournamentService } from "../application/tournament.service.js";
 
+/** Signed-out browsing: competitions, brackets, confirmed results and team totals; no entry requests or controls. */
+export function createTournamentPublicRouter(service: TournamentService): Router {
+  const router = Router();
+  const param = (value: unknown): string => String(value);
+  router.get(
+    "/",
+    asyncHandler(async (req, res) =>
+      res.json(await service.listForGuest(tournamentListQuerySchema.parse(req.query))),
+    ),
+  );
+  router.get(
+    "/:tournamentId",
+    asyncHandler(async (req, res) =>
+      res.json(await service.detailForGuest(param(req.params.tournamentId))),
+    ),
+  );
+  router.get(
+    "/:tournamentId/matches/:matchId/viewer-stats",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.viewerTeamStats(
+          null,
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/:tournamentId/matches/:matchId/result/history",
+    asyncHandler(async (req, res) =>
+      res.json({
+        items: await service.resultHistory(
+          param(req.params.tournamentId),
+          param(req.params.matchId),
+        ),
+      }),
+    ),
+  );
+  return router;
+}
+
 export function createTournamentMemberRouter(service: TournamentService): Router {
   const router = Router();
   const param = (value: unknown): string => String(value);

@@ -191,13 +191,6 @@ export function PlayPage({
 
   useEffect(() => {
     if (accountLoading) return;
-    if (!me) {
-      setEvents([]);
-      setEventsNextCursor(null);
-      setEventsError("");
-      setEventsLoading(false);
-      return;
-    }
     let active = true;
     setEventsLoading(true);
     setEventsError("");
@@ -584,24 +577,13 @@ export function PlayPage({
                 <h2 id="open-matches-title">{t("pickupGames")}</h2>
               </div>
             </div>
-            {!accountLoading && !me ? (
-              <div className="play-state panel">
-                <strong>{t("loginGames")}</strong>
-                <span>{t("openMembers")}</span>
-                {signInHref ? (
-                  <a className="play-action play-action--commit" href={signInHref}>
-                    {t("signIn")}
-                  </a>
-                ) : null}
-              </div>
-            ) : null}
             {eventsLoading ? <div className="play-state panel">{t("loadingGames")}</div> : null}
             {!eventsLoading && eventsError ? (
               <div className="play-state panel error">
                 {t("loadGamesError")}: {eventsError}
               </div>
             ) : null}
-            {!eventsError && me && (visibleEvents.length || eventsNextCursor) ? (
+            {!eventsError && (visibleEvents.length || eventsNextCursor) ? (
               <>
                 <div className="play-match-list">
                   {visibleEvents.map((event) => (
@@ -610,7 +592,12 @@ export function PlayPage({
                       title={event.title}
                       description={event.description}
                       dateLabel={formatDate(event.startsAt, language)}
-                      venueName={event.place?.name || event.venueName || event.address}
+                      venueName={
+                        event.place?.name ||
+                        event.venueName ||
+                        event.address ||
+                        (me ? null : t("guestAddress"))
+                      }
                       communityName={event.community?.name ?? t("hoomaMatch")}
                       goingCount={event._count.rsvps}
                       capacity={event.capacity}
@@ -637,7 +624,7 @@ export function PlayPage({
                 ) : null}
               </>
             ) : null}
-            {!eventsLoading && !eventsError && me && !visibleEvents.length && !eventsNextCursor ? (
+            {!eventsLoading && !eventsError && !visibleEvents.length && !eventsNextCursor ? (
               <div className="play-state panel">
                 <strong>{t("emptyGames")}</strong>
                 <span>{t("firstGame")}</span>

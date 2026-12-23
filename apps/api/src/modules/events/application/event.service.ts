@@ -60,6 +60,11 @@ function sharedPlayJoinStatus(
 /** A signed-in Play read carries the exact pin of an Other location game, or null. */
 type VenuePinned = { readonly venuePin: { latitude: number; longitude: number } | null };
 
+/** A registered Pitch keeps its own public address; what an organizer typed is for account holders. */
+function withoutTypedAddress(event: PublicEvent): PublicEvent {
+  return { ...event, address: null };
+}
+
 export class EventService {
   constructor(
     private readonly repository: EventRepository,
@@ -110,6 +115,20 @@ export class EventService {
       from: input.from ?? new Date(),
       limit: Math.min(Math.max(input.limit, 1), 100),
     });
+  }
+
+  /** Signed-out browsing of the same open games, without a typed address. */
+  async listOpenPlayForGuest(input: Omit<EventOpenPlayListInput, "from">) {
+    const page = await this.listOpenPlay(input);
+    return { ...page, items: page.items.map(withoutTypedAddress) };
+  }
+
+  /** Never returns the pin or the organizer; anything but an open game answers as not found. */
+  async getOpenPlayForGuest(eventId: string) {
+    const access = await this.repository.access(eventId);
+    if (access?.type !== "PLAY" || access.playVisibility !== "OPEN")
+      throw new EventError("EVENT_NOT_FOUND", "Event not found");
+    return withoutTypedAddress(await this.getPublic(eventId));
   }
 
   async getPublic(eventId: string) {

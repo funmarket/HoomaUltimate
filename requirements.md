@@ -47,7 +47,7 @@ Authentication is required when a user attempts a protected action such as:
 - send/read member-private Whistles;
 - access member-private content.
 
-Web guests attempting a protected action must be sent through a validated internal `returnTo` path. Telegram users authenticate through validated Mini App initData rather than the classic Web login flow.
+Everything a regular user can browse outside a private space is open to visitors without an account (owner decision, 23 Dec 2026). Opening a page never forces a sign-in; an action (create, join, Whistle, enter a team) asks for an account. Web guests attempting a protected action must be sent through a validated internal `returnTo` path, and a create form asks before it is filled in. Telegram users authenticate through validated Mini App initData rather than the classic Web login flow.
 
 ## 1.2 One product, two authentication transports
 
@@ -76,7 +76,7 @@ Telegram must not become a second product frontend, second router/shell, duplica
 
 ### Tournament fixture viewers and referees
 
-Ordinary authenticated Tournament viewers can read a server-owned, team-level Match Stats projection built only from canonical confirmed facts (or authorized live facts). The projection contains no individual identities. A missing fact or unsupported metric is shown as “Not tracked,” never as a browser-computed or fabricated zero. Individual player fact rows remain restricted to the organizer and current coaches of fixture teams. Referee controls remain server-authorized and read-only viewers cannot gain authority through UI state.
+Tournament viewers, including signed-out visitors through `/api/public/v1/tournaments`, can read a server-owned, team-level Match Stats projection built only from canonical confirmed facts (or authorized live facts). The projection contains no individual identities. A missing fact or unsupported metric is shown as “Not tracked,” never as a browser-computed or fabricated zero. Individual player fact rows remain restricted to the organizer and current coaches of fixture teams. Referee controls remain server-authorized and read-only viewers cannot gain authority through UI state.
 
 The word **Admin** is reserved for global application authority only.
 
@@ -747,8 +747,7 @@ Play is HOOMA's football-activity, discovery and participation product. Schedule
 Core Play/Event requirements include:
 
 - public Watch discovery/detail;
-- authenticated Play Open Matches discovery;
-- authenticated Play match detail;
+- Play Open Matches discovery and match detail, for account holders and, in a privacy-safe form, for signed-out visitors;
 - event creation;
 - date/time/timezone;
 - location/venue information;
@@ -768,7 +767,7 @@ Play Again: Mine lists up to 40 recent past published or completed Play matches 
 
 Create Match has one Share with picker: Everyone (normal Play publication, no group placement), one Athletes Community, or one HOOMA Community the organizer actively belongs to. A chosen group receives a shared-match item linking to the canonical Play game. Group feeds read only upcoming games for current members and honor the existing Public/Private match access. Sharing does not grant membership, a match invitation, or access to a private game. The existing copy link remains separate.
 
-Play match visibility is owned by `PlayEventDetails.visibility`, not by the parent Community. `OPEN` Play matches are discoverable and viewable by authenticated HOOMA accounts, including when linked to a `PRIVATE` Community. `PRIVATE` Play matches are hidden from unrelated accounts and direct IDs must not bypass that policy. Creator, authorized manager, active participant and pending/accepted invitee access remains valid for Play lifecycle actions where the Play/Event policy grants it. Seeing or joining an OPEN Play match does not grant Community membership or private Community content access.
+Play match visibility is owned by `PlayEventDetails.visibility`, not by the parent Community. `OPEN` Play matches are discoverable and viewable by HOOMA accounts, including when linked to a `PRIVATE` Community. Signed-out visitors browse the same matches through `/api/public/v1/play/*` (owner decision, 23 Dec 2026) without the typed address, the map pin, the organizer or the players. `PRIVATE` Play matches are hidden from unrelated accounts and direct IDs must not bypass that policy. Creator, authorized manager, active participant and pending/accepted invitee access remains valid for Play lifecycle actions where the Play/Event policy grants it. Seeing or joining an OPEN Play match does not grant Community membership or private Community content access.
 
 Play game sharing (G2): an organiser (creator or Community coach) may share an upcoming Play game, and a confirmed participant may share an **open** game, through a revocable link that opens a public read-only card (title, time in the game's timezone, venue name and city, format, level, spots left, and Join for an open upcoming game). The card never shows the roster, organiser, fee or exact address; an **invite-only** game can be shared only by its organiser and its card omits the game id and any Join action, so the link never grants access. Only a hash of the link token is stored, one link is active per game, creating a new link revokes the previous one, and the sharer can stop sharing at any time; unknown and revoked links look identical.
 

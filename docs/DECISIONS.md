@@ -916,3 +916,13 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **Unchanged:** Community Founder and Coach save permission on their Community's Play games.
 
 **Consequences:** one additive migration (`20261222090000_play_lineup_manager`). A save without a base record may only replace the saver's own lineup.
+
+## ADR-092 — Visitors browse Play and Tournaments without an account
+
+**Decision (23 December 2026; Product Owner):** Visitors without an account may browse what a regular user can browse; only an action asks them to create an account. This completes ADR-015 for the two domains that still required sign-in to read.
+
+**How:** `/api/public/v1/play/open-matches`, `/api/public/v1/play/matches/:eventId` and `/api/public/v1/tournaments` are privacy-safe twins of the member reads. Play and Tournaments keep their own policy: a private, cancelled or unknown match answers 404, pending tournament entries stay hidden, and a typed address, map pin, organizer and player list are never returned to a visitor. The frontend asks the member route first and falls back only on `AUTH_REQUIRED`.
+
+**Supersedes:** the account-only discovery sentence of ADR-051 (match-owned visibility is unchanged, and the public Event detail endpoint still never returns Play) and "public (guest) reads" in ADR-087's exclusions.
+
+**Unchanged:** private communities, private matches, chats, Whistles, live Referee Board state and exact Ride points stay private.

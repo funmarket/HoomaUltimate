@@ -85,6 +85,11 @@ function toSummary(record: TournamentRecord): TournamentSummary {
   };
 }
 
+/** Signed-out browsing keeps Pitch and Community venues; an address an organizer typed is for account holders. */
+function guestVenue<T extends { venue?: TournamentVenue | undefined }>(item: T) {
+  return { ...item, venue: item.venue?.kind === "ADDRESS" ? undefined : item.venue };
+}
+
 export class TournamentService {
   constructor(
     private readonly repository: TournamentRepository,
@@ -115,13 +120,30 @@ export class TournamentService {
     return { items: page.items.map(toSummary), nextCursor: page.nextCursor };
   }
 
+  async listForGuest(query: TournamentListQuery) {
+    const page = await this.list(query);
+    return { ...page, items: page.items.map((item) => guestVenue(item)) };
+  }
+
+  async detailForGuest(tournamentId: string) {
+    const detail = await this.detail(null, tournamentId);
+    return {
+      ...guestVenue(detail),
+      matches: detail.matches.map((match) => {
+        const safe = guestVenue(match);
+        // A label without a named venue may be an address typed as text.
+        return safe.venue ? safe : { ...safe, venueLabel: null };
+      }),
+    };
+  }
+
   /**
    * The organizer sees every live entry. Everyone else sees accepted entries, plus the entries of Teams
    * they can manage, so a pending or declined request is never exposed to the public. An entry whose
    * Team is no longer publicly identifiable keeps its place in the bracket with `team: null`: history
    * stays intact and no private Team information or substitute identity is shown.
    */
-  async detail(userId: string, tournamentId: string): Promise<TournamentDetail> {
+  async detail(userId: string | null, tournamentId: string): Promise<TournamentDetail> {
     const record = await this.repository.getDetail(tournamentId);
     if (!record) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
     const isOrganizer = record.organizerUserId === userId;
@@ -129,7 +151,7 @@ export class TournamentService {
     const canManage = async (teamId: string) => {
       const known = manages.get(teamId);
       if (known !== undefined) return known;
-      const allowed = await this.teams.canManageTeamEvents(teamId, userId);
+      const allowed = userId !== null && (await this.teams.canManageTeamEvents(teamId, userId));
       manages.set(teamId, allowed);
       return allowed;
     };
@@ -639,7 +661,7 @@ export class TournamentService {
    * only canonical confirmed/live facts are summed here. Individual player identities never leave this service.
    */
   async viewerTeamStats(
-    userId: string,
+    userId: string | null,
     tournamentId: string,
     matchId: string,
   ): Promise<TournamentViewerTeamStats> {
