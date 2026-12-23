@@ -40,7 +40,7 @@ const inbox = {
   emptyNotificationConversation: "ما عندك رسائل Whistle في هالمحادثة.",
   replyLabel: "رد على المحادثة",
   reply: "ردّ…",
-  emptyBoardConversation: "ما عندك رسائل",
+  emptyBoardConversation: "ما صفرلك حد",
   writeReply: "اكتب ردّك",
   boardIntro: "محادثاتك المتاحة اليوم.",
   searchConversations: "ابحث في المحادثات",
