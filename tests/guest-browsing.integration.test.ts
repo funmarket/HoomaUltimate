@@ -164,6 +164,9 @@ test("A guest browses tournaments but never sees pending entries or controls", a
         assert.ok(!text.includes(secret), `guest read exposed ${secret}`);
     const matchPath = `${path}/matches/${tournament.matches[0]!.id}`;
     assert.equal((await get(`${matchPath}/viewer-stats`)).status, 200);
+    const board = await get(`${matchPath}/referee`);
+    assert.equal(board.status, 200, board.text);
+    assert.equal(JSON.parse(board.text).viewer.role, "VIEWER");
     assert.equal((await get(`${matchPath}/result/history`)).status, 200);
     // Organizer and coach reads have no public twin.
     assert.equal((await get(`${matchPath}/team-facts`)).status, 404);
@@ -172,6 +175,95 @@ test("A guest browses tournaments but never sees pending entries or controls", a
     await db.tournament.delete({ where: { id: tournament.id } });
     await db.team.deleteMany({ where: { createdByUserId: organiser.id } });
     await db.user.delete({ where: { id: organiser.id } });
+    await close();
+  }
+});
+
+test("A guest follows the live score of a public match, without cards, people or controls", async () => {
+  const { get, close } = await serve();
+  const suffix = Math.random().toString(36).slice(2, 8);
+  const user = (name: string) =>
+    db.user.create({
+      data: { presentation: { create: { username: `${name}_${suffix}`, displayName: name } } },
+    });
+  const [organiser, official] = [await user("LiveHost"), await user("LiveReferee")];
+  const game = async (visibility: "OPEN" | "PRIVATE") => {
+    const event = await db.event.create({
+      data: {
+        createdByUserId: organiser.id,
+        type: "PLAY",
+        title: `Live ${suffix}`,
+        startsAt: new Date(Date.now() - 600_000),
+        timezone: "Africa/Tunis",
+        playDetails: {
+          create: {
+            pitchType: "FIVE_A_SIDE",
+            skillLevel: "MIXED",
+            format: "FIVE_V_FIVE",
+            visibility,
+          },
+        },
+      },
+    });
+    const record = { recordedByUserId: official.id, periodNumber: 1, side: "HOME" as const };
+    await db.officiatingMatch.create({
+      data: {
+        playEventId: event.id,
+        enabled: true,
+        phase: "FIRST_HALF",
+        kickedOffAt: new Date(Date.now() - 300_000),
+        periodStartedAt: new Date(Date.now() - 300_000),
+        rulesRevision: 1,
+        periodSeconds: 1200,
+        revision: 3,
+        assignments: {
+          create: {
+            officialUserId: official.id,
+            appointedByUserId: organiser.id,
+            status: "ACTIVE",
+          },
+        },
+        events: {
+          create: [
+            { ...record, commandKey: "g", kind: "GOAL", clockSeconds: 60, revision: 2 },
+            {
+              ...record,
+              commandKey: "c",
+              kind: "CARD",
+              cardKind: "RED",
+              clockSeconds: 90,
+              revision: 3,
+            },
+          ],
+        },
+      },
+    });
+    return event.id;
+  };
+  const [open, hidden] = [await game("OPEN"), await game("PRIVATE")];
+  try {
+    const live = await get(`/api/public/v1/events/${open}/referee`);
+    assert.equal(live.status, 200, live.text);
+    const state = JSON.parse(live.text);
+    assert.deepEqual(state.score, { home: 1, away: 0 });
+    assert.equal(state.phase, "FIRST_HALF");
+    assert.ok(state.clockSeconds >= 300);
+    assert.deepEqual(
+      state.timeline.map((event: { kind: string }) => event.kind),
+      ["GOAL"],
+    );
+    assert.equal(state.viewer.role, "VIEWER");
+    for (const [name, allowed] of Object.entries(state.viewer))
+      if (name.startsWith("can")) assert.equal(allowed, false, name);
+    for (const secret of [organiser.id, official.id, "LiveReferee", "RED"])
+      assert.ok(!live.text.includes(secret), `spectator read exposed ${secret}`);
+
+    assert.equal((await get(`/api/public/v1/events/${hidden}/referee`)).status, 404);
+    assert.equal((await get(`/api/v1/events/${open}/referee`)).status, 401);
+  } finally {
+    await db.officiatingMatch.deleteMany({ where: { playEventId: { in: [open, hidden] } } });
+    await db.event.deleteMany({ where: { createdByUserId: organiser.id } });
+    await db.user.deleteMany({ where: { id: { in: [organiser.id, official.id] } } });
     await close();
   }
 });

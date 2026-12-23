@@ -388,9 +388,12 @@ export interface RefereeFixture {
 }
 
 export interface RefereeFixturePort {
-  /** The fixture as the viewer may see it, or null when it does not exist or is not visible. */
+  /**
+   * The fixture as the viewer may see it, or null when it does not exist or is not visible.
+   * A `null` viewer is a signed-out spectator, who is never its organizer or official.
+   */
   load(
-    viewerUserId: string,
+    viewerUserId: string | null,
     tournamentId: string,
     tournamentMatchId: string,
   ): Promise<RefereeFixture | null>;

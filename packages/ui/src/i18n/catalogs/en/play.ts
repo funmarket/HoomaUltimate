@@ -211,7 +211,7 @@ const play = {
   publishGame: "Publish game",
   matchVisibility: "Match visibility",
   public: "Public",
-  publicHelp: "Visible to everyone in Open Matches, even without an account.",
+  publicHelp: "Visible to everyone in Open Matches",
   private: "Private",
   privateHelp: "Limited to managers, participants, and invited players.",
   askReconfirm: "Ask players to reconfirm",

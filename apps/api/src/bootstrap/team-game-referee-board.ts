@@ -81,7 +81,8 @@ export function teamGameRefereeBoard(
     store,
     {
       async load(viewer, _owner, gameId) {
-        const fixture = await teams.fixture(viewer, gameId);
+        // Team games stay with their teams: a signed-out spectator has no fixture here.
+        const fixture = viewer === null ? null : await teams.fixture(viewer, gameId);
         if (!fixture) return null;
         const { game, reviewer } = fixture;
         return {

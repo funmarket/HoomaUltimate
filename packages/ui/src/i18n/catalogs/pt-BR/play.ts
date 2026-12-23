@@ -212,7 +212,7 @@ const play = {
   publishGame: "Publicar partida",
   matchVisibility: "Visibilidade da partida",
   public: "Público",
-  publicHelp: "Visível pra todo mundo nas partidas abertas, mesmo sem conta.",
+  publicHelp: "Visível pra todo mundo nas partidas abertas",
   private: "Privado",
   privateHelp: "Só pra responsáveis, participantes e jogadores convidados.",
   askReconfirm: "Pedir que os jogadores confirmem de novo",

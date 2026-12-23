@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playText } from "./play-copy";
 import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError, isSignedOut } from "../http";
@@ -20,12 +20,17 @@ import { EventAttendancePanel } from "./EventAttendancePanel";
 import { RefereeInviteCopy } from "./RefereeInviteCopy";
 import { EventPreviousPlayersPanel } from "./EventPreviousPlayersPanel";
 import { canReplayPlayMatch, playAgainHref } from "./play-event-prefill";
+import { lazyWithReload } from "@hooma/ui/lazy";
 import { UserAvatar } from "@hooma/ui/media";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { EventShareControl } from "./EventShareControl";
 import { PlayRoster, type PlayerCardComponent } from "./PlayRoster";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
+
+const PlayLiveScore = lazyWithReload(() =>
+  import("../officiating/PlayLiveScore").then((m) => ({ default: m.PlayLiveScore })),
+);
 
 type ActiveRsvpState = "CONFIRMED" | "WAITLISTED" | "ATTENDED" | null;
 type IconProps = { readonly color?: string };
@@ -736,6 +741,13 @@ export function EventDetailPage({
             {error ? <p className="error">{error}</p> : null}
           </section>
         )}
+
+        {/* Loaded only around match time: a referee may start a little early. */}
+        {!isWatch && Date.parse(event.startsAt) - 3_600_000 <= Date.now() ? (
+          <Suspense fallback={null}>
+            <PlayLiveScore eventId={eventId} />
+          </Suspense>
+        ) : null}
 
         {(event.place || event.venuePin) && event.status === "PUBLISHED" ? (
           <EventVenueDirections

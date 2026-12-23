@@ -278,8 +278,8 @@ export class PrismaPrivateRefereeFixture implements RefereeFixturePort {
     if (!fixture) throw new OfficiatingError("OFFICIATING_FIXTURE_NOT_FOUND", "Fixture not found");
   }
 
-  async load(viewerUserId: string, ownerContextId: string, fixtureId: string) {
-    if (ownerContextId !== fixtureId) return null;
+  async load(viewerUserId: string | null, ownerContextId: string, fixtureId: string) {
+    if (viewerUserId === null || ownerContextId !== fixtureId) return null;
     const fixture = await this.db.officiatingPrivateFixture.findFirst({
       where: { id: fixtureId, ownerUserId: viewerUserId },
       select: {

@@ -925,4 +925,6 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 
 **Supersedes:** the account-only discovery sentence of ADR-051 (match-owned visibility is unchanged, and `/api/public/v1/events/:eventId` itself still never returns Play) and "public (guest) reads" in ADR-087's exclusions.
 
-**Unchanged:** private communities, private matches, chats, Whistles, live Referee Board state and exact Ride points stay private.
+**Unchanged:** private communities, private matches, team games, chats, Whistles, Referee Board commands and exact Ride points stay private.
+
+**Live score:** `GET /api/public/v1/events/:eventId/referee` and `/api/public/v1/tournaments/:tournamentId/matches/:matchId/referee` give a spectator the ordinary viewer's Board: score, clock, goals and substitutions, never individual cards, the referee's identity, the report or any control. A Play match page shows the live scoreboard to everyone who may open the match, from one hour before kickoff.
