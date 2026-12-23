@@ -7,6 +7,13 @@
       "source": "DietrichGebert/ponytail",
       "sourceType": "github"
     },
+    "skill-seekers": {
+      "commit": "64140df0668dc5bfe2409ae68b74701248247c99",
+      "computedHash": "b1ab2d2bd1ad7da47b00116f68bb1aff78257c2c0b68f0bda44230e0ec0c96d2",
+      "skillPath": "skills/skill-seekers/SKILL.md",
+      "source": "yusufkaraaslan/Skill_Seekers",
+      "sourceType": "github"
+    },
     "suggest-awesome-github-copilot-skills": {
       "commit": "72b50b3a8e3730d0d4f715cb8202740894414f74",
       "computedHash": "fc8351afdaf1370eb2f7635668c32c0cb15f32e2ca5231026a9a0767e290f3d9",
