@@ -55,6 +55,26 @@ export async function request<T>(
   return body;
 }
 
+/** True when a request was refused only because nobody is signed in. */
+export function isSignedOut(reason: unknown): boolean {
+  return reason instanceof HoomaApiError && reason.code === "AUTH_REQUIRED";
+}
+
+/** A browsing read: the member route, or its public twin when nobody is signed in. */
+export async function requestOrGuest<T>(
+  transport: HoomaTransport,
+  memberPath: string,
+  guestPath: string,
+  init?: RequestInit,
+): Promise<T> {
+  try {
+    return await request<T>(transport, memberPath, init);
+  } catch (reason) {
+    if (!isSignedOut(reason)) throw reason;
+    return request<T>(transport, guestPath, init);
+  }
+}
+
 export async function requestBinary<T>(
   transport: HoomaTransport,
   path: string,

@@ -1,7 +1,7 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { PlatformManagerCapability } from "@hooma/contracts/platform-admin";
-import { AdminIcon } from "./AdminIcons";
 import { controlRoomPath } from "./controlRoomTools";
 
 /** Router state carried by every in-Control-Room link, so Back can return to the real previous screen. */
@@ -85,8 +85,8 @@ export function ControlRoomWorkspace({
   return (
     <div className="admin-workspace-screen">
       <header className="admin-workspace-header">
-        <button className="admin-back-action" type="button" onClick={goBack}>
-          <AdminIcon name="back" />
+        <button className="hooma-back-link" type="button" onClick={goBack}>
+          <HoomaBackIcon />
           <span>{backLabel}</span>
         </button>
         <div className="admin-workspace-title">

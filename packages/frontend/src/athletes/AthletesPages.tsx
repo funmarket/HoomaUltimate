@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useAthletesText } from "./use-athletes-text";
 import { CommunityNowBoard } from "../discovery/CommunityNowBoard";
 import { useAthletesDetail } from "./useAthletesDetail";
@@ -346,11 +347,8 @@ function AthletesDetailContent({
   return (
     <div className="page athletes-page athletes-detail-page" data-sport={detail.sport}>
       <div className="hooma-lane--content">
-        <button
-          type="button"
-          className="team-management-back athletes-back"
-          onClick={() => navigate("/athletes")}
-        >
+        <button type="button" className="hooma-back-link" onClick={() => navigate("/athletes")}>
+          <HoomaBackIcon />
           {t("backAthletes")}
         </button>
       </div>

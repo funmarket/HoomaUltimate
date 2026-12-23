@@ -17,7 +17,7 @@ import {
 import type { RefereeAppointmentSearchResult } from "@hooma/contracts/profile";
 import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
-import { request, requestBinary, type HoomaTransport } from "../http";
+import { request, requestOrGuest, requestBinary, type HoomaTransport } from "../http";
 
 export type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
 export type PublicWatchQuery = {
@@ -172,9 +172,10 @@ export function createEventApi(transport: HoomaTransport) {
     publicDetail: (id: string) =>
       request<PublicEvent>(transport, `/api/public/v1/events/${encodeURIComponent(id)}`),
     directionsVenue: (id: string, signal: AbortSignal) =>
-      request<EventDirectionsVenue | null>(
+      requestOrGuest<EventDirectionsVenue | null>(
         transport,
         `/api/v1/events/${encodeURIComponent(id)}/directions`,
+        `/api/public/v1/events/${encodeURIComponent(id)}/directions`,
         { signal },
       ),
     drivingDirections: (id: string, origin: GeographicCoordinates, signal: AbortSignal) =>
@@ -215,9 +216,12 @@ export function createEventApi(transport: HoomaTransport) {
         `/api/v1/events/${encodeURIComponent(id)}/formation-roster`,
       ),
     lineup: (id: string, signal?: AbortSignal) =>
-      request<EventLineup>(transport, `/api/v1/events/${encodeURIComponent(id)}/lineup`, {
-        signal: signal ?? null,
-      }),
+      requestOrGuest<EventLineup>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/lineup`,
+        `/api/public/v1/events/${encodeURIComponent(id)}/lineup`,
+        { signal: signal ?? null },
+      ),
     create: (input: EventCreateInput) =>
       request<PublicEvent>(transport, "/api/v1/events", {
         method: "POST",

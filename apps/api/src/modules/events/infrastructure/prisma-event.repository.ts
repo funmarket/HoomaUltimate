@@ -126,7 +126,8 @@ type CulturalDetails = {
   imageUrl: string | null;
 };
 
-function playViewerWhere(userId: string): Prisma.EventWhereInput {
+function playViewerWhere(userId: string | null): Prisma.EventWhereInput {
+  if (userId === null) return { playDetails: { is: { visibility: "OPEN" } } };
   return {
     OR: [
       { playDetails: { is: { visibility: "OPEN" } } },
@@ -631,7 +632,7 @@ export class PrismaEventRepository implements EventRepository {
     return { ...base, watchKind: cultural ? "CULTURAL" : "MATCH" };
   }
 
-  async canAccessPlay(eventId: string, userId: string): Promise<boolean> {
+  async canAccessPlay(eventId: string, userId: string | null): Promise<boolean> {
     return Boolean(
       await this.db.event.findFirst({
         where: {

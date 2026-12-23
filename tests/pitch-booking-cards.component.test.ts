@@ -262,13 +262,13 @@ test("a just-created reservation shows an honest SPOT Secured banner and a Pitch
     await view.findByText("SPOT Secured");
     assert.match(view.getByRole("status").textContent ?? "", /venue will call you/);
     assert.doesNotMatch(view.container.textContent ?? "", /paid by|payment received/i);
-    assert.equal(view.getByRole("link", { name: "‹ Pitch" }).getAttribute("href"), "/pitch");
+    assert.equal(view.getByRole("link", { name: "Pitch" }).getAttribute("href"), "/pitch");
     cleanup();
 
     view = renderDetail("/pitch/bookings/booking-1");
     await view.findByRole("heading", { name: "North Pitch" });
     assert.equal(view.queryByText("SPOT Secured"), null);
-    assert.ok(view.getByRole("link", { name: "← My bookings" }));
+    assert.ok(view.getByRole("link", { name: "My bookings" }));
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;

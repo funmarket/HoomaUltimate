@@ -20,9 +20,10 @@ import type {
   TournamentSummary,
 } from "@hooma/contracts/tournaments";
 import type { TeamControlDetail } from "../api";
-import { request, type HoomaTransport } from "../http";
+import { request, requestOrGuest, type HoomaTransport } from "../http";
 
 const base = "/api/v1/tournaments";
+const guestBase = "/api/public/v1/tournaments";
 
 function json(method: string, body?: unknown): RequestInit {
   return { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
@@ -30,20 +31,23 @@ function json(method: string, body?: unknown): RequestInit {
 
 export function createTournamentsApi(transport: HoomaTransport) {
   const path = (tournamentId: string) => `${base}/${encodeURIComponent(tournamentId)}`;
+  const read = <T>(suffix: string, signal?: AbortSignal) =>
+    requestOrGuest<T>(
+      transport,
+      `${base}${suffix}`,
+      `${guestBase}${suffix}`,
+      signal ? { signal } : undefined,
+    );
   return {
     list: (status: TournamentSummary["status"], cursor?: string, signal?: AbortSignal) => {
       const query = new URLSearchParams({ status });
       if (cursor) query.set("cursor", cursor);
-      return request<{ items: TournamentSummary[]; nextCursor: string | null }>(
-        transport,
-        `${base}?${query}`,
-        signal ? { signal } : undefined,
-      );
+      return read<{ items: TournamentSummary[]; nextCursor: string | null }>(`?${query}`, signal);
     },
     create: (input: TournamentCreate) =>
       request<TournamentSummary>(transport, base, json("POST", input)),
     detail: (tournamentId: string, signal?: AbortSignal) =>
-      request<TournamentDetail>(transport, path(tournamentId), signal ? { signal } : undefined),
+      read<TournamentDetail>(`/${encodeURIComponent(tournamentId)}`, signal),
     register: (tournamentId: string, teamId: string) =>
       request<TournamentEntry>(
         transport,
@@ -160,16 +164,14 @@ export function createTournamentsApi(transport: HoomaTransport) {
         signal ? { signal } : undefined,
       ),
     viewerStats: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
-      request<TournamentViewerTeamStats>(
-        transport,
-        `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/viewer-stats`,
-        signal ? { signal } : undefined,
+      read<TournamentViewerTeamStats>(
+        `/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/viewer-stats`,
+        signal,
       ),
     resultHistory: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
-      request<{ items: TournamentResultRevision[] }>(
-        transport,
-        `${path(tournamentId)}/matches/${encodeURIComponent(matchId)}/result/history`,
-        signal ? { signal } : undefined,
+      read<{ items: TournamentResultRevision[] }>(
+        `/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/result/history`,
+        signal,
       ),
     correctResult: (tournamentId: string, matchId: string, input: TournamentResultCorrection) =>
       request<TournamentMatch>(

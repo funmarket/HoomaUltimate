@@ -5,6 +5,7 @@ import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
+import { canPopAppHistory } from "../navigation/back-history";
 import { HoomaApiError } from "../http";
 import { successNavigationState } from "../interaction-feedback";
 import { createPitchApi } from "../pitch/api";
@@ -118,7 +119,11 @@ export function CreatePlayGame({ replay }: { readonly replay?: PublicEvent }) {
             setStep(next);
             setErrorStep(undefined);
           }}
-          onExit={() => (window.history.length > 1 ? navigate(-1) : navigate("/play"))}
+          onExit={() =>
+            canPopAppHistory(window.history.state?.idx)
+              ? navigate(-1)
+              : navigate("/play", { replace: true })
+          }
           summary={<PlaySummary />}
           alert={error}
           publish={

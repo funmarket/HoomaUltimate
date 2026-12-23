@@ -155,10 +155,14 @@ export function createRefereeBoardApi(
     flushRecording,
     pendingRecordingCount: async (matchId: string, owner = accountId) =>
       owner ? (await queuedActions(owner, matchId)).length : 0,
-    state: (tournamentId: string, matchId: string, signal?: AbortSignal) =>
+    /** Public games and tournaments have a live score for signed-out spectators; other Boards do not. */
+    spectators: context === "PLAY" || context === "TOURNAMENT",
+    state: (tournamentId: string, matchId: string, signal?: AbortSignal, spectator = false) =>
       request<OfficiatingState>(
         transport,
-        board(tournamentId, matchId),
+        spectator
+          ? board(tournamentId, matchId).replace("/api/v1/", "/api/public/v1/")
+          : board(tournamentId, matchId),
         signal ? { signal } : undefined,
       ),
     setActivation: (tournamentId: string, matchId: string, input: OfficiatingActivation) =>

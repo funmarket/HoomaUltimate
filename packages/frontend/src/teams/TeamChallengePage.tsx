@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { HoomaApiError } from "../api";
@@ -68,7 +69,10 @@ export function TeamChallengePage({ challengeId }: { readonly challengeId: strin
   return (
     <div className="hooma-lane--content">
       <section className="team-match">
-        <a href="/teams/control">← Control Room</a>
+        <a className="hooma-back-link" href="/teams/control">
+          <HoomaBackIcon />
+          Control Room
+        </a>
         {state.kind === "loading" ? <p className="status">Loading challenge…</p> : null}
         {state.kind === "unavailable" ? (
           <p className="error">This challenge is not available to your account.</p>

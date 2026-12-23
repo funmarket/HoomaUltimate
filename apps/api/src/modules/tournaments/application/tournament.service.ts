@@ -121,7 +121,7 @@ export class TournamentService {
    * Team is no longer publicly identifiable keeps its place in the bracket with `team: null`: history
    * stays intact and no private Team information or substitute identity is shown.
    */
-  async detail(userId: string, tournamentId: string): Promise<TournamentDetail> {
+  async detail(userId: string | null, tournamentId: string): Promise<TournamentDetail> {
     const record = await this.repository.getDetail(tournamentId);
     if (!record) throw new TournamentError("TOURNAMENT_NOT_FOUND", "Tournament not found");
     const isOrganizer = record.organizerUserId === userId;
@@ -129,7 +129,7 @@ export class TournamentService {
     const canManage = async (teamId: string) => {
       const known = manages.get(teamId);
       if (known !== undefined) return known;
-      const allowed = await this.teams.canManageTeamEvents(teamId, userId);
+      const allowed = userId !== null && (await this.teams.canManageTeamEvents(teamId, userId));
       manages.set(teamId, allowed);
       return allowed;
     };
@@ -639,7 +639,7 @@ export class TournamentService {
    * only canonical confirmed/live facts are summed here. Individual player identities never leave this service.
    */
   async viewerTeamStats(
-    userId: string,
+    userId: string | null,
     tournamentId: string,
     matchId: string,
   ): Promise<TournamentViewerTeamStats> {

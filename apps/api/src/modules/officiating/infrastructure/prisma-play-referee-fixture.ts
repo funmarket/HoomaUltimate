@@ -84,7 +84,10 @@ export function playRefereeFixturePort(db: PrismaClient, events: EventService): 
             select: {
               kickedOffAt: true,
               assignments: {
-                where: { officialUserId: viewerUserId, status: { in: ["PENDING", "ACTIVE"] } },
+                where: {
+                  officialUserId: viewerUserId ?? "",
+                  status: { in: ["PENDING", "ACTIVE"] },
+                },
                 select: { id: true },
               },
             },
@@ -92,7 +95,8 @@ export function playRefereeFixturePort(db: PrismaClient, events: EventService): 
         },
       });
       if (!event) return null;
-      const isOrganizer = await events.canManageGame(viewerUserId, event);
+      const isOrganizer =
+        viewerUserId !== null && (await events.canManageGame(viewerUserId, event));
       if (!isOrganizer && !event.officiatingMatch?.assignments.length) {
         try {
           await events.getVisiblePlay(eventId, viewerUserId);

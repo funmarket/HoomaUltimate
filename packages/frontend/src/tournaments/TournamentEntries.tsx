@@ -4,6 +4,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { TeamBadge } from "@hooma/ui/team";
 import type { TournamentDetail } from "@hooma/contracts/tournaments";
 import type { ManagedTeam, PublicTeamList } from "../api";
+import { useHoomaFrontend } from "../context";
+import { isSignedOut } from "../http";
 import { TournamentInviteForm } from "./TournamentInviteForm";
 import type { createTournamentsApi } from "./api";
 
@@ -33,9 +35,12 @@ export function TournamentEntries({
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
+  const accountHref = useHoomaFrontend().authenticationHref(returnTo);
   const open = detail.status === "REGISTRATION_OPEN";
   const [managed, setManaged] = useState<ManagedTeam[]>([]);
-  const [managedStatus, setManagedStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [managedStatus, setManagedStatus] = useState<"loading" | "ready" | "guest" | "error">(
+    "loading",
+  );
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [teamId, setTeamId] = useState("");
 
@@ -49,10 +54,10 @@ export function TournamentEntries({
         setManaged(teams);
         setManagedStatus("ready");
       },
-      () => {
+      (reason) => {
         if (!current) return;
         setManaged([]);
-        setManagedStatus("error");
+        setManagedStatus(isSignedOut(reason) ? "guest" : "error");
       },
     );
     return () => {
@@ -89,6 +94,14 @@ export function TournamentEntries({
         />
       ) : null}
       {open && managedStatus === "loading" ? <p role="status">Loading your teams…</p> : null}
+      {open && managedStatus === "guest" && accountHref ? (
+        <a
+          className="hooma-outline-control hooma-action hooma-outline-control--primary"
+          href={accountHref}
+        >
+          Create an account to enter a team
+        </a>
+      ) : null}
       {open && managedStatus === "error" ? (
         <div className="panel" role="alert">
           <p>Could not load your teams. Try again to request entry.</p>

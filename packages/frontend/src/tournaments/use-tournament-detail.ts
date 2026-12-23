@@ -23,7 +23,6 @@ export function useTournamentDetail(
   const [errorScope, setErrorScope] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [signInRequired, setSignInRequired] = useState(false);
   // A missing or forbidden tournament will not appear on retry; a network or server failure may.
   const [retryable, setRetryable] = useState(true);
   // A committed action whose follow-up read failed: what is on screen is older than the server.
@@ -40,14 +39,12 @@ export function useTournamentDetail(
       if (controller.signal.aborted) return "superseded";
       setDetail(next);
       setError("");
-      setSignInRequired(false);
       setRetryable(true);
       setStale(false);
       return "fresh";
     } catch (reason) {
       if (controller.signal.aborted) return "superseded";
       const api = reason instanceof HoomaApiError ? reason : null;
-      setSignInRequired(api?.code === "AUTH_REQUIRED");
       setRetryable(api === null || (api.status !== 403 && api.status !== 404));
       setError(errorText.current(reason, "The tournament could not be loaded"));
       return "failed";
@@ -107,7 +104,6 @@ export function useTournamentDetail(
     // Locked while the screen is behind the server, so an accepted action is not submitted twice.
     busy: busy || stale,
     stale,
-    signInRequired,
     retryable,
     reload,
     run,

@@ -18,6 +18,25 @@ import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { RefereeBoardService } from "../application/referee-board.service.js";
 
+/** Signed-out spectators: the live score and clock of one public fixture. No command has a public twin. */
+export function createRefereeBoardPublicRouter(
+  service: RefereeBoardService,
+  context: "TOURNAMENT" | "PLAY",
+): Router {
+  const router = Router();
+  router.get(
+    context === "PLAY" ? "/:eventId/referee" : "/:tournamentId/matches/:matchId/referee",
+    asyncHandler(async (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      const { eventId, tournamentId, matchId } = req.params;
+      res.json(
+        await service.state(null, String(eventId ?? tournamentId), String(eventId ?? matchId)),
+      );
+    }),
+  );
+  return router;
+}
+
 /** Mounted under /tournaments: the Referee Board for one existing fixture. */
 export function createRefereeBoardRouter(
   service: RefereeBoardService,

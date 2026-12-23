@@ -9,6 +9,7 @@ import { FOOTBALL_FORMATS, FOOTBALL_FORMAT_PLAYER_COUNTS } from "@hooma/contract
 import type { TournamentCreate, TournamentSummary } from "@hooma/contracts/tournaments";
 import { HoomaApiError } from "../http";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { detectDeviceTimezone } from "../time/device-timezone";
 import { createTournamentsApi } from "./api";
 import { TournamentCard } from "./TournamentCard";
@@ -33,6 +34,7 @@ interface Listing {
 export function TournamentsPage() {
   const { transport, protectedError, authenticationHref } = useHoomaFrontend();
   const navigate = useNavigate();
+  const account = useIdentityScope();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
   const errorText = useRef(protectedError);
   errorText.current = protectedError;
@@ -40,7 +42,6 @@ export function TournamentsPage() {
   const [listing, setListing] = useState<Listing | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
-  const [needsSignIn, setNeedsSignIn] = useState(false);
   const setup = useRef<HTMLDialogElement>(null);
   const [saving, setSaving] = useState(false);
   const [setupError, setSetupError] = useState("");
@@ -62,11 +63,6 @@ export function TournamentsPage() {
   // Set synchronously: two taps can land before React commits `saving`.
   const submitting = useRef(false);
 
-  function read(reason: unknown, fallback: string) {
-    setNeedsSignIn(reason instanceof HoomaApiError && reason.code === "AUTH_REQUIRED");
-    setError(errorText.current(reason, fallback));
-  }
-
   // One live read per filter: switching filters cancels the previous read, so a slow response can never replace
   // the list the viewer is looking at.
   useEffect(() => {
@@ -82,7 +78,7 @@ export function TournamentsPage() {
       (reason) => {
         if (controller.signal.aborted) return;
         setListing(null);
-        read(reason, "Tournaments could not be loaded");
+        setError(errorText.current(reason, "Tournaments could not be loaded"));
       },
     );
     return () => controller.abort();
@@ -110,7 +106,8 @@ export function TournamentsPage() {
           : { status, ...next },
       );
     } catch (reason) {
-      if (!controller.signal.aborted) read(reason, "More tournaments could not be loaded");
+      if (!controller.signal.aborted)
+        setError(errorText.current(reason, "More tournaments could not be loaded"));
     } finally {
       setLoadingMore(false);
     }
@@ -176,6 +173,11 @@ export function TournamentsPage() {
           className="hooma-touch-action hooma-touch-action--metallic tournaments-intro__create"
           aria-haspopup="dialog"
           onClick={() => {
+            // Ask for an account before the form is filled in, not after.
+            if (account === null && signInHref) {
+              window.location.href = signInHref;
+              return;
+            }
             setSetupError("");
             setSetupNeedsSignIn(false);
             setup.current?.showModal();
@@ -200,12 +202,7 @@ export function TournamentsPage() {
         </div>
         {error ? (
           <div className="error-box" role="alert">
-            {error}{" "}
-            {needsSignIn && signInHref ? (
-              <a className="hooma-outline-control hooma-action" href={signInHref}>
-                Sign in
-              </a>
-            ) : null}
+            {error}
           </div>
         ) : null}
         <ul

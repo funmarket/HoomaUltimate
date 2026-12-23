@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import type {
@@ -295,8 +296,11 @@ export function FundraiserDetailPage() {
       <div className="hooma-lane--nav">
         <HelpTabs tab="fundme" />
       </div>
-      <div className="hooma-lane--content fundraiser-detail-page__back">
-        <Link to="/requests/fundme">← FundMe campaigns</Link>
+      <div className="hooma-lane--content">
+        <Link className="hooma-back-link" to="/requests/fundme">
+          <HoomaBackIcon />
+          FundMe campaigns
+        </Link>
       </div>
       {error ? (
         <div className="hooma-lane--content">

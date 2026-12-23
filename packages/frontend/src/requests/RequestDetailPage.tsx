@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { requestStatusLabel } from "./request-status-label";
 import { useCommunityText, type CommunityTranslator } from "../communities/use-community-text";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -6,7 +7,6 @@ import type { HelpRequest, HelpRequestResponse } from "@hooma/contracts/requests
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { HoomaApiError } from "../http";
-import { ChevronRightIcon } from "../help/HelpIcons";
 import { createRequestsApi } from "./api";
 import { RequestRequester } from "./RequestRequester";
 import { RequestResponses } from "./RequestResponses";
@@ -284,8 +284,8 @@ function RequestDetailPageContent({ requestId }: { readonly requestId: string })
   return (
     <div className="hooma-lane--content">
       <section className="page requests-page">
-        <a className="request-back-link" href="/requests">
-          <ChevronRightIcon className="request-back-link__icon" />
+        <a className="hooma-back-link" href="/requests">
+          <HoomaBackIcon />
           <span>Requests</span>
         </a>
 

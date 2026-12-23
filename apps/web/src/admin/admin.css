@@ -273,8 +273,6 @@
 .admin-tool-card:focus-visible,
 .admin-segment:hover,
 .admin-segment:focus-visible,
-.admin-back-action:hover,
-.admin-back-action:focus-visible,
 .page-banner-placement-card:hover,
 .page-banner-placement-card:focus-visible {
   border-color: var(--hooma-palette-accent);
@@ -283,7 +281,6 @@
 .admin-attention-row:focus-visible,
 .admin-tool-card:focus-visible,
 .admin-segment:focus-visible,
-.admin-back-action:focus-visible,
 .page-banner-placement-card:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
@@ -314,21 +311,6 @@
 
 .admin-workspace-title h1 {
   margin: 0;
-}
-
-.admin-back-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 8px 14px 8px 8px;
-  border: 1px solid var(--admin-border-soft);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--admin-panel-strong) 88%, #111827 12%);
-  color: var(--app-text);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
 }
 
 .admin-segmented {
@@ -997,7 +979,6 @@
     .admin-attention-row,
     .admin-tool-card,
     .admin-segment,
-    .admin-back-action,
     .page-banner-placement-card,
     .admin-snapshot dl div,
     .admin-data-row,

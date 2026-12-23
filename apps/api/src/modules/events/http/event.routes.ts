@@ -98,6 +98,20 @@ export function createEventPublicRouter(
       response.json(await service.getPublicEvent(String(request.params.eventId)));
     }),
   );
+  // Signed-out spectators of a public game: its players, published lineup and venue map.
+  router.get(
+    "/:eventId/lineup",
+    asyncHandler(async (request, response) =>
+      response.json(await service.lineup(null, String(request.params.eventId))),
+    ),
+  );
+  router.get(
+    "/:eventId/directions",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(await service.getDirectionsVenue(null, String(request.params.eventId)));
+    }),
+  );
   return router;
 }
 

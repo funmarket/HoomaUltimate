@@ -12,7 +12,6 @@ import "./athletes/athletes.css";
 import "./athletes/athletes-semantic.css";
 import "./athletes/athletes-calendar.css";
 import "./athletes/athletes-photo-board.css";
-import "./athletes/athletes-controls.css";
 import "./page-banner/page-banner.css";
 import "./athletes/athletes-member-management.css";
 import "./athletes/active-athletes.css";

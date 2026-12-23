@@ -361,15 +361,6 @@
   transform: translateY(1px);
 }
 
-.athletes-back {
-  width: fit-content;
-  min-height: 2.75rem;
-  display: inline-flex;
-  align-items: center;
-  color: var(--hooma-palette-accent);
-  text-decoration: none;
-}
-
 .athletes-hero--create,
 .athletes-hero--detail {
   min-height: 13rem;

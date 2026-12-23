@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playFailure, playText } from "./play-copy";
 import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
@@ -177,7 +178,8 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
     return (
       <div className="hooma-lane--content">
         <section className="watch-event-form-page">
-          <a className="place-back-link" href={`/events/${event.id}`}>
+          <a className="hooma-back-link" href={`/events/${event.id}`}>
+            <HoomaBackIcon />
             {t("backMatch")}
           </a>
           <header className="watch-event-form-page__header">
@@ -231,8 +233,9 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
   return (
     <div className="hooma-lane--content">
       <section className="watch-event-form-page">
-        <a className="place-back-link" href={`/events/${event.id}`}>
-          ← Event
+        <a className="hooma-back-link" href={`/events/${event.id}`}>
+          <HoomaBackIcon />
+          Event
         </a>
         <header className="watch-event-form-page__header">
           <p className="eyebrow">WATCH EVENT SETTINGS</p>

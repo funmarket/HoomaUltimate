@@ -59,6 +59,8 @@ export interface RefereeBoardPanelProps {
   /** Inline Tournament fixture uses the same server read and clock as this Board. */
   readonly renderFixture?: (board: ReactNode, presentation?: FixturePresentation) => ReactNode;
   readonly viewerEventsInFixture?: boolean;
+  /** Show only the live scoreboard, whoever is looking: no controls, loading or error text. */
+  readonly scoreOnly?: boolean;
   readonly consoleScoreboardSupplement?: ReactNode;
 }
 
@@ -104,6 +106,7 @@ export function RefereeBoardPanel({
   onPrivateChange,
   renderFixture,
   viewerEventsInFixture,
+  scoreOnly,
   consoleScoreboardSupplement,
 }: RefereeBoardPanelProps) {
   const account = useIdentityScope();
@@ -250,9 +253,10 @@ export function RefereeBoardPanel({
     [state, liveExtra, isArabic],
   );
 
-  // Signed out: no account-private Board state is requested or shown.
-  if (account === null) return renderFixture?.(null) ?? null;
+  // Signed out: only a public game or tournament has a score to show.
+  if (account === null && !api.spectators) return renderFixture?.(null) ?? null;
   if (!state || !model) {
+    if (scoreOnly) return null;
     const loading = (
       <section className="referee-board-panel" aria-live="polite">
         <p className="referee-board-panel__status">
@@ -445,12 +449,13 @@ export function RefereeBoardPanel({
 
   // Ordinary viewers receive only the authorized timeline projection, never Board controls.
   if (
-    !canControl &&
-    !isOrganizer &&
-    !isPending &&
-    state.viewer.role !== "ORGANIZER" &&
-    state.viewer.role !== "OFFICIAL" &&
-    (!state.abandoned || Boolean(renderFixture))
+    scoreOnly ||
+    (!canControl &&
+      !isOrganizer &&
+      !isPending &&
+      state.viewer.role !== "ORGANIZER" &&
+      state.viewer.role !== "OFFICIAL" &&
+      (!state.abandoned || Boolean(renderFixture)))
   ) {
     if (!renderFixture)
       return (

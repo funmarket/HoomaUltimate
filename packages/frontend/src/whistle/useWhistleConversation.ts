@@ -17,6 +17,7 @@ export function useWhistleConversation({
   canCompose = true,
   initiallyAuthorized = true,
   poll = false,
+  embedded = false,
 }: {
   readonly list: (cursor?: string) => Promise<WhistleList>;
   readonly send?: (body: string) => Promise<unknown>;
@@ -25,6 +26,8 @@ export function useWhistleConversation({
   readonly canCompose?: boolean;
   readonly initiallyAuthorized?: boolean;
   readonly poll?: boolean;
+  /** Part of a page anyone may browse: a signed-out read hides the room instead of leaving the page. */
+  readonly embedded?: boolean;
 }) {
   const { protectedError } = useHoomaFrontend();
   const [feed, setFeed] = useState(emptyWhistleList);
@@ -48,7 +51,7 @@ export function useWhistleConversation({
   }, []);
 
   const handleError = useCallback(
-    (reason: unknown, fallback: string) => {
+    (reason: unknown, fallback: string, promptSignIn = true) => {
       if (reason instanceof HoomaApiError && [401, 403, 404].includes(reason.status)) {
         readVersion.current += 1;
         setAuthorized(false);
@@ -57,7 +60,11 @@ export function useWhistleConversation({
         setBody("");
         setAnimatedWhistleId(undefined);
       }
-      setError(protectedError(reason, fallback));
+      setError(
+        promptSignIn || !(reason instanceof Error)
+          ? protectedError(reason, fallback)
+          : reason.message,
+      );
     },
     [protectedError],
   );
@@ -86,7 +93,7 @@ export function useWhistleConversation({
         })
         .catch((reason: unknown) => {
           if (current === generation.current && version === readVersion.current)
-            handleError(reason, "Could not load Whistles");
+            handleError(reason, "Could not load Whistles", !embedded);
         })
         .finally(() => {
           if (listRequest.current !== request) return;
@@ -96,7 +103,7 @@ export function useWhistleConversation({
       listRequest.current = request;
       return request;
     },
-    [enabled, handleError, list, conversationNow],
+    [embedded, enabled, handleError, list, conversationNow],
   );
 
   useLayoutEffect(() => {

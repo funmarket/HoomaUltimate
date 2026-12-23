@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
@@ -335,8 +336,9 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
     <section className="place-detail-page">
       <div className="hooma-lane--content">
         <div className="place-detail-toolbar">
-          <Link className="place-back-link" to="/watch" aria-label={t("backWatch")}>
-            ← Watch
+          <Link className="hooma-back-link" to="/watch" aria-label={t("backWatch")}>
+            <HoomaBackIcon />
+            Watch
           </Link>
           {canManage ? (
             <a className="place-owner-edit" href={`/places/${place.id}/edit`}>

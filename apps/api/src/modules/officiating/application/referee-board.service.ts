@@ -216,8 +216,9 @@ export class RefereeBoardService {
     return { items, nextCursor: page.nextCursor };
   }
 
+  /** `null` is a signed-out spectator: the ordinary viewer's score, clock and goals, with no authority. */
   async state(
-    viewerUserId: string,
+    viewerUserId: string | null,
     tournamentId: string,
     tournamentMatchId: string,
   ): Promise<OfficiatingState> {
@@ -2649,7 +2650,7 @@ export class RefereeBoardService {
   // ----- authorization helpers --------------------------------------------------------------------------------------
 
   private async requireFixture(
-    viewerUserId: string,
+    viewerUserId: string | null,
     tournamentId: string,
     tournamentMatchId: string,
   ): Promise<RefereeFixture> {
@@ -2841,7 +2842,7 @@ export class RefereeBoardService {
   // ----- read model ----------------------------------------------------------------------------------------------
 
   private async build(
-    viewerUserId: string,
+    viewerUserId: string | null,
     fixture: RefereeFixture,
     snapshot: Awaited<ReturnType<RefereeBoardStore["readBoard"]>>,
     now: Date,
@@ -2878,7 +2879,7 @@ export class RefereeBoardService {
     const preMatch =
       enabled && clock.phase === "READY" && !fixture.completed && !fixture.abandonedAt;
     const teamReadiness =
-      preMatch && fixture.teamGameId && isActiveOfficial
+      preMatch && fixture.teamGameId && isActiveOfficial && viewerUserId
         ? await this.store.preMatchTeamRoster?.(fixture.teamGameId, viewerUserId, now)
         : undefined;
     const prepRoster = teamReadiness?.lineup ?? lineup;

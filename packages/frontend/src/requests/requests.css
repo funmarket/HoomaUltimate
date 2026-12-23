@@ -112,7 +112,6 @@
 .request-quick-rail button:focus-visible,
 .request-card__primary:focus-visible,
 .request-requester:focus-visible,
-.request-back-link:focus-visible,
 .request-filters select:focus-visible,
 .request-filters input:focus-visible,
 .request-form input:focus-visible,
@@ -796,28 +795,6 @@
 }
 
 /* --- detail, form and responses --------------------------------------- */
-
-.request-back-link {
-  display: inline-flex;
-  width: fit-content;
-  min-height: 48px;
-  align-items: center;
-  gap: 8px;
-  color: var(--hooma-ui-text-secondary);
-  font-size: var(--hooma-ui-body);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.request-back-link__icon {
-  width: 20px;
-  height: 20px;
-  transform: rotate(180deg);
-}
-
-.request-back-link:hover {
-  color: var(--hooma-ui-text);
-}
 
 .request-detail,
 .request-response-panel,
