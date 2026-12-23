@@ -117,6 +117,12 @@ const play = {
   playVenueLocationFailed: "تعذر تحديد موقعك.",
   playVenueUseLocation: "استعمل موقعي الحالي",
   moreOptions: "خيارات أخرى",
+  stepNext: "التالي",
+  stepBack: "رجوع",
+  stepMissing: "مازالت بعض التفاصيل ناقصة",
+  stepWhenTitle: "وقتاش تبدا المباراة؟",
+  stepMatchTitle: "تفاصيل المباراة",
+  stepWhoTitle: "شكون ينجم يشارك؟",
   playVenueRemovePin: "احذف الدبوس",
   playVenueMapLoading: "جاري تحميل الخريطة…",
   playVenueSearchUnavailable:

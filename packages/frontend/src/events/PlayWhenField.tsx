@@ -53,6 +53,7 @@ export function PlayWhenField({
             type="button"
             className="play-create__chip"
             aria-pressed={time === hour}
+            data-advance
             onClick={() => setStart(`${day || nextDay(hour)}T${hour}`)}
           >
             <bdi>{hour}</bdi>

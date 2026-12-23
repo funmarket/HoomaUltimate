@@ -111,7 +111,7 @@ test("Play Again puts one blank schedule before venue; fresh creation keeps venu
   const prefill = await readFile("packages/frontend/src/events/play-event-prefill.ts", "utf8");
   assert.match(
     page,
-    /playPrefill\.isPlayAgain \? \([\s\S]*?\{scheduleFields\}[\s\S]*?<PlayVenuePicker[\s\S]*?\{!playPrefill\.isPlayAgain \? scheduleFields : null\}/,
+    /playPrefill\.isPlayAgain \? \([\s\S]*?\{scheduleFields\}[\s\S]*?<PlayVenuePicker[\s\S]*?\{!playPrefill\.isPlayAgain \? \([\s\S]*?\{scheduleFields\}/,
   );
   assert.match(prefill, /startsAt: watchMode \|\| isPlayAgain \? ""/);
   assert.match(prefill, /endsAt: watchMode \|\| isPlayAgain \? ""/);

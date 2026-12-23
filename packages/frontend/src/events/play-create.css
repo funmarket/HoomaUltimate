@@ -260,3 +260,112 @@
 .play-create__rail--days .play-create__chip {
   text-transform: capitalize;
 }
+
+/* Guided flow: one question per screen, a thin tappable progress bar and a single Next. */
+.play-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  scroll-margin-block-start: 90px;
+}
+
+.play-steps__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.play-steps__progress {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+/* A 48px target around a 5px bar. */
+.play-create-game .play-create .play-steps__progress button {
+  flex: 1;
+  min-block-size: 48px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(var(--hooma-palette-outline), var(--hooma-palette-outline)) center /
+    100% 5px no-repeat;
+  cursor: pointer;
+}
+
+.play-create-game .play-create .play-steps__progress button[data-done="true"] {
+  background-image: linear-gradient(var(--hooma-palette-accent), var(--hooma-palette-accent));
+}
+
+.play-create-game .play-create .play-steps__back {
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 30px;
+  cursor: pointer;
+}
+
+[dir="rtl"] .play-steps__back span {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+.play-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 22px;
+  min-block-size: 46vh;
+}
+
+.play-step[hidden] {
+  display: none;
+}
+
+.play-step > h3 {
+  margin: 0;
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 28px;
+  font-weight: 800;
+}
+
+/* The screen's question already names the venue and time groups. */
+.play-step:is([data-step="where"], [data-step="when"]) fieldset > legend {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Grouped choices wrap so every option is visible without sideways scrolling. */
+.play-step[data-step="match"] .play-create__rail {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.play-create-game .play-create .play-step[data-step="match"] label.play-create__format {
+  flex: 1 0 88px;
+  min-block-size: 76px;
+}
+
+.play-create-game .play-create .play-create__publish {
+  display: grid;
+  gap: 8px;
+}
+
+.play-steps__missing {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--hooma-palette-canvas);
+  color: var(--hooma-palette-warning, var(--hooma-palette-muted));
+  font-size: 14px;
+  text-align: center;
+}
+
+.play-create-game .play-create .play-create__publish button:disabled {
+  background: color-mix(in srgb, var(--hooma-palette-accent) 40%, var(--hooma-palette-canvas));
+  cursor: default;
+}

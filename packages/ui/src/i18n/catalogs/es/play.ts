@@ -117,6 +117,12 @@ const play = {
   playVenueLocationFailed: "No se pudo obtener tu ubicación.",
   playVenueUseLocation: "Usar mi ubicación actual",
   moreOptions: "Más opciones",
+  stepNext: "Siguiente",
+  stepBack: "Atrás",
+  stepMissing: "Faltan algunos datos",
+  stepWhenTitle: "¿Cuándo empieza?",
+  stepMatchTitle: "Detalles del partido",
+  stepWhoTitle: "¿Quién puede unirse?",
   playVenueRemovePin: "Quitar marcador",
   playVenueMapLoading: "Cargando mapa…",
   playVenueSearchUnavailable:

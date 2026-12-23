@@ -112,6 +112,15 @@ test("Create Game holds the referee picker until the account loads and Publish s
     set("address", "1 Test Street");
     fireEvent.click(find<HTMLInputElement>('input[name="pitchSurface"]')!);
 
+    // Walking the screens with Next never publishes, even as Publish takes its place.
+    for (let screen = 0; screen < 3; screen += 1) {
+      await waitFor(() => assert.ok(!find<HTMLButtonElement>(".play-steps__next")!.disabled));
+      fireEvent.click(find<HTMLButtonElement>(".play-steps__next")!);
+    }
+    await waitFor(() => assert.ok(find(".event-form__primary-action")));
+    assert.equal(find(".play-steps__next"), null);
+    assert.equal(posts.length, 0);
+
     const details = find<HTMLDetailsElement>("details.play-referee-select")!;
     details.open = true;
     fireEvent(details, new Event("toggle"));
