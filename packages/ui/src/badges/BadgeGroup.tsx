@@ -33,6 +33,7 @@ function Badge({ id }: { readonly id: BadgeId }) {
       type="button"
       className="hooma-badge"
       aria-label={label}
+      title={label}
       aria-expanded={open}
       aria-controls={key}
       onClick={() =>
@@ -61,12 +62,7 @@ function Badge({ id }: { readonly id: BadgeId }) {
     >
       {!open ? <img className="hooma-badge__pin" src={pin} alt="" /> : null}
       <span id={key} hidden={!open} className="hooma-badge__expanded">
-        {open ? (
-          <>
-            <img src={expanded} alt="" />
-            <span dir="auto">{label}</span>
-          </>
-        ) : null}
+        {open ? <img src={expanded} alt="" /> : null}
       </span>
     </button>
   );

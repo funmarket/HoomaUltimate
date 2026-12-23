@@ -50,22 +50,7 @@
   inline-size: min(190px, 100%);
 }
 
-.hooma-badge__expanded > * {
-  grid-area: 1 / 1;
-}
-
 .hooma-badge__expanded img {
   display: block;
   inline-size: 100%;
-}
-
-.hooma-badge__expanded > span {
-  margin-left: 27%;
-  margin-right: 7%;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-  text-align: center;
 }

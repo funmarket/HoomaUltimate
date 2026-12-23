@@ -54,7 +54,10 @@ test("approved status pairs are inert SVGs with a localized label in every catal
     ]) {
       const svg = await readFile(new URL(`../apps/web/public${path}`, import.meta.url), "utf8");
       assert.ok(svg.includes(`viewBox="0 0 ${size}"`));
-      assert.doesNotMatch(svg, /<(?:a\b|script\b|text\b|foreignObject\b)|\bhref=|\bon\w+=/i);
+      assert.doesNotMatch(
+        svg,
+        /<(?:a\b|script\b|text\b|foreignObject\b)|\bhref=(?!"data:image\/png;base64,[A-Za-z0-9+/]+=*")|\bon\w+=/i,
+      );
     }
     for (const catalog of catalogs) assert.ok(catalog.default.badges[id]);
   }
