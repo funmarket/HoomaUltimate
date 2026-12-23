@@ -5,24 +5,28 @@ import { badgeArtwork, type BadgeId } from "../packages/ui/src/badges/registry.j
 import {
   featuredBadge,
   publisherBadge,
-  venueBadges,
+  venueBadge,
 } from "../packages/ui/src/badges/source-status.js";
 
-test("venue badge facts preserve provenance independently from known verification", () => {
-  assert.deepEqual(venueBadges({ submissionOrigin: "FANHUB", hasActiveVerifiedOwnership: true }), [
-    "by-fan",
+test("venue card displays exactly one badge, prioritizing confirmed verification", () => {
+  assert.equal(
+    venueBadge({ submissionOrigin: "FANHUB", hasActiveVerifiedOwnership: true }),
     "verified-owner",
-  ]);
-  assert.deepEqual(venueBadges({ submissionOrigin: "OWNER", hasActiveVerifiedOwnership: false }), [
-    "by-owner",
+  );
+  assert.equal(
+    venueBadge({ submissionOrigin: "OWNER", hasActiveVerifiedOwnership: false }),
     "owner-unverified",
-  ]);
-  assert.deepEqual(venueBadges({ submissionOrigin: "OWNER" }), ["by-owner"]);
-  assert.deepEqual(venueBadges({ submissionOrigin: null }), ["source-pending"]);
-  assert.deepEqual(venueBadges({ submissionOrigin: null, hasActiveVerifiedOwnership: true }), [
-    "source-pending",
+  );
+  assert.equal(venueBadge({ submissionOrigin: "OWNER" }), "by-owner");
+  assert.equal(
+    venueBadge({ submissionOrigin: "FANHUB", hasActiveVerifiedOwnership: false }),
+    "by-fan",
+  );
+  assert.equal(venueBadge({ submissionOrigin: null }), "source-pending");
+  assert.equal(
+    venueBadge({ submissionOrigin: null, hasActiveVerifiedOwnership: true }),
     "verified-owner",
-  ]);
+  );
   assert.equal(publisherBadge("VERIFIED_PLACE_OWNER"), "venue-published");
   assert.equal(publisherBadge("COMMUNITY_PUBLISHER"), "community-published");
   assert.equal(publisherBadge(null), undefined);
@@ -61,4 +65,17 @@ test("approved status pairs are inert SVGs with a localized label in every catal
     }
     for (const catalog of catalogs) assert.ok(catalog.default.badges[id]);
   }
+});
+
+test("both venue cards put their single badge in the category heading before its label", async () => {
+  const [pitch, places, shared] = await Promise.all(
+    [
+      "../packages/frontend/src/pitch/PitchTicket.tsx",
+      "../packages/frontend/src/places/PlacesPages.tsx",
+      "../packages/ui/src/badges/BadgeHeading.tsx",
+    ].map((file) => readFile(new URL(file, import.meta.url), "utf8")),
+  );
+  assert.match(pitch, /<BadgeHeading[\s\S]*?pitch-ticket__eyebrow[\s\S]*?<\/BadgeHeading>/);
+  assert.match(places, /<BadgeHeading[\s\S]*?place\.category[\s\S]*?<\/BadgeHeading>/);
+  assert.match(shared, /<Badge id=\{id\} \/>\s*\{children\}/);
 });

@@ -1,15 +1,25 @@
-.hooma-badges {
+.hooma-badge-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  row-gap: 0;
+  gap: 6px;
   min-inline-size: 0;
-  padding-block: 4px;
+  direction: ltr;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.hooma-badge-heading > :not(.hooma-badge) {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .hooma-badge {
   display: grid;
+  flex: 0 1 auto;
+  pointer-events: auto;
   place-items: center;
   padding: 0;
   min-inline-size: var(--hooma-ui-touch-target, 48px);
@@ -23,10 +33,6 @@
 
 .hooma-badge[aria-expanded="true"] {
   inline-size: 190px;
-}
-
-.hooma-badges:has(> .hooma-badge + .hooma-badge) > .hooma-badge[aria-expanded="true"] {
-  max-inline-size: calc(100% - var(--hooma-ui-touch-target, 48px) - 4px);
 }
 
 .hooma-badge:focus-visible {

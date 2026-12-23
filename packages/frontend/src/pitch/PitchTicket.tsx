@@ -1,4 +1,4 @@
-import { BadgeGroup, venueBadges } from "@hooma/ui/badges";
+import { BadgeHeading, venueBadge } from "@hooma/ui/badges";
 import { usePitchText } from "./use-pitch-text";
 import { useMemo, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
@@ -57,6 +57,17 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
 
   return (
     <article className="pitch-ticket">
+      <BadgeHeading
+        className="pitch-ticket__heading"
+        id={venueBadge({
+          submissionOrigin: item.place.submissionOrigin,
+          hasActiveVerifiedOwnership: item.hasActiveVerifiedOwnership,
+        })}
+      >
+        <p className="pitch-ticket__eyebrow" dir="auto">
+          {t("rental")}
+        </p>
+      </BadgeHeading>
       <a
         className="pitch-ticket__link"
         href={`/pitch/${item.place.id}`}
@@ -66,7 +77,6 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
           <div className="pitch-ticket__information">
             <div className="pitch-ticket__main">
               <div className="pitch-ticket__identity">
-                <p className="pitch-ticket__eyebrow">{t("rental")}</p>
                 <div className="pitch-ticket__name-wrap">
                   <h2 className="pitch-ticket__name" dir="auto">
                     {item.place.name}
@@ -142,12 +152,6 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
           )}
         </div>
       </a>
-      <BadgeGroup
-        ids={venueBadges({
-          submissionOrigin: item.place.submissionOrigin,
-          hasActiveVerifiedOwnership: item.hasActiveVerifiedOwnership,
-        })}
-      />
     </article>
   );
 }
