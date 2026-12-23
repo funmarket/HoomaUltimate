@@ -14,7 +14,7 @@ function numberQuery(value: unknown, fallback: number) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function openMatchesHandler(service: PlayService, guest: boolean) {
+function openMatchesHandler(service: PlayService) {
   return asyncHandler(async (request, response) => {
     const cursor = typeof request.query.cursor === "string" ? request.query.cursor : undefined;
     response.json(
@@ -22,20 +22,19 @@ function openMatchesHandler(service: PlayService, guest: boolean) {
         numberQuery(request.query.limit, 50),
         cursor,
         request.query.available === "1",
-        guest,
       ),
     );
   });
 }
 
-/** Signed-out browsing: public reads only, each a privacy-safe twin of a member read. */
+/** Signed-out browsing: the member reads as seen by a visitor, who may open only public games. */
 export function createPlayPublicRouter(service: PlayService): Router {
   const router = Router();
-  router.get("/open-matches", openMatchesHandler(service, true));
+  router.get("/open-matches", openMatchesHandler(service));
   router.get(
     "/matches/:eventId",
     asyncHandler(async (request, response) => {
-      response.json(await service.guestMatchDetail(String(request.params.eventId)));
+      response.json(await service.matchDetail(null, String(request.params.eventId)));
     }),
   );
   router.get(
@@ -49,7 +48,7 @@ export function createPlayPublicRouter(service: PlayService): Router {
 
 export function createPlayMemberRouter(service: PlayService): Router {
   const router = Router();
-  router.get("/open-matches", openMatchesHandler(service, false));
+  router.get("/open-matches", openMatchesHandler(service));
   router.get(
     "/matches/:eventId",
     asyncHandler(async (request, response) => {

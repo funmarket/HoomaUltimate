@@ -60,7 +60,7 @@ export function isSignedOut(reason: unknown): boolean {
   return reason instanceof HoomaApiError && reason.code === "AUTH_REQUIRED";
 }
 
-/** A browsing read: the member route, or its privacy-safe public twin when nobody is signed in. */
+/** A browsing read: the member route, or its public twin when nobody is signed in. */
 export async function requestOrGuest<T>(
   transport: HoomaTransport,
   memberPath: string,

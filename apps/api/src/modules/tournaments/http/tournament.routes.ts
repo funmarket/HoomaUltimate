@@ -23,13 +23,13 @@ export function createTournamentPublicRouter(service: TournamentService): Router
   router.get(
     "/",
     asyncHandler(async (req, res) =>
-      res.json(await service.listForGuest(tournamentListQuerySchema.parse(req.query))),
+      res.json(await service.list(tournamentListQuerySchema.parse(req.query))),
     ),
   );
   router.get(
     "/:tournamentId",
     asyncHandler(async (req, res) =>
-      res.json(await service.detailForGuest(param(req.params.tournamentId))),
+      res.json(await service.detail(null, param(req.params.tournamentId))),
     ),
   );
   router.get(

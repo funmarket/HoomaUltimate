@@ -320,10 +320,7 @@ export function EventDetailPage({
   }
   const location = isWatch
     ? event.place?.name || watchText("venuePending")
-    : event.place?.name ||
-      event.venueName ||
-      event.address ||
-      t(guest ? "guestAddress" : "venuePending");
+    : event.place?.name || event.venueName || event.address || t("venuePending");
   // A visitor sees Join like anyone else; pressing it asks for an account and comes back here.
   const canJoin =
     actions?.canJoin ??

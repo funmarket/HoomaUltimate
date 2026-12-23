@@ -57,13 +57,8 @@ function sharedPlayJoinStatus(
   return "CAN_JOIN";
 }
 
-/** A signed-in Play read carries the exact pin of an Other location game, or null. */
+/** A Play detail read carries the exact pin of an Other location game, or null. */
 type VenuePinned = { readonly venuePin: { latitude: number; longitude: number } | null };
-
-/** A registered Pitch keeps its own public address; what an organizer typed is for account holders. */
-function withoutTypedAddress(event: PublicEvent): PublicEvent {
-  return { ...event, address: null };
-}
 
 export class EventService {
   constructor(
@@ -117,20 +112,6 @@ export class EventService {
     });
   }
 
-  /** Signed-out browsing of the same open games, without a typed address. */
-  async listOpenPlayForGuest(input: Omit<EventOpenPlayListInput, "from">) {
-    const page = await this.listOpenPlay(input);
-    return { ...page, items: page.items.map(withoutTypedAddress) };
-  }
-
-  /** Never returns the pin or the organizer; anything but an open game answers as not found. */
-  async getOpenPlayForGuest(eventId: string) {
-    const access = await this.repository.access(eventId);
-    if (access?.type !== "PLAY" || access.playVisibility !== "OPEN")
-      throw new EventError("EVENT_NOT_FOUND", "Event not found");
-    return withoutTypedAddress(await this.getPublic(eventId));
-  }
-
   async getPublic(eventId: string) {
     const event = await this.repository.getPublic(eventId);
     if (!event) throw new EventError("EVENT_NOT_FOUND", "Event not found");
@@ -143,7 +124,8 @@ export class EventService {
     return event;
   }
 
-  async getVisiblePlay(eventId: string, viewerUserId: string) {
+  /** `null` is a signed-out visitor, who may open exactly the public (`OPEN`) games. */
+  async getVisiblePlay(eventId: string, viewerUserId: string | null) {
     const access = await this.repository.access(eventId);
     if (!access || access.type !== "PLAY") {
       throw new EventError("EVENT_NOT_FOUND", "Event not found");
@@ -152,9 +134,9 @@ export class EventService {
   }
 
   /** A cancelled game stays readable to its own organisers and players (read-only); other states follow Play access. */
-  private async readPlayForViewer(eventId: string, status: string, viewerUserId: string) {
+  private async readPlayForViewer(eventId: string, status: string, viewerUserId: string | null) {
     if (status === "CANCELLED") {
-      if (!(await this.repository.canViewCancelledPlay(eventId, viewerUserId)))
+      if (!viewerUserId || !(await this.repository.canViewCancelledPlay(eventId, viewerUserId)))
         throw new EventError("EVENT_NOT_FOUND", "Event not found");
       const event = await this.repository.getPublic(eventId, true, true);
       if (!event) throw new EventError("EVENT_NOT_FOUND", "Event not found");
@@ -167,23 +149,23 @@ export class EventService {
     return this.withVenuePin(event);
   }
 
-  /** The exact pin is added only to signed-in Play reads, never to the public or open lists. */
+  /** The exact pin is added only to a game the viewer may open, never to the open lists. */
   private async withVenuePin(event: PublicEvent): Promise<PublicEvent & VenuePinned> {
     const venuePin = event.placeId ? null : await this.repository.manualVenuePin(event.id);
     return { ...event, venuePin };
   }
 
-  async getVisible(eventId: string, viewerUserId?: string) {
+  async getVisible(eventId: string, viewerUserId: string | null) {
     const access = await this.repository.access(eventId);
     if (!access) throw new EventError("EVENT_NOT_FOUND", "Event not found");
-    if (access.type === "PLAY") {
-      if (!viewerUserId) throw new EventError("EVENT_NOT_FOUND", "Event not found");
-      return this.readPlayForViewer(eventId, access.status, viewerUserId);
-    }
+    if (access.type === "PLAY") return this.readPlayForViewer(eventId, access.status, viewerUserId);
     return this.getPublic(eventId);
   }
 
-  async getDirectionsVenue(userId: string, eventId: string): Promise<EventDirectionsVenue | null> {
+  async getDirectionsVenue(
+    userId: string | null,
+    eventId: string,
+  ): Promise<EventDirectionsVenue | null> {
     const event = await this.getVisible(eventId, userId);
     if (event.status !== "PUBLISHED") return null;
     if (!event.placeId) {
@@ -840,7 +822,7 @@ export class EventService {
    * (its editors also see the newest draft), the confirmed roster, and the teams the viewer
    * may edit. The organizer and the appointed lineup manager edit both.
    */
-  async lineup(userId: string, eventId: string) {
+  async lineup(userId: string | null, eventId: string) {
     await this.getVisiblePlay(eventId, userId);
     const access = await this.repository.access(eventId);
     if (!access) throw new EventError("EVENT_NOT_FOUND", "Event not found");

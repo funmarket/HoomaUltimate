@@ -592,12 +592,7 @@ export function PlayPage({
                       title={event.title}
                       description={event.description}
                       dateLabel={formatDate(event.startsAt, language)}
-                      venueName={
-                        event.place?.name ||
-                        event.venueName ||
-                        event.address ||
-                        (me ? null : t("guestAddress"))
-                      }
+                      venueName={event.place?.name || event.venueName || event.address}
                       communityName={event.community?.name ?? t("hoomaMatch")}
                       goingCount={event._count.rsvps}
                       capacity={event.capacity}

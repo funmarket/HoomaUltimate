@@ -32,11 +32,11 @@ async function serve() {
 
 const soon = () => new Date(Date.now() + 86_400_000);
 
-test("A guest browses open Play matches without address, pin, organiser or players", async () => {
+test("A guest sees a public match in full and nothing of a private one", async () => {
   const { get, close } = await serve();
   const suffix = Math.random().toString(36).slice(2, 8);
   const organiser = await db.user.create({
-    data: { presentation: { create: { username: `org_${suffix}`, displayName: "Secret Host" } } },
+    data: { presentation: { create: { username: `org_${suffix}`, displayName: "Match Host" } } },
   });
   const match = (title: string, visibility: "OPEN" | "PRIVATE", status = "PUBLISHED") =>
     db.event.create({
@@ -46,7 +46,7 @@ test("A guest browses open Play matches without address, pin, organiser or playe
         title: `${title} ${suffix}`,
         startsAt: soon(),
         timezone: "Africa/Tunis",
-        address: `12 Hidden Street ${suffix}`,
+        address: `12 Stadium Street ${suffix}`,
         status: status as "PUBLISHED",
         playDetails: {
           create: {
@@ -59,6 +59,14 @@ test("A guest browses open Play matches without address, pin, organiser or playe
           },
         },
         rsvps: { create: { userId: organiser.id, status: "CONFIRMED" } },
+        formations: {
+          create: {
+            createdByUserId: organiser.id,
+            name: `Draft ${suffix}`,
+            format: "FIVE_V_FIVE",
+            published: false,
+          },
+        },
       },
     });
   const open = await match("Open", "OPEN");
@@ -71,30 +79,34 @@ test("A guest browses open Play matches without address, pin, organiser or playe
     assert.equal(detail.status, 200);
     const event = JSON.parse(detail.text);
     assert.equal(event.title, open.title);
-    assert.equal(event.address, null);
-    assert.equal(event._count.rsvps, 1);
+    assert.equal(event.address, open.address);
+    assert.deepEqual(event.venuePin, { latitude: 36.812345, longitude: 10.123456 });
+    assert.equal(event.creator.username, `org_${suffix}`);
+    const lineup = await get(`/api/public/v1/events/${open.id}/lineup`);
+    assert.equal(JSON.parse(lineup.text).players[0].presentation.displayName, "Match Host");
+    // Spectators get no edit rights and never see an unpublished lineup.
+    assert.deepEqual(JSON.parse(lineup.text).editableTeams, []);
+    assert.equal(JSON.parse(lineup.text).lineupManager, null);
+    assert.ok(!lineup.text.includes(`Draft ${suffix}`));
+    const map = JSON.parse((await get(`/api/public/v1/events/${open.id}/directions`)).text);
+    assert.deepEqual(map.coordinates, { latitude: 36.812345, longitude: 10.123456 });
 
     assert.ok(list.text.includes(open.id));
     for (const other of [hidden, cancelled]) assert.ok(!list.text.includes(other.id));
-    for (const body of [list.text, detail.text])
-      for (const secret of [
-        "Hidden Street",
-        "36.812345",
-        "Secret Host",
-        `org_${suffix}`,
-        organiser.id,
-      ])
-        assert.ok(!body.includes(secret), `guest read exposed ${secret}`);
 
     // A private, cancelled or unknown game answers the same way, so an id reveals nothing.
-    const unknown = await get("/api/public/v1/play/matches/unknown");
-    for (const other of [hidden, cancelled])
-      assert.deepEqual(
-        JSON.parse((await get(`/api/public/v1/play/matches/${other.id}`)).text).error.code,
-        JSON.parse(unknown.text).error.code,
-      );
-    assert.equal(unknown.status, 404);
-    // The full read, with the address and the pin, still needs an account.
+    const reads = [
+      (id: string) => `/api/public/v1/play/matches/${id}`,
+      (id: string) => `/api/public/v1/events/${id}/lineup`,
+      (id: string) => `/api/public/v1/events/${id}/directions`,
+    ];
+    for (const read of reads)
+      for (const id of [hidden.id, cancelled.id, "unknown"]) {
+        const answer = await get(read(id));
+        assert.equal(answer.status, 404, read(id));
+        assert.equal(JSON.parse(answer.text).error.code, "EVENT_NOT_FOUND");
+      }
+    // The member routes themselves still need an account.
     assert.equal((await get(`/api/v1/play/matches/${open.id}`)).status, 401);
     assert.equal((await get("/api/v1/play/open-matches")).status, 401);
   } finally {
@@ -104,7 +116,7 @@ test("A guest browses open Play matches without address, pin, organiser or playe
   }
 });
 
-test("A guest browses tournaments but never sees pending entries, typed addresses or controls", async () => {
+test("A guest browses tournaments but never sees pending entries or controls", async () => {
   const { get, close } = await serve();
   const suffix = Math.random().toString(36).slice(2, 8);
   const organiser = await db.user.create({ data: {} });
@@ -113,6 +125,7 @@ test("A guest browses tournaments but never sees pending entries, typed addresse
       data: { slug: `${name}-${suffix}`, name: `${name} ${suffix}`, createdByUserId: organiser.id },
     });
   const [accepted, pending] = [await team("accepted"), await team("pending")];
+  const cupAddress = `9 Cup Lane ${suffix}`;
   const tournament = await db.tournament.create({
     data: {
       organizerUserId: organiser.id,
@@ -120,14 +133,14 @@ test("A guest browses tournaments but never sees pending entries, typed addresse
       format: "FIVE_V_FIVE",
       maxTeams: 8,
       timezone: "Africa/Tunis",
-      venue: { kind: "ADDRESS", address: `9 Hidden Lane ${suffix}` },
+      venue: { kind: "ADDRESS", address: cupAddress },
       entries: {
         create: [
           { teamId: accepted.id, registeredByUserId: organiser.id, status: "ACCEPTED" },
           { teamId: pending.id, registeredByUserId: organiser.id, status: "PENDING" },
         ],
       },
-      matches: { create: { round: 1, position: 1, venueLabel: `9 Hidden Lane ${suffix}` } },
+      matches: { create: { round: 1, position: 1, venueLabel: cupAddress } },
     },
     include: { matches: true },
   });
@@ -140,12 +153,14 @@ test("A guest browses tournaments but never sees pending entries, typed addresse
     assert.equal(detail.status, 200);
     const body = JSON.parse(detail.text);
     assert.equal(body.isOrganizer, false);
+    assert.equal(body.venue.address, cupAddress);
+    assert.equal(body.matches[0].venueLabel, cupAddress);
     assert.equal(body.entries.length, 1);
     assert.equal(body.entries[0].canWithdraw, false);
     assert.equal(body.entries[0].canCoach, false);
     assert.equal(body.entries[0].canManageLineup, false);
     for (const text of [list.text, detail.text])
-      for (const secret of [pending.id, "Hidden Lane", organiser.id])
+      for (const secret of [pending.id, organiser.id])
         assert.ok(!text.includes(secret), `guest read exposed ${secret}`);
     const matchPath = `${path}/matches/${tournament.matches[0]!.id}`;
     assert.equal((await get(`${matchPath}/viewer-stats`)).status, 200);

@@ -85,11 +85,6 @@ function toSummary(record: TournamentRecord): TournamentSummary {
   };
 }
 
-/** Signed-out browsing keeps Pitch and Community venues; an address an organizer typed is for account holders. */
-function guestVenue<T extends { venue?: TournamentVenue | undefined }>(item: T) {
-  return { ...item, venue: item.venue?.kind === "ADDRESS" ? undefined : item.venue };
-}
-
 export class TournamentService {
   constructor(
     private readonly repository: TournamentRepository,
@@ -118,23 +113,6 @@ export class TournamentService {
   async list(query: TournamentListQuery) {
     const page = await this.repository.list(query);
     return { items: page.items.map(toSummary), nextCursor: page.nextCursor };
-  }
-
-  async listForGuest(query: TournamentListQuery) {
-    const page = await this.list(query);
-    return { ...page, items: page.items.map((item) => guestVenue(item)) };
-  }
-
-  async detailForGuest(tournamentId: string) {
-    const detail = await this.detail(null, tournamentId);
-    return {
-      ...guestVenue(detail),
-      matches: detail.matches.map((match) => {
-        const safe = guestVenue(match);
-        // A label without a named venue may be an address typed as text.
-        return safe.venue ? safe : { ...safe, venueLabel: null };
-      }),
-    };
   }
 
   /**

@@ -53,19 +53,15 @@ export class PlayService {
     };
   }
 
-  openMatches(limit = 50, cursor?: string, availableOnly = false, guest = false) {
-    return this.events[guest ? "listOpenPlayForGuest" : "listOpenPlay"]({
+  openMatches(limit = 50, cursor?: string, availableOnly = false) {
+    return this.events.listOpenPlay({
       limit: Math.min(Math.max(limit, 1), 100),
       ...(cursor ? { cursor } : {}),
       ...(availableOnly ? { availableOnly } : {}),
     });
   }
 
-  guestMatchDetail(eventId: string) {
-    return this.events.getOpenPlayForGuest(eventId);
-  }
-
-  matchDetail(userId: string, eventId: string) {
+  matchDetail(userId: string | null, eventId: string) {
     return this.events.getVisiblePlay(eventId, userId);
   }
 
