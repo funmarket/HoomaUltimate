@@ -7,6 +7,7 @@ import { groupPlayBoardResponseSchema } from "@hooma/contracts/events";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { HOME_NOW_SOURCE_LIMIT } from "../apps/api/src/modules/discovery/application/home-now-card.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl)
@@ -126,6 +127,97 @@ test("Play discovery preserves Event privacy and Event-free listings", async (t)
     });
     assert.equal(communityResponse.status, 201);
     const community = (await communityResponse.json()) as { id: string };
+
+    await t.test("Home selects the newest eligible Gear Up products before the cap", async () => {
+      const { userId } = await db.userPresentation.findUniqueOrThrow({
+        where: { username: "discovery_privacy_founder" },
+        select: { userId: true },
+      });
+      const shopData = {
+        name: "Gear Up cap fixture",
+        address: "Fixture address",
+        suggestedByUserId: userId,
+        discoveries: { create: { kind: "GEAR_UP" as const } },
+        gearUpShop: {
+          create: {
+            moderationStatus: "APPROVED" as const,
+            offerTypes: ["GEAR" as const],
+            sports: ["FOOTBALL" as const],
+            categories: ["BALLS" as const],
+          },
+        },
+      };
+      const approved = await db.place.create({
+        data: { ...shopData, slug: randomUUID(), moderationStatus: "APPROVED" },
+      });
+      const pending = await db.place.create({
+        data: { ...shopData, slug: randomUUID(), moderationStatus: "PENDING" },
+      });
+      const now = Date.now();
+      const product = {
+        shopPlaceId: approved.id,
+        title: "Gear Up cap fixture",
+        description: "A football for the discovery fixture.",
+        sports: ["FOOTBALL" as const],
+        category: "BALLS" as const,
+      };
+      const idPrefix = randomUUID();
+      const older = Array.from({ length: HOME_NOW_SOURCE_LIMIT }, (_, index) => ({
+        ...product,
+        id: `${idPrefix}-${String(index).padStart(2, "0")}`,
+        createdAt: new Date(now - 120_000),
+        featuredAt: new Date(now - 1_000 - index),
+      }));
+      const newest = {
+        ...product,
+        id: randomUUID(),
+        createdAt: new Date(now - 60_000),
+        featuredAt: new Date(now - 30_000),
+      };
+      try {
+        await db.gearUpProduct.createMany({
+          data: [
+            ...older,
+            newest,
+            { ...product, createdAt: new Date(now), archivedAt: new Date(now) },
+            { ...product, createdAt: new Date(now), shopPlaceId: pending.id },
+          ],
+        });
+        const browse = await container.gearUpProductService.listPublic({
+          limit: HOME_NOW_SOURCE_LIMIT,
+        });
+        assert.deepEqual(
+          browse.items.map(({ id }) => id),
+          older.map(({ id }) => id),
+        );
+        const next = await container.gearUpProductService.listPublic({
+          limit: HOME_NOW_SOURCE_LIMIT,
+          cursor: browse.nextCursor ?? undefined,
+        });
+        assert.deepEqual(
+          next.items.map(({ id }) => id),
+          [newest.id],
+        );
+
+        for (const path of ["/api/public/v1/discovery", "/api/v1/discovery"]) {
+          const response = await fetch(`${base}${path}/now?limit=50&order=soonest`, {
+            headers: path.includes("/public/") ? {} : headers(founderCookie),
+          });
+          assert.equal(response.status, 200);
+          const { items } = discoveryNowResponseSchema.parse(await response.json());
+          assert.deepEqual(
+            items
+              .filter(({ activityType }) => activityType === "GEAR_UP_PRODUCT")
+              .map(({ sourceId }) => sourceId)
+              .sort(),
+            [newest.id, ...older.slice(0, -1).map(({ id }) => id)].sort(),
+            `${path} includes the newest eligible product and breaks cutoff ties by ID`,
+          );
+        }
+      } finally {
+        await db.place.deleteMany({ where: { id: { in: [approved.id, pending.id] } } });
+      }
+    });
 
     await t.test("Home selects eligible Arena challenges before the history page cap", async () => {
       const [viewer, other] = await Promise.all(

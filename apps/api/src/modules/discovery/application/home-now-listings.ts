@@ -17,7 +17,7 @@ import {
 
 type ListingReaders = {
   requests: Pick<RequestService, "listPublic" | "listForMember">;
-  gearUp: Pick<GearUpProductService, "listPublic">;
+  gearUp: Pick<GearUpProductService, "listHomeProducts">;
   donations: Pick<DonationService, "listDiscoverable">;
   fundMe: Pick<FundraisingService, "listPublic" | "listForMember">;
   places: Pick<PlaceService, "listHomePlaces">;
@@ -79,7 +79,7 @@ export function homeNowListings(readers: ListingReaders, now: Date, viewer?: str
         );
     },
     async () => {
-      const page = await readers.gearUp.listPublic({ limit });
+      const page = await readers.gearUp.listHomeProducts(limit);
       return page.items.map((item) =>
         homeNowCard({
           sourceDomain: "GEAR_UP",
