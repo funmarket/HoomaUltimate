@@ -203,7 +203,7 @@ const play = {
   repeat: "Repeat",
   playFrequency_CURRENT: "Current",
   playFrequency_WEEKLY: "Weekly",
-  playFrequency_BIWEEKLY: "Every two weeks",
+  playFrequency_BIWEEKLY: "Bi-Weekly",
   playFrequency_MONTHLY: "Monthly",
   playMatchFrequency: "Match frequency",
   playFrequencyHint: "Shown on the match page. No extra games are created.",
