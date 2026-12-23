@@ -1,3 +1,5 @@
+@import "./now-live-badge.css";
+
 .hooma-now {
   margin-top: clamp(34px, 8vw, 58px);
   padding: clamp(18px, 4vw, 28px);
@@ -39,31 +41,6 @@
   color: var(--hooma-palette-muted);
   font-size: var(--hooma-ui-body);
   line-height: 1.45;
-}
-
-.hooma-now__live {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 4px;
-  padding: 8px 11px;
-  border: 1px solid color-mix(in srgb, var(--app-positive) 45%, transparent);
-  border-radius: 999px;
-  color: var(--app-positive);
-  background: color-mix(in srgb, var(--app-positive) 8%, transparent);
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.11em;
-}
-
-.hooma-now__live > span {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 12px currentColor;
-  animation: hooma-now-live-pulse 1.8s ease-in-out infinite;
 }
 
 .hooma-now-list {
@@ -386,18 +363,6 @@ p.hooma-now__state,
   text-align: center;
 }
 
-@keyframes hooma-now-live-pulse {
-  0%,
-  100% {
-    opacity: 0.58;
-    transform: scale(0.88);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
-}
-
 @keyframes hooma-now-card-pulse {
   0%,
   100% {
@@ -591,10 +556,6 @@ p.hooma-now__state,
     gap: 10px;
   }
 
-  .hooma-now__live {
-    padding: 7px 9px;
-  }
-
   .hooma-now-card__body,
   .hooma-now-card__expansion {
     padding-inline: 13px;
@@ -618,7 +579,6 @@ p.hooma-now__state,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hooma-now__live > span,
   .hooma-now-card__dot {
     animation: none;
   }

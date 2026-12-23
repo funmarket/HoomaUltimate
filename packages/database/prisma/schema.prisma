@@ -1330,6 +1330,7 @@ model PlayEventDetails {
   pitchContribution Json?
   shareHoomaId String?
   shareAthletesId String?
+  homeNowShared Boolean?
   shareHooma Community? @relation("PlayShareHooma", fields: [shareHoomaId], references: [id], onDelete: SetNull)
   shareAthletes AthletesCommunity? @relation("PlayShareAthletes", fields: [shareAthletesId], references: [id], onDelete: SetNull)
   @@index([shareHoomaId])

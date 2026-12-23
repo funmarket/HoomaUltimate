@@ -152,9 +152,16 @@ function update(
   return row;
 }
 
-function filters(input: FundraiserListQuery): Prisma.FundraiserWhereInput {
+function filters(
+  input: FundraiserListQuery & { readonly discoveryAt?: Date },
+): Prisma.FundraiserWhereInput {
   return {
-    status: { in: ["ACTIVE", "PAUSED", "COMPLETED", "CANCELLED", "EXPIRED"] },
+    status: input.discoveryAt
+      ? "ACTIVE"
+      : { in: ["ACTIVE", "PAUSED", "COMPLETED", "CANCELLED", "EXPIRED"] },
+    ...(input.discoveryAt
+      ? { AND: [{ OR: [{ deadline: null }, { deadline: { gt: input.discoveryAt } }] }] }
+      : {}),
     ...(input.category ? { category: input.category } : {}),
     ...(input.q
       ? {
@@ -203,7 +210,9 @@ export class PrismaFundraiserRepository implements FundraiserRepository, Fundrai
     return campaign(row);
   }
 
-  async listPublic(input: FundraiserListQuery): Promise<FundraiserPage> {
+  async listPublic(
+    input: FundraiserListQuery & { readonly discoveryAt?: Date },
+  ): Promise<FundraiserPage> {
     return this.page(
       {
         ...filters(input),
@@ -216,7 +225,7 @@ export class PrismaFundraiserRepository implements FundraiserRepository, Fundrai
   async listVisibleToMember(
     _userId: string,
     context: FundraiserVisibilityContext,
-    input: FundraiserListQuery,
+    input: FundraiserListQuery & { readonly discoveryAt?: Date },
   ): Promise<FundraiserPage> {
     return this.page(
       {
@@ -757,7 +766,7 @@ export class PrismaFundraiserRepository implements FundraiserRepository, Fundrai
 
   private async page(
     where: Prisma.FundraiserWhereInput,
-    input: FundraiserListQuery,
+    input: FundraiserListQuery & { readonly discoveryAt?: Date },
   ): Promise<FundraiserPage> {
     const rows = await this.db.fundraiser.findMany({
       where: { ...where, ...(input.cursor ? { id: { lt: input.cursor } } : {}) },

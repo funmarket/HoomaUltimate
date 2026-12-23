@@ -318,11 +318,18 @@ export class PrismaRideOfferRepository
       : Prisma.sql`"CommunityMembership"`;
     const targetColumn = athlete ? Prisma.sql`"athletesCommunityId"` : Prisma.sql`"communityId"`;
     const rows = await this.db.$queryRaw<
-      Array<Omit<RideCommunityBoardOffer, "departureAt"> & { departureAt: Date }>
+      Array<
+        Omit<RideCommunityBoardOffer, "departureAt" | "hasVehiclePhoto"> & {
+          departureAt: Date;
+          hasVehiclePhoto: boolean;
+        }
+      >
     >`
       SELECT offer.id, offer."originAreaLabel", offer."departureAt",
         COALESCE(event.title, place.name, offer."customDestinationLabel") AS "destinationLabel",
-        (offer."totalSeats" - seats.occupied)::integer AS "availableSeats"
+        (offer."totalSeats" - seats.occupied)::integer AS "availableSeats",
+        EXISTS (SELECT 1 FROM "RideOfferVehiclePhoto" photo WHERE photo."rideOfferId" = offer.id)
+          AS "hasVehiclePhoto"
       FROM ${audienceTable} audience
       JOIN ${communityTable} community ON community.id = audience.${targetColumn} AND community.status = 'ACTIVE'
       JOIN "RideOffer" offer ON offer.id = audience."rideOfferId"
@@ -348,7 +355,11 @@ export class PrismaRideOfferRepository
       ORDER BY offer."departureAt", offer.id
       LIMIT ${limit}
     `;
-    return rows.map((row) => ({ ...row, departureAt: row.departureAt.toISOString() }));
+    return rows.map(({ hasVehiclePhoto, departureAt, ...row }) => ({
+      ...row,
+      departureAt: departureAt.toISOString(),
+      ...(hasVehiclePhoto ? { hasVehiclePhoto: true as const } : {}),
+    }));
   }
 
   async getCommunityTargets(userId: string, offerId: string) {

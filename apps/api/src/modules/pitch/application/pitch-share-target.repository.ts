@@ -96,7 +96,7 @@ export interface PitchShareTargetRepository {
     limit: number,
     viewerUserId: string,
     canPromote: boolean,
-  ): Promise<PitchBoardBookingCard[]>;
+  ): Promise<Array<{ bookingKey: string; card: PitchBoardBookingCard }>>;
 }
 
 /**

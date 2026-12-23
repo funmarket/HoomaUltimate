@@ -202,6 +202,7 @@ import { RedisWhistleStore } from "../modules/whistle/infrastructure/redis-whist
 import { UserNotificationService } from "../modules/notifications/application/user-notification.service.js";
 import { PrismaUserNotificationRepository } from "../modules/notifications/infrastructure/prisma-user-notification.repository.js";
 import { DiscoveryService } from "../modules/discovery/application/discovery.service.js";
+import { createHomeNowSources } from "../modules/discovery/application/home-now-sources.js";
 import { PrismaDiscoveryRepository } from "../modules/discovery/infrastructure/prisma-discovery.repository.js";
 import { ReadinessService } from "../modules/system/application/readiness.service.js";
 import { PrismaReadinessProbe } from "../modules/system/infrastructure/prisma-readiness.probe.js";
@@ -832,7 +833,33 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       }),
   );
   const discoveryRepository = new PrismaDiscoveryRepository(database);
-  const discoveryService = new DiscoveryService(discoveryRepository);
+  const homeNowSources = createHomeNowSources(
+    {
+      requests: requestService,
+      gearUp: gearUpProductService,
+      donations: donationService,
+      fundMe: fundraisingService,
+      places: placeService,
+      rides: rideService,
+    },
+    {
+      async groups(userId) {
+        const [hoomas, athletes] = await Promise.all([
+          rideReferenceReader.listActiveMembershipCommunities(userId),
+          rideReferenceReader.listActiveMembershipAthletes(userId),
+        ]);
+        return [
+          ...hoomas.map(({ id, name }) => ({ kind: "HOOMA" as const, targetId: id, name })),
+          ...athletes.map(({ id, name }) => ({ kind: "ATHLETES" as const, targetId: id, name })),
+        ];
+      },
+      events: eventService,
+      pitch: pitchShareTargetService,
+      rides: rideService,
+      arena: arenaChallengeService,
+    },
+  );
+  const discoveryService = new DiscoveryService(discoveryRepository, homeNowSources);
 
   return {
     eventShareService,

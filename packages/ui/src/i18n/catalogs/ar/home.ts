@@ -16,6 +16,9 @@ const home: HomeCatalog = {
     requests: "معدات ودعم",
   },
   now: {
+    partial: "بعض النشاطات موش متاحة توّا.",
+    clearLocation: "طفي تحديد الموقع",
+    locationUnavailable: "الموقع موش متاح. البطاقات تبقى مرتّبة حسب وقت البداية.",
     eyebrow: "أخبار الحومة",
     introFocused: "مجتمعك على HOOMA أولًا، ثم آخر الأنشطة على HOOMA.",
     intro: "آخر الأنشطة على HOOMA.",

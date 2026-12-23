@@ -1,5 +1,32 @@
 import { openPlayCapacitySql, Prisma, type PrismaClient } from "@hooma/database";
+import { readWatchCulturalDetails } from "../../events/infrastructure/prisma-watch-cultural-details.js";
 import type { DiscoveryRecord, DiscoveryRepository } from "../application/discovery.repository.js";
+
+const discoveryVenueSelect = {
+  name: true,
+  city: true,
+  houma: true,
+  latitude: true,
+  longitude: true,
+  timezone: true,
+  moderationStatus: true,
+  archivedAt: true,
+  images: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: 1, select: { imageUrl: true } },
+} satisfies Prisma.PlaceSelect;
+
+type Venue = Prisma.PlaceGetPayload<{ select: typeof discoveryVenueSelect }>;
+
+function projectPublicVenue(place: Venue | null) {
+  if (!place || place.moderationStatus !== "APPROVED" || place.archivedAt !== null) return null;
+  return {
+    name: place.name,
+    coverUrl: place.images[0]?.imageUrl ?? null,
+    point:
+      place.latitude !== null && place.longitude !== null
+        ? { latitude: place.latitude.toNumber(), longitude: place.longitude.toNumber() }
+        : null,
+  };
+}
 
 export class PrismaDiscoveryRepository implements DiscoveryRepository {
   constructor(private readonly db: PrismaClient) {}
@@ -11,22 +38,24 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
     readonly gamerActiveSince: Date;
     readonly limit: number;
   }): Promise<DiscoveryRecord[]> {
-    const [events, teamGames, gamerMatches] = await Promise.all([
+    const [{ events, watchDetails }, teamGames, gamerMatches] = await Promise.all([
       this.db.$transaction(
         async (tx) => {
           const plays = await tx.$queryRaw<{ id: string }[]>`
           SELECT e.id FROM "Event" e
           JOIN "PlayEventDetails" play ON play."eventId" = e.id
-          JOIN "Community" community ON community.id = e."communityId"
+          LEFT JOIN "Community" community ON community.id = e."communityId"
           WHERE e.type = 'PLAY' AND e.status = 'PUBLISHED' AND play.visibility = 'OPEN'
-            AND community.visibility = 'PUBLIC'
+            AND (e."communityId" IS NULL OR community.visibility = 'PUBLIC')
+            AND (play."homeNowShared" IS TRUE OR
+              (play."homeNowShared" IS NULL AND community.visibility = 'PUBLIC'))
             AND e."startsAt" > CAST(${input.now.toISOString()} AS timestamp)
             AND e."startsAt" <= CAST(${input.lookaheadUntil.toISOString()} AS timestamp)
             AND ${openPlayCapacitySql}
           ORDER BY e."startsAt", e.id
           LIMIT ${input.limit}
         `;
-          return tx.event.findMany({
+          const events = await tx.event.findMany({
             where: {
               status: "PUBLISHED",
               startsAt: { lte: input.lookaheadUntil },
@@ -36,8 +65,9 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
                   type: "WATCH",
                   place: { moderationStatus: "APPROVED", archivedAt: null },
                   OR: [
-                    { startsAt: { gte: input.justStartedSince } },
+                    { startsAt: { gt: input.now } },
                     { endsAt: { gt: input.now } },
+                    { endsAt: null, startsAt: { gt: input.justStartedSince } },
                   ],
                 },
               ],
@@ -51,10 +81,16 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
               description: true,
               startsAt: true,
               endsAt: true,
+              timezone: true,
               community: { select: { id: true, name: true, city: true, houma: true } },
-              place: { select: { city: true, houma: true } },
+              place: { select: discoveryVenueSelect },
             },
           });
+          const watchDetails = await readWatchCulturalDetails(
+            tx,
+            events.filter(({ type }) => type === "WATCH").map(({ id }) => id),
+          );
+          return { events, watchDetails };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
       ),
@@ -94,6 +130,7 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
             },
           },
           awayTeam: { select: { name: true } },
+          place: { select: discoveryVenueSelect },
         },
       }),
       this.db.gamerChallenge.findMany({
@@ -126,7 +163,6 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
     return [
       ...events.flatMap((event): DiscoveryRecord[] => {
         if (event.type === "PLAY") {
-          if (!event.community) return [];
           return [
             {
               kind: "EVENT",
@@ -136,11 +172,13 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
               description: event.description,
               startsAt: event.startsAt,
               endsAt: event.endsAt,
+              timeZone: event.timezone,
+              publicVenue: projectPublicVenue(event.place),
               context: {
-                communityId: event.community.id,
-                communityName: event.community.name,
-                city: event.community.city,
-                houma: event.community.houma,
+                communityId: event.community?.id ?? null,
+                communityName: event.community?.name ?? null,
+                city: event.community?.city ?? null,
+                houma: event.community?.houma ?? null,
               },
             },
           ];
@@ -156,6 +194,9 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
             description: event.description,
             startsAt: event.startsAt,
             endsAt: event.endsAt,
+            timeZone: event.timezone,
+            publicVenue: projectPublicVenue(event.place),
+            coverUrl: watchDetails.get(event.id)?.imageUrl ?? null,
             context: {
               communityId: null,
               communityName: null,
@@ -174,6 +215,11 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
             id: game.id,
             scheduledAt: game.scheduledAt,
             endsAt: game.endsAt,
+            timeZone:
+              game.place?.moderationStatus === "APPROVED" && game.place.archivedAt === null
+                ? game.place.timezone
+                : null,
+            publicVenue: projectPublicVenue(game.place),
             homeTeamId: game.homeTeam.id,
             homeTeamName: game.homeTeam.name,
             awayTeamName: game.awayTeam.name,

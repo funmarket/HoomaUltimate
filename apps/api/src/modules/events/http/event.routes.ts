@@ -391,6 +391,22 @@ export function createEventMemberRouter(
   router.delete("/:eventId/attendance/:userId/no-show", noShowRoute("clearNoShow"));
   router.put("/:eventId/attendance/:userId/attended", noShowRoute("markAttended"));
   router.delete("/:eventId/attendance/:userId/attended", noShowRoute("clearAttended"));
+  router.get(
+    "/:eventId/home-now-share",
+    asyncHandler(async (request, response) => {
+      response.setHeader("cache-control", "private, no-store");
+      response.json(
+        await service.playHomeShare(getAuth(request).userId, String(request.params.eventId)),
+      );
+    }),
+  );
+  const changeHomeShare = (shared: boolean) =>
+    asyncHandler(async (request, response) => {
+      await service.playHomeShare(getAuth(request).userId, String(request.params.eventId), shared);
+      response.status(204).end();
+    });
+  router.put("/:eventId/home-now-share", changeHomeShare(true));
+  router.delete("/:eventId/home-now-share", changeHomeShare(false));
   router.post(
     "/:eventId/community-share",
     asyncHandler(async (request, response) => {

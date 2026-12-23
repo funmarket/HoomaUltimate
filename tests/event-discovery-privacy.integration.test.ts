@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
+import { discoveryNowResponseSchema } from "@hooma/contracts/discovery";
 import { groupPlayBoardResponseSchema } from "@hooma/contracts/events";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { HOME_NOW_SOURCE_LIMIT } from "../apps/api/src/modules/discovery/application/home-now-card.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl)
@@ -104,9 +106,10 @@ async function openMatchIds(base: string, cookie: string) {
   return body.items.map((item) => item.id);
 }
 
-test("Play discovery preserves Event privacy and Event-free listings", async () => {
+test("Play discovery preserves Event privacy and Event-free listings", async (t) => {
   await resetDatabase();
-  const app = createApp(config, createContainer(config));
+  const container = createContainer(config);
+  const app = createApp(config, container);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
@@ -124,6 +127,208 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     });
     assert.equal(communityResponse.status, 201);
     const community = (await communityResponse.json()) as { id: string };
+
+    await t.test("Home selects the newest eligible Gear Up products before the cap", async () => {
+      const { userId } = await db.userPresentation.findUniqueOrThrow({
+        where: { username: "discovery_privacy_founder" },
+        select: { userId: true },
+      });
+      const shopData = {
+        name: "Gear Up cap fixture",
+        address: "Fixture address",
+        suggestedByUserId: userId,
+        discoveries: { create: { kind: "GEAR_UP" as const } },
+        gearUpShop: {
+          create: {
+            moderationStatus: "APPROVED" as const,
+            offerTypes: ["GEAR" as const],
+            sports: ["FOOTBALL" as const],
+            categories: ["BALLS" as const],
+          },
+        },
+      };
+      const approved = await db.place.create({
+        data: { ...shopData, slug: randomUUID(), moderationStatus: "APPROVED" },
+      });
+      const pending = await db.place.create({
+        data: { ...shopData, slug: randomUUID(), moderationStatus: "PENDING" },
+      });
+      const now = Date.now();
+      const product = {
+        shopPlaceId: approved.id,
+        title: "Gear Up cap fixture",
+        description: "A football for the discovery fixture.",
+        sports: ["FOOTBALL" as const],
+        category: "BALLS" as const,
+      };
+      const idPrefix = randomUUID();
+      const older = Array.from({ length: HOME_NOW_SOURCE_LIMIT }, (_, index) => ({
+        ...product,
+        id: `${idPrefix}-${String(index).padStart(2, "0")}`,
+        createdAt: new Date(now - 120_000),
+        featuredAt: new Date(now - 1_000 - index),
+      }));
+      const newest = {
+        ...product,
+        id: randomUUID(),
+        createdAt: new Date(now - 60_000),
+        featuredAt: new Date(now - 30_000),
+      };
+      try {
+        await db.gearUpProduct.createMany({
+          data: [
+            ...older,
+            newest,
+            { ...product, createdAt: new Date(now), archivedAt: new Date(now) },
+            { ...product, createdAt: new Date(now), shopPlaceId: pending.id },
+          ],
+        });
+        const browse = await container.gearUpProductService.listPublic({
+          limit: HOME_NOW_SOURCE_LIMIT,
+        });
+        assert.deepEqual(
+          browse.items.map(({ id }) => id),
+          older.map(({ id }) => id),
+        );
+        const next = await container.gearUpProductService.listPublic({
+          limit: HOME_NOW_SOURCE_LIMIT,
+          cursor: browse.nextCursor ?? undefined,
+        });
+        assert.deepEqual(
+          next.items.map(({ id }) => id),
+          [newest.id],
+        );
+
+        for (const path of ["/api/public/v1/discovery", "/api/v1/discovery"]) {
+          const response = await fetch(`${base}${path}/now?limit=50&order=soonest`, {
+            headers: path.includes("/public/") ? {} : headers(founderCookie),
+          });
+          assert.equal(response.status, 200);
+          const { items } = discoveryNowResponseSchema.parse(await response.json());
+          assert.deepEqual(
+            items
+              .filter(({ activityType }) => activityType === "GEAR_UP_PRODUCT")
+              .map(({ sourceId }) => sourceId)
+              .sort(),
+            [newest.id, ...older.slice(0, -1).map(({ id }) => id)].sort(),
+            `${path} includes the newest eligible product and breaks cutoff ties by ID`,
+          );
+        }
+      } finally {
+        await db.place.deleteMany({ where: { id: { in: [approved.id, pending.id] } } });
+      }
+    });
+
+    await t.test("Home selects eligible Arena challenges before the history page cap", async () => {
+      const [viewer, other] = await Promise.all(
+        ["discovery_privacy_founder", "discovery_privacy_outsider"].map((username) =>
+          db.userPresentation.findUniqueOrThrow({ where: { username }, select: { userId: true } }),
+        ),
+      );
+      const outside = await db.user.create({
+        data: {
+          presentation: { create: { username: "home_arena_outside", displayName: "Outside" } },
+        },
+      });
+      const now = Date.now();
+      const make = (
+        status: "ACCEPTED" | "CANCELLED" | "RESULT_PENDING" | "PENDING",
+        age: number,
+        expiresAt = new Date(now + 60_000),
+      ) => ({
+        id: randomUUID(),
+        pairKey: randomUUID(),
+        sport: "GYM_FITNESS" as const,
+        ruleSet: "PUSH_UPS_60_SECONDS_V1" as const,
+        challengerUserId: viewer.userId,
+        challengedUserId: other.userId,
+        status,
+        createdAt: new Date(now - age),
+        expiresAt,
+      });
+      const accepted = make("ACCEPTED", 60_000);
+      const resultPending = make("RESULT_PENDING", 59_000);
+      const pending = { ...make("PENDING", 58_000), challengedUserId: outside.id };
+      const expiredPending = make("PENDING", 57_000, new Date(now - 30_000));
+      const unrelated = { ...make("ACCEPTED", 56_000), challengerUserId: outside.id };
+      const closed = Array.from({ length: 25 }, (_, i) => make("CANCELLED", 30_000 - i));
+      const fixtures = [accepted, resultPending, pending, expiredPending, unrelated, ...closed];
+      try {
+        await db.arenaChallenge.createMany({ data: fixtures });
+        const response = await fetch(`${base}/api/v1/discovery/now?limit=50`, {
+          headers: headers(founderCookie),
+        });
+        assert.equal(response.status, 200);
+        const { items } = discoveryNowResponseSchema.parse(await response.json());
+        assert.deepEqual(
+          items
+            .filter(({ activityType }) => activityType === "ARENA_CHALLENGE")
+            .map(({ sourceId }) => sourceId)
+            .sort(),
+          [accepted.id, pending.id, resultPending.id].sort(),
+        );
+        assert.equal(
+          (await db.arenaChallenge.findUniqueOrThrow({ where: { id: expiredPending.id } })).status,
+          "PENDING",
+        );
+        const history = await container.arenaChallengeService.listMine(viewer.userId);
+        assert.equal(history.items.length, 25);
+        assert.ok(history.items.every(({ status }) => status === "CANCELLED"));
+        assert.ok(history.nextCursor);
+        const next = await container.arenaChallengeService.listMine(
+          viewer.userId,
+          history.nextCursor,
+        );
+        assert.ok(next.items.some(({ id }) => id === accepted.id));
+      } finally {
+        await db.arenaChallenge.deleteMany({ where: { id: { in: fixtures.map(({ id }) => id) } } });
+        await db.user.delete({ where: { id: outside.id } });
+      }
+    });
+
+    await t.test("ended Watch events cannot use capped Home slots", async () => {
+      const { userId } = await db.userPresentation.findUniqueOrThrow({
+        where: { username: "discovery_privacy_founder" },
+        select: { userId: true },
+      });
+      const venue = await db.place.create({
+        data: {
+          name: "Watch cap fixture",
+          slug: randomUUID(),
+          address: "Fixture address",
+          moderationStatus: "APPROVED",
+          suggestedByUserId: userId,
+        },
+      });
+      const now = new Date();
+      const watch = (starts: number, ends: number | null) => ({
+        id: randomUUID(),
+        type: "WATCH" as const,
+        timezone: "Africa/Tunis",
+        title: "Watch cap fixture",
+        placeId: venue.id,
+        createdByUserId: userId,
+        startsAt: new Date(+now + starts),
+        endsAt: ends === null ? null : new Date(+now + ends),
+      });
+      const upcoming = watch(60_000, 120_000);
+      const running = watch(-30_000, 90_000);
+      const recentNoEnd = watch(-10_000, null);
+      const oldNoEnd = watch(-30 * 60_000, null);
+      const ended = Array.from({ length: 9 }, (_, index) => watch(-600_000 + index, -60_000));
+      try {
+        await db.event.createMany({ data: [upcoming, running, recentNoEnd, oldNoEnd, ...ended] });
+        // The core source reads three slots per response slot.
+        const { items } = await container.discoveryService.now(now, 3, undefined, "soonest");
+        assert.deepEqual(
+          items.map(({ sourceId }) => sourceId).sort(),
+          [upcoming.id, running.id, recentNoEnd.id].sort(),
+        );
+      } finally {
+        await db.event.deleteMany({ where: { placeId: venue.id } });
+        await db.place.delete({ where: { id: venue.id } });
+      }
+    });
 
     const localFixture = {
       type: "PLAY",
@@ -149,6 +354,46 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     assert.equal(createdLocal.status, 201);
     const savedLocal = await createdLocal.json();
     assert.equal(savedLocal.communityId, null);
+    const getHome = async () => {
+      const response = await fetch(`${base}/api/public/v1/discovery/now?limit=50&order=soonest`);
+      assert.equal(response.status, 200);
+      return discoveryNowResponseSchema.parse(await response.json()).items;
+    };
+    const homeShare = (id: string, cookie: string, method: string) =>
+      fetch(`${base}/api/v1/events/${id}/home-now-share`, { method, headers: headers(cookie) });
+    assert.ok(!(await getHome()).some((item) => item.sourceId === savedLocal.id));
+    assert.equal((await homeShare(savedLocal.id, founderCookie, "PUT")).status, 403);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      assert.equal((await homeShare(savedLocal.id, outsiderCookie, "PUT")).status, 204);
+    }
+    const homeItems = (await getHome()).filter((item) => item.sourceId === savedLocal.id);
+    assert.equal(homeItems.length, 1);
+    assert.ok(!JSON.stringify(homeItems).includes(localFixture.address));
+    assert.equal((await homeShare(savedLocal.id, outsiderCookie, "DELETE")).status, 204);
+    assert.ok(!(await getHome()).some((item) => item.sourceId === savedLocal.id));
+    const optedIn = await createLocal({
+      ...localFixture,
+      play: { ...localFixture.play, shareToHomeNow: true },
+    });
+    assert.equal(optedIn.status, 201);
+    const { id: optedInId } = await optedIn.json();
+    assert.ok((await getHome()).some((item) => item.sourceId === optedInId));
+    const privateOptIn = await createLocal({
+      ...localFixture,
+      play: { ...localFixture.play, visibility: "PRIVATE", shareToHomeNow: true },
+    });
+    assert.equal(privateOptIn.status, 400);
+    assert.equal((await homeShare(optedInId, outsiderCookie, "GET")).status, 200);
+    const pastKickoff = new Date(Date.now() - 1_000);
+    await db.event.update({ where: { id: optedInId }, data: { startsAt: pastKickoff } });
+    assert.ok(!(await getHome()).some((item) => item.sourceId === optedInId));
+    assert.equal((await homeShare(optedInId, outsiderCookie, "PUT")).status, 409);
+    assert.equal((await homeShare(optedInId, outsiderCookie, "DELETE")).status, 204);
+    await db.event.update({
+      where: { id: optedInId },
+      data: { startsAt: new Date(localFixture.startsAt) },
+    });
+
     assert.equal(savedLocal.title, "5 v 5");
     assert.equal(savedLocal.address, localFixture.address);
     assert.equal(savedLocal.playDetails.reconfirmationEnabled, true);
@@ -234,6 +479,29 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
       assert.equal(response.status, 400);
       assert.equal((await response.json()).error.code, "VALIDATION_ERROR");
     }
+    await t.test("Home opt-out removes a shared game only from Home until re-shared", async () => {
+      const signedInHome = async () => {
+        const response = await fetch(`${base}/api/v1/discovery/now?limit=50`, {
+          headers: headers(founderCookie),
+        });
+        assert.equal(response.status, 200);
+        return discoveryNowResponseSchema.parse(await response.json()).items;
+      };
+      const present = (items: { sourceId: string }[]) =>
+        items.some(({ sourceId }) => sourceId === postedId);
+      assert.ok(present(await signedInHome()), "an undecided game retains its member placement");
+      assert.ok(!present(await getHome()), "an undecided community-free game stays off guest Home");
+      for (const [method, expected] of [
+        ["PUT", true],
+        ["DELETE", false],
+        ["PUT", true],
+      ] as const) {
+        assert.equal((await homeShare(postedId, founderCookie, method)).status, 204);
+        assert.equal(present(await getHome()), expected, `guest after ${method}`);
+        assert.equal(present(await signedInHome()), expected, `member after ${method}`);
+        assert.ok((await boardItems(founderCookie, groupPath)).some(({ id }) => id === postedId));
+      }
+    });
     const eventReadback = await fetch(`${base}/api/v1/play/matches/${postedId}`, {
       headers: { cookie: outsiderCookie },
     });
@@ -383,6 +651,335 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
       (await homePlayIds()).includes(openEvent.id),
       "Home shows eligible Play before kickoff",
     );
+    const eventOwner = await db.event.findUniqueOrThrow({
+      where: { id: openEvent.id },
+      select: { createdByUserId: true },
+    });
+    const venue = await db.place.create({
+      data: {
+        name: "Approved pitch fixture",
+        slug: "approved-pitch-discovery-fixture",
+        suggestedByUserId: eventOwner.createdByUserId,
+        address: "Not part of the Home projection",
+        latitude: 36.8,
+        longitude: 10.18,
+        moderationStatus: "APPROVED",
+        discoveries: { create: [{ kind: "WATCH_SPOT" }, { kind: "GEAR_UP" }] },
+        gearUpShop: {
+          create: {
+            moderationStatus: "APPROVED",
+            offerTypes: ["GEAR"],
+            sports: ["FOOTBALL"],
+            categories: ["BALLS"],
+          },
+        },
+        images: { create: { imageUrl: "https://example.test/approved-pitch.webp" } },
+      },
+    });
+    try {
+      const owner = eventOwner.createdByUserId;
+      const product = await db.gearUpProduct.create({
+        data: {
+          shopPlaceId: venue.id,
+          title: "Fixture football",
+          description: "Practice football",
+          sports: ["FOOTBALL"],
+          category: "BALLS",
+        },
+      });
+      const taxonomy = await db.helpTaxonomySubcategory.create({
+        data: {
+          id: "home-fixture-category",
+          requestType: "SPORT",
+          sport: "OTHER",
+          slug: "home-fixture-category",
+          label: "Fixture category",
+          sortOrder: 900,
+        },
+      });
+      const need = await db.helpTaxonomyNeed.create({
+        data: {
+          id: "home-fixture-need",
+          subcategoryId: taxonomy.id,
+          slug: "home-fixture-need",
+          label: "Fixture need",
+          kind: "PRODUCT",
+          sortOrder: 900,
+          surfaces: { create: [{ surface: "DONATIONS" }] },
+        },
+      });
+      const donation = await db.donationOffer.create({
+        data: {
+          createdByUserId: owner,
+          audienceScope: "PUBLIC",
+          donationType: "SPORT",
+          sport: "OTHER",
+          subcategoryId: taxonomy.id,
+          needId: need.id,
+          title: "Fixture donation",
+          description: "One donated item",
+          quantityOffered: 2,
+          condition: "GOOD",
+        },
+      });
+      const sharedFixture = {
+        createdByUserId: owner,
+        category: "ITEM" as const,
+        description: "Fixture description not projected on Home",
+        fullAddress: "Home fixture private address",
+      };
+      const [publicHelp, memberHelp, expiredHelp, fundraiser, offer, memberRide] =
+        await Promise.all([
+          db.helpRequest.create({
+            data: { ...sharedFixture, title: "Public fixture request", audienceScope: "PUBLIC" },
+          }),
+          db.helpRequest.create({
+            data: {
+              ...sharedFixture,
+              title: "Member fixture request",
+              audienceScope: "HOOMA_COMMUNITY",
+              audienceCommunityId: community.id,
+            },
+          }),
+          db.helpRequest.create({
+            data: {
+              ...sharedFixture,
+              title: "Expired fixture request",
+              audienceScope: "PUBLIC",
+              expiresAt: new Date(Date.now() - 60_000),
+            },
+          }),
+          db.fundraiser.create({
+            data: {
+              createdByUserId: owner,
+              audienceScope: "PUBLIC",
+              category: "EQUIPMENT_GEAR",
+              title: "Fixture equipment fund",
+              summary: "Training equipment",
+              description: "Training equipment fund",
+              goalAmountMinor: 10000,
+              currency: "TND",
+            },
+          }),
+          db.rideOffer.create({
+            data: {
+              driverUserId: owner,
+              customDestinationLabel: "Fixture destination",
+              originAreaLabel: "Fixture area",
+              originLocationLabel: sharedFixture.fullAddress,
+              originLatitude: 36.8,
+              originLongitude: 10.2,
+              departureAt: new Date(Date.now() + 3_600_000),
+              totalSeats: 2,
+            },
+          }),
+          db.rideRequest.create({
+            data: {
+              requesterUserId: owner,
+              customDestinationLabel: "Member Ride destination",
+              pickupAreaLabel: "Member Ride area",
+              pickupLocationLabel: sharedFixture.fullAddress,
+              desiredDepartureAt: new Date(Date.now() + 3_600_000),
+              expiresAt: new Date(Date.now() + 1_800_000),
+              passengerCount: 2,
+              audienceScope: "COMMUNITY",
+              communityAudiences: { create: { communityId: community.id } },
+            },
+          }),
+        ]);
+      const board = async (cookie?: string) => {
+        const path = cookie ? "/api/v1/discovery/now" : "/api/public/v1/discovery/now";
+        const response = await fetch(`${base}${path}?limit=50&order=soonest`, {
+          headers: cookie ? headers(cookie) : undefined,
+        });
+        assert.equal(response.status, 200);
+        if (cookie) assert.equal(response.headers.get("cache-control"), "private, no-store");
+        const payload = discoveryNowResponseSchema.parse(await response.json());
+        assert.notEqual(payload.partial, true, "all canonical readers succeeded");
+        assert.ok(!JSON.stringify(payload).includes(sharedFixture.fullAddress));
+        return payload.items;
+      };
+      try {
+        assert.equal((await fetch(`${base}/api/v1/discovery/now?order=soonest`)).status, 401);
+        const publicItems = await board();
+        for (const [type, sourceId] of [
+          ["HELP_REQUEST", publicHelp.id],
+          ["FUNDRAISER", fundraiser.id],
+          ["RIDE_OFFERED", offer.id],
+          ["PLACE_LISTING", venue.id],
+          ["GEAR_UP_PRODUCT", product.id],
+          ["DONATION_OFFER", donation.id],
+        ])
+          assert.ok(
+            publicItems.some((item) => item.activityType === type && item.sourceId === sourceId),
+            type,
+          );
+        for (const items of [publicItems, await board(outsiderCookie)]) {
+          for (const excluded of [memberHelp.id, memberRide.id, expiredHelp.id])
+            assert.ok(!items.some((item) => item.sourceId === excluded));
+        }
+
+        const watch = await db.event.create({
+          data: {
+            createdByUserId: owner,
+            placeId: venue.id,
+            type: "WATCH",
+            title: "Watch artwork audit",
+            startsAt: new Date(Date.now() + 3600_000),
+            timezone: "Africa/Tunis",
+          },
+        });
+        const poster = "https://example.test/watch-uploaded.webp";
+        await db.watchCulturalEventDetails.create({
+          data: { eventId: watch.id, culturalCategory: "SCREENING", imageUrl: poster },
+        });
+        try {
+          const detail = await fetch(`${base}/api/public/v1/events/${watch.id}`);
+          assert.equal(detail.status, 200);
+          assert.ok(JSON.stringify(await detail.json()).includes(poster));
+          const watchCard = (await board()).find((item) => item.sourceId === watch.id);
+          assert.equal(
+            watchCard?.coverUrl,
+            poster,
+            "the uploaded Watch poster precedes the venue cover",
+          );
+          assert.equal(
+            watchCard?.publicVenue?.coverUrl,
+            "https://example.test/approved-pitch.webp",
+          );
+          await db.watchCulturalEventDetails.update({
+            where: { eventId: watch.id },
+            data: { imageUrl: null },
+          });
+          const withoutPoster = (await board()).find((item) => item.sourceId === watch.id);
+          assert.ok(
+            !withoutPoster?.coverUrl,
+            "without an uploaded poster the venue remains the fallback",
+          );
+          assert.equal(
+            withoutPoster?.publicVenue?.coverUrl,
+            "https://example.test/approved-pitch.webp",
+          );
+        } finally {
+          await db.watchCulturalEventDetails.delete({ where: { eventId: watch.id } });
+          await db.event.delete({ where: { id: watch.id } });
+        }
+
+        const restrictedDonation = await db.donationOffer.create({
+          data: {
+            createdByUserId: owner,
+            audienceScope: "HOOMA_COMMUNITY",
+            audienceCommunityId: community.id,
+            donationType: "SPORT",
+            sport: "OTHER",
+            subcategoryId: taxonomy.id,
+            needId: need.id,
+            title: "Member donation fixture",
+            description: "One donated item for a member",
+            quantityOffered: 1,
+            condition: "GOOD",
+          },
+        });
+        const reserved = await db.donationOffer.createManyAndReturn({
+          data: Array.from({ length: 30 }, (_, i) => ({
+            createdByUserId: owner,
+            audienceScope: "PUBLIC",
+            donationType: "SPORT",
+            sport: "OTHER",
+            subcategoryId: taxonomy.id,
+            needId: need.id,
+            title: `Temporary reserved donation ${i}`,
+            description: "Audit fixture",
+            quantityOffered: 1,
+            condition: "GOOD",
+            status: "OPEN",
+            createdAt: new Date(Date.now() + i + 1000),
+          })),
+          select: { id: true },
+        });
+        try {
+          const claimant = await db.user.create({ data: {} });
+          try {
+            await db.donationClaim.createMany({
+              data: reserved.map(({ id }) => ({
+                id: randomUUID(),
+                donationOfferId: id,
+                claimantUserId: claimant.id,
+                quantity: 1,
+                message: "Audit claim",
+                status: "ACCEPTED",
+                acceptedAt: new Date(),
+              })),
+            });
+            const ids = (items: Awaited<ReturnType<typeof board>>) =>
+              items
+                .filter((item) => item.activityType === "DONATION_OFFER")
+                .map((item) => item.sourceId)
+                .sort();
+            assert.deepEqual(
+              ids(await board()),
+              [donation.id],
+              "reserved offers cannot fill the public window",
+            );
+            assert.deepEqual(
+              ids(await board(outsiderCookie)),
+              [donation.id],
+              "non-members never see the restricted offer",
+            );
+            assert.deepEqual(
+              ids(await board(founderCookie)),
+              [donation.id, restrictedDonation.id].sort(),
+              "available member offers and public offers both survive the cutoff",
+            );
+          } finally {
+            await db.donationClaim.deleteMany({ where: { claimantUserId: claimant.id } });
+            await db.user.delete({ where: { id: claimant.id } });
+          }
+        } finally {
+          await db.donationOffer.deleteMany({
+            where: { id: { in: [...reserved.map(({ id }) => id), restrictedDonation.id] } },
+          });
+        }
+        const memberItems = await board(founderCookie);
+        assert.ok(memberItems.some((item) => item.sourceId === memberHelp.id));
+        assert.equal(
+          memberItems.find((item) => item.sourceId === memberRide.id)?.href,
+          `/rides/requests/${memberRide.id}?community=${community.id}`,
+        );
+      } finally {
+        await db.donationOffer.delete({ where: { id: donation.id } });
+        await db.helpTaxonomyNeed.delete({ where: { id: need.id } });
+        await db.helpTaxonomySubcategory.delete({ where: { id: taxonomy.id } });
+        await db.rideRequest.delete({ where: { id: memberRide.id } });
+        await db.rideOffer.delete({ where: { id: offer.id } });
+        await db.fundraiser.delete({ where: { id: fundraiser.id } });
+        await db.helpRequest.deleteMany({
+          where: { id: { in: [publicHelp.id, memberHelp.id, expiredHelp.id] } },
+        });
+      }
+      async function homeFixture() {
+        const response = await fetch(`${base}/api/public/v1/discovery/now?limit=50&order=soonest`);
+        assert.equal(response.status, 200);
+        const { items } = discoveryNowResponseSchema.parse(await response.json());
+        assert.ok(!items.some(({ sourceId }) => sourceId === privateEvent.id));
+        const item = items.find(({ sourceId }) => sourceId === openEvent.id);
+        assert.ok(item);
+        return item;
+      }
+      await db.event.update({ where: { id: openEvent.id }, data: { placeId: venue.id } });
+      const item = await homeFixture();
+      assert.deepEqual(item.publicVenue, {
+        name: venue.name,
+        coverUrl: "https://example.test/approved-pitch.webp",
+        point: { latitude: 36.8, longitude: 10.18 },
+      });
+      assert.equal(item.displayUntil, item.startsAt);
+      await db.place.update({ where: { id: venue.id }, data: { moderationStatus: "PENDING" } });
+      assert.equal((await homeFixture()).publicVenue, null);
+    } finally {
+      await db.event.update({ where: { id: openEvent.id }, data: { placeId: null } });
+      await db.place.delete({ where: { id: venue.id } });
+    }
     const visibleIds = await openMatchIds(base, outsiderCookie);
     assert.ok(visibleIds.includes(openEvent.id));
     assert.equal(visibleIds.includes(privateEvent.id), false);

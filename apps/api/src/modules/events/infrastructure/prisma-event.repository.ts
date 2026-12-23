@@ -1,3 +1,4 @@
+import { readWatchCulturalDetails } from "./prisma-watch-cultural-details.js";
 import { occupiedPlayRsvpStatuses, openPlayCapacitySql } from "@hooma/database";
 import {
   footballFormatLabel,
@@ -256,6 +257,7 @@ export class PrismaEventRepository implements EventRepository {
     userId: string,
     group: PlayShareGroup,
     now: Date,
+    placement?: "HOME",
   ): Promise<SharedPlayBoardRead[]> {
     const rows = await this.db.$transaction(
       async (tx) => {
@@ -271,6 +273,7 @@ export class PrismaEventRepository implements EventRepository {
           FROM "Event" e
           JOIN "PlayEventDetails" p ON p."eventId" = e.id
           WHERE ${targetColumn} = ${group.targetId}
+            ${placement === "HOME" ? Prisma.sql`AND p."homeNowShared" IS NOT FALSE` : Prisma.empty}
             AND p."visibility" = 'OPEN'
             AND e."type" = 'PLAY'
             AND e."status" = 'PUBLISHED'
@@ -400,6 +403,57 @@ export class PrismaEventRepository implements EventRepository {
             ? { shareHoomaId: group.targetId }
             : { shareAthletesId: group.targetId },
       });
+    });
+  }
+
+  async playHomeShare(userId: string, eventId: string, shared?: boolean) {
+    return this.db.$transaction(async (tx) => {
+      if (shared !== undefined) await lockEvent(tx, eventId);
+      const event = await tx.event.findUnique({
+        where: { id: eventId },
+        select: {
+          createdByUserId: true,
+          type: true,
+          status: true,
+          startsAt: true,
+          community: { select: { visibility: true } },
+          playDetails: { select: { visibility: true, homeNowShared: true } },
+        },
+      });
+      if (!event || event.type !== "PLAY" || !event.playDetails)
+        throw new AppError(404, "EVENT_NOT_FOUND", "Game not found");
+      if (event.createdByUserId !== userId) {
+        if (
+          event.playDetails.visibility === "PRIVATE" ||
+          (event.community && event.community.visibility !== "PUBLIC")
+        )
+          throw new AppError(404, "EVENT_NOT_FOUND", "Game not found");
+        throw new AppError(
+          403,
+          "EVENT_MANAGE_FORBIDDEN",
+          "Only the organizer can share this game to Home",
+        );
+      }
+      const eligible =
+        event.status === "PUBLISHED" &&
+        event.startsAt > new Date() &&
+        event.playDetails.visibility === "OPEN" &&
+        (!event.community || event.community.visibility === "PUBLIC");
+      if (shared === true && !eligible)
+        throw new AppError(
+          409,
+          "PLAY_HOME_SHARE_UNAVAILABLE",
+          "Only upcoming public games can be shared to HOOMA NOW",
+        );
+      if (shared !== undefined) {
+        await tx.playEventDetails.update({ where: { eventId }, data: { homeNowShared: shared } });
+      }
+      return {
+        eligible,
+        shared:
+          eligible &&
+          (shared ?? event.playDetails.homeNowShared ?? event.community?.visibility === "PUBLIC"),
+      };
     });
   }
 
@@ -785,6 +839,24 @@ export class PrismaEventRepository implements EventRepository {
       await requirePlayShareMembership(tx, userId, audience);
     }
     const startsAt = new Date(input.startsAt);
+    if (input.type === "PLAY" && input.play?.shareToHomeNow) {
+      const community = input.communityId
+        ? await tx.community.findUnique({
+            where: { id: input.communityId },
+            select: { visibility: true },
+          })
+        : null;
+      if (
+        input.play.visibility !== "OPEN" ||
+        startsAt <= new Date() ||
+        (input.communityId && community?.visibility !== "PUBLIC")
+      )
+        throw new AppError(
+          409,
+          "PLAY_HOME_SHARE_UNAVAILABLE",
+          "Only upcoming public games can be shared to HOOMA NOW",
+        );
+    }
     const endsAt = input.endsAt ? new Date(input.endsAt) : null;
     const chatWindow = eventChatWindow(startsAt, endsAt);
     const title =
@@ -824,6 +896,7 @@ export class PrismaEventRepository implements EventRepository {
             venueCountryCode: input.play.venueCountryCode ?? null,
             ...(audience?.kind === "HOOMA" && { shareHoomaId: audience.targetId }),
             ...(audience?.kind === "ATHLETES" && { shareAthletesId: audience.targetId }),
+            ...(input.play.shareToHomeNow && { homeNowShared: true }),
             pitchSurface: input.play.pitchSurface ?? null,
             ...(input.play.pitchContribution && {
               pitchContribution: input.play.pitchContribution,
@@ -935,7 +1008,7 @@ export class PrismaEventRepository implements EventRepository {
           data: {
             ...(input.play.visibility !== undefined ? { visibility: input.play.visibility } : {}),
             ...(input.play.visibility === "PRIVATE"
-              ? { shareHoomaId: null, shareAthletesId: null }
+              ? { shareHoomaId: null, shareAthletesId: null, homeNowShared: false }
               : {}),
             ...(input.play.reconfirmationEnabled !== undefined
               ? { reconfirmationEnabled: input.play.reconfirmationEnabled }
@@ -1754,17 +1827,14 @@ export class PrismaEventRepository implements EventRepository {
 
   private async serializePage(rows: PublicEventRow[], limit: number, includeCultural: boolean) {
     const pageRows = rows.slice(0, limit);
-    const culturalRows =
-      includeCultural && pageRows.length
-        ? await this.db.watchCulturalEventDetails.findMany({
-            where: { eventId: { in: pageRows.map((event) => event.id) } },
-          })
-        : [];
+    const culturalByEvent = await readWatchCulturalDetails(
+      this.db,
+      includeCultural ? pageRows.filter(({ type }) => type === "WATCH").map(({ id }) => id) : [],
+    );
     const placeIds = [
       ...new Set(pageRows.map((event) => event.placeId).filter((id): id is string => Boolean(id))),
     ];
     const coverByPlace = await this.placeCovers(placeIds);
-    const culturalByEvent = new Map(culturalRows.map((details) => [details.eventId, details]));
     return {
       items: pageRows.map((event) =>
         serializePublicEvent(

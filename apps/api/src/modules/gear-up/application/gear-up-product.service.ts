@@ -20,6 +20,10 @@ export class GearUpProductService {
     return this.repository.listPublic(input);
   }
 
+  listHomeProducts(limit: number) {
+    return this.repository.listPublic({ limit, order: "newest" });
+  }
+
   /** Eligible products ordered by distance of their canonical shop Place from the device position. */
   listPublicNearby(input: GearUpProductNearbyQueryInput) {
     const { lat, lng, ...filters } = input;

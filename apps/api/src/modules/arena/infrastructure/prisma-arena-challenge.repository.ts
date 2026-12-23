@@ -11,6 +11,9 @@ import type {
 const ARENA_RULE_SET = "PUSH_UPS_60_SECONDS_V1" as const;
 const PAGE_SIZE = 25;
 const EXPIRY_BATCH_SIZE = 100;
+const participantWhere = (userId: string): Prisma.ArenaChallengeWhereInput => ({
+  OR: [{ challengerUserId: userId }, { challengedUserId: userId }],
+});
 const challengeInclude = {
   challenger: {
     select: {
@@ -249,7 +252,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
       const rows = await tx.arenaChallenge.findMany({
         where: {
           AND: [
-            { OR: [{ challengerUserId: userId }, { challengedUserId: userId }] },
+            participantWhere(userId),
             ...(cursor && !decoded ? [{ id: "__invalid_arena_challenge_cursor__" }] : []),
             ...(decoded
               ? [
@@ -276,6 +279,26 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
             : null,
       };
     });
+  }
+
+  async listHomeChallenges(userId: string, now: Date): Promise<ArenaChallengeRecord[]> {
+    const rows = await this.database.arenaChallenge.findMany({
+      where: {
+        AND: [
+          participantWhere(userId),
+          {
+            OR: [
+              { status: { in: ["ACCEPTED", "RESULT_PENDING"] } },
+              { status: "PENDING", expiresAt: { gt: now } },
+            ],
+          },
+        ],
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: PAGE_SIZE,
+      include: challengeInclude,
+    });
+    return rows.map(mapChallenge);
   }
 
   async getForUser(

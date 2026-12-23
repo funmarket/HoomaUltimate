@@ -217,7 +217,9 @@ export class RequestService {
     );
   }
 
-  async listPublic(input: HelpRequestListQuery): Promise<HelpRequestList> {
+  async listPublic(
+    input: HelpRequestListQuery & { readonly discoveryAt?: Date },
+  ): Promise<HelpRequestList> {
     return this.serializePage(await this.repository.listPublic(input));
   }
 
@@ -227,7 +229,10 @@ export class RequestService {
     return this.serializeOne(request);
   }
 
-  async listForMember(userId: string, input: HelpRequestListQuery): Promise<HelpRequestList> {
+  async listForMember(
+    userId: string,
+    input: HelpRequestListQuery & { readonly discoveryAt?: Date },
+  ): Promise<HelpRequestList> {
     return this.serializePage(await this.repository.listVisibleToMember(userId, input));
   }
 

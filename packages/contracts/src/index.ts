@@ -341,6 +341,7 @@ export const eventCreateSchema = z
         venueCountryCode: z.string().refine(isIso3166Alpha2).optional(),
         pitchContribution: playPitchContributionSchema.optional(),
         audience: playShareAudienceSchema.optional(),
+        shareToHomeNow: z.boolean().optional(),
         skillLevel: skillLevelSchema.default("MIXED"),
         format: footballFormatSchema,
         visibility: playEventVisibilitySchema.default("OPEN"),
@@ -358,6 +359,13 @@ export const eventCreateSchema = z
     watch: watchEventDetailsSchema.optional().nullable(),
   })
   .superRefine((input, context) => {
+    if (input.play?.visibility === "PRIVATE" && input.play.shareToHomeNow) {
+      context.addIssue({
+        code: "custom",
+        path: ["play", "shareToHomeNow"],
+        message: "Private games cannot be shared to HOOMA NOW",
+      });
+    }
     if (input.play?.displayFrequency && input.repeatWeeks > 0) {
       context.addIssue({
         code: z.ZodIssueCode.custom,

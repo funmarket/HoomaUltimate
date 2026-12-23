@@ -76,17 +76,21 @@ export class PitchShareTargetService {
     targetType: PitchBoardTargetType,
     targetId: string,
   ): Promise<PitchBoardBookingCards> {
+    const rows = await this.listBoardCardEntries(userId, targetType, targetId);
+    return { items: rows.map(({ card }) => card) };
+  }
+
+  /** Server-only booking identity lets Home deduplicate multiple community shares. */
+  async listBoardCardEntries(userId: string, targetType: PitchBoardTargetType, targetId: string) {
     await this.requireMember(userId, { targetType, targetId });
-    return {
-      items: await this.repository.listBoardCards(
-        targetType,
-        targetId,
-        this.clock(),
-        CARD_LIMIT,
-        userId,
-        targetType === "ATHLETES" && (await this.membership.canPromote(userId, targetId)),
-      ),
-    };
+    return this.repository.listBoardCards(
+      targetType,
+      targetId,
+      this.clock(),
+      CARD_LIMIT,
+      userId,
+      targetType === "ATHLETES" && (await this.membership.canPromote(userId, targetId)),
+    );
   }
 
   async answerProposal(

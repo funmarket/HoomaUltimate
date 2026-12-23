@@ -23,6 +23,7 @@ export interface PlaceModerationDecision {
 }
 
 export interface PlaceRepository {
+  listHomePlaces(limit: number): Promise<readonly { place: PublicPlaceSummary; listedAt: Date }[]>;
   listPublic(nearby?: GeographicNearbyQuery): Promise<readonly PublicPlaceSummary[]>;
   suggest(userId: string, input: PlaceSuggestionInput): Promise<PlaceSuggestionResult>;
   getApproved(placeId: string): Promise<PublicPlaceSummary | null>;
