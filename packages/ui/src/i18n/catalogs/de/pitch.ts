@@ -1,6 +1,8 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
+  fanSubmissionConfirmation:
+    "Nach der Freigabe erscheint dein Spielfeld mit dem Abzeichen „Von Fans“ im Verzeichnis. Wenn der Eigentümer es später beansprucht, bleibt die ursprüngliche Einreichungsquelle erhalten.",
   findTitle: "Wo kicken wir?",
   findEyebrow: "FINDE DEINEN PLATZ",
   liveRates: "Zeiten und Preise kommen aus dem aktuellen Belegungsplan der Anlage.",

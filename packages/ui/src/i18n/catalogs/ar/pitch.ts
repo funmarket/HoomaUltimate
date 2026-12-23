@@ -1,6 +1,8 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
+  fanSubmissionConfirmation:
+    "بعد الموافقة، يظهر الملعب في الدليل بشارة «أضافه مشجّع». إذا طالب مالكه بملكيته لاحقًا، يبقى مصدر الإضافة الأصلي كما هو.",
   findTitle: "وين نلعبوا؟",
   findEyebrow: "دوّر على ملعب",
   liveRates: "المواعيد والأسعار حسب جدول كل ملعب.",

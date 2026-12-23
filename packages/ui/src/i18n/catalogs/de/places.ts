@@ -1,6 +1,8 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "Nach der Freigabe erscheint dein Treffpunkt mit dem Abzeichen „Von Fans“ im Verzeichnis. Wenn der Eigentümer ihn später beansprucht, bleibt die ursprüngliche Einreichungsquelle erhalten.",
   destinations: "Watch-Bereiche",
   actions: "Watch-Aktionen",
   events: "Events",

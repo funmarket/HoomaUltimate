@@ -1,4 +1,6 @@
 const pitch = {
+  fanSubmissionConfirmation:
+    "Once approved, your Pitch will appear in the directory with the By Fan badge. If its owner claims it later, the original submission source remains unchanged.",
   findTitle: "Search available pitches",
   findEyebrow: "FIND A FIELD",
   liveRates: "Availability and prices come from each venue’s current schedule.",

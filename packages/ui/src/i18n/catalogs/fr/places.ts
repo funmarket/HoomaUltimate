@@ -1,6 +1,8 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "Une fois approuvé, ton lieu apparaîtra dans l’annuaire avec le badge « Par un fan ». Si son propriétaire le revendique plus tard, la source de la proposition restera la même.",
   destinations: "Rubriques Watch",
   actions: "Actions Watch",
   events: "Événements",

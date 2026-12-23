@@ -1,6 +1,8 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
+  fanSubmissionConfirmation:
+    "Una vez aprobado, tu campo aparecerá en el directorio con la insignia «Por un aficionado». Si su propietario lo reclama más adelante, se mantendrá el origen de la propuesta.",
   findTitle: "¿Dónde jugamos?",
   findEyebrow: "ENCUENTRA TU CANCHA",
   liveRates: "Los horarios y precios siguen el calendario actual de cada sede.",

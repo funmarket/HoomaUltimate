@@ -1,6 +1,8 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
+  fanSubmissionConfirmation:
+    "Após a aprovação, seu campo aparecerá no diretório com o selo “Por um fã”. Se o proprietário reivindicá-lo depois, a origem da indicação será mantida.",
   findTitle: "Bora jogar onde?",
   findEyebrow: "ACHE SUA QUADRA",
   liveRates: "Horários e preços vêm da agenda atual de cada local.",

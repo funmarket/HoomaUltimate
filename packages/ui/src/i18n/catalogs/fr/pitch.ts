@@ -1,6 +1,8 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
+  fanSubmissionConfirmation:
+    "Une fois approuvé, ton terrain apparaîtra dans l’annuaire avec le badge « Par un fan ». Si son propriétaire le revendique plus tard, la source de la proposition restera la même.",
   findTitle: "On joue où ?",
   findEyebrow: "TROUVE TON TERRAIN",
   liveRates: "Les créneaux et les prix suivent le planning actuel du terrain.",

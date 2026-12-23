@@ -1,6 +1,8 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
+  fanSubmissionConfirmation:
+    "Una volta approvato, il tuo campo apparirà nell’elenco con il badge «Da un tifoso». Se il proprietario lo rivendica in seguito, l’origine della segnalazione resterà invariata.",
   findTitle: "Dove si gioca?",
   findEyebrow: "TROVA IL CAMPO",
   liveRates: "Orari e prezzi seguono la disponibilità aggiornata della struttura.",

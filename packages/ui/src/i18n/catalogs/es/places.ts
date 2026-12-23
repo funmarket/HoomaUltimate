@@ -1,6 +1,8 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "Una vez aprobado, tu lugar aparecerá en el directorio con la insignia «Por un aficionado». Si su propietario lo reclama más adelante, se mantendrá el origen de la propuesta.",
   destinations: "Secciones de Watch",
   actions: "Acciones de Watch",
   events: "Eventos",

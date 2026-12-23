@@ -224,6 +224,7 @@ export function PlacesPage() {
 }
 
 export function AddPlacePage() {
+  const { t } = usePlacesText();
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [submissionOrigin, setSubmissionOrigin] = useState<PlaceSubmissionOrigin>("FANHUB");
@@ -294,7 +295,7 @@ export function AddPlacePage() {
             <p>
               {submissionOrigin === "OWNER"
                 ? "The App Admin will review this Spot first. Your ownership claim stays separate and can be verified after the Place itself is approved."
-                : "The App Admin will review this Spot. Community suggestions appear in FanHub. If the real owner claims it later, the same canonical Place is kept and the FanHub source remains unchanged."}
+                : t("fanSubmissionConfirmation")}
             </p>
             <div className="place-detail-actions">
               <a className="place-primary-link" href={`/places/${placeId}/edit`}>

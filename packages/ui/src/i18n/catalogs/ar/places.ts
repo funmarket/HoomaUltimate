@@ -1,6 +1,8 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "بعد الموافقة، يظهر مكان الفرجة في الدليل بشارة «أضافه مشجّع». إذا طالب مالكه بملكيته لاحقًا، يبقى مصدر الإضافة الأصلي كما هو.",
   destinations: "أقسام Watch",
   actions: "خيارات Watch",
   events: "الفعاليات",

@@ -1,4 +1,6 @@
 const places = {
+  fanSubmissionConfirmation:
+    "Once approved, your Spot will appear in the directory with the By Fan badge. If its owner claims it later, the original submission source remains unchanged.",
   destinations: "Watch destinations",
   actions: "Watch actions",
   events: "Events",

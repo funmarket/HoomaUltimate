@@ -1,6 +1,8 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "Una volta approvato, il tuo locale apparirà nell’elenco con il badge «Da un tifoso». Se il proprietario lo rivendica in seguito, l’origine della segnalazione resterà invariata.",
   destinations: "Sezioni Watch",
   actions: "Azioni Watch",
   events: "Eventi",

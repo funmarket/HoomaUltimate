@@ -1,6 +1,8 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "Após a aprovação, seu local aparecerá no diretório com o selo “Por um fã”. Se o proprietário reivindicá-lo depois, a origem da indicação será mantida.",
   destinations: "Seções do Watch",
   actions: "Ações do Watch",
   events: "Eventos",
