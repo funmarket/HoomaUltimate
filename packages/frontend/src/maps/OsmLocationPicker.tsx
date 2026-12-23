@@ -1,5 +1,5 @@
 import type { GeographicLocationCandidate } from "@hooma/contracts/geolocation";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Map as MapLibreMap, Marker, NavigationControl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./osm-raster-map.css";
@@ -65,6 +65,8 @@ export function OsmLocationPicker({
    * through `onConfirm` (an empty label means no address is known). No description or confirm step.
    */
   readonly addressField?: {
+    /** Shown in the sheet under the address: the caller's own venue fields. */
+    readonly children?: ReactNode;
     readonly name: string;
     readonly label: string;
     readonly placeholder: string;
@@ -317,7 +319,9 @@ export function OsmLocationPicker({
     if (!map) return;
     const position = toGeoJsonPosition(point);
     if (!markerRef.current) {
-      const marker = new Marker({ draggable: true }).setLngLat(position).addTo(map);
+      const marker = new Marker({ draggable: true, ...(addressField && { color: "#65cba5" }) })
+        .setLngLat(position)
+        .addTo(map);
       markerRef.current = marker;
       marker.on("dragend", () => {
         if (markerRef.current !== marker) return;
@@ -550,46 +554,63 @@ export function OsmLocationPicker({
     const { text } = addressField;
     return (
       <div className="osm-location-picker osm-location-picker--field">
-        <label className="osm-location-picker__field">
-          <span>{addressField.label}</span>
-          <input
-            className="hooma-touch-input"
-            name={addressField.name}
-            required
-            autoComplete="off"
-            maxLength={labelMaxLength}
-            placeholder={addressField.placeholder}
-            value={addressField.value}
-            onChange={(event) => {
-              typeQuery(event.target.value);
-              addressField.onType(event.target.value);
-            }}
-            onFocus={(event) => event.target.select()}
-            onKeyDown={searchOnEnter}
-          />
-        </label>
-        <div className="osm-location-picker__actions">
-          <button
-            type="button"
-            className="osm-location-picker__button"
-            disabled={pending === "gps" || !deviceReady}
-            onClick={() => void useCurrentLocation()}
-          >
-            {text.useCurrentLocation}
-          </button>
+        <div className="osm-location-picker__map">
+          {mapView}
+          {point && addressField.value ? (
+            <p className="osm-location-picker__pin-label" dir="auto">
+              {addressField.value}
+            </p>
+          ) : null}
         </div>
-        {pending ? (
-          <p role="status">
-            {pending === "search"
-              ? text.searching
-              : pending === "gps"
-                ? text.locating
-                : text.lookingUp}
-          </p>
-        ) : null}
-        {resultList}
-        {error ? <p role="alert">{error}</p> : null}
-        {mapView}
+        <div className="osm-location-picker__sheet">
+          <label className="osm-location-picker__field osm-location-picker__query">
+            <span>{addressField.label}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m16 16 4.5 4.5" />
+            </svg>
+            <input
+              className="hooma-touch-input"
+              name={addressField.name}
+              required
+              autoComplete="off"
+              maxLength={labelMaxLength}
+              placeholder={addressField.placeholder}
+              value={addressField.value}
+              onChange={(event) => {
+                typeQuery(event.target.value);
+                addressField.onType(event.target.value);
+              }}
+              onFocus={(event) => event.target.select()}
+              onKeyDown={searchOnEnter}
+            />
+          </label>
+          {resultList}
+          <div className="osm-location-picker__actions">
+            <button
+              type="button"
+              className="osm-location-picker__button"
+              disabled={pending === "gps" || !deviceReady}
+              onClick={() => void useCurrentLocation()}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 3 3 10.5l7.5 3L13.5 21z" />
+              </svg>
+              {text.useCurrentLocation}
+            </button>
+          </div>
+          {pending ? (
+            <p role="status">
+              {pending === "search"
+                ? text.searching
+                : pending === "gps"
+                  ? text.locating
+                  : text.lookingUp}
+            </p>
+          ) : null}
+          {error ? <p role="alert">{error}</p> : null}
+          {addressField.children}
+        </div>
       </div>
     );
   }

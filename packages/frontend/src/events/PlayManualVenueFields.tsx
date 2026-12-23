@@ -1,4 +1,5 @@
 import { useHoomaTranslation } from "@hooma/ui";
+import "./play-venue-map.css";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import { Suspense } from "react";
 import { useHoomaFrontend } from "../context";
@@ -24,8 +25,37 @@ export function PlayManualVenueFields({
 }) {
   const { t } = useHoomaTranslation("play");
   const { transport, protectedError } = useHoomaFrontend();
+  const details = (
+    <>
+      {value.pin ? (
+        <>
+          <input type="hidden" name="venueLatitude" value={value.pin.latitude} />
+          <input type="hidden" name="venueLongitude" value={value.pin.longitude} />
+          <button
+            type="button"
+            className="play-venue__remove"
+            onClick={() => onChange({ ...value, pin: null, pinUnnamed: false })}
+          >
+            {t("playVenueRemovePin")}
+          </button>
+        </>
+      ) : null}
+      <label>
+        <span className="play-hidden">{t("locationName")}</span>
+        <input
+          className="hooma-touch-input"
+          name="venueName"
+          maxLength={120}
+          autoComplete="organization"
+          value={value.name}
+          placeholder={`${t("locationName")} (${t("optional")})`}
+          onChange={(event) => onChange({ ...value, name: event.target.value })}
+        />
+      </label>
+    </>
+  );
   return (
-    <div className="game-location-picker__manual">
+    <div className="play-venue__manual">
       <Suspense
         fallback={
           <label>
@@ -58,6 +88,7 @@ export function PlayManualVenueFields({
               locationFailed: t("playVenueLocationFailed"),
               useCurrentLocation: t("playVenueUseLocation"),
             },
+            children: details,
           }}
           searchLocations={(query, signal) => searchLocations(transport, query, signal)}
           lookupAddress={(point, signal) => reverseLocation(transport, point, signal)}
@@ -66,33 +97,6 @@ export function PlayManualVenueFields({
           onCancel={() => onChange({ ...value, pin: null })}
         />
       </Suspense>
-      {value.pin ? (
-        <>
-          <input type="hidden" name="venueLatitude" value={value.pin.latitude} />
-          <input type="hidden" name="venueLongitude" value={value.pin.longitude} />
-          <button
-            type="button"
-            className="hooma-outline-control"
-            onClick={() => onChange({ ...value, pin: null, pinUnnamed: false })}
-          >
-            {t("playVenueRemovePin")}
-          </button>
-        </>
-      ) : null}
-      <label>
-        <span>
-          {t("locationName")} <small>{t("optional")}</small>
-        </span>
-        <input
-          className="hooma-touch-input"
-          name="venueName"
-          maxLength={120}
-          autoComplete="organization"
-          value={value.name}
-          placeholder={t("locationExample")}
-          onChange={(event) => onChange({ ...value, name: event.target.value })}
-        />
-      </label>
     </div>
   );
 }

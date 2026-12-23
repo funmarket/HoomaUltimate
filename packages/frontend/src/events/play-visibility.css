@@ -40,15 +40,19 @@
 .play-visibility__card {
   display: grid;
   gap: 3px;
-  min-height: 60px;
-  padding: 10px 12px;
+  align-content: start;
+  min-height: 56px;
+  padding: 8px 10px;
   border: 1px solid var(--app-line-strong);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--app-surface) 94%, transparent);
   transition:
     border-color 140ms ease,
-    background 140ms ease,
-    box-shadow 140ms ease;
+    background 140ms ease;
+}
+
+.play-visibility__card .play-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .play-visibility__card strong {
@@ -88,21 +92,6 @@
   opacity: 0.62;
 }
 
-@media (max-width: 420px) {
-  .play-visibility__card {
-    min-height: 56px;
-    padding: 9px 10px;
-  }
-
-  .play-visibility__card strong {
-    font-size: 0.82rem;
-  }
-
-  .play-visibility__card small {
-    font-size: 0.68rem;
-  }
-}
-
 .play-again-link {
   display: inline-flex;
   align-items: center;
@@ -110,31 +99,69 @@
   text-decoration: none;
 }
 
+/* Outranks the generic `.event-form label` grid. */
+.event-form .play-reconfirmation-field,
 .play-reconfirmation-field {
   display: flex;
-  align-items: flex-start;
+  flex-direction: row-reverse;
+  align-items: center;
   gap: 12px;
-  min-height: 48px;
+  min-height: 44px;
   min-width: 0;
   color: var(--app-text);
+  cursor: pointer;
 }
 
 .play-reconfirmation-field input {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  margin: 2px 0 0;
+  position: relative;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hooma-palette-outline);
+  cursor: pointer;
+}
+
+.play-reconfirmation-field input::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: inset-inline-start 140ms ease;
+}
+
+.play-reconfirmation-field input:checked {
+  background: var(--hooma-palette-accent);
+}
+
+.play-reconfirmation-field input:checked::after {
+  inset-inline-start: 23px;
+}
+
+.play-reconfirmation-field input:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
 }
 
 .play-reconfirmation-field span {
   display: grid;
-  gap: 2px;
+  flex: 1;
   min-width: 0;
 }
 
 .play-reconfirmation-field small {
   color: var(--app-text-secondary, var(--app-text));
   font-size: var(--type-caption, 12px);
+  line-height: 1.25;
 }
 
 .play-reconfirm {

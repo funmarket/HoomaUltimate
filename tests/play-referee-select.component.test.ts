@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 
-test("Create Game referee menu keeps the HOOMA Referee list when that path is chosen again", async () => {
+test("Create Game referee choices keep the HOOMA Referee list when that path is chosen again", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event"];
   const previous = new Map(keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
@@ -51,11 +51,6 @@ test("Create Game referee menu keeps the HOOMA Referee list when that path is ch
         React.createElement(PlayCreateRefereeField, { busy: false, repeating: false }),
       ),
     );
-    const details = view.container.querySelector(
-      "details.play-referee-select",
-    ) as HTMLDetailsElement;
-    details.open = true;
-    fireEvent(details, new Event("toggle"));
     const hoomaPath = () =>
       [
         ...view.container.querySelectorAll<HTMLButtonElement>(".play-referee-select__paths button"),

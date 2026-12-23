@@ -34,12 +34,21 @@ export function PlayStepFlow({
   errorStep,
   publish,
   onStepChange,
+  onExit,
+  summary,
+  alert,
 }: {
   readonly children: ReactNode;
   /** The step holding the current error, if any. */
   readonly errorStep?: string | undefined;
   readonly publish: ReactNode;
   readonly onStepChange?: (id: string) => void;
+  /** Leaves the flow from the first screen. */
+  readonly onExit?: () => void;
+  /** Shown above the publish button on the last screen. */
+  readonly summary?: ReactNode;
+  /** A publish failure, kept in view beside the action. */
+  readonly alert?: ReactNode;
 }) {
   const { t } = useHoomaTranslation("play");
   const steps = Children.toArray(children)
@@ -59,7 +68,8 @@ export function PlayStepFlow({
   function go(id: string) {
     clearTimeout(timer.current);
     setCurrent(id);
-    root.current?.scrollIntoView?.({ block: "start" });
+    const body = root.current?.querySelector(".play-steps__body");
+    if (body) body.scrollTop = 0;
   }
   const next = () => go(steps[Math.min(index + 1, steps.length - 1)]!.id);
 
@@ -115,16 +125,14 @@ export function PlayStepFlow({
       }}
     >
       <div className="play-steps__top">
-        {index ? (
-          <button
-            type="button"
-            className="play-steps__back"
-            aria-label={t("stepBack")}
-            onClick={() => go(steps[index - 1]!.id)}
-          >
-            <span aria-hidden="true">‹</span>
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className="play-steps__back"
+          aria-label={t("stepBack")}
+          onClick={() => (index ? go(steps[index - 1]!.id) : onExit?.())}
+        >
+          <span aria-hidden="true">←</span>
+        </button>
         <nav className="play-steps__progress">
           {steps.map((step, position) => (
             <button
@@ -138,19 +146,23 @@ export function PlayStepFlow({
           ))}
         </nav>
       </div>
-      {steps.map((step, position) => (
-        <section
-          key={step.id}
-          className="play-step"
-          data-step={step.id}
-          aria-label={step.title}
-          hidden={position !== index}
-        >
-          <h3>{step.title}</h3>
-          {step.children}
-        </section>
-      ))}
+      <div className="play-steps__body">
+        {steps.map((step, position) => (
+          <section
+            key={step.id}
+            className="play-step"
+            data-step={step.id}
+            aria-label={step.title}
+            hidden={position !== index}
+          >
+            <h3>{step.title}</h3>
+            {step.children}
+          </section>
+        ))}
+      </div>
       <div className="play-create__publish">
+        {alert}
+        {last ? summary : null}
         {missing ? (
           <p className="play-steps__missing" role="status">
             {t("stepMissing")}

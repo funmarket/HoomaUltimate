@@ -44,6 +44,7 @@ export function PlayShareWithField({
     <div className="event-form__share">
       <PlayChoices
         legend={t("playShareWith")}
+        layout="three"
         name="shareKind"
         value={kind}
         onChange={(next) => {
@@ -57,19 +58,24 @@ export function PlayShareWithField({
         }}
         options={[
           { value: "EVERYONE", label: t("playShareEveryone") },
-          { value: "ATHLETES", label: t("playShareAthletes") },
           { value: "HOOMA", label: t("playShareHooma") },
+          { value: "ATHLETES", label: t("playShareAthletes") },
         ]}
       />
       {kind !== "EVERYONE" ? (
         <PlayChoices
           legend={t("playShareChooseTarget")}
+          layout="two"
           name="shareTargetId"
           required
           value={targetId}
           onChange={setTargetId}
           options={options.map((target) => ({ value: target.id, label: target.name }))}
         >
+          {/* With nothing to pick, this still holds Next, as the required list did. */}
+          {options.length ? null : (
+            <input className="play-required" required value="" onChange={() => {}} tabIndex={-1} />
+          )}
           {options.length ? null : (
             <p role="status">
               {t(
@@ -88,7 +94,6 @@ export function PlayShareWithField({
           {t("playShareRetry")}
         </button>
       ) : null}
-      <small className="muted">{t("playShareVisibilityHint")}</small>
     </div>
   );
 }

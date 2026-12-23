@@ -1,5 +1,6 @@
 import { useHoomaTranslation } from "@hooma/ui";
 import type { PlayEventVisibility } from "@hooma/contracts";
+import { GlobeIcon, LockIcon } from "./PlayIcons";
 import "./play-visibility.css";
 
 export function PlayVisibilityField({
@@ -25,8 +26,9 @@ export function PlayVisibilityField({
             onChange={() => onVisibilityChange?.("OPEN")}
           />
           <span className="play-visibility__card">
+            <GlobeIcon />
             <strong>{t("public")}</strong>
-            <small>{t("publicHelp")}</small>
+            <small>{t("publicShort")}</small>
           </span>
         </label>
         <label className="play-visibility__option play-visibility__option--private">
@@ -38,8 +40,9 @@ export function PlayVisibilityField({
             onChange={() => onVisibilityChange?.("PRIVATE")}
           />
           <span className="play-visibility__card">
+            <LockIcon />
             <strong>{t("private")}</strong>
-            <small>{t("privateHelp")}</small>
+            <small>{t("privateShort")}</small>
           </span>
         </label>
       </div>

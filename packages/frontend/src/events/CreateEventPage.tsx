@@ -35,6 +35,8 @@ import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
 import { PlayCapacityStepper } from "./PlayCapacityStepper";
+import { BallIcon, surfaceIcon } from "./PlayIcons";
+import { PlaySummary } from "./PlaySummary";
 import { PlayChoices } from "./PlayChoices";
 import { PlayCreateRefereeField } from "./PlayCreateRefereeField";
 import { PlayStep, PlayStepFlow } from "./PlayStepFlow";
@@ -52,6 +54,15 @@ import {
 } from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
+
+// Every surface the contract allows, in the order the design shows them.
+const SURFACE_ORDER = [
+  "NATURAL_GRASS",
+  "SYNTHETIC_TURF",
+  "HYBRID",
+  "HARD_OR_INFORMAL",
+  "OTHER",
+] as const satisfies readonly (typeof playPitchSurfaceSchema.options)[number][];
 
 export function CreateEventPage() {
   const [params] = useSearchParams();
@@ -133,6 +144,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
   const [error, setError] = useState("");
   const [refereeError, setRefereeError] = useState("");
   const [step, setStep] = useState("");
+  const [pickedFormat, setPickedFormat] = useState("");
   const [createdWatchId, setCreatedWatchId] = useState("");
   const [pendingPoster, setPendingPoster] = useState<File | null>(null);
   const [pendingTeamOneLogo, setPendingTeamOneLogo] = useState<File | null>(null);
@@ -507,6 +519,8 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
 
   if (!ready) return <PlayCatalogPending />;
 
+  const format = footballFormatSchema.parse(pickedFormat || playPrefill.format || "FIVE_V_FIVE");
+
   const errorStep =
     refereeError || error === playText("pitchContributionInvalid")
       ? "extras"
@@ -519,7 +533,11 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             : undefined;
 
   const scheduleFields = (
-    <PlayWhenField defaultStart={playPrefill.startsAt} defaultEnd={playPrefill.endsAt} />
+    <PlayWhenField
+      defaultStart={playPrefill.startsAt}
+      defaultEnd={playPrefill.endsAt}
+      active={step === "when"}
+    />
   );
 
   return (
@@ -530,6 +548,15 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
           <PlayStepFlow
             errorStep={errorStep}
             onStepChange={setStep}
+            onExit={() => (window.history.length > 1 ? navigate(-1) : navigate("/play"))}
+            summary={<PlaySummary />}
+            alert={
+              error && error !== playText("playVenueRequired") ? (
+                <p role="alert" className="error">
+                  {error}
+                </p>
+              ) : null
+            }
             publish={
               <button
                 className="event-form__primary-action"
@@ -570,15 +597,17 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             <PlayStep id="match" title={t("stepMatchTitle")}>
               <fieldset className="play-create__group">
                 <legend>{t("format")}</legend>
-                <div className="play-create__rail">
+                <div className="play-create__tiles play-create__tiles--formats">
                   {FOOTBALL_FORMATS.map((option) => (
-                    <label key={option} className="play-create__choice play-create__format">
+                    <label key={option} className="play-create__choice">
                       <input
                         type="radio"
                         name="format"
                         value={option}
                         defaultChecked={option === (playPrefill.format || "FIVE_V_FIVE")}
+                        onChange={() => setPickedFormat(option)}
                       />
+                      <BallIcon />
                       <strong dir="ltr">{footballFormatLabel(option)}</strong>
                       <small>
                         {t("formatPlayerTotal", {
@@ -589,54 +618,50 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
                   ))}
                 </div>
               </fieldset>
-              <fieldset className="play-create__group">
-                <legend>{t("pitchSurface")}</legend>
-                <div className="play-create__rail">
-                  {playPitchSurfaceSchema.options.map((surface) => (
-                    <label key={surface} className="play-create__choice play-create__chip">
-                      <input
-                        type="radio"
-                        name="pitchSurface"
-                        required
-                        value={surface}
-                        defaultChecked={surface === playPrefill.pitchSurface}
-                      />
-                      {t(`pitchSurface_${surface}`)}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <fieldset className="play-create__group">
-                <legend>{t("skill")}</legend>
-                <div className="play-create__rail">
-                  {(
-                    [
-                      ["MIXED", "mixed", 0],
-                      ["BEGINNER", "beginner", 1],
-                      ["INTERMEDIATE", "intermediate", 2],
-                      ["ADVANCED", "advanced", 3],
-                    ] as const
-                  ).map(([value, key, level]) => (
-                    <label key={value} className="play-create__choice play-create__chip">
-                      <input
-                        type="radio"
-                        name="skillLevel"
-                        value={value}
-                        defaultChecked={value === (playPrefill.skillLevel || "MIXED")}
-                      />
-                      {level ? (
-                        <span className="play-create__signal" aria-hidden="true">
-                          {[1, 2, 3].map((bar) => (
-                            <i key={bar} data-on={bar <= level} />
-                          ))}
-                        </span>
-                      ) : null}
-                      {t(key)}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <PlayCapacityStepper defaultValue={playPrefill.capacity} />
+              <PlayChoices
+                legend={t("pitchSurface")}
+                name="pitchSurface"
+                layout="rail surfaces"
+                required
+                defaultValue={playPrefill.pitchSurface}
+                options={SURFACE_ORDER.map((surface) => ({
+                  value: surface,
+                  label: t(`pitchSurface_${surface}`),
+                  icon: surfaceIcon(surface),
+                }))}
+              />
+              <PlayChoices
+                legend={t("skill")}
+                name="skillLevel"
+                layout="four"
+                defaultValue={playPrefill.skillLevel || "MIXED"}
+                options={(
+                  [
+                    ["MIXED", "mixed", 3],
+                    ["BEGINNER", "beginner", 1],
+                    ["INTERMEDIATE", "intermediate", 2],
+                    ["ADVANCED", "advanced", 3],
+                  ] as const
+                ).map(([value, key, level]) => ({
+                  value,
+                  label: t(key),
+                  icon: (
+                    <span className="play-create__signal" aria-hidden="true">
+                      {[1, 2, 3].map((bar) => (
+                        <i key={bar} data-on={bar <= level} />
+                      ))}
+                    </span>
+                  ),
+                }))}
+              />
+              <PlayCapacityStepper
+                defaultValue={playPrefill.capacity}
+                format={{
+                  label: footballFormatLabel(format),
+                  players: FOOTBALL_FORMAT_PLAYER_COUNTS[format] * 2,
+                  picked: Boolean(pickedFormat),
+                }}
+              />
             </PlayStep>
             <PlayStep id="who" title={t("stepWhoTitle")}>
               <PlayVisibilityField
@@ -662,30 +687,44 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
                 </>
               ) : null}
               <PlayReconfirmationField
+                compact
                 defaultChecked={replayPrefill?.reconfirmationEnabled ?? false}
               />
-              <PlayChoices
-                legend={t("hoomaCommunity")}
-                name="communityId"
-                value={effectiveCommunity ?? ""}
-                onChange={setSelectedCommunity}
-                options={[
-                  { value: "", label: t("optional") },
-                  ...communities.map(({ id, name }) => ({ value: id, label: name })),
-                ]}
-              />
+              {communities.length ? (
+                <PlayChoices
+                  legend={t("hoomaCommunity")}
+                  name="communityId"
+                  layout="rail"
+                  value={effectiveCommunity ?? ""}
+                  onChange={setSelectedCommunity}
+                  options={[
+                    { value: "", label: t("noCommunity") },
+                    ...communities.map(({ id, name }) => ({ value: id, label: name })),
+                  ]}
+                />
+              ) : null}
               <label>
-                {t("gameTitle")} <small>{t("optional")}</small>
+                <span>
+                  {t("gameTitle")} <small>({t("optional")})</small>
+                </span>
                 <input name="title" maxLength={220} defaultValue={playPrefill.title} />
               </label>
               <label>
-                {t("description")}
-                <textarea name="description" rows={3} defaultValue={playPrefill.description} />
+                <span>
+                  {t("description")} <small>({t("optional")})</small>
+                </span>
+                <textarea
+                  name="description"
+                  rows={2}
+                  placeholder={t("descriptionHint")}
+                  defaultValue={playPrefill.description}
+                />
               </label>
             </PlayStep>
             <PlayStep id="extras" title={t("stepExtraTitle")}>
               <PlayChoices
                 legend={t("playMatchFrequency")}
+                layout="four"
                 name="displayFrequency"
                 defaultValue={replayPrefill?.displayFrequency ?? "CURRENT"}
                 options={playDisplayFrequencySchema.options.map((option) => ({
@@ -699,13 +738,14 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
               <PlayCreateRefereeField
                 key={me?.id}
                 busy={pending || !me}
-                expanded={step === "extras"}
+                active={step === "extras"}
                 repeating={false}
                 error={refereeError}
                 onChoiceChange={() => setRefereeError("")}
               />
               <PlayChoices
                 legend={t("pitchContribution")}
+                layout="segments-two"
                 name="pitchCost"
                 value={requiresContribution ? "paid" : "free"}
                 onChange={(next) => setRequiresContribution(next === "paid")}
@@ -715,9 +755,9 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
                 ]}
               />
               {requiresContribution ? (
-                <>
+                <div className="play-cost">
                   <label>
-                    {t("pitchContributionAmount")}
+                    <span className="play-hidden">{t("pitchContributionAmount")}</span>
                     <input
                       className="play-create__amount"
                       name="pitchAmount"
@@ -737,6 +777,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
                   </label>
                   <PlayChoices
                     legend={t("pitchContributionCurrency")}
+                    layout="segments-three"
                     name="pitchCurrency"
                     defaultValue={
                       replayContribution?.kind === "PAID"
@@ -748,15 +789,10 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
                       label: currency,
                     }))}
                   />
-                </>
+                </div>
               ) : null}
             </PlayStep>
           </PlayStepFlow>
-          {error && error !== playText("playVenueRequired") ? (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          ) : null}
         </form>
       </section>
     </div>

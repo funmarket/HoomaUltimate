@@ -91,16 +91,14 @@ test("Create Game holds the referee picker until the account loads and Publish s
       [...view.container.querySelectorAll<HTMLButtonElement>(selector)].find((b) =>
         b.textContent?.includes(text),
       )!;
-    const summary = () => find<HTMLElement>("details.play-referee-select > summary")!;
-    await waitFor(() => assert.ok(summary()));
+    const yourself = () => button(".play-referee-select__paths button", "Yourself");
+    await waitFor(() => assert.ok(yourself()));
 
-    // Point 2: before the account arrives the picker cannot be opened.
-    assert.equal(summary().getAttribute("aria-disabled"), "true");
-    fireEvent.click(summary());
-    assert.equal(find<HTMLDetailsElement>("details.play-referee-select")!.open, false);
+    // Point 2: before the account arrives no referee can be chosen.
+    assert.equal(yourself().disabled, true);
 
     releaseAccount();
-    await waitFor(() => assert.equal(summary().getAttribute("aria-disabled"), null));
+    await waitFor(() => assert.equal(yourself().disabled, false));
 
     const set = (name: string, value: string) =>
       fireEvent.change(find<HTMLInputElement>(`input[name="${name}"]`)!, { target: { value } });
@@ -121,13 +119,8 @@ test("Create Game holds the referee picker until the account loads and Publish s
     assert.equal(find(".play-steps__next"), null);
     assert.equal(posts.length, 0);
 
-    const details = find<HTMLDetailsElement>("details.play-referee-select")!;
-    details.open = true;
-    fireEvent(details, new Event("toggle"));
     // Start from Yourself: the typed handle must replace it, never fall back to it.
-    fireEvent.click(button(".play-referee-select__list button", "Yourself"));
-    details.open = true;
-    fireEvent(details, new Event("toggle"));
+    fireEvent.click(yourself());
     fireEvent.click(button(".play-referee-select__paths button", "Enter username"));
     const input = () => find<HTMLInputElement>(".play-referee-select__manual input")!;
     const type = (value: string) => fireEvent.change(input(), { target: { value } });
@@ -147,7 +140,7 @@ test("Create Game holds the referee picker until the account loads and Publish s
     assert.equal(hidden("refereeUsername"), null);
 
     // There is no confirmation step.
-    assert.equal(button(".play-referee-select__menu button", "Use this referee"), undefined);
+    assert.equal(button(".play-referee-select button", "Use this referee"), undefined);
 
     // Invalid syntax: one short message by the input, nothing sent.
     type("no spaces!");
