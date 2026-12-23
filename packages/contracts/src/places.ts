@@ -185,6 +185,7 @@ export interface PublicPlaceSummary {
   readonly email: string | null;
   readonly menuItems: readonly PublicPlaceMenuItem[];
   readonly submissionOrigin: PlaceSubmissionOrigin | null;
+  readonly hasActiveVerifiedOwnership?: boolean;
 }
 
 export interface PlaceSuggestionResult {

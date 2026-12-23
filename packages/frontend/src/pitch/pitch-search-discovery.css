@@ -748,44 +748,6 @@
   overflow-wrap: anywhere;
 }
 
-.pitch-ticket__ownership {
-  display: inline-flex;
-  width: fit-content;
-  max-width: 100%;
-  align-items: center;
-  gap: clamp(5px, 0.9cqw, 9px);
-  margin: 2px 0 0;
-  padding-block: clamp(3px, 0.65cqw, 7px);
-  padding-inline: clamp(7px, 1.2cqw, 12px);
-  border: 1px solid rgba(66, 98, 67, 0.45);
-  border-radius: 999px;
-  background: rgba(158, 190, 128, 0.34);
-  color: #173f27;
-  font-size: clamp(0.75rem, 2cqw, 1.2rem);
-  font-style: italic;
-  font-weight: 800;
-  line-height: 1.2;
-  white-space: normal;
-}
-
-.pitch-ticket__ownership--pending {
-  border-color: rgba(109, 76, 32, 0.4);
-  background: rgba(109, 76, 32, 0.08);
-  color: #6d4c20;
-  font-style: normal;
-}
-
-.pitch-ticket__ownership svg {
-  width: clamp(14px, 2.5cqw, 24px);
-  height: clamp(14px, 2.5cqw, 24px);
-  flex: none;
-  fill: none;
-  stroke: #173f27;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 3.4;
-}
-
 .pitch-ticket__rate {
   display: grid;
   min-width: 0;

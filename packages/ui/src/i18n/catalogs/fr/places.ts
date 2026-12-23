@@ -1,14 +1,14 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "Une fois approuvé, ton lieu apparaîtra dans l’annuaire avec le badge « Par un fan ». Si son propriétaire le revendique plus tard, la source de la proposition restera la même.",
   destinations: "Rubriques Watch",
   actions: "Actions Watch",
   events: "Événements",
   spots: "Les spots",
   createEvent: "Créer un événement",
   addPlace: "Ajouter un lieu",
-  source: "Source du spot",
-  byOwner: "Par le propriétaire",
   search: "Trouve ton spot",
   findingLocation: "Localisation en cours…",
   clearNearby: "Retirer le filtre de proximité",
@@ -17,11 +17,6 @@ const places = {
   locationError: "Impossible de te localiser. Tu peux toujours chercher des spots.",
   next: "À SUIVRE · {{time}}",
   noMatches: "Aucun spot ne correspond.",
-  emptyOwner: "Pas encore de spots ajoutés par les propriétaires.",
-  emptyFans: "Pas encore de spots FanHub.",
-  pendingSource: "SOURCE À VÉRIFIER",
-  pendingSourceNote:
-    "Ces lieux existaient avant l’enregistrement de la source. HOOMA les laisse visibles sans les attribuer à un propriétaire ou à FanHub.",
   loadSpots: "Impossible de charger les spots",
   loadPlace: "Impossible de charger le lieu",
   loadEvents: "Impossible de charger les événements Watch",

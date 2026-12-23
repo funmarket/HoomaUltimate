@@ -1,3 +1,4 @@
+import { BadgeDisclosureScope } from "@hooma/ui/badges";
 import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -25,10 +26,6 @@ import {
 } from "./pitch-reservation-target";
 import { usePitchReservation } from "./usePitchReservation";
 import { usePitchAvailabilitySearch } from "./usePitchAvailabilitySearch";
-
-type PitchSource = "OWNER" | "FANHUB" | "LEGACY";
-
-const SOURCE_TABS: readonly PitchSource[] = ["OWNER", "FANHUB", "LEGACY"];
 
 export function PitchPage() {
   const { t } = usePitchText();
@@ -67,7 +64,7 @@ export function PitchPage() {
     }),
     [filters, nearbyLocation, selectedBookingResourceId],
   );
-  const [activeSource, setActiveSource] = useState<PitchSource>("OWNER");
+  const [directoryLoading, setDirectoryLoading] = useState(true);
   const [loadError, setError] = useState<string | null>("");
   const error = loadError ?? t("pitchLoadError");
   const reservationFlow = usePitchReservation({
@@ -155,36 +152,22 @@ export function PitchPage() {
   }
 
   useEffect(() => {
+    const controller = new AbortController();
+    setDirectoryLoading(true);
     setError("");
     void api
-      .list()
-      .then(setItems)
-      .catch((reason) => setError(reason instanceof Error ? reason.message : null));
+      .list(controller.signal)
+      .then((next) => {
+        if (!controller.signal.aborted) setItems(next);
+      })
+      .catch((reason) => {
+        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDirectoryLoading(false);
+      });
+    return () => controller.abort();
   }, [api]);
-
-  const grouped = useMemo(
-    () => ({
-      OWNER: items.filter((item) => item.directorySource === "OWNER"),
-      FANHUB: items.filter((item) => item.directorySource === "FANHUB"),
-      LEGACY: items.filter((item) => item.directorySource == null),
-    }),
-    [items],
-  );
-
-  const visibleItems = grouped[activeSource];
-
-  const total =
-    visibleItems.length === 1
-      ? t("pitchCountOne")
-      : t("pitchCount", { count: visibleItems.length });
-  const sourceSummary = t(
-    activeSource === "OWNER"
-      ? "ownerSummary"
-      : activeSource === "FANHUB"
-        ? "fanSummary"
-        : "pendingSummary",
-    { total },
-  );
 
   return (
     <section className="pitch-page">
@@ -314,27 +297,6 @@ export function PitchPage() {
         </div>
       ) : null}
 
-      <div className="hooma-lane--nav">
-        <div className="pitch-source-tabs" role="tablist" aria-label={t("pitchSource")}>
-          {SOURCE_TABS.map((source) => (
-            <button
-              key={source}
-              type="button"
-              role="tab"
-              aria-selected={activeSource === source}
-              aria-label={`${source === "FANHUB" ? "FanHub" : t(source === "OWNER" ? "byOwner" : "pendingSource")}, ${grouped[source].length}`}
-              className={
-                activeSource === source ? "pitch-source-tab is-active" : "pitch-source-tab"
-              }
-              onClick={() => setActiveSource(source)}
-            >
-              {source === "FANHUB" ? "FanHub" : t(source === "OWNER" ? "byOwner" : "pendingShort")}{" "}
-              · {grouped[source].length}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {error ? (
         <div className="hooma-lane--content">
           <p className="error">{error}</p>
@@ -342,26 +304,19 @@ export function PitchPage() {
       ) : null}
 
       <div className="hooma-lane--content">
-        <div className="pitch-directory-heading">
-          <strong>{sourceSummary}</strong>
-        </div>
-      </div>
-
-      <div className="hooma-lane--content">
-        <div className="pitch-directory">
-          {visibleItems.map((item) => (
-            <PitchTicket item={item} key={item.id} />
-          ))}
-
-          {!visibleItems.length && !error ? (
-            <div className="pitch-empty panel">
-              <h2>{t("emptyPitches")}</h2>
-              <p className="muted">
-                {activeSource === "LEGACY" ? t("historicalPitches") : t("approvedPitches")}
-              </p>
-            </div>
-          ) : null}
-        </div>
+        {directoryLoading ? <p role="status">{t("loadingPitch")}</p> : null}
+        <BadgeDisclosureScope>
+          <div className="pitch-directory">
+            {items.map((item) => (
+              <PitchTicket item={item} key={item.id} />
+            ))}
+            {!directoryLoading && !items.length && !error ? (
+              <div className="pitch-empty panel">
+                <p>{t("approvedPitches")}</p>
+              </div>
+            ) : null}
+          </div>
+        </BadgeDisclosureScope>
       </div>
 
       {reservation ? (

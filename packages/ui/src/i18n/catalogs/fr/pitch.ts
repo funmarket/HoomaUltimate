@@ -1,6 +1,8 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
+  fanSubmissionConfirmation:
+    "Une fois approuvé, ton terrain apparaîtra dans l’annuaire avec le badge « Par un fan ». Si son propriétaire le revendique plus tard, la source de la proposition restera la même.",
   findTitle: "On joue où ?",
   findEyebrow: "TROUVE TON TERRAIN",
   liveRates: "Les créneaux et les prix suivent le planning actuel du terrain.",
@@ -28,14 +30,8 @@ const pitch: PitchCatalog = {
     "Ta position actuelle sert à cette recherche et n’est pas enregistrée dans ton profil.",
   nearbyRadius: "Recherche à 25 km autour de toi.",
   checkingAvailability: "Vérification des créneaux…",
-  pitchSource: "Source du terrain",
-  byOwner: "Par le propriétaire",
-  pendingSource: "Source à confirmer",
-  pendingShort: "En attente",
   emptyPitches: "Pas encore de terrains ici",
   approvedPitches: "Les terrains approuvés apparaîtront ici.",
-  historicalPitches:
-    "Les anciens terrains approuvés dont la source reste à confirmer apparaîtront ici.",
   noSlots: "Aucun terrain libre trouvé",
   tryAnother: "Essaie une autre date, heure ou zone.",
   availableSlots: "Créneaux disponibles",
@@ -48,11 +44,8 @@ const pitch: PitchCatalog = {
   fieldSpecificRates: "Tarif selon le terrain",
   ratesPending: "Tarifs à venir",
   contactVenue: "Contacter le terrain",
-  verifiedOwner: "Propriétaire vérifié",
-  unverifiedOwner: "Ajout propriétaire · non vérifié",
   viewVenue: "Voir {{name}}",
   rental: "LOCATION DE TERRAIN",
-  ownership: "Statut du propriétaire",
   startingRate: "À PARTIR DE",
   bookPitch: "RÉSERVE TON TERRAIN",
   address: "Adresse",
@@ -117,11 +110,6 @@ const pitch: PitchCatalog = {
   OUTDOOR: "Extérieur",
   INDOOR: "Intérieur",
   COVERED: "Couvert",
-  pitchCountOne: "1 terrain",
-  pitchCount: "{{count}} terrains",
-  ownerSummary: "{{total}} · Par le propriétaire",
-  fanSummary: "{{total}} · FanHub",
-  pendingSummary: "{{total}} · Source à confirmer",
   locationDenied: "Accès à la position refusé. Tu peux encore chercher par zone.",
   locationUnavailable: "Ta position est indisponible. Tu peux chercher par zone.",
   locationTimeout: "Localisation trop longue. Réessaie ou cherche par zone.",

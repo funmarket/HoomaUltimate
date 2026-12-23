@@ -1,14 +1,14 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "بعد الموافقة، يظهر مكان الفرجة في الدليل بشارة «أضافه مشجّع». إذا طالب مالكه بملكيته لاحقًا، يبقى مصدر الإضافة الأصلي كما هو.",
   destinations: "أقسام Watch",
   actions: "خيارات Watch",
   events: "الفعاليات",
   spots: "أماكن الفرجة",
   createEvent: "أنشئ فعالية",
   addPlace: "أضف مكان",
-  source: "مصدر المكان",
-  byOwner: "من صاحب المكان",
   search: "دور على مكان للفرجة",
   findingLocation: "جاري تحديد موقعك…",
   clearNearby: "ألغِ فلتر القريب",
@@ -17,11 +17,6 @@ const places = {
   locationError: "ما قدرنا نحدد موقعك. تقدر تواصل البحث عن أماكن الفرجة.",
   next: "الجاي · {{time}}",
   noMatches: "ما لقينا أماكن تطابق بحثك.",
-  emptyOwner: "لسه ما في أماكن أضافها أصحابها.",
-  emptyFans: "لسه ما في أماكن من FanHub.",
-  pendingSource: "المصدر لسه ما تأكد",
-  pendingSourceNote:
-    "هذه الأماكن أُضيفت قبل تسجيل مصادرها. تظل ظاهرة على HOOMA من غير ما ننسبها لصاحب المكان أو لـ FanHub.",
   loadSpots: "ما قدرنا نحمّل أماكن الفرجة",
   loadPlace: "ما قدرنا نحمّل المكان",
   loadEvents: "ما قدرنا نحمّل فعاليات Watch",

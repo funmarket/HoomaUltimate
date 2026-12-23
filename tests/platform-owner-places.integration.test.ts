@@ -324,6 +324,31 @@ test("App Admin preserves canonical Place identity while ownership and Watch lif
       "Place approval must not grant ownership; ownership verification is a separate Admin decision",
     );
 
+    const spotVerification = async (expected: boolean) => {
+      for (const suffix of ["", "/nearby"]) {
+        const response = await fetch(
+          `${base}/api/public/v1/places${suffix}`,
+          suffix
+            ? {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ lat: 36.8065, lng: 10.1815, radiusKm: 1 }),
+              }
+            : undefined,
+        );
+        assert.equal(response.status, 200);
+        const listed = ((await response.json()) as Array<Record<string, unknown>>).find(
+          ({ id }) => id === place.id,
+        );
+        assert.ok(listed, `expected approved Spot in list ${suffix}`);
+        assert.equal(listed.submissionOrigin, "FANHUB");
+        assert.equal(listed.hasActiveVerifiedOwnership, expected);
+        assert.equal("ownerships" in listed, false);
+        assert.equal("ownershipClaims" in listed, false);
+      }
+    };
+    await spotVerification(false);
+
     const ownershipClaimResponse = await fetch(
       `${base}/api/v1/places/${place.id}/ownership-claims`,
       {
@@ -377,6 +402,8 @@ test("App Admin preserves canonical Place identity while ownership and Watch lif
       (await db.place.findUniqueOrThrow({ where: { id: place.id } })).submissionOrigin,
       "FANHUB",
     );
+
+    await spotVerification(true);
 
     const updatePlace = await fetch(`${base}/api/v1/places/${place.id}`, {
       method: "PATCH",

@@ -1,14 +1,14 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "Nach der Freigabe erscheint dein Treffpunkt mit dem Abzeichen „Von Fans“ im Verzeichnis. Wenn der Eigentümer ihn später beansprucht, bleibt die ursprüngliche Einreichungsquelle erhalten.",
   destinations: "Watch-Bereiche",
   actions: "Watch-Aktionen",
   events: "Events",
   spots: "Treffpunkte",
   createEvent: "Event erstellen",
   addPlace: "Ort hinzufügen",
-  source: "Quelle des Treffpunkts",
-  byOwner: "Vom Betreiber",
   search: "Treffpunkt finden",
   findingLocation: "Standort wird gesucht…",
   clearNearby: "Umkreisfilter aufheben",
@@ -17,11 +17,6 @@ const places = {
   locationError: "Standort nicht verfügbar. Du kannst weiter nach Treffpunkten suchen.",
   next: "ALS NÄCHSTES · {{time}}",
   noMatches: "Keine passenden Treffpunkte gefunden.",
-  emptyOwner: "Noch keine Treffpunkte von Betreibern.",
-  emptyFans: "Noch keine Treffpunkte aus FanHub.",
-  pendingSource: "QUELLE NOCH UNBESTÄTIGT",
-  pendingSourceNote:
-    "Diese Orte gab es schon vor der Erfassung ihrer Quelle. HOOMA zeigt sie weiterhin an, ohne sie einem Betreiber oder FanHub zuzuordnen.",
   loadSpots: "Treffpunkte konnten nicht geladen werden",
   loadPlace: "Ort konnte nicht geladen werden",
   loadEvents: "Watch-Events konnten nicht geladen werden",

@@ -1,4 +1,14 @@
 const common = {
+  badges: {
+    "by-owner": "By Owner",
+    "by-fan": "By Fan",
+    "source-pending": "Source Pending",
+    "verified-owner": "Verified Owner",
+    "owner-unverified": "Owner Unverified",
+    "venue-published": "Venue-Published",
+    "community-published": "Community-Published",
+    featured: "Featured",
+  },
   playerCardStats: {
     yellow: "Yellow cards",
     red: "Red cards",

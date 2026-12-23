@@ -1,14 +1,14 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "Após a aprovação, seu local aparecerá no diretório com o selo “Por um fã”. Se o proprietário reivindicá-lo depois, a origem da indicação será mantida.",
   destinations: "Seções do Watch",
   actions: "Ações do Watch",
   events: "Eventos",
   spots: "Pontos de encontro",
   createEvent: "Criar evento",
   addPlace: "Adicionar local",
-  source: "Origem do local",
-  byOwner: "Pelo proprietário",
   search: "Ache seu ponto de encontro",
   findingLocation: "Buscando sua localização…",
   clearNearby: "Limpar filtro de proximidade",
@@ -17,11 +17,6 @@ const places = {
   locationError: "Não deu para localizar você. Ainda dá para buscar locais.",
   next: "A SEGUIR · {{time}}",
   noMatches: "Nenhum local encontrado com esses filtros.",
-  emptyOwner: "Ainda não há locais adicionados pelos proprietários.",
-  emptyFans: "Ainda não há locais do FanHub.",
-  pendingSource: "ORIGEM A CONFIRMAR",
-  pendingSourceNote:
-    "Esses locais já existiam antes do registro de origem. HOOMA mantém todos visíveis sem atribuí-los a proprietários ou ao FanHub.",
   loadSpots: "Não foi possível carregar os locais",
   loadPlace: "Não foi possível carregar o local",
   loadEvents: "Não foi possível carregar os eventos do Watch",

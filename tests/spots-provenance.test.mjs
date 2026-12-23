@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import placesEnglish from "../packages/ui/src/i18n/catalogs/en/places.ts";
 
 const placesPage = await readFile(
   new URL("../packages/frontend/src/places/PlacesPages.tsx", import.meta.url),
@@ -69,18 +68,17 @@ function section(source, start, end) {
   return source.slice(from, to === -1 ? source.length : to);
 }
 
-test("Spots expose only By Owner and FanHub source tabs without hiding unclassified history", () => {
-  assert.match(placesPage, />\s*\{t\("byOwner"\)\}\s*</);
-  assert.equal(placesEnglish.byOwner, "By Owner");
-  assert.match(placesPage, />\s*FanHub\s*</);
-  assert.ok(placesPage.includes("place.submissionOrigin === spotOrigin"));
-  assert.ok(placesPage.includes("place.submissionOrigin === null"));
-  assert.match(placesPage, /t\("pendingSource"\)/);
-  assert.equal(placesEnglish.pendingSource, "SOURCE PENDING VERIFICATION");
-  assert.ok(placesPage.includes("pitchApi.list()"));
-  assert.ok(placesPage.includes("!pitchPlaceIds.has(place.id)"));
-  assert.ok(!placesPage.includes("SpotService"));
-  assert.ok(!placesPage.includes("FanHubService"));
+test("Spots render one source-neutral list and exclude approved Pitch Place IDs", () => {
+  const directory = section(
+    placesPage,
+    "export function PlacesPage",
+    "export function AddPlacePage",
+  );
+  assert.equal(directory.match(/matchingPlaces\.map\(/g)?.length, 1);
+  assert.doesNotMatch(directory, /spotOrigin|unclassifiedPlaces|place-source-tabs/);
+  assert.match(directory, /pitchApi\.list\(\)/);
+  assert.match(directory, /pitches\.map\(\(pitch\) => pitch\.place\.id\)/);
+  assert.match(directory, /!pitchPlaceIds\.has\(place\.id\)/);
 });
 
 test("Add Place defaults to FanHub and sends explicit source intent", () => {
