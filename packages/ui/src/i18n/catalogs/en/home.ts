@@ -14,6 +14,8 @@ const home = {
     requests: "Gear and support",
   },
   now: {
+    useLocation: "Use my current location",
+    findingLocation: "Finding your location…",
     partial: "Some activity is temporarily unavailable.",
     clearLocation: "Turn off location",
     locationUnavailable: "Location unavailable. Cards still show in start order.",

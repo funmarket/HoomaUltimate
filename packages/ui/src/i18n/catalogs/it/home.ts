@@ -16,6 +16,8 @@ const home: HomeCatalog = {
     requests: "Attrezzatura e aiuto",
   },
   now: {
+    useLocation: "Usa la mia posizione",
+    findingLocation: "Ricerca della posizione…",
     partial: "Alcune attività non sono disponibili al momento.",
     clearLocation: "Disattiva la posizione",
     locationUnavailable: "Posizione non disponibile. Le schede restano in ordine di inizio.",

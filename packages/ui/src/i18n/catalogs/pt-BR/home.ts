@@ -16,6 +16,8 @@ const home: HomeCatalog = {
     requests: "Material e apoio",
   },
   now: {
+    useLocation: "Usar minha localização atual",
+    findingLocation: "Buscando sua localização…",
     partial: "Algumas atividades estão indisponíveis no momento.",
     clearLocation: "Desativar localização",
     locationUnavailable: "Localização indisponível. Os cartões continuam em ordem de início.",

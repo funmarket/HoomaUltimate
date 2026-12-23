@@ -16,6 +16,8 @@ const home: HomeCatalog = {
     requests: "Ausrüstung & Hilfe",
   },
   now: {
+    useLocation: "Meinen Standort verwenden",
+    findingLocation: "Standort wird gesucht…",
     partial: "Einige Aktivitäten sind vorübergehend nicht verfügbar.",
     clearLocation: "Standort ausschalten",
     locationUnavailable: "Standort nicht verfügbar. Die Karten bleiben nach Startzeit sortiert.",

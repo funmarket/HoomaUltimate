@@ -1,0 +1,6 @@
+.home-now__sections {
+  display: grid;
+  gap: 32px;
+  margin-block-start: 28px;
+  min-inline-size: 0;
+}

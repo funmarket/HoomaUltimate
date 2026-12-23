@@ -56,5 +56,6 @@ export interface DiscoveryRepository {
     readonly justStartedSince: Date;
     readonly gamerActiveSince: Date;
     readonly limit: number;
+    readonly separateEventTypes?: boolean;
   }): Promise<DiscoveryRecord[]>;
 }

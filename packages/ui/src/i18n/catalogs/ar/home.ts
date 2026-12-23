@@ -16,6 +16,8 @@ const home: HomeCatalog = {
     requests: "معدات ودعم",
   },
   now: {
+    useLocation: "استخدم موقعي الحالي",
+    findingLocation: "جاري تحديد موقعك…",
     partial: "بعض النشاطات موش متاحة توّا.",
     clearLocation: "طفي تحديد الموقع",
     locationUnavailable: "الموقع موش متاح. البطاقات تبقى مرتّبة حسب وقت البداية.",

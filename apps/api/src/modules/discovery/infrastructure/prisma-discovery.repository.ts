@@ -37,6 +37,7 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
     readonly justStartedSince: Date;
     readonly gamerActiveSince: Date;
     readonly limit: number;
+    readonly separateEventTypes?: boolean;
   }): Promise<DiscoveryRecord[]> {
     const [{ events, watchDetails }, teamGames, gamerMatches] = await Promise.all([
       this.db.$transaction(
@@ -55,37 +56,47 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
           ORDER BY e."startsAt", e.id
           LIMIT ${input.limit}
         `;
-          const events = await tx.event.findMany({
-            where: {
-              status: "PUBLISHED",
-              startsAt: { lte: input.lookaheadUntil },
-              OR: [
-                { id: { in: plays.map(({ id }) => id) } },
-                {
-                  type: "WATCH",
-                  place: { moderationStatus: "APPROVED", archivedAt: null },
-                  OR: [
-                    { startsAt: { gt: input.now } },
-                    { endsAt: { gt: input.now } },
-                    { endsAt: null, startsAt: { gt: input.justStartedSince } },
-                  ],
-                },
-              ],
-            },
-            orderBy: [{ startsAt: "asc" }, { id: "asc" }],
-            take: input.limit,
-            select: {
-              id: true,
-              type: true,
-              title: true,
-              description: true,
-              startsAt: true,
-              endsAt: true,
-              timezone: true,
-              community: { select: { id: true, name: true, city: true, houma: true } },
-              place: { select: discoveryVenueSelect },
-            },
-          });
+          const eventWhere: Prisma.EventWhereInput = {
+            status: "PUBLISHED",
+            startsAt: { lte: input.lookaheadUntil },
+            OR: [
+              { id: { in: plays.map(({ id }) => id) } },
+              {
+                type: "WATCH",
+                place: { moderationStatus: "APPROVED", archivedAt: null },
+                OR: [
+                  { startsAt: { gt: input.now } },
+                  { endsAt: { gt: input.now } },
+                  { endsAt: null, startsAt: { gt: input.justStartedSince } },
+                ],
+              },
+            ],
+          };
+          const readEvents = (where: Prisma.EventWhereInput) =>
+            tx.event.findMany({
+              where,
+              orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+              take: input.limit,
+              select: {
+                id: true,
+                type: true,
+                title: true,
+                description: true,
+                startsAt: true,
+                endsAt: true,
+                timezone: true,
+                community: { select: { id: true, name: true, city: true, houma: true } },
+                place: { select: discoveryVenueSelect },
+              },
+            });
+          const events = input.separateEventTypes
+            ? (
+                await Promise.all([
+                  readEvents({ ...eventWhere, type: "PLAY" }),
+                  readEvents({ ...eventWhere, type: "WATCH" }),
+                ])
+              ).flat()
+            : await readEvents(eventWhere);
           const watchDetails = await readWatchCulturalDetails(
             tx,
             events.filter(({ type }) => type === "WATCH").map(({ id }) => id),

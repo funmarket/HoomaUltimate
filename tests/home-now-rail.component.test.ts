@@ -38,6 +38,23 @@ test("Home renders real feed cards in a horizontal rail and opens their canonica
         },
         {
           ...event,
+          id: "play-two",
+          sourceId: "play-two",
+          activityType: "PLAY_EVENT",
+          title: "Second fixture match",
+          href: "/events/play-two",
+        },
+        {
+          ...event,
+          id: "ride",
+          sourceId: "ride",
+          sourceDomain: "RIDES",
+          activityType: "RIDE_OFFERED",
+          title: "Fixture ride",
+          href: "/rides/offers/ride",
+        },
+        {
+          ...event,
           id: "watch",
           sourceId: "watch",
           activityType: "WATCH_EVENT",
@@ -59,12 +76,21 @@ test("Home renders real feed cards in a horizontal rail and opens their canonica
     assert.ok(badge, "Home keeps its localized LIVE indicator");
     assert.equal(badge.textContent?.trim(), "LIVE");
     assert.ok(badge.querySelector('span[aria-hidden="true"]'));
-    const rail = view.container.querySelector(".community-now__rail");
+    const sections = [...view.container.querySelectorAll(".home-now__sections section")];
+    assert.deepEqual(
+      sections.map((section) => section.querySelector("h2")?.textContent),
+      ["MATCHDAY", "DRIVE", "HOOMA NOW"],
+    );
+    assert.equal(paths[0]?.searchParams.get("layout"), "sections");
+    assert.ok(view.queryByText("Use my current location"));
+    const rail = sections[0]?.querySelector(".community-now__rail");
     assert.ok(rail, "phone-width rail shares the community carousel");
     assert.equal(rail.querySelectorAll(":scope > li").length, 2);
     assert.equal(paths.at(0)?.searchParams.get("order"), "soonest");
     assert.ok(rail.querySelector('a[href="/events/play"]'));
-    assert.ok(rail.querySelector('a[href="/events/watch"]'));
+    assert.ok(sections[1]?.querySelector('a[href="/rides/offers/ride"]'));
+    assert.ok(sections[2]?.querySelector('a[href="/events/watch"]'));
+    assert.equal(rail.querySelector('a[href="/events/watch"]'), null);
     const copied: string[] = [];
     Object.defineProperty(navigator, "clipboard", {
       value: {
@@ -78,8 +104,21 @@ test("Home renders real feed cards in a horizontal rail and opens their canonica
     assert.ok(share);
     fireEvent.click(share);
     await waitFor(() => assert.deepEqual(copied, ["http://localhost/events/play"]));
+    const driveShare = sections[1]?.querySelector<HTMLButtonElement>(".community-now__share");
+    const homeShare = sections[2]?.querySelector<HTMLButtonElement>(".community-now__share");
+    assert.ok(driveShare);
+    assert.ok(homeShare);
+    fireEvent.click(driveShare);
+    fireEvent.click(homeShare);
+    await waitFor(() =>
+      assert.deepEqual(copied, [
+        "http://localhost/events/play",
+        "http://localhost/rides/offers/ride",
+        "http://localhost/events/watch",
+      ]),
+    );
     fireEvent.keyDown(rail, { key: "End" });
-    assert.ok(rail.querySelector('[aria-current="true"] a[href="/events/watch"]'));
+    assert.ok(rail.querySelector('[aria-current="true"] a[href="/events/play-two"]'));
   } finally {
     view.unmount();
     dom.restore();

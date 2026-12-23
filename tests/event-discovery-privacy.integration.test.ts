@@ -378,6 +378,54 @@ test("Play discovery preserves Event privacy and Event-free listings", async (t)
     assert.equal(optedIn.status, 201);
     const { id: optedInId } = await optedIn.json();
     assert.ok((await getHome()).some((item) => item.sourceId === optedInId));
+    await t.test(
+      "section layout keeps an eligible Play card behind the Watch source cap",
+      async () => {
+        const now = new Date();
+        const { userId } = await db.userPresentation.findUniqueOrThrow({
+          where: { username: "discovery_privacy_founder" },
+          select: { userId: true },
+        });
+        const venue = await db.place.create({
+          data: {
+            name: "Separated source caps",
+            slug: randomUUID(),
+            address: "Fixture address",
+            moderationStatus: "APPROVED",
+            suggestedByUserId: userId,
+          },
+        });
+        const watches = Array.from({ length: 4 }, (_, index) => ({
+          id: randomUUID(),
+          type: "WATCH" as const,
+          timezone: "Africa/Tunis",
+          title: "Watch cap fixture",
+          placeId: venue.id,
+          createdByUserId: userId,
+          startsAt: new Date(+now + (index + 1) * 60_000),
+          endsAt: new Date(+now + (index + 20) * 60_000),
+        }));
+        try {
+          await db.event.createMany({ data: watches });
+          for (const [path, cookie] of [
+            ["/api/public/v1/discovery/now", undefined],
+            ["/api/v1/discovery/now", outsiderCookie],
+          ] as const) {
+            const response = await fetch(
+              base + path + "?limit=1&order=soonest&layout=sections",
+              cookie ? { headers: headers(cookie) } : undefined,
+            );
+            assert.equal(response.status, 200);
+            const { items } = discoveryNowResponseSchema.parse(await response.json());
+            assert.ok(items.some((item) => item.sourceId === optedInId));
+            assert.ok(items.some((item) => item.activityType === "WATCH_EVENT"));
+          }
+        } finally {
+          await db.event.deleteMany({ where: { placeId: venue.id } });
+          await db.place.delete({ where: { id: venue.id } });
+        }
+      },
+    );
     const privateOptIn = await createLocal({
       ...localFixture,
       play: { ...localFixture.play, visibility: "PRIVATE", shareToHomeNow: true },

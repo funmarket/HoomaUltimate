@@ -16,6 +16,8 @@ const home: HomeCatalog = {
     requests: "Matos & coups de main",
   },
   now: {
+    useLocation: "Utiliser ma position",
+    findingLocation: "Localisation en cours…",
     partial: "Certaines activités sont temporairement indisponibles.",
     clearLocation: "Désactiver la localisation",
     locationUnavailable: "Position indisponible. Les cartes restent triées par heure de début.",

@@ -100,3 +100,21 @@ export type DiscoveryNowItem = z.infer<typeof discoveryNowItemSchema>;
 export type DiscoveryNowResponse = z.infer<typeof discoveryNowResponseSchema>;
 
 export type DiscoveryPublicVenue = z.infer<typeof discoveryPublicVenueSchema>;
+
+export const homeNowRailOrder = ["MATCHDAY", "DRIVE", "HOOMA NOW"] as const;
+export type HomeNowRail = (typeof homeNowRailOrder)[number];
+
+/** One category per discovery card, shared by server pagination and Home presentation. */
+export function homeNowRailFor(type: DiscoveryActivityType): HomeNowRail {
+  switch (type) {
+    case "PLAY_EVENT":
+    case "TEAM_GAME":
+    case "PITCH_RENTAL":
+      return "MATCHDAY";
+    case "RIDE_OFFERED":
+    case "RIDE_NEEDED":
+      return "DRIVE";
+    default:
+      return "HOOMA NOW";
+  }
+}
