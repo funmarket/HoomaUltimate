@@ -1,5 +1,12 @@
 {
   "skills": {
+    "banner-design": {
+      "commit": "96cb393334889490f551333ebbc0257852df712e",
+      "computedHash": "4b22f6f48afc6fcd72e6f3ae106a4dca11b33b88221efded1f5c62d8f9afb50d",
+      "skillPath": ".claude/skills/banner-design/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
     "career-ops": {
       "commit": "bbbdcc62ebb025d089e1a3fcf8dc863130cc201d",
       "computedHash": "9fa0cf941aa02d448d49228cc023fa1e84793fb020b944e77ab5cf0305e00c34",
