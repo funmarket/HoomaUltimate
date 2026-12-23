@@ -111,6 +111,7 @@ export function UserCardSheet({
 }) {
   const { t, language } = useHoomaTranslation("common");
   const { t: profileText } = useProfileText();
+  const fullProfileLabel = profileText("viewFullProfile");
   const [yellow, red, total, attendance, unavailable, positions, goals] =
     cardCopy[language as keyof typeof cardCopy] ?? cardCopy.en;
   const format = new Intl.NumberFormat(language);
@@ -325,7 +326,7 @@ export function UserCardSheet({
             </button>
           ) : (
             <Link className="user-card__primary" to={profileHref} onClick={onClose}>
-              View Full Profile
+              {fullProfileLabel}
             </Link>
           )}
         </div>
@@ -346,7 +347,7 @@ export function UserCardSheet({
         {action ? (
           <p className="user-card__profile-link">
             <Link to={profileHref} onClick={onClose}>
-              View Full Profile
+              {fullProfileLabel}
             </Link>
           </p>
         ) : null}

@@ -50,7 +50,10 @@ test("the opened Whistle conversation spans the whole actions row and can be clo
   const panel = await read("apps/web/src/profile/UserWhistlePanel.tsx");
   const css = await read("apps/web/src/profile/user-card.css");
   assert.match(css, /\.profile-whistle--sheet\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/s);
-  assert.match(panel, /aria-label="Close Whistle"/);
+  assert.match(
+    panel,
+    /aria-label=\{arabicCard \? t\("close", "Close Whistle"\) : "Close Whistle"\}/,
+  );
   assert.match(panel, /aria-expanded=\{open\}/);
 });
 

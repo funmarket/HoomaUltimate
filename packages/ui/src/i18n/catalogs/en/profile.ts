@@ -4,6 +4,7 @@ const profile = {
   loadingAccount: "Loading account…",
   signedIn: "SIGNED IN",
   signOut: "Sign out",
+  viewFullProfile: "View Full Profile",
   signIn: "Sign in",
   createAccount: "Create account",
   loginUsername: "Login username",

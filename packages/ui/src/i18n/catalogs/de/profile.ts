@@ -6,6 +6,7 @@ const profile = {
   loadingAccount: "Konto wird geladen…",
   signedIn: "ANGEMELDET",
   signOut: "Abmelden",
+  viewFullProfile: "Vollständiges Profil ansehen",
   signIn: "Anmelden",
   createAccount: "Konto erstellen",
   loginUsername: "Anmeldename",

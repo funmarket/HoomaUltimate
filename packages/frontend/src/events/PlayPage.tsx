@@ -922,7 +922,7 @@ export function PlayPage({
                         ...(selectedPlayer.lookingForGame
                           ? [
                               {
-                                label: t("invite"),
+                                label: t("playerCardInvite"),
                                 run: () => {
                                   setOpenPlayer(null);
                                   void startInvite(selectedPlayer);
