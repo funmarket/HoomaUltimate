@@ -531,15 +531,16 @@ test("Switching between community kinds reuses the destination list and clears o
     return h(PlayShareWithField, { kind, onKindChange: setKind, enabled: true });
   }
   const view = render(wrap(h(Picker)));
-  const audience = view.getByRole("combobox");
+  const audience = (value) =>
+    view.container.querySelector(`input[name="shareKind"][value="${value}"]`);
+  const chosenTarget = () => view.container.querySelector('input[name="shareTargetId"]:checked');
   assert.equal(calls.filter(({ path }) => path === endpoint).length, 0);
-  fireEvent.change(audience, { target: { value: "ATHLETES" } });
-  await view.findByRole("option", { name: "Runners" });
-  const target = view.container.querySelector("select[name=shareTargetId]");
-  fireEvent.change(target, { target: { value: "athletes-one" } });
-  fireEvent.change(audience, { target: { value: "HOOMA" } });
-  await view.findByRole("option", { name: "Our HOOMA" });
-  assert.equal(target.value, "");
-  assert.equal(view.queryByRole("option", { name: "Runners" }), null);
+  fireEvent.click(audience("ATHLETES"));
+  fireEvent.click(await view.findByRole("radio", { name: "Runners" }));
+  assert.equal(chosenTarget().value, "athletes-one");
+  fireEvent.click(audience("HOOMA"));
+  await view.findByRole("radio", { name: "Our HOOMA" });
+  assert.equal(chosenTarget(), null);
+  assert.equal(view.queryByRole("radio", { name: "Runners" }), null);
   assert.equal(calls.filter(({ path }) => path === endpoint).length, 1);
 });

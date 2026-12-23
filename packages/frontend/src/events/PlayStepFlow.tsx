@@ -33,11 +33,13 @@ export function PlayStepFlow({
   children,
   errorStep,
   publish,
+  onStepChange,
 }: {
   readonly children: ReactNode;
   /** The step holding the current error, if any. */
   readonly errorStep?: string | undefined;
   readonly publish: ReactNode;
+  readonly onStepChange?: (id: string) => void;
 }) {
   const { t } = useHoomaTranslation("play");
   const steps = Children.toArray(children)
@@ -77,6 +79,7 @@ export function PlayStepFlow({
       section.removeEventListener("change", check);
     };
   }, [current]);
+  useEffect(() => onStepChange?.(current), [current]);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     if (errorStep) go(errorStep);

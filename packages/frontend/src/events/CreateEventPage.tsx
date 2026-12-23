@@ -11,7 +11,7 @@ import {
   supportedCashCurrencies,
 } from "@hooma/contracts/money";
 import { useHoomaTranslation } from "@hooma/ui";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useIdentityScope } from "../identity-scope";
 import type { PublicEvent } from "./api";
@@ -35,6 +35,7 @@ import { successNavigationState } from "../interaction-feedback";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "../pitch/api";
 import { PlayCapacityStepper } from "./PlayCapacityStepper";
+import { PlayChoices } from "./PlayChoices";
 import { PlayCreateRefereeField } from "./PlayCreateRefereeField";
 import { PlayStep, PlayStepFlow } from "./PlayStepFlow";
 import { PlayWhenField } from "./PlayWhenField";
@@ -131,7 +132,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
   const [shareGroup, setShareGroup] = useState<PlayShareGroup["kind"] | "EVERYONE">("EVERYONE");
   const [error, setError] = useState("");
   const [refereeError, setRefereeError] = useState("");
-  const more = useRef<HTMLDetailsElement>(null);
+  const [step, setStep] = useState("");
   const [createdWatchId, setCreatedWatchId] = useState("");
   const [pendingPoster, setPendingPoster] = useState<File | null>(null);
   const [pendingTeamOneLogo, setPendingTeamOneLogo] = useState<File | null>(null);
@@ -456,10 +457,6 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
     }
   }
 
-  useEffect(() => {
-    if (refereeError && more.current) more.current.open = true;
-  }, [refereeError]);
-
   if (!me && error)
     return (
       <div className="hooma-lane--content">
@@ -511,15 +508,15 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
   if (!ready) return <PlayCatalogPending />;
 
   const errorStep =
-    refereeError ||
-    error === playText("playShareChooseTarget") ||
-    error === playText("pitchContributionInvalid")
-      ? "who"
-      : error === playText("playVenueRequired")
-        ? "where"
-        : error === playText("startInPast") || error === playText("invalidLocalTime")
-          ? "when"
-          : undefined;
+    refereeError || error === playText("pitchContributionInvalid")
+      ? "extras"
+      : error === playText("playShareChooseTarget")
+        ? "who"
+        : error === playText("playVenueRequired")
+          ? "where"
+          : error === playText("startInPast") || error === playText("invalidLocalTime")
+            ? "when"
+            : undefined;
 
   const scheduleFields = (
     <PlayWhenField defaultStart={playPrefill.startsAt} defaultEnd={playPrefill.endsAt} />
@@ -532,6 +529,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
         <form className="event-form play-create" onSubmit={submitPlay}>
           <PlayStepFlow
             errorStep={errorStep}
+            onStepChange={setStep}
             publish={
               <button
                 className="event-form__primary-action"
@@ -666,103 +664,92 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
               <PlayReconfirmationField
                 defaultChecked={replayPrefill?.reconfirmationEnabled ?? false}
               />
-              <details className="play-create__more" ref={more}>
-                <summary>{t("moreOptions")}</summary>
-                <label>
-                  {t("gameTitle")} <small>{t("optional")}</small>
-                  <input name="title" maxLength={220} defaultValue={playPrefill.title} />
-                </label>
-                <label>
-                  {t("description")}
-                  <textarea name="description" rows={4} defaultValue={playPrefill.description} />
-                </label>
-                <label>
-                  {t("hoomaCommunity")}
-                  <select
-                    name="communityId"
-                    value={effectiveCommunity}
-                    onChange={(event) => setSelectedCommunity(event.target.value)}
-                  >
-                    <option value="">{t("optional")}</option>
-                    {communities.map((community) => (
-                      <option value={community.id} key={community.id}>
-                        {community.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t("playMatchFrequency")}
-                  <select
-                    name="displayFrequency"
-                    defaultValue={replayPrefill?.displayFrequency ?? "CURRENT"}
-                  >
-                    {playDisplayFrequencySchema.options.map((option) => (
-                      <option key={option} value={option}>
-                        {t(`playFrequency_${option}`)}
-                      </option>
-                    ))}
-                  </select>
-                  <small className="muted">{t("playFrequencyHint")}</small>
-                </label>
-                {/* Held until the account loads: the key remounts the picker then, which would erase a choice. */}
-                <PlayCreateRefereeField
-                  key={me?.id}
-                  busy={pending || !me}
-                  repeating={false}
-                  error={refereeError}
-                  onChoiceChange={() => setRefereeError("")}
-                />
-                <label>
-                  {t("pitchContribution")}
-                  <select
-                    value={requiresContribution ? "paid" : "free"}
-                    onChange={(event) => setRequiresContribution(event.target.value === "paid")}
-                  >
-                    <option value="free">{t("pitchContributionFree")}</option>
-                    <option value="paid">{t("pitchContributionPaid")}</option>
-                  </select>
-                </label>
-                {requiresContribution ? (
-                  <div className="form-grid">
-                    <label>
-                      {t("pitchContributionAmount")}
-                      <input
-                        name="pitchAmount"
-                        inputMode="decimal"
-                        maxLength={14}
-                        defaultValue={
-                          replayContribution?.kind === "PAID" &&
-                          replayContribution.amountMinor != null
-                            ? String(
-                                replayContribution.amountMinor /
-                                  10 **
-                                    currencyMinorUnitExponent[replayContribution.currency ?? "TND"],
-                              )
-                            : undefined
-                        }
-                      />
-                    </label>
-                    <label>
-                      {t("pitchContributionCurrency")}
-                      <select
-                        name="pitchCurrency"
-                        defaultValue={
-                          replayContribution?.kind === "PAID"
-                            ? (replayContribution.currency ?? "TND")
-                            : "TND"
-                        }
-                      >
-                        {supportedCashCurrencies.map((currency) => (
-                          <option key={currency} value={currency}>
-                            {currency}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                ) : null}
-              </details>
+              <PlayChoices
+                legend={t("hoomaCommunity")}
+                name="communityId"
+                value={effectiveCommunity ?? ""}
+                onChange={setSelectedCommunity}
+                options={[
+                  { value: "", label: t("optional") },
+                  ...communities.map(({ id, name }) => ({ value: id, label: name })),
+                ]}
+              />
+              <label>
+                {t("gameTitle")} <small>{t("optional")}</small>
+                <input name="title" maxLength={220} defaultValue={playPrefill.title} />
+              </label>
+              <label>
+                {t("description")}
+                <textarea name="description" rows={3} defaultValue={playPrefill.description} />
+              </label>
+            </PlayStep>
+            <PlayStep id="extras" title={t("stepExtraTitle")}>
+              <PlayChoices
+                legend={t("playMatchFrequency")}
+                name="displayFrequency"
+                defaultValue={replayPrefill?.displayFrequency ?? "CURRENT"}
+                options={playDisplayFrequencySchema.options.map((option) => ({
+                  value: option,
+                  label: t(`playFrequency_${option}`),
+                }))}
+              >
+                <small className="muted">{t("playFrequencyHint")}</small>
+              </PlayChoices>
+              {/* Held until the account loads: the key remounts the picker then, which would erase a choice. */}
+              <PlayCreateRefereeField
+                key={me?.id}
+                busy={pending || !me}
+                expanded={step === "extras"}
+                repeating={false}
+                error={refereeError}
+                onChoiceChange={() => setRefereeError("")}
+              />
+              <PlayChoices
+                legend={t("pitchContribution")}
+                name="pitchCost"
+                value={requiresContribution ? "paid" : "free"}
+                onChange={(next) => setRequiresContribution(next === "paid")}
+                options={[
+                  { value: "free", label: t("pitchContributionFree") },
+                  { value: "paid", label: t("pitchContributionPaid") },
+                ]}
+              />
+              {requiresContribution ? (
+                <>
+                  <label>
+                    {t("pitchContributionAmount")}
+                    <input
+                      className="play-create__amount"
+                      name="pitchAmount"
+                      inputMode="decimal"
+                      maxLength={14}
+                      defaultValue={
+                        replayContribution?.kind === "PAID" &&
+                        replayContribution.amountMinor != null
+                          ? String(
+                              replayContribution.amountMinor /
+                                10 **
+                                  currencyMinorUnitExponent[replayContribution.currency ?? "TND"],
+                            )
+                          : undefined
+                      }
+                    />
+                  </label>
+                  <PlayChoices
+                    legend={t("pitchContributionCurrency")}
+                    name="pitchCurrency"
+                    defaultValue={
+                      replayContribution?.kind === "PAID"
+                        ? (replayContribution.currency ?? "TND")
+                        : "TND"
+                    }
+                    options={supportedCashCurrencies.map((currency) => ({
+                      value: currency,
+                      label: currency,
+                    }))}
+                  />
+                </>
+              ) : null}
             </PlayStep>
           </PlayStepFlow>
           {error && error !== playText("playVenueRequired") ? (

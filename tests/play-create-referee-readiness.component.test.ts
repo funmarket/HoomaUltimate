@@ -113,7 +113,7 @@ test("Create Game holds the referee picker until the account loads and Publish s
     fireEvent.click(find<HTMLInputElement>('input[name="pitchSurface"]')!);
 
     // Walking the screens with Next never publishes, even as Publish takes its place.
-    for (let screen = 0; screen < 3; screen += 1) {
+    for (let screen = 0; screen < 4; screen += 1) {
       await waitFor(() => assert.ok(!find<HTMLButtonElement>(".play-steps__next")!.disabled));
       fireEvent.click(find<HTMLButtonElement>(".play-steps__next")!);
     }

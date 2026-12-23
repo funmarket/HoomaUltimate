@@ -28,12 +28,15 @@ export function PlayCreateRefereeField({
   repeating,
   error,
   onChoiceChange,
+  expanded = false,
 }: {
   busy: boolean;
   repeating: boolean;
   /** Why the chosen referee was refused. */
   error?: string;
   onChoiceChange?: () => void;
+  /** Shows every referee choice at once, as on its own Create Match screen. */
+  expanded?: boolean;
 }) {
   const { transport } = useHoomaFrontend();
   const play = useMemo(() => createPlayApi(transport), [transport]);
@@ -125,7 +128,13 @@ export function PlayCreateRefereeField({
     }
   }
 
+  // Opening reports through onToggle, so the lists load only while the choices are on screen.
+  useEffect(() => {
+    if (expanded && dropdown.current) dropdown.current.open = true;
+  }, [expanded]);
+
   function close() {
+    if (expanded) return;
     if (dropdown.current) dropdown.current.open = false;
     trigger.current?.focus();
   }
@@ -166,7 +175,7 @@ export function PlayCreateRefereeField({
           className="play-referee-select__control"
           aria-disabled={busy || undefined}
           onClick={(event) => {
-            if (busy) event.preventDefault();
+            if (busy || expanded) event.preventDefault();
           }}
         >
           <AccountMenuWhistleIcon />

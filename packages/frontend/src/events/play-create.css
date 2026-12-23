@@ -171,8 +171,7 @@
   appearance: textfield;
 }
 
-.play-create__inline-more > summary,
-.play-create__more > summary {
+.play-create__inline-more > summary {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -182,19 +181,6 @@
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
-}
-
-.play-create__more[open] {
-  display: grid;
-  gap: 16px;
-}
-
-.play-create__more > summary {
-  border-block-start: 1px solid var(--hooma-palette-outline);
-}
-
-.play-create__more > :not(summary) {
-  margin-block-start: 16px;
 }
 
 /* The one commitment stays in thumb reach, above the floating bottom navigation. */
@@ -368,4 +354,72 @@
 .play-create-game .play-create .play-create__publish button:disabled {
   background: color-mix(in srgb, var(--hooma-palette-accent) 40%, var(--hooma-palette-canvas));
   cursor: default;
+}
+
+/* Every option is on screen as a tile: no dropdowns or hidden groups. */
+.play-create__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.play-create-game .play-create .play-create__tiles label.play-create__choice {
+  min-block-size: 56px;
+  border-radius: 16px;
+  white-space: normal;
+}
+
+.play-create-game .play-create .play-create__amount {
+  min-block-size: 58px;
+  font-size: 24px;
+  text-align: center;
+}
+
+.play-create-game .play-create :is(.play-reconfirmation-field, .play-reconfirmation-field input) {
+  cursor: pointer;
+}
+
+.play-create-game .play-create .play-reconfirmation-field {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-block-size: 56px;
+}
+
+.play-create-game .play-create .play-reconfirmation-field input {
+  inline-size: 28px;
+  block-size: 28px;
+  accent-color: var(--hooma-palette-accent);
+}
+
+/* The referee choices stay open on their screen. */
+.play-create-game .play-step[data-step="extras"] .play-referee-select__control {
+  border: 0;
+  padding-inline: 0;
+  cursor: default;
+}
+
+.play-create-game .play-step[data-step="extras"] .play-referee-select__chevron {
+  display: none;
+}
+
+.play-create-game .play-step[data-step="extras"] .play-referee-select__paths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.play-create-game .play-step[data-step="extras"] .play-referee-select__menu button {
+  min-block-size: 56px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 16px;
+}
+
+.play-create-game
+  .play-step[data-step="extras"]
+  .play-referee-select__menu
+  button[aria-pressed="true"] {
+  border-color: var(--hooma-palette-accent);
+  color: var(--hooma-palette-accent);
 }
