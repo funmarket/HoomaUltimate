@@ -241,7 +241,8 @@
   }
 }
 
-/* Back navigation: source SVG, transparent rest, theme-derived circular feedback. */
+/* Back navigation: one SVG, transparent at rest, theme-derived feedback on press. The control is
+   the shell/step Back; the link is a page's own named parent and draws the same glyph. */
 .hooma-back-control {
   display: inline-grid;
   flex: 0 0 48px;
@@ -259,6 +260,44 @@
   transition: background-color 120ms ease;
 }
 
+.hooma-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 48px;
+  margin-inline-start: -8px;
+  padding: 0 14px 0 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease;
+}
+
+/* One arrow per page: the shell only supplies one when the page does not draw its own. */
+.hooma-shell-back {
+  margin-inline-start: -12px;
+}
+
+.foundation-shell:has(.shell-content :is(.hooma-back-control, .hooma-back-link))
+  > .hooma-shell-back {
+  display: none;
+}
+
+.hooma-back-link svg {
+  flex: none;
+}
+
 .hooma-back-control svg {
   width: 24px;
   height: 24px;
@@ -266,22 +305,23 @@
 }
 
 @media (hover: hover) {
-  .hooma-back-control:hover {
+  :is(.hooma-back-control, .hooma-back-link):hover {
     background: color-mix(in srgb, currentColor 9%, transparent);
   }
 }
 
-.hooma-back-control:active {
+:is(.hooma-back-control, .hooma-back-link):active {
   background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
-.hooma-back-control:focus-visible {
+:is(.hooma-back-control, .hooma-back-link):focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hooma-back-control {
+  .hooma-back-control,
+  .hooma-back-link {
     transition: none;
   }
 }

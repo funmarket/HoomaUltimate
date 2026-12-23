@@ -306,7 +306,7 @@ const play = {
     "Delete {{title}}? It will leave active Play surfaces while participation history is preserved.",
   deleteMatchError: "Unable to delete Play event",
   deleting: "Deleting…",
-  backMatch: "← Match",
+  backMatch: "Match",
   shareGame: "Share game",
   shareNew: "Share a new link",
   shareStop: "Stop sharing",

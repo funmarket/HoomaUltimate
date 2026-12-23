@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import {
   HoomaAccountHeader,
-  HoomaBackButton,
   HoomaBottomNav,
   PRIMARY_NAV_ITEMS,
   setInterfaceProduct,
+  HoomaBackButton,
   useHoomaTranslation,
 } from "@hooma/ui/shell";
 import {
@@ -181,7 +181,6 @@ export function HoomaShell({
               onNavigate={navigate}
             />
           }
-          {...(showShellBack(pathname) ? { onBack: goBack } : {})}
           onHome={() =>
             navigateWithPageBannerPrefetch(
               "/",
@@ -200,11 +199,7 @@ export function HoomaShell({
           onMenuOpen={() => void loadAccountAuthority()}
           {...(!hasTelegramIdentity ? { onSignOut: () => void signOut() } : {})}
         />
-      ) : (
-        <header className="hooma-topbar" data-page-back="true">
-          <HoomaBackButton label={t("goBack")} onClick={goBack} />
-        </header>
-      )}
+      ) : null}
       {interactionNotice ? (
         <div className="hooma-lane--content">
           <p className="status success" role="status" aria-live="polite">
@@ -222,6 +217,11 @@ export function HoomaShell({
           <p className="status" role="alert">
             {signOutError}
           </p>
+        </div>
+      ) : null}
+      {showShellBack(pathname) ? (
+        <div className="hooma-lane--content hooma-shell-back">
+          <HoomaBackButton label={t("goBack")} onClick={goBack} />
         </div>
       ) : null}
       <section className="shell-content">{children}</section>

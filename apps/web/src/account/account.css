@@ -48,24 +48,9 @@
 }
 
 .foundation-shell[data-chrome-hidden="true"]
-  > .hooma-topbar:not([data-page-back="true"]):not(:has(:focus-visible, [aria-expanded="true"])) {
+  > .hooma-topbar:not(:has(:focus-visible, [aria-expanded="true"])) {
   translate: 0 calc(-100% - var(--hooma-topbar-inset));
   pointer-events: none;
-}
-
-.hooma-topbar__leading {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 4px;
-}
-
-.hooma-topbar__leading > .hooma-wordmark {
-  min-width: 0;
-}
-
-.hooma-topbar[data-page-back="true"] {
-  gap: 6px;
 }
 
 .hooma-wordmark {

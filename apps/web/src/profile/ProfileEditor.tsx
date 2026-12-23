@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useProfileText } from "./use-profile-text";
 import { useEffect, useRef, useState, type FormEvent, type InvalidEvent } from "react";
 import { TEAM_POSITION_ROLES, skillLevelSchema } from "@hooma/contracts";
@@ -219,6 +220,16 @@ export function ProfileEditor({
           <h1 ref={heading} tabIndex={-1}>
             {t("editProfile")}
           </h1>
+        }
+        back={
+          <button
+            className="hooma-back-control"
+            type="button"
+            onClick={onCancel}
+            aria-label={t("backToMyProfile")}
+          >
+            <HoomaBackIcon />
+          </button>
         }
       >
         {t("makeItYoursShowYourGameYourPassionsYourRide")}

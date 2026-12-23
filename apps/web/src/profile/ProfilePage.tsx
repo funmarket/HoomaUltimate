@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useProfileText } from "./use-profile-text";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -251,6 +252,13 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             {passport ? (
               <>
                 <header className="profile-passport-intro profile-field-stage">
+                  <Link
+                    className="hooma-back-control"
+                    to="/profile"
+                    aria-label={t("backToMyProfile")}
+                  >
+                    <HoomaBackIcon />
+                  </Link>
                   <div>
                     <h2>{t("myPassport")}</h2>
                     <p>{t("yourIdentitiesFootballAndAffiliations")}</p>

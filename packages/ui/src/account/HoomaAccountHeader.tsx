@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { HoomaBackButton } from "../navigation/HoomaBackButton.js";
 import { UserAvatar } from "../media/UserAvatar.js";
 import { BrandMark } from "../brand/BrandMark.js";
 import { useAnchoredPopover } from "../overlay/anchored-popover.js";
@@ -52,7 +51,6 @@ export interface HoomaAccountHeaderProps {
   readonly sections: readonly HoomaAccountMenuSection[];
   readonly identityAction: HoomaAccountIdentityAction;
   readonly onHome: () => void;
-  readonly onBack?: () => void;
   readonly onGuestProfile: () => void;
   readonly onMenuOpen?: () => void;
   readonly onSignOut?: () => void;
@@ -180,7 +178,6 @@ export function HoomaAccountHeader({
   sections,
   identityAction,
   onHome,
-  onBack,
   onGuestProfile,
   onMenuOpen,
   onSignOut,
@@ -210,27 +207,16 @@ export function HoomaAccountHeader({
       ? t("account.open")
       : t("account.guest");
 
-  const homeButton = (
-    <button
-      type="button"
-      className="hooma-wordmark"
-      onClick={onHome}
-      aria-label={t("account.home")}
-    >
-      <BrandMark className="hooma-wordmark__image" />
-    </button>
-  );
-
   return (
-    <header className="hooma-topbar" data-page-back={onBack ? true : undefined}>
-      {onBack ? (
-        <div className="hooma-topbar__leading">
-          <HoomaBackButton label={t("goBack")} onClick={() => navigate(onBack)} />
-          {homeButton}
-        </div>
-      ) : (
-        homeButton
-      )}
+    <header className="hooma-topbar">
+      <button
+        type="button"
+        className="hooma-wordmark"
+        onClick={onHome}
+        aria-label={t("account.home")}
+      >
+        <BrandMark className="hooma-wordmark__image" />
+      </button>
       <div className="hooma-topbar__actions">
         {notificationControl}
         <div className="hooma-account-anchor" ref={anchorRef}>

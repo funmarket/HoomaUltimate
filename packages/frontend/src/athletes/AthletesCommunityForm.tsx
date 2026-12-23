@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import type { AthletesSport, AthletesPublicDetail } from "@hooma/contracts/athletes";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useHoomaFrontend } from "../context";
@@ -110,6 +111,12 @@ export function AthletesCommunityForm({
 
   return (
     <div className="page athletes-page athletes-create-page" data-sport={sport}>
+      <div className="hooma-lane--content">
+        <button type="button" className="hooma-back-link" onClick={onCancel}>
+          <HoomaBackIcon />
+          Back
+        </button>
+      </div>
       <div className="hooma-lane--media">
         <section
           className="athletes-surface athletes-hero athletes-hero--create"

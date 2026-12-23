@@ -311,7 +311,7 @@ const play = {
     "{{title}} löschen? Das Spiel verschwindet aus den aktiven Play-Ansichten, der Teilnahmeverlauf bleibt erhalten.",
   deleteMatchError: "Das Play-Spiel konnte nicht gelöscht werden",
   deleting: "Wird gelöscht…",
-  backMatch: "← Spiel",
+  backMatch: "Spiel",
   shareGame: "Spiel teilen",
   shareNew: "Neuen Link teilen",
   shareStop: "Teilen beenden",

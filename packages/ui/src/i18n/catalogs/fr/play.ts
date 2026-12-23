@@ -306,7 +306,7 @@ const play = {
     "Supprimer {{title}} ? Le match disparaîtra des écrans actifs de Play, mais l’historique des participations sera conservé.",
   deleteMatchError: "Impossible de supprimer le match Play",
   deleting: "Suppression…",
-  backMatch: "← Match",
+  backMatch: "Match",
   shareGame: "Partager le match",
   shareNew: "Partager un nouveau lien",
   shareStop: "Arrêter le partage",

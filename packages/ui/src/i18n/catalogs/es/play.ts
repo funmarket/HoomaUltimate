@@ -305,7 +305,7 @@ const play = {
     "¿Eliminar {{title}}? Ya no aparecerá en las pantallas activas de Play, pero se conservará el historial de participación.",
   deleteMatchError: "No se pudo eliminar el partido de Play",
   deleting: "Eliminando…",
-  backMatch: "← Partido",
+  backMatch: "Partido",
   shareGame: "Compartir partido",
   shareNew: "Compartir un enlace nuevo",
   shareStop: "Dejar de compartir",

@@ -307,7 +307,7 @@ const play = {
     "Excluir {{title}}? Ela sai das telas ativas do Play, mas o histórico de participação fica.",
   deleteMatchError: "Não deu pra excluir a partida do Play",
   deleting: "Excluindo…",
-  backMatch: "← Partida",
+  backMatch: "Partida",
   shareGame: "Compartilhar partida",
   shareNew: "Compartilhar um novo link",
   shareStop: "Parar de compartilhar",

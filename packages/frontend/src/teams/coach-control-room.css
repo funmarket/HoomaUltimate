@@ -96,18 +96,6 @@
   text-decoration: none;
 }
 
-.team-management-back {
-  width: fit-content;
-  color: var(--coach-muted);
-  font-weight: 800;
-  text-decoration: none;
-}
-
-.team-management-back:hover,
-.team-management-back:focus-visible {
-  color: var(--coach-action);
-}
-
 .team-edit-page__header {
   align-items: start;
 }

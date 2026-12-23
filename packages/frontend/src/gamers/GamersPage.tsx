@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { GamerArenaMatch, GamerDiscoveryItem, GamerGame } from "@hooma/contracts/gamers";
@@ -251,7 +252,8 @@ function LegacyGamersPage({ me, accountLoading, accountError }: GamersAccount) {
           <span className="eyebrow">HOOMA GAMERS</span>
           <h1>Find players. Whistle them. Challenge them.</h1>
           <p>Discover HOOMA Gamers across the games they already play.</p>
-          <a className="gamer-back-link" href="/gamers">
+          <a className="hooma-back-link" href="/gamers">
+            <HoomaBackIcon />
             Back to sporting Arena
           </a>
         </header>

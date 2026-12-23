@@ -58,9 +58,11 @@ export function ProfileIcon({ name }: { name: ProfileIconName }) {
 export function ProfileStadiumHeading({
   title,
   children,
+  back,
 }: {
   title: ReactNode;
   children: ReactNode;
+  back?: ReactNode;
 }) {
   return (
     <header className="profile-photo-stage profile-stadium-heading">
@@ -71,6 +73,7 @@ export function ProfileStadiumHeading({
         height="880"
         alt=""
       />
+      {back}
       <div>
         {title}
         <p>{children}</p>

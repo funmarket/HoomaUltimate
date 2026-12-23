@@ -802,15 +802,6 @@
   margin: 0;
   color: var(--app-text-secondary);
 }
-.formation-builder__header a {
-  padding: 9px 12px;
-  border: 1px solid var(--app-line-strong);
-  border-radius: 999px;
-  font-family: system-ui, sans-serif;
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-}
 .formation-toolbar {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) auto auto;
@@ -1043,9 +1034,6 @@ button.play-event-primary-action:focus-visible,
   .formation-builder__header {
     display: grid;
     align-items: start;
-  }
-  .formation-builder__header a {
-    width: fit-content;
   }
   .formation-pitches {
     grid-template-columns: 1fr;

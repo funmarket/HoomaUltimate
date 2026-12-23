@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { TeamBadge, TeamPeopleIcon } from "@hooma/ui/team";
@@ -296,8 +297,9 @@ function TournamentDetail({
 
         {focused ? (
           <>
-            <Link className="tournament-back" to={back.returnTo} state={back.returnState}>
-              ‹ Back to {backLabel}
+            <Link className="hooma-back-link" to={back.returnTo} state={back.returnState}>
+              <HoomaBackIcon />
+              Back to {backLabel}
             </Link>
           </>
         ) : (

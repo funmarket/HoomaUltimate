@@ -299,7 +299,7 @@ const play = {
   confirmDeleteMatch: "تحذف {{title}}؟ لن تظهر المباراة في Play، وسيبقى سجل المشاركات محفوظًا.",
   deleteMatchError: "تعذّر حذف مباراة Play",
   deleting: "قاعد نحذفوا…",
-  backMatch: "← الماتش",
+  backMatch: "الماتش",
   shareGame: "شارك المباراة",
   shareNew: "شارك رابط جديد",
   shareStop: "أوقف المشاركة",

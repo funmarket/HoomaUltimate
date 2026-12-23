@@ -207,7 +207,7 @@ test("Watch and Place use BrowserRouter links for the internal place-event path"
     /<Link[\s\S]*?className="watch-event-detail__action watch-event-detail__action--place"[\s\S]*?to=\{`\/places\/\$\{event\.place\.id\}\?eventId=/,
   );
 
-  assert.match(placeDetail, /<Link className="place-back-link" to="\/watch"/);
+  assert.match(placeDetail, /<Link className="hooma-back-link" to="\/watch"/);
   assert.match(
     placeDetail,
     /<Link className="place-event-row" key=\{event\.id\} to=\{`\/events\/\$\{event\.id\}`\}/,

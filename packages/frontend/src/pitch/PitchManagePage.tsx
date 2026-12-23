@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PitchManagementState } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
@@ -16,7 +17,6 @@ import {
   usePitchManageSection,
   type PitchManageSection,
 } from "./pitch-manage-sections";
-import { ChevronRightIcon } from "../ui/HoomaIcons";
 import { usePitchAwaitingCount } from "./usePitchAwaitingCount";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
 import { PitchBookingManagement } from "./PitchBookingManagement";
@@ -106,18 +106,18 @@ export function PitchManagePage() {
       <section className="pitch-manage-page">
         {visibleSection ? (
           <a
-            className="pitch-manage-back"
+            className="hooma-back-link"
             href={pitchManageHref(management!.place.id)}
             onClick={(event) => {
               event.preventDefault();
               openSection(null);
             }}
           >
-            <ChevronRightIcon size={16} className="pitch-manage-back__chevron" /> Manage Pitch
+            <HoomaBackIcon /> Manage Pitch
           </a>
         ) : (
-          <a className="pitch-manage-back" href={placeId ? `/pitch/${placeId}` : "/pitch"}>
-            <ChevronRightIcon size={16} className="pitch-manage-back__chevron" /> Manage Pitch
+          <a className="hooma-back-link" href={placeId ? `/pitch/${placeId}` : "/pitch"}>
+            <HoomaBackIcon /> Manage Pitch
           </a>
         )}
         {error ? <p className="error">{error}</p> : null}

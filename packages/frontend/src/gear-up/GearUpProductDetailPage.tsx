@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useAthletesText } from "../athletes/use-athletes-text";
 import { useEffect, useMemo, useState } from "react";
 import { type GearUpProduct, type PublicGearUpShop } from "@hooma/contracts/gear-up";
@@ -83,7 +84,8 @@ export function GearUpProductDetailPage({ productId }: { readonly productId: str
   return (
     <div className="hooma-lane--content">
       <section className="gear-up-product-detail">
-        <a className="gear-up-shop-detail__back" href="/athletes/gear-up">
+        <a className="hooma-back-link" href="/athletes/gear-up">
+          <HoomaBackIcon />
           {t("backProducts")}
         </a>
 

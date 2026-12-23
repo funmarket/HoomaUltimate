@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 
-test("the real shared header and Telegram control return through the same router history", async () => {
+test("the shared Back button and Telegram control return through the same router history", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/play?tab=mine",
     pretendToBeVisual: true,
@@ -21,7 +21,7 @@ test("the real shared header and Telegram control return through the same router
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { BrowserRouter, useLocation, useNavigate } = await import("react-router-dom");
-  const { HoomaAccountHeader } = await import("@hooma/ui/shell");
+  const { HoomaBackButton } = await import("@hooma/ui/shell");
   const { showShellBack } = await import("../apps/web/src/app/shell/back-navigation.js");
   const { useTelegramBackButton } =
     await import("../apps/web/src/telegram/useTelegramBackButton.js");
@@ -41,15 +41,9 @@ test("the real shared header and Telegram control return through the same router
     return React.createElement(
       React.Fragment,
       null,
-      React.createElement(HoomaAccountHeader, {
-        user: null,
-        loading: false,
-        sections: [],
-        identityAction: { label: "Passport", onSelect() {} },
-        onHome: () => navigate("/"),
-        onGuestProfile() {},
-        ...(showShellBack(location.pathname) ? { onBack: goBack } : {}),
-      }),
+      showShellBack(location.pathname)
+        ? React.createElement(HoomaBackButton, { label: "Go back", onClick: goBack })
+        : null,
       React.createElement(
         "button",
         { onClick: () => navigate("/events/game/formation") },
@@ -68,7 +62,6 @@ test("the real shared header and Telegram control return through the same router
     fireEvent.click(view.getByRole("button", { name: "Open formation" }));
     assert.equal(view.getByTestId("route").textContent, "/events/game/formation");
     const back = view.getByRole("button", { name: "Go back" });
-    assert.equal(back.closest("header")?.getAttribute("data-page-back"), "true");
     assert.equal(view.getAllByRole("button", { name: "Go back" }).length, 1);
     fireEvent.click(back);
     await waitFor(() => assert.equal(view.getByTestId("route").textContent, "/play?tab=mine"));

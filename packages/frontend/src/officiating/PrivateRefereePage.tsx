@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useHoomaTranslation } from "@hooma/ui";
@@ -223,7 +224,10 @@ function PrivateRefereeWorkspace({
   return (
     <div className="hooma-lane--content private-referee">
       {account && (fixtureId === "new" || (share?.access === "FULL" && share.management)) ? (
-        <Link to="/referee/center/my-games">Back to Referee Center</Link>
+        <Link className="hooma-back-link" to="/referee/center/my-games">
+          <HoomaBackIcon />
+          Back to Referee Center
+        </Link>
       ) : null}
       {fixtureId !== "new" ? (
         <section

@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { ProfileResponse } from "@hooma/contracts/profile";
@@ -295,8 +296,9 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
     <div className="page gamers-page gamer-game-page">
       <div className="hooma-lane--media">
         <header className="gamer-game-hero panel">
-          <a className="gamer-back-link" href="/gamers?view=gaming">
-            ← Gamers
+          <a className="hooma-back-link" href="/gamers?view=gaming">
+            <HoomaBackIcon />
+            Gamers
           </a>
           <span className="eyebrow">GAME HUB</span>
           <h1>{game.name}</h1>
