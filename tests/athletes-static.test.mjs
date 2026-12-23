@@ -47,6 +47,8 @@ test("Athletes create entry delegates authentication to app account state", () =
 });
 
 test("create forms that need an account ask for it before the visitor types", () => {
+  const gated =
+    router.match(/<Route element=\{<RequireAccount \/>\}>([\s\S]*?)<\/Route>/)?.[1] ?? "";
   for (const path of [
     "/athletes/new",
     "/hooma/new",
@@ -55,7 +57,7 @@ test("create forms that need an account ask for it before the visitor types", ()
     "/rides/offers/new",
     "/rides/request",
   ])
-    assert.match(router, new RegExp(`path="${path}"\\s*element=\\{\\s*<RequireAccount>`));
+    assert.ok(gated.includes(`<Route path="${path}" element=`), path);
 });
 
 test("HOOMA page links Athletes separately from HOOMA Community creation", () => {

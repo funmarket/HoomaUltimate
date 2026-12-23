@@ -47,10 +47,11 @@ test("a visitor opening a create form is asked for an account and brought back t
             h(
               Routes,
               null,
-              h(Route, {
-                path: "/rides/request",
-                element: h(RequireAccount, null, h("p", null, "FORM")),
-              }),
+              h(
+                Route,
+                { element: h(RequireAccount) },
+                h(Route, { path: "/rides/request", element: h("p", null, "FORM") }),
+              ),
               h(Route, { path: "/register", element: h(Register) }),
             ),
           ),

@@ -86,12 +86,9 @@ test("Pitch submission is owned by Pitch while Places keeps its independent Spot
     places,
     /PitchRentalCurrency|pitchHourlyRate|isPitchSuggestion|pitchApi\.suggestPlace/,
   );
-  assert.match(router, /path="\/pitch\/new"\s*element=\{\s*<RequireAccount>\s*<PitchAddPage \/>/);
+  assert.match(router, /path="\/pitch\/new" element={<PitchAddPage \/>}/);
   assert.match(router, /kind.*PITCH[\s\S]*Navigate[\s\S]*\/pitch\/new/);
-  assert.match(
-    router,
-    /path="\/places\/new"\s*element=\{\s*<RequireAccount>\s*<LegacyAddPlaceRoute \/>/,
-  );
+  assert.match(router, /path="\/places\/new" element={<LegacyAddPlaceRoute \/>}/);
 });
 
 test("Duplicate Pitch submissions keep Place ownership canonical and offer verified-owner setup", () => {
