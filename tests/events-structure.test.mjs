@@ -70,10 +70,15 @@ test("PLAY create form requires a canonical Pitch or a complete manual venue", a
     createPage,
     /playFindCountry|playCountryLookupNote|countryOverride|searchLocations/,
   );
-  assert.match(createPage, /!placeId && \(!venueName \|\| !address\)/);
+  assert.match(createPage, /!placeId && !address/);
   assert.match(picker, /name="placeId"/);
-  assert.match(picker, /name="venueName"/);
-  assert.match(picker, /name="address"/);
+  assert.match(picker, /<PlayManualVenueFields/);
+  const manualFields = await readFile(
+    "packages/frontend/src/events/PlayManualVenueFields.tsx",
+    "utf8",
+  );
+  assert.match(manualFields, /name="venueName"/);
+  assert.match(manualFields, /name="address"/);
 });
 
 test("Public Event response has one shared contract authority", async () => {

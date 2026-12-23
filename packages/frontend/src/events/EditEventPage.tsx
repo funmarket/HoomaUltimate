@@ -5,8 +5,10 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { PlayEventVisibility } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { createEventApi, type PublicEvent } from "./api";
+import { PlayManualVenueFields } from "./PlayManualVenueFields";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
+import type { ManualVenue } from "./play-manual-venue";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
 export function EditEventPage({ eventId }: { readonly eventId: string }) {
@@ -14,6 +16,8 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createEventApi(transport), [transport]);
   const [event, setEvent] = useState<PublicEvent | null>(null);
+  /** The name, address and map pin of an Other location game; null for a registered pitch. */
+  const [venue, setVenue] = useState<ManualVenue | null>(null);
   const isPlayEvent = event?.id === eventId && event.type === "PLAY";
   useEffect(() => {
     if (isPlayEvent) void setInterfaceProduct("play").catch(() => undefined);
@@ -26,7 +30,18 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
   useEffect(() => {
     void api
       .manage(eventId)
-      .then(setEvent)
+      .then((loaded) => {
+        setEvent(loaded);
+        setVenue(
+          loaded.type === "PLAY" && !loaded.place
+            ? {
+                name: loaded.venueName ?? "",
+                address: loaded.address ?? "",
+                pin: loaded.venuePin ?? null,
+              }
+            : null,
+        );
+      })
       .catch((reason) => setError(protectedError(reason, "Unable to open Event settings")));
   }, [api, eventId, protectedError]);
 
@@ -98,7 +113,15 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
     setError("");
     try {
       const reconfirmationEnabled = data.get("reconfirmation") === "on";
-      const updated = await api.update(event.id, { play: { visibility, reconfirmationEnabled } });
+      // A registered pitch keeps its venue; an Other location game saves its name, address and pin together.
+      const updated = await api.update(event.id, {
+        ...(venue ? { venueName: venue.name.trim() || null, address: venue.address } : {}),
+        play: {
+          visibility,
+          reconfirmationEnabled,
+          ...(venue ? { venuePin: venue.pin } : {}),
+        },
+      });
       setEvent(updated);
       setNotice(playText("matchSettingsSaved"));
     } catch (reason) {
@@ -162,6 +185,12 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
             <p>{t("matchPrivacyHelp")}</p>
           </header>
           <form className="event-form panel" onSubmit={savePlay}>
+            {venue ? (
+              <fieldset className="game-location-picker">
+                <legend>{t("wherePlaying")}</legend>
+                <PlayManualVenueFields value={venue} onChange={setVenue} />
+              </fieldset>
+            ) : null}
             <PlayVisibilityField
               defaultValue={event.playDetails?.visibility ?? "OPEN"}
               disabled={pending || deleting}

@@ -1,6 +1,7 @@
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
 import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
+import { locationReverseInputSchema } from "./geolocation.js";
 export { ISO_3166_ALPHA_2_CODES } from "./iso-3166-alpha-2.js";
 import {
   playPitchSurfaceSchema,
@@ -339,6 +340,8 @@ export const eventCreateSchema = z
         pitchType: playPitchTypeSchema.optional(),
         pitchSurface: playPitchSurfaceSchema.optional(),
         venueCountryCode: z.string().refine(isIso3166Alpha2).optional(),
+        /** Exact point for an Other location game, placed on the map; both coordinates or none. */
+        venuePin: locationReverseInputSchema.optional().nullable(),
         pitchContribution: playPitchContributionSchema.optional(),
         audience: playShareAudienceSchema.optional(),
         shareToHomeNow: z.boolean().optional(),
@@ -364,6 +367,13 @@ export const eventCreateSchema = z
         code: "custom",
         path: ["play", "shareToHomeNow"],
         message: "Private games cannot be shared to HOOMA NOW",
+      });
+    }
+    if (input.play?.venuePin && (input.type !== "PLAY" || input.placeId || !input.address)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["play", "venuePin"],
+        message: "A map pin needs an address, and no HOOMA Pitch",
       });
     }
     if (input.play?.displayFrequency && input.repeatWeeks > 0) {
@@ -424,11 +434,11 @@ export const eventCreateSchema = z
           message: "Choose a pitch surface",
         });
       }
-      if (input.play?.pitchContribution && !input.placeId && (!input.venueName || !input.address)) {
+      if (input.play?.pitchContribution && !input.placeId && !input.address) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["address"],
-          message: "Choose a HOOMA Pitch or enter a venue name and address",
+          message: "Choose a HOOMA Pitch or set a location",
         });
       }
       if (input.placeId && (input.venueName || input.address)) {
@@ -436,13 +446,6 @@ export const eventCreateSchema = z
           code: z.ZodIssueCode.custom,
           path: ["placeId"],
           message: "Choose a HOOMA Pitch or add a game location, not both",
-        });
-      }
-      if (!input.placeId && input.address && !input.venueName) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["venueName"],
-          message: "A location name is required when an address is provided",
         });
       }
       if (input.watch) {
@@ -511,6 +514,8 @@ export const eventUpdateSchema = z.object({
     .object({
       visibility: playEventVisibilitySchema.optional(),
       reconfirmationEnabled: z.boolean().optional(),
+      /** Re-pin an Other location game; null clears the pin; absent keeps it (cleared by an address change). */
+      venuePin: locationReverseInputSchema.nullable().optional(),
     })
     .optional(),
   watch: watchEventDetailsSchema.optional(),

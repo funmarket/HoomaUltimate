@@ -68,7 +68,7 @@ function scopedFixtures(viewerId: string) {
     ), scoped AS (
       SELECT b.id, b."tournamentMatchId", b."teamGameId", b."playEventId", b."privateFixtureId",
         tm."tournamentId", COALESCE(tm."scheduledAt", tg."scheduledAt", pe."startsAt", pf."scheduledAt") AS "scheduledAt",
-        COALESCE(tm.venue->>'address', tm.venue->>'name', tm."venueLabel", tg."venueName", pe."venueName") AS "venueLabel",
+        COALESCE(tm.venue->>'address', tm.venue->>'name', tm."venueLabel", tg."venueName", pe."venueName", pe."address") AS "venueLabel",
         pe.title,
         COALESCE(he."teamId", tg."homeTeamId") AS "homeTeamId",
         COALESCE(ae."teamId", tg."awayTeamId") AS "awayTeamId",

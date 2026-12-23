@@ -84,7 +84,7 @@ export function playEventPrefillFromMatch(game: PublicEvent, timeZone = deviceTi
     placeId: game.placeId ?? "",
     manualVenue:
       !game.placeId && (game.venueName || game.address)
-        ? { name: game.venueName ?? "", address: game.address ?? "" }
+        ? { name: game.venueName ?? "", address: game.address ?? "", pin: game.venuePin ?? null }
         : undefined,
     title: game.title,
     description: game.description ?? "",

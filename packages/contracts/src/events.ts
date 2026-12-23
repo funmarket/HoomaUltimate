@@ -237,6 +237,8 @@ export type PlayMatchCreator = {
 export type PublicEvent = {
   /** Present only on the authorized Play match detail, never on public shares. */
   readonly creator?: PlayMatchCreator | null;
+  /** Exact pin of an Other location Play game; present only on the signed-in Play read. */
+  readonly venuePin?: { readonly latitude: number; readonly longitude: number } | null;
   readonly id: string;
   readonly communityId: string | null;
   readonly placeId: string | null;

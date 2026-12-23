@@ -4,6 +4,17 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 
 registerHooks({
+  // The Other location map is loaded lazily; MapLibre cannot start outside a browser.
+  resolve(specifier, context, next) {
+    let source: string | undefined;
+    if (specifier === "maplibre-gl")
+      source =
+        "export class Map { on(){} once(){} addControl(){} remove(){} } export class Marker {} export class NavigationControl {} export function setWorkerUrl(){}";
+    else if (specifier.includes("?worker&url")) source = "export default '/worker.js'";
+    return source
+      ? { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true }
+      : next(specifier, context);
+  },
   load(url, context, nextLoad) {
     if (url.endsWith(".css"))
       return { format: "module", source: "export default {};", shortCircuit: true };
@@ -96,12 +107,10 @@ test("Create Game holds the referee picker until the account loads and Publish s
     await waitFor(() => assert.ok(find('input[name="startsAt"]')));
     set("startsAt", "2099-01-01T10:00");
     if (!find('input[name="venueName"]')) {
-      fireEvent.click(button(".game-location-picker button", "Other location"));
     }
     set("venueName", "Test Venue");
     set("address", "1 Test Street");
-    const surface = find<HTMLSelectElement>('select[name="pitchSurface"]')!;
-    fireEvent.change(surface, { target: { value: surface.options[1]!.value } });
+    fireEvent.click(find<HTMLInputElement>('input[name="pitchSurface"]')!);
 
     const details = find<HTMLDetailsElement>("details.play-referee-select")!;
     details.open = true;

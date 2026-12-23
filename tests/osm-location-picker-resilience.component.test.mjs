@@ -95,8 +95,10 @@ test("GPS action is offered only once the device-location session exists", async
   try {
     const action = view.getByRole("button", { name: "Use current location" });
     await waitFor(() => assert.equal(action.disabled, false));
+    // Opening the map already asked once, to center on the device.
+    const onOpen = requests.length;
     fireEvent.click(action);
-    assert.equal(requests.length, 1);
+    assert.equal(requests.length, onOpen + 1);
   } finally {
     cleanup();
   }

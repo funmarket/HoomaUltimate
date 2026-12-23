@@ -1,0 +1,262 @@
+/* Create Match, phone first: large tap targets, flat surfaces, shared theme roles only. */
+.play-create-game .play-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
+}
+
+.play-create-game .play-create :is(fieldset.game-location-picker, .play-create__group) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.play-create-game .play-create legend {
+  margin: 0 0 8px;
+  padding: 0;
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.play-create__rail {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  padding-block: 2px;
+}
+
+.play-create__chip {
+  flex: 0 0 auto;
+  min-inline-size: 64px;
+  min-block-size: 48px;
+  padding: 0 14px;
+  scroll-snap-align: start;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.play-create__chip[aria-pressed="true"],
+.play-create-game .play-create label.play-create__choice:has(input:checked) {
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 18%, transparent);
+  color: var(--hooma-palette-accent);
+}
+
+.play-create__chip:active,
+.play-create__choice:active {
+  transform: scale(0.96);
+}
+
+/* Radio choices keep native semantics and validation behind a tappable tile. */
+.play-create-game .play-create label.play-create__choice {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.play-create-game .play-create label.play-create__choice input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.play-create-game .play-create label.play-create__choice:has(input:focus-visible),
+.play-create__chip:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.play-create-game .play-create label.play-create__format {
+  flex: 0 0 104px;
+  min-block-size: 96px;
+  scroll-snap-align: start;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 18px;
+}
+
+.play-create__format strong {
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.play-create__format small {
+  color: var(--hooma-palette-muted);
+  font-size: 12px;
+}
+
+.play-create__signal {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  block-size: 14px;
+}
+
+.play-create__signal i {
+  inline-size: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.25;
+}
+
+.play-create__signal i:nth-child(1) {
+  block-size: 6px;
+}
+
+.play-create__signal i:nth-child(2) {
+  block-size: 10px;
+}
+
+.play-create__signal i:nth-child(3) {
+  block-size: 14px;
+}
+
+.play-create__signal i[data-on="true"] {
+  opacity: 1;
+}
+
+.play-create__stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.play-create__stepper span {
+  flex: 1;
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.play-create__stepper button {
+  inline-size: 52px;
+  block-size: 52px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--hooma-palette-accent);
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.play-create-game .play-create .play-create__stepper input {
+  inline-size: 72px;
+  min-block-size: 52px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 30px;
+  font-weight: 800;
+  appearance: textfield;
+}
+
+.play-create__inline-more > summary,
+.play-create__more > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+  color: var(--hooma-palette-accent);
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.play-create__more[open] {
+  display: grid;
+  gap: 16px;
+}
+
+.play-create__more > summary {
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.play-create__more > :not(summary) {
+  margin-block-start: 16px;
+}
+
+/* The one commitment stays in thumb reach, above the floating bottom navigation. */
+.play-create__publish {
+  position: sticky;
+  z-index: 5;
+  inset-block-end: calc(env(safe-area-inset-bottom, 0px) + 84px);
+}
+
+.play-create-game .play-create .play-create__publish button {
+  inline-size: 100%;
+  min-block-size: 58px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-canvas);
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 20px;
+  font-weight: 800;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--hooma-palette-canvas) 70%, transparent);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-create__chip:active,
+  .play-create__choice:active {
+    transform: none;
+  }
+}
+
+/* The venue step sits flat on the page, with compact secondary actions. */
+.play-create-game .play-create fieldset.game-location-picker,
+.play-create-game .play-create .game-location-picker__manual {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.play-create-game .play-create .game-location-picker legend {
+  float: inline-start;
+  inline-size: 100%;
+}
+
+.play-create-game
+  .play-create
+  .game-location-picker__manual
+  :is(.osm-location-picker__button, .hooma-outline-control) {
+  justify-self: start;
+  min-block-size: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hooma-palette-accent);
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.play-create-game .play-create .osm-location-picker__button::before {
+  content: "📍 ";
+}
+
+.play-create__rail--days .play-create__chip {
+  text-transform: capitalize;
+}

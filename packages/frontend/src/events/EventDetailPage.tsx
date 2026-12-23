@@ -730,8 +730,11 @@ export function EventDetailPage({
           </section>
         )}
 
-        {event.place && event.status === "PUBLISHED" ? (
-          <EventVenueDirections key={`${eventId}:${event.place.id}`} eventId={eventId} />
+        {(event.place || event.venuePin) && event.status === "PUBLISHED" ? (
+          <EventVenueDirections
+            key={`${eventId}:${event.place?.id ?? "manual"}`}
+            eventId={eventId}
+          />
         ) : null}
 
         {!isWatch ? <PlayRoster players={lineupPlayers} PlayerCard={PlayerCard} /> : null}
