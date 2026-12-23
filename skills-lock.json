@@ -7,6 +7,13 @@
       "source": "DietrichGebert/ponytail",
       "sourceType": "github"
     },
+    "suggest-awesome-github-copilot-skills": {
+      "commit": "72b50b3a8e3730d0d4f715cb8202740894414f74",
+      "computedHash": "fc8351afdaf1370eb2f7635668c32c0cb15f32e2ca5231026a9a0767e290f3d9",
+      "skillPath": "skills/suggest-awesome-github-copilot-skills/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
     "ui-ux-pro-max": {
       "commit": "96cb393334889490f551333ebbc0257852df712e",
       "computedHash": "1fe420a2f39603711026ddd37c2adb38675be03c77f8ec8afc249ad492413d04",
