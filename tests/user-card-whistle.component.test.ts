@@ -45,7 +45,7 @@ test("the User Card preserves a typed draft through one-tap HOOMA-G and localize
   });
   let loseReceipt = false;
   let conversationReads = 0;
-  const { changeInterfaceLanguage } = await import("@hooma/ui/i18n");
+  const { changeInterfaceLanguage, prepareInterfaceOverlay } = await import("@hooma/ui/i18n");
   let saved:
     | {
         id: string;
@@ -158,7 +158,10 @@ test("the User Card preserves a typed draft through one-tap HOOMA-G and localize
   assert.equal(input.value, "hello");
   assert.ok(view.container.querySelector(".whistle-hooma-g-ball.is-confirmed"));
   assert.match(view.container.textContent ?? "", /8\/11/);
-  await rtl.act(async () => changeInterfaceLanguage("ar", { explicit: false }));
+  await rtl.act(async () => {
+    await changeInterfaceLanguage("ar", { explicit: false });
+    await prepareInterfaceOverlay("inbox", "ar");
+  });
   assert.ok(view.getByText("مريڨل ما تخافش"));
   assert.ok(view.getByText("Typed text stays English"));
   rtl.fireEvent.click(view.getByRole("button", { name: "أغلق المحادثة" }));
