@@ -9,6 +9,7 @@ import type {
   EventDirectionsVenue,
   GroupPlayBoardMatch,
   PlayShareGroup,
+  PublicEvent,
 } from "@hooma/contracts/events";
 import type { DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import {
@@ -55,6 +56,9 @@ function sharedPlayJoinStatus(
   if (remainingSeats === 0) return row.waitlistEnabled ? "CAN_WAITLIST" : "UNAVAILABLE";
   return "CAN_JOIN";
 }
+
+/** A signed-in Play read carries the exact pin of an Other location game, or null. */
+type VenuePinned = { readonly venuePin: { latitude: number; longitude: number } | null };
 
 export class EventService {
   constructor(
@@ -141,7 +145,13 @@ export class EventService {
       throw new EventError("EVENT_NOT_FOUND", "Event not found");
     const event = await this.repository.getPublic(eventId, false, true);
     if (!event) throw new EventError("EVENT_NOT_FOUND", "Event not found");
-    return event;
+    return this.withVenuePin(event);
+  }
+
+  /** The exact pin is added only to signed-in Play reads, never to the public or open lists. */
+  private async withVenuePin(event: PublicEvent): Promise<PublicEvent & VenuePinned> {
+    const venuePin = event.placeId ? null : await this.repository.manualVenuePin(event.id);
+    return { ...event, venuePin };
   }
 
   async getVisible(eventId: string, viewerUserId?: string) {
@@ -156,7 +166,17 @@ export class EventService {
 
   async getDirectionsVenue(userId: string, eventId: string): Promise<EventDirectionsVenue | null> {
     const event = await this.getVisible(eventId, userId);
-    if (event.status !== "PUBLISHED" || !event.placeId) return null;
+    if (event.status !== "PUBLISHED") return null;
+    if (!event.placeId) {
+      const pin = (event as Partial<VenuePinned>).venuePin ?? null;
+      if (!pin) return null;
+      return {
+        coordinates: { latitude: pin.latitude, longitude: pin.longitude },
+        label: event.venueName || event.address || "",
+        address: event.address ?? "",
+        routingAvailable: this.drivingRoutes !== undefined,
+      };
+    }
     const place = await this.places.getPublic(event.placeId);
     if (!isGeographicCoordinates(place)) return null;
     return {
@@ -184,9 +204,11 @@ export class EventService {
   async getManaged(userId: string, eventId: string) {
     const access = await this.requireManage(userId, eventId);
     const event = await this.getPublic(eventId);
-    if (access.type !== "PLAY" || access.status !== "COMPLETED") return event;
+    if (access.type !== "PLAY") return event;
+    const pinned = await this.withVenuePin(event);
+    if (access.status !== "COMPLETED") return pinned;
     const officialResult = await this.repository.getPlayOfficialResult?.(eventId);
-    return officialResult ? { ...event, officialResult } : event;
+    return officialResult ? { ...pinned, officialResult } : pinned;
   }
 
   async requireCulturalManage(userId: string, eventId: string): Promise<void> {
@@ -491,6 +513,11 @@ export class EventService {
         throw new EventError("EVENT_NOT_EDITABLE", "Only published events can be edited");
       if (error instanceof Error && error.message === "EVENT_TIME_INVALID")
         throw new EventError("EVENT_TIME_INVALID", "Event end time must be after start time");
+      if (error instanceof Error && error.message === "EVENT_VENUE_PIN_INVALID")
+        throw new EventError(
+          "EVENT_VENUE_PIN_INVALID",
+          "A map pin needs an address and only applies to an Other location game",
+        );
       if (error instanceof Error && error.message === "WATCH_EVENT_KIND_IMMUTABLE")
         throw new EventError(
           "WATCH_EVENT_KIND_IMMUTABLE",

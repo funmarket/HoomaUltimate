@@ -79,6 +79,7 @@ export function playRefereeFixturePort(db: PrismaClient, events: EventService): 
           communityId: true,
           startsAt: true,
           venueName: true,
+          address: true,
           officiatingMatch: {
             select: {
               kickedOffAt: true,
@@ -151,7 +152,7 @@ export function playRefereeFixturePort(db: PrismaClient, events: EventService): 
         homeBadgeUrl: null,
         awayBadgeUrl: null,
         scheduledAt: event.startsAt,
-        venueLabel: event.venueName,
+        venueLabel: event.venueName ?? event.address,
         completed: event.status !== "PUBLISHED",
       };
     },

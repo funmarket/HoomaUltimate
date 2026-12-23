@@ -53,7 +53,7 @@ test("Event schema keeps RSVP, formation, check-in, and temporary chat as explic
 
 test("PLAY create form requires a canonical Pitch or a complete manual venue", async () => {
   const contracts = await readFile("packages/contracts/src/index.ts", "utf8");
-  const createPage = await readFile("packages/frontend/src/events/CreateEventPage.tsx", "utf8");
+  const createPage = await readFile("packages/frontend/src/events/CreatePlayGame.tsx", "utf8");
   const picker = await readFile("packages/frontend/src/events/PlayVenuePicker.tsx", "utf8");
 
   assert.doesNotMatch(contracts, /Canonical Watch Places are only valid for WATCH events/);
@@ -70,10 +70,16 @@ test("PLAY create form requires a canonical Pitch or a complete manual venue", a
     createPage,
     /playFindCountry|playCountryLookupNote|countryOverride|searchLocations/,
   );
-  assert.match(createPage, /!placeId && \(!venueName \|\| !address\)/);
+  const request = await readFile("packages/frontend/src/events/play-create-request.ts", "utf8");
+  assert.match(request, /!placeId && !address/);
   assert.match(picker, /name="placeId"/);
-  assert.match(picker, /name="venueName"/);
-  assert.match(picker, /name="address"/);
+  assert.match(picker, /<PlayManualVenueFields/);
+  const manualFields = await readFile(
+    "packages/frontend/src/events/PlayManualVenueFields.tsx",
+    "utf8",
+  );
+  assert.match(manualFields, /name="venueName"/);
+  assert.match(manualFields, /name="address"/);
 });
 
 test("Public Event response has one shared contract authority", async () => {
@@ -102,18 +108,18 @@ test("RSVP implementation locks an Event row before capacity decision", async ()
 });
 
 test("Play Again puts one blank schedule before venue; fresh creation keeps venue first", async () => {
-  const page = await readFile("packages/frontend/src/events/CreateEventPage.tsx", "utf8");
+  const page = await readFile("packages/frontend/src/events/CreatePlayGame.tsx", "utf8");
   const prefill = await readFile("packages/frontend/src/events/play-event-prefill.ts", "utf8");
   assert.match(
     page,
-    /playPrefill\.isPlayAgain \? \([\s\S]*?\{scheduleFields\}[\s\S]*?<PlayVenuePicker[\s\S]*?\{!playPrefill\.isPlayAgain \? scheduleFields : null\}/,
+    /playPrefill\.isPlayAgain \? \([\s\S]*?\{scheduleFields\}[\s\S]*?<PlayVenuePicker[\s\S]*?\{!playPrefill\.isPlayAgain \? \([\s\S]*?\{scheduleFields\}/,
   );
   assert.match(prefill, /startsAt: watchMode \|\| isPlayAgain \? ""/);
   assert.match(prefill, /endsAt: watchMode \|\| isPlayAgain \? ""/);
 });
 
 test("venue country comes from the chosen Pitch or the submitted address, not stale form state", async () => {
-  const page = await readFile("packages/frontend/src/events/CreateEventPage.tsx", "utf8");
+  const page = await readFile("packages/frontend/src/events/play-create-request.ts", "utf8");
   assert.match(
     page,
     /pitches\.find\(\(pitch\) => pitch\.place\.id === placeId\)\?\.place\.countryCode/,

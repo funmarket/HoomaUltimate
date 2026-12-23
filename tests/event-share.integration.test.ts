@@ -12,7 +12,11 @@ async function fixture() {
   const [creator, player, stranger] = await Promise.all(
     [0, 1, 2].map(() => db.user.create({ data: {} })),
   );
-  const game = (visibility: "OPEN" | "PRIVATE", capacity: number | null = 2) =>
+  const game = (
+    visibility: "OPEN" | "PRIVATE",
+    capacity: number | null = 2,
+    venueName: string | null = "Corner pitch",
+  ) =>
     db.event.create({
       data: {
         createdByUserId: creator!.id,
@@ -20,7 +24,7 @@ async function fixture() {
         title: `Share ${visibility}`,
         startsAt: new Date(Date.now() + 86_400_000),
         timezone: "Africa/Tunis",
-        venueName: "Corner pitch",
+        venueName,
         address: "12 Secret Street",
         capacity,
         playDetails: {
@@ -92,4 +96,15 @@ test("a stranger cannot share an open game, and a cancelled game cannot be share
   );
   await db.event.update({ where: { id: open.id }, data: { status: "CANCELLED" } });
   await assert.rejects(f.service.createShare(f.creator.id, open.id), code("EVENT_NOT_ACTIVE"));
+});
+
+test("a game without a location name never puts its exact address on the public card", async () => {
+  const f = await fixture();
+  for (const visibility of ["OPEN", "PRIVATE"] as const) {
+    const game = await f.game(visibility, 2, null);
+    const { token } = await f.service.createShare(f.creator.id, game.id);
+    const preview = await f.service.getSharedGame(token);
+    assert.equal(preview.placeName, null);
+    assert.ok(!JSON.stringify(preview).includes("12 Secret Street"));
+  }
 });

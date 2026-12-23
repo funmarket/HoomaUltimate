@@ -1,0 +1,115 @@
+/* Create Match, screen 2: day, kickoff, duration. */
+.play-when__days > .play-option {
+  flex-direction: column;
+  gap: 1px;
+  min-inline-size: 52px;
+  min-block-size: 55px;
+  padding-inline: 12px;
+}
+
+.play-when__days > .play-option:last-child {
+  max-inline-size: 62px;
+}
+
+.play-when__days > .play-option > small {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.play-when__days > .play-option:is([aria-pressed="true"], [data-selected="true"]) {
+  background: var(--play-day);
+  color: var(--play-on-day);
+}
+
+.play-when__durations > .play-option {
+  padding-inline: 10px;
+}
+
+.play-wheel {
+  --play-wheel-row: 37px;
+
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-block-start: calc(var(--play-group-gap) + 5px);
+  padding-block: 14px;
+  border: 1px solid var(--play-line);
+  border-radius: 8px;
+  background: var(--play-card);
+  font-size: 23px;
+}
+
+.play-wheel::before {
+  content: "";
+  position: absolute;
+  inset-inline: 20px;
+  inset-block-start: calc(50% - var(--play-wheel-row) / 2);
+  block-size: var(--play-wheel-row);
+  border-radius: 6px;
+  background: var(--play-band);
+}
+
+.play-wheel > span {
+  position: relative;
+  inline-size: 10px;
+  text-align: center;
+}
+
+.play-wheel__column {
+  position: relative;
+  inline-size: 76px;
+  block-size: calc(var(--play-wheel-row) * 5);
+  padding-block: calc(var(--play-wheel-row) * 2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  scroll-snap-type: y mandatory;
+  mask-image: linear-gradient(transparent, #000 45%, #000 55%, transparent);
+}
+
+.play-wheel__column button {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--play-wheel-row);
+  padding: 0;
+  scroll-snap-align: center;
+  border: 0;
+  background: transparent;
+  color: var(--play-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.play-wheel__column button[data-selected="true"] {
+  color: var(--play-text);
+}
+
+.play-when__end {
+  margin: 16px 0 0;
+}
+
+p.play-when__end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 43px;
+  padding: 6px 14px;
+  border: 1px solid var(--play-note-line);
+  border-radius: 8px;
+  background: var(--play-note);
+  color: var(--play-muted);
+  font-size: 15px;
+}
+
+@media (max-height: 830px) {
+  .play-wheel {
+    margin-block-start: 10px;
+    padding-block: 4px;
+  }
+
+  .play-wheel__column {
+    block-size: calc(var(--play-wheel-row) * 3);
+    padding-block: var(--play-wheel-row);
+  }
+}

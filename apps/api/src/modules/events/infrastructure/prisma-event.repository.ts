@@ -292,6 +292,7 @@ export class PrismaEventRepository implements EventRepository {
             startsAt: true,
             timezone: true,
             venueName: true,
+            address: true,
             capacity: true,
             waitlistEnabled: true,
             entryFeeMinor: true,
@@ -320,7 +321,9 @@ export class PrismaEventRepository implements EventRepository {
         title: row.title,
         startsAt: row.startsAt.toISOString(),
         timezone: row.timezone,
-        venueLabel: row.place ? (publicPlaces.get(row.place.id) ?? null) : row.venueName,
+        venueLabel: row.place
+          ? (publicPlaces.get(row.place.id) ?? null)
+          : (row.venueName ?? row.address),
         format: row.playDetails?.format ?? null,
         coverUrl: row.place ? (covers.get(row.place.id) ?? null) : null,
       },
@@ -530,6 +533,15 @@ export class PrismaEventRepository implements EventRepository {
       where: { eventId, report: { status: "CONFIRMED" }, event: { status: "COMPLETED" } },
       select: { homeScore: true, awayScore: true },
     });
+  }
+
+  async manualVenuePin(eventId: string) {
+    const row = await this.db.playEventDetails.findUnique({
+      where: { eventId, event: { placeId: null, pitchBookingId: null } },
+      select: { venueLatitude: true, venueLongitude: true },
+    });
+    if (row?.venueLatitude == null || row.venueLongitude == null) return null;
+    return { latitude: row.venueLatitude, longitude: row.venueLongitude };
   }
 
   async getPublic(eventId: string, includeCancelled = false, includePlayCreator = false) {
@@ -894,6 +906,8 @@ export class PrismaEventRepository implements EventRepository {
             pitchType: input.play.pitchType ?? "OTHER",
             displayFrequency: input.play.displayFrequency ?? null,
             venueCountryCode: input.play.venueCountryCode ?? null,
+            venueLatitude: input.play.venuePin?.latitude ?? null,
+            venueLongitude: input.play.venuePin?.longitude ?? null,
             ...(audience?.kind === "HOOMA" && { shareHoomaId: audience.targetId }),
             ...(audience?.kind === "ATHLETES" && { shareAthletesId: audience.targetId }),
             ...(input.play.shareToHomeNow && { homeNowShared: true }),
@@ -1001,7 +1015,27 @@ export class PrismaEventRepository implements EventRepository {
         ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
         ...(input.waitlistEnabled !== undefined ? { waitlistEnabled: input.waitlistEnabled } : {}),
       };
+      // An address change alone clears a manual pin; a same-value write must not fire the clearing trigger.
+      const addressChanged = input.address !== undefined && input.address !== current.address;
+      if (current.type === "PLAY" && !addressChanged) delete data.address;
       await tx.event.update({ where: { id: eventId }, data });
+      if (current.type === "PLAY") {
+        const pinInput = input.play?.venuePin;
+        const pin = pinInput !== undefined ? pinInput : addressChanged ? null : undefined;
+        if (pin) {
+          const effectiveAddress = input.address !== undefined ? input.address : current.address;
+          if (current.placeId || current.pitchBookingId) throw new Error("EVENT_VENUE_PIN_INVALID");
+          if (!effectiveAddress) throw new Error("EVENT_VENUE_PIN_INVALID");
+        }
+        if (pin !== undefined)
+          await tx.playEventDetails.update({
+            where: { eventId },
+            data: {
+              venueLatitude: pin ? pin.latitude : null,
+              venueLongitude: pin ? pin.longitude : null,
+            },
+          });
+      }
       if (current.type === "PLAY" && input.play) {
         await tx.playEventDetails.update({
           where: { eventId },

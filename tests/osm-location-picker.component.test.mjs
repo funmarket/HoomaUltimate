@@ -404,6 +404,94 @@ test("editing a newer search query prevents delayed candidates from the earlier 
   }
 });
 
+test("typing searches once after a pause; short and prefilled text never search", async (t) => {
+  const searches = [];
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      prefillSearch: true,
+      initialLabel: "Saved address",
+      searchLocations: async (query) => {
+        searches.push(query);
+        return [{ label: `${query} result`, latitude: 36, longitude: 10 }];
+      },
+      onConfirm() {},
+      onCancel() {},
+    }),
+  );
+  try {
+    const input = view.getByLabelText("Address or place");
+    act(() => t.mock.timers.tick(5_000));
+    fireEvent.change(input, { target: { value: "Tu" } });
+    act(() => t.mock.timers.tick(5_000));
+    assert.deepEqual(searches, []);
+    for (const value of ["Tun", "Tuni", "Tunis"]) {
+      fireEvent.change(input, { target: { value } });
+      act(() => t.mock.timers.tick(400));
+    }
+    assert.deepEqual(searches, []);
+    await act(async () => t.mock.timers.tick(1_000));
+    assert.deepEqual(searches, ["Tunis"]);
+    assert.ok(view.getByText("Tunis result"));
+    fireEvent.change(input, { target: { value: "Sfax" } });
+    fireEvent.click(view.getByText("Search"));
+    await act(async () => t.mock.timers.tick(5_000));
+    assert.deepEqual(searches, ["Tunis", "Sfax"]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("single address field: typing searches, and a result or tap applies with no confirm step", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const applied = [];
+  const text = {
+    searching: "s",
+    locating: "l",
+    lookingUp: "u",
+    noResults: "n",
+    locationFailed: "f",
+    useCurrentLocation: "Here",
+  };
+  function Form() {
+    const [value, setValue] = React.useState("");
+    return React.createElement(OsmLocationPicker, {
+      initial: null,
+      addressField: {
+        name: "address",
+        label: "Address",
+        placeholder: "",
+        value,
+        onType: setValue,
+        text,
+      },
+      searchLocations: async () => [{ label: "Found street", latitude: 36, longitude: 10 }],
+      lookupAddress: async () => ({ label: "Tapped street", latitude: 37, longitude: 11 }),
+      onConfirm: (point, label) => {
+        applied.push({ ...point, label });
+        if (label) setValue(label);
+      },
+      onCancel() {},
+    });
+  }
+  const view = render(React.createElement(Form));
+  try {
+    assert.equal(view.container.querySelectorAll("input").length, 1);
+    for (const gone of ["Search", "Confirm location", "Cancel", "Select map center"])
+      assert.equal(view.queryByText(gone), null);
+    fireEvent.change(view.getByLabelText("Address"), { target: { value: "Found" } });
+    await act(async () => t.mock.timers.tick(1_000));
+    fireEvent.click(view.getByText("Found street"));
+    assert.deepEqual(applied, [{ latitude: 36, longitude: 10, label: "Found street" }]);
+    assert.equal(view.getByLabelText("Address").value, "Found street");
+    await act(async () => maps.at(-1).handlers.click({ lngLat: { lng: 11, lat: 37 } }));
+    assert.equal(view.getByLabelText("Address").value, "Tapped street");
+  } finally {
+    cleanup();
+  }
+});
+
 test("picker search does not nest forms or submit its containing Ride form", async () => {
   let parentSubmits = 0;
   const searches = [];

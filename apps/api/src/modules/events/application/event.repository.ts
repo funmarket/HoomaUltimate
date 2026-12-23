@@ -141,6 +141,8 @@ export interface EventRepository {
   ): Promise<PublicEvent | null>;
   getPlayOfficialResult?(eventId: string): Promise<{ homeScore: number; awayScore: number } | null>;
   access(eventId: string): Promise<EventAccessRecord | null>;
+  /** The exact map pin of an Other location game; null when none is stored. */
+  manualVenuePin(eventId: string): Promise<{ latitude: number; longitude: number } | null>;
   canAccessPlay(eventId: string, userId: string): Promise<boolean>;
   /** Organisers and players of a cancelled Play game may read it as history; nobody else. */
   canViewCancelledPlay(eventId: string, userId: string): Promise<boolean>;

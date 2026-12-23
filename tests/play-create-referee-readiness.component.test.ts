@@ -4,6 +4,17 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 
 registerHooks({
+  // The Other location map is loaded lazily; MapLibre cannot start outside a browser.
+  resolve(specifier, context, next) {
+    let source: string | undefined;
+    if (specifier === "maplibre-gl")
+      source =
+        "export class Map { on(){} once(){} addControl(){} remove(){} } export class Marker {} export class NavigationControl {} export function setWorkerUrl(){}";
+    else if (specifier.includes("?worker&url")) source = "export default '/worker.js'";
+    return source
+      ? { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true }
+      : next(specifier, context);
+  },
   load(url, context, nextLoad) {
     if (url.endsWith(".css"))
       return { format: "module", source: "export default {};", shortCircuit: true };
@@ -80,36 +91,36 @@ test("Create Game holds the referee picker until the account loads and Publish s
       [...view.container.querySelectorAll<HTMLButtonElement>(selector)].find((b) =>
         b.textContent?.includes(text),
       )!;
-    const summary = () => find<HTMLElement>("details.play-referee-select > summary")!;
-    await waitFor(() => assert.ok(summary()));
+    const yourself = () => button(".play-referee-select__paths button", "Yourself");
+    await waitFor(() => assert.ok(yourself()));
 
-    // Point 2: before the account arrives the picker cannot be opened.
-    assert.equal(summary().getAttribute("aria-disabled"), "true");
-    fireEvent.click(summary());
-    assert.equal(find<HTMLDetailsElement>("details.play-referee-select")!.open, false);
+    // Point 2: before the account arrives no referee can be chosen.
+    assert.equal(yourself().disabled, true);
 
     releaseAccount();
-    await waitFor(() => assert.equal(summary().getAttribute("aria-disabled"), null));
+    await waitFor(() => assert.equal(yourself().disabled, false));
 
     const set = (name: string, value: string) =>
       fireEvent.change(find<HTMLInputElement>(`input[name="${name}"]`)!, { target: { value } });
     await waitFor(() => assert.ok(find('input[name="startsAt"]')));
     set("startsAt", "2099-01-01T10:00");
     if (!find('input[name="venueName"]')) {
-      fireEvent.click(button(".game-location-picker button", "Other location"));
     }
     set("venueName", "Test Venue");
     set("address", "1 Test Street");
-    const surface = find<HTMLSelectElement>('select[name="pitchSurface"]')!;
-    fireEvent.change(surface, { target: { value: surface.options[1]!.value } });
+    fireEvent.click(find<HTMLInputElement>('input[name="pitchSurface"]')!);
 
-    const details = find<HTMLDetailsElement>("details.play-referee-select")!;
-    details.open = true;
-    fireEvent(details, new Event("toggle"));
+    // Walking the screens with Next never publishes, even as Publish takes its place.
+    for (let screen = 0; screen < 4; screen += 1) {
+      await waitFor(() => assert.ok(!find<HTMLButtonElement>(".play-steps__next")!.disabled));
+      fireEvent.click(find<HTMLButtonElement>(".play-steps__next")!);
+    }
+    await waitFor(() => assert.ok(find(".play-steps__publish")));
+    assert.equal(find(".play-steps__next"), null);
+    assert.equal(posts.length, 0);
+
     // Start from Yourself: the typed handle must replace it, never fall back to it.
-    fireEvent.click(button(".play-referee-select__list button", "Yourself"));
-    details.open = true;
-    fireEvent(details, new Event("toggle"));
+    fireEvent.click(yourself());
     fireEvent.click(button(".play-referee-select__paths button", "Enter username"));
     const input = () => find<HTMLInputElement>(".play-referee-select__manual input")!;
     const type = (value: string) => fireEvent.change(input(), { target: { value } });
@@ -129,7 +140,7 @@ test("Create Game holds the referee picker until the account loads and Publish s
     assert.equal(hidden("refereeUsername"), null);
 
     // There is no confirmation step.
-    assert.equal(button(".play-referee-select__menu button", "Use this referee"), undefined);
+    assert.equal(button(".play-referee-select button", "Use this referee"), undefined);
 
     // Invalid syntax: one short message by the input, nothing sent.
     type("no spaces!");

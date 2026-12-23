@@ -1,9 +1,14 @@
+import "./play-form.css";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaTranslation } from "@hooma/ui";
 import { useRef, useState } from "react";
 import { matchesPlaceQuery } from "../places/place-discovery";
 import { PlaceLocationMap } from "../places/PlaceLocationMap";
 import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
+import { PinIcon, PitchIcon } from "./PlayIcons";
+import { PlayManualVenueFields } from "./PlayManualVenueFields";
+import type { ManualVenue } from "./play-manual-venue";
+import "./play-venue.css";
 
 type VenueChoice = { kind: "PITCH"; id: string } | { kind: "MANUAL" };
 
@@ -14,20 +19,29 @@ export function PlayVenuePicker({
 }: {
   readonly pitches: readonly PublicPitch[];
   readonly initialPlaceId: string;
-  readonly initialManualVenue?: { readonly name: string; readonly address: string } | undefined;
+  readonly initialManualVenue?:
+    | { readonly name: string; readonly address: string; readonly pin?: ManualVenue["pin"] }
+    | undefined;
 }) {
   const { t } = useHoomaTranslation("play");
+  const [manualVenue, setManualVenue] = useState<ManualVenue>({
+    name: initialManualVenue?.name ?? "",
+    address: initialManualVenue?.address ?? "",
+    pin: initialManualVenue?.pin ?? null,
+  });
   const [choice, setChoice] = useState<VenueChoice | undefined>(
-    initialManualVenue ? { kind: "MANUAL" } : undefined,
+    initialManualVenue || !initialPlaceId ? { kind: "MANUAL" } : undefined,
   );
   const [query, setQuery] = useState("");
+  // The pitch stays chosen while the other tab is looked at.
+  const [picked, setPicked] = useState(initialPlaceId);
   const dropdown = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const manual = choice?.kind === "MANUAL";
   const selected = manual
     ? null
-    : (pitches.find(({ place }) => place.id === (choice?.id ?? initialPlaceId))?.place ?? null);
+    : (pitches.find(({ place }) => place.id === (choice?.id ?? picked))?.place ?? null);
   const matchingPitches = pitches.filter(({ place }) => matchesPlaceQuery(place, query));
 
   function close() {
@@ -38,22 +52,41 @@ export function PlayVenuePicker({
 
   function choose(next: VenueChoice) {
     setChoice(next);
+    if (next.kind === "PITCH") setPicked(next.id);
     close();
   }
 
-  function switchToPitch() {
-    setChoice(undefined);
-    if (dropdown.current) dropdown.current.open = true;
-  }
-
   return (
-    <fieldset className="game-location-picker">
-      <legend>{t("wherePlaying")}</legend>
-      <p className="game-location-picker__intro">{t("playVenueRequired")}</p>
-      <div className="game-location-picker__choice-row">
+    <div
+      className="play-venue"
+      data-mode={manual ? "manual" : "pitch"}
+      role="group"
+      aria-label={t("wherePlaying")}
+    >
+      <div className="play-options play-options--switch">
+        <button
+          type="button"
+          className="play-option"
+          aria-pressed={!manual}
+          onClick={() => setChoice(undefined)}
+        >
+          <PitchIcon />
+          HOOMA Pitch
+        </button>
+        <button
+          type="button"
+          className="play-option"
+          aria-pressed={manual}
+          onClick={() => choose({ kind: "MANUAL" })}
+        >
+          <PinIcon />
+          <span dir="auto">{t("otherLocation")}</span>
+        </button>
+      </div>
+      {manual ? null : (
         <details
-          className="game-location-picker__dropdown"
-          hidden={manual}
+          className="play-venue__pitches"
+          open={!selected}
           ref={dropdown}
           onToggle={(event) => {
             if (event.currentTarget.open) search.current?.focus();
@@ -66,13 +99,13 @@ export function PlayVenuePicker({
             close();
           }}
         >
-          <summary className="game-location-picker__choice-control" ref={trigger}>
-            <span>{selected?.name ?? "HOOMA Pitch"}</span>
+          <summary ref={trigger}>
+            <span dir="auto">{selected?.name ?? t("searchPitches")}</span>
           </summary>
-          <div className="game-location-picker__menu">
+          <div className="play-venue__menu">
             <input
               ref={search}
-              className="hooma-touch-input"
+              className="play-input"
               aria-label={t("searchPitches")}
               type="search"
               value={query}
@@ -83,12 +116,12 @@ export function PlayVenuePicker({
               placeholder={t("pitchSearchHint")}
               autoComplete="off"
             />
-            <div className="game-location-picker__results">
+            <div className="play-venue__results">
               {matchingPitches.slice(0, 12).map(({ place }) => (
                 <button
                   key={place.id}
                   type="button"
-                  className="game-location-picker__pitch-row"
+                  className="play-venue__pitch"
                   aria-pressed={selected?.id === place.id}
                   onClick={() => choose({ kind: "PITCH", id: place.id })}
                 >
@@ -98,31 +131,15 @@ export function PlayVenuePicker({
                   </small>
                 </button>
               ))}
-              {!matchingPitches.length ? (
-                <p className="game-location-picker__empty">{t("noMatchingPitch")}</p>
-              ) : null}
+              {!matchingPitches.length ? <p className="play-hint">{t("noMatchingPitch")}</p> : null}
             </div>
           </div>
         </details>
-        <button
-          type="button"
-          className="game-location-picker__choice-control"
-          hidden={manual}
-          aria-pressed={manual}
-          onClick={() => choose({ kind: "MANUAL" })}
-        >
-          <span dir="auto">{t("otherLocation")}</span>
-        </button>
-        {manual ? (
-          <button
-            type="button"
-            className="game-location-picker__choice-control game-location-picker__switch"
-            onClick={switchToPitch}
-          >
-            <span>HOOMA Pitch</span>
-          </button>
-        ) : null}
-      </div>
+      )}
+      {/* A pitch tab with no pitch holds Next, like any other missing answer. */}
+      {!manual && !selected ? (
+        <input className="play-hidden" required value="" onChange={() => {}} tabIndex={-1} />
+      ) : null}
       {selected ? (
         <>
           <input type="hidden" name="placeId" value={selected.id} />
@@ -146,33 +163,7 @@ export function PlayVenuePicker({
           ) : null}
         </>
       ) : null}
-      {manual ? (
-        <div className="game-location-picker__manual">
-          <label>
-            <span>{t("locationName")}</span>
-            <input
-              className="hooma-touch-input"
-              name="venueName"
-              required
-              maxLength={120}
-              placeholder={t("locationExample")}
-              defaultValue={initialManualVenue?.name}
-            />
-          </label>
-          <label>
-            <span>{t("address")}</span>
-            <input
-              className="hooma-touch-input"
-              name="address"
-              required
-              maxLength={240}
-              placeholder={t("addressHint")}
-              defaultValue={initialManualVenue?.address}
-            />
-          </label>
-          <small>{t("privateVenueNote")}</small>
-        </div>
-      ) : null}
-    </fieldset>
+      {manual ? <PlayManualVenueFields value={manualVenue} onChange={setManualVenue} /> : null}
+    </div>
   );
 }

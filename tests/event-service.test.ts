@@ -23,6 +23,7 @@ function repositoryStub(onCreate: () => void): EventRepository {
     canAccessPlay: async () => false,
     canViewCancelledPlay: async () => false,
     getRsvp: async () => null,
+    manualVenuePin: async () => null,
     formationRoster: async () => [],
     attendanceRoster: async () => [],
     markNoShow: async () => "MARKED",

@@ -23,7 +23,9 @@ test("the canonical contract offers all seven formats, matching the database enu
 
 test("format pickers render the canonical list instead of a private copy", () => {
   for (const path of [
-    "packages/frontend/src/events/CreateEventPage.tsx",
+    "packages/frontend/src/events/CreatePlayGame.tsx",
+    "packages/frontend/src/events/PlayMatchFields.tsx",
+    "packages/frontend/src/events/play-create-request.ts",
     "packages/frontend/src/events/FormationBuilderPage.tsx",
     "packages/frontend/src/teams/TeamChallengeComposer.tsx",
   ]) {
