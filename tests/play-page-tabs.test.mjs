@@ -97,7 +97,7 @@ test("Play detail and Open Matches use the authenticated Play API authority", as
   assert.match(playApi, /openMatches: \(query: OpenPlayMatchQuery = \{\}\)/);
   assert.match(playApi, /\/api\/v1\/play\/open-matches/);
   assert.match(playApi, /cursor/);
-  assert.match(playApi, /matchDetail: \(eventId: string\)/);
+  assert.match(playApi, /matchDetail: async \(eventId: string\)/);
   assert.match(playApi, /\/api\/v1\/play\/matches\/\$\{encodeURIComponent\(eventId\)\}/);
   assert.match(
     rideDestinationFields,

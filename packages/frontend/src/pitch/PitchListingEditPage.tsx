@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useMemo, useState } from "react";
 import type { ManagedPlaceSummary } from "@hooma/contracts/places";
 import type { PlaceUpdateInput } from "@hooma/contracts/places";
@@ -93,8 +94,9 @@ export function PitchListingEditPage() {
   return (
     <div className="hooma-lane--content">
       <section className="place-page place-form-page">
-        <a className="place-back-link" href={`/pitch/${encodeURIComponent(place.id)}`}>
-          ← {place.name}
+        <a className="hooma-back-link" href={`/pitch/${encodeURIComponent(place.id)}`}>
+          <HoomaBackIcon />
+          {place.name}
         </a>
         <header className="place-page__header place-form-page__header">
           <div>

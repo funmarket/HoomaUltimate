@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useLayoutEffect, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createProfileApi, createRideApi, useHoomaFrontend } from "@hooma/frontend/profile";
@@ -5,7 +6,6 @@ import { useAccount } from "../account/AccountProvider";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 import { RideDriverVehicleEditor } from "./RideDriverVehicleEditor";
 import { DriverDisplayPolicyConsent } from "./DriverDisplayPolicyConsent";
-import { ProfileIcon } from "./ProfileArtwork";
 
 export function DriverRegistrationPage() {
   const { hash } = useLocation();
@@ -32,8 +32,8 @@ export function DriverRegistrationPage() {
             rideApi={rideApi}
             profileApi={profileApi}
             back={
-              <Link className="profile-heading-back" to="/profile" aria-label="Back to My Profile">
-                <ProfileIcon name="back" />
+              <Link className="hooma-back-control" to="/profile" aria-label="Back to My Profile">
+                <HoomaBackIcon />
               </Link>
             }
           />

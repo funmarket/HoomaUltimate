@@ -56,7 +56,12 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
       const forContext = contextRef.current;
       const id = ++requestId.current;
       try {
-        const next = await api.state(tournamentId, matchId, signal);
+        const next = await api.state(
+          tournamentId,
+          matchId,
+          signal,
+          account === null && api.spectators,
+        );
         if (id !== requestId.current) return;
         if (apply(next, forContext)) setReadError("");
       } catch (cause) {
@@ -64,7 +69,7 @@ export function useRefereeBoard(api: RefereeBoardApi, tournamentId: string, matc
         if (id === requestId.current) setReadError(messageOf(cause));
       }
     },
-    [api, tournamentId, matchId, apply],
+    [account, api, tournamentId, matchId, apply],
   );
 
   const refreshQueuedCount = useCallback(async () => {

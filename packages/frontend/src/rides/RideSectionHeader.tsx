@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 export function RideSectionHeader({
   eyebrow,
   title,
@@ -17,8 +18,9 @@ export function RideSectionHeader({
     <header className="ride-section-header">
       <div>
         {showDriveBackLink ? (
-          <a className="ride-back-link" href="/rides">
-            <span aria-hidden="true">←</span> Drive
+          <a className="hooma-back-link" href="/rides">
+            <HoomaBackIcon />
+            Drive
           </a>
         ) : null}
         <p className="eyebrow">{eyebrow}</p>

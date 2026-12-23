@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Open overlays (sheets, dialogs) register here so a host "back" action — today the Telegram
- * BackButton — closes the topmost one before it navigates away. The stack is platform-neutral:
+ * Open overlays (sheets, dialogs) and reversible in-page steps register here so a host "back" action — the shared Web/Telegram
+ * Back control — closes the topmost one before it navigates away. The stack is platform-neutral:
  * overlays know nothing about Telegram, and hosts know nothing about specific overlays.
  */
 const layers: Array<() => void> = [];
@@ -23,8 +23,11 @@ export function dismissTopDismissibleLayer(): boolean {
   return true;
 }
 
-export function useDismissibleLayer(onDismiss: () => void): void {
+export function useDismissibleLayer(onDismiss: () => void, enabled = true): void {
   const latest = useRef(onDismiss);
   latest.current = onDismiss;
-  useEffect(() => registerDismissibleLayer(() => latest.current()), []);
+  useEffect(
+    () => (enabled ? registerDismissibleLayer(() => latest.current()) : undefined),
+    [enabled],
+  );
 }

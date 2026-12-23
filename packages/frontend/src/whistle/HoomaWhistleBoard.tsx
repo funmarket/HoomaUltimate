@@ -105,6 +105,7 @@ function WhistleBoard({
     canCompose,
     initiallyAuthorized: contextType !== "EVENT",
     poll: true,
+    embedded: true,
   });
 
   // A suspended Team member stays on the Team page but sees why the Team Room is closed to them.

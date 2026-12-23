@@ -24,6 +24,8 @@ import {
   createPitchSharePublicRouter,
 } from "../../modules/pitch/http/pitch.routes.js";
 import { createPlayPublicRouter } from "../../modules/play/http/play.routes.js";
+import { createRefereeBoardPublicRouter } from "../../modules/officiating/http/referee-board.routes.js";
+import { createTournamentPublicRouter } from "../../modules/tournaments/http/tournament.routes.js";
 import { createRequestPublicRouter } from "../../modules/requests/http/request.routes.js";
 import { createHelpTaxonomyPublicRouter } from "../../modules/help-taxonomy/http/help-taxonomy.routes.js";
 import { createRidePublicRouter } from "../../modules/rides/http/ride.routes.js";
@@ -141,6 +143,12 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use("/gamers", createGamerPublicRouter(container.gamerService));
   router.use("/play", createPlayPublicRouter(container.playService));
+  router.use("/tournaments", createTournamentPublicRouter(container.tournamentService));
+  router.use("/events", createRefereeBoardPublicRouter(container.playOfficiating, "PLAY"));
+  router.use(
+    "/tournaments",
+    createRefereeBoardPublicRouter(container.refereeBoardService, "TOURNAMENT"),
+  );
   router.use(
     "/requests",
     createRequestPublicRouter(container.requestService, container.requestMediaService),

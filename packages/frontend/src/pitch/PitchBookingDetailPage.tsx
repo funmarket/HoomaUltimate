@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
@@ -181,12 +182,14 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
     <div className="hooma-lane--content">
       <section className="pitch-booking-detail-page">
         {justBooked ? (
-          <Link className="pitch-back-link" to="/pitch">
-            ‹ Pitch
+          <Link className="hooma-back-link" to="/pitch">
+            <HoomaBackIcon />
+            Pitch
           </Link>
         ) : (
-          <Link className="pitch-back-link" to="/pitch/bookings">
-            ← My bookings
+          <Link className="hooma-back-link" to="/pitch/bookings">
+            <HoomaBackIcon />
+            My bookings
           </Link>
         )}
         {loading ? <p role="status">Loading booking details…</p> : null}

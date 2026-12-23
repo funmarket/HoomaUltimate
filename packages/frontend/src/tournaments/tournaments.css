@@ -283,15 +283,6 @@
 .tournaments-registration p {
   margin: 0;
 }
-.tournament-back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  color: var(--teams-accent);
-  font-weight: 800;
-  text-decoration: none;
-}
-
 .tournament-full {
   min-width: 0;
   max-width: 100%;

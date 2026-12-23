@@ -14,7 +14,6 @@ type ProfileIconName =
   | "eye"
   | "plate"
   | "arrow"
-  | "back"
   | "profile"
   | "info";
 
@@ -36,7 +35,6 @@ const paths: Record<ProfileIconName, string> = {
   eye: "M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Zm10-2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z",
   plate: "M2 6h20v12H2V6Zm4 6h2m3 0h2m3 0h2",
   arrow: "M3 12h17m-6-6 6 6-6 6",
-  back: "m15 5-7 7 7 7",
   profile: "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21v-2a8 6 0 0 1 16 0v2H4Z",
   info: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 9v6m0-10h.01",
 };

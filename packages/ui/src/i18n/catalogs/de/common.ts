@@ -25,6 +25,7 @@ const common: CommonCatalog = {
   playNoShows: "Nicht erschienen",
   playSharedMatches: "Geteilte Spiele",
   playSharedMatchesError: "Geteilte Spiele konnten nicht geladen werden.",
+  goBack: "Zurück",
   account: {
     menuLabel: "HOOMA-Konto",
     loading: "Konto wird geladen",

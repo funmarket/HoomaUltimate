@@ -4,10 +4,10 @@ import type { ComponentType } from "react";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playText } from "./play-copy";
 import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
-import { HoomaApiError } from "../http";
+import { HoomaApiError, isSignedOut } from "../http";
 import { EventWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import type {
   EventParticipationActions,
@@ -20,12 +20,17 @@ import { EventAttendancePanel } from "./EventAttendancePanel";
 import { RefereeInviteCopy } from "./RefereeInviteCopy";
 import { EventPreviousPlayersPanel } from "./EventPreviousPlayersPanel";
 import { canReplayPlayMatch, playAgainHref } from "./play-event-prefill";
+import { lazyWithReload } from "@hooma/ui/lazy";
 import { UserAvatar } from "@hooma/ui/media";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { EventShareControl } from "./EventShareControl";
 import { PlayRoster, type PlayerCardComponent } from "./PlayRoster";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
+
+const PlayLiveScore = lazyWithReload(() =>
+  import("../officiating/PlayLiveScore").then((m) => ({ default: m.PlayLiveScore })),
+);
 
 type ActiveRsvpState = "CONFIRMED" | "WAITLISTED" | "ATTENDED" | null;
 type IconProps = { readonly color?: string };
@@ -144,6 +149,7 @@ export function EventDetailPage({
   const [rsvp, setRsvp] = useState<ActiveRsvpState>(null);
   const [actions, setActions] = useState<EventParticipationActions | null>(null);
   const [canManage, setCanManage] = useState(false);
+  const [guest, setGuest] = useState(false);
   const [participationLoading, setParticipationLoading] = useState(true);
   const [actionPending, setActionPending] = useState(false);
   const [status, setStatus] = useState("");
@@ -215,6 +221,7 @@ export function EventDetailPage({
     try {
       const result = await eventApi.myRsvp(eventId);
       if (request !== participationRequest.current) return;
+      setGuest(false);
       setRsvp(activeRsvp(result.rsvp?.status));
       setActions(result.actions);
       setCanManage(result.actions.canManage);
@@ -223,6 +230,7 @@ export function EventDetailPage({
       // Fail closed: manage authority exists only after a successful server read.
       setCanManage(false);
       if (reason instanceof HoomaApiError && reason.status === 401) {
+        setGuest(isSignedOut(reason));
         setRsvp(null);
         setActions(null);
       } else setError(reason instanceof Error ? reason.message : "Unable to load RSVP state");
@@ -318,6 +326,10 @@ export function EventDetailPage({
   const location = isWatch
     ? event.place?.name || watchText("venuePending")
     : event.place?.name || event.venueName || event.address || t("venuePending");
+  // A visitor sees Join like anyone else; pressing it asks for an account and comes back here.
+  const canJoin =
+    actions?.canJoin ??
+    (guest && event.status === "PUBLISHED" && Date.parse(event.startsAt) > Date.now());
   const play = event.playDetails;
   const rsvpLabel =
     rsvp === "WAITLISTED"
@@ -412,7 +424,7 @@ export function EventDetailPage({
             </div>
 
             <div className="watch-event-detail__actions" aria-label={watchText("eventActions")}>
-              {actions?.canJoin ? (
+              {canJoin ? (
                 <button
                   className="watch-event-detail__action watch-event-detail__action--primary"
                   type="button"
@@ -715,7 +727,7 @@ export function EventDetailPage({
                     ? t("leaveWaitlist")
                     : t("cancelRsvp")}
               </button>
-            ) : actions?.canJoin ? (
+            ) : canJoin ? (
               <button
                 className="play-event-primary-action"
                 type="button"
@@ -729,6 +741,13 @@ export function EventDetailPage({
             {error ? <p className="error">{error}</p> : null}
           </section>
         )}
+
+        {/* Loaded only around match time: a referee may start a little early. */}
+        {!isWatch && Date.parse(event.startsAt) - 3_600_000 <= Date.now() ? (
+          <Suspense fallback={null}>
+            <PlayLiveScore eventId={eventId} />
+          </Suspense>
+        ) : null}
 
         {(event.place || event.venuePin) && event.status === "PUBLISHED" ? (
           <EventVenueDirections

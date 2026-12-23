@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
@@ -127,12 +128,13 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
     <div className="hooma-lane--content">
       <section className="control-room team-edit-page">
         <a
-          className="team-management-back"
+          className="hooma-back-link"
           href={
             me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin/communities" : "/teams/control"
           }
         >
-          ← {me?.platformRoles.includes("PLATFORM_ADMIN") ? "App Admin" : "Coach Control Room"}
+          <HoomaBackIcon />
+          {me?.platformRoles.includes("PLATFORM_ADMIN") ? "App Admin" : "Coach Control Room"}
         </a>
 
         <header className="control-room__header team-edit-page__header">

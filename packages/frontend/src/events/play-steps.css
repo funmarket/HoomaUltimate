@@ -27,7 +27,7 @@
   inset-inline: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: 44px 226px 44px;
+  grid-template-columns: 48px minmax(0, 226px) 48px;
   justify-content: space-between;
   align-items: end;
   block-size: var(--play-head);
@@ -39,20 +39,8 @@
   pointer-events: auto;
 }
 
-.play-steps__back {
-  display: grid;
-  place-items: center;
-  block-size: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
+.play-steps__top > .hooma-back-control {
   color: var(--play-text);
-  cursor: pointer;
-}
-
-.play-steps__back .play-icon {
-  inline-size: 22px;
-  block-size: 22px;
 }
 
 .play-steps__progress {

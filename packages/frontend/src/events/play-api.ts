@@ -5,7 +5,7 @@ import type {
   PlayPlayerAvailabilityInput,
   PlayTeamOfferInput,
 } from "@hooma/contracts/play";
-import { request, type HoomaTransport } from "../http";
+import { HoomaApiError, isSignedOut, request, requestOrGuest, type HoomaTransport } from "../http";
 
 export type PublicPlayPlayerListing = {
   id: string;
@@ -49,11 +49,11 @@ export type OpenPlayMatchQuery = {
   limit?: number;
 };
 
-function openMatchesPath(query: OpenPlayMatchQuery = {}): string {
+function openMatchesQuery(query: OpenPlayMatchQuery): string {
   const params = new URLSearchParams({ limit: String(query.limit ?? 50) });
   if (query.availableOnly) params.set("available", "1");
   if (query.cursor) params.set("cursor", query.cursor);
-  return `/api/v1/play/open-matches?${params.toString()}`;
+  return params.toString();
 }
 
 export function createPlayApi(transport: HoomaTransport) {
@@ -64,9 +64,28 @@ export function createPlayApi(transport: HoomaTransport) {
         "/api/public/v1/play/player-listings?limit=30",
       ),
     openMatches: (query: OpenPlayMatchQuery = {}) =>
-      request<PublicEventPage>(transport, openMatchesPath(query)),
-    matchDetail: (eventId: string) =>
-      request<PublicEvent>(transport, `/api/v1/play/matches/${encodeURIComponent(eventId)}`),
+      requestOrGuest<PublicEventPage>(
+        transport,
+        `/api/v1/play/open-matches?${openMatchesQuery(query)}`,
+        `/api/public/v1/play/open-matches?${openMatchesQuery(query)}`,
+      ),
+    matchDetail: async (eventId: string) => {
+      try {
+        return await request<PublicEvent>(
+          transport,
+          `/api/v1/play/matches/${encodeURIComponent(eventId)}`,
+        );
+      } catch (signedOut) {
+        if (!isSignedOut(signedOut)) throw signedOut;
+        return request<PublicEvent>(
+          transport,
+          `/api/public/v1/play/matches/${encodeURIComponent(eventId)}`,
+        ).catch((reason) => {
+          // Not an open game: an invited player may only need to sign in, so ask for that instead.
+          throw reason instanceof HoomaApiError && reason.status === 404 ? signedOut : reason;
+        });
+      }
+    },
     myPlayerListing: () =>
       request<MyPlayPlayerListing | null>(transport, "/api/v1/play/player-listing"),
     /** Teammates, coaches and managers of the organiser's Teams and recent Play players; no community needed. */

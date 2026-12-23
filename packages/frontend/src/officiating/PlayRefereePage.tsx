@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
@@ -17,7 +18,10 @@ export function PlayRefereePage({ eventId }: { eventId: string }) {
   );
   return (
     <div className="hooma-lane--content">
-      <Link to={`/events/${encodeURIComponent(eventId)}`}>Back to game</Link>
+      <Link className="hooma-back-link" to={`/events/${encodeURIComponent(eventId)}`}>
+        <HoomaBackIcon />
+        Back to game
+      </Link>
       <RefereeBoardPanel
         api={api}
         tournamentId={eventId}

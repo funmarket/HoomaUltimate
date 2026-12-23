@@ -4,6 +4,7 @@ import { JSDOM } from "jsdom";
 import { createElement as h } from "react";
 import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { HoomaFrontendProvider } from "../packages/frontend/dist/context.js";
+import { dismissTopDismissibleLayer } from "../packages/frontend/dist/navigation/dismissible-layers.js";
 import {
   AthletesDetailPage,
   CreateAthletesPage,
@@ -21,7 +22,8 @@ for (const key of ["window", "document", "HTMLElement", "HTMLInputElement", "For
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const { render, fireEvent, waitFor, cleanup, configure } = await import("@testing-library/react");
+const { render, fireEvent, waitFor, cleanup, configure, act } =
+  await import("@testing-library/react");
 configure({ asyncUtilTimeout: 10000 });
 const originalFetch = globalThis.fetch;
 
@@ -120,6 +122,16 @@ test("creating an Athletes community navigates to detail and edit returns to det
     );
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Edit community" })));
 
+    fireEvent.click(view.getByRole("button", { name: "Edit community" }));
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "Edit Training circle" })));
+    // Shared Back closes this in-page editor without leaving the community or saving.
+    act(() => assert.equal(dismissTopDismissibleLayer(), true));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Edit community" })));
+    assert.equal(view.getByTestId("location").textContent, "/athletes/community-test");
+    assert.equal(
+      calls.some((call) => call.method === "PATCH"),
+      false,
+    );
     fireEvent.click(view.getByRole("button", { name: "Edit community" }));
     await waitFor(() => assert.ok(view.getByRole("heading", { name: "Edit Training circle" })));
     fireEvent.change(view.getByLabelText("Name"), { target: { value: "Updated training circle" } });

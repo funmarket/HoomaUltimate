@@ -155,7 +155,6 @@ test("Athletes foreground roles adapt to Light without styling photo artwork", a
 
   assertLightRole(main, ".athletes-hero h1", "color", "var(--hooma-palette-text)");
   assertLightRole(main, ".athletes-hero p", "color", "var(--hooma-palette-muted)");
-  assertLightRole(main, ".athletes-back", "color", "var(--hooma-palette-accent)");
   assertLightRole(
     calendar,
     ".athletes-calendar__weekdays span",

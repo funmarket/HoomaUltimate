@@ -23,6 +23,7 @@ const common = {
   playNoShows: "No-shows",
   playSharedMatches: "Shared matches",
   playSharedMatchesError: "Shared matches could not be loaded.",
+  goBack: "Go back",
   account: {
     menuLabel: "HOOMA account",
     loading: "Loading account",

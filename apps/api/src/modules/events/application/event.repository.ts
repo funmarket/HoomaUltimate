@@ -143,7 +143,8 @@ export interface EventRepository {
   access(eventId: string): Promise<EventAccessRecord | null>;
   /** The exact map pin of an Other location game; null when none is stored. */
   manualVenuePin(eventId: string): Promise<{ latitude: number; longitude: number } | null>;
-  canAccessPlay(eventId: string, userId: string): Promise<boolean>;
+  /** `null` is a signed-out visitor: only an `OPEN` game is accessible. */
+  canAccessPlay(eventId: string, userId: string | null): Promise<boolean>;
   /** Organisers and players of a cancelled Play game may read it as history; nobody else. */
   canViewCancelledPlay(eventId: string, userId: string): Promise<boolean>;
   getRsvp(

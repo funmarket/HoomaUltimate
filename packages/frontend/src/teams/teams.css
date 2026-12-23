@@ -726,7 +726,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.team-match > a,
 .team-match .team-game-pitch-link,
 .team-match button {
   display: inline-flex;

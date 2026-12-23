@@ -490,13 +490,6 @@
   background: var(--hooma-ui-bg);
 }
 
-.gear-up-shop-detail__back {
-  width: fit-content;
-  color: var(--hooma-ui-text);
-  font-size: var(--hooma-ui-body);
-  text-decoration: none;
-}
-
 .gear-up-shop-detail__hero,
 .gear-up-shop-detail__section {
   display: grid;

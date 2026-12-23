@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { readHireCandidate } from "./referee-hire-path";
@@ -134,8 +135,12 @@ function TeamGameRefereeWorkspace({
   return (
     <div className="hooma-lane--content">
       <section className="referee-board-panel" aria-labelledby="team-game-referee-heading">
-        <a href={side ? `/teams/games/${encodeURIComponent(gameId)}` : "/teams"}>
-          {side ? "← Match" : "← Teams"}
+        <a
+          className="hooma-back-link"
+          href={side ? `/teams/games/${encodeURIComponent(gameId)}` : "/teams"}
+        >
+          <HoomaBackIcon />
+          {side ? "Match" : "Teams"}
         </a>
         <h1 id="team-game-referee-heading">Referee Board</h1>
         {!viewer ? <p>Sign in to open officiating for this match.</p> : null}

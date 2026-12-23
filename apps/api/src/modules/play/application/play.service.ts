@@ -61,7 +61,7 @@ export class PlayService {
     });
   }
 
-  matchDetail(userId: string, eventId: string) {
+  matchDetail(userId: string | null, eventId: string) {
     return this.events.getVisiblePlay(eventId, userId);
   }
 

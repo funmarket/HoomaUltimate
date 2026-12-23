@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
@@ -137,7 +138,8 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <div className="panel pitch-empty">
             <h1>{t("pitchUnavailable")}</h1>
             <p className="muted">{t("notPublic")}</p>
-            <a className="pitch-back-link" href="/pitch">
+            <a className="hooma-back-link" href="/pitch">
+              <HoomaBackIcon />
               {t("back")}
             </a>
           </div>
@@ -174,8 +176,9 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
 
       <div className="hooma-lane--content">
         <div className="pitch-detail-toolbar">
-          <a className="pitch-back-link" href="/pitch" aria-label={t("back")}>
-            ← Pitch
+          <a className="hooma-back-link" href="/pitch" aria-label={t("back")}>
+            <HoomaBackIcon />
+            Pitch
           </a>
           {verifiedOwner ? (
             <a

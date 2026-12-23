@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { request } from "../http";
 import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -56,7 +57,10 @@ export function TeamGamePage({ gameId }: { readonly gameId: string }) {
   return (
     <div className="hooma-lane--content">
       <section className="team-match">
-        <a href="/teams">← Teams</a>
+        <a className="hooma-back-link" href="/teams">
+          <HoomaBackIcon />
+          Teams
+        </a>
         {state.kind === "loading" ? <p className="status">Loading match…</p> : null}
         {state.kind === "unavailable" ? (
           <p className="error">This match is not available to your account.</p>

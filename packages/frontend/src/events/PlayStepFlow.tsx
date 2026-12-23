@@ -11,7 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import { BackIcon } from "./PlayIcons";
+import { HoomaBackButton } from "@hooma/ui/shell";
+import { useDismissibleLayer } from "../navigation/dismissible-layers";
 import "./play-form.css";
 import "./play-steps.css";
 
@@ -72,6 +73,9 @@ export function PlayStepFlow({
     if (body) body.scrollTop = 0;
   }
   const next = () => go(steps[Math.min(index + 1, steps.length - 1)]!.id);
+  const previous = () => (index ? go(steps[index - 1]!.id) : onExit?.());
+  // The full-screen wizard owns its internal steps. Host Back pops a step first.
+  useDismissibleLayer(previous, index > 0);
 
   // Next waits for the required fields of the screen in view, including ones filled from the map.
   useEffect(() => {
@@ -118,14 +122,7 @@ export function PlayStepFlow({
       }}
     >
       <div className="play-steps__top">
-        <button
-          type="button"
-          className="play-steps__back"
-          aria-label={t("stepBack")}
-          onClick={() => (index ? go(steps[index - 1]!.id) : onExit?.())}
-        >
-          <BackIcon />
-        </button>
+        <HoomaBackButton label={t("stepBack")} onClick={previous} />
         <nav className="play-steps__progress">
           {steps.map((step, position) => (
             <button

@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useMemo, useState } from "react";
 import type { ManagedPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
@@ -74,10 +75,11 @@ export function PlaceEditPage({ placeId }: { readonly placeId: string }) {
     <div className="hooma-lane--content">
       <section className="place-page place-form-page">
         <a
-          className="place-back-link"
+          className="hooma-back-link"
           href={place.moderationStatus === "APPROVED" ? `/places/${place.id}` : "/watch"}
         >
-          ← {place.moderationStatus === "APPROVED" ? place.name : "Watch"}
+          <HoomaBackIcon />
+          {place.moderationStatus === "APPROVED" ? place.name : "Watch"}
         </a>
         <header className="place-page__header place-form-page__header">
           <div>

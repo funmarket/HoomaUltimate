@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   GEAR_UP_PRODUCT_CATEGORY_LABELS,
@@ -145,8 +146,9 @@ export function GearUpProductManagePage({ placeId }: { readonly placeId: string 
   return (
     <section className="gear-up-manage">
       <div className="hooma-lane--content">
-        <a className="gear-up-shop-detail__back" href={backHref}>
-          ← {shop.place.name}
+        <a className="hooma-back-link" href={backHref}>
+          <HoomaBackIcon />
+          {shop.place.name}
         </a>
         <header className="gear-up-manage__header">
           <div>

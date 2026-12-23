@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useState } from "react";
 import { liveRefereeArabic, liveRefereeEnglish } from "./referee-period-timing";
 import type { ReactNode } from "react";
@@ -114,19 +115,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
             aria-label="Back to fixture"
             data-console-exit
           >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 12H5m7-7-7 7 7 7" />
-            </svg>
+            <HoomaBackIcon />
           </button>
         ) : null}
         <div className="referee-board-card__title">

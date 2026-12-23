@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playFailure, playText } from "./play-copy";
 import { useHoomaTranslation } from "@hooma/ui";
@@ -564,7 +565,10 @@ export function FormationBuilderPage({
             <h1>{t("formationBuilder")}</h1>
             <p>{event?.title || "Pickup match"}</p>
           </div>
-          <a href={`/events/${eventId}`}>{t("backToMatch")}</a>
+          <a className="hooma-back-link" href={`/events/${eventId}`}>
+            <HoomaBackIcon />
+            {t("backToMatch")}
+          </a>
         </header>
 
         {editing ? (
