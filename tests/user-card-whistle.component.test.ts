@@ -14,7 +14,7 @@ registerHooks({
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 
-test("the User Card preserves a typed draft through one-tap HOOMA-G and localizes only the preset", async (t) => {
+test("the User Card preserves a typed draft through one-tap HOOMA-G and localizes the Arabic controls and preset", async (t) => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   for (const [key, value] of Object.entries({
     window: dom.window,
@@ -161,12 +161,12 @@ test("the User Card preserves a typed draft through one-tap HOOMA-G and localize
   await rtl.act(async () => changeInterfaceLanguage("ar", { explicit: false }));
   assert.ok(view.getByText("مريڨل ما تخافش"));
   assert.ok(view.getByText("Typed text stays English"));
-  rtl.fireEvent.click(view.getByRole("button", { name: "Close Whistle" }));
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Whistle" }));
+  rtl.fireEvent.click(view.getByRole("button", { name: "أغلق المحادثة" }));
+  rtl.fireEvent.click(await view.findByRole("button", { name: "صفارة" }));
   await view.findByText("مريڨل ما تخافش");
   assert.equal(view.container.querySelector(".whistle-hooma-g-ball.is-confirmed"), null);
   assert.deepEqual(sent, [{ hoomaG: "save" }]);
-  const retainedDraft = (await view.findByPlaceholderText("Whistle Tony")) as HTMLInputElement;
+  const retainedDraft = (await view.findByPlaceholderText("صفر لTony")) as HTMLInputElement;
   rtl.fireEvent.change(retainedDraft, { target: { value: "keep this draft" } });
   const readsBefore = conversationReads;
   loseReceipt = true;
