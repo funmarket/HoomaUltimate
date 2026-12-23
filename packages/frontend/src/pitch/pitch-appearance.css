@@ -4,9 +4,6 @@
 :root[data-theme="light"] .game-location {
   color: var(--app-text);
 }
-:root[data-theme="light"] .pitch-page .pitch-directory-heading strong {
-  color: var(--app-text-strong);
-}
 :root[data-theme="light"] :is(.pitch-back-link, .pitch-owner-link) {
   color: var(--app-accent-hover);
 }
@@ -30,7 +27,7 @@
 }
 :root[data-theme="light"]
   :is(.pitch-page, .pitch-detail-page, .game-location)
-  button:where(:not(.primary, .hooma-outline-control, .pitch-source-tab)) {
+  button:where(:not(.primary, .hooma-outline-control, .hooma-badge)) {
   border-color: var(--app-outline);
   background: var(--app-subtle);
   color: var(--app-text-strong);
@@ -41,11 +38,6 @@
   background: var(--hooma-palette-surface);
   color: var(--app-text);
   box-shadow: var(--app-elevate);
-}
-:root[data-theme="light"] .pitch-source-tab {
-  border-color: var(--app-outline);
-  background: color-mix(in srgb, var(--app-positive) 12%, white);
-  color: var(--app-text);
 }
 :root[data-theme="light"]
   :is(
@@ -74,12 +66,6 @@
   border-color: var(--app-positive);
   background: var(--app-positive);
   color: #ffffff;
-}
-
-:root[data-theme="light"] .pitch-source-tab.is-active {
-  border-color: var(--hooma-palette-magenta);
-  background: color-mix(in srgb, var(--hooma-palette-magenta) 9%, #ffffff);
-  color: var(--app-text-strong);
 }
 
 :root[data-theme="light"] .pitch-public-day-categories button[aria-selected="true"] {

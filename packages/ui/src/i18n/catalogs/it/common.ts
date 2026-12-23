@@ -1,6 +1,16 @@
 import type { CommonCatalog } from "../types.js";
 
 const common: CommonCatalog = {
+  badges: {
+    "by-owner": "Dal proprietario",
+    "by-fan": "Da un tifoso",
+    "source-pending": "Origine in sospeso",
+    "verified-owner": "Proprietario verificato",
+    "owner-unverified": "Proprietario non verificato",
+    "venue-published": "Pubblicato dalla struttura",
+    "community-published": "Pubblicato dalla comunità",
+    featured: "In evidenza",
+  },
   playerCardStats: {
     yellow: "Cartellini gialli",
     red: "Cartellini rossi",

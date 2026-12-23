@@ -1,3 +1,4 @@
+import { BadgeDisclosureScope, BadgeGroup, venueBadges } from "@hooma/ui/badges";
 import { useEffect, useMemo, useState } from "react";
 import type {
   PlaceSubmissionOrigin,
@@ -55,27 +56,30 @@ function PlaceDirectoryCard({
   readonly locale: string | undefined;
 }) {
   return (
-    <a className="place-card place-card--directory" href={`/places/${place.id}`}>
-      <div className="place-card__copy">
-        {place.category ? <span className="eyebrow">{place.category}</span> : null}
-        <h2>{place.name}</h2>
-        <p>{locationLabel(place)}</p>
-        <small>{place.address}</small>
-        {nextEvent ? (
-          <div>
-            <p className="eyebrow">
-              {t("next", {
-                time: nextEventTime(nextEvent, locale),
-              })}
-            </p>
-            <strong>{nextEvent.title}</strong>
-          </div>
-        ) : null}
-      </div>
-      <div className="place-card__media">
-        {place.imageUrl ? <img src={place.imageUrl} alt="" /> : <span>HOOMA</span>}
-      </div>
-    </a>
+    <article className="place-directory-entry">
+      <a className="place-card place-card--directory" href={`/places/${place.id}`}>
+        <div className="place-card__copy">
+          {place.category ? <span className="eyebrow">{place.category}</span> : null}
+          <h2>{place.name}</h2>
+          <p>{locationLabel(place)}</p>
+          <small>{place.address}</small>
+          {nextEvent ? (
+            <div>
+              <p className="eyebrow">
+                {t("next", {
+                  time: nextEventTime(nextEvent, locale),
+                })}
+              </p>
+              <strong>{nextEvent.title}</strong>
+            </div>
+          ) : null}
+        </div>
+        <div className="place-card__media">
+          {place.imageUrl ? <img src={place.imageUrl} alt="" /> : <span>HOOMA</span>}
+        </div>
+      </a>
+      <BadgeGroup ids={venueBadges(place)} />
+    </article>
   );
 }
 
@@ -102,7 +106,7 @@ export function PlacesPage() {
   const eventApi = useEventApi();
   const [places, setPlaces] = useState<PublicPlaceSummary[]>([]);
   const [watchEvents, setWatchEvents] = useState<PublicEvent[]>([]);
-  const [spotOrigin, setSpotOrigin] = useState<PlaceSubmissionOrigin>("OWNER");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [query, setQuery] = useState("");
@@ -111,6 +115,8 @@ export function PlacesPage() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError("");
     void Promise.all([
       nearbyPoint ? placesApi.nearby(nearbyPoint, NEARBY_RADIUS_KM) : placesApi.list(),
       pitchApi.list(),
@@ -122,6 +128,9 @@ export function PlacesPage() {
       })
       .catch((reason) => {
         if (active) setError(reason instanceof Error ? reason.message : "Unable to load Spots");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -139,8 +148,6 @@ export function PlacesPage() {
     () => places.filter((place) => matchesPlaceQuery(place, query)),
     [places, query],
   );
-  const visiblePlaces = matchingPlaces.filter((place) => place.submissionOrigin === spotOrigin);
-  const unclassifiedPlaces = matchingPlaces.filter((place) => place.submissionOrigin === null);
 
   const nextEventByPlace = useMemo(() => {
     const now = Date.now();
@@ -170,29 +177,6 @@ export function PlacesPage() {
         <WatchSectionNavigation active="spots" translateLabel={t} />
       </div>
 
-      <div className="hooma-lane--nav">
-        <div className="place-source-tabs" role="tablist" aria-label={t("source")}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={spotOrigin === "OWNER"}
-            className={spotOrigin === "OWNER" ? "place-source-tab is-active" : "place-source-tab"}
-            onClick={() => setSpotOrigin("OWNER")}
-          >
-            {t("byOwner")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={spotOrigin === "FANHUB"}
-            className={spotOrigin === "FANHUB" ? "place-source-tab is-active" : "place-source-tab"}
-            onClick={() => setSpotOrigin("FANHUB")}
-          >
-            FanHub
-          </button>
-        </div>
-      </div>
-
       <div className="hooma-lane--content">
         <label className="hooma-field">
           <span>{t("search")}</span>
@@ -217,47 +201,24 @@ export function PlacesPage() {
         </div>
       ) : null}
       <div className="hooma-lane--content">
-        <div className="place-directory">
-          {visiblePlaces.map((place) => (
-            <PlaceDirectoryCard
-              key={place.id}
-              place={place}
-              t={t}
-              locale={locale}
-              nextEvent={nextEventByPlace.get(place.id)}
-            />
-          ))}
-          {!visiblePlaces.length && !error ? (
-            <p className="muted">
-              {query.trim() || nearbyPoint
-                ? t("noMatches")
-                : spotOrigin === "OWNER"
-                  ? t("emptyOwner")
-                  : t("emptyFans")}
-            </p>
-          ) : null}
-        </div>
+        {loading ? <p role="status">{t("loading")}</p> : null}
+        <BadgeDisclosureScope>
+          <div className="place-directory">
+            {matchingPlaces.map((place) => (
+              <PlaceDirectoryCard
+                key={place.id}
+                place={place}
+                t={t}
+                locale={locale}
+                nextEvent={nextEventByPlace.get(place.id)}
+              />
+            ))}
+            {!loading && !matchingPlaces.length && !error ? (
+              <p className="muted">{t("noMatches")}</p>
+            ) : null}
+          </div>
+        </BadgeDisclosureScope>
       </div>
-
-      {unclassifiedPlaces.length ? (
-        <div className="hooma-lane--content">
-          <section className="panel">
-            <p className="eyebrow">{t("pendingSource")}</p>
-            <p className="muted">{t("pendingSourceNote")}</p>
-            <div className="place-directory">
-              {unclassifiedPlaces.map((place) => (
-                <PlaceDirectoryCard
-                  key={place.id}
-                  place={place}
-                  t={t}
-                  locale={locale}
-                  nextEvent={nextEventByPlace.get(place.id)}
-                />
-              ))}
-            </div>
-          </section>
-        </div>
-      ) : null}
     </section>
   );
 }

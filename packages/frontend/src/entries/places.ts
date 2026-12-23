@@ -1,3 +1,4 @@
+import "@hooma/ui/badges.css";
 import "../places/places.css";
 import "../places/place-source-tabs.css";
 import "../forms/hooma-form.css";

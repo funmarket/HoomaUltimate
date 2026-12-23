@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" font-family="Inter,Arial,sans-serif">
+
+
+  <defs>
+<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d9b46b" stop-opacity=".56"/><stop offset=".24" stop-color="#34333a"/><stop offset=".86" stop-color="#34333a"/><stop offset="1" stop-color="#07111b"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset=".18" stop-color="#d9b46b"/><stop offset=".65" stop-color="#34333a"/><stop offset="1" stop-color="#101923"/></linearGradient>
+<filter id="shadow" x="-25%" y="-25%" width="150%" height="170%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".48"/></filter>
+</defs>
+  <g filter="url(#shadow)" transform="scale(1.3333333333)">
+    <circle cx="48" cy="48" r="43" fill="url(#body)" stroke="url(#rim)" stroke-width="4"/>
+    <circle cx="48" cy="48" r="37" fill="none" stroke="#d9b46b" stroke-opacity=".86" stroke-width="1.2"/>
+    <path d="M19 32A35 35 0 0 1 68 16" fill="none" stroke="#fff" stroke-opacity=".82" stroke-width="2.5" stroke-linecap="round"/>
+    <g transform="translate(22 22) scale(.52)">
+      <g fill="#fff0d4" stroke="#14212c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M50 15 78 26v20c0 19-12 31-28 39-16-8-28-20-28-39V26l28-11Z"/>
+        <path d="M50 33v24m0 10v2"/>
+      </g>
+      <g fill="none" stroke="#ffffff" stroke-opacity=".78" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M50 15 78 26v20c0 19-12 31-28 39-16-8-28-20-28-39V26l28-11Z"/>
+        <path d="M50 33v24m0 10v2"/>
+      </g>
+    </g>
+  </g>
+</svg>

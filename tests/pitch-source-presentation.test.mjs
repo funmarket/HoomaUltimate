@@ -8,28 +8,14 @@ function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 }
 
-test("Pitch discovery exposes current ownership-derived source states with honest status labels", () => {
+test("Pitch renders one approved list and passes historical origin and verification separately", () => {
   const page = source("packages/frontend/src/pitch/PitchPage.tsx");
   const ticket = source("packages/frontend/src/pitch/PitchTicket.tsx");
-
-  assert.match(
-    page,
-    /source === "FANHUB" \? "FanHub" : t\(source === "OWNER" \? "byOwner" : "pendingShort"\)/,
-  );
-  assert.equal(pitchEnglish.byOwner, "By Owner");
-  assert.match(page, /FanHub/);
-  assert.match(page, /aria-label=\{[^;\n]*t\(source === "OWNER" \? "byOwner" : "pendingSource"\)/);
-  assert.equal(pitchEnglish.pendingSource, "Source pending");
-  assert.match(page, /directorySource === "OWNER"/);
-  assert.match(page, /directorySource === "FANHUB"/);
-  assert.match(page, /directorySource == null/);
-  assert.match(
-    ticket,
-    /item\.directorySource !== "OWNER"\s*\? null\s*: item\.hasActiveVerifiedOwnership\s*\? t\("verifiedOwner"\)\s*: t\("unverifiedOwner"\)/,
-  );
-  assert.equal(pitchEnglish.unverifiedOwner, "Owner submission · not verified");
-  assert.equal(pitchEnglish.verifiedOwner, "Verified owner");
-  assert.match(page, /setActiveSource/);
+  assert.equal(page.match(/items\.map\(\(item\)/g)?.length, 1);
+  assert.doesNotMatch(page, /activeSource|SOURCE_TABS|sourceSummary/);
+  assert.match(ticket, /submissionOrigin: item\.place\.submissionOrigin/);
+  assert.match(ticket, /hasActiveVerifiedOwnership: item\.hasActiveVerifiedOwnership/);
+  assert.doesNotMatch(ticket, /directorySource/);
 });
 
 test("Pitch discovery uses Add a Pitch wording and keeps navigation ownership outside the page", () => {
@@ -54,7 +40,7 @@ test("Pitch discovery body uses the approved HOOMA body shell without fake futur
   assert.doesNotMatch(page, /Find your pitch|Book football pitches near you/);
   assert.doesNotMatch(page, /Field format|Surface|Date & time/);
   assert.equal(css.includes(".page-banner--pitch"), false);
-  assert.match(css, /\.pitch-source-tabs/);
+  assert.doesNotMatch(css, /\.pitch-source-tabs/);
 });
 
 test("Pitch add flow exposes provenance choice and the required owner-review notice", () => {

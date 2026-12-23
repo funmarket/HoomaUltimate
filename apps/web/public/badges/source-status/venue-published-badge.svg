@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="112" viewBox="0 0 420 112" font-family="Inter,Arial,sans-serif">
+
+
+  <defs>
+<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#83c7f1" stop-opacity=".56"/><stop offset=".24" stop-color="#17395c"/><stop offset=".86" stop-color="#17395c"/><stop offset="1" stop-color="#07111b"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset=".18" stop-color="#83c7f1"/><stop offset=".65" stop-color="#17395c"/><stop offset="1" stop-color="#101923"/></linearGradient>
+<filter id="shadow" x="-25%" y="-25%" width="150%" height="170%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".48"/></filter>
+</defs>
+  <g filter="url(#shadow)">
+    <rect x="4" y="6" width="412" height="100" rx="50" fill="url(#body)" stroke="url(#rim)" stroke-width="4"/>
+    <rect x="10" y="12" width="400" height="88" rx="44" fill="none" stroke="#83c7f1" stroke-opacity=".76" stroke-width="1.6"/>
+    <path d="M36 23h300" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="57" cy="56" r="39" fill="#091722" fill-opacity=".58" stroke="#83c7f1" stroke-opacity=".8"/>
+    <g transform="translate(17 16) scale(.8)">
+      <g fill="#eaf5ff" stroke="#14212c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 42h60v36H20zM15 42l8-21h54l8 21"/>
+        <path d="M15 42c0 8 13 8 13 0 0 8 13 8 13 0 0 8 13 8 13 0 0 8 13 8 13 0 0 8 13 8 13 0M43 78V57h15v21"/>
+      </g>
+      <g fill="none" stroke="#ffffff" stroke-opacity=".78" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 42h60v36H20zM15 42l8-21h54l8 21"/>
+        <path d="M15 42c0 8 13 8 13 0 0 8 13 8 13 0 0 8 13 8 13 0 0 8 13 8 13 0 0 8 13 8 13 0M43 78V57h15v21"/>
+      </g>
+    </g>
+    <path d="M101 24v64" stroke="#83c7f1" stroke-width="2" stroke-opacity=".9"/>
+
+  </g>
+</svg>
