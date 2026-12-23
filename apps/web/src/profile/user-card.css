@@ -136,30 +136,6 @@
   cursor: pointer;
 }
 
-.user-card__rating {
-  position: absolute;
-  bottom: 10px;
-  left: 10px;
-  display: grid;
-  justify-items: center;
-  padding: 4px 10px;
-  border: 1px solid rgba(183, 230, 61, 0.52);
-  border-radius: 2px 8px 2px 8px;
-  background: rgba(7, 18, 8, 0.94);
-  color: var(--uc-lime);
-}
-
-.user-card__rating small {
-  font-size: 9px;
-  font-weight: 950;
-  letter-spacing: 0.1em;
-}
-
-.user-card__rating strong {
-  font-size: 22px;
-  line-height: 1;
-}
-
 .user-card__body {
   display: grid;
   gap: 8px;
@@ -203,39 +179,142 @@
 }
 
 .user-card__stats {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 8px 0;
-  border-block: 1px dashed rgba(49, 215, 255, 0.25);
-}
-
-.user-card__stats > div {
+  gap: 3px;
   min-width: 0;
+  margin: 0;
 }
-
-.user-card__stats dt {
-  color: var(--uc-lime);
-  font-size: 10px;
-  font-weight: 950;
-  letter-spacing: 0.1em;
+.user-card__stat {
+  display: grid;
+  grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+  grid-template-areas: "value label";
+  align-items: stretch;
+  min-width: 0;
+  color: var(--uc-text);
+}
+.user-card__stat[data-stat="positions"] {
+  --uc-ribbon: #8f3226;
+}
+.user-card__stat[data-stat="skill"] {
+  --uc-ribbon: #936006;
+}
+.user-card__stat[data-stat="organized"] {
+  --uc-ribbon: #094b5f;
+}
+.user-card__stat[data-stat="attended"] {
+  --uc-ribbon: #213b76;
+}
+.user-card__stat[data-stat="goals"] {
+  --uc-ribbon: #13633b;
+}
+.user-card__stat[data-stat="no-shows"] {
+  --uc-ribbon: #85294c;
+}
+.user-card__stat dt {
+  grid-area: label;
+  min-width: 0;
+  overflow: clip;
+  font-size: clamp(15px, 4.15vw, 20px);
+  font-weight: 850;
+  font-style: italic;
+  line-height: 1.03;
   text-transform: uppercase;
 }
-
-.user-card__stats dd {
-  margin: 3px 0 0;
-  font-weight: 850;
+.user-card__stat dt span {
+  --uc-ribbon-tail: clamp(24px, 9vw, 56px);
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 100%;
+  padding: 3px 9px;
   overflow-wrap: anywhere;
 }
-
+.user-card__stat dt span::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0 calc(0px - var(--uc-ribbon-tail));
+  z-index: -1;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    var(--uc-ribbon) calc(100% - var(--uc-ribbon-tail) - 9px),
+    transparent
+  );
+}
+.user-card__stat dd {
+  position: relative;
+  grid-area: value;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 5px 3px;
+  font-size: clamp(16px, 4.4vw, 23px);
+  line-height: 1;
+  font-weight: 900;
+  text-align: center;
+  overflow-wrap: anywhere;
+  z-index: 1;
+}
+.user-card__stat dd::after {
+  position: absolute;
+  right: -13px;
+  bottom: 0;
+  left: 11px;
+  height: 6px;
+  content: "";
+  border-radius: 0 0 28% 0 / 0 0 90% 0;
+  border-bottom: 2px solid #999078;
+  transform: skewX(-35deg);
+  mask-image: linear-gradient(90deg, transparent, #000 18% 70%, transparent);
+  pointer-events: none;
+}
+.user-card__cards {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 22px;
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 850;
+}
+.user-card__cards span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.user-card__cards [data-card] {
+  width: 10px;
+  height: 15px;
+  border-radius: 2px;
+  background: #ffdc0a;
+}
+.user-card__cards [data-card="red"] {
+  background: #ff232b;
+}
+.user-card__card-divider {
+  width: 1px;
+  height: 13px;
+  background: #a1a1a3;
+}
 .user-card__teams {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.user-card__teams > li {
+  flex: none;
+  max-inline-size: 100%;
 }
 
 .user-card__team {
@@ -273,32 +352,118 @@
   object-fit: cover;
 }
 
+.user-card__scoreboard {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 4px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 21px;
+  background:
+    radial-gradient(ellipse at 20% 69%, #0058a7 1%, transparent 51%) padding-box,
+    radial-gradient(ellipse at 79% 69%, #097417 1%, transparent 51%) padding-box,
+    linear-gradient(105deg, #010a1d 3%, #04234b 36%, #052312 63%, #021004 98%) padding-box,
+    linear-gradient(105deg, #00adff 4%, #8cceff 36%, #7cd6a4 62%, #07d839 97%) border-box;
+  box-shadow: inset 0 0 13px #03090ecc;
+}
+
+/* Tiny inline SVG creates the two-color cloud texture without flattening the UI. */
+.user-card__scoreboard::before {
+  position: absolute;
+  inset: 17% 0 0;
+  z-index: -1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.075 .12' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.7'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cpath fill='white' d='M0 0h180v80H0z' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 52% 100%;
+  opacity: 0.5;
+  mix-blend-mode: overlay;
+  content: "";
+  pointer-events: none;
+}
+
+.user-card__score {
+  --uc-score: #05caff;
+  --uc-score-edge: #7de0ff;
+  --uc-score-cap: #0074c9;
+  --uc-deep-score: #00305b;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 2;
+  min-width: 0;
+}
+
+.user-card__score--attendance {
+  --uc-score: #28ff39;
+  --uc-score-edge: #84ff8c;
+  --uc-score-cap: #078a28;
+  --uc-deep-score: #023a12;
+}
+
+.user-card__score dt {
+  display: grid;
+  place-items: center;
+  min-height: 27px;
+  padding: 2px 5px;
+  border: 1px solid var(--uc-score-edge);
+  border-radius: 19px 19px 12px 12px;
+  background: linear-gradient(
+    180deg,
+    var(--uc-score-cap),
+    var(--uc-deep-score) 63%,
+    var(--uc-score-cap)
+  );
+  box-shadow:
+    inset 0 1px 1px #ffffffb0,
+    inset 0 -2px 3px color-mix(in srgb, var(--uc-score) 38%, transparent),
+    0 2px 7px #000a;
+  color: #f6f8fb;
+  font-size: clamp(13px, 4vw, 17px);
+  font-weight: 700;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+  text-align: center;
+  text-shadow: 0 1px 2px #000a;
+}
+
+.user-card__score dd {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 4px 5px;
+  color: #f5ffff;
+  font-size: clamp(48px, 20vw, 82px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@supports (-webkit-text-stroke: 1px white) {
+  .user-card__score dd bdi {
+    color: transparent;
+    -webkit-text-stroke: 2px #f5ffff;
+    filter: drop-shadow(0 0 2px var(--uc-score)) drop-shadow(0 0 6px var(--uc-score))
+      drop-shadow(0 0 8px var(--uc-score));
+  }
+}
+
+@media (forced-colors: active) {
+  .user-card__score dd bdi {
+    color: CanvasText;
+    -webkit-text-stroke: 0;
+    filter: none;
+  }
+}
+
 .user-card__note {
   margin: 0;
   color: var(--uc-muted);
   font-size: 12px;
-}
-
-.user-card__record {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  padding: 10px 4px 0;
-  border-top: 1px solid rgba(49, 215, 255, 0.3);
-}
-
-.user-card__record h3 {
-  margin: 0;
-  color: var(--uc-text);
-  font-size: 12px;
-  font-weight: 950;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.user-card__record .user-card__stats {
-  padding: 4px 0;
-  border: 0;
 }
 
 .user-card__warning {

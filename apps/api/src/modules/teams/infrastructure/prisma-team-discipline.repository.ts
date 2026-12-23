@@ -27,6 +27,31 @@ const cardSelect = {
   createdAt: true,
 } as const;
 
+/** Aggregate effective coach-issued cards without returning Teams ledger records. */
+export async function readPlayerCoachCards(db: PrismaClient, userId: string) {
+  const [totals] = await db.$queryRaw<
+    { yellowCards: number; redCards: number; scoringYellowCards: number }[]
+  >`
+    WITH active AS (
+      SELECT id, "teamId", kind, "consumedByRedId"
+      FROM "TeamDisciplineCard"
+      WHERE "userId" = ${userId} AND "voidedAt" IS NULL
+    ), paired AS (
+      SELECT red.id FROM active yellow
+      JOIN active red ON red.id = yellow."consumedByRedId" AND red."teamId" = yellow."teamId"
+      WHERE yellow.kind = 'YELLOW' AND red.kind = 'RED'
+      GROUP BY red.id HAVING COUNT(*) >= 2
+    )
+    SELECT
+      COUNT(*) FILTER (WHERE kind = 'YELLOW')::int AS "yellowCards",
+      COUNT(*) FILTER (WHERE kind = 'RED')::int AS "redCards",
+      (COUNT(*) FILTER (WHERE kind = 'YELLOW') - (SELECT COUNT(*) FROM paired))::int
+        AS "scoringYellowCards"
+    FROM active
+  `;
+  return totals!;
+}
+
 export class PrismaTeamDisciplineRepository implements TeamDisciplineRepository {
   constructor(private readonly db: PrismaClient) {}
 

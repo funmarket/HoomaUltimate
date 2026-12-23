@@ -27,7 +27,12 @@ export class PrismaIdentityRepository implements IdentityRepository {
     private readonly playAttendanceTotals?: (
       userId: string,
     ) => Promise<{ attended: number; noShows: number }>,
-    private readonly playHoomaScore?: (userId: string) => Promise<number>,
+    private readonly playHoomaScore?: (userId: string) => Promise<{
+      overallRating: number;
+      scoreHasOutcomes: boolean;
+      goalsScored: number | null;
+      cardTotals: NonNullable<PublicProfileRecord["cardTotals"]>;
+    }>,
   ) {}
 
   async createWebIdentity(input: {
@@ -265,13 +270,19 @@ export class PrismaIdentityRepository implements IdentityRepository {
       presentation.user.sanctionsReceived.length === 0;
     const playGamesOrganized = await this.countPublicPlayGames?.(presentation.userId);
     const playAttendance = await this.playAttendanceTotals?.(presentation.userId);
-    const playHoomaScore = identities.includes("PLAYER")
-      ? await this.playHoomaScore?.(presentation.userId)
-      : undefined;
+    const playHoomaScore =
+      identities.includes("PLAYER") && presentation.user.playerProfile
+        ? await this.playHoomaScore?.(presentation.userId)
+        : undefined;
     return {
       ...(playGamesOrganized !== undefined && { playGamesOrganized }),
       ...(playAttendance !== undefined && { playAttendance }),
       ...(refereeHireAvailable && { refereeHireAvailable: true as const }),
+      ...(playHoomaScore && {
+        cardTotals: playHoomaScore.cardTotals,
+        goalsScored: playHoomaScore.goalsScored,
+        scoreHasOutcomes: playHoomaScore.scoreHasOutcomes,
+      }),
       presentation: {
         username: presentation.username,
         displayName: presentation.displayName,
@@ -283,7 +294,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
         identities.includes("PLAYER") && presentation.user.playerProfile
           ? {
               ...presentation.user.playerProfile,
-              ...(playHoomaScore !== undefined && { overallRating: playHoomaScore }),
+              ...(playHoomaScore && { overallRating: playHoomaScore.overallRating }),
             }
           : null,
       teams: presentation.user.teamPlayers.map((row) => row.team),

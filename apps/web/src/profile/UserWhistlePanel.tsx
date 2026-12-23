@@ -1,5 +1,11 @@
+import { prepareInterfaceOverlay, useHoomaTranslation } from "@hooma/ui/i18n";
+import {
+  useInboxText,
+  whistleComposerCopy,
+  whistleRoomCopy,
+} from "../notifications/use-inbox-text";
 import type { WhistleDraft, HoomaGPreset } from "@hooma/contracts/whistle";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useWhistleConversation,
   WhistleAction,
@@ -24,6 +30,12 @@ export function UserWhistlePanel({
   readonly triggerClassName?: string | undefined;
 }) {
   const { me, loading } = useAccount();
+  const { t: profileText, language } = useHoomaTranslation("profile");
+  useEffect(() => {
+    if (compact && language === "ar") {
+      void prepareInterfaceOverlay("inbox", language).catch(() => undefined);
+    }
+  }, [compact, language]);
   const { authenticationHref } = useHoomaFrontend();
 
   if (me?.presentation.username === username || (!me && loading)) return null;
@@ -31,7 +43,7 @@ export function UserWhistlePanel({
     const href = authenticationHref(`/profile/${encodeURIComponent(username)}`);
     return href ? (
       <a className={triggerClassName ?? "hooma-outline-control"} href={href}>
-        Sign in to Whistle
+        {compact && language === "ar" ? `${profileText("signIn")} · صفارة` : "Sign in to Whistle"}
       </a>
     ) : null;
   }
@@ -61,6 +73,11 @@ function DirectWhistle({
   triggerClassName?: string | undefined;
 }) {
   const { transport } = useHoomaFrontend();
+  const { t, language } = useInboxText();
+  const arabicCard = compact && language === "ar";
+  const recipientLabel = arabicCard
+    ? t("playerCardWhistleRecipient", "صفر ل{{name}}", { name: recipientName })
+    : `Whistle ${recipientName}`;
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
   const [open, setOpen] = useState(initiallyOpen);
   const list = useCallback(
@@ -105,12 +122,16 @@ function DirectWhistle({
   const conversation = (
     <div
       className={compact ? "profile-whistle profile-whistle--sheet" : "profile-whistle"}
-      aria-label={`Direct Whistle with ${recipientName}`}
+      aria-label={arabicCard ? recipientLabel : `Direct Whistle with ${recipientName}`}
     >
       {compact ? (
         <div className="profile-whistle__heading">
-          <h3>Whistle {recipientName}</h3>
-          <button type="button" aria-label="Close Whistle" onClick={() => setOpen(false)}>
+          <h3>{arabicCard ? t("playerCardWhistleTitle", "صفارة حومة") : recipientLabel}</h3>
+          <button
+            type="button"
+            aria-label={arabicCard ? t("close", "Close Whistle") : "Close Whistle"}
+            onClick={() => setOpen(false)}
+          >
             ×
           </button>
         </div>
@@ -119,7 +140,12 @@ function DirectWhistle({
         animatedWhistleId={animatedWhistleId}
         items={feed.items}
         loading={loading}
-        emptyText="No Whistles between you today."
+        emptyText={
+          arabicCard
+            ? t("emptyBoardConversation", "No Whistles between you today.")
+            : "No Whistles between you today."
+        }
+        {...(arabicCard && { text: whistleRoomCopy(t) })}
         hasOlder={Boolean(feed.nextCursor)}
         loadingOlder={loadingOlder}
         onLoadOlder={() => void loadOlder()}
@@ -128,8 +154,9 @@ function DirectWhistle({
       <WhistleComposer
         onSelectPreset={sendPreset}
         pickerError={error}
-        label={`Whistle ${recipientName}`}
-        placeholder={`Whistle ${recipientName}`}
+        label={recipientLabel}
+        placeholder={recipientLabel}
+        {...(arabicCard && { text: whistleComposerCopy(t) })}
         value={body}
         onChange={setBody}
         onSubmit={submit}
@@ -152,7 +179,7 @@ function DirectWhistle({
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        Whistle
+        {arabicCard ? t("whistle", "صفارة") : "Whistle"}
       </button>
       {open ? conversation : null}
     </>

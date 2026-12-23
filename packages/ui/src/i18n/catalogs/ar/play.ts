@@ -55,6 +55,7 @@ const play = {
   sendOffer: "ابعث العرض",
   cancel: "إلغاء",
   invite: "اعزم",
+  playerCardInvite: "استدعي",
   inviteTitle: "اعزم اللاعب هذا لماتش",
   inviteNamed: "ادعُ {{name}} للمباراة",
   chooseGame: "اختار ماتش وابعث دعوة.",

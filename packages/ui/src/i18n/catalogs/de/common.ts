@@ -1,6 +1,15 @@
 import type { CommonCatalog } from "../types.js";
 
 const common: CommonCatalog = {
+  playerCardStats: {
+    yellow: "Gelbe Karten",
+    red: "Rote Karten",
+    score: "HOOMA-Wertung",
+    attendance: "Teilnahmen",
+    unavailable: "Nicht verfügbar",
+    positions: "Positionen",
+    goals: "Tore",
+  },
   playGamesOrganized: "Organisierte Spiele",
   playAttended: "Anwesend",
   playNoShows: "Nicht erschienen",

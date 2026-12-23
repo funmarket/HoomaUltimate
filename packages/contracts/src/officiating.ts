@@ -1050,6 +1050,7 @@ export interface TeamGameOfficiatingSetupState {
 export const playerMatchRecordsSchema = z.object({
   hoomaScore: z.number().int().min(0).max(100).optional(),
   provisionalPlay: z.literal(true).optional(),
+  scoreHasOutcomes: z.boolean().optional(),
   trackedMatches: z.number().int().nonnegative(),
   liveMatches: z.number().int().nonnegative(),
   playedMatches: z.number().int().nonnegative(),
@@ -1064,7 +1065,13 @@ export const playerMatchRecordsSchema = z.object({
 export type PlayerMatchRecords = z.infer<typeof playerMatchRecordsSchema>;
 
 export const teamMatchRecordsSchema = playerMatchRecordsSchema
-  .omit({ trackedMatches: true, playingSeconds: true, provisionalPlay: true, hoomaScore: true })
+  .omit({
+    trackedMatches: true,
+    playingSeconds: true,
+    provisionalPlay: true,
+    hoomaScore: true,
+    scoreHasOutcomes: true,
+  })
   .extend({
     wins: z.number().int().nonnegative(),
     draws: z.number().int().nonnegative(),

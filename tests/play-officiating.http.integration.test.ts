@@ -76,7 +76,12 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
     ],
   });
   const startsAt = new Date(Date.now() + 3_600_000).toISOString();
-  const create = (user: { cookie: string }, title: string, username?: string) =>
+  const create = (
+    user: { cookie: string },
+    title: string,
+    username?: string,
+    visibility: "OPEN" | "PRIVATE" = "PRIVATE",
+  ) =>
     fetch(`${origin}/api/v1/events`, {
       method: "POST",
       headers: {
@@ -93,7 +98,7 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
         play: {
           pitchType: "FIVE_A_SIDE",
           format: "FIVE_V_FIVE",
-          visibility: "PRIVATE",
+          visibility,
           ...(username && { refereeUsername: username }),
         },
       }),
@@ -423,7 +428,13 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
     [4, 4],
   ] as const) {
     await t.test(`Play kickoff with ${homeCount} Home and ${awayCount} Away starters`, async () => {
-      const response = await create(organizer, "Street soccer", general.username);
+      const usePublicJourney = homeCount === 3 && awayCount === 0;
+      const response = await create(
+        organizer,
+        "Street soccer",
+        general.username,
+        usePublicJourney ? "OPEN" : "PRIVATE",
+      );
       assert.equal(response.status, 201, await response.clone().text());
       const { id } = (await response.json()) as { id: string };
       const boardPath = `/api/v1/events/${id}/referee`;
@@ -435,30 +446,80 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
         return officiatingStateSchema.parse(await result.json());
       }
       const lineup = players.slice(0, homeCount + awayCount);
-      await db.eventRsvp.createMany({
-        data: extraPlayers.map(({ userId }) => ({ eventId: id, userId, status: "CONFIRMED" })),
-      });
-      const formation = lineup.length
-        ? await db.formation.create({
-            data: {
-              eventId: id,
-              createdByUserId: organizer.userId,
+      if (usePublicJourney) {
+        for (const member of lineup.filter(({ userId }) => userId !== organizer.userId)) {
+          const joined = await request(member, `/${id}/join`, {}, "POST", "/api/v1/events");
+          assert.equal(joined.status, 200, await joined.clone().text());
+          assert.equal(
+            (await db.eventRsvp.findFirstOrThrow({ where: { eventId: id, userId: member.userId } }))
+              .status,
+            "CONFIRMED",
+          );
+          const current = await request(
+            member,
+            "",
+            undefined,
+            "GET",
+            "/api/v1/officiating/records/me",
+          );
+          assert.equal(current.status, 200, await current.clone().text());
+          const joinedRead = await current.json();
+          assert.equal(joinedRead.scoreHasOutcomes, false);
+          assert.equal(joinedRead.hoomaScore, 50);
+        }
+      } else {
+        await db.eventRsvp.createMany({
+          data: extraPlayers.map(({ userId }) => ({ eventId: id, userId, status: "CONFIRMED" })),
+        });
+      }
+      const formation = usePublicJourney
+        ? await (async () => {
+            const body = {
               name: "Published sides",
               format: "FIVE_V_FIVE",
               published: true,
-              slots: {
-                create: lineup.map(({ userId }, index) => ({
-                  userId,
-                  team: index < homeCount ? "A" : "B",
-                  position: "GK",
-                  label: String(index + 1),
-                  x: 0,
-                  y: 0,
+              slots: ["A", "B"].flatMap((team) =>
+                Array.from({ length: 5 }, (_, index) => ({
+                  userId: team === "A" ? (lineup[index]?.userId ?? null) : null,
+                  team,
+                  position: index === 0 ? "GK" : "ANY",
+                  label: `${team}${index + 1}`,
+                  x: 10 + index * 15,
+                  y: team === "A" ? 72 : 24,
                 })),
+              ),
+            };
+            const published = await request(
+              organizer,
+              `/${id}/formations`,
+              body,
+              "POST",
+              "/api/v1/events",
+            );
+            assert.equal(published.status, 201, await published.clone().text());
+            return (await published.json()) as { id: string };
+          })()
+        : lineup.length
+          ? await db.formation.create({
+              data: {
+                eventId: id,
+                createdByUserId: organizer.userId,
+                name: "Published sides",
+                format: "FIVE_V_FIVE",
+                published: true,
+                slots: {
+                  create: lineup.map(({ userId }, index) => ({
+                    userId,
+                    team: index < homeCount ? "A" : "B",
+                    position: "GK",
+                    label: String(index + 1),
+                    x: 0,
+                    y: 0,
+                  })),
+                },
               },
-            },
-          })
-        : null;
+            })
+          : null;
       const pending = await read(general);
       const kickoff = (expectedRevision: number) => ({ command: "KICKOFF", expectedRevision });
       assert.equal(pending.viewer.canKickoff, false);
@@ -569,7 +630,11 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       assert.equal((await (await privateRecords(participant)).json()).hoomaScore, 50);
       const baselineCard = await publicCard();
       assert.equal(baselineCard.status, 200);
-      assert.equal((await baselineCard.json()).player.overallRating, 50);
+      const baselineCardBody = await baselineCard.json();
+      assert.equal(baselineCardBody.player.overallRating, 50);
+      assert.equal(baselineCardBody.scoreHasOutcomes, false);
+      // Kickoff already froze a tracked lineup, so zero recorded goals is authoritative.
+      assert.equal(baselineCardBody.goalsScored, 0);
       const credited = await read(general, "/events", {
         kind: "GOAL",
         side: "HOME",
@@ -593,6 +658,9 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       const liveCard = await publicCard();
       const liveCardBody = await liveCard.json();
       assert.equal(liveCardBody.player.overallRating, 62);
+      assert.equal(liveCardBody.scoreHasOutcomes, true);
+      assert.equal(liveCardBody.goalsScored, 1);
+      assert.deepEqual(liveCardBody.cardTotals, { yellowCards: 1, redCards: 0 });
       assert.equal(liveCardBody.player.hoomaScore, undefined);
       assert.equal(liveCardBody.timeline, undefined);
       assert.equal(liveCardBody.events, undefined);
@@ -683,7 +751,9 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       });
       assert.equal((await (await privateRecords(participant)).json()).hoomaScore, 43);
       const correctedCard = await publicCard();
-      assert.equal((await correctedCard.json()).player.overallRating, 43);
+      const correctedCardBody = await correctedCard.json();
+      assert.equal(correctedCardBody.player.overallRating, 43);
+      assert.equal(correctedCardBody.goalsScored, 0);
       assert.equal((await (await privateRecords(organizer)).json()).hoomaScore, 75);
       const seal = {
         command: "SEAL_REPORT",
@@ -769,6 +839,8 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       assert.equal(publicProfile.status, 200);
       const publicBody = await publicProfile.json();
       assert.equal(publicBody.player.overallRating, 43);
+      assert.equal(publicBody.goalsScored, 0);
+      assert.deepEqual(publicBody.cardTotals, { yellowCards: 1, redCards: 0 });
       assert.equal(publicBody.hoomaScore, undefined);
       assert.equal(publicBody.player.hoomaScore, undefined);
       assert.equal(publicBody.timeline, undefined);
@@ -1089,4 +1161,101 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       assert.equal(await publicScore(), 83);
     },
   );
+  await t.test("historical and new coach cards count publicly until voided", async (st) => {
+    const subject = await session("coach_card_player");
+    await db.user.update({ where: { id: subject.userId }, data: { identities: ["PLAYER"] } });
+    await db.playerProfile.create({
+      data: { userId: subject.userId, skillLevel: "MIXED", preferredPositions: [] },
+    });
+    const team = await db.team.create({
+      data: {
+        slug: `coach-card-proof-${suffix}`,
+        name: "Card proof",
+        createdByUserId: coach.userId,
+      },
+    });
+    st.after(async () => {
+      await db.team.delete({ where: { id: team.id } });
+      await db.playerProfile.delete({ where: { userId: subject.userId } });
+    });
+    await db.teamPlayer.create({
+      data: { teamId: team.id, userId: subject.userId, positions: [] },
+    });
+    await db.teamResponsibilityAssignment.createMany({
+      data: [
+        { teamId: team.id, userId: coach.userId, role: "COACH" },
+        { teamId: team.id, userId: subject.userId, role: "ASSISTANT" },
+      ],
+    });
+    async function assertScores(score: number, yellowCards: number, redCards: number) {
+      const own = await request(subject, "", undefined, "GET", "/api/v1/officiating/records/me");
+      assert.equal(own.status, 200, await own.clone().text());
+      const ownRecords = await own.json();
+      assert.equal(ownRecords.hoomaScore, score);
+      assert.equal(ownRecords.scoreHasOutcomes, yellowCards + redCards > 0);
+      const visible = await request(
+        outsider,
+        "",
+        undefined,
+        "GET",
+        `/api/public/v1/profiles/${subject.username}`,
+      );
+      assert.equal(visible.status, 200, await visible.clone().text());
+      const payload = await visible.json();
+      assert.equal(payload.player.overallRating, score);
+      assert.equal(payload.scoreHasOutcomes, yellowCards + redCards > 0);
+      assert.equal(payload.goalsScored, null);
+      assert.deepEqual(payload.cardTotals, { yellowCards, redCards });
+      for (const restricted of [
+        "private-redaction-proof",
+        "issuedByUserId",
+        "voidReason",
+        "consumedByRedId",
+      ]) {
+        assert.ok(!JSON.stringify(payload).includes(restricted), restricted);
+      }
+    }
+    await assertScores(50, 0, 0);
+    const history = await db.teamDisciplineCard.create({
+      data: {
+        teamId: team.id,
+        userId: subject.userId,
+        kind: "YELLOW",
+        issuedByUserId: coach.userId,
+        createdAt: new Date("2025-01-01T12:00:00Z"),
+        reason: "private-redaction-proof old card",
+      },
+    });
+    await assertScores(43, 1, 0);
+    const issueUrl = `/api/v1/teams/${team.id}/players/${subject.userId}/yellow-cards`;
+    const denied = await request(outsider, "", { reason: "must not issue" }, "POST", issueUrl);
+    assert.ok([403, 404].includes(denied.status), await denied.clone().text());
+    assert.equal(await db.teamDisciplineCard.count({ where: { teamId: team.id } }), 1);
+    const issued = await request(
+      coach,
+      "",
+      { reason: "private-redaction-proof new card" },
+      "POST",
+      issueUrl,
+    );
+    assert.equal(issued.status, 201, await issued.clone().text());
+    const pair = (await issued.json()) as { yellow: { id: string }; red: { id: string } | null };
+    assert.ok(pair.red);
+    await assertScores(33, 2, 1);
+    await assertScores(33, 2, 1);
+    const voidCard = (id: string) =>
+      request(
+        coach,
+        "",
+        { reason: "private-redaction-proof correction" },
+        "POST",
+        `/api/v1/teams/${team.id}/discipline/${id}/void`,
+      );
+    const corrected = await voidCard(pair.yellow.id);
+    assert.equal(corrected.status, 200, await corrected.clone().text());
+    await assertScores(43, 1, 0);
+    const voided = await voidCard(history.id);
+    assert.equal(voided.status, 200, await voided.clone().text());
+    await assertScores(50, 0, 0);
+  });
 });

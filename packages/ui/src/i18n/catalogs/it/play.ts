@@ -55,6 +55,7 @@ const play = {
   sendOffer: "Invia offerta",
   cancel: "Annulla",
   invite: "Invita",
+  playerCardInvite: "Invita",
   inviteTitle: "Invita questo giocatore a una partita",
   inviteNamed: "Invita {{name}} a una partita",
   chooseGame: "Scegli una partita e invia un invito.",

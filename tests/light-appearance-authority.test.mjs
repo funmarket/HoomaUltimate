@@ -585,7 +585,7 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "user-card.css: .user-card__portrait",
     "user-card.css: .user-card__avatar",
     "user-card.css: .user-card__close",
-    "user-card.css: .user-card__rating",
+    "user-card.css: .user-card__scoreboard",
     "user-card.css: .user-card__crest",
     "user-card.css: .user-card__whistle",
     "user-card.css: .user-card__primary",

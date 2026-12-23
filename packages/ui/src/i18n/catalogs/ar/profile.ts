@@ -6,6 +6,7 @@ const profile = {
   loadingAccount: "جارٍ تحميل الحساب…",
   signedIn: "متصل الآن",
   signOut: "سجّل الخروج",
+  viewFullProfile: "عرض الملف الشخصي الكامل",
   signIn: "سجّل الدخول",
   createAccount: "افتح حساب",
   loginUsername: "اسم الدخول",

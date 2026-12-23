@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@hooma/database";
-import { calculatePlayScoreFromRecords, readOfficialScoreFacts } from "./play-hooma-score.js";
+import { summarizePlayScoreFromRecords, readOfficialScoreFacts } from "./play-hooma-score.js";
 import { createPlaySportingRecords } from "./play-sporting-records.js";
 import { readPlayScoringParticipation } from "../modules/events/infrastructure/prisma-play-scoring-participation.js";
 import { goalsFor } from "../modules/officiating/domain/match-clock.js";
@@ -11,6 +11,7 @@ import {
 } from "../modules/officiating/application/player-match-records.js";
 import type { RefereeBoardStore } from "../modules/officiating/application/referee-board.store.js";
 import type { TeamService } from "../modules/teams/application/team.service.js";
+import { readPlayerCoachCards } from "../modules/teams/infrastructure/prisma-team-discipline.repository.js";
 import type { TournamentService } from "../modules/tournaments/application/tournament.service.js";
 
 export function createSportingRecords(
@@ -48,25 +49,27 @@ export function createSportingRecords(
           : readLivePlayerFacts(tournamentBoardStore, tournamentMatchId!, userId),
       ),
     );
-    const [tournament, games, play, participation, officialScoreFacts] = await Promise.all([
-      tournamentService.confirmedFactsForUser(userId, userId),
-      database.teamGameOfficialFact.findMany({
-        where: { userId, role: "PLAYER" },
-        select: {
-          appearance: true,
-          goals: true,
-          assists: true,
-          fouls: true,
-          yellowCards: true,
-          redCards: true,
-          playingSeconds: true,
-          result: { select: { gameId: true } },
-        },
-      }),
-      readPlayRecords(userId),
-      readPlayScoringParticipation(database, userId),
-      readOfficialScoreFacts(database, userId),
-    ]);
+    const [tournament, games, play, participation, officialScoreFacts, coachCards] =
+      await Promise.all([
+        tournamentService.confirmedFactsForUser(userId, userId),
+        database.teamGameOfficialFact.findMany({
+          where: { userId, role: "PLAYER" },
+          select: {
+            appearance: true,
+            goals: true,
+            assists: true,
+            fouls: true,
+            yellowCards: true,
+            redCards: true,
+            playingSeconds: true,
+            result: { select: { gameId: true } },
+          },
+        }),
+        readPlayRecords(userId),
+        readPlayScoringParticipation(database, userId),
+        readOfficialScoreFacts(database, userId),
+        readPlayerCoachCards(database, userId),
+      ]);
     const records = summarizeMatchRecords(
       [
         ...tournament
@@ -77,9 +80,16 @@ export function createSportingRecords(
       ],
       [...active.filter((fact) => fact !== null), ...play.live],
     );
+    const { rating, hasOutcomes } = summarizePlayScoreFromRecords(
+      play,
+      participation,
+      officialScoreFacts,
+      coachCards,
+    );
     return {
       ...records,
-      hoomaScore: calculatePlayScoreFromRecords(play, participation, officialScoreFacts),
+      hoomaScore: rating,
+      scoreHasOutcomes: hasOutcomes,
       ...(play.live.length && { provisionalPlay: true }),
     };
   };

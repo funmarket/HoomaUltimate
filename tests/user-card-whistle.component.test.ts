@@ -14,7 +14,7 @@ registerHooks({
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 
-test("the User Card preserves a typed draft through one-tap HOOMA-G and localizes only the preset", async (t) => {
+test("the User Card preserves a typed draft through one-tap HOOMA-G and localizes the Arabic controls and preset", async (t) => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   for (const [key, value] of Object.entries({
     window: dom.window,
@@ -45,7 +45,7 @@ test("the User Card preserves a typed draft through one-tap HOOMA-G and localize
   });
   let loseReceipt = false;
   let conversationReads = 0;
-  const { changeInterfaceLanguage } = await import("@hooma/ui/i18n");
+  const { changeInterfaceLanguage, prepareInterfaceOverlay } = await import("@hooma/ui/i18n");
   let saved:
     | {
         id: string;
@@ -158,15 +158,18 @@ test("the User Card preserves a typed draft through one-tap HOOMA-G and localize
   assert.equal(input.value, "hello");
   assert.ok(view.container.querySelector(".whistle-hooma-g-ball.is-confirmed"));
   assert.match(view.container.textContent ?? "", /8\/11/);
-  await rtl.act(async () => changeInterfaceLanguage("ar", { explicit: false }));
+  await rtl.act(async () => {
+    await changeInterfaceLanguage("ar", { explicit: false });
+    await prepareInterfaceOverlay("inbox", "ar");
+  });
   assert.ok(view.getByText("مريڨل ما تخافش"));
   assert.ok(view.getByText("Typed text stays English"));
-  rtl.fireEvent.click(view.getByRole("button", { name: "Close Whistle" }));
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Whistle" }));
+  rtl.fireEvent.click(view.getByRole("button", { name: "أغلق المحادثة" }));
+  rtl.fireEvent.click(await view.findByRole("button", { name: "صفارة" }));
   await view.findByText("مريڨل ما تخافش");
   assert.equal(view.container.querySelector(".whistle-hooma-g-ball.is-confirmed"), null);
   assert.deepEqual(sent, [{ hoomaG: "save" }]);
-  const retainedDraft = (await view.findByPlaceholderText("Whistle Tony")) as HTMLInputElement;
+  const retainedDraft = (await view.findByPlaceholderText("صفر لTony")) as HTMLInputElement;
   rtl.fireEvent.change(retainedDraft, { target: { value: "keep this draft" } });
   const readsBefore = conversationReads;
   loseReceipt = true;
