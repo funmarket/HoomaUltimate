@@ -1,3 +1,4 @@
+import { readWatchCulturalDetails } from "./prisma-watch-cultural-details.js";
 import { occupiedPlayRsvpStatuses, openPlayCapacitySql } from "@hooma/database";
 import {
   footballFormatLabel,
@@ -1824,17 +1825,14 @@ export class PrismaEventRepository implements EventRepository {
 
   private async serializePage(rows: PublicEventRow[], limit: number, includeCultural: boolean) {
     const pageRows = rows.slice(0, limit);
-    const culturalRows =
-      includeCultural && pageRows.length
-        ? await this.db.watchCulturalEventDetails.findMany({
-            where: { eventId: { in: pageRows.map((event) => event.id) } },
-          })
-        : [];
+    const culturalByEvent = await readWatchCulturalDetails(
+      this.db,
+      includeCultural ? pageRows.filter(({ type }) => type === "WATCH").map(({ id }) => id) : [],
+    );
     const placeIds = [
       ...new Set(pageRows.map((event) => event.placeId).filter((id): id is string => Boolean(id))),
     ];
     const coverByPlace = await this.placeCovers(placeIds);
-    const culturalByEvent = new Map(culturalRows.map((details) => [details.eventId, details]));
     return {
       items: pageRows.map((event) =>
         serializePublicEvent(

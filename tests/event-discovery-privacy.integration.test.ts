@@ -591,6 +591,128 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
           for (const excluded of [memberHelp.id, memberRide.id, expiredHelp.id])
             assert.ok(!items.some((item) => item.sourceId === excluded));
         }
+
+        const watch = await db.event.create({
+          data: {
+            createdByUserId: owner,
+            placeId: venue.id,
+            type: "WATCH",
+            title: "Watch artwork audit",
+            startsAt: new Date(Date.now() + 3600_000),
+            timezone: "Africa/Tunis",
+          },
+        });
+        const poster = "https://example.test/watch-uploaded.webp";
+        await db.watchCulturalEventDetails.create({
+          data: { eventId: watch.id, culturalCategory: "SCREENING", imageUrl: poster },
+        });
+        try {
+          const detail = await fetch(`${base}/api/public/v1/events/${watch.id}`);
+          assert.equal(detail.status, 200);
+          assert.ok(JSON.stringify(await detail.json()).includes(poster));
+          const watchCard = (await board()).find((item) => item.sourceId === watch.id);
+          assert.equal(
+            watchCard?.coverUrl,
+            poster,
+            "the uploaded Watch poster precedes the venue cover",
+          );
+          assert.equal(
+            watchCard?.publicVenue?.coverUrl,
+            "https://example.test/approved-pitch.webp",
+          );
+          await db.watchCulturalEventDetails.update({
+            where: { eventId: watch.id },
+            data: { imageUrl: null },
+          });
+          const withoutPoster = (await board()).find((item) => item.sourceId === watch.id);
+          assert.ok(
+            !withoutPoster?.coverUrl,
+            "without an uploaded poster the venue remains the fallback",
+          );
+          assert.equal(
+            withoutPoster?.publicVenue?.coverUrl,
+            "https://example.test/approved-pitch.webp",
+          );
+        } finally {
+          await db.watchCulturalEventDetails.delete({ where: { eventId: watch.id } });
+          await db.event.delete({ where: { id: watch.id } });
+        }
+
+        const restrictedDonation = await db.donationOffer.create({
+          data: {
+            createdByUserId: owner,
+            audienceScope: "HOOMA_COMMUNITY",
+            audienceCommunityId: community.id,
+            donationType: "SPORT",
+            sport: "OTHER",
+            subcategoryId: taxonomy.id,
+            needId: need.id,
+            title: "Member donation fixture",
+            description: "One donated item for a member",
+            quantityOffered: 1,
+            condition: "GOOD",
+          },
+        });
+        const reserved = await db.donationOffer.createManyAndReturn({
+          data: Array.from({ length: 30 }, (_, i) => ({
+            createdByUserId: owner,
+            audienceScope: "PUBLIC",
+            donationType: "SPORT",
+            sport: "OTHER",
+            subcategoryId: taxonomy.id,
+            needId: need.id,
+            title: `Temporary reserved donation ${i}`,
+            description: "Audit fixture",
+            quantityOffered: 1,
+            condition: "GOOD",
+            status: "OPEN",
+            createdAt: new Date(Date.now() + i + 1000),
+          })),
+          select: { id: true },
+        });
+        try {
+          const claimant = await db.user.create({ data: {} });
+          try {
+            await db.donationClaim.createMany({
+              data: reserved.map(({ id }) => ({
+                id: randomUUID(),
+                donationOfferId: id,
+                claimantUserId: claimant.id,
+                quantity: 1,
+                message: "Audit claim",
+                status: "ACCEPTED",
+                acceptedAt: new Date(),
+              })),
+            });
+            const ids = (items: Awaited<ReturnType<typeof board>>) =>
+              items
+                .filter((item) => item.activityType === "DONATION_OFFER")
+                .map((item) => item.sourceId)
+                .sort();
+            assert.deepEqual(
+              ids(await board()),
+              [donation.id],
+              "reserved offers cannot fill the public window",
+            );
+            assert.deepEqual(
+              ids(await board(outsiderCookie)),
+              [donation.id],
+              "non-members never see the restricted offer",
+            );
+            assert.deepEqual(
+              ids(await board(founderCookie)),
+              [donation.id, restrictedDonation.id].sort(),
+              "available member offers and public offers both survive the cutoff",
+            );
+          } finally {
+            await db.donationClaim.deleteMany({ where: { claimantUserId: claimant.id } });
+            await db.user.delete({ where: { id: claimant.id } });
+          }
+        } finally {
+          await db.donationOffer.deleteMany({
+            where: { id: { in: [...reserved.map(({ id }) => id), restrictedDonation.id] } },
+          });
+        }
         const memberItems = await board(founderCookie);
         assert.ok(memberItems.some((item) => item.sourceId === memberHelp.id));
         assert.equal(

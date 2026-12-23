@@ -87,13 +87,16 @@ export interface DonationVisibilityContext {
 
 export interface DonationRepository {
   create(createdByUserId: string, input: DonationOfferCreateInput): Promise<DonationOfferRecord>;
-  listPublic(
-    input: DonationListQuery & { readonly discoveryAt?: Date },
+  listPublic(input: DonationListQuery): Promise<DonationOfferPage>;
+  listDiscoverable(
+    now: Date,
+    limit: number,
+    member?: { readonly userId: string; readonly context: DonationVisibilityContext },
   ): Promise<DonationOfferPage>;
   listVisibleToMember(
     userId: string,
     context: DonationVisibilityContext,
-    input: DonationListQuery & { readonly discoveryAt?: Date },
+    input: DonationListQuery,
   ): Promise<DonationOfferPage>;
   getPublic(id: string): Promise<DonationOfferRecord | null>;
   getVisibleToMember(

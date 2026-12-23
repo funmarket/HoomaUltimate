@@ -1,4 +1,5 @@
 import { openPlayCapacitySql, Prisma, type PrismaClient } from "@hooma/database";
+import { readWatchCulturalDetails } from "../../events/infrastructure/prisma-watch-cultural-details.js";
 import type { DiscoveryRecord, DiscoveryRepository } from "../application/discovery.repository.js";
 
 const discoveryVenueSelect = {
@@ -37,7 +38,7 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
     readonly gamerActiveSince: Date;
     readonly limit: number;
   }): Promise<DiscoveryRecord[]> {
-    const [events, teamGames, gamerMatches] = await Promise.all([
+    const [{ events, watchDetails }, teamGames, gamerMatches] = await Promise.all([
       this.db.$transaction(
         async (tx) => {
           const plays = await tx.$queryRaw<{ id: string }[]>`
@@ -54,7 +55,7 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
           ORDER BY e."startsAt", e.id
           LIMIT ${input.limit}
         `;
-          return tx.event.findMany({
+          const events = await tx.event.findMany({
             where: {
               status: "PUBLISHED",
               startsAt: { lte: input.lookaheadUntil },
@@ -84,6 +85,11 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
               place: { select: discoveryVenueSelect },
             },
           });
+          const watchDetails = await readWatchCulturalDetails(
+            tx,
+            events.filter(({ type }) => type === "WATCH").map(({ id }) => id),
+          );
+          return { events, watchDetails };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
       ),
@@ -189,6 +195,7 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
             endsAt: event.endsAt,
             timeZone: event.timezone,
             publicVenue: projectPublicVenue(event.place),
+            coverUrl: watchDetails.get(event.id)?.imageUrl ?? null,
             context: {
               communityId: null,
               communityName: null,

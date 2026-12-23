@@ -18,6 +18,7 @@ export interface DiscoveryEventRecord {
   readonly context: DiscoveryContextRecord;
   readonly publicVenue?: DiscoveryPublicVenue | null;
   readonly timeZone?: string | null;
+  readonly coverUrl?: string | null;
 }
 
 export interface DiscoveryTeamGameRecord {

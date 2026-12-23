@@ -18,7 +18,7 @@ import {
 type ListingReaders = {
   requests: Pick<RequestService, "listPublic" | "listForMember">;
   gearUp: Pick<GearUpProductService, "listPublic">;
-  donations: Pick<DonationService, "listPublic" | "listForMember">;
+  donations: Pick<DonationService, "listDiscoverable">;
   fundMe: Pick<FundraisingService, "listPublic" | "listForMember">;
   places: Pick<PlaceService, "listHomePlaces">;
   rides: Pick<RideService, "listPublicOffers" | "listPublicRequests">;
@@ -102,35 +102,28 @@ export function homeNowListings(readers: ListingReaders, now: Date, viewer?: str
       );
     },
     async () => {
-      const page = viewer
-        ? await readers.donations.listForMember(viewer, query)
-        : await readers.donations.listPublic(query);
-      return page.items
-        .filter(
-          (item) =>
-            item.status === "OPEN" && item.availableQuantity > 0 && liveUntil(item.expiresAt, now),
-        )
-        .map((item) =>
-          homeNowCard({
-            sourceDomain: "DONATIONS",
-            activityType: "DONATION_OFFER",
-            sourceId: item.id,
-            href: `/requests/donations/${id(item.id)}`,
-            title: item.title,
-            occurredAt: item.createdAt,
-            ...(item.expiresAt ? { displayUntil: item.expiresAt } : {}),
-            context: homeNowArea(item),
-            ...(item.images[0]
-              ? {
-                  coverDeliveryPath: mediaPath(
-                    `donations/${id(item.id)}/images/${id(item.images[0].id)}/delivery`,
-                    item.audienceScope !== "PUBLIC",
-                  ),
-                }
-              : {}),
-            fact: { kind: "QUANTITY", count: item.availableQuantity },
-          }),
-        );
+      const page = await readers.donations.listDiscoverable(now, limit, viewer);
+      return page.items.map((item) =>
+        homeNowCard({
+          sourceDomain: "DONATIONS",
+          activityType: "DONATION_OFFER",
+          sourceId: item.id,
+          href: `/requests/donations/${id(item.id)}`,
+          title: item.title,
+          occurredAt: item.createdAt,
+          ...(item.expiresAt ? { displayUntil: item.expiresAt } : {}),
+          context: homeNowArea(item),
+          ...(item.images[0]
+            ? {
+                coverDeliveryPath: mediaPath(
+                  `donations/${id(item.id)}/images/${id(item.images[0].id)}/delivery`,
+                  item.audienceScope !== "PUBLIC",
+                ),
+              }
+            : {}),
+          fact: { kind: "QUANTITY", count: item.availableQuantity },
+        }),
+      );
     },
     async () => {
       const page = viewer

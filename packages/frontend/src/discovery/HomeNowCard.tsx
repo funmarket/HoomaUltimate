@@ -127,6 +127,7 @@ export function HomeNowCard({
       href={item.href}
       cover={{
         url: image,
+        secondary: item.publicVenue?.coverUrl ?? null,
         fallback: type.artwork,
         lastResort: "/home-now/general.webp",
         lazy: true,

@@ -170,20 +170,19 @@ export class DonationService {
     return this.offer(await this.repository.create(userId, input));
   }
 
-  async listPublic(
-    input: DonationListQuery & { readonly discoveryAt?: Date },
-  ): Promise<DonationOfferList> {
+  async listPublic(input: DonationListQuery): Promise<DonationOfferList> {
     return this.page(await this.repository.listPublic(input));
+  }
+  async listDiscoverable(now: Date, limit: number, userId?: string): Promise<DonationOfferList> {
+    const member = userId ? { userId, context: await this.memberContext(userId) } : undefined;
+    return this.page(await this.repository.listDiscoverable(now, limit, member));
   }
   async getPublic(id: string): Promise<DonationOffer> {
     const row = await this.repository.getPublic(id);
     if (!row) throw new DonationError("DONATION_NOT_FOUND", "Donation not found");
     return this.offer(row);
   }
-  async listForMember(
-    userId: string,
-    input: DonationListQuery & { readonly discoveryAt?: Date },
-  ): Promise<DonationOfferList> {
+  async listForMember(userId: string, input: DonationListQuery): Promise<DonationOfferList> {
     return this.page(
       await this.repository.listVisibleToMember(userId, await this.memberContext(userId), input),
     );

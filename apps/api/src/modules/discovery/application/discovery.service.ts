@@ -108,6 +108,7 @@ function projectRecord(record: DiscoveryRecord, now: Date): DiscoveryNowItem | n
       endsAt: record.endsAt?.toISOString() ?? null,
       occurredAt: null,
       publicVenue: record.publicVenue ?? null,
+      ...(record.coverUrl ? { coverUrl: record.coverUrl } : {}),
       timeZone: record.timeZone ?? null,
       displayUntil: (record.type === "PLAY"
         ? record.startsAt

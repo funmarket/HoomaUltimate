@@ -102,3 +102,51 @@ test("Home and Community use the same Ride date, route, icon, and image frame", 
     dom.restore();
   }
 });
+
+test("Watch cover falls back from an uploaded poster to its venue photo, then its banner", async () => {
+  const dom = installPitchDom("http://localhost/");
+  try {
+    const React = await dom.installReact();
+    const { render, fireEvent } = await import("@testing-library/react");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { HomeNowCard } = await import("../packages/frontend/src/discovery/HomeNowCard.tsx");
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(HomeNowCard, {
+          isActive: true,
+          item: {
+            id: "watch-1",
+            sourceId: "watch-1",
+            sourceDomain: "EVENTS",
+            activityType: "WATCH_EVENT",
+            title: "Watch together",
+            href: "/events/watch-1",
+            sourceLabel: "Watch",
+            urgency: "UPCOMING",
+            startsAt: "2030-04-19T18:30:00.000Z",
+            endsAt: null,
+            occurredAt: null,
+            summary: null,
+            coverUrl: "/fixture-poster.webp",
+            publicVenue: { name: "Venue fixture", point: null, coverUrl: "/fixture-venue.webp" },
+            context: { communityId: null, communityName: null, city: null, houma: null },
+          },
+        }),
+      ),
+    );
+    try {
+      const frameImage = () => view.container.querySelector(".community-now__banner img");
+      assert.equal(frameImage()?.getAttribute("src"), "/fixture-poster.webp");
+      fireEvent.error(frameImage()!);
+      assert.equal(frameImage()?.getAttribute("src"), "/fixture-venue.webp");
+      fireEvent.error(frameImage()!);
+      assert.equal(frameImage()?.getAttribute("src"), "/home-now/watch.webp");
+    } finally {
+      view.unmount();
+    }
+  } finally {
+    dom.restore();
+  }
+});

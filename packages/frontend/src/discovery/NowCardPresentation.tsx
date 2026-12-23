@@ -57,17 +57,19 @@ export function NowCardHeader({
 
 export function NowCardCover({
   url,
+  secondary,
   fallback,
   lastResort,
   lazy,
 }: {
   readonly url: string | null;
+  readonly secondary?: string | null;
   readonly fallback: string;
   readonly lastResort?: string;
   readonly lazy?: boolean;
 }) {
   const [failed, setFailed] = useState<readonly string[]>([]);
-  const src = [url, fallback, lastResort].find(
+  const src = [url, secondary, fallback, lastResort].find(
     (candidate) => candidate && !failed.includes(candidate),
   );
   return (
