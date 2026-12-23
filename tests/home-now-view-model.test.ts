@@ -49,3 +49,76 @@ test("Home keeps sooner first, breaks equal starts by authorized venue distance,
     ["soon", "tied-far", "tied-unknown", "tied-near"],
   );
 });
+
+test("Home anchors 15-minute windows per rail and prioritizes only venues within 15 km", () => {
+  const origin = { latitude: 0, longitude: 0 };
+  const venue = (km: number) => ({
+    name: "Public venue",
+    coverUrl: null,
+    point: { latitude: (km / 6371) * (180 / Math.PI), longitude: 0 },
+  });
+  const card = (
+    id: string,
+    minutes: number,
+    km: number,
+    activityType = "PLAY_EVENT" as DiscoveryNowItem["activityType"],
+  ) => ({ ...event(id, at(minutes), venue(km)), activityType });
+  const cards = [
+    card("late-near", 21, 2),
+    card("early-far", 1, 12),
+    card("same-window-near", 6, 2),
+    card("next-window", 16, 1),
+    card("outside-radius", 2, 15.01),
+    card("radius-boundary", 3, 15),
+    { ...event("unknown", at(4), null) },
+    card("drive-first", 10, 12, "RIDE_OFFERED"),
+    card("drive-near", 24, 2, "RIDE_OFFERED"),
+    card("watch-first", 10, 12, "WATCH_EVENT"),
+    card("watch-near", 24, 2, "WATCH_EVENT"),
+    {
+      ...event("old-listing", at(1), null),
+      startsAt: null,
+      occurredAt: at(-2),
+      activityType: "PLACE_LISTING" as const,
+    },
+    {
+      ...event("new-listing", at(1), null),
+      startsAt: null,
+      occurredAt: at(-1),
+      activityType: "PLACE_LISTING" as const,
+    },
+  ];
+  const ids = (point: typeof origin | null) =>
+    displayHomeNow(cards, now, point).map(({ id }) => id);
+  assert.deepEqual(ids(origin), [
+    "same-window-near",
+    "early-far",
+    "radius-boundary",
+    "outside-radius",
+    "unknown",
+    "next-window",
+    "late-near",
+    "drive-near",
+    "drive-first",
+    "watch-near",
+    "watch-first",
+    "new-listing",
+    "old-listing",
+  ]);
+  assert.deepEqual(ids(null), [
+    "early-far",
+    "outside-radius",
+    "radius-boundary",
+    "unknown",
+    "same-window-near",
+    "next-window",
+    "late-near",
+    "drive-first",
+    "drive-near",
+    "watch-first",
+    "watch-near",
+    "new-listing",
+    "old-listing",
+  ]);
+  assert.deepEqual(ids({ latitude: 91, longitude: 0 }), ids(null));
+});

@@ -112,8 +112,7 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
           AND: [
             {
               OR: [
-                { scheduledAt: { gte: input.now } },
-                { scheduledAt: { gte: input.justStartedSince } },
+                { endsAt: null, scheduledAt: { gte: input.justStartedSince } },
                 { endsAt: { gt: input.now } },
               ],
             },

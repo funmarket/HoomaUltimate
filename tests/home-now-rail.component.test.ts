@@ -10,6 +10,7 @@ test("Home renders real feed cards in a horizontal rail and opens their canonica
   const { HoomaNowSection } =
     await import("../packages/frontend/src/discovery/HoomaNowSection.tsx");
   const paths: URL[] = [];
+  const originalNow = Date.now;
   const context = { communityId: null, communityName: null, city: "Tunis", houma: null };
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
@@ -51,6 +52,7 @@ test("Home renders real feed cards in a horizontal rail and opens their canonica
           sourceDomain: "RIDES",
           activityType: "RIDE_OFFERED",
           title: "Fixture ride",
+          displayUntil: "2030-12-21T18:01:00Z",
           href: "/rides/offers/ride",
         },
         {
@@ -119,7 +121,23 @@ test("Home renders real feed cards in a horizontal rail and opens their canonica
     );
     fireEvent.keyDown(rail, { key: "End" });
     assert.ok(rail.querySelector('[aria-current="true"] a[href="/events/play-two"]'));
+
+    const { act } = await import("@testing-library/react");
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    const advance = async (iso: string) => {
+      Date.now = () => Date.parse(iso);
+      await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    };
+    rail.querySelector<HTMLAnchorElement>('a[href="/events/play-two"]')!.focus();
+    await advance("2030-12-21T18:00:00Z");
+    assert.equal(view.queryByRole("heading", { name: "MATCHDAY" }), null);
+    assert.equal(document.activeElement, view.getByRole("heading", { name: "DRIVE" }));
+    view.getByRole("heading", { name: "HOOMA NOW" }).focus();
+    await advance("2030-12-21T18:01:00Z");
+    assert.equal(view.queryByRole("heading", { name: "DRIVE" }), null);
+    assert.equal(document.activeElement, view.getByRole("heading", { name: "HOOMA NOW" }));
   } finally {
+    Date.now = originalNow;
     view.unmount();
     dom.restore();
   }

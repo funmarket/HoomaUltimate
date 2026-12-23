@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   homeNowRailFor,
   homeNowRailOrder,
@@ -96,6 +105,27 @@ function HomeNowContent({ member }: { readonly member: boolean }) {
     .filter(({ slides }) => slides.length > 0);
   if (!rails.length) rails.push({ title: "HOOMA NOW", slides: [] });
 
+  const sections = useRef<HTMLDivElement>(null);
+  const removedFocus = useRef<HomeNowRail | null>(null);
+  const onFocusedLaneRemoved = useCallback((title: HomeNowRail) => {
+    removedFocus.current = title;
+  }, []);
+
+  useLayoutEffect(() => {
+    const removed = removedFocus.current;
+    removedFocus.current = null;
+    if (!removed || document.activeElement !== document.body) return;
+    const headings = Array.from(
+      sections.current?.querySelectorAll<HTMLHeadingElement>("[data-home-now-rail]") ?? [],
+    );
+    const removedIndex = homeNowRailOrder.indexOf(removed);
+    const next = headings.find(
+      (heading) =>
+        homeNowRailOrder.indexOf(heading.dataset.homeNowRail as HomeNowRail) > removedIndex,
+    );
+    (next ?? headings.at(-1))?.focus({ preventScroll: true });
+  });
+
   const controls = (
     <>
       {visibleItems.length > 1 ? (
@@ -132,9 +162,14 @@ function HomeNowContent({ member }: { readonly member: boolean }) {
   );
 
   return (
-    <div className="home-now__sections">
+    <div className="home-now__sections" ref={sections}>
       {rails.map(({ title, slides }, index) => (
-        <HomeNowLane key={title} title={title} slides={slides}>
+        <HomeNowLane
+          key={title}
+          title={title}
+          slides={slides}
+          onFocusedLaneRemoved={onFocusedLaneRemoved}
+        >
           {index === 0 ? controls : null}
         </HomeNowLane>
       ))}
@@ -146,19 +181,28 @@ function HomeNowLane({
   title,
   slides,
   children,
+  onFocusedLaneRemoved,
 }: {
   readonly title: HomeNowRail;
   readonly slides: readonly DiscoveryNowItem[];
   readonly children: ReactNode;
+  readonly onFocusedLaneRemoved: (title: HomeNowRail) => void;
 }) {
   const { t, language } = useHoomaTranslation();
   const { t: home } = useHoomaTranslation("home");
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  const lane = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const section = lane.current;
+    return () => {
+      if (section?.contains(document.activeElement)) onFocusedLaneRemoved(title);
+    };
+  }, [onFocusedLaneRemoved, title]);
   return (
-    <section className="community-now" aria-labelledby={headingId}>
+    <section className="community-now" aria-labelledby={headingId} ref={lane}>
       <header className="home-now__heading">
-        <h2 id={headingId} ref={heading} tabIndex={-1}>
+        <h2 id={headingId} ref={heading} data-home-now-rail={title} tabIndex={-1}>
           {title}
         </h2>
         {title === "HOOMA NOW" ? (
