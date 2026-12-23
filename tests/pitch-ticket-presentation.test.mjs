@@ -18,7 +18,8 @@ test("Pitch discovery renders every approved item through one reusable collector
   assert.match(ticket, /t\("rental"\)/);
   assert.match(ticket, /<h2 className="pitch-ticket__name" dir="auto">/);
   assert.doesNotMatch(ticket, /FitSingleLineText/);
-  assert.match(ticket, /<\/a>\s*<BadgeGroup/);
+  assert.match(ticket, /<\/a>\s*<PhotoBadge/);
+  assert.equal(ticket.match(/<PhotoBadge/g)?.length, 1);
   assert.match(ticket, /\/pitch\/\$\{item\.place\.id\}/);
 });
 
@@ -176,7 +177,8 @@ test("the rendered canonical ticket preserves verification truth, dynamic conten
       place: { ...item.place, submissionOrigin: "FANHUB" },
       hasActiveVerifiedOwnership: true,
     });
-    assert.match(fanVerified, /aria-label="By Fan"/);
+    assert.doesNotMatch(fanVerified, /aria-label="By Fan"/);
+    assert.equal((fanVerified.match(/class="hooma-badge"/g) || []).length, 1);
     assert.match(fanVerified, /aria-label="Verified Owner"/);
     assert.doesNotMatch(fanVerified, /aria-label="By Owner"/);
   } finally {

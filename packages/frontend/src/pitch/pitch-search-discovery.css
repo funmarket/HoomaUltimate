@@ -645,17 +645,28 @@
 }
 
 .pitch-ticket {
+  --pitch-photo-gap: 5px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr 0 1fr;
   min-width: 0;
   container-type: inline-size;
 }
 
 .pitch-ticket__link {
   display: grid;
-  grid-template-rows: 1fr 0 1fr;
+  grid-column: 1;
+  grid-row: 1 / 4;
+  grid-template-rows: subgrid;
   min-width: 0;
   border-radius: 18px;
   color: inherit;
   text-decoration: none;
+}
+
+.pitch-ticket > .hooma-photo-badge {
+  grid-row: 3;
+  margin-top: calc(var(--pitch-photo-gap) + 8px);
 }
 
 .pitch-ticket__link:focus-visible {
@@ -935,7 +946,7 @@
   min-width: 0;
   min-height: 0;
   place-items: center;
-  margin-top: 5px;
+  margin-top: var(--pitch-photo-gap);
   overflow: hidden;
   border: 1.5px solid #d5a02b;
   border-radius: clamp(20px, 5.5cqw, 54px);

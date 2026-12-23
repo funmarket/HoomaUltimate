@@ -1,4 +1,4 @@
-import { BadgeGroup, venueBadges } from "@hooma/ui/badges";
+import { PhotoBadge, venueBadge } from "@hooma/ui/badges";
 import { usePitchText } from "./use-pitch-text";
 import { useMemo, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
@@ -142,8 +142,8 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
           )}
         </div>
       </a>
-      <BadgeGroup
-        ids={venueBadges({
+      <PhotoBadge
+        id={venueBadge({
           submissionOrigin: item.place.submissionOrigin,
           hasActiveVerifiedOwnership: item.hasActiveVerifiedOwnership,
         })}

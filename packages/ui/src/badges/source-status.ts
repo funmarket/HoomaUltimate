@@ -1,21 +1,14 @@
 import type { BadgeId } from "./registry.js";
 
-export function venueBadges(facts: {
+export function venueBadge(facts: {
   readonly submissionOrigin: "OWNER" | "FANHUB" | null;
   readonly hasActiveVerifiedOwnership?: boolean;
-}): BadgeId[] {
+}): BadgeId {
   const { submissionOrigin, hasActiveVerifiedOwnership } = facts;
-  const ids: BadgeId[] = [
-    submissionOrigin === "OWNER"
-      ? "by-owner"
-      : submissionOrigin === "FANHUB"
-        ? "by-fan"
-        : "source-pending",
-  ];
-  if (hasActiveVerifiedOwnership === true) ids.push("verified-owner");
-  else if (submissionOrigin === "OWNER" && hasActiveVerifiedOwnership === false)
-    ids.push("owner-unverified");
-  return ids;
+  if (hasActiveVerifiedOwnership === true) return "verified-owner";
+  if (submissionOrigin === "OWNER")
+    return hasActiveVerifiedOwnership === false ? "owner-unverified" : "by-owner";
+  return submissionOrigin === "FANHUB" ? "by-fan" : "source-pending";
 }
 
 export function publisherBadge(authority: string | null): BadgeId | undefined {

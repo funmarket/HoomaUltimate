@@ -1,11 +1,12 @@
-.hooma-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  row-gap: 0;
+.hooma-photo-badge {
+  grid-column: 1;
+  align-self: start;
+  justify-self: left;
+  position: relative;
+  z-index: 1;
+  margin: 8px;
   min-inline-size: 0;
-  padding-block: 4px;
+  max-inline-size: calc(100% - 16px);
 }
 
 .hooma-badge {
@@ -23,10 +24,6 @@
 
 .hooma-badge[aria-expanded="true"] {
   inline-size: 190px;
-}
-
-.hooma-badges:has(> .hooma-badge + .hooma-badge) > .hooma-badge[aria-expanded="true"] {
-  max-inline-size: calc(100% - var(--hooma-ui-touch-target, 48px) - 4px);
 }
 
 .hooma-badge:focus-visible {

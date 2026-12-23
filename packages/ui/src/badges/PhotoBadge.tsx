@@ -68,14 +68,12 @@ function Badge({ id }: { readonly id: BadgeId }) {
   );
 }
 
-export function BadgeGroup({ ids }: { readonly ids: readonly BadgeId[] }) {
+export function PhotoBadge({ id }: { readonly id: BadgeId }) {
   const scope = useContext(BadgeScope);
-  const badges = (
-    <div className="hooma-badges">
-      {ids.map((id) => (
-        <Badge key={id} id={id} />
-      ))}
+  const badge = (
+    <div className="hooma-photo-badge">
+      <Badge id={id} />
     </div>
   );
-  return scope ? badges : <BadgeDisclosureScope>{badges}</BadgeDisclosureScope>;
+  return scope ? badge : <BadgeDisclosureScope>{badge}</BadgeDisclosureScope>;
 }
