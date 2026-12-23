@@ -18,8 +18,8 @@ test("Pitch discovery renders every approved item through one reusable collector
   assert.match(ticket, /t\("rental"\)/);
   assert.match(ticket, /<h2 className="pitch-ticket__name" dir="auto">/);
   assert.doesNotMatch(ticket, /FitSingleLineText/);
-  assert.match(ticket, /<\/a>\s*<PhotoBadge/);
-  assert.equal(ticket.match(/<PhotoBadge/g)?.length, 1);
+  assert.match(ticket, /<\/BadgeHeading>\s*<a/);
+  assert.equal(ticket.match(/<BadgeHeading/g)?.length, 1);
   assert.match(ticket, /\/pitch\/\$\{item\.place\.id\}/);
 });
 

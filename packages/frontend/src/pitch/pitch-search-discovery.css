@@ -647,16 +647,17 @@
 .pitch-ticket {
   --pitch-photo-gap: 5px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 1fr 0 1fr;
+  grid-template-columns: minmax(0, 1fr) clamp(56px, 20%, 198px);
+  grid-template-rows: auto auto 0 auto;
   min-width: 0;
   container-type: inline-size;
 }
 
 .pitch-ticket__link {
   display: grid;
-  grid-column: 1;
-  grid-row: 1 / 4;
+  grid-column: 1 / -1;
+  grid-row: 1 / 5;
+  grid-template-columns: subgrid;
   grid-template-rows: subgrid;
   min-width: 0;
   border-radius: 18px;
@@ -664,9 +665,10 @@
   text-decoration: none;
 }
 
-.pitch-ticket > .hooma-photo-badge {
-  grid-row: 3;
-  margin-top: calc(var(--pitch-photo-gap) + 8px);
+.pitch-ticket > .pitch-ticket__heading {
+  grid-column: 1;
+  grid-row: 1;
+  margin: clamp(8px, 2.5cqw, 20px) clamp(8px, 3cqw, 28px) 0;
 }
 
 .pitch-ticket__link:focus-visible {
@@ -676,7 +678,10 @@
 
 .pitch-ticket__paper {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(56px, 20cqw, 198px);
+  grid-column: 1 / -1;
+  grid-row: 1 / 3;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
   min-width: 0;
   min-height: 65.5cqw;
   margin-bottom: 5px;
@@ -690,6 +695,8 @@
 
 .pitch-ticket__information {
   display: grid;
+  grid-column: 1;
+  grid-row: 2;
   min-width: 0;
   grid-template-rows: auto auto;
 }
@@ -707,7 +714,7 @@
   min-width: 0;
   align-content: start;
   gap: clamp(4px, 1.5cqw, 14px);
-  padding: clamp(10px, 4.1cqw, 40px) clamp(8px, 3cqw, 28px);
+  padding: clamp(4px, 1.4cqw, 12px) clamp(8px, 3cqw, 28px) clamp(10px, 4.1cqw, 40px);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 90' fill='none' stroke='%23a8751f' stroke-opacity='.24' stroke-width='2'%3E%3Cpath d='M0 80C60 40 160 30 300 56'/%3E%3Cpath d='M0 66C70 30 170 22 300 40'/%3E%3Cpath d='M0 52C80 22 180 14 300 26'/%3E%3Cpath d='M205 56V8M190 8h30M190 14h30'/%3E%3C/svg%3E")
     left bottom / 100% auto no-repeat;
 }
@@ -902,6 +909,8 @@
 }
 
 .pitch-ticket__stub {
+  grid-column: 2;
+  grid-row: 1 / 3;
   display: grid;
   min-width: 0;
   min-height: 0;
@@ -923,6 +932,8 @@
 }
 
 .pitch-ticket__resource-strip {
+  grid-column: 1 / -1;
+  grid-row: 3;
   position: relative;
   z-index: 1;
   display: grid;
@@ -943,8 +954,10 @@
 .pitch-ticket__photo {
   position: relative;
   display: grid;
+  grid-column: 1 / -1;
+  grid-row: 4;
   min-width: 0;
-  min-height: 0;
+  min-height: 65.5cqw;
   place-items: center;
   margin-top: var(--pitch-photo-gap);
   overflow: hidden;

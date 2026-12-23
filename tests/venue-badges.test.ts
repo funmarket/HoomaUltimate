@@ -67,20 +67,15 @@ test("approved status pairs are inert SVGs with a localized label in every catal
   }
 });
 
-test("both cards anchor the single disclosure in their media grid row", async () => {
-  const [shared, pitch, places] = await Promise.all(
+test("both venue cards put their single badge in the category heading before its label", async () => {
+  const [pitch, places, shared] = await Promise.all(
     [
-      "../packages/ui/src/badges/badges.css",
-      "../packages/frontend/src/pitch/pitch-search-discovery.css",
-      "../packages/frontend/src/places/places.css",
+      "../packages/frontend/src/pitch/PitchTicket.tsx",
+      "../packages/frontend/src/places/PlacesPages.tsx",
+      "../packages/ui/src/badges/BadgeHeading.tsx",
     ].map((file) => readFile(new URL(file, import.meta.url), "utf8")),
   );
-  assert.match(
-    shared,
-    /\.hooma-photo-badge\s*\{[^}]*align-self:\s*start;[^}]*justify-self:\s*left;/,
-  );
-  assert.match(pitch, /\.pitch-ticket__link\s*\{[^}]*grid-template-rows:\s*subgrid;/);
-  assert.match(pitch, /\.pitch-ticket > \.hooma-photo-badge\s*\{[^}]*grid-row:\s*3;/);
-  assert.match(places, /\.place-directory-entry > \.hooma-photo-badge\s*\{[^}]*grid-row:\s*2;/);
-  assert.doesNotMatch(shared, /\.hooma-badges\s*\{/);
+  assert.match(pitch, /<BadgeHeading[\s\S]*?pitch-ticket__eyebrow[\s\S]*?<\/BadgeHeading>/);
+  assert.match(places, /<BadgeHeading[\s\S]*?place\.category[\s\S]*?<\/BadgeHeading>/);
+  assert.match(shared, /<Badge id=\{id\} \/>\s*\{children\}/);
 });

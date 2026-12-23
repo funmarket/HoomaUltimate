@@ -81,10 +81,11 @@ test("Spots render one source-neutral list and exclude approved Pitch Place IDs"
   assert.match(directory, /!pitchPlaceIds\.has\(place\.id\)/);
 });
 
-test("Spots place one interactive badge beside the card link, not inside it", () => {
+test("Spots place one interactive badge in the category heading, not inside the card link", () => {
   const card = section(placesPage, "function PlaceDirectoryCard", "function duplicateMatchLabel");
-  assert.equal(card.match(/<PhotoBadge/g)?.length, 1);
-  assert.match(card, /<\/a>\s*<PhotoBadge id=\{venueBadge\(place\)\}/);
+  assert.equal(card.match(/<BadgeHeading/g)?.length, 1);
+  assert.match(card, /<BadgeHeading className="place-card__heading" id=\{venueBadge\(place\)\}/);
+  assert.match(card, /<\/BadgeHeading>\s*<a/);
 });
 
 test("Add Place defaults to FanHub and sends explicit source intent", () => {

@@ -1,4 +1,4 @@
-import { BadgeDisclosureScope, PhotoBadge, venueBadge } from "@hooma/ui/badges";
+import { BadgeDisclosureScope, BadgeHeading, venueBadge } from "@hooma/ui/badges";
 import { useEffect, useMemo, useState } from "react";
 import type {
   PlaceSubmissionOrigin,
@@ -57,9 +57,15 @@ function PlaceDirectoryCard({
 }) {
   return (
     <article className="place-directory-entry">
+      <BadgeHeading className="place-card__heading" id={venueBadge(place)}>
+        {place.category ? (
+          <span className="eyebrow" dir="auto">
+            {place.category}
+          </span>
+        ) : null}
+      </BadgeHeading>
       <a className="place-card place-card--directory" href={`/places/${place.id}`}>
         <div className="place-card__copy">
-          {place.category ? <span className="eyebrow">{place.category}</span> : null}
           <h2>{place.name}</h2>
           <p>{locationLabel(place)}</p>
           <small>{place.address}</small>
@@ -78,7 +84,6 @@ function PlaceDirectoryCard({
           {place.imageUrl ? <img src={place.imageUrl} alt="" /> : <span>HOOMA</span>}
         </div>
       </a>
-      <PhotoBadge id={venueBadge(place)} />
     </article>
   );
 }

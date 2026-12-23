@@ -68,12 +68,21 @@ function Badge({ id }: { readonly id: BadgeId }) {
   );
 }
 
-export function PhotoBadge({ id }: { readonly id: BadgeId }) {
+export function BadgeHeading({
+  id,
+  className,
+  children,
+}: {
+  readonly id: BadgeId;
+  readonly className: string;
+  readonly children: ReactNode;
+}) {
   const scope = useContext(BadgeScope);
-  const badge = (
-    <div className="hooma-photo-badge">
+  const heading = (
+    <div className={`hooma-badge-heading ${className}`}>
       <Badge id={id} />
+      {children}
     </div>
   );
-  return scope ? badge : <BadgeDisclosureScope>{badge}</BadgeDisclosureScope>;
+  return scope ? heading : <BadgeDisclosureScope>{heading}</BadgeDisclosureScope>;
 }
