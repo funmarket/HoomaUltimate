@@ -53,7 +53,7 @@ test("Event schema keeps RSVP, formation, check-in, and temporary chat as explic
 
 test("PLAY create form requires a canonical Pitch or a complete manual venue", async () => {
   const contracts = await readFile("packages/contracts/src/index.ts", "utf8");
-  const createPage = await readFile("packages/frontend/src/events/CreateEventPage.tsx", "utf8");
+  const createPage = await readFile("packages/frontend/src/events/CreatePlayGame.tsx", "utf8");
   const picker = await readFile("packages/frontend/src/events/PlayVenuePicker.tsx", "utf8");
 
   assert.doesNotMatch(contracts, /Canonical Watch Places are only valid for WATCH events/);
@@ -70,7 +70,8 @@ test("PLAY create form requires a canonical Pitch or a complete manual venue", a
     createPage,
     /playFindCountry|playCountryLookupNote|countryOverride|searchLocations/,
   );
-  assert.match(createPage, /!placeId && !address/);
+  const request = await readFile("packages/frontend/src/events/play-create-request.ts", "utf8");
+  assert.match(request, /!placeId && !address/);
   assert.match(picker, /name="placeId"/);
   assert.match(picker, /<PlayManualVenueFields/);
   const manualFields = await readFile(
@@ -107,7 +108,7 @@ test("RSVP implementation locks an Event row before capacity decision", async ()
 });
 
 test("Play Again puts one blank schedule before venue; fresh creation keeps venue first", async () => {
-  const page = await readFile("packages/frontend/src/events/CreateEventPage.tsx", "utf8");
+  const page = await readFile("packages/frontend/src/events/CreatePlayGame.tsx", "utf8");
   const prefill = await readFile("packages/frontend/src/events/play-event-prefill.ts", "utf8");
   assert.match(
     page,
@@ -118,7 +119,7 @@ test("Play Again puts one blank schedule before venue; fresh creation keeps venu
 });
 
 test("venue country comes from the chosen Pitch or the submitted address, not stale form state", async () => {
-  const page = await readFile("packages/frontend/src/events/CreateEventPage.tsx", "utf8");
+  const page = await readFile("packages/frontend/src/events/play-create-request.ts", "utf8");
   assert.match(
     page,
     /pitches\.find\(\(pitch\) => pitch\.place\.id === placeId\)\?\.place\.countryCode/,

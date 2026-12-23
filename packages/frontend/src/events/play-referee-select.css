@@ -1,0 +1,64 @@
+/* Referee: the reference's bar of three, then two more ways to choose, then only the open panel. */
+.play-referee-select__paths {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.play-referee-select__paths > .play-option:nth-child(-n + 3) {
+  padding-inline: 8px;
+}
+
+.play-referee-select__paths > .play-option:nth-child(3) {
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
+}
+
+/* The second row: always these two, whatever their words measure. */
+.play-referee-select__paths > .play-option:nth-child(n + 4) {
+  flex: 0 0 38%;
+  padding-inline: 6px;
+  font-size: 15px;
+}
+
+.play-referee-select__paths > .play-option:nth-child(4) {
+  flex-basis: 62%;
+  margin-inline-start: 0;
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
+}
+
+.play-referee-select__panel {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.play-referee-select__panel > .play-hint {
+  margin: 0;
+}
+
+.play-referee-select__list {
+  display: grid;
+  gap: 8px;
+  max-block-size: 190px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.play-referee-select__list .play-option {
+  flex-direction: column;
+  align-items: start;
+  gap: 1px;
+  inline-size: 100%;
+  min-block-size: 50px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 379px) {
+  .play-referee-select__paths > .play-option:nth-child(n) {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+}

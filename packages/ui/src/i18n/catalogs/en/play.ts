@@ -130,7 +130,7 @@ const play = {
   playEndsAt: "Ends at {{time}} ({{duration}} duration)",
   playFullRoster: "full roster",
   publicShort: "Visible in Open Matches",
-  privateShort: "Managers, players and invitees",
+  privateShort: "Invite only",
   reconfirmShort: "24h before kickoff",
   descriptionHint: "Enter match details, rules, etc.",
   playPerPlayer: "{{cost}}/player",

@@ -1,13 +1,14 @@
+import "./play-form.css";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaTranslation } from "@hooma/ui";
 import { useRef, useState } from "react";
-import "./play-venue-map.css";
 import { matchesPlaceQuery } from "../places/place-discovery";
 import { PlaceLocationMap } from "../places/PlaceLocationMap";
 import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
 import { PinIcon, PitchIcon } from "./PlayIcons";
 import { PlayManualVenueFields } from "./PlayManualVenueFields";
 import type { ManualVenue } from "./play-manual-venue";
+import "./play-venue.css";
 
 type VenueChoice = { kind: "PITCH"; id: string } | { kind: "MANUAL" };
 
@@ -62,12 +63,22 @@ export function PlayVenuePicker({
       role="group"
       aria-label={t("wherePlaying")}
     >
-      <div className="play-segments">
-        <button type="button" aria-pressed={!manual} onClick={() => setChoice(undefined)}>
+      <div className="play-options play-options--switch">
+        <button
+          type="button"
+          className="play-option"
+          aria-pressed={!manual}
+          onClick={() => setChoice(undefined)}
+        >
           <PitchIcon />
           HOOMA Pitch
         </button>
-        <button type="button" aria-pressed={manual} onClick={() => choose({ kind: "MANUAL" })}>
+        <button
+          type="button"
+          className="play-option"
+          aria-pressed={manual}
+          onClick={() => choose({ kind: "MANUAL" })}
+        >
           <PinIcon />
           <span dir="auto">{t("otherLocation")}</span>
         </button>
@@ -94,7 +105,7 @@ export function PlayVenuePicker({
           <div className="play-venue__menu">
             <input
               ref={search}
-              className="hooma-touch-input"
+              className="play-input"
               aria-label={t("searchPitches")}
               type="search"
               value={query}
@@ -120,16 +131,14 @@ export function PlayVenuePicker({
                   </small>
                 </button>
               ))}
-              {!matchingPitches.length ? (
-                <p className="play-venue__empty">{t("noMatchingPitch")}</p>
-              ) : null}
+              {!matchingPitches.length ? <p className="play-hint">{t("noMatchingPitch")}</p> : null}
             </div>
           </div>
         </details>
       )}
       {/* A pitch tab with no pitch holds Next, like any other missing answer. */}
       {!manual && !selected ? (
-        <input className="play-required" required value="" onChange={() => {}} tabIndex={-1} />
+        <input className="play-hidden" required value="" onChange={() => {}} tabIndex={-1} />
       ) : null}
       {selected ? (
         <>

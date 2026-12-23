@@ -11,6 +11,9 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
+import { BackIcon } from "./PlayIcons";
+import "./play-form.css";
+import "./play-steps.css";
 
 type StepProps = {
   readonly id: string;
@@ -22,12 +25,11 @@ type StepProps = {
 /** Describes one screen of the flow; PlayStepFlow renders it. */
 export const PlayStep: (props: StepProps) => null = () => null;
 
-const ADVANCE_DELAY_MS = 250;
 const INVALID_FIELDS = "input:invalid, select:invalid, textarea:invalid";
 
 /**
  * One question per screen with a single Next. Every step stays mounted, so the form still submits all
- * of it. A tap on a `data-advance` control moves on, and an invalid field brings its step into view.
+ * of it. An invalid field brings its step into view.
  */
 export function PlayStepFlow({
   children,
@@ -48,7 +50,7 @@ export function PlayStepFlow({
   /** Shown above the publish button on the last screen. */
   readonly summary?: ReactNode;
   /** A publish failure, kept in view beside the action. */
-  readonly alert?: ReactNode;
+  readonly alert?: string;
 }) {
   const { t } = useHoomaTranslation("play");
   const steps = Children.toArray(children)
@@ -61,12 +63,10 @@ export function PlayStepFlow({
     steps.findIndex(({ id }) => id === current),
   );
   const root = useRef<HTMLDivElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const jumped = useRef(false);
   const last = index === steps.length - 1;
 
   function go(id: string) {
-    clearTimeout(timer.current);
     setCurrent(id);
     const body = root.current?.querySelector(".play-steps__body");
     if (body) body.scrollTop = 0;
@@ -90,7 +90,6 @@ export function PlayStepFlow({
     };
   }, [current]);
   useEffect(() => onStepChange?.(current), [current]);
-  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     if (errorStep) go(errorStep);
   }, [errorStep]);
@@ -108,12 +107,6 @@ export function PlayStepFlow({
       ref={root}
       className="play-steps"
       onKeyDown={onEnter}
-      onClick={(event) => {
-        const target = event.target as HTMLElement;
-        if (!target.closest("[data-advance]") || last) return;
-        clearTimeout(timer.current);
-        timer.current = setTimeout(next, ADVANCE_DELAY_MS);
-      }}
       onInvalidCapture={(event) => {
         if (jumped.current) return;
         const step = (event.target as HTMLElement).closest<HTMLElement>("[data-step]");
@@ -131,7 +124,7 @@ export function PlayStepFlow({
           aria-label={t("stepBack")}
           onClick={() => (index ? go(steps[index - 1]!.id) : onExit?.())}
         >
-          <span aria-hidden="true">←</span>
+          <BackIcon />
         </button>
         <nav className="play-steps__progress">
           {steps.map((step, position) => (
@@ -155,16 +148,20 @@ export function PlayStepFlow({
             aria-label={step.title}
             hidden={position !== index}
           >
-            <h3>{step.title}</h3>
+            <h1>{step.title}</h1>
             {step.children}
           </section>
         ))}
       </div>
-      <div className="play-create__publish">
-        {alert}
+      <div className="play-steps__foot">
+        {alert ? (
+          <p role="alert" className="play-steps__notice error">
+            {alert}
+          </p>
+        ) : null}
         {last ? summary : null}
         {missing ? (
-          <p className="play-steps__missing" role="status">
+          <p className="play-steps__notice" role="status">
             {t("stepMissing")}
           </p>
         ) : null}
@@ -175,7 +172,7 @@ export function PlayStepFlow({
           <button
             key="next"
             type="button"
-            className="play-steps__next"
+            className="play-steps__action play-steps__next"
             disabled={missing}
             onClick={next}
           >

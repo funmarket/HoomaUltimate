@@ -1,66 +1,84 @@
 import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useRef } from "react";
 
-const ROW = 34;
 const pad = (value: number) => String(value).padStart(2, "0");
+const HOURS_12 = Array.from({ length: 12 }, (_, hour) => pad(hour || 12));
+const HOURS_24 = Array.from({ length: 24 }, (_, hour) => pad(hour));
+const MINUTES = Array.from({ length: 60 }, (_, minute) => pad(minute));
+const HALVES = ["AM", "PM"];
 
-type Option = { readonly value: number; readonly label: string };
-
+/** One wheel. A looping one repeats its values, so the row before 00 is 59. */
 function Column({
   label,
   options,
-  value,
+  index,
+  loop = false,
   active,
   onPick,
 }: {
   readonly label: string;
-  readonly options: readonly Option[];
-  readonly value: number;
+  readonly options: readonly string[];
+  readonly index: number;
+  readonly loop?: boolean;
   readonly active: boolean;
-  readonly onPick: (value: number) => void;
+  readonly onPick: (index: number) => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
   // Only a person's own scroll chooses; positioning the wheel must not.
   const touched = useRef(false);
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const index = options.findIndex((option) => option.value === value);
+  const count = options.length;
+  const rows = loop ? [...options, ...options, ...options] : options;
+  const current = loop ? index + count : index;
+  const rowHeight = () => list.current!.querySelector("button")!.offsetHeight;
   useEffect(() => {
-    if (active && list.current) list.current.scrollTop = index * ROW;
-  }, [active, index]);
+    if (active && list.current) list.current.scrollTop = current * rowHeight();
+  }, [active, current]);
   useEffect(() => () => clearTimeout(settle.current), []);
   const touch = () => (touched.current = true);
+  const pick = (row: number) => {
+    touched.current = false;
+    onPick((row + count) % count);
+  };
 
   return (
     <div
       ref={list}
       className="play-wheel__column"
-      role="listbox"
+      role="spinbutton"
+      tabIndex={0}
       aria-label={label}
+      aria-valuenow={index}
+      aria-valuetext={options[index]}
       onPointerDown={touch}
       onTouchStart={touch}
       onWheel={touch}
+      onKeyDown={(event) => {
+        const change = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+        if (!change) return;
+        event.preventDefault();
+        pick(index + change);
+      }}
       onScroll={() => {
         if (!touched.current) return;
         clearTimeout(settle.current);
         settle.current = setTimeout(() => {
-          const next = options[Math.round((list.current?.scrollTop ?? 0) / ROW)];
-          touched.current = false;
-          if (next && next.value !== value) onPick(next.value);
+          if (!list.current) return;
+          const row = Math.round(list.current.scrollTop / rowHeight());
+          if (row !== current) pick(row);
         }, 140);
       }}
     >
-      {options.map((option) => (
+      {rows.map((option, row) => (
         <button
-          key={option.value}
+          key={row}
           type="button"
-          role="option"
-          aria-selected={option.value === value}
-          onClick={() => {
-            touched.current = false;
-            onPick(option.value);
-          }}
+          tabIndex={-1}
+          aria-hidden="true"
+          data-selected={row === current}
+          onClick={() => pick(row)}
         >
-          {option.label}
+          {option}
         </button>
       ))}
     </div>
@@ -71,13 +89,11 @@ function Column({
 export function PlayTimeWheel({
   value,
   active,
-  chosen,
   onChange,
 }: {
   /** `HH:MM`, 24 hour. */
   readonly value: string;
   readonly active: boolean;
-  readonly chosen: boolean;
   readonly onChange: (value: string) => void;
 }) {
   const { t, language } = useHoomaTranslation("play");
@@ -86,38 +102,31 @@ export function PlayTimeWheel({
   const afternoon = hour >= 12 ? 1 : 0;
   const emit = (nextHour: number, nextMinute: number) =>
     onChange(`${pad(nextHour)}:${pad(nextMinute)}`);
-  const hours = twelve
-    ? Array.from({ length: 12 }, (_, i) => ({ value: (i + 1) % 12, label: pad(i + 1) }))
-    : Array.from({ length: 24 }, (_, i) => ({ value: i, label: pad(i) }));
-  const minutes = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), minute])]
-    .sort((a, b) => a - b)
-    .map((option) => ({ value: option, label: pad(option) }));
 
   return (
-    <div className="play-wheel" data-chosen={chosen} dir="ltr">
+    <div className="play-wheel" dir="ltr">
       <Column
         label={t("kickoffTime")}
-        options={hours}
-        value={twelve ? hour % 12 : hour}
+        options={twelve ? HOURS_12 : HOURS_24}
+        index={twelve ? hour % 12 : hour}
+        loop
         active={active}
         onPick={(next) => emit(twelve ? next + afternoon * 12 : next, minute)}
       />
       <span aria-hidden="true">:</span>
       <Column
         label={t("kickoffTime")}
-        options={minutes}
-        value={minute}
+        options={MINUTES}
+        index={minute}
+        loop
         active={active}
         onPick={(next) => emit(hour, next)}
       />
       {twelve ? (
         <Column
           label="AM / PM"
-          options={[
-            { value: 0, label: "AM" },
-            { value: 1, label: "PM" },
-          ]}
-          value={afternoon}
+          options={HALVES}
+          index={afternoon}
           active={active}
           onPick={(next) => emit((hour % 12) + next * 12, minute)}
         />

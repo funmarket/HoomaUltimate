@@ -115,7 +115,7 @@ test("Create Game holds the referee picker until the account loads and Publish s
       await waitFor(() => assert.ok(!find<HTMLButtonElement>(".play-steps__next")!.disabled));
       fireEvent.click(find<HTMLButtonElement>(".play-steps__next")!);
     }
-    await waitFor(() => assert.ok(find(".event-form__primary-action")));
+    await waitFor(() => assert.ok(find(".play-steps__publish")));
     assert.equal(find(".play-steps__next"), null);
     assert.equal(posts.length, 0);
 

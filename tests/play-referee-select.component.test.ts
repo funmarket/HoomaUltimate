@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
 import { JSDOM } from "jsdom";
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith(".css"))
+      return { format: "module", source: "export default {};", shortCircuit: true };
+    return nextLoad(url, context);
+  },
+});
 
 test("Create Game referee choices keep the HOOMA Referee list when that path is chosen again", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });

@@ -144,7 +144,7 @@ test("Place Add and Edit share one branded form and management stays on canonica
 
 test("Watch Create and Edit share structured two-team matchup fields", () => {
   const contracts = source("packages/contracts/src/index.ts");
-  const create = source("packages/frontend/src/events/CreateEventPage.tsx");
+  const create = source("packages/frontend/src/events/CreateWatchEvent.tsx");
   const edit = source("packages/frontend/src/events/EditEventPage.tsx");
   const form = source("packages/frontend/src/events/WatchEventForm.tsx");
   const repository = source(

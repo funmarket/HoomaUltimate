@@ -1,10 +1,11 @@
+import "./play-form.css";
 import { useEffect, useId, useMemo, useState } from "react";
 import type { MatchRefereeCandidate } from "@hooma/contracts/officiating";
 import type { RefereeDirectoryPage } from "@hooma/contracts/profile";
-import { AccountMenuWhistleIcon } from "@hooma/ui/shell";
 import { useHoomaFrontend } from "../context";
 import { createPlayApi } from "./play-api";
 import { createProfileApi } from "../profile-api";
+import "./play-referee-select.css";
 
 /** The path that is open. Only the open path's people or input are shown. */
 export type PlayRefereePath = "HOOMA" | "CHOOSE" | "MANUAL";
@@ -133,19 +134,24 @@ export function PlayCreateRefereeField({
   const handle = typed.trim();
   const errorByInput = Boolean(error) && path === "MANUAL";
   const segment = (label: string, pressed: boolean, onClick: () => void) => (
-    <button type="button" aria-pressed={pressed} disabled={busy} onClick={onClick}>
+    <button
+      type="button"
+      className="play-option"
+      aria-pressed={pressed}
+      disabled={busy}
+      onClick={onClick}
+    >
       {label}
     </button>
   );
 
   return (
     <>
-      <fieldset className="play-referee-select">
+      <fieldset className="play-group play-referee-select">
         <legend>
-          <AccountMenuWhistleIcon />
-          Referee (optional)
+          Referee <small>(Optional)</small>
         </legend>
-        <div className="play-referee-select__paths">
+        <div className="play-options play-options--joined play-referee-select__paths">
           {segment("None", path === null && selection.kind === "NONE", () =>
             pickNow({ kind: "NONE" }),
           )}
@@ -159,9 +165,17 @@ export function PlayCreateRefereeField({
 
         {path === "CHOOSE" ? (
           <div className="play-referee-select__panel">
-            {candidateStatus === "loading" ? <p role="status">Loading people you know…</p> : null}
+            {candidateStatus === "loading" ? (
+              <p className="play-hint" role="status">
+                Loading people you know…
+              </p>
+            ) : null}
             {candidateStatus === "error" ? (
-              <button type="button" onClick={() => setCandidateRetry((value) => value + 1)}>
+              <button
+                type="button"
+                className="play-option"
+                onClick={() => setCandidateRetry((value) => value + 1)}
+              >
                 Retry people you know
               </button>
             ) : null}
@@ -170,6 +184,7 @@ export function PlayCreateRefereeField({
                 <li key={candidate.username}>
                   <button
                     type="button"
+                    className="play-option"
                     disabled={busy}
                     aria-pressed={
                       selection.kind === "USER" && selection.username === candidate.username
@@ -182,7 +197,7 @@ export function PlayCreateRefereeField({
                       })
                     }
                   >
-                    <strong>{candidate.displayName}</strong>
+                    <span>{candidate.displayName}</span>
                     <small>
                       {[
                         `@${candidate.username}`,
@@ -200,20 +215,29 @@ export function PlayCreateRefereeField({
 
         {path === "HOOMA" ? (
           <div className="play-referee-select__panel">
-            {directoryStatus === "loading" ? <p role="status">Loading opted-in referees…</p> : null}
+            {directoryStatus === "loading" ? (
+              <p className="play-hint" role="status">
+                Loading opted-in referees…
+              </p>
+            ) : null}
             {directoryStatus === "error" ? (
-              <button type="button" onClick={() => setDirectoryRetry((value) => value + 1)}>
+              <button
+                type="button"
+                className="play-option"
+                onClick={() => setDirectoryRetry((value) => value + 1)}
+              >
                 Retry referee directory
               </button>
             ) : null}
             {directoryStatus === "ready" && page.items.length === 0 ? (
-              <p className="muted">No opted-in referees yet.</p>
+              <p className="play-hint">No opted-in referees yet.</p>
             ) : null}
             <ul className="play-referee-select__list" aria-label="Opted-in HOOMA referees">
               {page.items.map((item) => (
                 <li key={item.username}>
                   <button
                     type="button"
+                    className="play-option"
                     disabled={busy}
                     aria-pressed={selection.kind === "USER" && selection.username === item.username}
                     onClick={() =>
@@ -224,14 +248,18 @@ export function PlayCreateRefereeField({
                       })
                     }
                   >
-                    <strong>{item.displayName}</strong>
+                    <span>{item.displayName}</span>
                     <small>@{item.username}</small>
                   </button>
                 </li>
               ))}
             </ul>
             {page.nextCursor && directoryStatus === "ready" ? (
-              <button type="button" onClick={() => setCursor(page.nextCursor ?? undefined)}>
+              <button
+                type="button"
+                className="play-option"
+                onClick={() => setCursor(page.nextCursor ?? undefined)}
+              >
                 More referees
               </button>
             ) : null}
@@ -239,11 +267,11 @@ export function PlayCreateRefereeField({
         ) : null}
 
         {path === "MANUAL" ? (
-          <div className="play-referee-select__panel play-referee-select__manual">
+          <div className="play-referee-select__panel play-referee-select__manual play-field">
             <label htmlFor={manualId}>HOOMA username</label>
             <input
               id={manualId}
-              className="hooma-touch-input"
+              className="play-input"
               value={typed}
               onChange={(event) => {
                 const text = event.target.value;
@@ -279,7 +307,7 @@ export function PlayCreateRefereeField({
           {error}
         </p>
       ) : !error && selection.kind !== "NONE" ? (
-        <p className="play-referee-select__status" role="status">
+        <p className="play-hint" role="status">
           {selection.kind === "USER" ? `${selection.displayName} · ` : ""}
           {selection.kind === "SELF" ? "Active immediately" : "Invitation pending"}
           {repeating ? ". Only the first game in this series gets this invitation." : ""}

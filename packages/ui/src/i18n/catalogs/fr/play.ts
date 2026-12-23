@@ -131,7 +131,7 @@ const play = {
   playEndsAt: "Fin à {{time}} (durée {{duration}})",
   playFullRoster: "effectif complet",
   publicShort: "Visible dans les matchs ouverts",
-  privateShort: "Responsables, joueurs et invités",
+  privateShort: "Sur invitation",
   reconfirmShort: "24 h avant le coup d’envoi",
   descriptionHint: "Saisissez les détails, les règles, etc.",
   playPerPlayer: "{{cost}}/joueur",

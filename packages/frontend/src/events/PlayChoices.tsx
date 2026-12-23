@@ -1,18 +1,20 @@
 import type { ReactNode } from "react";
 
-/** A labelled group of tappable tiles backed by native radios, so the form submits and validates it. */
+/** A labelled group of tappable options backed by native radios, so the form submits and validates it. */
 export function PlayChoices({
   legend,
+  hideLegend = false,
   name,
   options,
   value,
   defaultValue,
   onChange,
   required,
-  layout = "",
+  layout,
   children,
 }: {
   readonly legend: string;
+  readonly hideLegend?: boolean;
   readonly name: string;
   readonly options: readonly {
     readonly value: string;
@@ -25,17 +27,17 @@ export function PlayChoices({
   readonly defaultValue?: string;
   readonly onChange?: (value: string) => void;
   readonly required?: boolean;
-  /** Tile arrangement, styled by `play-create__tiles--*`. */
-  readonly layout?: string;
-  /** Hint or status shown under the tiles. */
+  /** Arrangement, styled by `.play-options--*`. */
+  readonly layout: "formats" | "levels" | "rail" | "fit" | "pills" | "joined" | "switch";
+  /** Hint, status or follow-up field under the options. */
   readonly children?: ReactNode;
 }) {
   return (
-    <fieldset className="play-create__group">
-      <legend>{legend}</legend>
-      <div className={`play-create__tiles play-create__tiles--${layout}`}>
+    <fieldset className="play-group">
+      <legend className={hideLegend ? "play-hidden" : undefined}>{legend}</legend>
+      <div className={`play-options play-options--${layout}`}>
         {options.map((option) => (
-          <label key={option.value} className="play-create__choice">
+          <label key={option.value} className="play-option">
             <input
               type="radio"
               name={name}

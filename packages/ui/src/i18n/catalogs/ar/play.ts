@@ -131,7 +131,7 @@ const play = {
   playEndsAt: "تنتهي على {{time}} (المدة {{duration}})",
   playFullRoster: "تشكيلة كاملة",
   publicShort: "تظهر في المباريات المفتوحة",
-  privateShort: "للمنظّمين واللاعبين والمدعوين",
+  privateShort: "بالدعوة فقط",
   reconfirmShort: "قبل الانطلاق بـ24 ساعة",
   descriptionHint: "اكتب تفاصيل المباراة وقواعدها…",
   playPerPlayer: "{{cost}} للاعب",

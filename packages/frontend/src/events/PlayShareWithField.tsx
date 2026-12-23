@@ -6,17 +6,10 @@ import { useEventApi } from "./useEventApi";
 
 type ShareKind = PlayShareGroup["kind"] | "EVERYONE";
 
-export function PlayShareWithField({
-  kind,
-  onKindChange,
-  enabled,
-}: {
-  readonly kind: ShareKind;
-  readonly onKindChange: (kind: ShareKind) => void;
-  readonly enabled: boolean;
-}) {
+export function PlayShareWithField({ enabled }: { readonly enabled: boolean }) {
   const { t } = useHoomaTranslation("play");
   const api = useEventApi();
+  const [kind, setKind] = useState<ShareKind>("EVERYONE");
   const [targets, setTargets] = useState<PlayShareTarget[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [targetId, setTargetId] = useState("");
@@ -41,10 +34,10 @@ export function PlayShareWithField({
   }, [api, needsTargets, retry]);
   const options = targets.filter((target) => target.kind === kind);
   return (
-    <div className="event-form__share">
+    <>
       <PlayChoices
         legend={t("playShareWith")}
-        layout="three"
+        layout="fit"
         name="shareKind"
         value={kind}
         onChange={(next) => {
@@ -54,7 +47,7 @@ export function PlayShareWithField({
             setTargets([]);
             setState("loading");
           }
-          onKindChange(next);
+          setKind(next);
         }}
         options={[
           { value: "EVERYONE", label: t("playShareEveryone") },
@@ -65,7 +58,7 @@ export function PlayShareWithField({
       {kind !== "EVERYONE" ? (
         <PlayChoices
           legend={t("playShareChooseTarget")}
-          layout="two"
+          layout="rail"
           name="shareTargetId"
           required
           value={targetId}
@@ -74,10 +67,10 @@ export function PlayShareWithField({
         >
           {/* With nothing to pick, this still holds Next, as the required list did. */}
           {options.length ? null : (
-            <input className="play-required" required value="" onChange={() => {}} tabIndex={-1} />
+            <input className="play-hidden" required value="" onChange={() => {}} tabIndex={-1} />
           )}
           {options.length ? null : (
-            <p role="status">
+            <p className="play-hint" role="status">
               {t(
                 state === "loading"
                   ? "playShareLoading"
@@ -90,10 +83,14 @@ export function PlayShareWithField({
         </PlayChoices>
       ) : null}
       {kind !== "EVERYONE" && state === "failed" ? (
-        <button type="button" onClick={() => setRetry((value) => value + 1)}>
+        <button
+          type="button"
+          className="play-option"
+          onClick={() => setRetry((value) => value + 1)}
+        >
           {t("playShareRetry")}
         </button>
       ) : null}
-    </div>
+    </>
   );
 }

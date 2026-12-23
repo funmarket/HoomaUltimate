@@ -24,6 +24,7 @@ export function PlaySummary() {
               month: "short",
               hour: "2-digit",
               minute: "2-digit",
+              hourCycle: "h23",
             }).format(new Date(start))
           : "",
         data.get("pitchCost") === "paid"
@@ -33,7 +34,7 @@ export function PlaySummary() {
           : t("pitchContributionFree"),
       ]
         .filter(Boolean)
-        .join(" · "),
+        .join(" - "),
     );
   };
   useEffect(read);

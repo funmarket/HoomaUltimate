@@ -241,24 +241,3 @@
   gap: 10px;
   min-height: 48px;
 }
-
-/* Single address field: suggestions read as one compact list under the input. */
-.osm-location-picker--field .osm-location-picker__results {
-  list-style: none;
-  margin: -4px 0 0;
-  padding: 0;
-  display: grid;
-}
-
-.osm-location-picker--field .osm-location-picker__results button {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 4px;
-  border: 0;
-  border-bottom: 1px solid var(--hooma-field-outline);
-  border-radius: 0;
-  background: transparent;
-  color: var(--hooma-field-ink);
-  font: inherit;
-  text-align: start;
-}

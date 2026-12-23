@@ -1,0 +1,210 @@
+/* Create Match shell: one question per screen between a progress bar and one pinned action. */
+.play-steps {
+  --play-head: calc(env(safe-area-inset-top, 0px) + 51px);
+
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+  overflow: hidden;
+  background: var(--play-canvas);
+}
+
+.play-steps__top,
+.play-steps__body,
+.play-steps__foot > * {
+  inline-size: 100%;
+  max-inline-size: 520px;
+  margin-inline: auto;
+}
+
+/* The head floats, so the first screen's map can run behind it. */
+.play-steps__top {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 44px 226px 44px;
+  justify-content: space-between;
+  align-items: end;
+  block-size: var(--play-head);
+  padding-inline: 9px;
+  pointer-events: none;
+}
+
+.play-steps__top > * {
+  pointer-events: auto;
+}
+
+.play-steps__back {
+  display: grid;
+  place-items: center;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--play-text);
+  cursor: pointer;
+}
+
+.play-steps__back .play-icon {
+  inline-size: 22px;
+  block-size: 22px;
+}
+
+.play-steps__progress {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A 44px target around a 4px mark. */
+.play-steps__progress button {
+  flex: 1;
+  block-size: 44px;
+  padding: 20px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.play-steps__progress button::before {
+  content: "";
+  display: block;
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--play-off);
+}
+
+.play-steps__progress button[data-done="true"]::before {
+  background: var(--play-accent);
+}
+
+.play-steps__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  padding: calc(var(--play-head) + 18px) var(--play-gutter) 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.play-step {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--play-group-gap);
+  min-inline-size: 0;
+  padding-block-end: 14px;
+}
+
+.play-step[hidden] {
+  display: none;
+}
+
+.play-step > h1 {
+  margin: 0;
+  color: var(--play-text);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.015em;
+}
+
+.play-step > .play-hint {
+  margin: 0;
+}
+
+/* The last field takes the room that is left. */
+.play-step > .play-field--fill {
+  flex: 1 0 auto;
+}
+
+.play-field--fill > .play-input {
+  flex: 1 0 76px;
+  resize: none;
+}
+
+.play-steps__foot {
+  display: grid;
+  gap: 14px;
+  padding: 17px var(--play-gutter) max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+  border-block-start: 1px solid var(--play-line);
+  background: var(--play-raised);
+}
+
+.play-steps__action {
+  min-block-size: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--play-accent);
+  color: var(--play-on-accent);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.play-steps__action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.play-steps__notice {
+  margin: 0;
+  color: var(--play-muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.play-steps__notice.error {
+  color: var(--hooma-palette-danger, var(--play-text));
+}
+
+.play-steps__foot > .play-summary {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--play-note);
+  color: var(--play-text);
+  font-size: 14.5px;
+  line-height: 19px;
+  text-align: center;
+}
+
+/* Short phones keep a screen in one view by spending less on the gaps. */
+@media (max-height: 830px) {
+  .play-steps {
+    --play-group-gap: 16px;
+    --play-legend-gap: 7px;
+  }
+
+  .play-steps__body {
+    padding-block-start: calc(var(--play-head) + 4px);
+  }
+
+  .play-field--fill > .play-input {
+    flex-basis: 48px;
+  }
+
+  .play-steps__foot {
+    gap: 8px;
+    padding-block-start: 10px;
+  }
+}
+
+@media (max-width: 359px) {
+  .play-steps__foot > .play-summary {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}

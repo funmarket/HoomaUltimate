@@ -1330,3 +1330,21 @@ button.play-event-primary-action:focus-visible,
   min-width: 0;
   overflow: hidden;
 }
+
+.play-again-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.play-reconfirm {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.play-reconfirm p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

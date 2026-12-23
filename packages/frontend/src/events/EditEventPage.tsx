@@ -8,6 +8,7 @@ import { createEventApi, type PublicEvent } from "./api";
 import { PlayManualVenueFields } from "./PlayManualVenueFields";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
+import "./play-form.css";
 import type { ManualVenue } from "./play-manual-venue";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";
 
@@ -184,9 +185,9 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
             <h1>{t("editMatch")}</h1>
             <p>{t("matchPrivacyHelp")}</p>
           </header>
-          <form className="event-form panel" onSubmit={savePlay}>
+          <form className="play-form play-form--page panel" onSubmit={savePlay}>
             {venue ? (
-              <fieldset className="game-location-picker">
+              <fieldset className="play-group play-venue">
                 <legend>{t("wherePlaying")}</legend>
                 <PlayManualVenueFields value={venue} onChange={setVenue} />
               </fieldset>

@@ -1,4 +1,6 @@
 import { useHoomaTranslation } from "@hooma/ui";
+import { PlaySwitch } from "./PlaySwitch";
+
 export function PlayReconfirmationField({
   defaultChecked = false,
   disabled = false,
@@ -10,18 +12,12 @@ export function PlayReconfirmationField({
 }) {
   const { t } = useHoomaTranslation("play");
   return (
-    <label className="play-reconfirmation-field">
-      <input
-        type="checkbox"
-        role="switch"
-        name="reconfirmation"
-        defaultChecked={defaultChecked}
-        disabled={disabled}
-      />
-      <span>
-        <strong>{t("askReconfirm")}</strong>
-        <small>{t(compact ? "reconfirmShort" : "reconfirmHelp")}</small>
-      </span>
-    </label>
+    <PlaySwitch
+      name="reconfirmation"
+      label={t("askReconfirm")}
+      help={compact ? `(${t("reconfirmShort")})` : t("reconfirmHelp")}
+      defaultChecked={defaultChecked}
+      disabled={disabled}
+    />
   );
 }

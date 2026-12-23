@@ -271,7 +271,9 @@ export function OsmLocationPicker({
       });
       const activeMap = map;
       mapRef.current = activeMap;
-      activeMap.addControl(new NavigationControl({ showCompass: false }), "top-right");
+      // A touch-first address map is pinched, not stepped.
+      if (!addressField)
+        activeMap.addControl(new NavigationControl({ showCompass: false }), "top-right");
       observeOsmMapFailure(activeMap, () => {
         if (map === activeMap) fail();
       });
@@ -314,12 +316,22 @@ export function OsmLocationPicker({
     return () => controller.abort();
   }, [mapReady]);
 
+  // The pin carries its address, so the words move with it.
+  const pinLabel = addressField?.value ?? "";
+  useEffect(() => {
+    const pin = markerRef.current?.getElement?.();
+    if (pin) pin.dataset.label = pinLabel;
+  }, [mapReady, pinLabel, point]);
+
   function syncMarker(point: MapPoint) {
     const map = mapRef.current;
     if (!map) return;
     const position = toGeoJsonPosition(point);
     if (!markerRef.current) {
-      const marker = new Marker({ draggable: true, ...(addressField && { color: "#65cba5" }) })
+      const marker = new Marker({
+        draggable: true,
+        ...(addressField && { color: "currentColor", scale: 1.3 }),
+      })
         .setLngLat(position)
         .addTo(map);
       markerRef.current = marker;
@@ -499,7 +511,7 @@ export function OsmLocationPicker({
   const resultList = (
     <>
       {!localOnly && results.length ? (
-        <ul className="osm-location-picker__results">
+        <ul className={addressField ? "osm-address__results" : "osm-location-picker__results"}>
           {results.map((result, index) => (
             <li key={`${result.latitude}:${result.longitude}:${index}`}>
               <button
@@ -553,24 +565,17 @@ export function OsmLocationPicker({
   if (addressField) {
     const { text } = addressField;
     return (
-      <div className="osm-location-picker osm-location-picker--field">
-        <div className="osm-location-picker__map">
-          {mapView}
-          {point && addressField.value ? (
-            <p className="osm-location-picker__pin-label" dir="auto">
-              {addressField.value}
-            </p>
-          ) : null}
-        </div>
-        <div className="osm-location-picker__sheet">
-          <label className="osm-location-picker__field osm-location-picker__query">
-            <span>{addressField.label}</span>
+      <div className="osm-address">
+        <div className="osm-address__map">{mapView}</div>
+        <div className="osm-address__sheet">
+          <label className="osm-address__query">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="11" cy="11" r="6.5" />
               <path d="m16 16 4.5 4.5" />
             </svg>
             <input
-              className="hooma-touch-input"
+              className="osm-address__input"
+              aria-label={addressField.label}
               name={addressField.name}
               required
               autoComplete="off"
@@ -586,19 +591,17 @@ export function OsmLocationPicker({
             />
           </label>
           {resultList}
-          <div className="osm-location-picker__actions">
-            <button
-              type="button"
-              className="osm-location-picker__button"
-              disabled={pending === "gps" || !deviceReady}
-              onClick={() => void useCurrentLocation()}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M21 3 3 10.5l7.5 3L13.5 21z" />
-              </svg>
-              {text.useCurrentLocation}
-            </button>
-          </div>
+          <button
+            type="button"
+            className="osm-address__locate"
+            disabled={pending === "gps" || !deviceReady}
+            onClick={() => void useCurrentLocation()}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 3 3 10.5l7.5 3L13.5 21z" />
+            </svg>
+            {text.useCurrentLocation}
+          </button>
           {pending ? (
             <p role="status">
               {pending === "search"

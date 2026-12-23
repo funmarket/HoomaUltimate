@@ -1,7 +1,9 @@
+import "./play-form.css";
 import { useHoomaTranslation } from "@hooma/ui";
-import { useRef, useState } from "react";
-import { ClockIcon } from "./PlayIcons";
+import { useState } from "react";
+import { CheckIcon, ClockIcon } from "./PlayIcons";
 import { PlayTimeWheel } from "./PlayTimeWheel";
+import "./play-when.css";
 
 const HOURS = ["19:00", "20:00", "21:00", "22:00"];
 const DURATIONS = [60, 90, 120];
@@ -34,20 +36,26 @@ export function PlayWhenField({
   );
   const [customEnd, setCustomEnd] = useState(defaultEnd);
   const [day = "", time = ""] = start.split("T");
-  const calendar = useRef<HTMLInputElement>(null);
   const relative = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
   const weekday = new Intl.DateTimeFormat(language, { weekday: "short" });
   const dayOfMonth = new Intl.DateTimeFormat(language, { day: "numeric", month: "short" });
-  const clock = new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" });
+  const dayNumber = new Intl.DateTimeFormat(language, { day: "numeric" });
+  const clock = new Intl.DateTimeFormat(language, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
   const minutes = new Intl.NumberFormat(language, { style: "unit", unit: "minute" });
+  const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase(language) + text.slice(1);
   const days = Array.from({ length: 4 }, (_, offset) => {
     const date = new Date();
     date.setDate(date.getDate() + offset);
     return {
       value: localDate(date),
-      label: offset < 2 ? relative.format(offset, "day") : weekday.format(date),
+      label: capitalized(offset < 2 ? relative.format(offset, "day") : weekday.format(date)),
       // Tomorrow says enough on its own.
-      date: offset === 1 ? "" : dayOfMonth.format(date),
+      date:
+        offset === 1 ? "" : `${offset ? "" : `${weekday.format(date)} `}${dayNumber.format(date)}`,
     };
   });
   const later = day && !days.some(({ value }) => value === day);
@@ -62,53 +70,45 @@ export function PlayWhenField({
         : "";
 
   return (
-    <div className="play-when">
-      <fieldset className="play-create__group">
+    <>
+      <fieldset className="play-group">
         <legend>{t("matchDate")}</legend>
-        <div className="play-when__days">
+        <div className="play-options play-options--rail play-when__days">
           {days.map(({ value, label, date }) => (
             <button
               key={value}
               type="button"
-              className="play-create__chip"
+              className="play-option"
               aria-pressed={day === value}
               onClick={() => setStart(`${value}T${time || "19:00"}`)}
             >
-              <strong>{label}</strong>
+              {label}
               {date ? <small>{date}</small> : null}
             </button>
           ))}
-          <span className="play-when__calendar">
-            <button
-              type="button"
-              className="play-create__chip"
-              aria-pressed={Boolean(later)}
-              aria-label={t("pickDate")}
-              onClick={() => calendar.current?.showPicker?.()}
-            >
-              <strong>{later ? dayOfMonth.format(new Date(`${day}T12:00`)) : t("pickDate")}</strong>
-            </button>
+          <label className="play-option" data-selected={Boolean(later)}>
+            {later ? dayOfMonth.format(new Date(`${day}T12:00`)) : t("pickDate")}
             <input
-              ref={calendar}
               type="date"
               aria-label={t("pickDate")}
               min={days[0]!.value}
               value={day}
+              onClick={(event) => event.currentTarget.showPicker?.()}
               onChange={(event) => {
                 if (event.target.value) setStart(`${event.target.value}T${time || "19:00"}`);
               }}
             />
-          </span>
+          </label>
         </div>
       </fieldset>
-      <fieldset className="play-create__group">
+      <fieldset className="play-group">
         <legend>{t("kickoffTime")}</legend>
-        <div className="play-when__hours">
+        <div className="play-options play-options--fit">
           {HOURS.map((hour) => (
             <button
               key={hour}
               type="button"
-              className="play-create__chip"
+              className="play-option"
               aria-pressed={time === hour}
               onClick={() => setTime(hour)}
             >
@@ -116,16 +116,11 @@ export function PlayWhenField({
             </button>
           ))}
         </div>
-        <PlayTimeWheel
-          value={time || "19:00"}
-          active={active}
-          chosen={Boolean(time)}
-          onChange={setTime}
-        />
+        <PlayTimeWheel value={time || "19:00"} active={active} onChange={setTime} />
         <input
           name="startsAt"
           type="datetime-local"
-          className="play-when__value"
+          className="play-hidden"
           aria-label={t("starts")}
           tabIndex={-1}
           required
@@ -133,23 +128,25 @@ export function PlayWhenField({
           onChange={(event) => setStart(event.target.value)}
         />
       </fieldset>
-      <fieldset className="play-create__group">
+      <fieldset className="play-group">
         <legend>{t("matchDuration")}</legend>
-        <div className="play-when__durations">
+        <div className="play-options play-when__durations">
           {DURATIONS.map((option) => (
             <button
               key={option}
               type="button"
+              className="play-option"
               aria-pressed={duration === option}
               // A second tap clears it: an end time stays optional.
               onClick={() => setDuration(duration === option ? 0 : option)}
             >
-              {duration === option ? <span aria-hidden="true">✓ </span> : null}
+              {duration === option ? <CheckIcon /> : null}
               {minutes.format(option)}
             </button>
           ))}
           <button
             type="button"
+            className="play-option"
             aria-pressed={duration === "custom"}
             onClick={() => {
               setCustomEnd(end);
@@ -162,13 +159,13 @@ export function PlayWhenField({
         {duration === "custom" ? (
           <input
             type="datetime-local"
-            className="hooma-touch-input"
+            className="play-input play-when__end"
             aria-label={t("ends")}
             value={customEnd}
             onChange={(event) => setCustomEnd(event.target.value)}
           />
         ) : end ? (
-          <p className="play-when__summary" role="status">
+          <p className="play-when__end" role="status">
             <ClockIcon />
             {t("playEndsAt", {
               time: clock.format(new Date(end)),
@@ -178,6 +175,6 @@ export function PlayWhenField({
         ) : null}
         <input type="hidden" name="endsAt" value={end} />
       </fieldset>
-    </div>
+    </>
   );
 }
