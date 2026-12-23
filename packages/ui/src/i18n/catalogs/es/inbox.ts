@@ -7,6 +7,8 @@ const inbox = {
   all: "Todas",
   unread: "Sin leer",
   whistle: "Whistle",
+  playerCardWhistleTitle: "Whistle de HOOMA",
+  playerCardWhistleRecipient: "Envía un Whistle a {{name}}",
   rides: "Trayectos",
   bookings: "Reservas",
   moderation: "Moderación",

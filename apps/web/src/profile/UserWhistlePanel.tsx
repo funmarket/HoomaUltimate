@@ -43,7 +43,7 @@ export function UserWhistlePanel({
     const href = authenticationHref(`/profile/${encodeURIComponent(username)}`);
     return href ? (
       <a className={triggerClassName ?? "hooma-outline-control"} href={href}>
-        {compact && language === "ar" ? `${profileText("signIn")} · Whistle` : "Sign in to Whistle"}
+        {compact && language === "ar" ? `${profileText("signIn")} · صفارة` : "Sign in to Whistle"}
       </a>
     ) : null;
   }
@@ -76,7 +76,7 @@ function DirectWhistle({
   const { t, language } = useInboxText();
   const arabicCard = compact && language === "ar";
   const recipientLabel = arabicCard
-    ? `${t("conversation", "Whistle conversation")} · ${recipientName}`
+    ? t("playerCardWhistleRecipient", "صفر ل{{name}}", { name: recipientName })
     : `Whistle ${recipientName}`;
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
   const [open, setOpen] = useState(initiallyOpen);
@@ -126,7 +126,7 @@ function DirectWhistle({
     >
       {compact ? (
         <div className="profile-whistle__heading">
-          <h3>{recipientLabel}</h3>
+          <h3>{arabicCard ? t("playerCardWhistleTitle", "صفارة حومة") : recipientLabel}</h3>
           <button
             type="button"
             aria-label={arabicCard ? t("close", "Close Whistle") : "Close Whistle"}
@@ -155,7 +155,7 @@ function DirectWhistle({
         onSelectPreset={sendPreset}
         pickerError={error}
         label={recipientLabel}
-        placeholder={arabicCard ? t("writeReply", "Write your reply") : recipientLabel}
+        placeholder={recipientLabel}
         {...(arabicCard && { text: whistleComposerCopy(t) })}
         value={body}
         onChange={setBody}
@@ -179,7 +179,7 @@ function DirectWhistle({
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        {arabicCard ? t("openWhistle", "Open Whistle") : "Whistle"}
+        {arabicCard ? t("whistle", "صفارة") : "Whistle"}
       </button>
       {open ? conversation : null}
     </>
