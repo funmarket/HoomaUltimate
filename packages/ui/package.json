@@ -34,6 +34,11 @@
       "types": "./src/settings/AppearanceSettings.tsx",
       "default": "./dist/settings/AppearanceSettings.js"
     },
+    "./badges": {
+      "types": "./src/badges/index.ts",
+      "default": "./dist/badges/index.js"
+    },
+    "./badges.css": "./src/badges/badges.css",
     "./cards": {
       "types": "./src/cards/YellowCardIcon.tsx",
       "default": "./dist/cards/YellowCardIcon.js"

@@ -1,3 +1,4 @@
+import { BadgeGroup, venueBadges } from "@hooma/ui/badges";
 import { usePitchText } from "./use-pitch-text";
 import { useMemo, useState } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
@@ -49,12 +50,6 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
       : t("ratesPending");
   const rateCurrency = resourceStartingRate?.currency ?? "";
   const contact = item.place.phone || item.place.email || t("contactVenue");
-  const ownershipLabel =
-    item.directorySource !== "OWNER"
-      ? null
-      : item.hasActiveVerifiedOwnership
-        ? t("verifiedOwner")
-        : t("unverifiedOwner");
 
   function showNextImage() {
     setImageIndex((current) => (current + 1 < images.length ? current + 1 : images.length));
@@ -80,19 +75,6 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
                 <p className="pitch-ticket__location" dir="auto">
                   {locationLabel(item)}
                 </p>
-                {ownershipLabel ? (
-                  <p
-                    className={`pitch-ticket__ownership${item.hasActiveVerifiedOwnership ? "" : " pitch-ticket__ownership--pending"}`}
-                    aria-label={t("ownership")}
-                  >
-                    {item.hasActiveVerifiedOwnership ? (
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="m5 12.5 4.2 4.2L19 7" />
-                      </svg>
-                    ) : null}
-                    {ownershipLabel}
-                  </p>
-                ) : null}
               </div>
 
               <div className="pitch-ticket__rate">
@@ -160,6 +142,12 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
           )}
         </div>
       </a>
+      <BadgeGroup
+        ids={venueBadges({
+          submissionOrigin: item.place.submissionOrigin,
+          hasActiveVerifiedOwnership: item.hasActiveVerifiedOwnership,
+        })}
+      />
     </article>
   );
 }

@@ -1,12 +1,12 @@
 const places = {
+  fanSubmissionConfirmation:
+    "Once approved, your Spot will appear in the directory with the By Fan badge. If its owner claims it later, the original submission source remains unchanged.",
   destinations: "Watch destinations",
   actions: "Watch actions",
   events: "Events",
   spots: "Spots",
   createEvent: "Create Event",
   addPlace: "Add a Place",
-  source: "Spot source",
-  byOwner: "By Owner",
   search: "Search Spots",
   findingLocation: "Finding your location…",
   clearNearby: "Clear nearby filter",
@@ -15,11 +15,6 @@ const places = {
   locationError: "Unable to get your location. You can still search Spots.",
   next: "NEXT · {{time}}",
   noMatches: "No matching Spots.",
-  emptyOwner: "No owner-submitted Spots yet.",
-  emptyFans: "No FanHub Spots yet.",
-  pendingSource: "SOURCE PENDING VERIFICATION",
-  pendingSourceNote:
-    "These existing Places predate durable source tracking. HOOMA keeps them visible without inventing whether they were added by an owner or FanHub.",
   loadSpots: "Unable to load Spots",
   loadPlace: "Unable to load Place",
   loadEvents: "Unable to load Watch events",

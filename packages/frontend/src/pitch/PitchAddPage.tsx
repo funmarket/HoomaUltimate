@@ -5,6 +5,7 @@ import { useHoomaFrontend } from "../context";
 import { PlaceForm, type PlaceFormInput } from "../places/PlaceForm";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "./api";
+import { usePitchText } from "./use-pitch-text";
 import { detectedVenueLocation } from "../places/venue-timezone";
 
 function duplicatePitchResult(result: PitchPlaceSuggestionResult, origin: PlaceSubmissionOrigin) {
@@ -51,7 +52,7 @@ function duplicatePitchResult(result: PitchPlaceSuggestionResult, origin: PlaceS
   );
 }
 
-function submittedPitchResult(origin: PlaceSubmissionOrigin) {
+function submittedPitchResult(origin: PlaceSubmissionOrigin, fanConfirmation: string) {
   return (
     <div className="hooma-lane--content">
       <section className="place-page">
@@ -61,7 +62,7 @@ function submittedPitchResult(origin: PlaceSubmissionOrigin) {
           <p>
             {origin === "OWNER"
               ? "The App Admin will review this Pitch and its ownership claim separately. No verified ownership or management authority is granted until approval."
-              : "The App Admin will review this FanHub Pitch submission. If the real owner claims it later, the same canonical Place is kept and the FanHub source remains unchanged."}
+              : fanConfirmation}
           </p>
           <div className="place-detail-actions">
             <a href="/pitch">Back to Pitch</a>
@@ -73,6 +74,7 @@ function submittedPitchResult(origin: PlaceSubmissionOrigin) {
 }
 
 export function PitchAddPage() {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
@@ -107,7 +109,7 @@ export function PitchAddPage() {
   if (submissionResult) {
     return submissionResult.outcome === "EXISTING"
       ? duplicatePitchResult(submissionResult, submissionOrigin)
-      : submittedPitchResult(submissionOrigin);
+      : submittedPitchResult(submissionOrigin, t("fanSubmissionConfirmation"));
   }
 
   return (

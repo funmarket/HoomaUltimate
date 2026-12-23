@@ -88,7 +88,10 @@ export class PrismaPlaceRepository implements PlaceRepository {
     };
     const places = await this.db.place.findMany({
       where,
-      select: canonicalPlaceSelect,
+      select: {
+        ...canonicalPlaceSelect,
+        ownerships: { where: { revokedAt: null }, select: { id: true }, take: 1 },
+      },
       orderBy: [{ city: "asc" }, { name: "asc" }],
       ...(nearby ? { take: PUBLIC_NEARBY_CANDIDATE_LIMIT } : {}),
     });
@@ -99,7 +102,10 @@ export class PrismaPlaceRepository implements PlaceRepository {
         })
       : [];
     const byPlace = groupCanonicalPlaceImages(images);
-    return places.map((place) => canonicalPlaceSummary(place, byPlace.get(place.id) ?? []));
+    return places.map((place) => ({
+      ...canonicalPlaceSummary(place, byPlace.get(place.id) ?? []),
+      hasActiveVerifiedOwnership: place.ownerships.length > 0,
+    }));
   }
 
   async listHomePlaces(limit: number) {

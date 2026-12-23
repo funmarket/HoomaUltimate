@@ -1,3 +1,4 @@
+import "@hooma/ui/badges.css";
 import "../pitch/pitch.css";
 import "../pitch/pitch-detail.css";
 import "../pitch/pitch-appearance.css";

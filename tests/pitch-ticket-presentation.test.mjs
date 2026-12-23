@@ -18,10 +18,7 @@ test("Pitch discovery renders every approved item through one reusable collector
   assert.match(ticket, /t\("rental"\)/);
   assert.match(ticket, /<h2 className="pitch-ticket__name" dir="auto">/);
   assert.doesNotMatch(ticket, /FitSingleLineText/);
-  assert.match(
-    ticket,
-    /item\.hasActiveVerifiedOwnership \? \([\s\S]*?<svg viewBox="0 0 24 24" aria-hidden="true">/,
-  );
+  assert.match(ticket, /<\/a>\s*<BadgeGroup/);
   assert.match(ticket, /\/pitch\/\$\{item\.place\.id\}/);
 });
 
@@ -142,6 +139,7 @@ test("the rendered canonical ticket preserves verification truth, dynamic conten
       resourcePricing: { rates: [], startingRate: null },
       place: {
         id: "fixture-place",
+        submissionOrigin: "OWNER",
         name: "ملعب الأصدقاء — Centre sportif international",
         address: "شارع فرحات حشاد — La Goulette",
         city: "Tunis",
@@ -159,7 +157,7 @@ test("the rendered canonical ticket preserves verification truth, dynamic conten
     assert.ok(pending.includes(item.place.name));
     assert.ok(pending.includes(item.place.address));
     assert.ok(pending.includes(item.place.email));
-    assert.match(pending, /Owner submission · not verified/);
+    assert.match(pending, /aria-label="Owner Unverified"/);
     assert.doesNotMatch(pending, /m5 12.5 4.2 4.2L19 7/);
     assert.match(pending, /pitch-ticket__rate-value--pending/);
     assert.match(pending, /Rates being set/);
@@ -169,11 +167,18 @@ test("the rendered canonical ticket preserves verification truth, dynamic conten
       hasActiveVerifiedOwnership: true,
       resourcePricing: { rates: [], startingRate: { amountMinor: 50000, currency: "TND" } },
     });
-    assert.match(verified, /Verified owner/);
-    assert.match(verified, /m5 12.5 4.2 4.2L19 7/);
+    assert.match(verified, /aria-label="Verified Owner"/);
+    assert.doesNotMatch(verified, /aria-label="Owner Unverified"/);
     assert.match(verified, /<strong>50<\/strong>/);
     assert.doesNotMatch(verified, /rate-value--pending/);
-    assert.doesNotMatch(render({ ...item, directorySource: "FANHUB" }), /Ownership status/);
+    const fanVerified = render({
+      ...item,
+      place: { ...item.place, submissionOrigin: "FANHUB" },
+      hasActiveVerifiedOwnership: true,
+    });
+    assert.match(fanVerified, /aria-label="By Fan"/);
+    assert.match(fanVerified, /aria-label="Verified Owner"/);
+    assert.doesNotMatch(fanVerified, /aria-label="By Owner"/);
   } finally {
     if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
     else delete globalThis.React;

@@ -1,6 +1,8 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
+  fanSubmissionConfirmation:
+    "Nach der Freigabe erscheint dein Spielfeld mit dem Abzeichen „Von Fans“ im Verzeichnis. Wenn der Eigentümer es später beansprucht, bleibt die ursprüngliche Einreichungsquelle erhalten.",
   findTitle: "Wo kicken wir?",
   findEyebrow: "FINDE DEINEN PLATZ",
   liveRates: "Zeiten und Preise kommen aus dem aktuellen Belegungsplan der Anlage.",
@@ -28,13 +30,8 @@ const pitch: PitchCatalog = {
     "Dein aktueller Standort wird nur für diese Suche genutzt und nicht im Profil gespeichert.",
   nearbyRadius: "Suche im Umkreis von 25 km um deinen Standort.",
   checkingAvailability: "Verfügbarkeit wird geprüft…",
-  pitchSource: "Quelle des Platzes",
-  byOwner: "Vom Eigentümer",
-  pendingSource: "Quelle ausstehend",
-  pendingShort: "Offen",
   emptyPitches: "Hier gibt es noch keine Plätze",
   approvedPitches: "Freigegebene Plätze erscheinen hier.",
-  historicalPitches: "Ältere freigegebene Plätze mit unbestätigter Quelle erscheinen hier.",
   noSlots: "Keine freien Plätze gefunden",
   tryAnother: "Probier ein anderes Datum, eine andere Uhrzeit oder einen anderen Ort.",
   availableSlots: "Freie Spielzeiten",
@@ -47,11 +44,8 @@ const pitch: PitchCatalog = {
   fieldSpecificRates: "Preis je Platz",
   ratesPending: "Preise folgen",
   contactVenue: "Anlage kontaktieren",
-  verifiedOwner: "Verifizierter Eigentümer",
-  unverifiedOwner: "Vom Eigentümer eingetragen · nicht verifiziert",
   viewVenue: "{{name}} ansehen",
   rental: "PLATZMIETE",
-  ownership: "Eigentumsstatus",
   startingRate: "AB",
   bookPitch: "PLATZ BUCHEN",
   address: "Adresse",
@@ -116,11 +110,6 @@ const pitch: PitchCatalog = {
   OUTDOOR: "Draußen",
   INDOOR: "Halle",
   COVERED: "Überdacht",
-  pitchCountOne: "1 Platz",
-  pitchCount: "{{count}} Plätze",
-  ownerSummary: "{{total}} · Vom Eigentümer",
-  fanSummary: "{{total}} · FanHub",
-  pendingSummary: "{{total}} · Quelle ausstehend",
   locationDenied: "Standortzugriff verweigert. Du kannst weiterhin nach Gebiet suchen.",
   locationUnavailable: "Dein Standort ist nicht verfügbar. Du kannst nach Gebiet suchen.",
   locationTimeout:

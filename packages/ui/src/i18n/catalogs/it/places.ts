@@ -1,14 +1,14 @@
 import type { PlacesCatalog } from "../types.js";
 
 const places = {
+  fanSubmissionConfirmation:
+    "Una volta approvato, il tuo locale apparirà nell’elenco con il badge «Da un tifoso». Se il proprietario lo rivendica in seguito, l’origine della segnalazione resterà invariata.",
   destinations: "Sezioni Watch",
   actions: "Azioni Watch",
   events: "Eventi",
   spots: "I ritrovi",
   createEvent: "Crea evento",
   addPlace: "Aggiungi un luogo",
-  source: "Fonte del ritrovo",
-  byOwner: "Dal proprietario",
   search: "Trova il tuo ritrovo",
   findingLocation: "Ricerca della posizione…",
   clearNearby: "Rimuovi filtro di vicinanza",
@@ -17,11 +17,6 @@ const places = {
   locationError: "Posizione non disponibile. Puoi comunque cercare un ritrovo.",
   next: "IN ARRIVO · {{time}}",
   noMatches: "Nessun ritrovo corrispondente.",
-  emptyOwner: "Ancora nessun ritrovo aggiunto dai proprietari.",
-  emptyFans: "Ancora nessun ritrovo FanHub.",
-  pendingSource: "FONTE DA VERIFICARE",
-  pendingSourceNote:
-    "Questi luoghi esistevano prima della registrazione delle fonti. HOOMA li lascia visibili senza attribuirli ai proprietari o a FanHub.",
   loadSpots: "Non è stato possibile caricare i ritrovi",
   loadPlace: "Non è stato possibile caricare il luogo",
   loadEvents: "Non è stato possibile caricare gli eventi Watch",
