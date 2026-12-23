@@ -94,9 +94,14 @@ export interface RequestRepository {
     createdByUserId: string,
     input: HelpRequestCreatePersistenceInput,
   ): Promise<HelpRequestRecord>;
-  listPublic(input: HelpRequestListQuery): Promise<HelpRequestPage>;
+  listPublic(
+    input: HelpRequestListQuery & { readonly discoveryAt?: Date },
+  ): Promise<HelpRequestPage>;
   getPublic(id: string): Promise<HelpRequestRecord | null>;
-  listVisibleToMember(userId: string, input: HelpRequestListQuery): Promise<HelpRequestPage>;
+  listVisibleToMember(
+    userId: string,
+    input: HelpRequestListQuery & { readonly discoveryAt?: Date },
+  ): Promise<HelpRequestPage>;
   getVisibleToMember(userId: string, id: string): Promise<HelpRequestRecord | null>;
   getById(id: string): Promise<HelpRequestRecord | null>;
   createResponse(

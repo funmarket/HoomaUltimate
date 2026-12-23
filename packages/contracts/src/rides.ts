@@ -800,6 +800,7 @@ export const rideCommunityBoardOfferSchema = z
     originAreaLabel: z.string().min(1),
     departureAt: z.string().datetime(),
     availableSeats: z.number().int().positive(),
+    hasVehiclePhoto: z.literal(true).optional(),
   })
   .strict();
 

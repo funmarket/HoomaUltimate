@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useProfileText } from "./use-profile-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -40,6 +41,7 @@ function FootballRecords({
 }: {
   readonly load: (signal: AbortSignal) => Promise<PlayerMatchRecords>;
 }) {
+  const { t } = useHoomaTranslation("common");
   const records = useVisibleSportingRead(load, keepRecordsCurrent);
   if (!records) return null;
   return (
@@ -47,8 +49,7 @@ function FootballRecords({
       <h2>Football records</h2>
       {records.hoomaScore !== undefined ? (
         <p>
-          HOOMA Score{" "}
-          <strong>{records.scoreHasOutcomes === false ? "—" : records.hoomaScore}</strong>
+          {t("playerCardStats.score")} <strong>{records.hoomaScore}</strong>
         </p>
       ) : null}
       {records.liveMatches > 0 ? (

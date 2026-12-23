@@ -68,6 +68,12 @@ function activeReservationsError(action: string): AppError {
 /** Bounding-box candidates read before the true-radius trim; bounds the read, not the result. */
 const PUBLIC_NEARBY_CANDIDATE_LIMIT = 300;
 
+const publicPlacesWhere = {
+  moderationStatus: "APPROVED",
+  archivedAt: null,
+  discoveries: { some: { kind: "WATCH_SPOT" } },
+} satisfies Prisma.PlaceWhereInput;
+
 export class PrismaPlaceRepository implements PlaceRepository {
   constructor(
     private readonly db: PrismaClient,
@@ -77,9 +83,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
 
   async listPublic(nearby?: GeographicNearbyQuery): Promise<readonly PublicPlaceSummary[]> {
     const where: Prisma.PlaceWhereInput = {
-      moderationStatus: "APPROVED",
-      archivedAt: null,
-      discoveries: { some: { kind: "WATCH_SPOT" } },
+      ...publicPlacesWhere,
       ...(nearby ? geographicBoundsFilter(nearby, nearby.radiusKm) : {}),
     };
     const places = await this.db.place.findMany({
@@ -96,6 +100,23 @@ export class PrismaPlaceRepository implements PlaceRepository {
       : [];
     const byPlace = groupCanonicalPlaceImages(images);
     return places.map((place) => canonicalPlaceSummary(place, byPlace.get(place.id) ?? []));
+  }
+
+  async listHomePlaces(limit: number) {
+    const places = await this.db.place.findMany({
+      where: publicPlacesWhere,
+      select: {
+        ...canonicalPlaceSelect,
+        createdAt: true,
+        images: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: 1 },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      take: limit,
+    });
+    return places.map((row) => ({
+      place: canonicalPlaceSummary(row, row.images),
+      listedAt: row.createdAt,
+    }));
   }
 
   async suggest(userId: string, input: PlaceSuggestionInput): Promise<PlaceSuggestionResult> {

@@ -14,6 +14,9 @@ const home = {
     requests: "Gear and support",
   },
   now: {
+    partial: "Some activity is temporarily unavailable.",
+    clearLocation: "Turn off location",
+    locationUnavailable: "Location unavailable. Cards still show in start order.",
     eyebrow: "LIVE AROUND YOU",
     introFocused: "Your HOOMA first, then what’s happening across HOOMA right now.",
     intro: "What’s happening across HOOMA right now.",

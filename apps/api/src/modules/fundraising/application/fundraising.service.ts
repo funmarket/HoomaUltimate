@@ -31,7 +31,7 @@ export class FundraisingService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async listPublic(input: FundraiserListQuery) {
+  async listPublic(input: FundraiserListQuery & { readonly discoveryAt?: Date }) {
     const page = await this.repository.listPublic(input);
     const map = await this.presentationMap(page.items.map((item) => item.createdByUserId));
     return {
@@ -40,7 +40,10 @@ export class FundraisingService {
     };
   }
 
-  async listForMember(userId: string, input: FundraiserListQuery) {
+  async listForMember(
+    userId: string,
+    input: FundraiserListQuery & { readonly discoveryAt?: Date },
+  ) {
     const context = await this.authority.memberContext(userId);
     const page = await this.repository.listVisibleToMember(userId, context, input);
     const map = await this.presentationMap(page.items.map((item) => item.createdByUserId));

@@ -86,7 +86,14 @@ test("retired HOOMA hero copy has no semantic body typography owner", () => {
 test("body correction preserves captions, metadata and compact retry/navigation roles", () => {
   assert.equal(declarations(athletes, ".athletes-card__footer small").get("font-size"), "0.78rem");
   assert.equal(declarations(athletes, ".athletes-sport", "font-size").get("font-size"), "0.76rem");
-  assert.equal(declarations(discovery, ".hooma-now__live", "font-size").get("font-size"), "12px");
+  assert.equal(
+    declarations(
+      "packages/frontend/src/discovery/now-live-badge.css",
+      ".hooma-now__live",
+      "font-size",
+    ).get("font-size"),
+    "12px",
+  );
   assert.equal(declarations(discovery, ".hooma-now__state--error button").get("font"), "inherit");
   assert.equal(declarations(discovery, ".hooma-now__state").has("font-size"), false);
   for (const selector of [

@@ -4,9 +4,15 @@ import type { PitchProposalRsvpStatus } from "@hooma/contracts/pitch";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "../pitch/api";
-import { CarIcon, PinIcon, ShareIcon } from "../ui/HoomaIcons";
 import type { CommunityNowCard as Card, CommunityNowSlide } from "./community-now-model";
 import type { JoinState } from "./useCommunityNowJoin";
+import {
+  NowCardFrame,
+  nowCardLocale,
+  NowCardRideRoute,
+  NowCardTime,
+  NowCardVenueTitle,
+} from "./NowCardPresentation";
 
 type PitchCard = Extract<Card, { kind: "PITCH_RENTAL" }>;
 type PlayCard = Extract<Card, { kind: "PLAY_MATCH" }>;
@@ -74,170 +80,12 @@ const typeLabel = {
   RIDE_OFFERED: "kindRideOffered",
 } as const;
 
-function CardHeader({
-  kind,
-  label,
-  href,
-  copy,
-}: {
-  readonly kind: Card["kind"];
-  readonly label: string;
-  readonly href: string;
-  readonly copy: Copy;
-}) {
-  const [result, setResult] = useState<"copied" | "failed" | null>(null);
-
-  async function copyLink() {
-    setResult(null);
-    try {
-      await navigator.clipboard.writeText(new URL(href, window.location.origin).href);
-      setResult("copied");
-    } catch {
-      setResult("failed");
-    }
-  }
-
-  return (
-    <header className="community-now__announcement">
-      <p className="community-now__type">
-        {kind === "RIDE_NEEDED" || kind === "RIDE_OFFERED" ? (
-          <CarIcon size={20} />
-        ) : (
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            {kind === "PLAY_MATCH" ? (
-              <>
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 8l4 3-1.5 4.5h-5L8 11l4-3V3m4 8 4.5-1.5m-6 6 3 3.5m-8-3.5L6.5 19M8 11 3.5 9.5" />
-              </>
-            ) : (
-              <>
-                <rect x="2.5" y="5" width="19" height="14" rx="1.5" />
-                <path d="M12 5v14M2.5 9H6v6H2.5m19-6H18v6h3.5" />
-                <circle cx="12" cy="12" r="2.5" />
-              </>
-            )}
-          </svg>
-        )}
-        <span>{label}</span>
-      </p>
-      {href ? (
-        <button
-          type="button"
-          className="hooma-touch-action community-now__share"
-          aria-label={copy.shareLink}
-          onClick={() => void copyLink()}
-        >
-          <ShareIcon size={22} />
-        </button>
-      ) : null}
-      <p className="community-now__copy-status" role="status">
-        {result === "copied" ? copy.linkCopied : result === "failed" ? copy.copyError : null}
-      </p>
-    </header>
-  );
-}
-
 const bannerArtwork = {
   PLAY_MATCH: "/community-now/hooma-match-day-banner.png",
   PITCH_RENTAL: "/community-now/hooma-pitch-fallback.png",
   RIDE_NEEDED: "/community-now/hooma-ride-banner.png",
   RIDE_OFFERED: "/community-now/hooma-ride-banner.png",
 } satisfies Record<Card["kind"], string>;
-
-function Cover({ url, fallback }: { readonly url: string | null; readonly fallback: string }) {
-  const [failed, setFailed] = useState(false);
-  const src = failed ? fallback : (url ?? fallback);
-  return (
-    <div className="community-now__banner">
-      {src ? <img src={src} alt="" decoding="async" onError={() => setFailed(true)} /> : null}
-    </div>
-  );
-}
-
-function BoardTime({
-  at,
-  end,
-  timeZone,
-  locale,
-  label,
-  relativeTo,
-}: {
-  readonly at: string;
-  readonly end?: string | null;
-  readonly timeZone?: string | null;
-  readonly locale: string;
-  readonly label: string;
-  readonly relativeTo?: Pick<PlayCard, "scheduledAt" | "timeZone"> | undefined;
-}) {
-  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const start = new Date(at);
-  const date = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: zone });
-  const day = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: zone });
-  const crossesDay = end && date.format(start) !== date.format(new Date(end));
-  const clock = new Intl.DateTimeFormat(locale, {
-    hour: "numeric",
-    minute: "2-digit",
-    ...(crossesDay ? { day: "numeric", month: "short" } : {}),
-    timeZone: zone,
-  });
-  const zoneLabel = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: "short" })
-    .formatToParts(start)
-    .find(({ type }) => type === "timeZoneName")?.value;
-
-  const time = (
-    <time dateTime={at}>{end ? clock.formatRange(start, new Date(end)) : clock.format(start)}</time>
-  );
-  if (relativeTo) {
-    const matchDay = new Intl.DateTimeFormat(locale, {
-      day: "numeric",
-      month: "short",
-      timeZone: relativeTo.timeZone ?? undefined,
-    }).format(new Date(relativeTo.scheduledAt));
-    return (
-      <p>
-        {label} ·{" "}
-        {!crossesDay && matchDay !== date.format(start) ? <>{date.format(start)} · </> : null}
-        {time}
-        {zoneLabel ? (
-          <>
-            {" "}
-            · <bdi>{zoneLabel}</bdi>
-          </>
-        ) : null}
-      </p>
-    );
-  }
-
-  return (
-    <div className="community-now__schedule">
-      <div className="community-now__date">
-        <strong>{date.format(start)}</strong>
-        <span>{day.format(start)}</span>
-      </div>
-      <div className="community-now__clock">
-        {time}
-        <span>
-          {label}
-          {zoneLabel ? (
-            <>
-              {" "}
-              · <bdi>{zoneLabel}</bdi>
-            </>
-          ) : null}
-        </span>
-      </div>
-    </div>
-  );
-}
 
 function PlayDetails({
   card,
@@ -275,23 +123,13 @@ function PlayDetails({
   return (
     <>
       <div className="community-now__details">
-        <BoardTime
+        <NowCardTime
           at={card.scheduledAt}
           timeZone={card.timeZone}
           locale={locale}
           label={copy.kickoff}
         />
-        {card.venueLabel ? (
-          <>
-            <h3 className="community-now__place">
-              <PinIcon size={20} />
-              <bdi>{card.venueLabel}</bdi>
-            </h3>
-            <p dir="auto">{card.title}</p>
-          </>
-        ) : (
-          <h3 dir="auto">{card.title}</h3>
-        )}
+        <NowCardVenueTitle venue={card.venueLabel} title={card.title} />
         <div className="community-now__facts">
           {accepted ? (
             <span role="status">{status === "JOINED" ? copy.joined : copy.waitlisted}</span>
@@ -403,7 +241,7 @@ function PitchDetails({
     <>
       {match ? (
         <div className="community-now__details community-now__linked-slot">
-          <BoardTime
+          <NowCardTime
             at={card.scheduledAt}
             end={card.endsAt}
             timeZone={card.timeZone}
@@ -418,18 +256,14 @@ function PitchDetails({
         </div>
       ) : (
         <div className="community-now__details">
-          <BoardTime
+          <NowCardTime
             at={card.scheduledAt}
             end={card.endsAt}
             timeZone={card.timeZone}
             locale={locale}
             label={copy.pitchSlot}
           />
-          <h3 className="community-now__place">
-            <PinIcon size={20} />
-            <bdi>{card.placeName}</bdi>
-          </h3>
-          <p dir="auto">{card.fieldName}</p>
+          <NowCardVenueTitle venue={card.placeName} title={card.fieldName} />
           {players ? (
             <div className="community-now__facts">
               <span>
@@ -525,7 +359,7 @@ export function CommunityNowCard({
   readonly onCalendarPromoted: (() => void) | undefined;
 }) {
   const { language, t } = useHoomaTranslation();
-  const locale = language === "ar" ? "ar-u-nu-latn" : language;
+  const locale = nowCardLocale(language);
   const { card, linkedPitch } = slide;
   const pitch = card.kind === "PITCH_RENTAL" ? card : linkedPitch;
 
@@ -542,76 +376,68 @@ export function CommunityNowCard({
   const photo = card.kind === "PITCH_RENTAL" ? card.coverUrl : null;
 
   return (
-    <article className="community-now__card" data-kind={card.kind}>
-      <Cover key={photo ?? card.kind} url={photo} fallback={bannerArtwork[card.kind]} />
-      <CardHeader key={href} kind={card.kind} label={label} href={href} copy={copy} />
-      <div className="community-now__body">
-        {card.kind === "PLAY_MATCH" ? (
-          <PlayDetails
-            card={card}
-            linkedPitch={linkedPitch}
-            copy={copy}
-            locale={locale}
-            ready={playReady}
-            stale={playStale}
-            join={playJoin}
-            onJoin={onJoinPlay}
-          />
-        ) : null}
-        {pitch ? (
-          <PitchDetails
-            key={pitch.id}
-            card={pitch}
-            copy={copy}
-            locale={locale}
-            match={card.kind === "PLAY_MATCH" ? card : null}
-            athletesId={athletesId}
-            onChanged={onPitchChanged}
-            onCalendarPromoted={onCalendarPromoted}
-          />
-        ) : null}
-        {card.kind === "RIDE_NEEDED" || card.kind === "RIDE_OFFERED" ? (
-          <>
-            <div className="community-now__details">
-              <BoardTime at={card.scheduledAt} locale={locale} label={copy.departure} />
-              <h3 className="community-now__place community-now__route">
-                <PinIcon size={20} />
-                <bdi>{card.pickupAreaLabel}</bdi>
-                <span aria-hidden="true">→</span>
-                <bdi>{card.destinationLabel}</bdi>
-              </h3>
-              <p>{copy.pickupDestination}</p>
-              <div className="community-now__facts">
-                <span>
-                  {card.kind === "RIDE_OFFERED"
-                    ? t(
-                        card.availableSeats === 1 ? "nowBoard.rideSeatsOne" : "nowBoard.rideSeats",
-                        {
-                          seats: card.availableSeats.toLocaleString(locale),
-                        },
-                      )
-                    : t(
-                        card.passengerCount === 1
-                          ? "nowBoard.rideDemandOne"
-                          : "nowBoard.rideDemand",
-                        {
-                          passengers: card.passengerCount.toLocaleString(locale),
-                        },
-                      )}
-                </span>
-              </div>
+    <NowCardFrame
+      kind={card.kind}
+      href={href}
+      label={label}
+      copy={copy}
+      cover={{ url: photo, fallback: bannerArtwork[card.kind] }}
+    >
+      {card.kind === "PLAY_MATCH" ? (
+        <PlayDetails
+          card={card}
+          linkedPitch={linkedPitch}
+          copy={copy}
+          locale={locale}
+          ready={playReady}
+          stale={playStale}
+          join={playJoin}
+          onJoin={onJoinPlay}
+        />
+      ) : null}
+      {pitch ? (
+        <PitchDetails
+          key={pitch.id}
+          card={pitch}
+          copy={copy}
+          locale={locale}
+          match={card.kind === "PLAY_MATCH" ? card : null}
+          athletesId={athletesId}
+          onChanged={onPitchChanged}
+          onCalendarPromoted={onCalendarPromoted}
+        />
+      ) : null}
+      {card.kind === "RIDE_NEEDED" || card.kind === "RIDE_OFFERED" ? (
+        <>
+          <div className="community-now__details">
+            <NowCardTime at={card.scheduledAt} locale={locale} label={copy.departure} />
+            <NowCardRideRoute
+              pickup={card.pickupAreaLabel}
+              destination={card.destinationLabel}
+              caption={copy.pickupDestination}
+            />
+            <div className="community-now__facts">
+              <span>
+                {card.kind === "RIDE_OFFERED"
+                  ? t(card.availableSeats === 1 ? "nowBoard.rideSeatsOne" : "nowBoard.rideSeats", {
+                      seats: card.availableSeats.toLocaleString(locale),
+                    })
+                  : t(
+                      card.passengerCount === 1 ? "nowBoard.rideDemandOne" : "nowBoard.rideDemand",
+                      {
+                        passengers: card.passengerCount.toLocaleString(locale),
+                      },
+                    )}
+              </span>
             </div>
-            <div className="community-now__links">
-              <a
-                className="hooma-touch-action hooma-touch-action--primary"
-                href={card.openRideHref}
-              >
-                {copy.openRide}
-              </a>
-            </div>
-          </>
-        ) : null}
-      </div>
-    </article>
+          </div>
+          <div className="community-now__links">
+            <a className="hooma-touch-action hooma-touch-action--primary" href={card.openRideHref}>
+              {copy.openRide}
+            </a>
+          </div>
+        </>
+      ) : null}
+    </NowCardFrame>
   );
 }

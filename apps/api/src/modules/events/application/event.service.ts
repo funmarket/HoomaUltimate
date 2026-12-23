@@ -74,8 +74,12 @@ export class EventService {
     return this.repository.listSharedPlay(userId, group, new Date());
   }
 
-  async listSharedPlayBoard(userId: string, group: PlayShareGroup): Promise<GroupPlayBoardMatch[]> {
-    const rows = await this.repository.listSharedPlayBoard(userId, group, new Date());
+  async listSharedPlayBoard(
+    userId: string,
+    group: PlayShareGroup,
+    placement?: "HOME",
+  ): Promise<GroupPlayBoardMatch[]> {
+    const rows = await this.repository.listSharedPlayBoard(userId, group, new Date(), placement);
     return rows.map((row) => {
       const remainingSeats =
         row.capacity === null ? null : Math.max(0, row.capacity - row.occupiedSeats);
@@ -980,6 +984,10 @@ export class EventService {
         "EVENT_ATTENDANCE_WINDOW_CLOSED",
         "Attendance can be recorded from one hour before kickoff until 24 hours after the game ends",
       );
+  }
+
+  playHomeShare(userId: string, eventId: string, shared?: boolean) {
+    return this.repository.playHomeShare(userId, eventId, shared);
   }
 
   /** Shares a published, upcoming, public game to one community; the organiser must manage the game. */

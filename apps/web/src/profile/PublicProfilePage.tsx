@@ -101,7 +101,7 @@ function PublicProfile({ username }: { username: string }) {
           presentation={presentation}
           identities={profile.identities}
           player={profile.player}
-          hoomaScore={profile.scoreHasOutcomes ? profile.player?.overallRating : null}
+          hoomaScore={profile.player?.overallRating ?? null}
         />
 
         {profile.refereeHireAvailable &&

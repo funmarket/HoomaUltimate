@@ -138,11 +138,11 @@ export interface FundraiserPage {
 
 export interface FundraiserRepository {
   create(creatorUserId: string, input: FundraiserCreateInput): Promise<FundraiserRecord>;
-  listPublic(input: FundraiserListQuery): Promise<FundraiserPage>;
+  listPublic(input: FundraiserListQuery & { readonly discoveryAt?: Date }): Promise<FundraiserPage>;
   listVisibleToMember(
     userId: string,
     context: FundraiserVisibilityContext,
-    input: FundraiserListQuery,
+    input: FundraiserListQuery & { readonly discoveryAt?: Date },
   ): Promise<FundraiserPage>;
   getPublic(id: string): Promise<FundraiserRecord | null>;
   getVisibleToMember(

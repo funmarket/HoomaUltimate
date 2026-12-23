@@ -14,72 +14,6 @@ import { useProfileText } from "./use-profile-text";
 import { UserWhistlePanel } from "./UserWhistlePanel";
 import "./user-card.css";
 
-const cardCopy = {
-  en: [
-    "Yellow cards",
-    "Red cards",
-    "HOOMA Score",
-    "Attendance",
-    "Unavailable",
-    "Positions",
-    "Goals",
-  ],
-  ar: [
-    "البطاقات الصفراء",
-    "البطاقات الحمراء",
-    "نقاط HOOMA",
-    "الحضور",
-    "غير متاح",
-    "المراكز",
-    "الأهداف",
-  ],
-  de: [
-    "Gelbe Karten",
-    "Rote Karten",
-    "HOOMA-Wertung",
-    "Teilnahmen",
-    "Nicht verfügbar",
-    "Positionen",
-    "Tore",
-  ],
-  es: [
-    "Tarjetas amarillas",
-    "Tarjetas rojas",
-    "Puntuación HOOMA",
-    "Asistencias",
-    "No disponible",
-    "Posiciones",
-    "Goles",
-  ],
-  fr: [
-    "Cartons jaunes",
-    "Cartons rouges",
-    "Score HOOMA",
-    "Présences",
-    "Indisponible",
-    "Postes",
-    "Buts",
-  ],
-  it: [
-    "Cartellini gialli",
-    "Cartellini rossi",
-    "Punteggio HOOMA",
-    "Presenze",
-    "Non disponibile",
-    "Ruoli",
-    "Gol",
-  ],
-  "pt-BR": [
-    "Cartões amarelos",
-    "Cartões vermelhos",
-    "Pontuação HOOMA",
-    "Presenças",
-    "Indisponível",
-    "Posições",
-    "Gols",
-  ],
-} as const;
-
 function Stat({ kind, label, value }: { kind: string; label: string; value: ReactNode }) {
   return (
     <div className="user-card__stat" data-stat={kind}>
@@ -112,9 +46,14 @@ export function UserCardSheet({
   const { t, language } = useHoomaTranslation("common");
   const { t: profileText } = useProfileText();
   const fullProfileLabel = profileText("viewFullProfile");
-  const [yellow, red, total, attendance, unavailable, positions, goals] =
-    cardCopy[language as keyof typeof cardCopy] ?? cardCopy.en;
-  const format = new Intl.NumberFormat(language);
+  const yellow = t("playerCardStats.yellow");
+  const red = t("playerCardStats.red");
+  const total = t("playerCardStats.score");
+  const attendance = t("playerCardStats.attendance");
+  const unavailable = t("playerCardStats.unavailable");
+  const positions = t("playerCardStats.positions");
+  const goals = t("playerCardStats.goals");
+  const format = new Intl.NumberFormat(language === "ar" ? "ar-u-nu-latn" : language);
   const [action, ...moreActions] = actions;
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
@@ -132,7 +71,7 @@ export function UserCardSheet({
       : null;
   const statNumber = (value: number | null | undefined) =>
     value == null ? "—" : format.format(value);
-  const score = profile?.scoreHasOutcomes ? profile.player?.overallRating : undefined;
+  const score = profile?.player?.overallRating;
   const yellowCount = profile?.cardTotals?.yellowCards;
   const redCount = profile?.cardTotals?.redCards;
   const profileHref = `/profile/${encodeURIComponent(username)}`;

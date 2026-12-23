@@ -1,4 +1,13 @@
 const common = {
+  playerCardStats: {
+    yellow: "Yellow cards",
+    red: "Red cards",
+    score: "HOOMA Score",
+    attendance: "Attendance",
+    unavailable: "Unavailable",
+    positions: "Positions",
+    goals: "Goals",
+  },
   playGamesOrganized: "Games organized",
   playAttended: "Attended",
   playNoShows: "No-shows",

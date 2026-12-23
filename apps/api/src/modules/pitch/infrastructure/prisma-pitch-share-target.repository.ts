@@ -339,7 +339,7 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
     limit: number,
     viewerUserId: string,
     canPromote: boolean,
-  ): Promise<PitchBoardBookingCard[]> {
+  ): Promise<Array<{ bookingKey: string; card: PitchBoardBookingCard }>> {
     const eligible = liveCardsWhere(targetType, targetId, now);
     const rows = await this.db.pitchBookingShareTarget.findMany({
       where: { ...eligible, booking: { ...eligible.booking, startsAt: { gt: now } } },
@@ -384,10 +384,13 @@ export class PrismaPitchShareTargetRepository implements PitchShareTargetReposit
       const cover = covers.get(facts.placeId);
       return [
         {
-          ...facts,
-          state,
-          playEventId: links.get(row.booking.id)?.eventId ?? null,
-          coverUrl: cover ? normalizeExternalPlaceImageUrl(cover) : null,
+          bookingKey: row.booking.id,
+          card: {
+            ...facts,
+            state,
+            playEventId: links.get(row.booking.id)?.eventId ?? null,
+            coverUrl: cover ? normalizeExternalPlaceImageUrl(cover) : null,
+          },
         },
       ];
     });

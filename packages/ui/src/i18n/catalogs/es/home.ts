@@ -16,6 +16,10 @@ const home: HomeCatalog = {
     requests: "Material y ayuda",
   },
   now: {
+    partial: "Algunas actividades no están disponibles por el momento.",
+    clearLocation: "Desactivar ubicación",
+    locationUnavailable:
+      "Ubicación no disponible. Las tarjetas siguen ordenadas por hora de inicio.",
     eyebrow: "EN VIVO CERCA DE TI",
     introFocused: "Primero tu HOOMA, luego todo lo que pasa en HOOMA ahora mismo.",
     intro: "Todo lo que pasa en HOOMA ahora mismo.",

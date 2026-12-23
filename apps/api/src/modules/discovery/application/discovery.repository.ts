@@ -1,3 +1,5 @@
+import type { DiscoveryPublicVenue } from "@hooma/contracts/discovery";
+
 export interface DiscoveryContextRecord {
   readonly communityId: string | null;
   readonly communityName: string | null;
@@ -14,6 +16,9 @@ export interface DiscoveryEventRecord {
   readonly startsAt: Date;
   readonly endsAt: Date | null;
   readonly context: DiscoveryContextRecord;
+  readonly publicVenue?: DiscoveryPublicVenue | null;
+  readonly timeZone?: string | null;
+  readonly coverUrl?: string | null;
 }
 
 export interface DiscoveryTeamGameRecord {
@@ -25,6 +30,8 @@ export interface DiscoveryTeamGameRecord {
   readonly homeTeamName: string;
   readonly awayTeamName: string;
   readonly context: DiscoveryContextRecord;
+  readonly publicVenue?: DiscoveryPublicVenue | null;
+  readonly timeZone?: string | null;
 }
 
 export interface DiscoveryGamerMatchRecord {

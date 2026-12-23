@@ -130,6 +130,7 @@ export interface EventRepository {
     userId: string,
     group: PlayShareGroup,
     now: Date,
+    placement?: "HOME",
   ): Promise<SharedPlayBoardRead[]>;
   listPublic(input: EventPublicListInput): Promise<PublicEventPage>;
   listOpenPlay(input: EventOpenPlayListInput): Promise<PublicEventPage>;
@@ -156,6 +157,11 @@ export interface EventRepository {
   markAttended(eventId: string, targetUserId: string): Promise<AttendedMarkOutcome>;
   clearAttended(eventId: string, targetUserId: string): Promise<AttendedClearOutcome>;
   placePlayCommunityShare(userId: string, eventId: string, group: PlayShareGroup): Promise<void>;
+  playHomeShare(
+    userId: string,
+    eventId: string,
+    shared?: boolean,
+  ): Promise<{ shared: boolean; eligible: boolean }>;
   listMinePlayEvents(
     userId: string,
     query: { cursor?: { startsAt: Date; id: string } | null; limit: number },

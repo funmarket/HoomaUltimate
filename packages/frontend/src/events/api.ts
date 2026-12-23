@@ -338,6 +338,16 @@ export function createEventApi(transport: HoomaTransport) {
         `/api/v1/events/${encodeURIComponent(id)}/attendance/${encodeURIComponent(userId)}/attended`,
         { method: attended ? "PUT" : "DELETE" },
       ),
+    homeNowShareStatus: (id: string, signal?: AbortSignal) =>
+      request<{ shared: boolean; eligible: boolean }>(
+        transport,
+        `/api/v1/events/${encodeURIComponent(id)}/home-now-share`,
+        signal ? { signal } : undefined,
+      ),
+    setHomeNowShare: (id: string, shared: boolean) =>
+      request<void>(transport, `/api/v1/events/${encodeURIComponent(id)}/home-now-share`, {
+        method: shared ? "PUT" : "DELETE",
+      }),
     placeCommunityShare: (id: string, group: PlayShareGroup) =>
       request(transport, `/api/v1/events/${encodeURIComponent(id)}/community-share`, {
         method: "POST",

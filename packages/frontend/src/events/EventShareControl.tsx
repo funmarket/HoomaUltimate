@@ -9,9 +9,11 @@ import { useEventApi } from "./useEventApi";
 export function EventShareControl({
   eventId,
   canPlaceInCommunity = false,
+  canShareToHomeNow = false,
 }: {
   readonly eventId: string;
   readonly canPlaceInCommunity?: boolean;
+  readonly canShareToHomeNow?: boolean;
 }) {
   const { t } = useHoomaTranslation("play");
   const eventApi = useEventApi();
@@ -81,6 +83,7 @@ export function EventShareControl({
 
   return (
     <div className="play-share">
+      {canShareToHomeNow ? <HomeNowShare eventId={eventId} key={eventId} /> : null}
       {canPlaceInCommunity ? <CommunityShare eventId={eventId} /> : null}
       <button type="button" onClick={() => void share()}>
         {active ? t("shareNew") : t("shareGame")}
@@ -102,6 +105,61 @@ export function EventShareControl({
       {message ? <p role="status">{message}</p> : null}
       {error ? <p className="error">{error}</p> : null}
     </div>
+  );
+}
+
+function HomeNowShare({ eventId }: { readonly eventId: string }) {
+  const { t } = useHoomaTranslation("play");
+  const api = useEventApi();
+  const [state, setState] = useState<{ shared: boolean; eligible: boolean }>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+  const [changed, setChanged] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void api
+      .homeNowShareStatus(eventId, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setState(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, [api, eventId]);
+
+  if (!state) return error ? <p role="status">{t("homeNowShareError")}</p> : null;
+  if (!state.eligible) return null;
+  const shared = state.shared;
+  return (
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={async () => {
+          if (pending) return;
+          setPending(true);
+          setError(false);
+          try {
+            await api.setHomeNowShare(eventId, !shared);
+            setState({ eligible: true, shared: !shared });
+            setChanged(true);
+          } catch {
+            setError(true);
+          } finally {
+            setPending(false);
+          }
+        }}
+      >
+        {t(shared ? "homeNowUnshare" : "homeNowShare")}
+      </button>
+      {error ? (
+        <p role="status">{t("homeNowShareError")}</p>
+      ) : changed ? (
+        <p role="status">{t(shared ? "homeNowShared" : "homeNowUnshared")}</p>
+      ) : null}
+    </>
   );
 }
 

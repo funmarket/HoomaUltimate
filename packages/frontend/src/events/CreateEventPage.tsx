@@ -411,6 +411,7 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
               shareGroup === "EVERYONE"
                 ? { kind: "EVERYONE" }
                 : { kind: shareGroup, targetId: shareTargetId },
+            ...(data.get("shareToHomeNow") === "on" && { shareToHomeNow: true }),
           }),
           ...(venueCountryCode && { venueCountryCode }),
           pitchContribution: requiresContribution
@@ -614,11 +615,19 @@ function CreateEventForm({ replay }: { readonly replay?: PublicEvent }) {
             }}
           />
           {visibility === "OPEN" ? (
-            <PlayShareWithField
-              kind={shareGroup}
-              onKindChange={setShareGroup}
-              enabled={Boolean(me)}
-            />
+            <>
+              <PlayShareWithField
+                kind={shareGroup}
+                onKindChange={setShareGroup}
+                enabled={Boolean(me)}
+              />
+              <label className="play-reconfirmation-field">
+                <input type="checkbox" name="shareToHomeNow" />
+                <span>
+                  <strong>{t("homeNowShare")}</strong>
+                </span>
+              </label>
+            </>
           ) : null}
           <PlayReconfirmationField defaultChecked={replayPrefill?.reconfirmationEnabled ?? false} />
           <label>

@@ -36,13 +36,15 @@ test("the HOOMA User Card is independent of the Gamers card and contains scrolli
   assert.match(play, /listing\.pitchYellowCard/);
   assert.doesNotMatch(play, /user-card__record|recorded - attended/);
   assert.doesNotMatch(sheet, /kind="rating"|user-card__rating|>84</);
-  assert.match(sheet, /profile\?\.scoreHasOutcomes\s*\?\s*profile\.player\?\.overallRating/);
+  assert.match(sheet, /const score = profile\?\.player\?\.overallRating/);
+  assert.doesNotMatch(sheet, /const cardCopy/);
   assert.match(css, /\.user-card__teams\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto/s);
   assert.match(sheet, /profileApi\.publicByUsername\(username, controller\.signal\)/);
   assert.match(sheet, /profile\?\.playAttendance\?\.attended/);
   assert.match(sheet, /user-card__cards/);
   assert.match(sheet, /user-card__score--attendance/);
-  assert.match(sheet, /"HOOMA Score",\s*"Attendance"/);
+  assert.match(sheet, /t\("playerCardStats.score"\)/);
+  assert.match(sheet, /t\("playerCardStats.attendance"\)/);
   assert.doesNotMatch(sheet, /"Total HOOMA Score"|"Attendance Count"/);
 });
 
@@ -68,4 +70,30 @@ test("the approved card puts green Goals between Attended and No-shows without f
     /kind="attended"[\s\S]*<Stat kind="goals" label=\{goals\} value=\{statNumber\(profile\?\.goalsScored\)\} \/>[\s\S]*kind="no-shows"/,
   );
   assert.match(css, /\[data-stat="goals"\]\s*\{\s*--uc-ribbon:\s*#13633b;/);
+});
+
+test("all score surfaces display the canonical seed even before recorded outcomes", async () => {
+  const [full, privateProfile] = await Promise.all([
+    read("apps/web/src/profile/PublicProfilePage.tsx"),
+    read("apps/web/src/profile/ProfilePage.tsx"),
+  ]);
+  assert.match(full, /hoomaScore=\{profile\.player\?\.overallRating \?\? null\}/);
+  assert.match(privateProfile, /<strong>\{records\.hoomaScore\}<\/strong>/);
+});
+
+test("player-card labels live in the shared catalogs for all seven languages", async () => {
+  for (const language of ["en", "ar", "de", "es", "fr", "it", "pt-BR"]) {
+    const catalog = await read(`packages/ui/src/i18n/catalogs/${language}/common.ts`);
+    for (const key of [
+      "yellow",
+      "red",
+      "score",
+      "attendance",
+      "unavailable",
+      "positions",
+      "goals",
+    ]) {
+      assert.match(catalog, new RegExp(String.raw`playerCardStats: \{[\s\S]*?\b${key}:`));
+    }
+  }
 });

@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useProfileText, type ProfileTranslate } from "./use-profile-text";
 import { UserAvatar } from "@hooma/ui/media";
 import type { ProfileIdentity } from "@hooma/contracts/profile";
@@ -72,6 +73,7 @@ export function PassportHeader({
     | undefined;
 }) {
   const { t } = useProfileText();
+  const { t: common } = useHoomaTranslation("common");
   const { transport } = useHoomaFrontend();
   const photoUrl = resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl);
 
@@ -90,7 +92,7 @@ export function PassportHeader({
         <dl className="hooma-passport-stats" aria-label={t("footballProfile")}>
           {hoomaScore !== undefined ? (
             <div>
-              <dt>HOOMA Score</dt>
+              <dt>{common("playerCardStats.score")}</dt>
               <dd className="hooma-passport-card__ovr">{hoomaScore ?? "—"}</dd>
             </div>
           ) : null}

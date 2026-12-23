@@ -94,6 +94,11 @@ export class ArenaChallengeService {
     return arenaChallengePageSchema.parse({ items, nextCursor: page.nextCursor });
   }
 
+  async listHomeChallenges(viewerId: string, now: Date) {
+    const records = await this.repository.listHomeChallenges(viewerId, now);
+    return Promise.all(records.map((record) => this.serialize(record, viewerId)));
+  }
+
   async getMine(viewerId: string, challengeId: string): Promise<ArenaChallenge> {
     const record = await this.repository.getForUser(challengeId, viewerId, this.now());
     if (!record)

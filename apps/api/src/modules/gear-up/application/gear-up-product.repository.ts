@@ -7,9 +7,13 @@ import type {
   GearUpProductUpdateInput,
 } from "@hooma/contracts/gear-up";
 
+export type GearUpPublicProductQuery = GearUpProductDiscoveryQueryInput & {
+  order?: "newest";
+};
+
 export interface GearUpProductRepository {
   listPublic(
-    input: GearUpProductDiscoveryQueryInput,
+    input: GearUpPublicProductQuery,
     origin?: GeographicOrigin,
   ): Promise<GearUpProductDiscoveryPage>;
   listPublicByShop(placeId: string): Promise<readonly GearUpProduct[]>;

@@ -1,3 +1,4 @@
+import { createDiscoveryMemberRouter } from "../../modules/discovery/http/discovery.routes.js";
 import { asyncHandler } from "../middleware/async-handler.js";
 import {
   createRefereeInviteClaimRouter,
@@ -270,6 +271,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/arena",
     createArenaEnrollmentRouter(container.arenaEnrollmentService, container.arenaChallengeService),
   );
+  router.use("/discovery", createDiscoveryMemberRouter(container.discoveryService));
   router.use("/play", createPlayMemberRouter(container.playService));
   router.use(
     "/requests",

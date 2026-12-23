@@ -11,7 +11,10 @@ import {
 import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { nearestFirst, type GeographicOrigin } from "@hooma/contracts/geolocation/nearby";
 import { Prisma, type PrismaClient } from "@hooma/database";
-import type { GearUpProductRepository } from "../application/gear-up-product.repository.js";
+import type {
+  GearUpProductRepository,
+  GearUpPublicProductQuery,
+} from "../application/gear-up-product.repository.js";
 
 const productSelect = Prisma.validator<Prisma.GearUpProductSelect>()({
   id: true,
@@ -100,7 +103,7 @@ export class PrismaGearUpProductRepository implements GearUpProductRepository {
   constructor(private readonly db: PrismaClient) {}
 
   async listPublic(
-    input: GearUpProductDiscoveryQueryInput,
+    input: GearUpPublicProductQuery,
     origin?: GeographicOrigin,
   ): Promise<GearUpProductDiscoveryPage> {
     const offerCategories =
@@ -141,10 +144,10 @@ export class PrismaGearUpProductRepository implements GearUpProductRepository {
       },
     };
     const orderBy: Prisma.GearUpProductOrderByWithRelationInput[] = [
-      { featuredAt: "desc" },
       { createdAt: "desc" },
       { id: "asc" },
     ];
+    if (input.order !== "newest") orderBy.unshift({ featuredAt: "desc" });
 
     if (origin) return this.listPublicNearest(where, orderBy, input, origin);
 

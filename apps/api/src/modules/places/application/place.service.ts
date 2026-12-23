@@ -31,6 +31,10 @@ export class PlaceService {
     private readonly imageResolver: ExternalPlaceImageResolver,
   ) {}
 
+  listHomePlaces(limit: number) {
+    return this.repository.listHomePlaces(limit);
+  }
+
   listPublic() {
     return this.repository.listPublic();
   }
