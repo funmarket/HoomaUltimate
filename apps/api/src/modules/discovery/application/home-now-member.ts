@@ -18,7 +18,7 @@ export type HomeMemberReaders = {
   events: Pick<EventService, "listSharedPlayBoard">;
   pitch: Pick<PitchShareTargetService, "listBoardCardEntries">;
   rides: Pick<RideService, "listCommunityBoardRequests">;
-  arena: Pick<ArenaChallengeService, "listMine">;
+  arena: Pick<ArenaChallengeService, "listHomeChallenges">;
 };
 
 const id = encodeURIComponent;
@@ -27,18 +27,12 @@ const id = encodeURIComponent;
 export async function readMemberHome(readers: HomeMemberReaders, viewer: string, now: Date) {
   const [groups, arena] = await Promise.allSettled([
     readers.groups(viewer),
-    readers.arena.listMine(viewer),
+    readers.arena.listHomeChallenges(viewer, now),
   ]);
   const items: DiscoveryNowItem[] = [];
   let partial = groups.status === "rejected" || arena.status === "rejected";
   if (arena.status === "fulfilled") {
-    for (const item of arena.value.items) {
-      if (
-        item.status !== "ACCEPTED" &&
-        item.status !== "RESULT_PENDING" &&
-        !(item.status === "PENDING" && liveUntil(item.expiresAt, now))
-      )
-        continue;
+    for (const item of arena.value) {
       items.push(
         homeNowCard({
           sourceDomain: "ARENA",
@@ -58,7 +52,7 @@ export async function readMemberHome(readers: HomeMemberReaders, viewer: string,
     const type = group.kind === "HOOMA" ? "COMMUNITY" : "ATHLETES";
     const ctx = { communityId: group.targetId, communityName: group.name, city: null, houma: null };
     const [play, pitch, ride] = await Promise.allSettled([
-      readers.events.listSharedPlayBoard(viewer, group),
+      readers.events.listSharedPlayBoard(viewer, group, "HOME"),
       readers.pitch.listBoardCardEntries(viewer, type, group.targetId),
       readers.rides.listCommunityBoardRequests(
         viewer,

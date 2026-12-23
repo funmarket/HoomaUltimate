@@ -65,8 +65,9 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
                   type: "WATCH",
                   place: { moderationStatus: "APPROVED", archivedAt: null },
                   OR: [
-                    { startsAt: { gte: input.justStartedSince } },
+                    { startsAt: { gt: input.now } },
                     { endsAt: { gt: input.now } },
+                    { endsAt: null, startsAt: { gt: input.justStartedSince } },
                   ],
                 },
               ],

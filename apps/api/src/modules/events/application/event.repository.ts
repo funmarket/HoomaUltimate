@@ -130,6 +130,7 @@ export interface EventRepository {
     userId: string,
     group: PlayShareGroup,
     now: Date,
+    placement?: "HOME",
   ): Promise<SharedPlayBoardRead[]>;
   listPublic(input: EventPublicListInput): Promise<PublicEventPage>;
   listOpenPlay(input: EventOpenPlayListInput): Promise<PublicEventPage>;

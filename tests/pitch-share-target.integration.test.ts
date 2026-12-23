@@ -370,7 +370,7 @@ test("Pitch board hides started bookings without removing booking records or cha
           events: { listSharedPlayBoard: async () => [] },
           pitch: service,
           rides: { listCommunityBoardRequests: async () => ({ items: [], nextCursor: null }) },
-          arena: { listMine: async () => ({ items: [], nextCursor: null }) },
+          arena: { listHomeChallenges: async () => [] },
         },
         f.mate.id,
         new Date("2030-03-04T08:00:00Z"),

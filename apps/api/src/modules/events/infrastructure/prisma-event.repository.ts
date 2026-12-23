@@ -257,6 +257,7 @@ export class PrismaEventRepository implements EventRepository {
     userId: string,
     group: PlayShareGroup,
     now: Date,
+    placement?: "HOME",
   ): Promise<SharedPlayBoardRead[]> {
     const rows = await this.db.$transaction(
       async (tx) => {
@@ -272,6 +273,7 @@ export class PrismaEventRepository implements EventRepository {
           FROM "Event" e
           JOIN "PlayEventDetails" p ON p."eventId" = e.id
           WHERE ${targetColumn} = ${group.targetId}
+            ${placement === "HOME" ? Prisma.sql`AND p."homeNowShared" IS NOT FALSE` : Prisma.empty}
             AND p."visibility" = 'OPEN'
             AND e."type" = 'PLAY'
             AND e."status" = 'PUBLISHED'

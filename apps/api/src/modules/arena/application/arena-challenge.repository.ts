@@ -54,6 +54,7 @@ export interface ArenaChallengeRepository {
     cursor: string | undefined,
     now: Date,
   ): Promise<ArenaChallengePageRecord>;
+  listHomeChallenges(userId: string, now: Date): Promise<ArenaChallengeRecord[]>;
   getForUser(challengeId: string, userId: string, now: Date): Promise<ArenaChallengeRecord | null>;
   getRivalrySummary(challengeId: string, userId: string): Promise<ArenaRivalrySummary | null>;
   transitionPending(input: {

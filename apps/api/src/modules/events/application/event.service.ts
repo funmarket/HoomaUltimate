@@ -74,8 +74,12 @@ export class EventService {
     return this.repository.listSharedPlay(userId, group, new Date());
   }
 
-  async listSharedPlayBoard(userId: string, group: PlayShareGroup): Promise<GroupPlayBoardMatch[]> {
-    const rows = await this.repository.listSharedPlayBoard(userId, group, new Date());
+  async listSharedPlayBoard(
+    userId: string,
+    group: PlayShareGroup,
+    placement?: "HOME",
+  ): Promise<GroupPlayBoardMatch[]> {
+    const rows = await this.repository.listSharedPlayBoard(userId, group, new Date(), placement);
     return rows.map((row) => {
       const remainingSeats =
         row.capacity === null ? null : Math.max(0, row.capacity - row.occupiedSeats);

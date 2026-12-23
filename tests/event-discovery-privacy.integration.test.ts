@@ -105,9 +105,10 @@ async function openMatchIds(base: string, cookie: string) {
   return body.items.map((item) => item.id);
 }
 
-test("Play discovery preserves Event privacy and Event-free listings", async () => {
+test("Play discovery preserves Event privacy and Event-free listings", async (t) => {
   await resetDatabase();
-  const app = createApp(config, createContainer(config));
+  const container = createContainer(config);
+  const app = createApp(config, container);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
@@ -125,6 +126,117 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     });
     assert.equal(communityResponse.status, 201);
     const community = (await communityResponse.json()) as { id: string };
+
+    await t.test("Home selects eligible Arena challenges before the history page cap", async () => {
+      const [viewer, other] = await Promise.all(
+        ["discovery_privacy_founder", "discovery_privacy_outsider"].map((username) =>
+          db.userPresentation.findUniqueOrThrow({ where: { username }, select: { userId: true } }),
+        ),
+      );
+      const outside = await db.user.create({
+        data: {
+          presentation: { create: { username: "home_arena_outside", displayName: "Outside" } },
+        },
+      });
+      const now = Date.now();
+      const make = (
+        status: "ACCEPTED" | "CANCELLED" | "RESULT_PENDING" | "PENDING",
+        age: number,
+        expiresAt = new Date(now + 60_000),
+      ) => ({
+        id: randomUUID(),
+        pairKey: randomUUID(),
+        sport: "GYM_FITNESS" as const,
+        ruleSet: "PUSH_UPS_60_SECONDS_V1" as const,
+        challengerUserId: viewer.userId,
+        challengedUserId: other.userId,
+        status,
+        createdAt: new Date(now - age),
+        expiresAt,
+      });
+      const accepted = make("ACCEPTED", 60_000);
+      const resultPending = make("RESULT_PENDING", 59_000);
+      const pending = { ...make("PENDING", 58_000), challengedUserId: outside.id };
+      const expiredPending = make("PENDING", 57_000, new Date(now - 30_000));
+      const unrelated = { ...make("ACCEPTED", 56_000), challengerUserId: outside.id };
+      const closed = Array.from({ length: 25 }, (_, i) => make("CANCELLED", 30_000 - i));
+      const fixtures = [accepted, resultPending, pending, expiredPending, unrelated, ...closed];
+      try {
+        await db.arenaChallenge.createMany({ data: fixtures });
+        const response = await fetch(`${base}/api/v1/discovery/now?limit=50`, {
+          headers: headers(founderCookie),
+        });
+        assert.equal(response.status, 200);
+        const { items } = discoveryNowResponseSchema.parse(await response.json());
+        assert.deepEqual(
+          items
+            .filter(({ activityType }) => activityType === "ARENA_CHALLENGE")
+            .map(({ sourceId }) => sourceId)
+            .sort(),
+          [accepted.id, pending.id, resultPending.id].sort(),
+        );
+        assert.equal(
+          (await db.arenaChallenge.findUniqueOrThrow({ where: { id: expiredPending.id } })).status,
+          "PENDING",
+        );
+        const history = await container.arenaChallengeService.listMine(viewer.userId);
+        assert.equal(history.items.length, 25);
+        assert.ok(history.items.every(({ status }) => status === "CANCELLED"));
+        assert.ok(history.nextCursor);
+        const next = await container.arenaChallengeService.listMine(
+          viewer.userId,
+          history.nextCursor,
+        );
+        assert.ok(next.items.some(({ id }) => id === accepted.id));
+      } finally {
+        await db.arenaChallenge.deleteMany({ where: { id: { in: fixtures.map(({ id }) => id) } } });
+        await db.user.delete({ where: { id: outside.id } });
+      }
+    });
+
+    await t.test("ended Watch events cannot use capped Home slots", async () => {
+      const { userId } = await db.userPresentation.findUniqueOrThrow({
+        where: { username: "discovery_privacy_founder" },
+        select: { userId: true },
+      });
+      const venue = await db.place.create({
+        data: {
+          name: "Watch cap fixture",
+          slug: randomUUID(),
+          address: "Fixture address",
+          moderationStatus: "APPROVED",
+          suggestedByUserId: userId,
+        },
+      });
+      const now = new Date();
+      const watch = (starts: number, ends: number | null) => ({
+        id: randomUUID(),
+        type: "WATCH" as const,
+        timezone: "Africa/Tunis",
+        title: "Watch cap fixture",
+        placeId: venue.id,
+        createdByUserId: userId,
+        startsAt: new Date(+now + starts),
+        endsAt: ends === null ? null : new Date(+now + ends),
+      });
+      const upcoming = watch(60_000, 120_000);
+      const running = watch(-30_000, 90_000);
+      const recentNoEnd = watch(-10_000, null);
+      const oldNoEnd = watch(-30 * 60_000, null);
+      const ended = Array.from({ length: 9 }, (_, index) => watch(-600_000 + index, -60_000));
+      try {
+        await db.event.createMany({ data: [upcoming, running, recentNoEnd, oldNoEnd, ...ended] });
+        // The core source reads three slots per response slot.
+        const { items } = await container.discoveryService.now(now, 3, undefined, "soonest");
+        assert.deepEqual(
+          items.map(({ sourceId }) => sourceId).sort(),
+          [upcoming.id, running.id, recentNoEnd.id].sort(),
+        );
+      } finally {
+        await db.event.deleteMany({ where: { placeId: venue.id } });
+        await db.place.delete({ where: { id: venue.id } });
+      }
+    });
 
     const localFixture = {
       type: "PLAY",
@@ -275,6 +387,29 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
       assert.equal(response.status, 400);
       assert.equal((await response.json()).error.code, "VALIDATION_ERROR");
     }
+    await t.test("Home opt-out removes a shared game only from Home until re-shared", async () => {
+      const signedInHome = async () => {
+        const response = await fetch(`${base}/api/v1/discovery/now?limit=50`, {
+          headers: headers(founderCookie),
+        });
+        assert.equal(response.status, 200);
+        return discoveryNowResponseSchema.parse(await response.json()).items;
+      };
+      const present = (items: { sourceId: string }[]) =>
+        items.some(({ sourceId }) => sourceId === postedId);
+      assert.ok(present(await signedInHome()), "an undecided game retains its member placement");
+      assert.ok(!present(await getHome()), "an undecided community-free game stays off guest Home");
+      for (const [method, expected] of [
+        ["PUT", true],
+        ["DELETE", false],
+        ["PUT", true],
+      ] as const) {
+        assert.equal((await homeShare(postedId, founderCookie, method)).status, 204);
+        assert.equal(present(await getHome()), expected, `guest after ${method}`);
+        assert.equal(present(await signedInHome()), expected, `member after ${method}`);
+        assert.ok((await boardItems(founderCookie, groupPath)).some(({ id }) => id === postedId));
+      }
+    });
     const eventReadback = await fetch(`${base}/api/v1/play/matches/${postedId}`, {
       headers: { cookie: outsiderCookie },
     });
