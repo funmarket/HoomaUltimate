@@ -138,7 +138,7 @@ Home | Play | Watch | HOOMA | Athletes
 
 Pitch remains a real standalone product at `/pitch` and a Home gateway. Removing Pitch from permanent bottom navigation does not remove, merge, or deprecate the Pitch domain.
 
-**Page return navigation.** Every secondary page shows exactly one Back arrow, in the page and never beside the app logo: the page's own named back link where it has one, otherwise the shared chevron above the content. All use the same chevron, transparent at rest with circular hover/press feedback. Primary bottom-navigation destinations and Telegram Home show none. The shared chevron and Telegram Back dismiss the topmost open layer first, return through known app history where available, and use a safe owning route for direct entries; a page's own link keeps its named destination. The full-screen Create Match wizard uses the same chevron and returns one form step at a time.
+**Page return navigation.** Every secondary page shows exactly one Back arrow, in the page and never beside the app logo: the page's own named back link where it has one, otherwise the shared chevron above the content. All use the same chevron, dimmed at rest in a round chip and full strength on hover or press, tight under the top bar. Primary bottom-navigation destinations and Telegram Home show none. The shared chevron and Telegram Back dismiss the topmost open layer first, return through known app history where available, and use a safe owning route for direct entries; a page's own link keeps its named destination. The full-screen Create Match wizard uses the same chevron and returns one form step at a time.
 
 ## 2.2 Home gateway
 
