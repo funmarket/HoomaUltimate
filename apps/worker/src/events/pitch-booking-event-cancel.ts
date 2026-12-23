@@ -38,9 +38,17 @@ export function createPitchBookingEventCancelHandler(database: PrismaClient): Ou
       await tx.$queryRaw(Prisma.sql`SELECT id FROM "Event" WHERE id = ${linked.id} FOR UPDATE`);
       const current = await tx.event.findUnique({
         where: { id: linked.id },
-        select: { id: true, status: true, createdByUserId: true },
+        select: {
+          id: true,
+          status: true,
+          createdByUserId: true,
+          pitchBookingId: true,
+          officiatingMatch: { select: { kickedOffAt: true } },
+        },
       });
-      if (!current || current.status !== "PUBLISHED") return;
+      if (!current || current.pitchBookingId !== bookingId || current.status !== "PUBLISHED")
+        return;
+      if (current.officiatingMatch?.kickedOffAt) return;
       await tx.event.update({
         where: { id: current.id },
         data: { status: "CANCELLED", pitchBookingId: null },

@@ -178,8 +178,11 @@ export class EventService {
   }
 
   async getManaged(userId: string, eventId: string) {
-    await this.requireManage(userId, eventId);
-    return this.getPublic(eventId);
+    const access = await this.requireManage(userId, eventId);
+    const event = await this.getPublic(eventId);
+    if (access.type !== "PLAY" || access.status !== "COMPLETED") return event;
+    const officialResult = await this.repository.getPlayOfficialResult?.(eventId);
+    return officialResult ? { ...event, officialResult } : event;
   }
 
   async requireCulturalManage(userId: string, eventId: string): Promise<void> {

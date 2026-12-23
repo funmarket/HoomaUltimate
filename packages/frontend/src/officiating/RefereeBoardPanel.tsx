@@ -305,6 +305,9 @@ export function RefereeBoardPanel({
   const canRecord = canControl && live;
   const canCorrectReview = Boolean(state.viewer.canCorrectReview);
   const canSeal = online && !syncing && Boolean(state.viewer.canSealReport) && queuedCount === 0;
+  const officialResultRecorded = state.playEventId
+    ? state.report?.status === "CONFIRMED"
+    : state.fixture.completed;
   const canRecordShootout = Boolean(state.viewer.canRecordExtraTimeShootout);
   const awaitingKnockoutDecision = Boolean(
     state.knockoutDecisionDeadlineAt && (!state.report || state.report.status === "RETURNED"),
@@ -332,7 +335,9 @@ export function RefereeBoardPanel({
   const bench = sideLineup.players.filter((player) => !player.onField && !player.dismissed);
   const privateTeamsOnly = isPrivateTeamOnly(state);
   const sheetsAreOptional = !state.privateFixtureId && !state.playEventId;
-  const teamOnlyIncidents = privateTeamsOnly || (sheetsAreOptional && !sideLineup.players.length);
+  const sideSheetEmpty = sideLineup.players.length === 0;
+  const teamOnlyGoals = privateTeamsOnly || (sheetsAreOptional && sideSheetEmpty);
+  const teamOnlyIncidents = privateTeamsOnly || (!state.privateFixtureId && sideSheetEmpty);
   const incidentPlayers = sideLineup.players.filter((player) => !player.dismissed);
   const focusEventSheet = (kind: RefereeEventKind, target: HTMLButtonElement) => {
     eventTrigger.current = target;
@@ -860,7 +865,7 @@ export function RefereeBoardPanel({
             ) : phase === "FULL_TIME" ? (
               <>
                 <p className="referee-board-panel__status" role="status">
-                  {state.fixture.completed
+                  {officialResultRecorded
                     ? "Official result recorded"
                     : state.shootoutInterruptedAt
                       ? "Shootout interrupted after 30 minutes without a recorded action. The genuine score and partial kick log are held for organizer resolution."
@@ -870,7 +875,9 @@ export function RefereeBoardPanel({
                           ? `Knockout decision window ends ${new Date(state.knockoutDecisionDeadlineAt!).toLocaleTimeString()}. The recorded score remains provisional.`
                           : missingShootout
                             ? "Provisional result. A recorded shootout is required to seal this knockout."
-                            : "Provisional result. Official records update when the report seals."}
+                            : state.playEventId && !state.report
+                              ? "No official Play report is available."
+                              : "Provisional result. Official records update when the report seals."}
                 </p>
                 <PenaltyShootoutControls
                   key={contextKey}
@@ -1070,6 +1077,8 @@ export function RefereeBoardPanel({
                               ...(canRecordShootout
                                 ? { command: "FULL_TIME" }
                                 : { command: "SEAL_REPORT" }),
+                              ...(state.playEventId &&
+                                state.report?.id && { reportId: state.report.id }),
                               ...(missingShootout && {
                                 shootout: {
                                   home: Number(homePenalties),
@@ -1367,7 +1376,7 @@ export function RefereeBoardPanel({
                       ))}
                   </select>
                 </label>
-                {!teamOnlyIncidents ? (
+                {!teamOnlyGoals ? (
                   <>
                     <label className="referee-board-panel__field">
                       <span>{isArabic ? "مسجّل الهدف" : "Scorer"}</span>

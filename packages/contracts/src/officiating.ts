@@ -239,6 +239,7 @@ export const officiatingReportActionSchema = z.object({
 
 /** The official report as stored. Shown to the people running the board only. */
 export const officiatingReportSchema = z.object({
+  id: id.optional(),
   submittedAt: z.string().datetime(),
   submittedByName: z.string().nullable(),
   boardRevision: z.number().int().min(1),
@@ -462,6 +463,7 @@ export const officiatingPeriodSchema = z
       "ANNOUNCE_WINNER",
     ]),
     expectedRevision: revision,
+    reportId: id.optional(),
     preparation: officiatingPreparationInputSchema.optional(),
     shootoutCommand: z
       .object({
@@ -1046,6 +1048,8 @@ export interface TeamGameOfficiatingSetupState {
 }
 
 export const playerMatchRecordsSchema = z.object({
+  hoomaScore: z.number().int().min(0).max(100).optional(),
+  provisionalPlay: z.literal(true).optional(),
   trackedMatches: z.number().int().nonnegative(),
   liveMatches: z.number().int().nonnegative(),
   playedMatches: z.number().int().nonnegative(),
@@ -1060,7 +1064,7 @@ export const playerMatchRecordsSchema = z.object({
 export type PlayerMatchRecords = z.infer<typeof playerMatchRecordsSchema>;
 
 export const teamMatchRecordsSchema = playerMatchRecordsSchema
-  .omit({ trackedMatches: true, playingSeconds: true })
+  .omit({ trackedMatches: true, playingSeconds: true, provisionalPlay: true, hoomaScore: true })
   .extend({
     wins: z.number().int().nonnegative(),
     draws: z.number().int().nonnegative(),

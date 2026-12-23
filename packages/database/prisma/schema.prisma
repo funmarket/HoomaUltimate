@@ -1285,6 +1285,7 @@ model Event {
   community       Community?         @relation(fields: [communityId], references: [id], onDelete: Cascade)
   place           Place?             @relation(fields: [placeId], references: [id], onDelete: Restrict)
   createdBy       User               @relation("EventCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  playOfficialResult PlayOfficialResult?
   playDetails     PlayEventDetails?
   watchDetails    WatchEventDetails?
   rsvps           EventRsvp[]

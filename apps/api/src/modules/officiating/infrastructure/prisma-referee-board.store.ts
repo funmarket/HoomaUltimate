@@ -703,14 +703,23 @@ function fixtureTx(
     deviceCommandTime() {
       return deviceCommandAt;
     },
-    async lockBoard(tournamentId, tournamentMatchId) {
+    async lockBoard(tournamentId, tournamentMatchId, allowSealedPlayRetry) {
       // Always lock the context owner first. TeamGame setup creates the board only after both coaches agree.
       if (privateFixtures) {
         await tx.$queryRaw`SELECT id FROM "OfficiatingPrivateFixture" WHERE id = ${tournamentMatchId} FOR UPDATE`;
       } else if (playEvents) {
         await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${tournamentMatchId} AND type = 'PLAY' FOR UPDATE`;
         const event = await tx.event.findFirst({
-          where: { id: tournamentMatchId, type: "PLAY", status: "PUBLISHED" },
+          where: {
+            id: tournamentMatchId,
+            type: "PLAY",
+            OR: [
+              { status: "PUBLISHED" },
+              ...(allowSealedPlayRetry
+                ? [{ status: "COMPLETED" as const, playOfficialResult: { isNot: null } }]
+                : []),
+            ],
+          },
           select: { id: true },
         });
         if (!event)

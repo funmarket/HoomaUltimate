@@ -1,0 +1,10 @@
+// Finalized sporting facts owned by Events. Private facts are never part of public Event reads.
+model PlayOfficialResult {
+  eventId   String @id
+  reportId  String @unique
+  homeScore Int
+  awayScore Int
+  facts     Json
+  event     Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  report    OfficiatingReport @relation(fields: [reportId], references: [id], onDelete: Restrict)
+}

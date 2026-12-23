@@ -247,6 +247,7 @@ model OfficiatingReport {
   submittedBy               User                      @relation("OfficiatingReportSubmitter", fields: [submittedByUserId], references: [id], onDelete: Restrict)
   returnedBy                User?                     @relation("OfficiatingReportReturner", fields: [returnedByUserId], references: [id], onDelete: Restrict)
   confirmedBy               User?                     @relation("OfficiatingReportConfirmer", fields: [confirmedByUserId], references: [id], onDelete: Restrict)
+  playOfficialResult        PlayOfficialResult?
   actions                   OfficiatingReportAction[]
 }
 

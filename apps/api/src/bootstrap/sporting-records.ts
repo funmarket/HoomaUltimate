@@ -1,4 +1,7 @@
 import type { PrismaClient } from "@hooma/database";
+import { calculatePlayScoreFromRecords, readOfficialScoreFacts } from "./play-hooma-score.js";
+import { createPlaySportingRecords } from "./play-sporting-records.js";
+import { readPlayScoringParticipation } from "../modules/events/infrastructure/prisma-play-scoring-participation.js";
 import { goalsFor } from "../modules/officiating/domain/match-clock.js";
 import { effectiveMatchEvents } from "../modules/officiating/domain/official-facts.js";
 import {
@@ -17,6 +20,7 @@ export function createSportingRecords(
   teamBoardStore: RefereeBoardStore,
   tournamentBoardStore: RefereeBoardStore,
 ) {
+  const readPlayRecords = createPlaySportingRecords(database);
   const playerMatchRecords = async (userId: string) => {
     const boardCandidates = await database.officiatingMatch.findMany({
       where: {
@@ -44,7 +48,7 @@ export function createSportingRecords(
           : readLivePlayerFacts(tournamentBoardStore, tournamentMatchId!, userId),
       ),
     );
-    const [tournament, games] = await Promise.all([
+    const [tournament, games, play, participation, officialScoreFacts] = await Promise.all([
       tournamentService.confirmedFactsForUser(userId, userId),
       database.teamGameOfficialFact.findMany({
         where: { userId, role: "PLAYER" },
@@ -59,16 +63,25 @@ export function createSportingRecords(
           result: { select: { gameId: true } },
         },
       }),
+      readPlayRecords(userId),
+      readPlayScoringParticipation(database, userId),
+      readOfficialScoreFacts(database, userId),
     ]);
-    return summarizeMatchRecords(
+    const records = summarizeMatchRecords(
       [
         ...tournament
           .filter((fact) => fact.role === "PLAYER")
           .map((fact) => ({ ...fact, matchId: fact.tournamentMatchId })),
         ...games.map((fact) => ({ ...fact, matchId: fact.result.gameId })),
+        ...play.final,
       ],
-      active.filter((fact) => fact !== null),
+      [...active.filter((fact) => fact !== null), ...play.live],
     );
+    return {
+      ...records,
+      hoomaScore: calculatePlayScoreFromRecords(play, participation, officialScoreFacts),
+      ...(play.live.length && { provisionalPlay: true }),
+    };
   };
   const teamMatchRecords = async (teamId: string, userId: string) => {
     if (!(await teamService.canManageTeamEvents(teamId, userId))) return null;

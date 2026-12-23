@@ -138,6 +138,7 @@ export interface EventRepository {
     includeCancelled?: boolean,
     includePlayCreator?: boolean,
   ): Promise<PublicEvent | null>;
+  getPlayOfficialResult?(eventId: string): Promise<{ homeScore: number; awayScore: number } | null>;
   access(eventId: string): Promise<EventAccessRecord | null>;
   canAccessPlay(eventId: string, userId: string): Promise<boolean>;
   /** Organisers and players of a cancelled Play game may read it as history; nobody else. */
