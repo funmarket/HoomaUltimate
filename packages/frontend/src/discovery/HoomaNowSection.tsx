@@ -1,136 +1,139 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { DiscoveryNowItem } from "@hooma/contracts/discovery";
-import { HoomaNowFeed, useHoomaTranslation } from "@hooma/ui/i18n";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { createDiscoveryApi } from "./api";
+import { displayHomeNow, homeNowCutoff } from "./home-now-view-model";
+import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition";
+import { HomeNowCard } from "./HomeNowCard";
+import { NowRail } from "./NowRail";
 import { usePlayKickoffClock } from "../events/usePlayKickoffClock";
 
-function messageFrom(reason: unknown, fallback: string): string {
-  return reason instanceof Error ? reason.message : fallback;
+export function HoomaNowSection() {
+  const accountId = useIdentityScope();
+  return <HomeNowContent key={accountId ?? "guest"} member={!!accountId} />;
 }
 
-export function HoomaNowSection() {
-  const { api, transport } = useHoomaFrontend();
-  const { t } = useHoomaTranslation("home");
-  // Read through a ref: a language switch re-labels the error without restarting the live feed.
-  const loadFailed = useRef(t("now.loadFailed"));
-  loadFailed.current = t("now.loadFailed");
+function HomeNowContent({ member }: { readonly member: boolean }) {
+  const { transport } = useHoomaFrontend();
+  const { t, language } = useHoomaTranslation();
+  const { t: home } = useHoomaTranslation("home");
+  const { t: places } = useHoomaTranslation("places");
+  const nearby = useNearbyDevicePosition("", { locateWhenGranted: true });
   const discoveryApi = useMemo(() => createDiscoveryApi(transport), [transport]);
+  const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [items, setItems] = useState<DiscoveryNowItem[]>([]);
-  const playItems = useMemo(
-    () => items.filter(({ activityType }) => activityType === "PLAY_EVENT"),
-    [items],
-  );
-  const now = usePlayKickoffClock(playItems);
-  const visibleItems = items.filter(
-    (item) =>
-      item.activityType !== "PLAY_EVENT" ||
-      (item.startsAt !== null && Date.parse(item.startsAt) > now),
+  const cutoffs = useMemo(() => items.map((item) => ({ startsAt: homeNowCutoff(item) })), [items]);
+  const now = usePlayKickoffClock(cutoffs);
+  const visibleItems = useMemo(
+    () => displayHomeNow(items, now, nearby.point),
+    [items, now, nearby.point],
   );
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [focusCommunityId, setFocusCommunityId] = useState<string | undefined>();
-  const [focusReady, setFocusReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const refreshSeconds = useRef(30);
-
-  useEffect(() => {
-    let active = true;
-    void api.identity
-      .meOptional()
-      .then((me) => {
-        if (active) setFocusCommunityId(me?.communities[0]?.id);
-      })
-      .catch(() => {
-        if (active) setFocusCommunityId(undefined);
-      })
-      .finally(() => {
-        if (active) setFocusReady(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [api]);
+  const pending = useRef<AbortController | null>(null);
 
   const load = useCallback(
     async (showLoading = false) => {
+      if (pending.current) return;
+      const controller = new AbortController();
+      pending.current = controller;
       if (showLoading) setLoading(true);
       try {
-        const response = await discoveryApi.now(30, focusCommunityId);
+        let response;
+        try {
+          response = await discoveryApi.now(30, controller.signal, member);
+        } catch (error) {
+          if (!member || controller.signal.aborted) throw error;
+          // A failing protected read must not keep previously-authorized cards on screen.
+          setItems([]);
+          response = { ...(await discoveryApi.now(30, controller.signal)), partial: true };
+        }
+        if (controller.signal.aborted) return;
         setItems(response.items);
         refreshSeconds.current = response.refreshAfterSeconds;
-        setError("");
-      } catch (reason) {
-        setError(messageFrom(reason, loadFailed.current));
+        setFailed(response.partial === true);
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
       } finally {
-        if (showLoading) setLoading(false);
+        if (pending.current === controller) pending.current = null;
+        if (!controller.signal.aborted) setLoading(false);
       }
     },
-    [discoveryApi, focusCommunityId],
+    [discoveryApi, member],
   );
 
   useEffect(() => {
-    if (!focusReady) return;
     let active = true;
     let timer = 0;
-
-    const refresh = async (showLoading = false) => {
-      if (!active) return;
-      await load(showLoading);
-      if (!active) return;
-      timer = window.setTimeout(() => {
-        if (document.visibilityState === "visible") void refresh(false);
-        else timer = window.setTimeout(() => void refresh(false), refreshSeconds.current * 1000);
-      }, refreshSeconds.current * 1000);
+    const refresh = async (first = false) => {
+      if (first || document.visibilityState === "visible") await load(first);
+      if (active) timer = window.setTimeout(() => void refresh(), refreshSeconds.current * 1000);
     };
-
     const onVisibility = () => {
-      if (document.visibilityState === "visible") void load(false);
+      if (document.visibilityState === "visible") void load();
     };
-
     void refresh(true);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       active = false;
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
+      pending.current?.abort();
+      pending.current = null;
     };
-  }, [focusReady, load]);
+  }, [load]);
 
   return (
-    <section className="hooma-now" aria-labelledby="hooma-now-title">
-      <header className="hooma-now__header">
-        <div>
-          <p className="hooma-now__eyebrow">{t("now.eyebrow")}</p>
-          <h2 id="hooma-now-title" className="hooma-now__title">
-            HOOMA NOW
-          </h2>
-          <p className="hooma-now__intro">
-            {focusCommunityId ? t("now.introFocused") : t("now.intro")}
-          </p>
+    <section className="community-now" aria-labelledby={headingId}>
+      <h2 id={headingId} ref={heading} tabIndex={-1}>
+        HOOMA NOW
+      </h2>
+      {visibleItems.length > 1 ? (
+        <div className="community-now__notice">
+          <button
+            className="hooma-touch-action community-now__secondary"
+            type="button"
+            disabled={nearby.pending}
+            onClick={() => {
+              if (nearby.point) nearby.clear();
+              else void nearby.locate();
+            }}
+          >
+            {nearby.pending
+              ? places("findingLocation")
+              : nearby.point
+                ? home("now.clearLocation")
+                : places("useLocation")}
+          </button>
+          {nearby.error ? <p role="status">{home("now.locationUnavailable")}</p> : null}
         </div>
-        <span className="hooma-now__live" aria-label={t("now.liveLabel")}>
-          <span aria-hidden="true" /> {t("now.live")}
-        </span>
-      </header>
-
-      {loading ? <p className="hooma-now__state">{t("now.loading")}</p> : null}
-      {!loading && error && visibleItems.length === 0 ? (
-        <div className="hooma-now__state hooma-now__state--error" role="status">
-          <p>{error}</p>
-          <button type="button" onClick={() => void load(true)}>
-            {t("now.retry")}
+      ) : null}
+      {loading && !visibleItems.length ? <p role="status">{home("now.loading")}</p> : null}
+      {!loading && failed ? (
+        <div className="community-now__notice">
+          <p role="status">{home(visibleItems.length ? "now.partial" : "now.loadFailed")}</p>
+          <button className="hooma-touch-action" type="button" onClick={() => void load(true)}>
+            {home("now.retry")}
           </button>
         </div>
       ) : null}
-      {!loading && !error && visibleItems.length === 0 ? (
-        <p className="hooma-now__state">{t("now.empty")}</p>
-      ) : null}
-      {visibleItems.length > 0 ? <HoomaNowFeed items={visibleItems} /> : null}
-      {error && visibleItems.length > 0 ? (
-        <p className="hooma-now__refresh-warning" role="status">
-          {t("now.refreshPaused")}
-        </p>
-      ) : null}
+      {!loading && !failed && !visibleItems.length ? <p>{home("now.empty")}</p> : null}
+      <NowRail
+        slides={visibleItems}
+        language={language}
+        fallbackFocus={heading}
+        labels={{
+          activities: t("nowBoard.boardActivities"),
+          visible: t("nowBoard.boardVisible"),
+          previous: t("nowBoard.boardPrevious"),
+          next: t("nowBoard.boardNext"),
+        }}
+        renderSlide={(item, isActive) => <HomeNowCard item={item} isActive={isActive} />}
+      />
     </section>
   );
 }

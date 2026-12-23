@@ -16,6 +16,9 @@ const home: HomeCatalog = {
     requests: "Attrezzatura e aiuto",
   },
   now: {
+    partial: "Alcune attività non sono disponibili al momento.",
+    clearLocation: "Disattiva la posizione",
+    locationUnavailable: "Posizione non disponibile. Le schede restano in ordine di inizio.",
     eyebrow: "LIVE VICINO A TE",
     introFocused: "Prima il tuo HOOMA, poi tutto quello che succede su HOOMA adesso.",
     intro: "Tutto quello che succede su HOOMA adesso.",

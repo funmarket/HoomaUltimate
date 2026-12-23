@@ -982,6 +982,10 @@ export class EventService {
       );
   }
 
+  playHomeShare(userId: string, eventId: string, shared?: boolean) {
+    return this.repository.playHomeShare(userId, eventId, shared);
+  }
+
   /** Shares a published, upcoming, public game to one community; the organiser must manage the game. */
   async placePlayCommunityShare(
     userId: string,

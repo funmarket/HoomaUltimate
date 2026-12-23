@@ -105,7 +105,9 @@ function page(rows: OfferRow[], limit: number): DonationOfferPage {
     nextCursor: rows.length > limit ? (result.at(-1)?.id ?? null) : null,
   };
 }
-function filters(input: DonationListQuery): Prisma.DonationOfferWhereInput {
+function filters(
+  input: DonationListQuery & { readonly discoveryAt?: Date },
+): Prisma.DonationOfferWhereInput {
   return {
     status: "OPEN",
     ...(input.donationType ? { donationType: input.donationType } : {}),
@@ -181,9 +183,15 @@ export class PrismaDonationRepository
     });
     return offer(result);
   }
-  async listPublic(input: DonationListQuery) {
+  async listPublic(input: DonationListQuery & { readonly discoveryAt?: Date }) {
     const rows = await this.db.donationOffer.findMany({
-      where: { ...filters(input), audienceScope: "PUBLIC" },
+      where: {
+        ...filters(input),
+        audienceScope: "PUBLIC",
+        ...(input.discoveryAt
+          ? { AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: input.discoveryAt } }] }] }
+          : {}),
+      },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: input.limit + 1,
       ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
@@ -194,10 +202,18 @@ export class PrismaDonationRepository
   async listVisibleToMember(
     userId: string,
     context: DonationVisibilityContext,
-    input: DonationListQuery,
+    input: DonationListQuery & { readonly discoveryAt?: Date },
   ) {
     const rows = await this.db.donationOffer.findMany({
-      where: { ...filters(input), AND: [visibleAudience(userId, context)] },
+      where: {
+        ...filters(input),
+        AND: [
+          visibleAudience(userId, context),
+          ...(input.discoveryAt
+            ? [{ OR: [{ expiresAt: null }, { expiresAt: { gt: input.discoveryAt } }] }]
+            : []),
+        ],
+      },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: input.limit + 1,
       ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),

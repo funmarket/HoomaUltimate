@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
+import { discoveryNowResponseSchema } from "@hooma/contracts/discovery";
 import { groupPlayBoardResponseSchema } from "@hooma/contracts/events";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
@@ -149,6 +150,46 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
     assert.equal(createdLocal.status, 201);
     const savedLocal = await createdLocal.json();
     assert.equal(savedLocal.communityId, null);
+    const getHome = async () => {
+      const response = await fetch(`${base}/api/public/v1/discovery/now?limit=50&order=soonest`);
+      assert.equal(response.status, 200);
+      return discoveryNowResponseSchema.parse(await response.json()).items;
+    };
+    const homeShare = (id: string, cookie: string, method: string) =>
+      fetch(`${base}/api/v1/events/${id}/home-now-share`, { method, headers: headers(cookie) });
+    assert.ok(!(await getHome()).some((item) => item.sourceId === savedLocal.id));
+    assert.equal((await homeShare(savedLocal.id, founderCookie, "PUT")).status, 403);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      assert.equal((await homeShare(savedLocal.id, outsiderCookie, "PUT")).status, 204);
+    }
+    const homeItems = (await getHome()).filter((item) => item.sourceId === savedLocal.id);
+    assert.equal(homeItems.length, 1);
+    assert.ok(!JSON.stringify(homeItems).includes(localFixture.address));
+    assert.equal((await homeShare(savedLocal.id, outsiderCookie, "DELETE")).status, 204);
+    assert.ok(!(await getHome()).some((item) => item.sourceId === savedLocal.id));
+    const optedIn = await createLocal({
+      ...localFixture,
+      play: { ...localFixture.play, shareToHomeNow: true },
+    });
+    assert.equal(optedIn.status, 201);
+    const { id: optedInId } = await optedIn.json();
+    assert.ok((await getHome()).some((item) => item.sourceId === optedInId));
+    const privateOptIn = await createLocal({
+      ...localFixture,
+      play: { ...localFixture.play, visibility: "PRIVATE", shareToHomeNow: true },
+    });
+    assert.equal(privateOptIn.status, 400);
+    assert.equal((await homeShare(optedInId, outsiderCookie, "GET")).status, 200);
+    const pastKickoff = new Date(Date.now() - 1_000);
+    await db.event.update({ where: { id: optedInId }, data: { startsAt: pastKickoff } });
+    assert.ok(!(await getHome()).some((item) => item.sourceId === optedInId));
+    assert.equal((await homeShare(optedInId, outsiderCookie, "PUT")).status, 409);
+    assert.equal((await homeShare(optedInId, outsiderCookie, "DELETE")).status, 204);
+    await db.event.update({
+      where: { id: optedInId },
+      data: { startsAt: new Date(localFixture.startsAt) },
+    });
+
     assert.equal(savedLocal.title, "5 v 5");
     assert.equal(savedLocal.address, localFixture.address);
     assert.equal(savedLocal.playDetails.reconfirmationEnabled, true);
@@ -383,6 +424,213 @@ test("Play discovery preserves Event privacy and Event-free listings", async () 
       (await homePlayIds()).includes(openEvent.id),
       "Home shows eligible Play before kickoff",
     );
+    const eventOwner = await db.event.findUniqueOrThrow({
+      where: { id: openEvent.id },
+      select: { createdByUserId: true },
+    });
+    const venue = await db.place.create({
+      data: {
+        name: "Approved pitch fixture",
+        slug: "approved-pitch-discovery-fixture",
+        suggestedByUserId: eventOwner.createdByUserId,
+        address: "Not part of the Home projection",
+        latitude: 36.8,
+        longitude: 10.18,
+        moderationStatus: "APPROVED",
+        discoveries: { create: [{ kind: "WATCH_SPOT" }, { kind: "GEAR_UP" }] },
+        gearUpShop: {
+          create: {
+            moderationStatus: "APPROVED",
+            offerTypes: ["GEAR"],
+            sports: ["FOOTBALL"],
+            categories: ["BALLS"],
+          },
+        },
+        images: { create: { imageUrl: "https://example.test/approved-pitch.webp" } },
+      },
+    });
+    try {
+      const owner = eventOwner.createdByUserId;
+      const product = await db.gearUpProduct.create({
+        data: {
+          shopPlaceId: venue.id,
+          title: "Fixture football",
+          description: "Practice football",
+          sports: ["FOOTBALL"],
+          category: "BALLS",
+        },
+      });
+      const taxonomy = await db.helpTaxonomySubcategory.create({
+        data: {
+          id: "home-fixture-category",
+          requestType: "SPORT",
+          sport: "OTHER",
+          slug: "home-fixture-category",
+          label: "Fixture category",
+          sortOrder: 900,
+        },
+      });
+      const need = await db.helpTaxonomyNeed.create({
+        data: {
+          id: "home-fixture-need",
+          subcategoryId: taxonomy.id,
+          slug: "home-fixture-need",
+          label: "Fixture need",
+          kind: "PRODUCT",
+          sortOrder: 900,
+          surfaces: { create: [{ surface: "DONATIONS" }] },
+        },
+      });
+      const donation = await db.donationOffer.create({
+        data: {
+          createdByUserId: owner,
+          audienceScope: "PUBLIC",
+          donationType: "SPORT",
+          sport: "OTHER",
+          subcategoryId: taxonomy.id,
+          needId: need.id,
+          title: "Fixture donation",
+          description: "One donated item",
+          quantityOffered: 2,
+          condition: "GOOD",
+        },
+      });
+      const sharedFixture = {
+        createdByUserId: owner,
+        category: "ITEM" as const,
+        description: "Fixture description not projected on Home",
+        fullAddress: "Home fixture private address",
+      };
+      const [publicHelp, memberHelp, expiredHelp, fundraiser, offer, memberRide] =
+        await Promise.all([
+          db.helpRequest.create({
+            data: { ...sharedFixture, title: "Public fixture request", audienceScope: "PUBLIC" },
+          }),
+          db.helpRequest.create({
+            data: {
+              ...sharedFixture,
+              title: "Member fixture request",
+              audienceScope: "HOOMA_COMMUNITY",
+              audienceCommunityId: community.id,
+            },
+          }),
+          db.helpRequest.create({
+            data: {
+              ...sharedFixture,
+              title: "Expired fixture request",
+              audienceScope: "PUBLIC",
+              expiresAt: new Date(Date.now() - 60_000),
+            },
+          }),
+          db.fundraiser.create({
+            data: {
+              createdByUserId: owner,
+              audienceScope: "PUBLIC",
+              category: "EQUIPMENT_GEAR",
+              title: "Fixture equipment fund",
+              summary: "Training equipment",
+              description: "Training equipment fund",
+              goalAmountMinor: 10000,
+              currency: "TND",
+            },
+          }),
+          db.rideOffer.create({
+            data: {
+              driverUserId: owner,
+              customDestinationLabel: "Fixture destination",
+              originAreaLabel: "Fixture area",
+              originLocationLabel: sharedFixture.fullAddress,
+              originLatitude: 36.8,
+              originLongitude: 10.2,
+              departureAt: new Date(Date.now() + 3_600_000),
+              totalSeats: 2,
+            },
+          }),
+          db.rideRequest.create({
+            data: {
+              requesterUserId: owner,
+              customDestinationLabel: "Member Ride destination",
+              pickupAreaLabel: "Member Ride area",
+              pickupLocationLabel: sharedFixture.fullAddress,
+              desiredDepartureAt: new Date(Date.now() + 3_600_000),
+              expiresAt: new Date(Date.now() + 1_800_000),
+              passengerCount: 2,
+              audienceScope: "COMMUNITY",
+              communityAudiences: { create: { communityId: community.id } },
+            },
+          }),
+        ]);
+      const board = async (cookie?: string) => {
+        const path = cookie ? "/api/v1/discovery/now" : "/api/public/v1/discovery/now";
+        const response = await fetch(`${base}${path}?limit=50&order=soonest`, {
+          headers: cookie ? headers(cookie) : undefined,
+        });
+        assert.equal(response.status, 200);
+        if (cookie) assert.equal(response.headers.get("cache-control"), "private, no-store");
+        const payload = discoveryNowResponseSchema.parse(await response.json());
+        assert.notEqual(payload.partial, true, "all canonical readers succeeded");
+        assert.ok(!JSON.stringify(payload).includes(sharedFixture.fullAddress));
+        return payload.items;
+      };
+      try {
+        assert.equal((await fetch(`${base}/api/v1/discovery/now?order=soonest`)).status, 401);
+        const publicItems = await board();
+        for (const [type, sourceId] of [
+          ["HELP_REQUEST", publicHelp.id],
+          ["FUNDRAISER", fundraiser.id],
+          ["RIDE_OFFERED", offer.id],
+          ["PLACE_LISTING", venue.id],
+          ["GEAR_UP_PRODUCT", product.id],
+          ["DONATION_OFFER", donation.id],
+        ])
+          assert.ok(
+            publicItems.some((item) => item.activityType === type && item.sourceId === sourceId),
+            type,
+          );
+        for (const items of [publicItems, await board(outsiderCookie)]) {
+          for (const excluded of [memberHelp.id, memberRide.id, expiredHelp.id])
+            assert.ok(!items.some((item) => item.sourceId === excluded));
+        }
+        const memberItems = await board(founderCookie);
+        assert.ok(memberItems.some((item) => item.sourceId === memberHelp.id));
+        assert.equal(
+          memberItems.find((item) => item.sourceId === memberRide.id)?.href,
+          `/rides/requests/${memberRide.id}?community=${community.id}`,
+        );
+      } finally {
+        await db.donationOffer.delete({ where: { id: donation.id } });
+        await db.helpTaxonomyNeed.delete({ where: { id: need.id } });
+        await db.helpTaxonomySubcategory.delete({ where: { id: taxonomy.id } });
+        await db.rideRequest.delete({ where: { id: memberRide.id } });
+        await db.rideOffer.delete({ where: { id: offer.id } });
+        await db.fundraiser.delete({ where: { id: fundraiser.id } });
+        await db.helpRequest.deleteMany({
+          where: { id: { in: [publicHelp.id, memberHelp.id, expiredHelp.id] } },
+        });
+      }
+      async function homeFixture() {
+        const response = await fetch(`${base}/api/public/v1/discovery/now?limit=50&order=soonest`);
+        assert.equal(response.status, 200);
+        const { items } = discoveryNowResponseSchema.parse(await response.json());
+        assert.ok(!items.some(({ sourceId }) => sourceId === privateEvent.id));
+        const item = items.find(({ sourceId }) => sourceId === openEvent.id);
+        assert.ok(item);
+        return item;
+      }
+      await db.event.update({ where: { id: openEvent.id }, data: { placeId: venue.id } });
+      const item = await homeFixture();
+      assert.deepEqual(item.publicVenue, {
+        name: venue.name,
+        coverUrl: "https://example.test/approved-pitch.webp",
+        point: { latitude: 36.8, longitude: 10.18 },
+      });
+      assert.equal(item.displayUntil, item.startsAt);
+      await db.place.update({ where: { id: venue.id }, data: { moderationStatus: "PENDING" } });
+      assert.equal((await homeFixture()).publicVenue, null);
+    } finally {
+      await db.event.update({ where: { id: openEvent.id }, data: { placeId: null } });
+      await db.place.delete({ where: { id: venue.id } });
+    }
     const visibleIds = await openMatchIds(base, outsiderCookie);
     assert.ok(visibleIds.includes(openEvent.id));
     assert.equal(visibleIds.includes(privateEvent.id), false);

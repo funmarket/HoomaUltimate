@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { loadApiConfig } from "@hooma/config";
 import { rideCommunityBoardFeedSchema } from "@hooma/contracts/rides";
@@ -1124,8 +1125,45 @@ test("selected HOOMA and Athletes members get the existing offer, request and Wh
       200,
     );
   }
+  await db.rideOfferVehiclePhoto.create({
+    data: {
+      id: randomUUID(),
+      rideOfferId: offer.id,
+      objectKey: "private-storage-path-for-board-test",
+      contentType: "image/webp",
+      sizeBytes: 100,
+    },
+  });
   const athleteBoard = await api.listCommunityBoardRequests(athlete.id, undefined, "ATHLETES");
   assert.equal(athleteBoard.offers?.[0]?.id, offer.id);
+  assert.equal(athleteBoard.offers?.[0]?.hasVehiclePhoto, true);
+  assert.doesNotMatch(JSON.stringify(athleteBoard), /private-storage-path-for-board-test/);
+  // This offer must keep its cover even when the public Home source's 30 rows exclude it.
+  await db.rideOffer.createMany({
+    data: Array.from({ length: 30 }, () => ({
+      driverUserId: driver.userId,
+      customDestinationLabel: "Earlier public offer",
+      originAreaLabel: "Fixture area",
+      departureAt: new Date(futureDate(20)),
+      totalSeats: 1,
+    })),
+  });
+  const guestHome = await fetch(`${base}/api/public/v1/discovery/now?limit=50&order=soonest`);
+  assert.equal(guestHome.status, 200);
+  assert.ok(
+    !(await guestHome.json()).items.some(
+      (item: { sourceId: string }) => item.sourceId === offer.id,
+    ),
+  );
+  const memberHome = await fetch(`${base}/api/v1/discovery/now?limit=50`, {
+    headers: headers(viewer.cookie),
+  });
+  assert.equal(memberHome.status, 200);
+  const homeOffers = (await memberHome.json()).items.filter(
+    (item: { sourceId: string }) => item.sourceId === offer.id,
+  );
+  assert.equal(homeOffers.length, 1);
+  assert.equal(homeOffers[0].coverUrl, `/api/public/v1/rides/offers/${offer.id}/photo`);
   assert.equal(athleteBoard.items[0]?.id, requestId);
   assert.deepEqual(
     await api.listCommunityBoardRequests(unsharedAthlete.id, undefined, "ATHLETES"),

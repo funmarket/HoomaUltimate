@@ -1,3 +1,4 @@
+import { readMemberHome } from "../apps/api/src/modules/discovery/application/home-now-member.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";
@@ -360,6 +361,28 @@ test("Pitch board hides started bookings without removing booking records or cha
       assert.equal(legacy.items[0]?.playEventId, link.id, "legacy link contract is unchanged");
       const proposal = (await read(athletes)).items[0];
       assert.ok(proposal && proposal.cardId !== initial.items[0]?.cardId);
+      const home = await readMemberHome(
+        {
+          groups: async () => [
+            { kind: "HOOMA", targetId: f.community.id, name: "Community fixture" },
+            { kind: "ATHLETES", targetId: f.athletes.id, name: "Athletes fixture" },
+          ],
+          events: { listSharedPlayBoard: async () => [] },
+          pitch: service,
+          rides: { listCommunityBoardRequests: async () => ({ items: [], nextCursor: null }) },
+          arena: { listMine: async () => ({ items: [], nextCursor: null }) },
+        },
+        f.mate.id,
+        new Date("2030-03-04T08:00:00Z"),
+      );
+      assert.equal(home.partial, false);
+      assert.equal(home.items.length, 1, "Home lists this booking once across the two shares");
+      assert.equal(home.items[0]?.sourceId, initial.items[0]?.cardId);
+      assert.equal(home.items[0]?.href, `/pitch/${f.place.id}`);
+      assert.ok(
+        !JSON.stringify(home).includes(f.booking.id),
+        "Home does not expose the booking key",
+      );
       assert.equal(proposal.proposal?.canPromote, false);
       assert.equal(proposal.proposal?.myStatus, null);
 

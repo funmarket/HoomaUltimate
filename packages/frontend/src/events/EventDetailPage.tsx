@@ -774,6 +774,12 @@ export function EventDetailPage({
             {event.status === "PUBLISHED" && (canManage || rsvp === "CONFIRMED") ? (
               <EventShareControl
                 eventId={eventId}
+                canShareToHomeNow={
+                  !!actions?.isCreator &&
+                  event.type === "PLAY" &&
+                  event.playDetails?.visibility === "OPEN" &&
+                  Date.parse(event.startsAt) > Date.now()
+                }
                 canPlaceInCommunity={
                   canManage &&
                   event.type === "PLAY" &&

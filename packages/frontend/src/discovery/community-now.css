@@ -12,6 +12,12 @@
   margin: 0;
 }
 
+.community-now__rail-frame {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
 .community-now__rail {
   display: grid;
   grid-auto-flow: column;

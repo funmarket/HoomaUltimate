@@ -16,6 +16,9 @@ const home: HomeCatalog = {
     requests: "Matos & coups de main",
   },
   now: {
+    partial: "Certaines activités sont temporairement indisponibles.",
+    clearLocation: "Désactiver la localisation",
+    locationUnavailable: "Position indisponible. Les cartes restent triées par heure de début.",
     eyebrow: "EN DIRECT PRÈS DE TOI",
     introFocused: "Ton HOOMA d’abord, puis tout ce qui bouge sur HOOMA en ce moment.",
     intro: "Tout ce qui bouge sur HOOMA en ce moment.",
