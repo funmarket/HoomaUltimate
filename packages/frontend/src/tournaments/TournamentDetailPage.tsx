@@ -276,7 +276,7 @@ function TournamentDetail({
           {detail.venue ? (
             <p className="muted">
               {detail.venue.kind === "ADDRESS"
-                ? detail.venue.address
+                ? [detail.venue.name, detail.venue.address].filter(Boolean).join(" · ")
                 : detail.venue.kind === "PITCH"
                   ? `${detail.venue.name} · ${venueCopy.notBooked}`
                   : `${venueCopy.community} · ${detail.venue.name}`}

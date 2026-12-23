@@ -1,73 +1,73 @@
-import { useEffect, useMemo, useState } from "react";
-import { FOOTBALL_FORMATS, footballFormatLabel, type FootballFormatInput } from "@hooma/contracts";
+import type { FootballFormatInput } from "@hooma/contracts";
+import { footballFormatLabel } from "@hooma/contracts";
 import type { PublicPitch } from "@hooma/contracts/pitch";
-import type { ManagedTeam, TeamControlDetail, createHoomaApi } from "../api";
+import { useHoomaTranslation } from "@hooma/ui";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import type { ManagedTeam, createHoomaApi } from "../api";
 import { useHoomaFrontend } from "../context";
-import { GameLocationPicker } from "../game-location/GameLocationPicker";
+import { PlayFlowDialog } from "../events/PlayFlowDialog";
+import { PlayFormatChoices } from "../events/PlayFormatChoices";
+import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
+import { PlaySummary, summaryStart } from "../events/PlaySummary";
+import { PlayVenuePicker } from "../events/PlayVenuePicker";
+import { PlayWhenField } from "../events/PlayWhenField";
 import {
   createTeamChallengeApi,
   type TeamChallengeReadiness,
   type TeamReadinessReason,
 } from "./team-challenge-api";
+import { useTeamsText } from "./use-teams-text";
 
 type TeamApi = ReturnType<typeof createHoomaApi>["teams"];
 
-const REASON_COPY: Record<TeamReadinessReason, string> = {
-  ROSTER_BELOW_MINIMUM: "Your Team needs at least five active players.",
-  NO_PUBLISHED_LINEUP: "Publish a lineup for this format first.",
-  LINEUP_INCOMPLETE: "Your published lineup for this format is not fully assigned.",
-  LINEUP_PLAYER_INACTIVE: "A player in your published lineup is no longer active.",
-};
+const REASON_TEXT = {
+  ROSTER_BELOW_MINIMUM: "rosterBelowMinimum",
+  NO_PUBLISHED_LINEUP: "noPublishedLineup",
+  LINEUP_INCOMPLETE: "lineupIncomplete",
+  LINEUP_PLAYER_INACTIVE: "lineupPlayerInactive",
+} as const satisfies Record<TeamReadinessReason, string>;
 
-function localDateTimeToIso(value: FormDataEntryValue | null): string | null {
-  const text = String(value ?? "").trim();
-  return text ? new Date(text).toISOString() : null;
-}
-
+/** Create challenge: four screens over one form, over the Coach Control Room. */
 export function TeamChallengeComposer({
   api,
-  team,
+  open,
+  onClose,
+  onExit = onClose,
+  onSent,
+  initialTeamId,
   managedTeams,
   opponents,
   initialOpponentTeamId,
   pitches,
-  onRun,
 }: {
-  api: TeamApi;
-  team: TeamControlDetail;
-  managedTeams: ManagedTeam[];
-  opponents: Array<{ id: string; name: string }>;
-  initialOpponentTeamId: string;
-  pitches: PublicPitch[];
-  onRun: (action: () => Promise<unknown>, success: string, refreshTeam?: boolean) => Promise<void>;
+  readonly api: Pick<TeamApi, "createChallenge">;
+  readonly open: boolean;
+  readonly onClose: () => void;
+  /** Back from the first screen, when it should not simply close. */
+  readonly onExit?: () => void;
+  readonly onSent: () => void;
+  /** The challenging Team offered first. */
+  readonly initialTeamId: string;
+  readonly managedTeams: readonly ManagedTeam[];
+  readonly opponents: readonly { readonly id: string; readonly name: string }[];
+  readonly initialOpponentTeamId: string;
+  readonly pitches: readonly PublicPitch[];
 }) {
-  const { transport } = useHoomaFrontend();
+  const t = useTeamsText();
+  const { t: playText, language } = useHoomaTranslation("play");
+  const { transport, protectedError } = useHoomaFrontend();
   const challengeApi = useMemo(() => createTeamChallengeApi(transport), [transport]);
-  const eligibleOpponents = useMemo(
-    () => opponents.filter((candidate) => candidate.id !== team.id),
-    [opponents, team.id],
-  );
-  const [opponentTeamId, setOpponentTeamId] = useState(() =>
-    eligibleOpponents.some((candidate) => candidate.id === initialOpponentTeamId)
-      ? initialOpponentTeamId
-      : "",
-  );
+  const [teamId, setTeamId] = useState(initialTeamId);
+  const eligibleOpponents = opponents.filter((candidate) => candidate.id !== teamId);
+  const [chosenOpponentId, setChosenOpponentId] = useState(initialOpponentTeamId);
+  // A Team that is not on offer, such as the challenger itself, is no choice.
+  const opponent = eligibleOpponents.find((candidate) => candidate.id === chosenOpponentId);
+  const opponentTeamId = opponent?.id ?? "";
   const [format, setFormat] = useState<FootballFormatInput>("FIVE_V_FIVE");
   const [readiness, setReadiness] = useState<TeamChallengeReadiness | null>(null);
-
-  useEffect(() => {
-    setOpponentTeamId((current) => {
-      if (
-        initialOpponentTeamId &&
-        eligibleOpponents.some((candidate) => candidate.id === initialOpponentTeamId)
-      ) {
-        return initialOpponentTeamId;
-      }
-      if (current && eligibleOpponents.some((candidate) => candidate.id === current))
-        return current;
-      return "";
-    });
-  }, [eligibleOpponents, initialOpponentTeamId]);
+  const [step, setStep] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
 
   // Advisory preflight; the server re-checks both Teams on create and again on acceptance.
   useEffect(() => {
@@ -75,7 +75,7 @@ export function TeamChallengeComposer({
     if (!opponentTeamId) return;
     let cancelled = false;
     challengeApi
-      .readiness(team.id, opponentTeamId, format)
+      .readiness(teamId, opponentTeamId, format)
       .then((result) => {
         if (!cancelled) setReadiness(result);
       })
@@ -85,110 +85,135 @@ export function TeamChallengeComposer({
     return () => {
       cancelled = true;
     };
-  }, [challengeApi, team.id, opponentTeamId, format]);
+  }, [challengeApi, teamId, opponentTeamId, format]);
 
-  const blocked = readiness ? !readiness.own.ready || !readiness.opponent.ready : false;
+  const problems = readiness
+    ? [
+        ...readiness.own.reasons.map((reason) => t(REASON_TEXT[reason])),
+        ...(readiness.opponent.ready ? [] : [t("opponentNotReady")]),
+      ]
+    : [];
+  const blocked = problems.length > 0;
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || blocked) return;
+    const data = new FormData(event.currentTarget);
+    const text = (field: string) => String(data.get(field) ?? "").trim() || null;
+    const instant = (field: string) => {
+      const value = text(field);
+      return value && new Date(value).toISOString();
+    };
+    const placeId = text("placeId");
+    setPending(true);
+    setError("");
+    try {
+      await api.createChallenge({
+        challengerTeamId: teamId,
+        challengedTeamId: opponentTeamId,
+        format,
+        message: text("message"),
+        proposedAt: instant("startsAt"),
+        proposedEndsAt: instant("endsAt"),
+        placeId,
+        venueName: placeId ? null : text("venueName"),
+        address: placeId ? null : text("address"),
+      });
+      onSent();
+    } catch (reason) {
+      setError(protectedError(reason, t("challengeFailed")));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const describe = (data: FormData) => {
+    const placeId = String(data.get("placeId") ?? "");
+    const pitch = pitches.find(({ place }) => place.id === placeId)?.place.name;
+    return [
+      opponent?.name ?? "",
+      footballFormatLabel(format),
+      summaryStart(data, language) || t("timeLater"),
+      pitch || String(data.get("venueName") || data.get("address") || "") || t("placeLater"),
+    ];
+  };
 
   return (
-    <section className="panel">
-      <p className="eyebrow">MATCHDAY</p>
-      <h3>Create Challenge</h3>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          const data = new FormData(form);
-          const proposedAt = localDateTimeToIso(data.get("proposedAt"));
-          const proposedEndsAt = localDateTimeToIso(data.get("proposedEndsAt"));
-          const placeId = String(data.get("placeId") || "").trim() || null;
-          const venueName = placeId ? null : String(data.get("venueName") || "").trim() || null;
-          const address = placeId ? null : String(data.get("address") || "").trim() || null;
-          void onRun(
-            async () => {
-              await api.createChallenge({
-                challengerTeamId: team.id,
-                challengedTeamId: String(data.get("challengedTeamId")),
-                format,
-                message: String(data.get("message")) || null,
-                proposedAt,
-                proposedEndsAt,
-                placeId,
-                venueName,
-                address,
-              });
-              form.reset();
-            },
-            "Challenge sent.",
-            false,
-          );
-        }}
-      >
-        <label>
-          Opponent Team
-          <select
-            name="challengedTeamId"
-            required
-            value={opponentTeamId}
-            onChange={(event) => setOpponentTeamId(event.target.value)}
-          >
-            <option value="">Choose a Team</option>
-            {eligibleOpponents.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Format
-          <select
-            name="format"
-            value={format}
-            onChange={(event) => setFormat(event.target.value as FootballFormatInput)}
-          >
-            {FOOTBALL_FORMATS.map((option) => (
-              <option key={option} value={option}>
-                {footballFormatLabel(option)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {readiness && !readiness.own.ready ? (
-          <ul role="alert" className="status status--error">
-            {readiness.own.reasons.map((reason) => (
-              <li key={reason}>{REASON_COPY[reason]}</li>
-            ))}
-          </ul>
-        ) : null}
-        {readiness && !readiness.opponent.ready ? (
-          <p role="alert" className="status status--error">
-            The opponent Team is not match-ready for this format yet.
-          </p>
-        ) : null}
-        <label>
-          Kickoff (optional)
-          <input name="proposedAt" type="datetime-local" />
-        </label>
-        <label>
-          End time (optional, needs a kickoff)
-          <input name="proposedEndsAt" type="datetime-local" />
-        </label>
-        <small>
-          Leave both empty to send an unscheduled challenge. A kickoff alone is fine; an end time
-          needs a kickoff.
-        </small>
-        <GameLocationPicker pitches={pitches} />
-        <label>
-          Message
-          <textarea name="message" rows={3} />
-        </label>
-        <button type="submit" data-light-action="challenge" disabled={blocked}>
-          Send challenge
-        </button>
+    <PlayFlowDialog open={open} label={t("challengeCreate")} onClose={onClose}>
+      <form onSubmit={send}>
+        <PlayStepFlow
+          overlay={open}
+          onExit={onExit}
+          onStepChange={setStep}
+          summary={<PlaySummary describe={describe} />}
+          alert={
+            error ||
+            (problems.length ? (
+              <>
+                <bdi>{footballFormatLabel(format)}</bdi>: {problems.join(" ")}
+              </>
+            ) : null)
+          }
+          publish={{
+            label: pending ? t("challengeSending") : t("challengeSend"),
+            pending,
+            disabled: blocked,
+          }}
+        >
+          <PlayStep id="where" title={playText("wherePlaying")} optional>
+            <PlayVenuePicker pitches={pitches} initialPlaceId="" optional />
+          </PlayStep>
+          <PlayStep id="when" title={playText("stepWhenTitle")} optional>
+            <p className="play-hint">{t("challengeOptional")}</p>
+            <PlayWhenField
+              defaultStart=""
+              defaultEnd=""
+              active={open && step === "when"}
+              optional
+            />
+          </PlayStep>
+          <PlayStep id="teams" title={t("challengeTeamsTitle")}>
+            <label className="play-field">
+              <span>{t("yourTeam")}</span>
+              <select
+                className="play-input"
+                value={teamId}
+                onChange={(event) => setTeamId(event.target.value)}
+              >
+                {managedTeams.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="play-field">
+              <span>{t("opponentTeam")}</span>
+              <select
+                className="play-input"
+                name="challengedTeamId"
+                required
+                value={opponentTeamId}
+                onChange={(event) => setChosenOpponentId(event.target.value)}
+              >
+                <option value="">{t("chooseTeam")}</option>
+                {eligibleOpponents.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <PlayFormatChoices value={format} onChange={setFormat} />
+          </PlayStep>
+          <PlayStep id="send" title={t("challengeSendTitle")}>
+            <label className="play-field play-field--fill">
+              <span>{playText("messageOptional")}</span>
+              <textarea className="play-input" name="message" maxLength={300} />
+            </label>
+          </PlayStep>
+        </PlayStepFlow>
       </form>
-      {managedTeams.length > 1 ? (
-        <small>Managed Teams cannot challenge themselves; the server enforces that rule.</small>
-      ) : null}
-    </section>
+    </PlayFlowDialog>
   );
 }

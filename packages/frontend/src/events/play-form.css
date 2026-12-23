@@ -340,6 +340,17 @@
   color: var(--play-muted);
 }
 
+/* Three sides share the row by their words alone. */
+.play-options--switch:has(> :nth-child(3)) > .play-option {
+  flex: 1 1 auto;
+  padding-inline: 5px;
+  font-size: 14.5px;
+}
+
+.play-options--switch:has(> :nth-child(3)) .play-icon {
+  display: none;
+}
+
 .play-options--switch
   > .play-option:is([aria-pressed="true"], :has(> input[type="radio"]:checked)) {
   border-color: transparent;

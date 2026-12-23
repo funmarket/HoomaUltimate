@@ -21,6 +21,8 @@ type StepProps = {
   /** The one question this screen asks. */
   readonly title: string;
   readonly children: ReactNode;
+  /** The whole screen can be left for later: its answers are cleared and the flow moves on. */
+  readonly optional?: boolean;
 };
 
 /** Describes one screen of the flow; PlayStepFlow renders it. */
@@ -40,18 +42,26 @@ export function PlayStepFlow({
   onExit,
   summary,
   alert,
+  overlay,
 }: {
   readonly children: ReactNode;
   /** The step holding the current error, if any. */
   readonly errorStep?: string | undefined;
-  readonly publish: ReactNode;
+  /** The submit button of the last screen. */
+  readonly publish: {
+    readonly label: string;
+    readonly pending: boolean;
+    readonly disabled?: boolean;
+  };
   readonly onStepChange?: (id: string) => void;
   /** Leaves the flow from the first screen. */
   readonly onExit?: () => void;
   /** Shown above the publish button on the last screen. */
   readonly summary?: ReactNode;
   /** A publish failure, kept in view beside the action. */
-  readonly alert?: string;
+  readonly alert?: ReactNode;
+  /** Set when the flow covers another page: whether it is open, so Back also closes its first screen. */
+  readonly overlay?: boolean;
 }) {
   const { t } = useHoomaTranslation("play");
   const steps = Children.toArray(children)
@@ -59,6 +69,8 @@ export function PlayStepFlow({
     .map((child) => (child as ReactElement<StepProps>).props);
   const [current, setCurrent] = useState(steps[0]!.id);
   const [missing, setMissing] = useState(false);
+  // How often each optional screen was skipped; a new count remounts it empty.
+  const [skips, setSkips] = useState<Readonly<Record<string, number>>>({});
   const index = Math.max(
     0,
     steps.findIndex(({ id }) => id === current),
@@ -75,7 +87,7 @@ export function PlayStepFlow({
   const next = () => go(steps[Math.min(index + 1, steps.length - 1)]!.id);
   const previous = () => (index ? go(steps[index - 1]!.id) : onExit?.());
   // The full-screen wizard owns its internal steps. Host Back pops a step first.
-  useDismissibleLayer(previous, index > 0);
+  useDismissibleLayer(previous, overlay ?? index > 0);
 
   // Next waits for the required fields of the screen in view, including ones filled from the map.
   useEffect(() => {
@@ -146,7 +158,7 @@ export function PlayStepFlow({
             hidden={position !== index}
           >
             <h1>{step.title}</h1>
-            {step.children}
+            <Fragment key={skips[step.id]}>{step.children}</Fragment>
           </section>
         ))}
       </div>
@@ -164,7 +176,15 @@ export function PlayStepFlow({
         ) : null}
         {/* Distinct keys: reusing Next as the submit button would publish on the same tap. */}
         {last ? (
-          <Fragment key="publish">{publish}</Fragment>
+          <button
+            key="publish"
+            className="play-steps__action play-steps__publish"
+            type="submit"
+            disabled={publish.pending || publish.disabled}
+            aria-busy={publish.pending}
+          >
+            {publish.label}
+          </button>
         ) : (
           <button
             key="next"
@@ -176,6 +196,18 @@ export function PlayStepFlow({
             {t("stepNext")}
           </button>
         )}
+        {steps[index]!.optional ? (
+          <button
+            type="button"
+            className="play-steps__skip"
+            onClick={() => {
+              setSkips((counts) => ({ ...counts, [current]: (counts[current] ?? 0) + 1 }));
+              next();
+            }}
+          >
+            {t("decideLater")}
+          </button>
+        ) : null}
       </div>
     </div>
   );

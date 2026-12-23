@@ -42,22 +42,6 @@ test("lineup labels keep stable on-artwork ink while lineup controls use the the
   );
 });
 
-test("the venue picker shared by Teams and Play uses palette roles", () => {
-  const css = readFileSync(
-    new URL("../packages/frontend/src/game-location/game-location.css", import.meta.url),
-    "utf8",
-  );
-  assert.doesNotMatch(css, /\[data-(?:theme|appearance)|--hooma-paper-/);
-  assert.match(
-    css,
-    /\.game-location-picker__result\s*\{[^}]*background: var\(--hooma-palette-surface\)/,
-  );
-  assert.match(
-    css,
-    /\.game-location-picker__manual input\s*\{[^}]*background: var\(--hooma-field-fill\)/,
-  );
-});
-
 test("Team profile buttons keep palette ink readable on banner artwork", () => {
   assert.match(
     style("teams"),

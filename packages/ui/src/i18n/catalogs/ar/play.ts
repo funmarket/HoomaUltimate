@@ -116,6 +116,7 @@ const play = {
   playVenueUseLocation: "استعمل موقعي الحالي",
   stepNext: "التالي",
   stepBack: "رجوع",
+  decideLater: "نقرّروا بعد",
   stepMissing: "مازالت بعض التفاصيل ناقصة",
   stepWhenTitle: "وقتاش تبدا المباراة؟",
   stepMatchTitle: "تفاصيل المباراة",

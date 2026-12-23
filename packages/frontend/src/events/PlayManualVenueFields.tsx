@@ -20,9 +20,12 @@ const OsmLocationPicker = lazyWithReload(() =>
 export function PlayManualVenueFields({
   value,
   onChange,
+  optional = false,
 }: {
   readonly value: ManualVenue;
   readonly onChange: (next: ManualVenue) => void;
+  /** The address may be left empty. */
+  readonly optional?: boolean;
 }) {
   const { t } = useHoomaTranslation("play");
   const { transport, protectedError } = useHoomaFrontend();
@@ -61,7 +64,7 @@ export function PlayManualVenueFields({
           <input
             className="play-input"
             name="address"
-            required
+            required={!optional}
             maxLength={240}
             value={value.address}
             onChange={(event) => onChange(venueAfterAddressEdit(value, event.target.value))}
@@ -77,6 +80,7 @@ export function PlayManualVenueFields({
           label: t("address"),
           placeholder: t("addressHint"),
           value: value.address,
+          required: !optional,
           onType: (address) => onChange(venueAfterAddressEdit(value, address)),
           text: {
             searching: t("playVenueSearching"),

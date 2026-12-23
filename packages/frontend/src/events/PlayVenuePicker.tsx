@@ -1,7 +1,7 @@
 import "./play-form.css";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaTranslation } from "@hooma/ui";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { matchesPlaceQuery } from "../places/place-discovery";
 import { PlaceLocationMap } from "../places/PlaceLocationMap";
 import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
@@ -10,18 +10,24 @@ import { PlayManualVenueFields } from "./PlayManualVenueFields";
 import type { ManualVenue } from "./play-manual-venue";
 import "./play-venue.css";
 
-type VenueChoice = { kind: "PITCH"; id: string } | { kind: "MANUAL" };
+type VenueChoice = { kind: "PITCH"; id: string } | { kind: "MANUAL" } | { kind: "EXTRA" };
 
 export function PlayVenuePicker({
   pitches,
   initialPlaceId,
   initialManualVenue,
+  optional = false,
+  extra,
 }: {
   readonly pitches: readonly PublicPitch[];
   readonly initialPlaceId: string;
   readonly initialManualVenue?:
     | { readonly name: string; readonly address: string; readonly pin?: ManualVenue["pin"] }
     | undefined;
+  /** The venue may be left open. */
+  readonly optional?: boolean;
+  /** A third kind of venue, with its own fields. */
+  readonly extra?: { readonly label: string; readonly children: ReactNode };
 }) {
   const { t } = useHoomaTranslation("play");
   const [manualVenue, setManualVenue] = useState<ManualVenue>({
@@ -39,9 +45,12 @@ export function PlayVenuePicker({
   const trigger = useRef<HTMLElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const manual = choice?.kind === "MANUAL";
-  const selected = manual
+  const other = choice?.kind === "EXTRA";
+  const onPitch = !manual && !other;
+  const selected = !onPitch
     ? null
-    : (pitches.find(({ place }) => place.id === (choice?.id ?? picked))?.place ?? null);
+    : (pitches.find(({ place }) => place.id === (choice?.kind === "PITCH" ? choice.id : picked))
+        ?.place ?? null);
   const matchingPitches = pitches.filter(({ place }) => matchesPlaceQuery(place, query));
 
   function close() {
@@ -67,7 +76,7 @@ export function PlayVenuePicker({
         <button
           type="button"
           className="play-option"
-          aria-pressed={!manual}
+          aria-pressed={onPitch}
           onClick={() => setChoice(undefined)}
         >
           <PitchIcon />
@@ -82,8 +91,18 @@ export function PlayVenuePicker({
           <PinIcon />
           <span dir="auto">{t("otherLocation")}</span>
         </button>
+        {extra ? (
+          <button
+            type="button"
+            className="play-option"
+            aria-pressed={other}
+            onClick={() => choose({ kind: "EXTRA" })}
+          >
+            <span dir="auto">{extra.label}</span>
+          </button>
+        ) : null}
       </div>
-      {manual ? null : (
+      {onPitch ? (
         <details
           className="play-venue__pitches"
           open={!selected}
@@ -135,9 +154,9 @@ export function PlayVenuePicker({
             </div>
           </div>
         </details>
-      )}
+      ) : null}
       {/* A pitch tab with no pitch holds Next, like any other missing answer. */}
-      {!manual && !selected ? (
+      {onPitch && !selected && !optional ? (
         <input className="play-hidden" required value="" onChange={() => {}} tabIndex={-1} />
       ) : null}
       {selected ? (
@@ -163,7 +182,10 @@ export function PlayVenuePicker({
           ) : null}
         </>
       ) : null}
-      {manual ? <PlayManualVenueFields value={manualVenue} onChange={setManualVenue} /> : null}
+      {manual ? (
+        <PlayManualVenueFields value={manualVenue} onChange={setManualVenue} optional={optional} />
+      ) : null}
+      {other ? extra?.children : null}
     </div>
   );
 }

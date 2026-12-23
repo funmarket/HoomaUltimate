@@ -1,6 +1,5 @@
 import "./play-form.css";
 import {
-  FOOTBALL_FORMATS,
   FOOTBALL_FORMAT_PLAYER_COUNTS,
   footballFormatLabel,
   footballFormatSchema,
@@ -8,10 +7,10 @@ import {
 import type { playPitchSurfaceSchema } from "@hooma/contracts/events";
 import { useHoomaTranslation } from "@hooma/ui";
 import { useState } from "react";
-import { PlayCapacityStepper } from "./PlayCapacityStepper";
 import { PlayChoices } from "./PlayChoices";
-import { BallIcon, surfaceIcon } from "./PlayIcons";
-import "./play-match.css";
+import { PlayFormatChoices } from "./PlayFormatChoices";
+import { surfaceIcon } from "./PlayIcons";
+import { PlayStepper } from "./PlayStepper";
 
 // Every surface the contract allows, in the order the design shows them.
 const SURFACE_ORDER = [
@@ -53,23 +52,13 @@ export function PlayMatchFields({
   );
   return (
     <>
-      <PlayChoices
-        legend={t("format")}
-        name="format"
-        layout="formats"
+      <PlayFormatChoices
         value={format}
-        onChange={(next) => {
-          const picked = footballFormatSchema.parse(next);
+        onChange={(picked) => {
           setFormat(picked);
           // A format fills its full roster; the organiser can still change or clear it.
           setCapacity(String(FOOTBALL_FORMAT_PLAYER_COUNTS[picked] * 2));
         }}
-        options={FOOTBALL_FORMATS.map((option) => ({
-          value: option,
-          label: footballFormatLabel(option),
-          icon: <BallIcon />,
-          note: t("formatPlayerTotal", { count: FOOTBALL_FORMAT_PLAYER_COUNTS[option] * 2 }),
-        }))}
       />
       <PlayChoices
         legend={t("pitchSurface")}
@@ -100,9 +89,17 @@ export function PlayMatchFields({
           ),
         }))}
       />
-      <PlayCapacityStepper value={capacity} onChange={setCapacity}>
+      <PlayStepper
+        label={t("capacity")}
+        name="capacity"
+        min={1}
+        max={1000}
+        blank={10}
+        value={capacity}
+        onChange={setCapacity}
+      >
         <bdi>{footballFormatLabel(format)}</bdi> {t("playFullRoster")}
-      </PlayCapacityStepper>
+      </PlayStepper>
     </>
   );
 }

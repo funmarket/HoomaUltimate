@@ -1,4 +1,4 @@
-import type { MeResponse } from "@hooma/contracts";
+import { footballFormatLabel, footballFormatSchema, type MeResponse } from "@hooma/contracts";
 import { playDisplayFrequencySchema } from "@hooma/contracts/events";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaTranslation } from "@hooma/ui";
@@ -17,7 +17,7 @@ import { PlayCostField } from "./PlayCostField";
 import { PlayCreateRefereeField } from "./PlayCreateRefereeField";
 import { PlayMatchFields } from "./PlayMatchFields";
 import { PlayStep, PlayStepFlow } from "./PlayStepFlow";
-import { PlaySummary } from "./PlaySummary";
+import { PlaySummary, summaryStart } from "./PlaySummary";
 import { PlayVenuePicker } from "./PlayVenuePicker";
 import { PlayWhenField } from "./PlayWhenField";
 import { playFailure, playText } from "./play-copy";
@@ -102,6 +102,20 @@ export function CreatePlayGame({ replay }: { readonly replay?: PublicEvent }) {
     );
   if (!ready) return <PlayCatalogPending />;
 
+  // Format, kickoff and cost.
+  const describe = (data: FormData) => {
+    const amount = String(data.get("pitchAmount") ?? "").trim();
+    const format = footballFormatSchema.safeParse(data.get("format"));
+    return [
+      format.success ? footballFormatLabel(format.data) : "",
+      summaryStart(data, language),
+      data.get("pitchCost") === "paid"
+        ? amount
+          ? t("playPerPlayer", { cost: `${amount} ${String(data.get("pitchCurrency"))}` })
+          : t("pitchContributionPaid")
+        : t("pitchContributionFree"),
+    ];
+  };
   const scheduleFields = (
     <PlayWhenField
       defaultStart={playPrefill.startsAt}
@@ -124,18 +138,9 @@ export function CreatePlayGame({ replay }: { readonly replay?: PublicEvent }) {
               ? navigate(-1)
               : navigate("/play", { replace: true })
           }
-          summary={<PlaySummary />}
+          summary={<PlaySummary describe={describe} />}
           alert={error}
-          publish={
-            <button
-              className="play-steps__action play-steps__publish"
-              type="submit"
-              disabled={pending}
-              aria-busy={pending}
-            >
-              {pending ? t("publishing") : t("publishGame")}
-            </button>
-          }
+          publish={{ label: pending ? t("publishing") : t("publishGame"), pending }}
         >
           {playPrefill.isPlayAgain ? (
             <PlayStep id="when" title={t("stepWhenTitle")}>

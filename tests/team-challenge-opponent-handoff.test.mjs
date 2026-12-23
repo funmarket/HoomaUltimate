@@ -27,7 +27,7 @@ test("Coach Control Room chooses opponents by Team identity, never by a typed da
     readFile(composerPath, "utf8"),
   ]);
 
-  assert.match(composer, />\s*Opponent Team\s*</);
+  assert.match(composer, /\{t\("opponentTeam"\)\}/);
   assert.match(composer, /<select[\s\S]*name="challengedTeamId"/);
   assert.match(controlRoom, /api\.teams\.publicList\(\{ limit: 100 \}\)/);
   assert.match(composer, /<option[\s\S]*value=\{candidate\.id\}[\s\S]*candidate\.name/);
@@ -40,11 +40,10 @@ test("An opponent handoff opens the challenge composer before the Team overview"
     readFile(controlRoomPath, "utf8"),
     readFile("packages/frontend/src/teams/TeamDetailPage.tsx", "utf8"),
   ]);
-  const handoff = controlRoom.slice(
-    controlRoom.indexOf("if (challengedTeamId) {\n    const eligibleTeams"),
-  );
-  assert.ok(handoff.indexOf("<TeamChallengeComposer") < handoff.indexOf("<TeamManagementHeader"));
-  assert.match(handoff, /initialOpponentTeamId=\{challengedTeamId\}/);
-  assert.match(handoff, /candidate\.id !== challengedTeamId/);
+  const handoff = controlRoom.slice(controlRoom.indexOf("if (challengedTeamId) {\n    return"));
+  assert.ok(handoff.indexOf("{challengeFlow}") < handoff.indexOf("<TeamManagementHeader"));
+  assert.match(controlRoom, /challengedTeamId \? "open" : "none"/);
+  assert.match(controlRoom, /initialOpponentTeamId=\{challengedTeamId\}/);
+  assert.match(controlRoom, /candidate\.id !== challengedTeamId/);
   assert.match(detail, /\/teams\/control\?challengedTeamId=\$\{encodeURIComponent\(team\.id\)\}/);
 });

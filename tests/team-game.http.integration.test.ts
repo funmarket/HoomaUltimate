@@ -242,12 +242,14 @@ test("Team game HTTP routes: tactics, squad, check-in, scheduling and discipline
       [gid, internal.id].sort(),
     );
     assert.deepEqual(Object.keys(teamGames.games[0]).sort(), [
+      "address",
       "awayTeam",
       "endsAt",
       "format",
       "homeTeam",
       "id",
       "kind",
+      "place",
       "scheduledAt",
       "status",
       "venueName",

@@ -857,9 +857,6 @@
 .tournament-flow-dialog::backdrop {
   background: color-mix(in srgb, var(--hooma-palette-canvas) 78%, transparent);
 }
-.tournament-flow-dialog .tournaments-form {
-  margin-block-start: 0.75rem;
-}
 .tournament-flow-dialog .hooma-action {
   min-height: 48px;
 }

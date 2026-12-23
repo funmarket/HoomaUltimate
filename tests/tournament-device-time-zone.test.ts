@@ -43,6 +43,7 @@ test("no app form asks a user for a time zone: the chooser is removed and nothin
 test("Tournament screens never ask for or display a configured time zone", () => {
   const files = [
     "packages/frontend/src/tournaments/TournamentsPage.tsx",
+    "packages/frontend/src/tournaments/CreateTournamentFlow.tsx",
     "packages/frontend/src/tournaments/TournamentDetailPage.tsx",
     "packages/frontend/src/tournaments/TournamentFixture.tsx",
     "packages/frontend/src/tournaments/TournamentBracket.tsx",

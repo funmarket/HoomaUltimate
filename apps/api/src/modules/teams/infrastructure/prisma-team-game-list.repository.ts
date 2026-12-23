@@ -18,6 +18,8 @@ export class PrismaTeamGameListRepository implements TeamGameListRepository {
         scheduledAt: true,
         endsAt: true,
         venueName: true,
+        address: true,
+        place: { select: { name: true } },
         homeTeam: { select: { id: true, name: true } },
         awayTeam: { select: { id: true, name: true } },
       },

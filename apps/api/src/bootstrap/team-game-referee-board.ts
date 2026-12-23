@@ -101,7 +101,7 @@ export function teamGameRefereeBoard(
           homeBadgeUrl: game.homeTeam.badgeUrl,
           awayBadgeUrl: game.awayTeam.badgeUrl,
           scheduledAt: game.scheduledAt,
-          venueLabel: game.venueName,
+          venueLabel: game.place?.name ?? game.venueName ?? game.address,
           completed:
             game.status === "COMPLETED" ||
             game.status === "ABANDONED" ||

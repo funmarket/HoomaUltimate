@@ -33,22 +33,25 @@ export function TeamGamesPanel({ teamId }: { readonly teamId: string }) {
       <span className="eyebrow">MATCHES</span>
       <h2>Games</h2>
       <div className="list">
-        {games.map((game) => (
-          <a
-            className="list-row"
-            key={game.id}
-            href={`/teams/games/${encodeURIComponent(game.id)}`}
-          >
-            <div className="team-player-identity">
-              <strong>{title(game)}</strong>
-              <small>
-                {game.scheduledAt ? friendlyDate(game.scheduledAt) : "Time to be agreed"}
-                {game.venueName ? ` · ${game.venueName}` : ""}
-              </small>
-            </div>
-            <span className="chip">{game.status}</span>
-          </a>
-        ))}
+        {games.map((game) => {
+          const location = game.place?.name || game.venueName || game.address;
+          return (
+            <a
+              className="list-row"
+              key={game.id}
+              href={`/teams/games/${encodeURIComponent(game.id)}`}
+            >
+              <div className="team-player-identity">
+                <strong>{title(game)}</strong>
+                <small>
+                  {game.scheduledAt ? friendlyDate(game.scheduledAt) : "Time to be agreed"}
+                  {location ? ` · ${location}` : ""}
+                </small>
+              </div>
+              <span className="chip">{game.status}</span>
+            </a>
+          );
+        })}
       </div>
     </section>
   );

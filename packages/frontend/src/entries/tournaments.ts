@@ -7,3 +7,10 @@ export * from "../tournaments/TournamentsPage";
 export * from "../tournaments/TournamentDetailPage";
 export * from "../tournaments/TournamentFullBracket";
 export * from "../tournaments/TournamentCoachingBoard";
+// Shared with the lazy create flow; exported so this entry stays its own deferred chunk.
+export { createTournamentsApi } from "../tournaments/api";
+export { useVenueOptions } from "../tournaments/use-venue-options";
+export {
+  TOURNAMENT_LEAGUE_MAX_TEAMS,
+  tournamentVenueSelectionSchema,
+} from "@hooma/contracts/tournaments";

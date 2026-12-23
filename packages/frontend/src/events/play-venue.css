@@ -50,6 +50,7 @@
 
 .play-venue__pitch {
   display: grid;
+  align-content: center;
   gap: 2px;
   min-block-size: 56px;
   padding: 9px 14px;
@@ -287,6 +288,16 @@
 
   /* Head, title and switch above it. */
   margin-block-start: calc(-1 * (var(--play-head) + 132px));
+}
+
+/* A map that cannot load says so below the title, not behind it. */
+.osm-address__map:has(> .osm-map-recovery) {
+  flex-basis: auto;
+}
+
+.play-step .osm-address__map > .osm-map-recovery {
+  padding: calc(var(--play-head) + 144px) var(--play-gutter) 32px;
+  text-align: center;
 }
 
 .play-step .osm-address__map::after {
