@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calculatePlayHoomaScore } from "../apps/api/src/modules/events/domain/play-hooma-score.js";
-import { calculatePlayScoreFromRecords } from "../apps/api/src/bootstrap/play-hooma-score.js";
+import {
+  calculatePlayScoreFromRecords,
+  summarizePlayScoreFromRecords,
+} from "../apps/api/src/bootstrap/play-hooma-score.js";
 
 const none = { organized: 0, attended: 0, noShows: 0 };
 
@@ -28,5 +31,16 @@ test("official facts from other football formats share Play's single score seed 
       { goals: 1, yellowCards: 0, redCards: 0 },
     ]),
     83,
+  );
+});
+
+test("a calculated 50 with outcomes is distinct from the empty seed", () => {
+  const blank = { final: [], live: [] } as const;
+  assert.deepEqual(summarizePlayScoreFromRecords(blank, none), { rating: 50, hasOutcomes: false });
+  assert.deepEqual(
+    summarizePlayScoreFromRecords(blank, { organized: 0, attended: 1, noShows: 0 }, [
+      { goals: 0, yellowCards: 0, redCards: 1 },
+    ]),
+    { rating: 50, hasOutcomes: true },
   );
 });

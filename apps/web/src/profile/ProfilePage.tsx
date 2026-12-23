@@ -47,7 +47,8 @@ function FootballRecords({
       <h2>Football records</h2>
       {records.hoomaScore !== undefined ? (
         <p>
-          HOOMA Score <strong>{records.hoomaScore}</strong>
+          HOOMA Score{" "}
+          <strong>{records.scoreHasOutcomes === false ? "—" : records.hoomaScore}</strong>
         </p>
       ) : null}
       {records.liveMatches > 0 ? (

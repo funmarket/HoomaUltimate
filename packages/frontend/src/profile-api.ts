@@ -13,6 +13,9 @@ import { request, requestBinary, type HoomaTransport } from "./http";
 import { whistleListPath } from "./whistle/history";
 
 export type CanonicalPublicProfile = {
+  scoreHasOutcomes?: boolean;
+  goalsScored?: number | null;
+  cardTotals?: { yellowCards: number; redCards: number };
   playGamesOrganized?: number;
   playAttendance?: { attended: number; noShows: number };
   refereeHireAvailable?: true;
@@ -74,10 +77,11 @@ export function createProfileApi(transport: HoomaTransport) {
       requestBinary<{ mediaId: string }>(transport, "/api/v1/me/avatar/upload", file, file.type, {
         method: "POST",
       }),
-    publicByUsername: (username: string) =>
+    publicByUsername: (username: string, signal?: AbortSignal) =>
       request<CanonicalPublicProfile>(
         transport,
         `/api/public/v1/profiles/${encodeURIComponent(username)}`,
+        signal ? { signal } : undefined,
       ),
     directWhistles: (username: string, cursor?: string) =>
       request<WhistleList>(
