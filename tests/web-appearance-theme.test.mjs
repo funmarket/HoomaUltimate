@@ -311,7 +311,11 @@ test("shared outline actions cover resting, selected, hovered, disabled and focu
 test("legacy panel rules do not repaint opted-in shared actions", () => {
   const css = readFileSync(new URL("../apps/web/src/styles.css", import.meta.url), "utf8");
   for (const state of ["", ":hover", ":disabled"]) {
-    assert.ok(css.includes(`.panel > button:where(:not(.hooma-outline-control))${state} {`));
+    assert.ok(
+      css.includes(
+        `.panel > button:where(:not(.hooma-outline-control, .hooma-solid-action))${state} {`,
+      ),
+    );
   }
 });
 

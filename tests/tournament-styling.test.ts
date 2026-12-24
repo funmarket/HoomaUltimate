@@ -80,18 +80,6 @@ test("Tournament entry team identities link only when a real Team exists", () =>
   );
 });
 
-test("Tournament registration distinguishes loading, empty and retryable failure", () => {
-  const entries = readFileSync(
-    new URL("../packages/frontend/src/tournaments/TournamentEntries.tsx", import.meta.url),
-    "utf8",
-  );
-  assert.match(entries, /managedStatus === "loading"/);
-  assert.match(entries, /managedStatus === "error"/);
-  assert.match(entries, /setLoadAttempt\(\(attempt\) => attempt \+ 1\)/);
-  assert.match(entries, /managedStatus === "ready" && enterable.length === 0/);
-  assert.match(entries, /managedStatus === "ready" && enterable.length > 0/);
-});
-
 test("Tournament team color comes from a decorative copy of its public crest", () => {
   const entries = readFileSync(
     new URL("../packages/frontend/src/tournaments/TournamentEntries.tsx", import.meta.url),

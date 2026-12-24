@@ -41,6 +41,34 @@
   --hooma-action-ink: var(--hooma-palette-muted);
 }
 
+/* The one filled action on a screen or row. */
+.hooma-solid-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+  font: 700 17px/1.2 var(--font-ui, inherit);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hooma-solid-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hooma-solid-action:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
 .hooma-outline-control svg {
   inline-size: 18px;
   block-size: 18px;

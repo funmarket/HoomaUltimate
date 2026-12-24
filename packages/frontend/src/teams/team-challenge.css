@@ -1,0 +1,69 @@
+/* Team challenges: the received and sent lists, and one challenge's page.
+   The card itself is team-match-card.css. */
+.challenge-list {
+  display: grid;
+  gap: 12px;
+}
+
+.challenge-list .team-match-card__actions .primary {
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+}
+
+.challenge-board {
+  display: grid;
+  gap: 24px;
+}
+
+.challenge-board > section {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.challenge-board h3,
+.challenge-setup__title {
+  margin: 0;
+  color: var(--hooma-palette-text);
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.challenge-board h3 {
+  font-size: 22px;
+}
+
+.challenge-setup__title {
+  font-size: 28px;
+}
+
+.challenge-board p {
+  margin: 0;
+}
+
+.challenge-page {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.challenge-page__hint {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  text-align: center;
+}
+
+@media (min-width: 760px) {
+  .challenge-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .challenge-page {
+    inline-size: 100%;
+    max-inline-size: 640px;
+    margin-inline: auto;
+  }
+}

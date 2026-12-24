@@ -1,0 +1,171 @@
+/* Registration on the Teams tab: the places, inviting, entering, and the organizer's start step. */
+.tournament-field {
+  display: grid;
+  align-content: end;
+  gap: 16px;
+  min-block-size: 190px;
+  padding: 16px;
+  border-radius: 16px;
+  background:
+    linear-gradient(transparent, var(--hooma-artwork-scrim) 45%, var(--hooma-artwork-night)),
+    var(--hooma-matchday-artwork) center / cover no-repeat var(--hooma-artwork-night);
+  color: var(--hooma-on-artwork);
+}
+
+.tournament-field__count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  font: 700 18px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+/* The artwork is dark in every theme, so its text keeps the on-artwork ink. */
+.tournament-field__count > :is(strong, span) {
+  color: var(--hooma-on-artwork);
+}
+
+.tournament-field__count strong {
+  font-size: 44px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tournament-field__count > .tournament-field__left {
+  margin-inline-start: auto;
+  color: var(--hooma-artwork-gold);
+}
+
+.tournament-field__places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 48px);
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tournament-field__crest,
+.tournament-field__open {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  font-size: 15px;
+}
+
+.tournament-field__open {
+  border: 2px dashed color-mix(in srgb, var(--hooma-on-artwork) 60%, transparent);
+  border-radius: 50%;
+  background: var(--hooma-artwork-scrim);
+  font-size: 22px;
+}
+
+.tournament-panel {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--hooma-palette-surface);
+}
+
+.tournament-panel > h2 {
+  margin: 0;
+  font: 700 22px/1.15 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.tournament-panel p {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.tournament-panel__failure {
+  display: grid;
+  gap: 10px;
+}
+
+.tournament-search {
+  position: relative;
+  display: block;
+}
+
+.tournament-search > svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 14px;
+  inline-size: 20px;
+  margin-block: auto;
+  color: var(--hooma-palette-muted);
+  pointer-events: none;
+}
+
+.tournament-search > input {
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 0 14px;
+  padding-inline-start: 44px;
+  border: 1px solid var(--hooma-field-outline);
+  border-radius: 10px;
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+/* About five teams stay in view; the rest scroll inside, so the next step stays close. */
+.tournament-picks {
+  display: grid;
+  max-block-size: 330px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.tournament-pick {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 64px;
+}
+
+.tournament-pick + .tournament-pick {
+  border-block-start: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 40%, transparent);
+}
+
+.tournament-pick__crest {
+  inline-size: 44px;
+  block-size: 44px;
+  box-shadow: none;
+  font-size: 14px;
+}
+
+.tournament-pick__name {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.tournament-pick__name > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tournament-pick__name > strong {
+  font: 700 18px/1.25 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.tournament-pick__name > small {
+  color: var(--hooma-palette-muted);
+  font-size: 14px;
+}
+
+.tournament-cancel {
+  justify-self: center;
+}

@@ -4,7 +4,8 @@ import { Navigate } from "react-router-dom";
 import { HoomaApiError } from "../api";
 import type { TeamChallengeSummary } from "../api";
 import { useHoomaFrontend } from "../context";
-import { friendlyDate } from "./team-format";
+import { TeamChallengeCard } from "./TeamChallengeCard";
+import { useTeamsText } from "./use-teams-text";
 
 type ChallengeState =
   | { readonly kind: "loading" }
@@ -14,6 +15,7 @@ type ChallengeState =
 
 /** Resolves a challenge link: accepted challenges open their saved match, others show a summary. */
 export function TeamChallengePage({ challengeId }: { readonly challengeId: string }) {
+  const t = useTeamsText();
   const { api, protectedError } = useHoomaFrontend();
   const [state, setState] = useState<ChallengeState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -32,7 +34,7 @@ export function TeamChallengePage({ challengeId }: { readonly challengeId: strin
       setState({ kind: "loading" });
       setAttempt((value) => value + 1);
     } catch (reason) {
-      setResponseError(protectedError(reason, "Unable to respond to this challenge"));
+      setResponseError(protectedError(reason, t("challengeRespondFailed")));
     } finally {
       pending.current = false;
       setResponding(false);
@@ -68,69 +70,49 @@ export function TeamChallengePage({ challengeId }: { readonly challengeId: strin
 
   return (
     <div className="hooma-lane--content">
-      <section className="team-match">
+      <section className="challenge-page">
         <a className="hooma-back-link" href="/teams/control">
           <HoomaBackIcon />
-          Control Room
+          {t("controlRoom")}
         </a>
-        {state.kind === "loading" ? <p className="status">Loading challenge…</p> : null}
-        {state.kind === "unavailable" ? (
-          <p className="error">This challenge is not available to your account.</p>
-        ) : null}
+        {state.kind === "loading" ? <p className="status">{t("challengeLoading")}</p> : null}
+        {state.kind === "unavailable" ? <p className="error">{t("challengeUnavailable")}</p> : null}
         {state.kind === "failed" ? (
           <div className="error-box" role="alert">
             <p>{state.message}</p>
             <button type="button" onClick={() => setAttempt((value) => value + 1)}>
-              Try again
+              {t("tryAgain")}
             </button>
           </div>
         ) : null}
         {state.kind === "ready" ? (
-          <article className="team-game-card">
-            <div>
-              <span className="eyebrow">{state.challenge.status}</span>
-              <h2>
-                {state.challenge.challengerTeam.name} <em>vs</em>{" "}
-                {state.challenge.challengedTeam.name}
-              </h2>
-              <p>{friendlyDate(state.challenge.proposedAt)}</p>
-              {state.challenge.canRespond && state.challenge.status === "PENDING" ? (
-                <div className="challenge-actions">
-                  <button
-                    className="hooma-outline-control hooma-action hooma-outline-control--primary"
-                    type="button"
-                    onClick={() => void respond("accept")}
-                    disabled={responding}
-                  >
-                    Accept challenge
-                  </button>
-                  <button
-                    className="hooma-outline-control hooma-action hooma-outline-control--danger"
-                    type="button"
-                    onClick={() => void respond("decline")}
-                    disabled={responding}
-                  >
-                    Decline challenge
-                  </button>
-                </div>
-              ) : null}
-              {responseError ? (
-                <p className="error" role="alert">
-                  {responseError}
-                </p>
-              ) : null}
-              {state.challenge.status === "ACCEPTED" ? (
-                <>
-                  <p className="muted">The saved match is not available yet.</p>
+          <>
+            <div className="challenge-list">
+              <TeamChallengeCard
+                challenge={state.challenge}
+                {...(state.challenge.canRespond ? { eyebrow: t("challengeIncoming") } : {})}
+                actions={state.challenge.canRespond ? ["accept", "decline"] : []}
+                busy={responding}
+                onAction={(action) => void respond(action === "accept" ? "accept" : "decline")}
+              >
+                {state.challenge.status === "ACCEPTED" ? (
                   <button type="button" onClick={() => setAttempt((value) => value + 1)}>
-                    Try again
+                    {t("tryAgain")}
                   </button>
-                </>
-              ) : state.challenge.status === "PENDING" ? (
-                <p className="muted">A match opens here once this challenge is accepted.</p>
-              ) : null}
+                ) : null}
+              </TeamChallengeCard>
             </div>
-          </article>
+            {responseError ? (
+              <p className="error" role="alert">
+                {responseError}
+              </p>
+            ) : null}
+            {state.challenge.status === "ACCEPTED" ? (
+              <p className="challenge-page__hint">{t("challengeMatchNotReady")}</p>
+            ) : state.challenge.status === "PENDING" ? (
+              <p className="challenge-page__hint">{t("challengeMatchLater")}</p>
+            ) : null}
+          </>
         ) : null}
       </section>
     </div>

@@ -485,7 +485,6 @@
   display: grid;
 }
 
-.challenge-list,
 .game-list {
   display: grid;
   gap: 12px;
@@ -507,11 +506,6 @@
 .team-game-card p {
   margin: 4px 0;
   color: var(--teams-muted);
-}
-.challenge-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 .team-game-card > strong {
   min-width: 84px;
@@ -929,24 +923,28 @@
   border-color: var(--hooma-palette-danger);
 }
 
-/* Rev47 game typography. The shared match card also serves Requests and Tournaments; keep them unchanged. */
+/* Rev47 game typography. Games and challenges; the Tournament cards keep their own. */
+.challenge-list .team-match-card__side strong,
 .teams-games .team-match-card__side strong {
   font-family: "Saira Semi Condensed", var(--font-ui);
   font-size: clamp(16px, 4.6vw, 18px);
   font-weight: 700;
   color: var(--hooma-on-artwork);
 }
+.challenge-list .team-match-card__vs,
 .teams-games .team-match-card__vs {
   font-family: "Saira Semi Condensed", var(--font-ui);
   font-size: clamp(22px, 6vw, 24px);
   font-weight: 700;
   color: var(--hooma-on-artwork);
 }
+.challenge-list .team-match-card__status--accent,
 .teams-games .team-match-card__status--accent {
   color: var(--hooma-accent-on-artwork);
 }
+.challenge-list .team-match-card__status--gold,
 .teams-games .team-match-card__status--gold {
-  color: color-mix(in srgb, var(--teams-gold) 45%, var(--hooma-on-artwork));
+  color: color-mix(in srgb, var(--app-gold) 45%, var(--hooma-on-artwork));
 }
 .team-match .team-game-card > div > h2 {
   font-family: "Saira Semi Condensed", var(--font-ui);

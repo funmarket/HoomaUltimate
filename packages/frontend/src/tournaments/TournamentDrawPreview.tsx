@@ -4,6 +4,7 @@ import {
   type TournamentDetail,
   type TournamentDrawPreview,
 } from "@hooma/contracts/tournaments";
+import { useTeamsText } from "../teams/use-teams-text";
 import type { createTournamentsApi } from "./api";
 import { TeamMatchCard } from "@hooma/ui/team";
 import { fixtureRoundLabel, roundLabel } from "./tournament-format";
@@ -30,6 +31,7 @@ export function TournamentDrawPreview({
   run: Run;
   fail: (message: string) => void;
 }) {
+  const t = useTeamsText();
   const [preview, setPreview] = useState<TournamentDrawPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -92,9 +94,10 @@ export function TournamentDrawPreview({
           ? "Preview the round-robin fixtures. Nothing changes until you start."
           : "Preview the bracket start would create. Nothing changes until you start."}
       </p>
+      {detail.acceptedTeams < 2 ? <p>{t("drawNeedsTeams")}</p> : null}
       <button
         type="button"
-        className="hooma-outline-control hooma-action"
+        className="hooma-solid-action"
         disabled={busy || previewing || detail.acceptedTeams < 2}
         onClick={() => void showPreview()}
       >
@@ -189,7 +192,7 @@ export function TournamentDrawPreview({
               </button>
               <button
                 type="button"
-                className="hooma-outline-control hooma-action hooma-outline-control--primary"
+                className="hooma-solid-action"
                 disabled={busy || !preview.canStart}
                 onClick={() => void start()}
               >
