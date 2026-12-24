@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { createTeamGameApi } from "./team-game-api";
+import { useTeamsFailure, useTeamsText } from "./use-teams-text";
 
 /** A Team Coach cancels a game that has not started. The server decides who may and when. */
 export function TeamGameCancelControl({
@@ -10,7 +11,9 @@ export function TeamGameCancelControl({
   gameId: string;
   onCancelled: () => void;
 }) {
-  const { transport, protectedError } = useHoomaFrontend();
+  const t = useTeamsText();
+  const failure = useTeamsFailure();
+  const { transport } = useHoomaFrontend();
   const api = useMemo(() => createTeamGameApi(transport), [transport]);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,35 +26,51 @@ export function TeamGameCancelControl({
       await api.cancelGame(gameId);
       onCancelled();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to cancel the game"));
+      setError(failure(reason, "gameActionFailed"));
       setConfirming(false);
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <section className="team-matchday" aria-label="Cancel game">
-      {confirming ? (
-        <div className="team-matchday__actions">
-          <p>Cancel this game for both Teams? Pending proposals and invitations are closed.</p>
-          <button type="button" disabled={busy} onClick={() => void cancel()}>
-            Confirm cancel
-          </button>
-          <button type="button" disabled={busy} onClick={() => setConfirming(false)}>
-            Keep game
-          </button>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setConfirming(true)}>
-          Cancel game
+  if (!confirming)
+    return (
+      <div className="team-game__cancel">
+        <button
+          type="button"
+          className="hooma-outline-control hooma-outline-control--danger hooma-action"
+          onClick={() => setConfirming(true)}
+        >
+          {t("gameCancel")}
         </button>
-      )}
-      {error ? (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      ) : null}
+        {error ? (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  return (
+    <section className="team-game__panel" aria-label={t("gameCancel")}>
+      <p>{t("gameCancelQuestion")}</p>
+      <div className="team-game__pair">
+        <button
+          type="button"
+          className="hooma-outline-control hooma-action"
+          disabled={busy}
+          onClick={() => setConfirming(false)}
+        >
+          {t("gameKeep")}
+        </button>
+        <button
+          type="button"
+          className="hooma-outline-control hooma-outline-control--danger hooma-action"
+          disabled={busy}
+          onClick={() => void cancel()}
+        >
+          {t("gameCancelConfirm")}
+        </button>
+      </div>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import "../teams/teams.css";
 import "../teams/team-match-card.css";
 import "../teams/team-challenge.css";
+import "../teams/team-game.css";
 import "../teams/team-tabs.css";
 import "../communities/community-media.css";
 import "../communities/community-membership.css";

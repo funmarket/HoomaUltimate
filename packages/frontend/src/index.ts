@@ -16,7 +16,6 @@ import "./page-banner/page-banner.css";
 import "./athletes/athletes-member-management.css";
 import "./athletes/active-athletes.css";
 import "./forms/hooma-form.css";
-import "./game-location/game-location.css";
 import "./gear-up/gear-up.css";
 import "./places/places.css";
 import "./maps/osm-raster-map.css";

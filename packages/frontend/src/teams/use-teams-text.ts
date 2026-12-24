@@ -1,9 +1,25 @@
 import { useHoomaTranslation, type TranslateOptions } from "@hooma/ui";
 import english from "@hooma/ui/teams-english";
+import { useCallback, useRef } from "react";
+import { useHoomaFrontend } from "../context";
+
+type TeamsTextKey = keyof typeof english;
 
 /** The route owns its immediate English fallback without adding it to the shell bundle. */
 export function useTeamsText() {
   const { t } = useHoomaTranslation("teams");
-  return (key: keyof typeof english, options?: TranslateOptions) =>
+  return (key: TeamsTextKey, options?: TranslateOptions) =>
     t(key, { ...options, defaultValue: english[key] });
+}
+
+/** Describes a failed request in the language on screen. The function itself never changes with it. */
+export function useTeamsFailure() {
+  const { protectedError } = useHoomaFrontend();
+  const t = useTeamsText();
+  const text = useRef(t);
+  text.current = t;
+  return useCallback(
+    (reason: unknown, fallback: TeamsTextKey) => protectedError(reason, text.current(fallback)),
+    [protectedError],
+  );
 }

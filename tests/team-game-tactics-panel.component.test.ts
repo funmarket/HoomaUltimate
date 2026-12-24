@@ -65,6 +65,7 @@ test("tactics panel edits only the managed side and saves through the game forma
   const puts: Array<{ path: string; body: Record<string, unknown> }> = [];
   const posts: string[] = [];
   let checkedIn = false;
+  let reads = 0;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.pathname === "/api/v1/teams/games/g1/check-ins")
@@ -118,7 +119,8 @@ test("tactics panel edits only the managed side and saves through the game forma
       posts.push(`${url.pathname} ${String(init.body)}`);
       return json({});
     }
-    if (url.pathname.endsWith("/tactics"))
+    if (url.pathname.endsWith("/tactics")) {
+      reads += 1;
       return json({
         game: {
           id: "g1",
@@ -131,6 +133,8 @@ test("tactics panel edits only the managed side and saves through the game forma
         editable: { HOME: true, AWAY: false },
         sides: { HOME: side("h"), AWAY: side("a") },
       });
+    }
+    if (url.pathname.endsWith("/guest-invites")) return json([]);
     if (init?.method === "PUT") {
       puts.push({ path: url.pathname, body: JSON.parse(String(init.body)) });
       return json({ id: "new" });
@@ -148,8 +152,8 @@ test("tactics panel edits only the managed side and saves through the game forma
   await rtl.waitFor(() => assert.ok(view.container.querySelector("[data-side=HOME]")));
   const home = view.container.querySelector("[data-side=HOME]") as HTMLElement;
   const away = view.container.querySelector("[data-side=AWAY]") as HTMLElement;
-  assert.ok(home.querySelector(".team-game-editor"), "managed side is editable");
-  assert.ok(!away.querySelector(".team-game-editor"), "opponent side is read-only");
+  assert.ok(home.querySelector("select"), "managed side is editable");
+  assert.ok(!away.querySelector("select, input, button"), "opponent side is read-only");
   assert.ok(away.textContent?.includes("view only"));
 
   const save = [...home.querySelectorAll("button")].find((b) => b.textContent === "Save draft");
@@ -160,13 +164,36 @@ test("tactics panel edits only the managed side and saves through the game forma
   assert.equal(puts[0]?.body.published, false);
   assert.deepEqual(puts[0]?.body.bench, ["h6"]);
 
+  // Shape, bench and roles reach the same save; publishing needs every starter.
+  // A save reads the saved plan back before the next change.
+  await view.findByText("Draft saved.");
+  await rtl.waitFor(() => assert.equal(reads, 2));
+  await rtl.act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  rtl.fireEvent.click(rtl.within(home).getByRole("button", { name: "1-2-1" }));
+  rtl.fireEvent.click(rtl.within(home).getByRole("checkbox", { name: "h6" }));
+  rtl.fireEvent.change(rtl.within(home).getByLabelText("Role of starter 2"), {
+    target: { value: "CB" },
+  });
+  const publish = rtl.within(home).getByText("Publish formation") as HTMLButtonElement;
+  const second = rtl.within(home).getByLabelText("Starter 2");
+  rtl.fireEvent.change(second, { target: { value: "" } });
+  assert.ok(publish.disabled);
+  rtl.fireEvent.change(second, { target: { value: "h2" } });
+  rtl.fireEvent.click(publish);
+  await rtl.waitFor(() => assert.equal(puts.length, 2));
+  assert.equal(puts[1]?.body.published, true);
+  assert.equal(puts[1]?.body.formation, "1-2-1");
+  assert.deepEqual(puts[1]?.body.bench, []);
+  const saved = puts[1]?.body.slots as Array<{ participantId: string; position: string }>;
+  assert.equal(saved[1]?.participantId, "h2");
+  assert.equal(saved[1]?.position, "CB");
+
   // Matchday sections reuse the same panel: check-in, schedule answer, squad add.
   rtl.fireEvent.click(await view.findByText("Check in"));
   await view.findByText("You are checked in.");
   rtl.fireEvent.click(await view.findByText("Accept kickoff"));
   const addSelect = (await rtl.waitFor(() => {
-    const el = home.querySelector("select");
-    assert.ok(el);
+    const el = rtl.within(home).getByLabelText("Add player");
     assert.ok(el.querySelector("option[value=u-new]"));
     return el;
   })) as HTMLSelectElement;
