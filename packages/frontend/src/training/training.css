@@ -76,7 +76,7 @@
   gap: 8px;
 }
 
-.training-form :is(.training-own > *, .play-option, .play-input) {
+:is(.training-form, .training-message) :is(.training-own > *, .play-option, .play-input) {
   min-block-size: 48px;
 }
 
@@ -115,12 +115,12 @@
   margin: 0;
 }
 
-.training-form .play-stepper > button {
+:is(.training-form, .training-message) .play-stepper > button {
   inline-size: 48px;
   block-size: 48px;
 }
 
-.training-form .play-stepper > input {
+:is(.training-form, .training-message) .play-stepper > input {
   inline-size: 64px;
   block-size: 48px;
 }

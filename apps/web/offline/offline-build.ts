@@ -7,6 +7,7 @@ import type { Plugin, Rollup } from "vite";
 const PARTS = [
   /\/entries\/(gamers|training)\.js$/,
   /\/training\/TrainingFlow\.js$/,
+  /\/training\/RunFlow\.js$/,
   /\/i18n\/engine\.js$/,
   /\/i18n\/catalogs\/[^/]+\/(common|play)\.js$/,
 ];

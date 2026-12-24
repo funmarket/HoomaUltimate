@@ -15,7 +15,7 @@ export type TrainingSave =
   | { readonly kind: "SESSION"; readonly body: TrainingSessionCreate }
   | { readonly kind: "SET"; readonly id: string; readonly body: TrainingSetInput };
 
-function read<T>(key: string): T | null {
+export function read<T>(key: string): T | null {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null") as T | null;
   } catch {
@@ -23,7 +23,7 @@ function read<T>(key: string): T | null {
   }
 }
 
-function write(key: string, value: unknown): boolean {
+export function write(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
@@ -32,7 +32,7 @@ function write(key: string, value: unknown): boolean {
   }
 }
 
-function remove(key: string): void {
+export function remove(key: string): void {
   try {
     localStorage.removeItem(key);
   } catch {

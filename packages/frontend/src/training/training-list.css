@@ -116,3 +116,20 @@ button.training-row:disabled {
   margin: 0;
   color: var(--hooma-palette-danger);
 }
+
+.training-best {
+  margin-block-end: 12px;
+}
+
+.training-best strong {
+  color: var(--hooma-palette-text);
+}
+
+.training-route {
+  margin-inline: -12px;
+}
+
+.training-route .osm-track-drawing {
+  max-inline-size: 280px;
+  margin-block: 4px 16px;
+}

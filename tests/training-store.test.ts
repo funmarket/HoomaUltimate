@@ -3,7 +3,7 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 import { HoomaApiError } from "../packages/frontend/src/http";
 import type { TrainingApi } from "../packages/frontend/src/training/training-api";
-import { READY_TRAININGS } from "../packages/frontend/src/training/training-plans";
+import { newItem, READY_TRAININGS } from "../packages/frontend/src/training/training-plans";
 import { finishRun, startRun } from "../packages/frontend/src/training/training-run";
 import {
   keepRun,
@@ -76,7 +76,8 @@ test("a refused save is dropped with its reason; a signed-out one waits", async 
 });
 
 test("a training in progress survives the app being closed", () => {
-  keepRun("ana", startRun(READY_TRAININGS[2]!, "run", 1_000));
+  const plan = { name: "Run", items: [newItem("RUN")], rounds: 1, restSeconds: 0 };
+  keepRun("ana", startRun(plan, "run", 1_000));
   const back = finishRun(readRun("ana")!, 61_000);
   assert.equal(back.results[0]?.value, 60);
   keepRun("ana", null);

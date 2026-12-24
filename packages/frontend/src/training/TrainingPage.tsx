@@ -4,6 +4,10 @@ import { useHoomaFrontend } from "../context";
 import { keepArena } from "../offline/keep-arena";
 import { ReadyTrainings, useTrainingFlow, useTrainingReady } from "./ReadyTrainings";
 import { createTrainingApi } from "./training-api";
+import { bestRuns } from "./run-session";
+import { dropRoute, readRoutes } from "./run-store";
+import { clockText } from "./run-text";
+import { RunRoute } from "./RunRoute";
 import { planLine, resultParts } from "./training-plans";
 import { waitingKeys } from "./training-store";
 import { useSendWaiting } from "./use-send-waiting";
@@ -106,6 +110,12 @@ function MyTraining({ userId, changes }: { readonly userId: string; readonly cha
     };
   }, [api, send, userId, changes, reload]);
 
+  const routes = useMemo(
+    () => new Map(readRoutes(userId).map((route) => [route.key, route])),
+    [userId, sessions],
+  );
+  const best = useMemo(() => bestRuns(sessions ?? []), [sessions]);
+
   async function more() {
     if (!cursor || loadingMore) return;
     setLoadingMore(true);
@@ -119,7 +129,7 @@ function MyTraining({ userId, changes }: { readonly userId: string; readonly cha
       setLoadingMore(false);
     }
   }
-  async function remove(kind: "set" | "session", id: string) {
+  async function remove(kind: "set" | "session", id: string, startedAt?: string) {
     setError("");
     try {
       if (kind === "set") {
@@ -127,6 +137,7 @@ function MyTraining({ userId, changes }: { readonly userId: string; readonly cha
         setSets((current) => current?.filter((item) => item.id !== id) ?? null);
       } else {
         await api.deleteSession(id);
+        if (startedAt) dropRoute(userId, startedAt);
         setSessions((current) => current?.filter((item) => item.id !== id) ?? null);
       }
     } catch (reason) {
@@ -184,6 +195,16 @@ function MyTraining({ userId, changes }: { readonly userId: string; readonly cha
         {sessions?.length === 0 ? (
           <p className="training-empty">Nothing yet. Start a training above and it appears here.</p>
         ) : null}
+        {best ? (
+          <p className="training-empty training-best">
+            Best in this list: 1 km in <strong>{clockText(best.km)}</strong>
+            {best.fiveKm ? (
+              <>
+                , 5 km in <strong>{clockText(best.fiveKm)}</strong>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         <ul>
           {sessions?.map((session) => (
             <li key={session.id}>
@@ -198,7 +219,13 @@ function MyTraining({ userId, changes }: { readonly userId: string; readonly cha
                   <small>{when(session)}</small>
                 </span>
               </div>
-              <RowActions name={session.name} onDelete={() => remove("session", session.id)} />
+              {routes.has(session.startedAt) ? (
+                <RunRoute route={routes.get(session.startedAt)!} name={session.name} />
+              ) : null}
+              <RowActions
+                name={session.name}
+                onDelete={() => remove("session", session.id, session.startedAt)}
+              />
             </li>
           ))}
         </ul>

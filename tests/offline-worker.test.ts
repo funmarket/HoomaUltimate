@@ -189,12 +189,14 @@ test("the build keeps the page's own files and fails when a part is missing", ()
     chunk("/web/shared.js", ["assets/main.js"], ["assets/shared.css"]),
     chunk("/frontend/dist/entries/gamers.js"),
     chunk("/frontend/dist/training/TrainingFlow.js"),
+    chunk("/frontend/dist/training/RunFlow.js"),
     chunk("/ui/dist/i18n/engine.js"),
     chunk("/ui/dist/i18n/catalogs/ar/play.js"),
     chunk("/frontend/dist/entries/pitch.js"),
   ];
   const bundle = Object.fromEntries(chunks.map((item) => [item.fileName, item])) as never;
   assert.deepEqual(offlineFiles(bundle), [
+    "/assets/RunFlow.js",
     "/assets/TrainingFlow.js",
     "/assets/engine.js",
     "/assets/gamers.js",
@@ -203,6 +205,9 @@ test("the build keeps the page's own files and fails when a part is missing", ()
     "/assets/shared.css",
     "/assets/shared.js",
   ]);
-  delete (bundle as Record<string, unknown>)["assets/TrainingFlow.js"];
-  assert.throws(() => offlineFiles(bundle), /TrainingFlow/);
+  for (const part of ["TrainingFlow", "RunFlow"]) {
+    const without = { ...(bundle as Record<string, unknown>) };
+    delete without[`assets/${part}.js`];
+    assert.throws(() => offlineFiles(without as never), new RegExp(part));
+  }
 });

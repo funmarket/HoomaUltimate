@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { PlayFlowDialog } from "../events/PlayFlowDialog";
 import { createTrainingApi } from "./training-api";
-import { startRun, type TrainingRunState } from "./training-run";
+import { finishRun, startRun, type TrainingRunState } from "./training-run";
 import { keepRun, keepSave, readRun } from "./training-store";
 import { TrainingFinish } from "./TrainingFinish";
 import { TrainingResume } from "./TrainingResume";
@@ -78,13 +78,14 @@ export function TrainingFlow({
     <PlayFlowDialog open={open} label="Training" onClose={onClose}>
       {run && found ? (
         <TrainingResume
-          run={run}
+          name={run.plan.name}
+          startedAt={run.startedAt}
           open={open}
           onClose={onClose}
           onCarryOn={() => setFound(false)}
-          onFinish={(ended) => {
+          onFinish={() => {
             setFound(false);
-            setRun(ended);
+            setRun(finishRun(run, run.lastAt));
           }}
           onDrop={() => {
             drop();

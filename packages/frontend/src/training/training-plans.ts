@@ -7,6 +7,7 @@ import {
   type TrainingSetInput,
 } from "@hooma/contracts/training";
 import { EXERCISES } from "./exercises";
+import { averagePace, kilometres, paceText } from "./run-text";
 
 export const DEFAULT_TARGET: Readonly<Record<TrainingMode, number | null>> = {
   REPS: 15,
@@ -33,15 +34,6 @@ export function seconds(value: number): string {
   return [minutes ? `${minutes} min` : "", rest || !minutes ? `${rest} s` : ""]
     .filter(Boolean)
     .join(" ");
-}
-
-/** 0:40, 12:05, 1:02:05. */
-export function clockText(value: number): string {
-  const two = (part: number) => String(part).padStart(2, "0");
-  const minutes = Math.floor(value / 60);
-  return minutes < 60
-    ? `${minutes}:${two(value % 60)}`
-    : `${Math.floor(minutes / 60)}:${two(minutes % 60)}:${two(value % 60)}`;
 }
 
 type Plan = Pick<TrainingSetInput, "items" | "rounds" | "restSeconds">;
@@ -72,14 +64,20 @@ export const autoName = (items: readonly TrainingItem[]): string => {
     : name;
 };
 
-/** What was done, one part per exercise over all rounds. */
+/** What was done, one part per exercise over all rounds. A measured run says how far and how fast. */
 export const resultParts = ({ items, results }: Pick<TrainingSession, "items" | "results">) =>
   items.flatMap((item, index) => {
-    const total = results
-      .filter(({ itemIndex }) => itemIndex === index)
-      .reduce((sum, { value }) => sum + value, 0);
+    const mine = results.filter(({ itemIndex }) => itemIndex === index);
+    const total = mine.reduce((sum, { value }) => sum + value, 0);
     if (!total) return [];
-    return [{ name: itemName(item), done: item.mode === "REPS" ? String(total) : seconds(total) }];
+    const meters = mine.reduce((sum, { distanceMeters = 0 }) => sum + distanceMeters, 0);
+    const pace = averagePace(mine.flatMap(({ splitSeconds = [] }) => splitSeconds));
+    const done = [
+      ...(meters ? [kilometres(meters)] : []),
+      item.mode === "REPS" ? String(total) : seconds(total),
+      ...(pace ? [paceText(pace)] : []),
+    ];
+    return [{ name: itemName(item), done: done.join(", ") }];
   });
 
 /** Starts with one tap, no form. */
@@ -91,5 +89,4 @@ export const READY_TRAININGS: readonly TrainingSetInput[] = [
     rounds: 3,
     restSeconds: 45,
   },
-  { name: "Run with stopwatch", items: [newItem("RUN")], rounds: 1, restSeconds: 0 },
 ];
