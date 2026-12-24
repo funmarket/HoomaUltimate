@@ -10,8 +10,8 @@ export type ArenaChallengeProposalRecord = {
   id: string;
   revision: number;
   submittedByUserId: string;
-  challengerRepetitions: number;
-  challengedRepetitions: number;
+  challengerScore: number;
+  challengedScore: number;
   status: ArenaResultProposalStatus;
   respondedByUserId: string | null;
   createdAt: Date;
@@ -22,6 +22,9 @@ export type ArenaChallengeRecord = {
   id: string;
   sport: AthletesSport;
   ruleSet: ArenaChallengeRuleSet;
+  amount: number | null;
+  startsAt: Date | null;
+  place: string | null;
   challengerUserId: string;
   challengedUserId: string;
   status: ArenaChallengeStatus;
@@ -46,6 +49,10 @@ export interface ArenaChallengeRepository {
     challengerUserId: string;
     challengedUserId: string;
     sport: AthletesSport;
+    ruleSet: ArenaChallengeRuleSet;
+    amount: number | null;
+    startsAt: Date | null;
+    place: string | null;
     now: Date;
     expiresAt: Date;
   }): Promise<ArenaChallengeRecord | null>;
@@ -56,7 +63,11 @@ export interface ArenaChallengeRepository {
   ): Promise<ArenaChallengePageRecord>;
   listHomeChallenges(userId: string, now: Date): Promise<ArenaChallengeRecord[]>;
   getForUser(challengeId: string, userId: string, now: Date): Promise<ArenaChallengeRecord | null>;
-  getRivalrySummary(challengeId: string, userId: string): Promise<ArenaRivalrySummary | null>;
+  getRivalrySummary(
+    challengeId: string,
+    userId: string,
+    lowerWins: boolean,
+  ): Promise<ArenaRivalrySummary | null>;
   transitionPending(input: {
     challengeId: string;
     actorUserId: string;
@@ -66,8 +77,8 @@ export interface ArenaChallengeRepository {
   submitResult(input: {
     challengeId: string;
     actorUserId: string;
-    challengerRepetitions: number;
-    challengedRepetitions: number;
+    challengerScore: number;
+    challengedScore: number;
     now: Date;
   }): Promise<ArenaChallengeRecord | null>;
   respondToResult(input: {

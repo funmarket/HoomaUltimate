@@ -23,6 +23,7 @@ export function PlayWhenField({
   active = true,
   optional = false,
   kickoffOnly = false,
+  legends,
 }: {
   readonly defaultStart: string;
   readonly defaultEnd: string;
@@ -32,6 +33,8 @@ export function PlayWhenField({
   readonly optional?: boolean;
   /** A match with no length to choose. One already played can still be given its kickoff. */
   readonly kickoffOnly?: boolean;
+  /** Other words above the day and the time, for what is not a match. */
+  readonly legends?: { readonly day: string; readonly time: string };
 }) {
   const { t, language } = useHoomaTranslation("play");
   const [start, setStart] = useState(defaultStart);
@@ -80,7 +83,7 @@ export function PlayWhenField({
   return (
     <>
       <fieldset className="play-group">
-        <legend>{t("matchDate")}</legend>
+        <legend>{legends?.day ?? t("matchDate")}</legend>
         <div className="play-options play-options--rail play-when__days">
           {days.map(({ value, label, date }) => (
             <button
@@ -110,7 +113,7 @@ export function PlayWhenField({
         </div>
       </fieldset>
       <fieldset className="play-group">
-        <legend>{t("kickoffTime")}</legend>
+        <legend>{legends?.time ?? t("kickoffTime")}</legend>
         <div className="play-options play-options--fit">
           {HOURS.map((hour) => (
             <button

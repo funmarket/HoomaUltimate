@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Swords } from "lucide-react";
 import type {
   ArenaChallenge,
   ArenaChallengeStatus,
   ArenaRivalrySummary,
 } from "@hooma/contracts/arena";
+import { arenaRules } from "@hooma/contracts/arena";
 import { SportingChallengeCard } from "../gamers/GamerMatchCard";
 import { useHoomaFrontend } from "../context";
 import { createArenaChallengeApi } from "./arena-challenge-api";
+import { ArenaChallengeList, useArenaForm } from "./ArenaChallengeList";
+import { agreedText, challengeRule, resultText, scoreText, whenText } from "./arena-challenge-text";
+import { sportLabel } from "../athletes/sports";
 import "./arena-challenges.css";
 
 function statusLabel(status: ArenaChallengeStatus): string {
@@ -23,25 +27,14 @@ function statusLabel(status: ArenaChallengeStatus): string {
   }[status];
 }
 
-function resultLabel(challenge: ArenaChallenge) {
-  const latest = challenge.resultProposals.at(-1);
-  if (!latest) return undefined;
-  const score = `${latest.challengerRepetitions} reps · ${latest.challengedRepetitions} reps · revision ${latest.revision}`;
-  if (latest.status !== "CONFIRMED") return score;
-  if (latest.challengerRepetitions === latest.challengedRepetitions) return `${score} · Draw`;
-  return `${score} · ${latest.challengerRepetitions > latest.challengedRepetitions ? "Challenger" : "Challenged"} wins`;
-}
-
 export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createArenaChallengeApi(transport), [transport]);
   const [items, setItems] = useState<ArenaChallenge[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [username, setUsername] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(location.search).get("challenge"),
   );
-  const [scores, setScores] = useState({ challengerRepetitions: "", challengedRepetitions: "" });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -181,25 +174,23 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
     }
   }
 
-  async function challenge(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = username.trim();
-    if (!value || busy) return;
-    setBusy(true);
+  async function show(challenge: ArenaChallenge, success: string) {
     setError("");
-    setNotice("");
+    setNotice(success);
+    selectChallenge(challenge);
     try {
-      const created = await api.create({ username: value });
-      await reload();
-      setUsername("");
-      selectChallenge(created);
-      setNotice(`Challenge sent to @${created.challenged.username}.`);
+      await reload(undefined, challenge);
     } catch (reason) {
-      setError(protectedError(reason, "Unable to send challenge"));
-    } finally {
-      setBusy(false);
+      setError(protectedError(reason, "Unable to load private challenges"));
     }
   }
+  const sent = (challenge: ArenaChallenge) =>
+    void show(challenge, `Challenge sent to @${challenge.challenged.username}.`);
+  const { begin, form } = useArenaForm((challenge, start) =>
+    start.kind === "RESULT"
+      ? void show(challenge, "Result sent. The other athlete must confirm it.")
+      : sent(challenge),
+  );
 
   async function loadMore() {
     if (!nextCursor || busy) return;
@@ -216,88 +207,11 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
     }
   }
 
-  async function rematch() {
-    if (
-      !selected ||
-      !opponent ||
-      busy ||
-      !selected.challenger.enrolled ||
-      !selected.challenged.enrolled
-    )
-      return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const freshChallenge = await api.create({ username: opponent.username });
-      await reload(undefined, freshChallenge);
-      selectChallenge(freshChallenge);
-      setNotice(`New challenge sent to @${opponent.username}.`);
-    } catch (reason) {
-      setError(protectedError(reason, "Unable to start a rematch"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitResult(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selected || busy) return;
-    const challengerRepetitions = Number(scores.challengerRepetitions);
-    const challengedRepetitions = Number(scores.challengedRepetitions);
-    if (
-      !Number.isSafeInteger(challengerRepetitions) ||
-      challengerRepetitions < 0 ||
-      !Number.isSafeInteger(challengedRepetitions) ||
-      challengedRepetitions < 0
-    ) {
-      setError("Enter a non-negative whole-number score for each Gladiator.");
-      return;
-    }
-    await perform(
-      () => api.submitResult(selected.id, { challengerRepetitions, challengedRepetitions }),
-      "Result proposal saved. The other Gladiator must confirm it.",
-    );
-  }
-
   return (
     <div className="hooma-lane--content">
+      {form}
       <section className="arena-challenges" aria-labelledby="arena-challenges-title">
-        <header>
-          <h2 id="arena-challenges-title">Challengers</h2>
-          <p className="muted">
-            Private challenges · Gym &amp; Fitness · push-ups in 60 seconds · higher count wins,
-            ties draw.
-          </p>
-        </header>
-        <form className="arena-challenge-create" onSubmit={challenge}>
-          <label htmlFor="arena-opponent-username">
-            Challenge an enrolled Gladiator by exact username
-          </label>
-          <div className="arena-challenge-create-row">
-            <input
-              id="arena-opponent-username"
-              name="username"
-              autoComplete="username"
-              maxLength={32}
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              placeholder="Username"
-              required
-            />
-            <button
-              type="submit"
-              className="arena-action arena-action--challenge"
-              disabled={busy || loading}
-            >
-              {busy ? "Sending…" : "Challenge"}
-            </button>
-          </div>
-          <small>
-            Both users must be enrolled in Gym &amp; Fitness. The opponent’s profile is shown only
-            after a valid challenge.
-          </small>
-        </form>
+        <h2 id="arena-challenges-title">My challenges</h2>
         {error ? <p role="alert">{error}</p> : null}
         {notice ? <p role="status">{notice}</p> : null}
         {loading ? (
@@ -371,12 +285,12 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                   </button>
                 </div>
               );
-              const result = resultLabel(challengeItem);
+              const result = resultText(challengeItem);
               return (
                 <div key={challengeItem.id} className="arena-challenge-entry">
                   <SportingChallengeCard
-                    title="HOOMA Arena challenge"
-                    sport="Gym & Fitness · Push-ups · 60 seconds"
+                    title={sportLabel(challengeItem.sport)}
+                    sport={agreedText(challengeItem)}
                     status={statusLabel(challengeItem.status)}
                     challenger={{
                       ...challengeItem.challenger,
@@ -391,49 +305,24 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                   />
                   {selectedId === challengeItem.id ? (
                     <div className="arena-challenge-detail">
+                      <dl className="arena-rivalry-record">
+                        <div>
+                          <dt>Who wins</dt>
+                          <dd>{challengeRule(challengeItem.ruleSet)}</dd>
+                        </div>
+                        <div>
+                          <dt>When and where</dt>
+                          <dd dir="auto">{whenText(challengeItem)}</dd>
+                        </div>
+                      </dl>
                       {challengeCanAct && challengeItem.status === "ACCEPTED" ? (
-                        <form onSubmit={submitResult}>
-                          <p>Record both counts from the agreed 60-second challenge.</p>
-                          <label>
-                            Challenger repetitions{" "}
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={scores.challengerRepetitions}
-                              onChange={(event) =>
-                                setScores((current) => ({
-                                  ...current,
-                                  challengerRepetitions: event.target.value,
-                                }))
-                              }
-                              required
-                            />
-                          </label>
-                          <label>
-                            Challenged repetitions{" "}
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={scores.challengedRepetitions}
-                              onChange={(event) =>
-                                setScores((current) => ({
-                                  ...current,
-                                  challengedRepetitions: event.target.value,
-                                }))
-                              }
-                              required
-                            />
-                          </label>
-                          <button
-                            className="arena-action arena-action--challenge"
-                            disabled={busy}
-                            type="submit"
-                          >
-                            Submit result proposal
-                          </button>
-                        </form>
+                        <button
+                          type="button"
+                          className="arena-action arena-action--challenge"
+                          onClick={() => begin({ kind: "RESULT", challenge: challengeItem })}
+                        >
+                          Enter the result
+                        </button>
                       ) : null}
                       {challengeCanAct &&
                       challengeItem.status === "RESULT_PENDING" &&
@@ -441,10 +330,8 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       latestProposal.submittedByRole !== challengeItem.viewerRole ? (
                         <div>
                           <p>
-                            Revision {latestProposal.revision}:{" "}
-                            {latestProposal.challengerRepetitions}–
-                            {latestProposal.challengedRepetitions} repetitions. Confirm this exact
-                            result or dispute it.
+                            The other athlete sent this result: {result}. Confirm it, or dispute it
+                            if it is wrong.
                           </p>
                           <button
                             type="button"
@@ -484,53 +371,21 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       ) : null}
                       {challengeItem.status === "RESULT_PENDING" &&
                       latestProposal?.submittedByRole === challengeItem.viewerRole ? (
-                        <form onSubmit={submitResult}>
-                          <p>
-                            Revision {latestProposal.revision} is awaiting the other Gladiator. You
-                            may submit a corrected revision.
-                          </p>
-                          <label>
-                            Challenger repetitions{" "}
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={scores.challengerRepetitions}
-                              onChange={(event) =>
-                                setScores((current) => ({
-                                  ...current,
-                                  challengerRepetitions: event.target.value,
-                                }))
-                              }
-                              required
-                            />
-                          </label>
-                          <label>
-                            Challenged repetitions{" "}
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={scores.challengedRepetitions}
-                              onChange={(event) =>
-                                setScores((current) => ({
-                                  ...current,
-                                  challengedRepetitions: event.target.value,
-                                }))
-                              }
-                              required
-                            />
-                          </label>
-                          <button className="arena-action" disabled={busy} type="submit">
-                            Revise proposal
+                        <div>
+                          <p>Waiting for the other athlete to confirm: {result}.</p>
+                          <button
+                            type="button"
+                            className="arena-action"
+                            onClick={() => begin({ kind: "RESULT", challenge: challengeItem })}
+                          >
+                            Correct the result
                           </button>
-                        </form>
+                        </div>
                       ) : null}
                       {!challengeCanAct &&
                       ["ACCEPTED", "RESULT_PENDING"].includes(challengeItem.status) ? (
                         <p role="status">
-                          Actions paused until both Gladiators are enrolled in this sport again.
-                          Private history remains available.
+                          Paused until you both have this sport in your Arena sports again.
                         </p>
                       ) : null}
                       {challengeItem.status === "DISPUTED" ? (
@@ -556,45 +411,76 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                                     {rivalry.wins}W · {rivalry.draws}D · {rivalry.losses}L
                                   </dd>
                                 </div>
+                                {arenaRules(challengeItem.ruleSet).measure === "WINNER" ||
+                                rivalry.viewerBestScore === null ||
+                                rivalry.opponentBestScore === null ? null : (
+                                  <>
+                                    <div>
+                                      <dt>Your best</dt>
+                                      <dd>
+                                        {scoreText(
+                                          challengeItem.ruleSet,
+                                          rivalry.viewerBestScore,
+                                          rivalry.opponentBestScore,
+                                        )}
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt>Opponent best</dt>
+                                      <dd>
+                                        {scoreText(
+                                          challengeItem.ruleSet,
+                                          rivalry.opponentBestScore,
+                                          rivalry.viewerBestScore,
+                                        )}
+                                      </dd>
+                                    </div>
+                                  </>
+                                )}
                                 <div>
-                                  <dt>Your best</dt>
-                                  <dd>{rivalry.viewerBestRepetitions} reps</dd>
-                                </div>
-                                <div>
-                                  <dt>Opponent best</dt>
-                                  <dd>{rivalry.opponentBestRepetitions} reps</dd>
-                                </div>
-                                <div>
-                                  <dt>Last confirmed</dt>
+                                  <dt>Your last result</dt>
                                   <dd>
-                                    {rivalry.latestViewerRepetitions}–
-                                    {rivalry.latestOpponentRepetitions} ·{" "}
-                                    {new Date(rivalry.latestConfirmedAt).toLocaleDateString()}
+                                    {scoreText(
+                                      challengeItem.ruleSet,
+                                      rivalry.latestViewerScore,
+                                      rivalry.latestOpponentScore,
+                                    )}{" "}
+                                    · {new Date(rivalry.latestConfirmedAt).toLocaleDateString()}
                                   </dd>
                                 </div>
                               </dl>
                               <p className="muted">
-                                Private to the two participants. Confirmed Gym &amp; Fitness results
-                                only.
+                                Only you two see this. It counts confirmed{" "}
+                                {agreedText(challengeItem)} results.
                               </p>
                             </>
                           ) : null}
                           <button
                             type="button"
                             className="arena-action arena-action--rematch"
-                            disabled={busy || !challengeCanAct}
-                            onClick={() => void rematch()}
+                            disabled={busy || !challengeCanAct || !opponent}
+                            onClick={() =>
+                              opponent &&
+                              begin({
+                                kind: "CHALLENGE",
+                                ruleSet: challengeItem.ruleSet,
+                                amount: challengeItem.amount,
+                                username: opponent.username,
+                              })
+                            }
                           >
                             <Swords aria-hidden="true" size={16} /> Rematch
                           </button>
                           {!challengeCanAct ? (
                             <p className="muted">
-                              Both users must be actively enrolled to start a rematch.
+                              You both need this sport in your Arena sports for a rematch.
                             </p>
                           ) : null}
                         </section>
                       ) : null}
-                      <p>Expires {new Date(challengeItem.expiresAt).toLocaleDateString()}</p>
+                      {challengeItem.status === "PENDING" ? (
+                        <p>Open until {new Date(challengeItem.expiresAt).toLocaleDateString()}</p>
+                      ) : null}
                       {opponent ? (
                         <p>
                           Opponent: {opponent.nickname || opponent.displayName} · @
@@ -624,6 +510,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
           </button>
         ) : null}
       </section>
+      <ArenaChallengeList enabled={!loading} onSent={sent} />
     </div>
   );
 }

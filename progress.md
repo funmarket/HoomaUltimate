@@ -1162,3 +1162,10 @@ Engineering observation: registering a feature catalog must not make that catalo
 - PostgreSQL tests cover privacy between accounts, ten simultaneous saves of one session, the 30-set and 365-session limits, paging and a phone clock that runs ahead. Unit tests cover timers across a locked phone, unsent saves and account separation; a component test covers the whole flow.
 - The flow was driven in Chromium at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System and Light appearances, including a training finished offline and sent on reconnection. Real iPhone, Android and Telegram devices, wake lock and sound remain unverified.
 - The Arena home shows the managed `ARENA_TOP` banner instead of its own header picture. It was checked at the same widths switched Off through the real API and switched On with stand-in artwork; an upload through Banner Admin was not.
+
+## Athlete signup and agreed Arena challenges
+
+- Signup offers "I'm an Athlete" instead of "I'm a Gamer" and lands on Arena. New gaming challenges answer 410; existing ones can still be finished.
+- Arena challenges cover push-ups, pull-ups, run, bike ride, swim, tennis, boxing and MMA, each with one form for the proposal and one for the result (ADR-094).
+- PostgreSQL tests cover a shared sport being required, the offered amounts, the faster time winning, records kept apart by distance, and a fight with one winner. A component test covers both forms.
+- Both flows were driven in Chromium at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System and Light appearances, with two accounts from proposal to rematch. Real phones, Telegram and hosted migrations remain unverified.

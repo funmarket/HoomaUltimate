@@ -35,7 +35,7 @@ test("the existing Gamers route exposes the live Arena experience", async () => 
   assert.match(arena, /window\.addEventListener\("popstate", syncSection\)/);
   assert.match(arena, /href="\/gamers\?view=gaming"/);
   assert.doesNotMatch(arena, /createGamersApi|gamersApi\./);
-  assert.match(enrollment, /<details className="sporting-enrollment-sports">/);
+  assert.match(enrollment, /<ArenaSportsForm/);
   assert.match(card, /export function SportingChallengeCard/);
   assert.equal(card.match(/<MatchVersusCard/g)?.length, 2);
   assert.match(gamers, /Gamers match cards/);

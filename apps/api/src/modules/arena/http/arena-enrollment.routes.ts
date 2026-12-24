@@ -36,9 +36,7 @@ export function createArenaEnrollmentRouter(
     "/challenges",
     asyncHandler(async (request, response) => {
       const input = arenaChallengeCreateSchema.parse(request.body);
-      response
-        .status(201)
-        .json(await challengeService.challenge(getAuth(request).userId, input.username));
+      response.status(201).json(await challengeService.challenge(getAuth(request).userId, input));
     }),
   );
   router.get(

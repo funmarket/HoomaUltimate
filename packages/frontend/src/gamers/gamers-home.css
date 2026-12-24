@@ -130,6 +130,7 @@
 }
 
 .sporting-enrollment-identity {
+  margin-block-end: 16px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -138,57 +139,6 @@
 
 .sporting-enrollment-identity .gamer-match-avatar {
   flex-shrink: 0;
-}
-
-.sporting-enrollment-form {
-  display: grid;
-  gap: 12px;
-}
-
-.sporting-enrollment-sports {
-  border: 1px solid var(--gamers-line);
-  border-radius: 12px;
-}
-
-.sporting-enrollment-sports summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 48px;
-  padding: 8px 12px;
-  cursor: pointer;
-}
-
-.sporting-enrollment-sports summary::-webkit-details-marker {
-  display: none;
-}
-
-.sporting-enrollment-sports summary svg {
-  flex-shrink: 0;
-}
-
-.sporting-enrollment-sports[open] summary svg {
-  transform: rotate(180deg);
-}
-
-.sporting-enrollment-sports small {
-  display: block;
-  margin-top: 3px;
-}
-
-.sporting-enrollment-sports fieldset {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  margin: 0;
-  padding: 8px 12px;
-  border: 0;
-  border-top: 1px solid var(--gamers-line);
-}
-
-.sporting-enrollment-sports label {
-  min-height: 44px;
 }
 
 /* The managed banner is Arena's only page-top picture, so its title is for screen readers. */

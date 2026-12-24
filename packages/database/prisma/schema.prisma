@@ -87,6 +87,8 @@ enum AthletesSport {
   TENNIS
   PADEL
   GYM_FITNESS
+  BOXING
+  MMA
   OTHER
 }
 

@@ -21,6 +21,7 @@ const config = loadApiConfig({
   TELEGRAM_BOT_TOKEN: "integration-test-token",
 });
 const db = getDatabaseClient();
+const pushUps = { ruleSet: "PUSH_UPS_60_SECONDS_V1", amount: null, startsAt: null, place: null };
 const json = { "content-type": "application/json", origin: config.WEB_ORIGIN };
 
 test("two participants complete, dispute, pause and read private Arena challenge history", async () => {
@@ -66,6 +67,7 @@ test("two participants complete, dispute, pause and read private Arena challenge
     assert.equal((await enroll(bob)).status, 200);
 
     const created = await call(alice, "/api/v1/arena/challenges", "POST", {
+      ...pushUps,
       username: usernames[1],
     });
     assert.equal(created.status, 201, await created.clone().text());
@@ -154,6 +156,7 @@ test("two participants complete, dispute, pause and read private Arena challenge
     ] as const;
     for (const { action, cookie, actorId, recipientId, type } of pendingTransitions) {
       const newChallenge = await call(alice, "/api/v1/arena/challenges", "POST", {
+        ...pushUps,
         username: usernames[1],
       });
       assert.equal(newChallenge.status, 201, await newChallenge.clone().text());
@@ -167,8 +170,8 @@ test("two participants complete, dispute, pause and read private Arena challenge
     }
 
     const proposed = await call(alice, `/api/v1/arena/challenges/${challenge.id}/results`, "POST", {
-      challengerRepetitions: 24,
-      challengedRepetitions: 24,
+      challengerScore: 24,
+      challengedScore: 24,
     });
     assert.equal(proposed.status, 200, await proposed.clone().text());
     const pending = (await proposed.json()) as {
@@ -200,14 +203,15 @@ test("two participants complete, dispute, pause and read private Arena challenge
       wins: 0,
       draws: 1,
       losses: 0,
-      viewerBestRepetitions: 24,
-      opponentBestRepetitions: 24,
-      latestViewerRepetitions: 24,
-      latestOpponentRepetitions: 24,
+      viewerBestScore: 24,
+      opponentBestScore: 24,
+      latestViewerScore: 24,
+      latestOpponentScore: 24,
       latestConfirmedAt: confirmedBody.resultProposals.at(-1)?.respondedAt,
     });
 
     const second = await call(alice, "/api/v1/arena/challenges", "POST", {
+      ...pushUps,
       username: usernames[1],
     });
     assert.equal(second.status, 201);
@@ -221,8 +225,8 @@ test("two participants complete, dispute, pause and read private Arena challenge
     assert.equal(
       (
         await call(bob, `/api/v1/arena/challenges/${secondId}/results`, "POST", {
-          challengerRepetitions: 22,
-          challengedRepetitions: 20,
+          challengerScore: 22,
+          challengedScore: 20,
         })
       ).status,
       409,
@@ -231,8 +235,8 @@ test("two participants complete, dispute, pause and read private Arena challenge
     assert.equal(
       (
         await call(bob, `/api/v1/arena/challenges/${secondId}/results`, "POST", {
-          challengerRepetitions: 22,
-          challengedRepetitions: 20,
+          challengerScore: 22,
+          challengedScore: 20,
         })
       ).status,
       200,
@@ -246,7 +250,10 @@ test("two participants complete, dispute, pause and read private Arena challenge
     assert.equal(disputed.status, 200);
     assert.equal(((await disputed.json()) as { status: string }).status, "DISPUTED");
 
-    const third = await call(bob, "/api/v1/arena/challenges", "POST", { username: usernames[0] });
+    const third = await call(bob, "/api/v1/arena/challenges", "POST", {
+      ...pushUps,
+      username: usernames[0],
+    });
     assert.equal(third.status, 201);
     const thirdId = ((await third.json()) as { id: string }).id;
     assert.equal((await call(bob, "/api/v1/arena/enrollment", "DELETE")).status, 200);
@@ -263,6 +270,7 @@ test("two participants complete, dispute, pause and read private Arena challenge
     assert.equal((await enroll(bob)).status, 200);
 
     const rematch = await call(alice, "/api/v1/arena/challenges", "POST", {
+      ...pushUps,
       username: usernames[1],
     });
     assert.equal(rematch.status, 201, await rematch.clone().text());
@@ -276,8 +284,8 @@ test("two participants complete, dispute, pause and read private Arena challenge
     assert.equal(
       (
         await call(alice, `/api/v1/arena/challenges/${rematchId}/results`, "POST", {
-          challengerRepetitions: 31,
-          challengedRepetitions: 29,
+          challengerScore: 31,
+          challengedScore: 29,
         })
       ).status,
       200,
@@ -297,10 +305,10 @@ test("two participants complete, dispute, pause and read private Arena challenge
       wins: number;
       draws: number;
       losses: number;
-      viewerBestRepetitions: number;
-      opponentBestRepetitions: number;
-      latestViewerRepetitions: number;
-      latestOpponentRepetitions: number;
+      viewerBestScore: number;
+      opponentBestScore: number;
+      latestViewerScore: number;
+      latestOpponentScore: number;
       latestConfirmedAt: string;
     };
     assert.deepEqual(aliceRecord, {
@@ -308,10 +316,10 @@ test("two participants complete, dispute, pause and read private Arena challenge
       wins: 1,
       draws: 1,
       losses: 0,
-      viewerBestRepetitions: 31,
-      opponentBestRepetitions: 29,
-      latestViewerRepetitions: 31,
-      latestOpponentRepetitions: 29,
+      viewerBestScore: 31,
+      opponentBestScore: 29,
+      latestViewerScore: 31,
+      latestOpponentScore: 29,
       latestConfirmedAt: aliceRecord.latestConfirmedAt,
     });
     const bobRivalry = await call(bob, `/api/v1/arena/challenges/${rematchId}/rivalry`);
@@ -320,13 +328,14 @@ test("two participants complete, dispute, pause and read private Arena challenge
       ...aliceRecord,
       wins: 0,
       losses: 1,
-      viewerBestRepetitions: 29,
-      opponentBestRepetitions: 31,
-      latestViewerRepetitions: 29,
-      latestOpponentRepetitions: 31,
+      viewerBestScore: 29,
+      opponentBestScore: 31,
+      latestViewerScore: 29,
+      latestOpponentScore: 31,
     });
 
     const reverseChallenge = await call(bob, "/api/v1/arena/challenges", "POST", {
+      ...pushUps,
       username: usernames[0],
     });
     assert.equal(reverseChallenge.status, 201);
@@ -338,8 +347,8 @@ test("two participants complete, dispute, pause and read private Arena challenge
     assert.equal(
       (
         await call(bob, `/api/v1/arena/challenges/${reverseId}/results`, "POST", {
-          challengerRepetitions: 35,
-          challengedRepetitions: 40,
+          challengerScore: 35,
+          challengedScore: 40,
         })
       ).status,
       200,
@@ -362,10 +371,10 @@ test("two participants complete, dispute, pause and read private Arena challenge
       wins: 2,
       draws: 1,
       losses: 0,
-      viewerBestRepetitions: 40,
-      opponentBestRepetitions: 35,
-      latestViewerRepetitions: 40,
-      latestOpponentRepetitions: 35,
+      viewerBestScore: 40,
+      opponentBestScore: 35,
+      latestViewerScore: 40,
+      latestOpponentScore: 35,
       latestConfirmedAt: (
         await db.arenaChallengeResultProposal.findFirstOrThrow({
           where: { challengeId: reverseId, status: "CONFIRMED" },
@@ -416,6 +425,107 @@ test("two participants complete, dispute, pause and read private Arena challenge
       select: { userId: true },
     });
     await db.user.deleteMany({ where: { id: { in: credentials.map(({ userId }) => userId) } } });
+    server.close();
+  }
+});
+
+test("athletes agree on a run or a fight, and each is won by its own rule", async () => {
+  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  const suffix = randomUUID().slice(0, 8);
+  const usernames = [`agree_a_${suffix}`, `agree_b_${suffix}`] as const;
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const base = `http://127.0.0.1:${address.port}`;
+    const send = (path: string, method: string, body?: unknown, cookie = "") =>
+      fetch(`${base}${path}`, {
+        method,
+        headers: { ...json, cookie },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    async function join(username: string, sports: string[]) {
+      const registered = await send("/api/public/v1/auth/register", "POST", {
+        loginUsername: username,
+        password: "correct horse battery staple",
+        displayUsername: username,
+        displayName: username,
+      });
+      assert.equal(registered.status, 201, await registered.clone().text());
+      const cookie = registered.headers.get("set-cookie")!.split(";")[0]!;
+      const enrolled = await send(
+        "/api/v1/arena/enrollment",
+        "PUT",
+        { privateConsent: true, sports },
+        cookie,
+      );
+      assert.equal(enrolled.status, 200, await enrolled.clone().text());
+      return cookie;
+    }
+    const path = "/api/v1/arena/challenges";
+    const alice = await join(usernames[0], ["RUNNING", "BOXING", "MMA"]);
+    const bob = await join(usernames[1], ["RUNNING", "BOXING"]);
+    const propose = (input: object) =>
+      send(path, "POST", { username: usernames[1], startsAt: null, place: null, ...input }, alice);
+
+    const soon = new Date(Date.now() + 86_400_000).toISOString();
+    const passed = new Date(Date.now() - 60_000).toISOString();
+    const late = await propose({ ruleSet: "RUN_V1", amount: 5000, startsAt: passed });
+    assert.equal(late.status, 400);
+
+    // Only the offered distances and rounds, and only a sport both have.
+    assert.equal((await propose({ ruleSet: "RUN_V1", amount: 1234 })).status, 400);
+    assert.equal((await propose({ ruleSet: "RUN_V1", amount: null })).status, 400);
+    assert.equal((await propose({ ruleSet: "PUSH_UPS_60_SECONDS_V1", amount: 5 })).status, 400);
+    assert.equal((await propose({ ruleSet: "MMA_MATCH_V1", amount: 3 })).status, 404);
+
+    async function play(input: object, scores: object) {
+      const created = await propose(input);
+      assert.equal(created.status, 201, await created.clone().text());
+      const { id } = (await created.json()) as { id: string };
+      const seen = (await (await send(`${path}/${id}`, "GET", undefined, bob)).json()) as object;
+      assert.partialDeepStrictEqual(seen, input);
+      if ("startsAt" in input) assert.partialDeepStrictEqual(seen, { expiresAt: input.startsAt });
+      assert.equal((await send(`${path}/${id}/accept`, "POST", undefined, bob)).status, 200);
+      const result = await send(`${path}/${id}/results`, "POST", scores, alice);
+      if (result.status !== 200) return { id, status: result.status };
+      const confirm = { action: "CONFIRM" };
+      assert.equal(
+        (await send(`${path}/${id}/results/1/respond`, "POST", confirm, bob)).status,
+        200,
+      );
+      const rivalry = await send(`${path}/${id}/rivalry`, "GET", undefined, alice);
+      return { id, status: 200, record: (await rivalry.json()) as object };
+    }
+    const run = (challengerScore: number, challengedScore: number, amount = 5000) =>
+      play(
+        { ruleSet: "RUN_V1", amount, startsAt: soon, place: "The lake" },
+        { challengerScore, challengedScore },
+      );
+
+    // The faster time wins, and the best time is the lowest one.
+    assert.partialDeepStrictEqual((await run(1500, 1600)).record, { meetings: 1, wins: 1 });
+    assert.partialDeepStrictEqual((await run(1700, 1450)).record, {
+      meetings: 2,
+      wins: 1,
+      losses: 1,
+      viewerBestScore: 1500,
+      opponentBestScore: 1450,
+    });
+    // Another distance is another record.
+    assert.partialDeepStrictEqual((await run(300, 200, 1000)).record, { meetings: 1, losses: 1 });
+    assert.equal((await run(0, 200)).status, 400);
+
+    const fight = { ruleSet: "BOXING_MATCH_V1", amount: 3 };
+    assert.partialDeepStrictEqual(
+      (await play(fight, { challengerScore: 0, challengedScore: 1 })).record,
+      { meetings: 1, losses: 1 },
+    );
+    assert.equal((await play(fight, { challengerScore: 1, challengedScore: 1 })).status, 400);
+  } finally {
+    await db.user.deleteMany({
+      where: { webCredential: { loginUsername: { in: [...usernames] } } },
+    });
     server.close();
   }
 });

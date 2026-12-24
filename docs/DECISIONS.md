@@ -940,3 +940,13 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **Consequences:** one additive migration (`20261224090000_training_card`). Its screens load only when training is opened, or in advance on the training page. The history is personal and proves nothing about a contest.
 
 **Arena home banner (24 December 2026; Product Owner):** the Arena home uses the existing PageBanner system of ADR-063 through one new placement, `ARENA_TOP`, which starts Off (`20261224100000_arena_page_banner`). It replaces the page's own header picture, as on every other placement. Nothing else about PageBanner changes.
+
+## ADR-094 — Arena replaces the Gamers trail; athletes agree on a sporting challenge
+
+**Decision (24 December 2026; Product Owner):** The Athlete and Arena path replaces the Gamers path from signup to challenges. New gaming challenges are closed; existing profiles, results and open challenges stay and can be finished. The idea of sending and accepting a challenge is kept, for contests both athletes agree on, such as push-ups, a run, a boxing match or an MMA match.
+
+**How:** Arena's existing challenge flow is extended with versioned rule sets, an amount, a time and a place. Accepting is the agreement. Boxing and MMA join the shared sports list, so they also appear in Athletes communities, requests, donations and Gear Up.
+
+**Alternatives:** converting the Gamers tables was refused, because their results belong to games and must stay true. A free-form challenge with its own rules was left out, because no result could be compared or won by a known rule.
+
+**Consequences:** one additive migration (`20261224110000_arena_sport_challenges`); old push-up challenges remain valid. The result fields of the Arena API were renamed from repetitions to scores and creating now needs a rule set, so the API and the web app must be released together.

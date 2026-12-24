@@ -153,7 +153,8 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 
-.gamer-match-card.sporting-challenge-card .gamer-match-participant {
+.gamer-match-card.sporting-challenge-card .gamer-match-participant,
+.gamer-match-card.sporting-challenge-card .gamer-match-participant:last-child {
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   text-align: center;
@@ -166,6 +167,15 @@
 
 .sporting-challenge-card .gamer-match-participant-copy {
   justify-self: stretch;
+}
+
+.gamer-match-card.sporting-challenge-card :is(.gamer-match-card-top, .gamer-match-game, small) {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.gamer-match-card.sporting-challenge-card :is(.gamer-match-participant-copy, .gamer-match-game) {
+  text-transform: none;
 }
 
 .sporting-challenge-card .gamer-match-versus b {

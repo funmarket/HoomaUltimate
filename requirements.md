@@ -238,6 +238,8 @@ The owner-approved Global UX Remodeling & Gamification Master Booklet, Rev47 (13
 - **Sporting experience, fewer boxes:** premium portrait-first hierarchy; real identity, photography, crests and meaningful facts lead. Use flat surfaces, compact contextual actions and restrained decoration. Do not default to nested panels, outlined selection boxes, oversized secondary buttons or generic dashboard cards. Selected text/icons use the canonical accent plus a discreet non-color state cue. Primary commitments may use the approved filled action; inputs, warnings, destructive actions and confirmations retain meaningful boundaries. Maintain native semantics, visible focus and non-overlapping actual 48 × 48 CSS px targets even when visible paint is smaller.
 - **Typography:** Saira Semi Condensed for sporting titles, names, scores and interactive labels; Source Sans 3 for supporting text. Use canonical typography roles, locally bundled licensed fonts with necessary weights/subsets, suitable fallbacks and verified Arabic glyph coverage. Use Rev47 guidance for new layouts: page titles 26–30px, section/team/player titles 18–22px, interactive labels 15–17px, scores 32–40px, match clocks 20–24px, body 14–16px, metadata 12–13px; adapt to readability and exact approved composition. The shared typography dependency belongs to Global Theme (UX01); do not introduce private product fonts or claim the roles are already implemented. Do not globally alter protected Home or card typography.
 - **Discovery and creation:** search first, one filter disclosure where appropriate, results immediately; preserve effective filters, query/cursor semantics and state recovery. Profile once: reuse authorized known facts, disclose optional details progressively, retain required inputs, explicit audience/consent and consequential choices. Show one relevant next action, honest pending/error/empty/success states and confirmed readback; no fake counters, scores, rewards or authority.
+- **Forms and anything a person fills in:** every new or remodeled form uses the Create Match screens and controls (`PlayStepFlow`, `PlayChoices`, `PlayWhenField`, `PlayStepper` and `PlaySwitch`), not the older boxed fields. Offer choices to tap first and ask for typing only where nothing can be offered. Keep the main action in reach at the bottom. Add a screen only when it asks something new, never as a trail of "Next" (owner direction, 24 December 2026).
+- **The whole app moves to this style:** every page, feature and function is to be upgraded to it, page by page, with its behavior unchanged. Protected surfaces and approved artwork below change only when the owner approves that page (owner direction, 24 December 2026).
 - **Approved references:** implement the actual owner-approved composition, assets, sizing, spacing, controls and actions rather than reinterpret a mockup. On approved new Tournament/Matchday layouts only canonical theme colors may adapt. Use the latest approved Profile, Passport, Athlete and Driver Card references in their authorized remodeling scope; preserve Gamer Card visual identity and existing ownership. Historical sketches are not replacement authority. Tournament V5 and subsequent owner decisions govern functional scope, not sample data or historical V3 instructions.
 - **Protected surfaces:** preserve Home, gateways, HOOMA NOW, global shell/navigation, approved banners, exact five-item Teams SVG menu (including spacing, selection, routes, hit areas and real Requests count hidden at zero), current Teams search, photographic Team discovery cards, existing sporting Game cards, Coach Control Room, lineup/formation tools, Player Card and their actions. Preserve approved Pitch ticket/reservation artwork and existing Gamer Card identity. Add authorized effective sporting statistics only as subordinate sections below original cards/banners; distinguish unknown from zero and competition from lifetime records. Do not replace protected cards with generic rows. No change to protected composition without specific owner approval.
 - **One Global Theme, independent products:** retain existing palettes and paired roles in all six appearances, including System. Light is not a second stylesheet. Reuse canonical presentation primitives with scoped adoption; no blanket CSS override, new theme authority, hidden legacy UI or cross-product loading dependency. All seven interface languages must fit; Arabic content reads RTL without reversing established navigation geometry. Keep device/event time semantics and existing Web/Telegram shared product.
@@ -1103,7 +1105,25 @@ Every member has a private training card at `/gamers/training`, opened from Aren
 
 ---
 
+# 15B. Arena challenges between athletes
+
+Two athletes agree on a sporting contest, do it in real life and record one result (owner direction, 24 December 2026).
+
+- The offered challenges are push-ups in 60 seconds, pull-ups, a run, a bike ride, a swim, a tennis match, a boxing match and an MMA match. A run, ride or swim has a chosen distance; a fight has a chosen number of rounds.
+- Arena lists them all. Choosing one opens one form on one screen: the opponent's username, the distance or rounds, and optionally the day, time and place. People already met in Arena are offered as one-tap choices. A chosen time must be still to come, and the invitation ends when it arrives (otherwise after seven days). The opponent sees all of it before accepting; accepting is the agreement, and it cannot be changed afterwards.
+- Counted challenges are won by the higher count, timed ones by the faster time, and matches by the named winner. Equal results are a draw.
+- Either athlete enters the result and the other confirms or disputes it. A disputed result has no winner.
+- Both athletes need that sport in their private Arena sports. One pair may have one unanswered challenge per sport. Challenges, results and head-to-head records are visible only to the two athletes.
+- Every Arena form, My sports included, follows the form rule in §3.0.
+- Boxing and MMA forms say to fight only in a gym, with protection, and with a coach or referee in charge.
+
+At signup a member may choose "I'm an Athlete", pick sports and agree to save them privately. They then land on Arena, and their profile shows that they are an Athlete but not their sports. Signup no longer offers a gamer choice.
+
+---
+
 # 16. Gamers
+
+**Closed to new gaming challenges (owner decision, 24 December 2026):** no one can send a new gaming challenge. Existing gamer profiles, results and history stay, and challenges already sent can still be answered, played and finished. They are reached through "Gaming history & games" on Arena, and through the profile of members who are already gamers. Where the direction below describes sending challenges, this decision replaces it.
 
 Gamers is an explicitly authorized independent domain. It must not reuse football Team identity, membership, challenge or authority tables.
 
@@ -1116,8 +1136,8 @@ Approved product direction includes:
 - one canonical HOOMA User may own at most one active GamerProfile per game;
 - GamerProfile stores only game-specific identity/participation data such as game handle and open-to-challenge state; canonical HOOMA display name/photo/bio remain owned by Identity;
 - first-class launch focus begins with EA SPORTS FC Mobile and Ludo/Ludo King, subject to exact product naming used by the implemented catalog;
-- game hub areas are `CHALLENGERS | SQUADS | ARENA | RANKINGS`;
-- challenger state must use truthful wording such as `OPEN TO CHALLENGE`; do not invent `ONLINE` presence without a real presence source;
+- game hub areas are `PLAYERS | SQUADS | ARENA | RANKINGS`;
+- player state must use truthful wording such as `OPEN TO WHISTLE`; do not invent `ONLINE` presence without a real presence source;
 - V1 challenges are 1v1 GamerProfile-to-GamerProfile within the same game;
 - self-challenge and cross-game challenge are forbidden, and duplicate unresolved pair/game challenges must be prevented safely;
 - accepted challenge is the canonical HOOMA Match Card unless a later proven persistence need requires a separate match identity;

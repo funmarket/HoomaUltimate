@@ -1169,7 +1169,7 @@ G2/G3 profile rules:
 - GamerProfile is game-specific identity and participation state, never a second User identity;
 - the game handle belongs to GamerProfile, while canonical username, display name, photo, and bio remain owned by User/UserPresentation;
 - the same User may have separate GamerProfiles and handles for different games;
-- only profiles with `openToChallenge == true` appear in public Challengers discovery;
+- only profiles with `openToChallenge == true` appear in public player discovery, shown as open to Whistle;
 - public Challenger cards expose only GamerProfile `id`, game `handle`, and the canonical public presentation required by the card;
 - Gamers discovery uses the shared Gamer HUD card rather than a second Gamer-specific public profile system; canonical HOOMA identity remains available through `/profile/:username` where navigation is provided;
 - neither public projection exposes canonical `userId`, internal `gameId`, GamerProfile timestamps, login credentials, email, sessions, or other private account data;
@@ -1199,7 +1199,7 @@ G3 challenge rules:
 - GamerChallenge belongs only to Gamers; it never reuses TeamChallenge, TeamGame, Play Event, Team membership, Team authority, or football challenge tables;
 - challenger and challenged identities are GamerProfile records in the same ACTIVE GamerGame;
 - self-challenge is forbidden in service policy and by a PostgreSQL check constraint;
-- the challenged GamerProfile must be open to challenge at creation time;
+- creation is closed (ADR-094): the create route answers 410 `GAMER_CHALLENGES_CLOSED`. Existing rows keep every rule below;
 - `pairKey` is derived from the two GamerProfile ids in deterministic sorted order and therefore represents an unordered pair;
 - PostgreSQL owns concurrency safety through a partial unique index on `(gameId, pairKey)` while `status == PENDING`, so same-direction and reverse-direction simultaneous requests cannot create two unresolved challenges;
 - only the challenged GamerProfile’s canonical User may accept or decline a PENDING challenge;
@@ -1210,8 +1210,10 @@ G3 challenge rules:
 ## Match Card and Arena
 
 - The new sporting Arena is a separate domain from this historical Gamers Arena projection. `/gamers` is its direct entry point and opens on HOOMA Arena. The four primary sections are Gladiators, Challengers, Arena and Champions Board. Private enrollment lives in Gladiators. A separate Gaming history & games link opens the legacy views, and existing game and challenge URLs continue to resolve. Global navigation stays hidden by product direction.
-- `ArenaEnrollment` persists only explicitly consented private sport preferences and an optional private nickname. It does not establish ATHLETE identity, public Gladiator discovery, sporting affiliation, eligibility, ranking, or result. Withdrawal clears the private nickname and sport preferences.
-- Keep `GamerChallenge`, `GamerMatchSession`, EA SPORTS FC Mobile verification, and all historical Gamer results within Gamers. They are not sporting challenges, sessions, or achievements. Arena challenge/result records need their own rules/measure snapshot; MIZAN's Tournament facts remain read-only and Tournament-owned.
+- `ArenaEnrollment` persists only explicitly consented private sport preferences and an optional private nickname. It does not establish ATHLETE identity, public Gladiator discovery, sporting affiliation, eligibility, ranking, or result. Withdrawal clears the private nickname and sport preferences. Signing up as an Athlete makes two separate writes: this enrollment, and the ATHLETE identity through Identity.
+- `ArenaChallenge` holds what two athletes agreed on: `ruleSet`, `amount` (metres or rounds, when the rule set has a choice) `startsAt` and `place`. `ARENA_RULE_SETS` in `@hooma/contracts/arena` is the one owner of each rule set's sport, measure and offered amounts. A rule set never changes once used; a different rule is a new version.
+- `ArenaChallengeResultProposal` stores one score per athlete in the measure of the rule set: a count, seconds, or 1 for the winner of a match. The columns keep their first names, `challengerRepetitions` and `challengedRepetitions`; the code calls them scores. Head-to-head records compare only the same pair, rule set and amount.
+- Keep `GamerChallenge`, `GamerMatchSession`, EA SPORTS FC Mobile verification, and all historical Gamer results within Gamers. They are not sporting challenges, sessions, or achievements. MIZAN's Tournament facts remain read-only and Tournament-owned.
 - Public sporting participant presentation must use an Identity-owned read that enforces visibility server-side. `IdentityService.publicProfile()` currently looks up by username and returns presentation data without applying a profile-wide visibility preference, so it is not sufficient authorization for Arena discovery or opponent presentation.
 
 - an ACCEPTED GamerChallenge is the canonical G3 Match Card; there is deliberately no `GamerMatch` table or duplicate accepted-match identity;

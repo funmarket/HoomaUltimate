@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { athletesSportSchema } from "./athletes.js";
+import { ATHLETES_SPORTS, athletesSportSchema } from "./athletes.js";
+import { ARENA_RULE_SET_IDS, arenaRules } from "./arena-rules.js";
+
+export * from "./arena-rules.js";
 
 export const arenaEnrollmentUpdateSchema = z.object({
   privateConsent: z.literal(true),
@@ -7,21 +10,21 @@ export const arenaEnrollmentUpdateSchema = z.object({
   sports: z
     .array(athletesSportSchema)
     .min(1)
-    .max(9)
+    .max(ATHLETES_SPORTS.length)
     .refine((sports) => new Set(sports).size === sports.length, "Choose each sport only once"),
 });
 
 export const arenaEnrollmentSchema = z.object({
   enrolled: z.boolean(),
   nickname: z.string().max(100).nullable(),
-  sports: z.array(athletesSportSchema).max(9),
+  sports: z.array(athletesSportSchema).max(ATHLETES_SPORTS.length),
   updatedAt: z.string().datetime().nullable(),
 });
 
 export type ArenaEnrollmentUpdate = z.infer<typeof arenaEnrollmentUpdateSchema>;
 export type ArenaEnrollment = z.infer<typeof arenaEnrollmentSchema>;
 
-export const arenaChallengeRuleSetSchema = z.literal("PUSH_UPS_60_SECONDS_V1");
+export const arenaChallengeRuleSetSchema = z.enum(ARENA_RULE_SET_IDS);
 export const arenaChallengeStatusSchema = z.enum([
   "PENDING",
   "ACCEPTED",
@@ -49,8 +52,8 @@ export const arenaResultProposalSchema = z.object({
   id: z.string().min(1),
   revision: z.number().int().positive(),
   submittedByRole: z.enum(["CHALLENGER", "CHALLENGED"]),
-  challengerRepetitions: z.number().int().nonnegative(),
-  challengedRepetitions: z.number().int().nonnegative(),
+  challengerScore: z.number().int().nonnegative(),
+  challengedScore: z.number().int().nonnegative(),
   status: arenaResultProposalStatusSchema,
   respondedByRole: z.enum(["CHALLENGER", "CHALLENGED"]).nullable(),
   createdAt: z.string().datetime(),
@@ -60,6 +63,9 @@ export const arenaChallengeSchema = z.object({
   id: z.string().min(1),
   sport: athletesSportSchema,
   ruleSet: arenaChallengeRuleSetSchema,
+  amount: z.number().int().positive().nullable(),
+  startsAt: z.string().datetime().nullable(),
+  place: z.string().max(120).nullable(),
   status: arenaChallengeStatusSchema,
   viewerRole: z.enum(["CHALLENGER", "CHALLENGED"]),
   challenger: arenaChallengeParticipantSchema,
@@ -79,18 +85,35 @@ export const arenaRivalrySummarySchema = z.object({
   wins: z.number().int().nonnegative(),
   draws: z.number().int().nonnegative(),
   losses: z.number().int().nonnegative(),
-  viewerBestRepetitions: z.number().int().nonnegative().nullable(),
-  opponentBestRepetitions: z.number().int().nonnegative().nullable(),
-  latestViewerRepetitions: z.number().int().nonnegative(),
-  latestOpponentRepetitions: z.number().int().nonnegative(),
+  viewerBestScore: z.number().int().nonnegative().nullable(),
+  opponentBestScore: z.number().int().nonnegative().nullable(),
+  latestViewerScore: z.number().int().nonnegative(),
+  latestOpponentScore: z.number().int().nonnegative(),
   latestConfirmedAt: z.string().datetime(),
 });
-export const arenaChallengeCreateSchema = z.object({
-  username: z.string().trim().min(1).max(32),
-});
+export const arenaChallengeCreateSchema = z
+  .object({
+    username: z.string().trim().min(1).max(32),
+    ruleSet: arenaChallengeRuleSetSchema,
+    amount: z.number().int().positive().nullable(),
+    startsAt: z.string().datetime().nullable(),
+    place: z
+      .string()
+      .trim()
+      .max(120)
+      .nullable()
+      .transform((value) => value || null),
+  })
+  .refine(
+    ({ ruleSet, amount }) => {
+      const { amounts } = arenaRules(ruleSet);
+      return amounts.length ? amount !== null && amounts.includes(amount) : amount === null;
+    },
+    { path: ["amount"], message: "Choose one of the offered distances or rounds" },
+  );
 export const arenaResultProposalCreateSchema = z.object({
-  challengerRepetitions: z.number().int().min(0).max(2_147_483_647),
-  challengedRepetitions: z.number().int().min(0).max(2_147_483_647),
+  challengerScore: z.number().int().min(0).max(2_147_483_647),
+  challengedScore: z.number().int().min(0).max(2_147_483_647),
 });
 export const arenaResultProposalRespondSchema = z.object({
   revision: z.number().int().positive(),

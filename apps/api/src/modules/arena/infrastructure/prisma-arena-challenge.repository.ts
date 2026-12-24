@@ -1,5 +1,5 @@
 import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
-import type { ArenaRivalrySummary } from "@hooma/contracts/arena";
+import type { ArenaChallengeRuleSet, ArenaRivalrySummary } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
@@ -8,7 +8,6 @@ import type {
   ArenaChallengeRepository,
 } from "../application/arena-challenge.repository.js";
 
-const ARENA_RULE_SET = "PUSH_UPS_60_SECONDS_V1" as const;
 const PAGE_SIZE = 25;
 const EXPIRY_BATCH_SIZE = 100;
 const participantWhere = (userId: string): Prisma.ArenaChallengeWhereInput => ({
@@ -54,6 +53,9 @@ function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
     id: row.id,
     sport: row.sport as AthletesSport,
     ruleSet: row.ruleSet,
+    amount: row.amount,
+    startsAt: row.startsAt,
+    place: row.place,
     challengerUserId: row.challengerUserId,
     challengedUserId: row.challengedUserId,
     status: row.status,
@@ -69,8 +71,8 @@ function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
       id: proposal.id,
       revision: proposal.revision,
       submittedByUserId: proposal.submittedByUserId,
-      challengerRepetitions: proposal.challengerRepetitions,
-      challengedRepetitions: proposal.challengedRepetitions,
+      challengerScore: proposal.challengerScore,
+      challengedScore: proposal.challengedScore,
       status: proposal.status,
       respondedByUserId: proposal.respondedByUserId,
       createdAt: proposal.createdAt,
@@ -190,6 +192,10 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
     challengerUserId: string;
     challengedUserId: string;
     sport: AthletesSport;
+    ruleSet: ArenaChallengeRuleSet;
+    amount: number | null;
+    startsAt: Date | null;
+    place: string | null;
     now: Date;
     expiresAt: Date;
   }): Promise<ArenaChallengeRecord | null> {
@@ -216,7 +222,10 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         const challenge = await tx.arenaChallenge.create({
           data: {
             sport: input.sport,
-            ruleSet: ARENA_RULE_SET,
+            ruleSet: input.ruleSet,
+            amount: input.amount,
+            startsAt: input.startsAt,
+            place: input.place,
             challengerUserId: input.challengerUserId,
             challengedUserId: input.challengedUserId,
             pairKey,
@@ -342,21 +351,25 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
   async getRivalrySummary(
     challengeId: string,
     userId: string,
+    lowerWins: boolean,
   ): Promise<ArenaRivalrySummary | null> {
     type SummaryRow = {
       meetings: number;
       wins: number;
       draws: number;
       losses: number;
-      viewerBestRepetitions: number | null;
-      opponentBestRepetitions: number | null;
-      latestViewerRepetitions: number | null;
-      latestOpponentRepetitions: number | null;
+      viewerBestScore: number | null;
+      opponentBestScore: number | null;
+      latestViewerScore: number | null;
+      latestOpponentScore: number | null;
       latestConfirmedAt: Date | null;
     };
+    const better = Prisma.raw(lowerWins ? "<" : ">");
+    const worse = Prisma.raw(lowerWins ? ">" : "<");
+    const best = Prisma.raw(lowerWins ? "MIN" : "MAX");
     const rows = await this.database.$queryRaw<SummaryRow[]>(Prisma.sql`
       WITH anchor AS (
-        SELECT "pairKey", "sport", "ruleSet", "challengerUserId", "challengedUserId"
+        SELECT "pairKey", "sport", "ruleSet", "amount", "challengerUserId", "challengedUserId"
         FROM "ArenaChallenge"
         WHERE "id" = ${challengeId}
           AND "status" = 'COMPLETED'
@@ -365,15 +378,16 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         SELECT challenge."id", proposal."respondedAt",
           CASE WHEN challenge."challengerUserId" = ${userId}
             THEN proposal."challengerRepetitions" ELSE proposal."challengedRepetitions" END
-            AS "viewerRepetitions",
+            AS "viewerScore",
           CASE WHEN challenge."challengerUserId" = ${userId}
             THEN proposal."challengedRepetitions" ELSE proposal."challengerRepetitions" END
-            AS "opponentRepetitions"
+            AS "opponentScore"
         FROM anchor
         JOIN "ArenaChallenge" challenge
           ON challenge."pairKey" = anchor."pairKey"
           AND challenge."sport" = anchor."sport"
           AND challenge."ruleSet" = anchor."ruleSet"
+          AND challenge."amount" IS NOT DISTINCT FROM anchor."amount"
           AND challenge."status" = 'COMPLETED'
         JOIN "ArenaChallengeResultProposal" proposal
           ON proposal."challengeId" = challenge."id"
@@ -381,17 +395,17 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
       )
       SELECT
         COUNT(*)::int AS meetings,
-        COUNT(*) FILTER (WHERE "viewerRepetitions" > "opponentRepetitions")::int AS wins,
-        COUNT(*) FILTER (WHERE "viewerRepetitions" = "opponentRepetitions")::int AS draws,
-        COUNT(*) FILTER (WHERE "viewerRepetitions" < "opponentRepetitions")::int AS losses,
-        MAX("viewerRepetitions")::int AS "viewerBestRepetitions",
-        MAX("opponentRepetitions")::int AS "opponentBestRepetitions",
-        (SELECT "viewerRepetitions" FROM confirmed
+        COUNT(*) FILTER (WHERE "viewerScore" ${better} "opponentScore")::int AS wins,
+        COUNT(*) FILTER (WHERE "viewerScore" = "opponentScore")::int AS draws,
+        COUNT(*) FILTER (WHERE "viewerScore" ${worse} "opponentScore")::int AS losses,
+        ${best}("viewerScore")::int AS "viewerBestScore",
+        ${best}("opponentScore")::int AS "opponentBestScore",
+        (SELECT "viewerScore" FROM confirmed
           ORDER BY "respondedAt" DESC NULLS LAST, "id" DESC LIMIT 1)::int
-          AS "latestViewerRepetitions",
-        (SELECT "opponentRepetitions" FROM confirmed
+          AS "latestViewerScore",
+        (SELECT "opponentScore" FROM confirmed
           ORDER BY "respondedAt" DESC NULLS LAST, "id" DESC LIMIT 1)::int
-          AS "latestOpponentRepetitions",
+          AS "latestOpponentScore",
         (SELECT "respondedAt" FROM confirmed
           ORDER BY "respondedAt" DESC NULLS LAST, "id" DESC LIMIT 1)
           AS "latestConfirmedAt"
@@ -401,8 +415,8 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
     if (
       !row ||
       row.meetings === 0 ||
-      row.latestViewerRepetitions === null ||
-      row.latestOpponentRepetitions === null ||
+      row.latestViewerScore === null ||
+      row.latestOpponentScore === null ||
       !row.latestConfirmedAt
     ) {
       return null;
@@ -412,10 +426,10 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
       wins: row.wins,
       draws: row.draws,
       losses: row.losses,
-      viewerBestRepetitions: row.viewerBestRepetitions,
-      opponentBestRepetitions: row.opponentBestRepetitions,
-      latestViewerRepetitions: row.latestViewerRepetitions,
-      latestOpponentRepetitions: row.latestOpponentRepetitions,
+      viewerBestScore: row.viewerBestScore,
+      opponentBestScore: row.opponentBestScore,
+      latestViewerScore: row.latestViewerScore,
+      latestOpponentScore: row.latestOpponentScore,
       latestConfirmedAt: row.latestConfirmedAt.toISOString(),
     };
   }
@@ -515,8 +529,8 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
   async submitResult(input: {
     challengeId: string;
     actorUserId: string;
-    challengerRepetitions: number;
-    challengedRepetitions: number;
+    challengerScore: number;
+    challengedScore: number;
     now: Date;
   }): Promise<ArenaChallengeRecord | null> {
     return this.database.$transaction(async (tx) => {
@@ -571,8 +585,8 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
           challengeId: input.challengeId,
           revision,
           submittedByUserId: input.actorUserId,
-          challengerRepetitions: input.challengerRepetitions,
-          challengedRepetitions: input.challengedRepetitions,
+          challengerScore: input.challengerScore,
+          challengedScore: input.challengedScore,
         },
       });
       const changed = await tx.arenaChallenge.updateMany({

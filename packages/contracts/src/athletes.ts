@@ -22,6 +22,8 @@ export const ATHLETES_SPORTS = [
   "TENNIS",
   "PADEL",
   "GYM_FITNESS",
+  "BOXING",
+  "MMA",
   "OTHER",
 ] as const;
 export const athletesSportSchema = z.enum(ATHLETES_SPORTS);
