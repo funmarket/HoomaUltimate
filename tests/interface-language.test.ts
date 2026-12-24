@@ -255,6 +255,7 @@ test("route activation respects the translated reader surfaces and excludes unto
     "/teams/challenges/challenge-id": "teams",
     "/teams/games/game-id": "teams",
     "/tournaments/tournament-id": "teams",
+    "/tournaments/tournament-id/matches/match-id": "teams",
     "/pitch/venue-id": "pitch",
     "/rides/offers": "ride",
     "/places": "places",

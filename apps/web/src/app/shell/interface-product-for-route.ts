@@ -13,7 +13,7 @@ export function interfaceProductForRoute(pathname: string, search: string) {
     pathname === "/teams" ||
     (/^\/teams\/[^/]+$/.test(pathname) && pathname !== "/teams/new") ||
     /^\/teams\/(?:challenges|games)\/[^/]+$/.test(pathname) ||
-    /^\/tournaments\/[^/]+$/.test(pathname)
+    /^\/tournaments\/[^/]+(?:\/matches\/[^/]+)?$/.test(pathname)
   )
     return "teams";
   if (

@@ -9,7 +9,7 @@ import { competitionLabel, fixtureRoundLabel, viewerTimeZone } from "./tournamen
 import type { TournamentMatch } from "@hooma/contracts/tournaments";
 import { createTournamentsApi } from "./api";
 import { createRefereeBoardApi } from "../officiating/api";
-import { useTournamentVenueCopy } from "./TournamentVenueField";
+import { useTournamentVenueCopy } from "./use-tournament-venue-copy";
 import { TournamentEntries } from "./TournamentEntries";
 import { TournamentBracket } from "./TournamentBracket";
 import { TournamentFixture } from "./TournamentFixture";

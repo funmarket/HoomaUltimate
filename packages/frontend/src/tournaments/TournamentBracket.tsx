@@ -1,5 +1,5 @@
 import { useRef, type MouseEvent, type TouchEvent } from "react";
-import { TeamExpandIcon, TeamMatchCard } from "@hooma/ui/team";
+import { TeamBadge, TeamExpandIcon, TeamMatchCard } from "@hooma/ui/team";
 import {
   knockoutAdvancement,
   type TournamentDetail,
@@ -17,6 +17,7 @@ import {
   type Side,
 } from "./tournament-bracket";
 import type { FixtureNavigation } from "./tournament-navigation";
+import "./tournament-bracket.css";
 
 /** Round by round: one round at a time, its fixtures as the shared match cards, and where the winners go. */
 export function TournamentBracket({
@@ -165,10 +166,12 @@ export function TournamentBracket({
                         className="tournament-next__match"
                         href={`/tournaments/${encodeURIComponent(detail.id)}/matches/${encodeURIComponent(match.id)}`}
                       >
-                        {fixtureLine(match, entries, totalRounds)}
+                        <NextMatch match={match} entries={entries} totalRounds={totalRounds} />
                       </a>
                     ) : (
-                      fixtureLine(match, entries, totalRounds)
+                      <span className="tournament-next__match">
+                        <NextMatch match={match} entries={entries} totalRounds={totalRounds} />
+                      </span>
                     )}
                   </li>
                 ))}
@@ -187,12 +190,36 @@ export function TournamentBracket({
 }
 
 /** "Carthage FC vs Winner of Semifinals 2", naming only what the server has recorded. */
-function fixtureLine(match: TournamentMatch, entries: Entries, totalRounds: number) {
-  const parts = (["home", "away"] as const).map((side: Side) => {
-    const text = sideText(match, side, entries, totalRounds);
-    return text.name ?? text.placeholder;
-  });
-  return `${parts[0]} vs ${parts[1]}`;
+function NextMatch({
+  match,
+  entries,
+  totalRounds,
+}: {
+  match: TournamentMatch;
+  entries: Entries;
+  totalRounds: number;
+}) {
+  const side = (at: Side) => {
+    const { name, placeholder } = sideText(match, at, entries, totalRounds);
+    const entry = entries.get((at === "home" ? match.homeEntryId : match.awayEntryId) ?? "");
+    return (
+      <span className="tournament-next__side">
+        {name ? (
+          <TeamBadge
+            name={name}
+            src={entry?.team?.badgeUrl ?? null}
+            className="tournament-next__crest"
+          />
+        ) : null}
+        <span dir="auto">{name ?? placeholder}</span>
+      </span>
+    );
+  };
+  return (
+    <>
+      {side("home")} <small>vs</small> {side("away")}
+    </>
+  );
 }
 
 /** "Winner meets Carthage FC" when the other side of the next match is already decided, else where it goes. */

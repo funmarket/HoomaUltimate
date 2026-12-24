@@ -29,6 +29,7 @@ import {
   writeBracketMemory,
 } from "./tournament-bracket-memory";
 import "./tournaments.css";
+import "./tournament-bracket.css";
 
 /** Room above the columns for their round titles, inside the scaled plane. */
 const HEADER = 30;
@@ -221,11 +222,7 @@ function FullBracket({ tournamentId, storageKey }: { tournamentId: string; stora
                     return (
                       <span
                         key={`title-${number}`}
-                        className={
-                          number === totalRounds
-                            ? "tournament-full__round tournament-full__round--final"
-                            : "tournament-full__round"
-                        }
+                        className="tournament-full__round"
                         style={{ left: card?.x ?? 0, top: 0, width: CARD_WIDTH }}
                       >
                         {roundLabel(number, totalRounds)}
@@ -371,7 +368,7 @@ export function BracketNode({
         returnState: { round },
       }}
       onClick={onOpen}
-      className={`tournament-node tournament-node--${kind} tournament-node--${status.tone}`}
+      className="tournament-node"
       style={{ ...style, width: CARD_WIDTH, height: CARD_HEIGHT }}
       aria-label={label}
       data-match-id={match.id}
@@ -402,12 +399,10 @@ export function BracketNode({
           <span className={row.name ? "tournament-node__name" : "tournament-node__name is-open"}>
             {row.name ?? row.placeholder}
           </span>
-          {row.won ? (
-            <span className="tournament-node__won" role="img" aria-label="Winner">
-              ✓
-            </span>
-          ) : null}
           <b className="tournament-node__score">{row.score}</b>
+          {row.won ? (
+            <span className="tournament-node__won" role="img" aria-label="Winner" />
+          ) : null}
         </span>
       ))}
     </Link>

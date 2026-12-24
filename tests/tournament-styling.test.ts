@@ -2,10 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const css = readFileSync(
-  new URL("../packages/frontend/src/tournaments/tournaments.css", import.meta.url),
-  "utf8",
-);
+const css = ["tournaments", "tournament-table", "tournament-bracket", "tournament-result"]
+  .map((file) =>
+    readFileSync(
+      new URL(`../packages/frontend/src/tournaments/${file}.css`, import.meta.url),
+      "utf8",
+    ),
+  )
+  .join("\n");
 
 test("tournament styling uses theme tokens only: no hex or rgba colours", () => {
   assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/);

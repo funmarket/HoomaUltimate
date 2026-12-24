@@ -1,19 +1,28 @@
 import { useHoomaTranslation } from "@hooma/ui";
 import { useState } from "react";
 import { useTeamsText } from "../teams/use-teams-text";
-import { useVenueOptions } from "./use-venue-options";
+import { useCommunityOptions } from "./use-community-options";
 
 /** A HOOMA Community as the tournament's venue, in the same rows as the HOOMA Pitch list. */
-export function TournamentCommunityChoice() {
-  const [chosen, setChosen] = useState("");
+export function TournamentCommunityChoice({
+  saved,
+}: {
+  /** The HOOMA already chosen; kept even when the list does not hold it. */
+  readonly saved?: { readonly id: string; readonly name: string } | undefined;
+}) {
+  const [chosen, setChosen] = useState(saved?.id ?? "");
   const { t: playText } = useHoomaTranslation("play");
   const t = useTeamsText();
-  const { options, state, more, retry } = useVenueOptions("COMMUNITY");
+  const { options, state, more, retry } = useCommunityOptions();
+  const rows =
+    saved && !options.some(({ id }) => id === saved.id)
+      ? [{ id: saved.id, label: saved.name }, ...options]
+      : options;
   return (
     <div className="play-venue__results">
       <p className="play-hint">{t("communityVenueNote")}</p>
       <input type="hidden" name="communityId" value={chosen} />
-      {options.map((option) => (
+      {rows.map((option) => (
         <button
           key={option.id}
           type="button"
@@ -41,7 +50,7 @@ export function TournamentCommunityChoice() {
         <button type="button" className="play-option" onClick={more}>
           {t("communityMore")}
         </button>
-      ) : options.length === 0 ? (
+      ) : rows.length === 0 ? (
         <p className="play-hint">{t("communityEmpty")}</p>
       ) : null}
     </div>

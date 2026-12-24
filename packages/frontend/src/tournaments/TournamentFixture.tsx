@@ -1,32 +1,18 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-  type MouseEvent,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { TeamMatchCard } from "@hooma/ui/team";
-import {
-  tournamentVenueSelectionSchema,
-  type TournamentVenueSelection,
-} from "@hooma/contracts/tournaments";
-import {
-  TournamentVenueField,
-  useTournamentVenueCopy,
-  venueSelection,
-} from "./TournamentVenueField";
 import type {
   TournamentDetail,
   TournamentMatch,
   TournamentResultRevision,
+  TournamentVenueSelection,
   TournamentViewerTeamStats,
 } from "@hooma/contracts/tournaments";
 import { useIdentityScope } from "../identity-scope";
 import { AccountMenuChevronIcon, useHoomaTranslation } from "@hooma/ui";
-import { instantToZonedInput } from "../time/zoned-wall-time";
-import { fixtureRoundLabel, formatKickoff, viewerTimeZone } from "./tournament-format";
+import { lazyWithReload } from "@hooma/ui/lazy";
+import { PlayFlowBoundary } from "../events/PlayFlowOpening";
+import { fixtureRoundLabel, formatKickoff } from "./tournament-format";
 import { RefereeBoardPanel, type FixturePresentation } from "../officiating/RefereeBoardPanel";
 import type { RefereeBoardApi } from "../officiating/api";
 import { readHireCandidate } from "../officiating/referee-hire-path";
@@ -38,196 +24,18 @@ import {
 } from "./TournamentTeamTotals";
 import { readFixtureReturn, readReturnState } from "./tournament-navigation";
 import { matchKind, matchStatus } from "./tournament-bracket";
+import { TournamentResultForm, type FixtureSide, type Scores } from "./TournamentResultForm";
+import { useTournamentVenueCopy } from "./use-tournament-venue-copy";
+
+/** The full-screen where and when steps load only when the organizer opens them. */
+const TournamentFixtureComposer = lazyWithReload(() =>
+  import("./TournamentFixtureComposer").then((module) => ({
+    default: module.TournamentFixtureComposer,
+  })),
+);
 
 type Tool = "fixture" | "result" | "history" | null;
-type Scores = [number, number, number | null, number | null];
-type Side = { id: string; name: string; badgeUrl: string | null } | null;
-
-function NumberField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="hooma-field">
-      <span>{label}</span>
-      <input
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={99}
-        step={1}
-        value={value}
-        required
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </label>
-  );
-}
-
-/** Opened fresh from the saved fixture each time, so it never carries values from an earlier edit. */
-function ScheduleForm({
-  match,
-  busy,
-  error,
-  onSave,
-}: {
-  match: TournamentMatch;
-  busy: boolean;
-  error: string;
-  onSave: (
-    localTime: string | undefined,
-    venue: TournamentVenueSelection | null | undefined,
-  ) => Promise<boolean>;
-}) {
-  const viewer = viewerTimeZone();
-  const saved = match.scheduledAt ? instantToZonedInput(match.scheduledAt, viewer.zone) : "";
-  const [when, setWhen] = useState(saved);
-  const originalVenue = venueSelection(match.venue, match.venueLabel);
-  const [venue, setVenue] = useState(originalVenue);
-  const timeChanged = Boolean(when && when !== saved);
-  const selection = tournamentVenueSelectionSchema.nullable().safeParse(venue);
-  const venueChanged =
-    selection.success && JSON.stringify(selection.data) !== JSON.stringify(originalVenue);
-  return (
-    <form
-      className="tournaments-tool"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!selection.success || (!timeChanged && !venueChanged)) return;
-        void onSave(timeChanged ? when : undefined, venueChanged ? selection.data : undefined);
-      }}
-    >
-      <label className="hooma-field">
-        <span>Kick-off</span>
-        <input
-          type="datetime-local"
-          value={when}
-          disabled={!viewer.known}
-          onChange={(e) => setWhen(e.target.value)}
-        />
-      </label>
-      <TournamentVenueField value={venue} onChange={setVenue} saved={match.venue} disabled={busy} />
-      {error ? (
-        <p className="error-box" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {!viewer.known ? (
-        <p className="muted">
-          This device does not report a time zone, so kick-off cannot be set here.
-        </p>
-      ) : null}
-      <button
-        className="primary"
-        type="submit"
-        disabled={busy || !selection.success || (!timeChanged && !venueChanged)}
-      >
-        Save fixture
-      </button>
-    </form>
-  );
-}
-
-/** Records a first result, or (with `correcting`) an authorized correction that needs a reason. */
-function ResultForm({
-  match,
-  home,
-  away,
-  league,
-  correcting,
-  busy,
-  error,
-  onSave,
-}: {
-  match: TournamentMatch;
-  home: Side;
-  away: Side;
-  /** A league has no shootout: a level score is a confirmed draw with no winner. */
-  league: boolean;
-  correcting: boolean;
-  busy: boolean;
-  error: string;
-  onSave: (scores: Scores, reason: string | null) => Promise<boolean>;
-}) {
-  const [homeScore, setHomeScore] = useState(String(match.homeScore ?? 0));
-  const [awayScore, setAwayScore] = useState(String(match.awayScore ?? 0));
-  const [homePens, setHomePens] = useState(String(match.homePenalties ?? ""));
-  const [awayPens, setAwayPens] = useState(String(match.awayPenalties ?? ""));
-  const [reason, setReason] = useState("");
-  const level = homeScore === awayScore && homeScore !== "";
-  // Penalties exist only in a knockout; a league draw is recorded as a level score.
-  const shootout = level && !league;
-  const penaltiesValid =
-    !shootout || (homePens !== "" && awayPens !== "" && Number(homePens) !== Number(awayPens));
-  const changed =
-    Number(homeScore) !== match.homeScore ||
-    Number(awayScore) !== match.awayScore ||
-    (shootout &&
-      (Number(homePens) !== match.homePenalties || Number(awayPens) !== match.awayPenalties)) ||
-    (!shootout && match.homePenalties !== null);
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    void onSave(
-      [
-        Number(homeScore),
-        Number(awayScore),
-        shootout ? Number(homePens) : null,
-        shootout ? Number(awayPens) : null,
-      ],
-      correcting ? reason.trim() : null,
-    );
-  }
-  return (
-    <form className="tournaments-tool" onSubmit={submit}>
-      <div className="tournaments-scores">
-        <NumberField label={home?.name ?? ""} value={homeScore} onChange={setHomeScore} />
-        <NumberField label={away?.name ?? ""} value={awayScore} onChange={setAwayScore} />
-      </div>
-      {shootout ? (
-        <div className="tournaments-scores">
-          <NumberField
-            label={`${home?.name ?? ""} penalties`}
-            value={homePens}
-            onChange={setHomePens}
-          />
-          <NumberField
-            label={`${away?.name ?? ""} penalties`}
-            value={awayPens}
-            onChange={setAwayPens}
-          />
-        </div>
-      ) : null}
-      {correcting ? (
-        <label className="hooma-field">
-          <span>Reason for the correction</span>
-          <input
-            value={reason}
-            maxLength={300}
-            required
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </label>
-      ) : null}
-      {error ? (
-        <p className="error-box" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <button
-        className="primary"
-        type="submit"
-        disabled={busy || !penaltiesValid || (correcting && (!changed || reason.trim().length < 3))}
-      >
-        {correcting ? "Save correction" : "Record result"}
-      </button>
-    </form>
-  );
-}
+type Side = FixtureSide | null;
 
 /** Reads the history when opened and again whenever the match is corrected; superseded reads are discarded. */
 function ResultHistory({
@@ -468,23 +276,16 @@ export function TournamentFixture({
         >
           {canManage ? (
             <>
-              {toolButton("fixture", "Fixture")}
+              <button type="button" onClick={() => setTool("fixture")}>
+                Fixture
+              </button>
               {toolButton("result", "Result", !ready)}
             </>
           ) : null}
           {match.resultRevisions > 1 ? toolButton("history", "Result history") : null}
           {canCorrect ? toolButton("result", "Correct result") : null}
-          {tool === "fixture" && canManage ? (
-            <ScheduleForm
-              key={saved}
-              match={match}
-              busy={busy}
-              error={error}
-              onSave={(when, venue) => closeWhen(onSchedule(when, venue))}
-            />
-          ) : null}
-          {tool === "result" && (canCorrect || (canManage && ready)) ? (
-            <ResultForm
+          {tool === "result" && home && away && (canCorrect || canManage) ? (
+            <TournamentResultForm
               key={saved}
               match={match}
               home={home}
@@ -531,17 +332,35 @@ export function TournamentFixture({
       />
     </TournamentTeamTotals>
   );
-  return referee && (running || tournament.status === "COMPLETED") && ready && !bye ? (
-    <RefereeBoardPanel
-      api={referee}
-      tournamentId={tournament.id}
-      matchId={match.id}
-      renderFixture={renderFixture}
-      initialDirectoryUsername={readHireCandidate(location.search)}
-      consoleScoreboardSupplement={<TournamentBroadcastStats {...statSides} />}
-      viewerEventsInFixture={Boolean(loadTeamFacts)}
-    />
-  ) : (
-    renderFixture(null)
+  const fixture =
+    referee && (running || tournament.status === "COMPLETED") && ready && !bye ? (
+      <RefereeBoardPanel
+        api={referee}
+        tournamentId={tournament.id}
+        matchId={match.id}
+        renderFixture={renderFixture}
+        initialDirectoryUsername={readHireCandidate(location.search)}
+        consoleScoreboardSupplement={<TournamentBroadcastStats {...statSides} />}
+        viewerEventsInFixture={Boolean(loadTeamFacts)}
+      />
+    ) : (
+      renderFixture(null)
+    );
+  return (
+    <>
+      {fixture}
+      {tool === "fixture" && canManage ? (
+        <PlayFlowBoundary onExit={() => setTool(null)} overlay>
+          <TournamentFixtureComposer
+            key={saved}
+            match={match}
+            busy={busy}
+            error={error}
+            onClose={() => setTool(null)}
+            onSave={(when, venue) => closeWhen(onSchedule(when, venue))}
+          />
+        </PlayFlowBoundary>
+      ) : null}
+    </>
   );
 }

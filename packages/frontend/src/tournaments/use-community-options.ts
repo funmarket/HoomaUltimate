@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createCommunitiesApi } from "../communities/api";
 import { useHoomaFrontend } from "../context";
-import { createPitchApi } from "../pitch/api";
 
 type Option = { id: string; label: string };
 
-/** The HOOMA Pitches, or the Communities page by page, a tournament venue can be chosen from. */
-export function useVenueOptions(kind: "PITCH" | "COMMUNITY") {
+/** The HOOMAs a tournament venue can be chosen from, page by page. */
+export function useCommunityOptions() {
   const { transport } = useHoomaFrontend();
   const [options, setOptions] = useState<Option[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -19,20 +18,12 @@ export function useVenueOptions(kind: "PITCH" | "COMMUNITY") {
     requestRef.current = controller;
     const describe = (item: { name: string; city: string | null }) =>
       [item.name, item.city].filter(Boolean).join(" · ");
-    const pending =
-      kind === "PITCH"
-        ? createPitchApi(transport)
-            .list(controller.signal)
-            .then((pitches) => ({
-              items: pitches.map(({ place }) => ({ id: place.id, label: describe(place) })),
-              nextCursor: null,
-            }))
-        : createCommunitiesApi(transport)
-            .publicList(requestPage.cursor, controller.signal)
-            .then((page) => ({
-              items: page.items.map((item) => ({ id: item.id, label: describe(item) })),
-              nextCursor: page.nextCursor,
-            }));
+    const pending = createCommunitiesApi(transport)
+      .publicList(requestPage.cursor, controller.signal)
+      .then((page) => ({
+        items: page.items.map((item) => ({ id: item.id, label: describe(item) })),
+        nextCursor: page.nextCursor,
+      }));
     void pending.then(
       ({ items, nextCursor }) => {
         if (controller.signal.aborted) return;
@@ -49,7 +40,7 @@ export function useVenueOptions(kind: "PITCH" | "COMMUNITY") {
       },
     );
     return () => controller.abort();
-  }, [kind, requestPage, transport]);
+  }, [requestPage, transport]);
 
   function read(next?: string) {
     requestRef.current?.abort();

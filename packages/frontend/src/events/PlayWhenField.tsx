@@ -22,6 +22,7 @@ export function PlayWhenField({
   defaultEnd,
   active = true,
   optional = false,
+  kickoffOnly = false,
 }: {
   readonly defaultStart: string;
   readonly defaultEnd: string;
@@ -29,6 +30,8 @@ export function PlayWhenField({
   readonly active?: boolean;
   /** The time may be left open. */
   readonly optional?: boolean;
+  /** A match with no length to choose. One already played can still be given its kickoff. */
+  readonly kickoffOnly?: boolean;
 }) {
   const { t, language } = useHoomaTranslation("play");
   const [start, setStart] = useState(defaultStart);
@@ -96,7 +99,7 @@ export function PlayWhenField({
             <input
               type="date"
               aria-label={t("pickDate")}
-              min={days[0]!.value}
+              min={kickoffOnly ? undefined : days[0]!.value}
               value={day}
               onClick={(event) => event.currentTarget.showPicker?.()}
               onChange={(event) => {
@@ -133,53 +136,55 @@ export function PlayWhenField({
           onChange={(event) => setStart(event.target.value)}
         />
       </fieldset>
-      <fieldset className="play-group">
-        <legend>{t("matchDuration")}</legend>
-        <div className="play-options play-when__durations">
-          {DURATIONS.map((option) => (
+      {kickoffOnly ? null : (
+        <fieldset className="play-group">
+          <legend>{t("matchDuration")}</legend>
+          <div className="play-options play-when__durations">
+            {DURATIONS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="play-option"
+                aria-pressed={duration === option}
+                // A second tap clears it: an end time stays optional.
+                onClick={() => setDuration(duration === option ? 0 : option)}
+              >
+                {duration === option ? <CheckIcon /> : null}
+                {minutes.format(option)}
+              </button>
+            ))}
             <button
-              key={option}
               type="button"
               className="play-option"
-              aria-pressed={duration === option}
-              // A second tap clears it: an end time stays optional.
-              onClick={() => setDuration(duration === option ? 0 : option)}
+              aria-pressed={duration === "custom"}
+              onClick={() => {
+                setCustomEnd(end);
+                setDuration(duration === "custom" ? 0 : "custom");
+              }}
             >
-              {duration === option ? <CheckIcon /> : null}
-              {minutes.format(option)}
+              {t("ends")}
             </button>
-          ))}
-          <button
-            type="button"
-            className="play-option"
-            aria-pressed={duration === "custom"}
-            onClick={() => {
-              setCustomEnd(end);
-              setDuration(duration === "custom" ? 0 : "custom");
-            }}
-          >
-            {t("ends")}
-          </button>
-        </div>
-        {duration === "custom" ? (
-          <input
-            type="datetime-local"
-            className="play-input play-when__end"
-            aria-label={t("ends")}
-            value={customEnd}
-            onChange={(event) => setCustomEnd(event.target.value)}
-          />
-        ) : end ? (
-          <p className="play-when__end" role="status">
-            <ClockIcon />
-            {t("playEndsAt", {
-              time: clock.format(new Date(end)),
-              duration: minutes.format(duration),
-            })}
-          </p>
-        ) : null}
-        <input type="hidden" name="endsAt" value={end} />
-      </fieldset>
+          </div>
+          {duration === "custom" ? (
+            <input
+              type="datetime-local"
+              className="play-input play-when__end"
+              aria-label={t("ends")}
+              value={customEnd}
+              onChange={(event) => setCustomEnd(event.target.value)}
+            />
+          ) : end ? (
+            <p className="play-when__end" role="status">
+              <ClockIcon />
+              {t("playEndsAt", {
+                time: clock.format(new Date(end)),
+                duration: minutes.format(duration),
+              })}
+            </p>
+          ) : null}
+          <input type="hidden" name="endsAt" value={end} />
+        </fieldset>
+      )}
     </>
   );
 }
