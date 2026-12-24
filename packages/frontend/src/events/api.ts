@@ -128,7 +128,10 @@ export type EventChatRecord = {
   body: string;
   userId: string;
   createdAt: string;
-  user?: { presentation: { displayName: string; username: string } | null };
+  isMine?: boolean;
+  user?: {
+    presentation: { displayName: string; username: string; photoUrl: string | null } | null;
+  };
 };
 
 function publicWatchPath(query: PublicWatchQuery = {}): string {

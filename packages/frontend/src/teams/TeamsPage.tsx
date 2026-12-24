@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import { TeamDiscoveryCard, TeamMatchCard } from "@hooma/ui/team";
 import type { ManagedTeam, PublicTeamSummary, TeamChallengeSummary, TeamGameSummary } from "../api";
@@ -9,6 +9,7 @@ import { useManagedTeamImages } from "./use-managed-team-images";
 import { PlusIcon, SearchIcon } from "../help/HelpIcons";
 import { PageBanner } from "../page-banner/PageBanner";
 import { friendlyDate } from "./team-format";
+import { TeamChallengeCard } from "./TeamChallengeCard";
 import { useTeamsText } from "./use-teams-text";
 import { TeamsMenuArtwork, type TeamsTab } from "./TeamsMenuArtwork";
 
@@ -42,20 +43,12 @@ function fixtureStatusTone(status: string): "accent" | "gold" | "neutral" {
   return status === "SCHEDULING" ? "gold" : "neutral";
 }
 
-function challengeStatusLabel(status: string): string {
-  return status.charAt(0) + status.slice(1).toLowerCase();
-}
-
-function challengeStatusTone(status: string): "accent" | "gold" | "neutral" {
-  if (status === "ACCEPTED") return "accent";
-  return status === "PENDING" ? "gold" : "neutral";
-}
-
 function report(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Unexpected Teams error";
 }
 
 export function TeamsPage() {
+  const navigate = useNavigate();
   const t = useTeamsText();
   const { api, authenticationHref } = useHoomaFrontend();
   const [tab, setTab] = useState<TeamsTab>("discover");
@@ -433,6 +426,7 @@ export function TeamsPage() {
                         ? `/teams/control?challengedTeamId=${encodeURIComponent(team.id)}`
                         : null
                     }
+                    onChallenge={navigate}
                   />
                 ))}
               </div>
@@ -511,57 +505,21 @@ export function TeamsPage() {
               ) : null}
               <div className="challenge-list">
                 {challenges.map((challenge) => {
-                  const incomingChallenge = managedIds.has(challenge.challengedTeamId);
-                  const outgoingChallenge = managedIds.has(challenge.challengerTeamId);
-                  const location =
-                    challenge.place?.name || challenge.venueName || challenge.address;
+                  const received = managedIds.has(challenge.challengedTeamId);
                   return (
-                    <TeamMatchCard
+                    <TeamChallengeCard
                       key={challenge.id}
-                      eyebrow={incomingChallenge ? "Incoming" : "Outgoing"}
-                      statusLabel={challengeStatusLabel(challenge.status)}
-                      statusTone={challengeStatusTone(challenge.status)}
-                      home={challenge.challengerTeam}
-                      away={challenge.challengedTeam}
-                      dateLabel={friendlyDate(challenge.proposedAt)}
-                      formatLabel={challenge.format.replaceAll("_", " ")}
-                      venue={location}
-                      message={challenge.message}
-                    >
-                      {challenge.status === "PENDING" && incomingChallenge ? (
-                        <>
-                          <button
-                            className="primary"
-                            type="button"
-                            disabled={actingChallengeId === challenge.id}
-                            onClick={() => void respondToChallenge(challenge.id, "accept")}
-                          >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            disabled={actingChallengeId === challenge.id}
-                            data-light-action="danger"
-                            onClick={() => void respondToChallenge(challenge.id, "decline")}
-                          >
-                            Decline
-                          </button>
-                        </>
-                      ) : null}
-                      {challenge.status === "PENDING" && outgoingChallenge ? (
-                        <button
-                          type="button"
-                          disabled={actingChallengeId === challenge.id}
-                          data-light-action="danger"
-                          onClick={() => void respondToChallenge(challenge.id, "cancel")}
-                        >
-                          Cancel
-                        </button>
-                      ) : null}
-                      {challenge.place ? (
-                        <a href={`/pitch/${challenge.place.id}`}>View Pitch</a>
-                      ) : null}
-                    </TeamMatchCard>
+                      challenge={challenge}
+                      eyebrow={t(received ? "challengeIncoming" : "challengeOutgoing")}
+                      actions={[
+                        ...(received ? (["accept", "decline"] as const) : []),
+                        ...(managedIds.has(challenge.challengerTeamId)
+                          ? (["cancel"] as const)
+                          : []),
+                      ]}
+                      busy={actingChallengeId === challenge.id}
+                      onAction={(action) => void respondToChallenge(challenge.id, action)}
+                    />
                   );
                 })}
               </div>

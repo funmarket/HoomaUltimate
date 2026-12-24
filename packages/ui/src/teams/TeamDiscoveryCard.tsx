@@ -1,3 +1,4 @@
+import { shouldHandleClientNavigation } from "../navigation/client-navigation.js";
 import { TeamPeopleIcon, TeamPinIcon, TeamSwordsIcon } from "./TeamCardIcons.js";
 import { TeamBadge, TeamBanner } from "./TeamMedia.js";
 
@@ -13,6 +14,8 @@ export interface TeamDiscoveryCardProps {
   /** Photos of the first active players (no names); the rest show as "+N". */
   readonly memberPreview?: readonly { readonly photoUrl?: string | null }[];
   readonly challengeHref?: string | null;
+  /** Opens the challenge inside the app; without it the link loads the page. */
+  readonly onChallenge?: (href: string) => void;
   readonly labels?: {
     readonly visibility: string;
     readonly defaultMotto: string;
@@ -33,6 +36,7 @@ export function TeamDiscoveryCard({
   playerCount,
   memberPreview = [],
   challengeHref,
+  onChallenge,
   labels,
 }: TeamDiscoveryCardProps) {
   const teamHref = `/teams/${encodeURIComponent(id)}`;
@@ -92,7 +96,16 @@ export function TeamDiscoveryCard({
             {labels?.view ?? "View team"}
           </a>
           {challengeHref ? (
-            <a className="primary" data-light-action="challenge" href={challengeHref}>
+            <a
+              className="primary"
+              data-light-action="challenge"
+              href={challengeHref}
+              onClick={(event) => {
+                if (!onChallenge || !shouldHandleClientNavigation(event)) return;
+                event.preventDefault();
+                onChallenge(challengeHref);
+              }}
+            >
               <TeamSwordsIcon />
               {labels?.challenge ?? "Challenge"}
             </a>

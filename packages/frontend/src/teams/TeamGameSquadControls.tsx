@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { TeamGameSide } from "@hooma/contracts/team-games";
 import type { TeamRosterPlayer } from "../api";
 import { useHoomaFrontend } from "../context";
 import { createTeamGameApi, type TeamGameParticipantView } from "./team-game-api";
 import { createTeamGameGuestApi, type TeamGameGuestInvite } from "./team-game-guest-api";
-
-const nameOf = (participant: TeamGameParticipantView) =>
-  participant.user.presentation?.displayName ?? participant.user.presentation?.username ?? "Player";
+import { participantName } from "./team-game-lineup";
+import { useTeamsFailure, useTeamsText } from "./use-teams-text";
 
 /** Add or remove players of one side's squad. A starter is replaced in the formation before removal. */
 export function TeamGameSquadControls({
@@ -22,7 +21,9 @@ export function TeamGameSquadControls({
   participants: TeamGameParticipantView[];
   onChanged: () => void;
 }) {
-  const { api: frontendApi, transport, protectedError } = useHoomaFrontend();
+  const t = useTeamsText();
+  const failure = useTeamsFailure();
+  const { api: frontendApi, transport } = useHoomaFrontend();
   const api = useMemo(() => createTeamGameApi(transport), [transport]);
   const guestApi = useMemo(() => createTeamGameGuestApi(transport), [transport]);
   const [pending, setPending] = useState<TeamGameGuestInvite[]>([]);
@@ -66,92 +67,137 @@ export function TeamGameSquadControls({
       setUsername("");
       onChanged();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to change the squad"));
+      setError(failure(reason, "gameActionFailed"));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="team-matchday" aria-label={`${side} squad`}>
-      <h4>Squad</h4>
-      <ul className="team-matchday__squad">
-        {participants.map((participant) => (
-          <li key={participant.id}>
-            <span>
-              {nameOf(participant)}
-              {participant.source === "GUEST" ? " · guest" : ""}
-            </span>
-            <button
-              type="button"
-              disabled={busy}
-              aria-label={`Remove ${nameOf(participant)} from the squad`}
-              onClick={() =>
-                void run(() => api.removeParticipant(gameId, side, participant.user.id))
-              }
+    <section className="team-game__panel" aria-label={t("gameSquad")}>
+      <h4>{t("gameSquad")}</h4>
+      <ul className="team-game__players">
+        {participants.map((participant) => {
+          const name = participantName(participant, t("hoomaPlayer"));
+          return (
+            <PlayerRow
+              key={participant.id}
+              name={name}
+              note={participant.source === "GUEST" ? t("gameGuest") : null}
             >
-              Remove
-            </button>
-          </li>
-        ))}
+              <button
+                type="button"
+                className="hooma-outline-control hooma-action"
+                disabled={busy}
+                aria-label={t("gameRemoveNamed", { player: name })}
+                onClick={() =>
+                  void run(() => api.removeParticipant(gameId, side, participant.user.id))
+                }
+              >
+                {t("gameRemove")}
+              </button>
+            </PlayerRow>
+          );
+        })}
+        {pending.map((invite) => {
+          const name = invite.invitedUsername ?? t("hoomaPlayer");
+          return (
+            <PlayerRow key={invite.id} name={name} note={t("gameInvited")}>
+              <button
+                type="button"
+                className="hooma-outline-control hooma-action"
+                disabled={busy}
+                aria-label={t("gameCancelInviteNamed", { player: name })}
+                onClick={() => void run(() => guestApi.cancel(invite.id))}
+              >
+                {t("challengeCancel")}
+              </button>
+            </PlayerRow>
+          );
+        })}
       </ul>
       {addable.length ? (
-        <div className="team-matchday__actions">
-          <label>
-            Add player
-            <select value={selected} onChange={(event) => setSelected(event.target.value)}>
-              <option value="">Choose player</option>
+        <div>
+          <label className="team-game__label" htmlFor={`${side}-add-player`}>
+            {t("gameAddPlayer")}
+          </label>
+          <div className="team-game__row">
+            <select
+              id={`${side}-add-player`}
+              className="team-game__field"
+              value={selected}
+              onChange={(event) => setSelected(event.target.value)}
+            >
+              <option value="">{t("gameChoosePlayer")}</option>
               {addable.map((player) => (
                 <option key={player.userId} value={player.userId}>
-                  {player.user.presentation?.displayName ?? "Player"}
+                  {player.user.presentation?.displayName ?? t("hoomaPlayer")}
                 </option>
               ))}
             </select>
-          </label>
-          <button
-            type="button"
-            disabled={busy || !selected}
-            onClick={() => void run(() => api.addParticipant(gameId, side, selected))}
-          >
-            Add to squad
-          </button>
+            <button
+              type="button"
+              className="hooma-solid-action"
+              disabled={busy || !selected}
+              onClick={() => void run(() => api.addParticipant(gameId, side, selected))}
+            >
+              {t("gameAddToSquad")}
+            </button>
+          </div>
         </div>
       ) : null}
-      <div className="team-matchday__actions">
-        <label>
-          Invite guest by username
-          <input value={username} onChange={(event) => setUsername(event.target.value)} />
+      <div>
+        <label className="team-game__label" htmlFor={`${side}-invite-guest`}>
+          {t("gameInviteGuestLabel")}
         </label>
-        <button
-          type="button"
-          disabled={busy || !username.trim()}
-          onClick={() => void run(() => guestApi.invite(gameId, side, username.trim()))}
-        >
-          Invite guest
-        </button>
+        <div className="team-game__row">
+          <input
+            id={`${side}-invite-guest`}
+            className="team-game__field"
+            autoCapitalize="none"
+            autoComplete="off"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+          <button
+            type="button"
+            className="hooma-solid-action"
+            disabled={busy || !username.trim()}
+            onClick={() => void run(() => guestApi.invite(gameId, side, username.trim()))}
+          >
+            {t("gameInviteGuest")}
+          </button>
+        </div>
       </div>
-      {pending.length ? (
-        <ul className="team-matchday__squad">
-          {pending.map((invite) => (
-            <li key={invite.id}>
-              <span>{invite.invitedUsername ?? "Player"} · invited</span>
-              <button
-                type="button"
-                disabled={busy}
-                aria-label={`Cancel invitation for ${invite.invitedUsername ?? "player"}`}
-                onClick={() => void run(() => guestApi.cancel(invite.id))}
-              >
-                Cancel
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {error ? (
         <p className="error" role="alert">
           {error}
         </p>
       ) : null}
     </section>
+  );
+}
+
+/** One squad member or open invitation, with the single action that fits. */
+function PlayerRow({
+  name,
+  note,
+  children,
+}: {
+  readonly name: string;
+  readonly note: string | null;
+  readonly children: ReactNode;
+}) {
+  return (
+    <li>
+      <span className="team-game__portrait" aria-hidden="true">
+        {name.slice(0, 2).toUpperCase()}
+      </span>
+      <span className="team-game__player">
+        <strong dir="auto">{name}</strong>
+        {note ? <small>{note}</small> : null}
+      </span>
+      {children}
+    </li>
   );
 }

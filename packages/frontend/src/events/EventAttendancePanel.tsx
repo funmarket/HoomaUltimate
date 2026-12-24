@@ -2,6 +2,7 @@ import { playText } from "./play-copy";
 import { useHoomaTranslation } from "@hooma/ui";
 import { useCallback, useEffect, useState } from "react";
 import { HoomaApiError } from "../http";
+import { CheckIcon } from "./PlayIcons";
 import { useEventApi } from "./useEventApi";
 import type { EventAttendancePlayer, EventAttendanceRoster } from "./api";
 
@@ -83,8 +84,11 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
   const windowOpen = players.window.open;
   const attendedOpen = players.attendedWindow?.open ?? false;
   return (
-    <div className="play-attendance" aria-labelledby="play-attendance-title">
-      <h3 id="play-attendance-title">{t("attendance")}</h3>
+    <details className="play-attendance">
+      <summary className="play-match-action">
+        <CheckIcon />
+        {t("attendance")}
+      </summary>
       <p>{t("attendanceWindow")}</p>
       {windowOpen ? null : <p>{t("attendanceClosed")}</p>}
       <ul>
@@ -125,6 +129,6 @@ export function EventAttendancePanel({ eventId }: { readonly eventId: string }) 
         ))}
       </ul>
       {error ? <p className="error">{error}</p> : null}
-    </div>
+    </details>
   );
 }

@@ -945,8 +945,8 @@ export class PrismaTeamRepository implements TeamRepository {
     return counts;
   }
 
-  getGame(gameId: string, userId: string) {
-    return this.db.teamGame.findFirst({
+  async getGame(gameId: string, userId: string) {
+    const game = await this.db.teamGame.findFirst({
       where: {
         id: gameId,
         OR: [
@@ -955,12 +955,13 @@ export class PrismaTeamRepository implements TeamRepository {
         ],
       },
       include: {
-        homeTeam: { select: challengeTeamSelect },
-        awayTeam: { select: challengeTeamSelect },
+        homeTeam: { select: challengeTeamCardSelect },
+        awayTeam: { select: challengeTeamCardSelect },
         place: { select: gamePlaceSelect },
         challenge: { select: gameChallengeSelect },
       },
     });
+    return game && withCardCrests(game, ["homeTeam", "awayTeam"] as const);
   }
 
   private managedTeamFilters(userId: string): Prisma.TeamWhereInput[] {

@@ -1,15 +1,18 @@
 import { TeamDisciplinePanel } from "./TeamDisciplinePanel";
 import { lazyWithReload } from "@hooma/ui/lazy";
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { TeamCapabilityInput } from "@hooma/contracts";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { ManagedTeam, TeamChallengeSummary, TeamControlDetail, createHoomaApi } from "../api";
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useHoomaFrontend } from "../context";
+import { PlayFlowBoundary, PlayFlowOpening } from "../events/PlayFlowOpening";
 import { canPopAppHistory } from "../navigation/back-history";
 import { createPitchApi } from "../pitch/api";
 import { TeamManagementHeader } from "@hooma/ui/team";
 import { TeamJoinRequestsPanel } from "./TeamJoinRequestsPanel";
+import { TeamChallengeBoard } from "./TeamChallengeBoard";
 import { useTeamsText } from "./use-teams-text";
 
 const TeamChallengeComposer = lazyWithReload(() =>
@@ -155,6 +158,19 @@ export function CoachControlRoomPage() {
     }
   }
 
+  const closeChallenge = () => setChallenge("closed");
+  const exitChallenge = () => {
+    // Opened from a Team's Challenge button, Back returns there.
+    if (challengedTeamId && canPopAppHistory(window.history.state?.idx)) navigate(-1);
+    else closeChallenge();
+  };
+
+  if (managedLoading && challengedTeamId && challenge === "open" && !error)
+    return (
+      <div className="hooma-lane--content">
+        <PlayFlowOpening onExit={exitChallenge} overlay />
+      </div>
+    );
   if (managedLoading && !error)
     return (
       <div className="hooma-lane--content">
@@ -165,20 +181,15 @@ export function CoachControlRoomPage() {
   const challengers = teams.filter((candidate) => candidate.id !== challengedTeamId);
   const opponent = opponents.find((candidate) => candidate.id === challengedTeamId);
   const canChallenge = Boolean(selected) && (!challengedTeamId || Boolean(opponent));
-  const closeChallenge = () => setChallenge("closed");
   const challengeFlow =
     challenge !== "none" && canChallenge ? (
-      <Suspense fallback={null}>
+      <PlayFlowBoundary open={challenge === "open"} onExit={exitChallenge} overlay>
         <TeamChallengeComposer
           key={selectedTeamId}
           api={api.teams}
           open={challenge === "open"}
           onClose={closeChallenge}
-          onExit={() => {
-            // Opened from a Team's Challenge button, Back returns there.
-            if (challengedTeamId && canPopAppHistory(window.history.state?.idx)) navigate(-1);
-            else closeChallenge();
-          }}
+          onExit={exitChallenge}
           onSent={() => {
             setChallenge("none");
             setError("");
@@ -191,13 +202,15 @@ export function CoachControlRoomPage() {
           initialOpponentTeamId={challengedTeamId}
           pitches={pitches}
         />
-      </Suspense>
+      </PlayFlowBoundary>
+    ) : challengedTeamId && challenge === "open" && challengers.length && !error ? (
+      // The opponent is still on its way.
+      <PlayFlowOpening onExit={exitChallenge} overlay />
     ) : null;
   const challengeButton = (
     <button
       type="button"
-      className="coach-primary-action"
-      data-light-action="challenge"
+      className="hooma-solid-action"
       aria-haspopup="dialog"
       disabled={!canChallenge}
       onClick={() => setChallenge("open")}
@@ -211,12 +224,13 @@ export function CoachControlRoomPage() {
     return (
       <div className="hooma-lane--content">
         <section className="control-room">
-          <header className="control-room__header">
-            <div>
-              <h2>Challenge {opponent ? <bdi>{opponent.name}</bdi> : "a Team"}</h2>
-              <a href="/teams/control">Back to Coach Control Room</a>
-            </div>
-          </header>
+          <a className="hooma-back-link" href="/teams/control">
+            <HoomaBackIcon />
+            {text("controlRoom")}
+          </a>
+          <h2 className="challenge-setup__title">
+            {opponent ? text("challengeWith", { team: opponent.name }) : text("challengeCreate")}
+          </h2>
           {error ? (
             <p className="error" role="alert">
               {error}
@@ -236,10 +250,11 @@ export function CoachControlRoomPage() {
           ) : (
             <p className="status">You do not currently manage another Team.</p>
           )}
-          <ChallengeBoard
+          <TeamChallengeBoard
             api={api.teams}
             incoming={incoming}
             outgoing={outgoing}
+            sentFirst
             onRun={runAction}
           />
         </section>
@@ -308,7 +323,7 @@ export function CoachControlRoomPage() {
               <TeamDisciplinePanel teamId={team.id} players={team.players} />
               <AssistantCard api={api.teams} team={team} onRun={runAction} />
             </div>
-            <ChallengeBoard
+            <TeamChallengeBoard
               api={api.teams}
               incoming={incoming}
               outgoing={outgoing}
@@ -459,120 +474,6 @@ function AssistantCard({ api, team, onRun }: CardProps) {
         <button type="submit">Assign / update Assistant</button>
       </form>
     </section>
-  );
-}
-
-function ChallengeBoard({
-  api,
-  incoming,
-  outgoing,
-  onRun,
-}: {
-  api: TeamApi;
-  incoming: TeamChallengeSummary[];
-  outgoing: TeamChallengeSummary[];
-  onRun: RunAction;
-}) {
-  return (
-    <section className="panel challenge-board">
-      <p className="eyebrow">REQUESTS</p>
-      <h3>Challenges</h3>
-      <div className="challenge-columns">
-        <div>
-          <h4>Incoming</h4>
-          {incoming.map((challenge) => (
-            <ChallengeRow
-              key={challenge.id}
-              challenge={challenge}
-              actions={
-                challenge.status === "PENDING" ? (
-                  <>
-                    <button
-                      data-light-action="positive"
-                      type="button"
-                      onClick={() =>
-                        void onRun(
-                          () => api.acceptChallenge(challenge.id),
-                          "Challenge accepted.",
-                          false,
-                        )
-                      }
-                    >
-                      Accept
-                    </button>
-                    <button
-                      data-light-action="danger"
-                      type="button"
-                      onClick={() =>
-                        void onRun(
-                          () => api.declineChallenge(challenge.id),
-                          "Challenge declined.",
-                          false,
-                        )
-                      }
-                    >
-                      Decline
-                    </button>
-                  </>
-                ) : null
-              }
-            />
-          ))}
-        </div>
-        <div>
-          <h4>Outgoing</h4>
-          {outgoing.map((challenge) => (
-            <ChallengeRow
-              key={challenge.id}
-              challenge={challenge}
-              actions={
-                challenge.status === "PENDING" ? (
-                  <button
-                    data-light-action="danger"
-                    type="button"
-                    onClick={() =>
-                      void onRun(
-                        () => api.cancelChallenge(challenge.id),
-                        "Challenge cancelled.",
-                        false,
-                      )
-                    }
-                  >
-                    Cancel
-                  </button>
-                ) : null
-              }
-            />
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function ChallengeRow({
-  challenge,
-  actions,
-}: {
-  challenge: TeamChallengeSummary;
-  actions: ReactNode;
-}) {
-  const location = challenge.place?.name || challenge.venueName || challenge.address;
-  return (
-    <article className="challenge-row">
-      <div>
-        <strong>
-          {challenge.challengerTeam.name} → {challenge.challengedTeam.name}
-        </strong>
-        <span>{challenge.status}</span>
-        {location ? <span>{location}</span> : null}
-        {challenge.place ? <a href={`/pitch/${challenge.place.id}`}>View Pitch</a> : null}
-      </div>
-      <div className="challenge-actions">
-        {actions}
-        <a href={`/teams/challenges/${challenge.id}`}>Open</a>
-      </div>
-    </article>
   );
 }
 

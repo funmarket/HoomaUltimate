@@ -13,6 +13,7 @@ import {
 import { flushSync } from "react-dom";
 import { HoomaBackButton } from "@hooma/ui/shell";
 import { useDismissibleLayer } from "../navigation/dismissible-layers";
+import { useFlowScreen } from "./use-flow-screen";
 import "./play-form.css";
 import "./play-steps.css";
 
@@ -88,6 +89,7 @@ export function PlayStepFlow({
   const previous = () => (index ? go(steps[index - 1]!.id) : onExit?.());
   // The full-screen wizard owns its internal steps. Host Back pops a step first.
   useDismissibleLayer(previous, overlay ?? index > 0);
+  useFlowScreen(overlay ?? true);
 
   // Next waits for the required fields of the screen in view, including ones filled from the map.
   useEffect(() => {

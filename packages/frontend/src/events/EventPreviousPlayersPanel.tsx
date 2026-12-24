@@ -2,6 +2,7 @@ import { playText } from "./play-copy";
 import { useHoomaTranslation } from "@hooma/ui";
 import { useCallback, useEffect, useState } from "react";
 import { HoomaApiError } from "../http";
+import { ShirtIcon } from "./PlayIcons";
 import { useEventApi } from "./useEventApi";
 import type { PreviousPlayerForInvite } from "./api";
 
@@ -50,11 +51,11 @@ export function EventPreviousPlayersPanel({ eventId }: { readonly eventId: strin
   if (!players) return error ? <p className="error">{error}</p> : null;
   if (players.length === 0) return null;
   return (
-    <div
-      className="play-attendance play-previous-players"
-      aria-labelledby="play-previous-players-title"
-    >
-      <h3 id="play-previous-players-title">{t("inviteEarlierPlayers")}</h3>
+    <details className="play-attendance">
+      <summary className="play-match-action">
+        <ShirtIcon />
+        {t("inviteEarlierPlayers")}
+      </summary>
       <p>{t("consentInvite")}</p>
       <ul>
         {players.map((player) => (
@@ -68,6 +69,6 @@ export function EventPreviousPlayersPanel({ eventId }: { readonly eventId: strin
         ))}
       </ul>
       {error ? <p className="error">{error}</p> : null}
-    </div>
+    </details>
   );
 }

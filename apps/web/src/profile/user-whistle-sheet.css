@@ -1,0 +1,64 @@
+.user-whistle-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  inline-size: min(100%, 34rem);
+  max-inline-size: 100%;
+  max-block-size: min(88dvh, var(--hooma-viewport-height, 88dvh));
+  margin: 0 auto;
+  padding: 14px 14px
+    max(14px, var(--hooma-safe-area-inset-bottom), var(--hooma-content-safe-area-inset-bottom));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-block-start: 2px solid var(--hooma-palette-accent);
+  border-radius: 18px 18px 0 0;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+}
+
+.user-whistle-sheet::backdrop {
+  background: var(--hooma-artwork-scrim);
+}
+
+.user-whistle-sheet .profile-whistle {
+  display: grid;
+  gap: 12px;
+}
+
+.user-whistle-sheet .profile-whistle__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.user-whistle-sheet h3 {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 800 21px/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.user-whistle-sheet .profile-whistle__heading button {
+  flex: none;
+  inline-size: 48px;
+  block-size: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.user-whistle-sheet .profile-whistle__heading button:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.user-whistle-sheet .whistle-room {
+  height: clamp(180px, 42dvh, 380px);
+}

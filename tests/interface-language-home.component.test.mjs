@@ -363,7 +363,7 @@ test("leaving Home while its catalog is in flight does not hold the Play languag
       "applied",
     );
     assert.equal(ui.translate("play", "createMatch"), "Criar partida");
-    assert.equal(ui.translate("play", "noSuchKey"), "This screen could not be loaded.");
+    assert.equal(ui.translate("play", "noSuchKey"), "This screen didn’t load.");
   } finally {
     clearTimeout(deadline);
     release();

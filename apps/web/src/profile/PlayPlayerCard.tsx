@@ -10,11 +10,5 @@ export function PlayPlayerCard({
   readonly onClose: () => void;
 }) {
   if (!player.presentation) return null;
-  return (
-    <UserCardSheet
-      presentation={{ ...player.presentation, bio: null }}
-      openWhistle={false}
-      onClose={onClose}
-    />
-  );
+  return <UserCardSheet presentation={{ ...player.presentation, bio: null }} onClose={onClose} />;
 }

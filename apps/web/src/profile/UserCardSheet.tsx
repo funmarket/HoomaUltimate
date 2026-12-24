@@ -1,15 +1,15 @@
 import { prepareInterfaceOverlay, useHoomaTranslation } from "@hooma/ui/i18n";
 import { UserAvatar } from "@hooma/ui/media";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   createProfileApi,
   resolveCanonicalUserPhotoUrl,
-  useDismissibleLayer,
   useHoomaFrontend,
   type CanonicalPublicProfile,
 } from "@hooma/frontend/profile";
 import { formatFootballSkill, PassportBadges } from "./PassportHeader";
+import { useModalDialog } from "./use-modal-dialog";
 import { useProfileText } from "./use-profile-text";
 import { UserWhistlePanel } from "./UserWhistlePanel";
 import "./user-card.css";
@@ -34,12 +34,10 @@ export function UserCardSheet({
   onClose,
   children,
   actions = [],
-  openWhistle = false,
 }: {
   presentation: CanonicalPublicProfile["presentation"];
   onClose: () => void;
   children?: ReactNode;
-  openWhistle?: boolean;
   /** Intention-dependent actions for this person; the first is the primary button. */
   actions?: { label: string; run: () => void }[] | undefined;
 }) {
@@ -63,7 +61,7 @@ export function UserCardSheet({
     data: CanonicalPublicProfile;
   } | null>(null);
   const [failed, setFailed] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog(onClose);
   const username = presentation.username;
   const profile =
     loadedProfile?.username === username && loadedProfile.api === profileApi
@@ -78,25 +76,9 @@ export function UserCardSheet({
   const identity = profile?.presentation ?? presentation;
   const photo = resolveCanonicalUserPhotoUrl(identity.photoUrl, transport.baseUrl);
 
-  useDismissibleLayer(onClose);
-
   useEffect(() => {
     void prepareInterfaceOverlay("profile", language).catch(() => undefined);
   }, [language]);
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const overflow = document.body.style.overflow;
-    dialog.showModal();
-    document.body.style.overflow = "hidden";
-    return () => {
-      dialog.close();
-      document.body.style.overflow = overflow;
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
-    };
-  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -256,7 +238,6 @@ export function UserCardSheet({
             username={username}
             recipientName={identity.displayName}
             compact
-            initiallyOpen={openWhistle}
             triggerClassName="user-card__whistle"
           />
           {action ? (

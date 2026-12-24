@@ -1,7 +1,8 @@
 import type { TournamentSummary } from "@hooma/contracts/tournaments";
 import { lazyWithReload } from "@hooma/ui/lazy";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
+import { PlayFlowBoundary } from "../events/PlayFlowOpening";
 import { useIdentityScope } from "../identity-scope";
 import { createTournamentsApi } from "./api";
 import { TournamentCard } from "./TournamentCard";
@@ -168,9 +169,9 @@ export function TournamentsPage() {
           </button>
         ) : null}
         {setup !== "none" ? (
-          <Suspense fallback={null}>
+          <PlayFlowBoundary open={setup === "open"} onExit={() => setSetup("closed")} overlay>
             <CreateTournamentFlow open={setup === "open"} onClose={() => setSetup("closed")} />
-          </Suspense>
+          </PlayFlowBoundary>
         ) : null}
       </div>
     </div>

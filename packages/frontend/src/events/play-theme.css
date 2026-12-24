@@ -1,0 +1,98 @@
+/*
+ * Play theme: the colors, type and spacing of every Play form, and of the screen shown while one loads.
+ * A theme changes tokens only, never a rule.
+ */
+.play-form {
+  --play-canvas: var(--hooma-palette-canvas);
+  --play-raised: var(--hooma-palette-surface);
+  --play-card: var(--hooma-palette-surface);
+  --play-line: var(--hooma-palette-outline);
+  --play-text: var(--hooma-palette-text);
+  --play-muted: var(--hooma-palette-muted);
+  --play-accent: var(--hooma-palette-accent);
+  --play-on-accent: var(--hooma-palette-canvas);
+  --play-selected: color-mix(in srgb, var(--play-accent) 16%, var(--play-card));
+  --play-selected-text: var(--play-text);
+  --play-day: var(--play-accent);
+  --play-on-day: var(--play-on-accent);
+  --play-track: var(--play-card);
+  --play-thumb: color-mix(in srgb, var(--play-accent) 26%, var(--play-card));
+  --play-thumb-shadow: none;
+  --play-venue-track: var(--play-canvas);
+  --play-venue-thumb: var(--play-thumb);
+  --play-venue-thumb-shadow: none;
+  --play-venue-shadow: none;
+  --play-band: color-mix(in srgb, var(--play-text) 10%, var(--play-card));
+  --play-note: color-mix(in srgb, var(--play-accent) 10%, var(--play-canvas));
+  --play-note-line: color-mix(in srgb, var(--play-accent) 26%, transparent);
+  --play-tint: color-mix(in srgb, var(--play-accent) 16%, var(--play-raised));
+  --play-off: var(--hooma-palette-outline);
+  --play-signal: #f0c96a;
+  --play-ball: #a3a4aa;
+  --play-ball-ink: #26272c;
+  --play-map-filter: invert(0.9) hue-rotate(180deg) saturate(0.55) contrast(0.85);
+
+  --play-gutter: 17px;
+  --play-group-gap: 28px;
+  --play-legend-gap: 11px;
+
+  color: var(--play-text);
+  font-family:
+    Inter,
+    -apple-system,
+    blinkmacsystemfont,
+    "Segoe UI",
+    roboto,
+    sans-serif;
+  font-size: 16px;
+}
+
+/* The owner's dark reference, on the default dark appearance. */
+:root[data-appearance="system"] .play-form {
+  --play-canvas: #121315;
+  --play-raised: #1a1a1f;
+  --play-card: #1a1a1f;
+  --play-line: #34353c;
+  --play-text: #f5f5f6;
+  --play-muted: #9b9ca2;
+  --play-accent: #57c79b;
+  --play-on-accent: #0b1310;
+  --play-selected: linear-gradient(135deg, #1a2a29, #17332d);
+  --play-thumb: #35484b;
+  --play-band: #282b30;
+  --play-note: #172524;
+  --play-tint: #18322f;
+  --play-off: #3a3b42;
+}
+
+/* The owner's light reference. */
+:root[data-theme="light"] .play-form {
+  --play-canvas: #fff;
+  --play-raised: #fff;
+  --play-card: #fff;
+  --play-line: #e3e4e8;
+  --play-text: #1c1e22;
+  --play-muted: #686b72;
+  --play-accent: #31b784;
+  --play-on-accent: #fff;
+  --play-selected: linear-gradient(135deg, #f2faf6, #e3f6ec);
+  --play-selected-text: #1d3f33;
+  --play-day: var(--play-selected);
+  --play-on-day: var(--play-selected-text);
+  --play-track: #eff0f3;
+  --play-thumb: #fff;
+  --play-thumb-shadow: 0 1px 4px rgb(0 0 0 / 14%);
+  --play-venue-track: #fff;
+  --play-venue-thumb: var(--play-selected);
+  --play-venue-thumb-shadow: inset 0 0 0 1px rgb(49 183 132 / 30%);
+  --play-venue-shadow: 0 2px 10px rgb(0 0 0 / 8%);
+  --play-band: #f3f4f6;
+  --play-note: #f5f6f8;
+  --play-note-line: transparent;
+  --play-tint: #e6f9f1;
+  --play-off: #d9dbe0;
+  --play-signal: #f0a04b;
+  --play-ball: #fff;
+  --play-ball-ink: #6f7177;
+  --play-map-filter: none;
+}

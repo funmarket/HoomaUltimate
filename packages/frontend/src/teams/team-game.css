@@ -1,0 +1,360 @@
+/* The match page of an accepted challenge. The card on top is team-match-card.css, the stadium
+   lineup is TeamLineupPitch.css; everything between and below them is styled here. */
+.team-game,
+.team-game__stack {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+/* The live or final word under the score, on the card's artwork. */
+.team-game__score-status {
+  margin: 0;
+  font: 700 17px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: center;
+}
+
+.team-game__score-status[data-sporting-status="LIVE"] {
+  color: var(--hooma-accent-on-artwork);
+}
+
+.team-game__score-status[data-sporting-status="REVIEW"] {
+  color: var(--hooma-artwork-gold);
+}
+
+.team-game__score-status > strong {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.team-game__sides {
+  display: grid;
+  gap: 28px;
+  margin-block-start: 8px;
+}
+
+.team-game__side {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.team-game__side-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.team-game__side-head > div:last-child {
+  min-inline-size: 0;
+}
+
+.team-game__crest {
+  flex: none;
+  inline-size: 48px;
+  block-size: 48px;
+  box-shadow: none;
+  font-size: 15px;
+}
+
+.team-game :is(h3, h4) {
+  margin: 0;
+  color: var(--hooma-palette-text);
+  font: 700 22px/1.15 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  overflow-wrap: anywhere;
+}
+
+.team-game__side-head small,
+.team-game__note,
+.team-game__panel p:not(.error, .team-game__notice, .whistle-message__body) {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.team-game__panel {
+  display: grid;
+  gap: 14px;
+  min-inline-size: 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--hooma-palette-surface);
+}
+
+.team-game__panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.team-game__panel-head > bdi {
+  color: var(--hooma-palette-accent);
+  font: 700 18px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.team-game__notice {
+  margin: 0;
+  color: var(--hooma-palette-accent);
+  font-size: 15px;
+}
+
+.team-game__field {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--hooma-field-outline);
+  border-radius: 10px;
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+textarea.team-game__field {
+  padding-block: 12px;
+  line-height: 1.4;
+  resize: none;
+  field-sizing: content;
+  max-block-size: 160px;
+}
+
+/* A field with its button, and a pair of equal buttons. */
+.team-game__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.team-game__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.team-game__pair > button,
+.team-game__row > button {
+  min-block-size: 48px;
+  padding-inline: 14px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+
+/* Formation shapes, and the players a manager puts on the bench. */
+.team-game__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team-game__chip {
+  position: relative;
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  max-inline-size: 100%;
+  min-block-size: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--hooma-field-outline);
+  border-radius: 10px;
+  background: var(--hooma-field-fill);
+  color: var(--hooma-palette-text);
+  font: 700 17px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.team-game__chip:is([aria-pressed="true"], :has(> :checked)) {
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 18%, var(--hooma-palette-surface));
+}
+
+.team-game__chip > input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.team-game__chip:is(:focus-visible, :has(> :focus-visible)) {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.team-game__starters,
+.team-game__players {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-game__starters {
+  gap: 8px;
+}
+
+.team-game__starters > li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The same number the player carries on the pitch. */
+.team-game__number {
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  border: 2px solid var(--app-gold);
+  border-radius: 50%;
+  font: 700 16px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.team-game__bench {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.team-game__bench > legend,
+.team-game__label {
+  margin-block-end: 8px;
+  padding: 0;
+  color: var(--hooma-palette-text);
+  font: 700 17px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.team-game__players > li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 56px;
+}
+
+.team-game__players > li + li {
+  border-block-start: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 40%, transparent);
+}
+
+.team-game__portrait {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 50%;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font: 700 15px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.team-game__player {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.team-game__player > strong {
+  overflow: hidden;
+  font: 700 17px/1.25 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-game__player > small {
+  justify-self: start;
+  color: var(--hooma-palette-muted);
+  font-size: 14px;
+}
+
+.team-game__add {
+  display: grid;
+}
+
+.team-game__proposal {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-inline-start: 3px solid var(--app-gold);
+  border-radius: 10px;
+  background: var(--hooma-palette-raised);
+}
+
+.team-game__proposal > strong {
+  font: 700 18px/1.25 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.team-game__cancel {
+  justify-self: center;
+}
+
+.team-game__thread {
+  display: grid;
+  gap: 10px;
+  max-block-size: min(60vh, 460px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.team-game__thread > li {
+  justify-self: start;
+  max-inline-size: 88%;
+  padding: 8px 12px;
+  border-radius: 4px 12px 12px;
+  background: var(--hooma-palette-raised);
+}
+
+.team-game__thread strong {
+  color: var(--hooma-palette-info);
+  font: 700 15px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.team-game__panel .team-game__thread p {
+  color: var(--hooma-palette-text);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The shared Whistle room sits in this panel, so it needs no frame or fixed height of its own. */
+.team-game__panel .whistle-room {
+  block-size: auto;
+  max-block-size: min(60vh, 460px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+@media (min-width: 900px) {
+  .team-game__sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+@media (max-width: 359px) {
+  .team-game__starters > li {
+    grid-template-columns: 30px minmax(0, 1fr) 76px;
+  }
+
+  .team-game__number {
+    inline-size: 30px;
+    block-size: 30px;
+  }
+}

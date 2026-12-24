@@ -1,12 +1,22 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { TeamGameSide } from "@hooma/contracts/team-games";
 import { useHoomaFrontend } from "../context";
+import { PlayFlowBoundary } from "../events/PlayFlowOpening";
+import { lazyWithReload } from "@hooma/ui/lazy";
 import {
   createTeamGameApi,
   type TeamGameScheduleProposal,
   type TeamGameTactics,
 } from "./team-game-api";
-import { friendlyDate } from "./team-format";
+import { friendlyDateRange } from "./team-format";
+import { useTeamsFailure, useTeamsText } from "./use-teams-text";
+
+/** The full-screen kickoff steps load only when someone proposes. */
+const TeamGameKickoffComposer = lazyWithReload(() =>
+  import("./TeamGameKickoffComposer").then((module) => ({
+    default: module.TeamGameKickoffComposer,
+  })),
+);
 
 /** Mutual kickoff proposals. A manager proposes for their side; the other side accepts or declines. */
 export function TeamGameSchedulePanel({
@@ -18,14 +28,14 @@ export function TeamGameSchedulePanel({
   tactics: TeamGameTactics;
   onConfirmed: () => void;
 }) {
-  const { transport, protectedError } = useHoomaFrontend();
+  const t = useTeamsText();
+  const failure = useTeamsFailure();
+  const { transport } = useHoomaFrontend();
   const api = useMemo(() => createTeamGameApi(transport), [transport]);
   const [proposals, setProposals] = useState<TeamGameScheduleProposal[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
-  const [venueName, setVenueName] = useState("");
+  const [proposing, setProposing] = useState(false);
 
   const mySide: TeamGameSide | null = tactics.editable.HOME
     ? "HOME"
@@ -44,9 +54,9 @@ export function TeamGameSchedulePanel({
       setProposals((await api.scheduleProposals(gameId)).proposals);
       setError("");
     } catch (reason) {
-      setError(protectedError(reason, "Unable to load schedule proposals"));
+      setError(failure(reason, "gameLoadFailed"));
     }
-  }, [api, gameId, protectedError]);
+  }, [api, gameId, failure]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -59,24 +69,10 @@ export function TeamGameSchedulePanel({
       await load();
       if (confirmed) onConfirmed();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to update the schedule"));
+      setError(failure(reason, "gameActionFailed"));
     } finally {
       setBusy(false);
     }
-  }
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!mySide || !startsAt || !endsAt) return;
-    void run(async () => {
-      await api.propose(gameId, {
-        side: mySide,
-        startsAt: new Date(startsAt).toISOString(),
-        endsAt: new Date(endsAt).toISOString(),
-        venueName: venueName.trim() || null,
-      });
-      setVenueName("");
-    });
   }
 
   const pending = proposals?.find((proposal) => proposal.status === "PENDING") ?? null;
@@ -84,95 +80,79 @@ export function TeamGameSchedulePanel({
     ? mySide !== null && pending.proposedByTeamId === teamOf(mySide)
     : false;
   const canAnswer = pending && !pendingIsMine && mySide !== null && !closed;
+  const answer = (action: "accept" | "decline" | "withdraw") =>
+    pending &&
+    void run(() => api.respondToProposal(gameId, pending.id, action), action === "accept");
   return (
-    <section className="team-matchday" aria-label="Match schedule">
-      <h3>Schedule</h3>
-      {!proposals && !error ? <p className="status">Loading schedule…</p> : null}
+    <section className="team-game__panel" aria-label={t("gameSchedule")}>
+      <h3>{t("gameSchedule")}</h3>
+      {!proposals && !error ? <p>{t("loading")}</p> : null}
       {pending ? (
-        <div className="team-matchday__proposal">
-          <p>
-            <strong>{pendingIsMine ? "Your proposal" : "Proposal from the other side"}</strong>
-            <br />
-            {friendlyDate(pending.startsAt)} – {friendlyDate(pending.endsAt)}
-            {pending.venueName ? ` · ${pending.venueName}` : ""}
-          </p>
-          <div className="team-matchday__actions">
-            {pendingIsMine ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(() => api.respondToProposal(gameId, pending.id, "withdraw"))
-                }
-              >
-                Withdraw
-              </button>
-            ) : null}
-            {canAnswer ? (
-              <>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(() => api.respondToProposal(gameId, pending.id, "accept"), true)
-                  }
-                >
-                  Accept kickoff
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(() => api.respondToProposal(gameId, pending.id, "decline"))
-                  }
-                >
-                  Decline
-                </button>
-              </>
-            ) : null}
-          </div>
+        <div className="team-game__proposal">
+          <strong>{friendlyDateRange(pending.startsAt, pending.endsAt)}</strong>
+          {pending.venueName ? <span dir="auto">{pending.venueName}</span> : null}
+          <p>{t(pendingIsMine ? "gameYourProposal" : "gameTheirProposal")}</p>
         </div>
       ) : proposals ? (
-        <p className="muted">No open proposal.</p>
+        <p>{t("gameNoProposal")}</p>
+      ) : null}
+      {canAnswer ? (
+        <div className="team-game__pair">
+          <button
+            type="button"
+            className="hooma-outline-control hooma-outline-control--danger hooma-action"
+            disabled={busy}
+            onClick={() => answer("decline")}
+          >
+            {t("challengeDecline")}
+          </button>
+          <button
+            type="button"
+            className="hooma-solid-action"
+            disabled={busy}
+            onClick={() => answer("accept")}
+          >
+            {t("gameAcceptKickoff")}
+          </button>
+        </div>
+      ) : null}
+      {pendingIsMine ? (
+        <button
+          type="button"
+          className="hooma-outline-control hooma-action"
+          disabled={busy}
+          onClick={() => answer("withdraw")}
+        >
+          {t("gameWithdraw")}
+        </button>
       ) : null}
       {mySide && !closed ? (
-        <form className="team-match__form" onSubmit={submit}>
-          <label>
-            Kickoff
-            <input
-              type="datetime-local"
-              required
-              value={startsAt}
-              onChange={(event) => setStartsAt(event.target.value)}
-            />
-          </label>
-          <label>
-            Finish
-            <input
-              type="datetime-local"
-              required
-              value={endsAt}
-              onChange={(event) => setEndsAt(event.target.value)}
-            />
-          </label>
-          <label>
-            Venue (optional)
-            <input
-              type="text"
-              maxLength={120}
-              value={venueName}
-              onChange={(event) => setVenueName(event.target.value)}
-            />
-          </label>
-          <button type="submit" disabled={busy || !startsAt || !endsAt}>
-            {pending ? "Replace proposal" : "Propose kickoff"}
-          </button>
-        </form>
+        <button
+          type="button"
+          className={canAnswer ? "hooma-outline-control hooma-action" : "hooma-solid-action"}
+          disabled={busy}
+          onClick={() => setProposing(true)}
+        >
+          {t(pending ? "gameReplaceProposal" : "gameProposeKickoff")}
+        </button>
       ) : null}
       {error ? (
         <p className="error" role="alert">
           {error}
         </p>
+      ) : null}
+      {proposing && mySide ? (
+        <PlayFlowBoundary onExit={() => setProposing(false)} overlay>
+          <TeamGameKickoffComposer
+            title={t(pending ? "gameReplaceProposal" : "gameProposeKickoff")}
+            onClose={() => setProposing(false)}
+            onPropose={async (when) => {
+              await api.propose(gameId, { side: mySide, ...when });
+              setProposing(false);
+              await load();
+            }}
+          />
+        </PlayFlowBoundary>
       ) : null}
     </section>
   );

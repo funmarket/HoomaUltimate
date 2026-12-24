@@ -5,6 +5,8 @@ import type { WhistleListItem } from "../api";
 import { WhistleRoom } from "../whistle/WhistleRoom";
 import { createTeamGameApi, type MatchWhistle } from "./team-game-api";
 import { friendlyDate } from "./team-format";
+import { TeamGameComposer } from "./TeamGameComposer";
+import { useTeamsFailure, useTeamsText } from "./use-teams-text";
 
 // Mirrors MATCH_WHISTLE_MAX_GRAPHEMES (@hooma/domain/matchday), which Global Whistle enforces.
 const MAX_LENGTH = 1200;
@@ -41,7 +43,9 @@ function mergeMessages(
 
 /** Match Whistle: the temporary per-match conversation. Separate from the permanent Team Room. */
 export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
-  const { transport, protectedError } = useHoomaFrontend();
+  const t = useTeamsText();
+  const failure = useTeamsFailure();
+  const { transport } = useHoomaFrontend();
   const api = useMemo(() => createTeamGameApi(transport), [transport]);
   const [state, setState] = useState<
     | { kind: "loading" }
@@ -77,11 +81,11 @@ export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
       else if (reason instanceof HoomaApiError && reason.status === 409)
         setState({
           kind: "unavailable",
-          message: protectedError(reason, "Match Whistle is closed"),
+          message: failure(reason, "gameWhistleClosed"),
         });
-      else setError(protectedError(reason, "Unable to load Match Whistle"));
+      else setError(failure(reason, "gameLoadFailed"));
     }
-  }, [api, gameId, protectedError]);
+  }, [api, gameId, failure]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -105,7 +109,7 @@ export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
           : current,
       );
     } catch (reason) {
-      setError(protectedError(reason, "Unable to load older messages"));
+      setError(failure(reason, "gameLoadFailed"));
     } finally {
       setLoadingOlder(false);
     }
@@ -122,7 +126,7 @@ export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
       setDraft("");
       await load();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to send message"));
+      setError(failure(reason, "gameActionFailed"));
     } finally {
       setSending(false);
     }
@@ -130,40 +134,41 @@ export function TeamGameMatchWhistlePanel({ gameId }: { gameId: string }) {
 
   if (state.kind === "hidden") return null;
   return (
-    <section className="team-matchday" aria-label="Match Whistle">
-      <h3>Match Whistle</h3>
-      {state.kind === "loading" && !error ? <p className="status">Loading Match Whistle…</p> : null}
-      {state.kind === "unavailable" ? <p className="muted">{state.message}</p> : null}
+    <section className="team-game__panel" aria-label={t("gameWhistle")}>
+      <header className="team-game__panel-head">
+        <h3>{t("gameWhistle")}</h3>
+        {state.kind === "ready" ? (
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            disabled={sending}
+            onClick={() => void load()}
+          >
+            {t("gameRefresh")}
+          </button>
+        ) : null}
+      </header>
+      {state.kind === "loading" && !error ? <p>{t("loading")}</p> : null}
+      {state.kind === "unavailable" ? <p>{state.message}</p> : null}
       {state.kind === "ready" ? (
         <>
-          <p className="muted">
-            For both squads and managers. Open until {friendlyDate(state.whistle.closesAt)}.
-          </p>
+          <p>{t("gameWhistleNote", { date: friendlyDate(state.whistle.closesAt) })}</p>
           <WhistleRoom
             items={toWhistleItems(state.whistle)}
-            emptyText="No messages yet."
+            emptyText={t("gameNoMessages")}
             hasOlder={state.whistle.nextCursor !== null}
             loadingOlder={loadingOlder}
             onLoadOlder={() => void loadOlder()}
           />
-          <form className="team-match__form" onSubmit={(event) => void send(event)}>
-            <label>
-              Match message
-              <textarea
-                rows={3}
-                maxLength={MAX_LENGTH}
-                value={draft}
-                disabled={sending}
-                onChange={(event) => setDraft(event.target.value)}
-              />
-            </label>
-            <button type="submit" disabled={sending || !draft.trim()}>
-              {sending ? "Sending…" : "Send to Match Whistle"}
-            </button>
-            <button type="button" disabled={sending} onClick={() => void load()}>
-              Refresh
-            </button>
-          </form>
+          <TeamGameComposer
+            label={t("gameMatchMessage")}
+            sendLabel={t("gameSendToWhistle")}
+            maxLength={MAX_LENGTH}
+            draft={draft}
+            sending={sending}
+            onDraft={setDraft}
+            onSubmit={(event) => void send(event)}
+          />
         </>
       ) : null}
       {error ? (

@@ -9,6 +9,7 @@ import { createEventApi, type PublicEvent } from "./api";
 import { PlayManualVenueFields } from "./PlayManualVenueFields";
 import { PlayReconfirmationField } from "./PlayReconfirmationField";
 import { PlayVisibilityField } from "./PlayVisibilityField";
+import "./play-theme.css";
 import "./play-form.css";
 import type { ManualVenue } from "./play-manual-venue";
 import { WatchEventForm, type WatchEventFormValue } from "./WatchEventForm";

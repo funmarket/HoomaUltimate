@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { createTeamGameApi, type TeamGameAttendance } from "./team-game-api";
 import { friendlyDate } from "./team-format";
+import { useTeamsFailure, useTeamsText } from "./use-teams-text";
 
 /** Squad check-in on the shared matchday timing; the server decides who may check in and when. */
 export function TeamGameCheckInCard({ gameId, confirmed }: { gameId: string; confirmed: boolean }) {
-  const { transport, protectedError } = useHoomaFrontend();
+  const t = useTeamsText();
+  const failure = useTeamsFailure();
+  const { transport } = useHoomaFrontend();
   const api = useMemo(() => createTeamGameApi(transport), [transport]);
   const [attendance, setAttendance] = useState<TeamGameAttendance | null>(null);
   const [error, setError] = useState("");
@@ -16,9 +19,9 @@ export function TeamGameCheckInCard({ gameId, confirmed }: { gameId: string; con
       setAttendance(await api.attendance(gameId));
       setError("");
     } catch (reason) {
-      setError(protectedError(reason, "Unable to load check-in"));
+      setError(failure(reason, "gameLoadFailed"));
     }
-  }, [api, gameId, protectedError]);
+  }, [api, gameId, failure]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -30,50 +33,53 @@ export function TeamGameCheckInCard({ gameId, confirmed }: { gameId: string; con
       await api.checkIn(gameId);
       await load();
     } catch (reason) {
-      setError(protectedError(reason, "Unable to check in"));
+      setError(failure(reason, "gameActionFailed"));
     } finally {
       setBusy(false);
     }
   }
 
-  if (!confirmed)
-    return (
-      <section className="team-matchday" aria-label="Check-in">
-        <h3>Check-in</h3>
-        <p className="muted">Check-in opens once the kickoff is confirmed.</p>
-      </section>
-    );
+  const state = !attendance
+    ? t("loading")
+    : attendance.checkedIn
+      ? t("gameCheckedIn")
+      : !attendance.eligible
+        ? t("gameCheckInSquadOnly")
+        : attendance.open
+          ? t("gameCheckInOpen")
+          : attendance.opensAt
+            ? t("gameCheckInOpens", { date: friendlyDate(attendance.opensAt) })
+            : t("gameCheckInClosed");
   return (
-    <section className="team-matchday" aria-label="Check-in">
-      <h3>Check-in</h3>
-      {attendance ? (
+    <section className="team-game__panel" aria-label={t("gameCheckIn")}>
+      <header className="team-game__panel-head">
+        <h3>{t("gameCheckIn")}</h3>
+        {confirmed && attendance ? (
+          <span>{t("gameCheckedInCount", { count: attendance.checkedInUserIds.length })}</span>
+        ) : null}
+      </header>
+      {!confirmed ? (
+        <p>{t("gameCheckInWaits")}</p>
+      ) : (
         <>
-          <p>
-            {attendance.checkedIn
-              ? "You are checked in."
-              : !attendance.eligible
-                ? "Only squad players check in."
-                : attendance.open
-                  ? "Check-in is open."
-                  : attendance.opensAt
-                    ? `Check-in opens ${friendlyDate(attendance.opensAt)}.`
-                    : "Check-in is closed."}
-          </p>
-          <p className="muted">{attendance.checkedInUserIds.length} checked in</p>
-          {attendance.eligible && attendance.open && !attendance.checkedIn ? (
-            <button type="button" disabled={busy} onClick={() => void checkIn()}>
-              {busy ? "Checking in…" : "Check in"}
+          {attendance || !error ? <p>{state}</p> : null}
+          {attendance?.eligible && attendance.open && !attendance.checkedIn ? (
+            <button
+              type="button"
+              className="hooma-solid-action"
+              disabled={busy}
+              onClick={() => void checkIn()}
+            >
+              {busy ? t("gameCheckingIn") : t("gameCheckInAction")}
             </button>
           ) : null}
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
         </>
-      ) : error ? null : (
-        <p className="status">Loading check-in…</p>
       )}
-      {error ? (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      ) : null}
     </section>
   );
 }

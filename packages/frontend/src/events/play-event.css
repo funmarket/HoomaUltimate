@@ -1,0 +1,590 @@
+/* The match page of one Play game. The header sits on stadium artwork that stays dark in both themes. */
+.play-event-page {
+  --play-inset: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-block-end: 14px;
+  /* Labels stay beside their icons and values in right-to-left languages; the layout is not mirrored. */
+  text-align: left;
+}
+
+/* The organizer closes the header, so nothing separates the two. */
+.play-hero:has(+ .play-organizer) {
+  margin-block-end: -10px;
+}
+
+.play-hero {
+  display: grid;
+  gap: 14px;
+  padding: 12px 14px 0;
+  background:
+    linear-gradient(transparent, var(--hooma-artwork-scrim) 48%, var(--hooma-artwork-night) 90%),
+    var(--hooma-matchday-artwork) center top / max(100%, 440px) auto no-repeat
+      var(--hooma-artwork-night);
+  color: var(--hooma-on-artwork);
+}
+
+.play-hero__kicker {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font: 700 14px/1.3 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.play-hero__kicker > :first-child,
+.play-hero .play-hero__going {
+  color: var(--hooma-accent-on-artwork);
+}
+
+.play-hero__kicker > :last-child {
+  color: var(--hooma-artwork-gold);
+}
+
+.play-hero__title {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-block-start: 72px;
+}
+
+.play-hero__title img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.play-hero h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: inherit;
+  font: 800 clamp(27px, 9.6vw, 42px) / 1.02
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+.play-hero > p {
+  margin: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.play-hero__score {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  border-block-start: 1px solid color-mix(in srgb, var(--hooma-on-artwork) 22%, transparent);
+}
+
+.play-hero__score > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-inline-size: 0;
+  padding-block: 11px 13px;
+}
+
+.play-hero__score > div + div {
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--hooma-on-artwork) 22%, transparent);
+}
+
+.play-hero__score strong {
+  color: inherit;
+  font: 800 28px/1.05 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.play-hero__score span {
+  font-size: 14px;
+}
+
+.play-organizer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 10px 14px;
+  border-block-start: 2px solid var(--hooma-artwork-gold);
+  background: var(--hooma-artwork-field);
+  color: var(--hooma-on-artwork);
+}
+
+.play-organizer__identity {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.play-organizer__identity {
+  cursor: pointer;
+}
+
+.play-organizer__photo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 60px;
+  block-size: 60px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--hooma-artwork-night);
+  color: var(--hooma-artwork-gold);
+  font: 800 24px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.play-organizer__photo img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.play-organizer__copy {
+  display: grid;
+  gap: 1px;
+  min-inline-size: 0;
+}
+
+.play-organizer__role {
+  color: var(--hooma-artwork-gold);
+  font: 700 13px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.play-organizer__copy strong,
+.play-organizer__username {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.play-organizer__copy strong {
+  font: 800 21px/1.15 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.play-organizer__username {
+  color: color-mix(in srgb, var(--hooma-on-artwork) 80%, var(--hooma-artwork-field));
+  font-size: 14px;
+}
+
+.play-organizer__copy small {
+  font-size: 13px;
+}
+
+.play-organizer__whistle {
+  flex: none;
+  min-block-size: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hooma-on-artwork);
+  color: var(--hooma-artwork-field);
+  font: 800 15px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* One solid surface for every section below the header. */
+.play-panel {
+  min-inline-size: 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+}
+
+.play-event-page > :is(.play-panel, .play-lineup-link, .hooma-whistle-board, .referee-board-panel) {
+  margin-inline: var(--play-inset);
+}
+
+.play-panel h2,
+.hooma-whistle-board--brief h2 {
+  margin: 0;
+  color: var(--hooma-palette-text-strong);
+  font: 800 20px/1.15 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+.play-panel__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.play-panel__heading > bdi {
+  color: var(--hooma-palette-muted);
+  font: 700 16px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.play-event-primary-action {
+  inline-size: 100%;
+  min-block-size: 50px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+  font: 800 18px/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.play-event-primary-action:disabled {
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+  cursor: not-allowed;
+}
+
+.play-rsvp {
+  display: grid;
+  gap: 10px;
+}
+
+.play-rsvp p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.play-rsvp .play-rsvp__cancelled {
+  color: var(--hooma-palette-danger);
+  font-weight: 700;
+}
+
+.play-rsvp__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.play-rsvp__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--hooma-palette-accent);
+  font: 800 19px/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.play-rsvp__state[data-rsvp="WAITLISTED"],
+.play-rsvp__cancel {
+  color: var(--app-warning);
+}
+
+.play-rsvp__state .play-icon {
+  inline-size: 22px;
+  block-size: 22px;
+}
+
+.play-rsvp__cancel {
+  min-block-size: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hooma-palette-raised);
+  font: 800 16px/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.play-match-venue {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.play-match-venue > .play-icon {
+  flex: none;
+  inline-size: 28px;
+  block-size: 28px;
+  color: var(--app-gold);
+}
+
+.play-match-venue > div {
+  min-inline-size: 0;
+}
+
+.play-match-venue h2 {
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+
+.play-match-venue p {
+  margin: 2px 0 0;
+  color: var(--hooma-palette-muted);
+  font-size: 14px;
+}
+
+.play-venue__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 8px;
+  margin-block: 12px 14px;
+}
+
+.play-venue__actions .osm-event-directions[open] {
+  grid-column: 1 / -1;
+}
+
+.play-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 8px;
+  margin: 0;
+  padding-block-start: 14px;
+  border-block-start: 1px solid
+    color-mix(in srgb, var(--hooma-palette-outline) 40%, var(--hooma-palette-surface));
+}
+
+.play-facts > div {
+  min-inline-size: 0;
+}
+
+.play-facts .play-icon {
+  display: block;
+  inline-size: 22px;
+  block-size: 22px;
+  margin-block-end: 3px;
+  color: var(--hooma-palette-accent);
+}
+
+.play-facts dt {
+  color: var(--hooma-palette-muted);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.play-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 700 17px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.play-lineup-link {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 128px;
+  padding: 14px;
+  border-radius: 14px;
+  background:
+    linear-gradient(transparent, var(--hooma-artwork-scrim) 70%),
+    var(--hooma-matchday-artwork) center 45% / cover no-repeat var(--hooma-artwork-night);
+  color: var(--hooma-on-artwork);
+  text-decoration: none;
+}
+
+.play-lineup-link strong,
+.play-lineup-link small {
+  display: block;
+}
+
+.play-lineup-link strong {
+  max-inline-size: 9em;
+  font: 800 24px/1.05 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.play-lineup-link small {
+  margin-block-start: 4px;
+  font-size: 14px;
+}
+
+.play-lineup-link__open {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-block-size: 48px;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+  font: 800 17px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.play-roster {
+  display: grid;
+  gap: 12px;
+}
+
+.play-roster__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.play-roster__player {
+  display: block;
+  inline-size: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-block-end: 2px solid var(--app-gold);
+  border-radius: 10px;
+  background: linear-gradient(var(--hooma-palette-sport), var(--hooma-palette-raised));
+  color: var(--hooma-palette-text);
+  text-align: center;
+  cursor: pointer;
+}
+
+.play-roster__player:disabled {
+  cursor: default;
+}
+
+.play-roster__portrait {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1.05;
+  overflow: hidden;
+  color: var(--app-gold);
+  font: 800 30px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.play-roster__portrait img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.play-roster__player > bdi {
+  display: block;
+  overflow: hidden;
+  padding: 7px 4px;
+  font: 700 14px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The Whistle Board of a match grows with its messages up to the shared room height, then scrolls. */
+.panel.hooma-whistle-board.hooma-whistle-board--brief {
+  box-shadow: none;
+  gap: 10px;
+  padding: 14px;
+  border: 0;
+  border-radius: 14px;
+}
+
+.hooma-whistle-board--brief .whistle-heading {
+  align-items: center;
+}
+
+.hooma-whistle-board--brief .whistle-quota {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hooma-palette-muted);
+  font: 700 15px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.hooma-whistle-board--brief .whistle-room {
+  height: auto;
+  max-height: clamp(330px, 56vh, 430px);
+  border: 0;
+  border-radius: 10px;
+  background: var(--hooma-palette-raised);
+}
+
+.hooma-whistle-board--brief .whistle-room-state {
+  padding: 12px 8px;
+  font-size: 14px;
+}
+
+.hooma-whistle-board--brief .whistle-composer {
+  grid-template-columns: minmax(92px, 1fr) auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.hooma-whistle-board--brief .whistle-composer > small {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.hooma-whistle-board--brief .whistle-input-row input,
+.hooma-whistle-board--brief .whistle-hooma-g-trigger,
+.hooma-whistle-board--brief .whistle-composer .whistle-action.whistle-action {
+  min-height: 48px;
+  border-radius: 10px;
+}
+
+.hooma-whistle-board--brief .whistle-input-row input,
+.hooma-whistle-board--brief .whistle-hooma-g-trigger {
+  border: 0;
+  background: var(--hooma-palette-raised);
+}
+
+/* The rule below states the limit; the live count matters only once someone types. */
+.hooma-whistle-board--brief .whistle-composer:has(input:placeholder-shown) > small {
+  display: none;
+}
+
+.hooma-whistle-board--brief .whistle-hooma-g-trigger,
+.hooma-whistle-board--brief .whistle-action__label {
+  font: 800 16px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  letter-spacing: normal;
+}
+
+.hooma-whistle-board--brief .whistle-composer .whistle-action.whistle-action {
+  display: inline-flex;
+  padding: 0 14px;
+}
+
+.hooma-whistle-board--brief .whistle-composer .whistle-action.whistle-action {
+  border-color: var(--hooma-palette-accent);
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+}
+
+/* The heading already shows how many Whistles are left. */
+.hooma-whistle-board--brief :is(.whistle-action__signal, .whistle-action__trailing) {
+  display: none;
+}
+
+.hooma-whistle-board--brief .whistle-rule {
+  color: var(--hooma-palette-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 359px) {
+  .hooma-whistle-board--brief .whistle-composer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hooma-whistle-board--brief .whistle-composer > small {
+    grid-row: auto;
+  }
+}
+
+:is(
+  .play-organizer__identity,
+  .play-organizer__whistle,
+  .play-event-primary-action,
+  .play-rsvp__cancel,
+  .play-lineup-link,
+  .play-roster__player
+):focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}

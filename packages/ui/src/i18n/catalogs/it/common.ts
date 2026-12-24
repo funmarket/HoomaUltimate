@@ -54,7 +54,7 @@ const common: CommonCatalog = {
       "Tradotti: Home, Play, la ricerca in Watch e questo menu. Altre schermate restano in inglese.",
     screenLoading: "Caricamento della schermata…",
     screenUnavailable: "Non è stato possibile caricare la schermata.",
-    reloadScreen: "Ricarica",
+    reloadScreen: "Riprova",
     switchFailed:
       "Non è stato possibile caricare la lingua. La lingua attuale non è cambiata. Riprova.",
     saveFailed:

@@ -1,6 +1,12 @@
+import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { PublicTeamList } from "../api";
+import type { PublicTeamList, PublicTeamSummary } from "../api";
+import { useTeamsText } from "../teams/use-teams-text";
+import { TournamentTeamPick } from "./TournamentTeamPick";
 
+const TYPING_PAUSE_MS = 300;
+
+/** Invite a team: public teams are listed at once and narrow as the organizer types. */
 export function TournamentInviteForm({
   excludedTeams,
   busy,
@@ -12,21 +18,36 @@ export function TournamentInviteForm({
   searchTeams: (search: string, cursor?: string) => Promise<PublicTeamList>;
   invite: (teamId: string) => Promise<boolean>;
 }) {
+  const t = useTeamsText();
   const [name, setName] = useState("");
-  const [query, setQuery] = useState<{ search: string; cursor?: string } | null>(null);
-  const [page, setPage] = useState<PublicTeamList | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [selected, setSelected] = useState("");
+  const [query, setQuery] = useState<{ search: string; cursor?: string }>({ search: "" });
+  const [teams, setTeams] = useState<PublicTeamSummary[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
 
   useEffect(() => {
-    if (!query) return;
+    const search = name.trim();
+    if (search === query.search) return;
+    const timer = setTimeout(() => setQuery({ search }), TYPING_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [name, query.search]);
+
+  useEffect(() => {
     let current = true;
+    setStatus("loading");
+    if (!query.cursor) {
+      setTeams([]);
+      setNextCursor(null);
+    }
     void searchTeams(query.search, query.cursor).then(
-      (result) => {
-        if (current) setPage(result);
+      (page) => {
+        if (!current) return;
+        setTeams((shown) => (query.cursor ? [...shown, ...page.items] : page.items));
+        setNextCursor(page.nextCursor);
+        setStatus("ready");
       },
       () => {
-        if (current) setFailed(true);
+        if (current) setStatus("failed");
       },
     );
     return () => {
@@ -34,104 +55,57 @@ export function TournamentInviteForm({
     };
   }, [query, searchTeams]);
 
-  const choices = page?.items.filter((team) => !excludedTeams.has(team.id)) ?? [];
-  const chosen = choices.some((team) => team.id === selected) ? selected : "";
-  function search(search: string, cursor?: string) {
-    setSelected("");
-    setPage(null);
-    setFailed(false);
-    setQuery({ search, ...(cursor && { cursor }) });
-  }
-
+  const choices = teams.filter((team) => !excludedTeams.has(team.id));
   return (
-    <section className="panel tournaments-form" aria-label="Tournament team invitation">
-      <h3>Invite a team</h3>
-      <p className="muted">
-        An invitation doesn’t reserve a place. The team must accept before registration closes.
-      </p>
-      <form
-        className="tournaments-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (name.trim().length >= 2) search(name.trim());
-        }}
-      >
-        <label className="hooma-field">
-          <span>Team name</span>
-          <input
-            type="search"
-            required
-            minLength={2}
-            maxLength={80}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-        <button
-          className="hooma-outline-control hooma-action"
-          type="submit"
-          disabled={busy || name.trim().length < 2}
-        >
-          Find teams
-        </button>
-      </form>
-      {query && !page && !failed ? <p role="status">Looking for teams…</p> : null}
-      {failed && query ? (
-        <div role="alert">
-          <p>Could not load teams.</p>
+    <section className="tournament-panel" aria-label={t("inviteTitle")}>
+      <h2>{t("inviteTitle")}</h2>
+      <p>{t("inviteNote")}</p>
+      <label className="tournament-search">
+        <Search aria-hidden="true" />
+        <input
+          type="search"
+          maxLength={80}
+          aria-label={t("search")}
+          placeholder={t("search")}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      {choices.length ? (
+        <ul className="tournament-picks">
+          {choices.map((team) => (
+            <TournamentTeamPick
+              key={team.id}
+              team={team}
+              action={t("inviteAction")}
+              label={t("inviteNamed", { team: team.name })}
+              disabled={busy}
+              onPick={() => void invite(team.id).then((sent) => sent && setName(""))}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {status === "loading" ? <p role="status">{t("loadingTeams")}</p> : null}
+      {status === "failed" ? (
+        <div className="tournament-panel__failure" role="alert">
+          <p>{t("inviteLoadFailed")}</p>
           <button
             className="hooma-outline-control hooma-action"
             type="button"
-            onClick={() => search(query.search, query.cursor)}
+            onClick={() => setQuery({ ...query })}
           >
-            Retry search
+            {t("tryAgain")}
           </button>
         </div>
       ) : null}
-      {page && !choices.length ? (
-        <p className="muted" role="status">
-          No eligible teams on this page.
-        </p>
-      ) : null}
-      {choices.length ? (
-        <form
-          className="tournaments-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (chosen && !busy)
-              void invite(chosen).then((ok) => {
-                if (ok) setSelected("");
-              });
-          }}
-        >
-          <label className="hooma-field">
-            <span>Team to invite</span>
-            <select value={chosen} required onChange={(event) => setSelected(event.target.value)}>
-              <option value="">Choose a team</option>
-              {choices.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                  {team.city ? ` · ${team.city}` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            className="hooma-outline-control hooma-action hooma-outline-control--primary"
-            type="submit"
-            disabled={busy || !chosen}
-          >
-            Send invitation
-          </button>
-        </form>
-      ) : null}
-      {page?.nextCursor && query ? (
+      {status === "ready" && !choices.length ? <p role="status">{t("inviteEmpty")}</p> : null}
+      {status === "ready" && nextCursor ? (
         <button
           className="hooma-outline-control hooma-action"
           type="button"
-          onClick={() => search(query.search, page.nextCursor ?? undefined)}
+          onClick={() => setQuery({ search: query.search, cursor: nextCursor })}
         >
-          More teams
+          {t("more")}
         </button>
       ) : null}
     </section>

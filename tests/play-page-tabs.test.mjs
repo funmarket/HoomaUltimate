@@ -116,6 +116,6 @@ test("PLAY_TOP is only managed artwork while Create match and section tabs remai
   const action = page.indexOf('t("createMatch")');
   const tabs = page.indexOf('className="play-view-tabs play-view-tabs--four"');
   assert.ok(banner >= 0 && action > banner && tabs > action);
-  assert.match(page, /href="\/events\/new"/);
+  assert.match(page, /to="\/events\/new"/);
   assert.equal(page.includes("<PlayHero"), false);
 });

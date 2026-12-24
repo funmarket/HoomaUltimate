@@ -14,9 +14,12 @@ export type PlayerCardComponent = ComponentType<{
 export function PlayRoster({
   players,
   PlayerCard,
+  going,
 }: {
   readonly players: readonly FormationRosterPlayer[];
   readonly PlayerCard?: PlayerCardComponent | undefined;
+  /** Players going, with the capacity when the match has one. */
+  readonly going?: string;
 }) {
   const { t } = useHoomaTranslation("play");
   const { transport } = useHoomaFrontend();
@@ -24,10 +27,10 @@ export function PlayRoster({
   const openPlayer = players.find((player) => player.userId === openUserId);
   if (!players.length) return null;
   return (
-    <section className="play-roster panel" aria-labelledby="play-roster-title">
-      <div>
-        <p className="eyebrow">{t("confirmedRoster")}</p>
-        <h2 id="play-roster-title">{t("availablePlayers")}</h2>
+    <section className="play-panel play-roster" aria-labelledby="play-roster-title">
+      <div className="play-panel__heading">
+        <h2 id="play-roster-title">{t("confirmedRoster")}</h2>
+        {going ? <bdi dir="ltr">{going}</bdi> : null}
       </div>
       <ul className="play-roster__list">
         {players.map((player) => {

@@ -13,6 +13,7 @@ import { HoomaApiError } from "../http";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { EventLineup, EventLineupSlot, FormationRosterPlayer, PublicEvent } from "./api";
 import "./formation-builder-pitch.css";
+import { PlayMatchChat } from "./PlayMatchChat";
 import { PlayRoster, type PlayerCardComponent } from "./PlayRoster";
 import { createPlayApi } from "./play-api";
 import { useEventApi } from "./useEventApi";
@@ -572,8 +573,8 @@ export function FormationBuilderPage({
         </header>
 
         {editing ? (
-          <div className="formation-toolbar panel formation-toolbar--builder">
-            <label>
+          <div className="formation-settings">
+            <label className="formation-settings__field">
               {t("formationName")}
               <input
                 value={name}
@@ -581,12 +582,12 @@ export function FormationBuilderPage({
                 maxLength={80}
               />
             </label>
-            <div className="formation-builder__selectors">
-              <label>
+            <div className="formation-settings__row">
+              <div className="formation-settings__field">
                 {t("matchSize")}
-                <strong>{formatLabel(format)}</strong>
-              </label>
-              <label>
+                <strong dir="ltr">{formatLabel(format)}</strong>
+              </div>
+              <label className="formation-settings__field">
                 {t("formation")}
                 <select
                   value={formationId}
@@ -600,16 +601,16 @@ export function FormationBuilderPage({
                 </select>
               </label>
             </div>
-            <label className="formation-publish">
+            <label className="formation-settings__publish">
+              {t("publishRoster")}
               <input
                 type="checkbox"
                 checked={published}
                 onChange={(event) => setPublished(event.target.checked)}
-              />{" "}
-              {t("publishRoster")}
+              />
             </label>
             {lineupManager ? (
-              <label className="formation-manager">
+              <label className="formation-settings__field">
                 {t("lineupManager")}
                 <select
                   value={
@@ -806,6 +807,8 @@ export function FormationBuilderPage({
             </article>
           </section>
         ) : null}
+
+        {event ? <PlayMatchChat key={eventId} eventId={eventId} /> : null}
       </section>
     </div>
   );

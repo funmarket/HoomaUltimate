@@ -11,7 +11,9 @@ export function interfaceProductForRoute(pathname: string, search: string) {
   if (pathname === "/watch") return "watch";
   if (
     pathname === "/teams" ||
-    (/^\/teams\/[^/]+$/.test(pathname) && !["/teams/new", "/teams/control"].includes(pathname))
+    (/^\/teams\/[^/]+$/.test(pathname) && pathname !== "/teams/new") ||
+    /^\/teams\/(?:challenges|games)\/[^/]+$/.test(pathname) ||
+    /^\/tournaments\/[^/]+$/.test(pathname)
   )
     return "teams";
   if (

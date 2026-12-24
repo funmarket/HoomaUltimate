@@ -36,6 +36,7 @@ import {
   writeBracketMemory,
 } from "./tournament-bracket-memory";
 import "./tournaments.css";
+import "./tournament-registration.css";
 
 /**
  * Keyed by tournament and fixture, so opening another tournament or fixture starts fresh: tabs, rounds, forms and
@@ -408,7 +409,7 @@ function TournamentDetail({
         )}
 
         {!focused && detail.isOrganizer && open ? (
-          <section className="panel tournaments-form" aria-label="Organizer">
+          <section className="tournament-panel" aria-label="Organizer">
             <p className="muted">
               {pending.length > 0
                 ? `Decide ${pending.length} pending ${pending.length === 1 ? "entry" : "entries"} before starting.`
@@ -428,7 +429,7 @@ function TournamentDetail({
         {!focused && detail.isOrganizer && (open || detail.status === "IN_PROGRESS") ? (
           <button
             type="button"
-            className="hooma-outline-control hooma-action hooma-outline-control--danger"
+            className="hooma-outline-control hooma-action hooma-outline-control--danger tournament-cancel"
             disabled={busy}
             onClick={() => {
               if (window.confirm("Cancel this tournament?")) {

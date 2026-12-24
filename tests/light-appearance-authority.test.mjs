@@ -345,10 +345,10 @@ test("Light action labels use accessible HOOMA green pairings", async () => {
 test("Light converted secondary panels do not retain pale Dark-only foregrounds", async () => {
   const light = await lightSources;
 
-  const play = await featureCss("events/play.css");
-  assertLightRole(play, ".play-matchday-actions strong", "color", "var(--hooma-palette-text)");
-  assertLightRole(play, ".play-matchday-actions span", "color", "var(--hooma-palette-muted)");
-  assertLightRole(play, ".play-matchday-actions a::after", "color", "var(--hooma-palette-accent)");
+  const tools = await featureCss("events/play-event-tools.css");
+  assertLightRole(tools, ".play-match-action", "color", "var(--hooma-palette-text)");
+  assertLightRole(tools, ".play-match-action small", "color", "var(--hooma-palette-muted)");
+  assertLightRole(tools, ".play-match-action .play-icon", "color", "var(--hooma-palette-accent)");
   assert.match(light, /\.request-create-context strong\s*\{[^}]*color:\s*#0b0f1a/);
   assert.match(light, /\.request-create-context span\s*\{[^}]*color:\s*#505b66/);
   assert.match(light, /\.gamers-home-tabs button\.active\s*\{[^}]*color:\s*#ffffff/);
@@ -419,7 +419,8 @@ test("account chrome keeps its safe-area geometry while Light Mode changes only 
 
   assert.match(topbar, /background:\s*var\(--hooma-palette-surface\)/);
   assert.doesNotMatch(topbar, /--shell-inline|margin-inline/);
-  assert.match(topbar, /padding-top:\s*max\(8px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(css, /--hooma-topbar-pad:\s*max\(8px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(topbar, /padding-top:\s*var\(--hooma-topbar-pad\)/);
   assert.match(topbar, /padding-bottom:\s*10px/);
   assert.match(topbar, /--hooma-ui-page-inline/);
   assert.doesNotMatch(topbar, /--hooma-ui-lane-/);
@@ -469,7 +470,8 @@ test("Play and HOOMA controls use the palette in all themes", async () => {
   assert.match(controls, /\.hooma-outline-control \{[^}]*background:\s*transparent/);
   assert.match(controls, /\.hooma-outline-control\[aria-selected="true"\]/);
   assertLightRole(play, ".pickup-match-card-meta__going", "color", "var(--hooma-palette-muted)");
-  assertLightRole(play, ".play-event-card__ball", "color", "var(--app-gold)");
+  const match = await featureCss("events/play-event.css");
+  assertLightRole(match, ".play-match-venue > .play-icon", "color", "var(--app-gold)");
   const community = await featureCss("communities/hooma-page-semantic.css");
   assertLightRole(community, ".hooma-page .panel", "background", "var(--hooma-palette-surface)");
   assertLightRole(

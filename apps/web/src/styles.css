@@ -359,7 +359,8 @@ nav a {
   padding: 10px 11px;
   font-size: var(--type-body);
 }
-.control-room button {
+/* Match cards and filled actions bring their own button look. */
+.control-room button:where(:not(.hooma-solid-action, .team-match-card *)) {
   border: 1px solid var(--hooma-palette-accent);
   border-radius: 999px;
   background: transparent;
@@ -422,31 +423,6 @@ nav a {
   gap: 12px;
   align-items: center;
 }
-.challenge-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-.challenge-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--app-line);
-}
-.challenge-row > div:first-child {
-  display: grid;
-  gap: 3px;
-}
-.challenge-row span {
-  color: var(--app-text-secondary);
-  font-size: var(--type-body);
-}
-.challenge-actions {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-}
 .success {
   color: var(--app-lime);
 }
@@ -455,8 +431,7 @@ nav a {
     display: grid;
     align-items: stretch;
   }
-  .control-room__grid,
-  .challenge-columns {
+  .control-room__grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -511,8 +486,7 @@ nav a {
 }
 .event-form input,
 .event-form textarea,
-.event-form select,
-.chat-compose input {
+.event-form select {
   border: 1px solid var(--app-line-strong);
   border-radius: 10px;
   background: var(--hooma-field-fill);
@@ -522,8 +496,7 @@ nav a {
 }
 .event-form__primary-action,
 .event-actions button,
-.chat-compose button,
-.panel > button:where(:not(.hooma-outline-control)) {
+.panel > button:where(:not(.hooma-outline-control, .hooma-solid-action)) {
   border: 1px solid var(--hooma-palette-accent);
   border-radius: 14px;
   background: transparent;
@@ -535,14 +508,12 @@ nav a {
 }
 .event-form__primary-action:hover,
 .event-actions button:hover,
-.chat-compose button:hover,
-.panel > button:where(:not(.hooma-outline-control)):hover {
+.panel > button:where(:not(.hooma-outline-control, .hooma-solid-action)):hover {
   background: var(--hooma-palette-raised);
 }
 .event-form__primary-action:disabled,
 .event-actions button:disabled,
-.chat-compose button:disabled,
-.panel > button:where(:not(.hooma-outline-control)):disabled {
+.panel > button:where(:not(.hooma-outline-control, .hooma-solid-action)):disabled {
   cursor: not-allowed;
   background: var(--hooma-palette-raised);
   border-color: var(--hooma-palette-outline);
@@ -577,24 +548,6 @@ nav a {
   border-radius: 999px;
   padding: 10px 14px;
   text-decoration: none;
-}
-.chat-list {
-  display: grid;
-  gap: 10px;
-  margin: 18px 0;
-}
-.chat-list article {
-  border: 1px solid var(--app-line);
-  border-radius: 12px;
-  padding: 12px;
-}
-.chat-list p {
-  margin-bottom: 0;
-}
-.chat-compose {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
 }
 @media (max-width: 700px) {
   .section-heading {

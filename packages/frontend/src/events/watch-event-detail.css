@@ -1,3 +1,8 @@
+.watch-event-page {
+  display: grid;
+  gap: 22px;
+}
+
 .watch-event-detail {
   container-type: inline-size;
   overflow: hidden;

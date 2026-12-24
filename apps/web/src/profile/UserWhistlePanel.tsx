@@ -21,12 +21,13 @@ export function UserWhistlePanel({
   recipientName,
   compact = false,
   triggerClassName,
-  initiallyOpen = false,
+  onClose,
 }: {
   readonly username: string;
   readonly recipientName: string;
   readonly compact?: boolean;
-  readonly initiallyOpen?: boolean;
+  /** Set by a sheet that shows only the conversation; closing it closes the sheet. */
+  readonly onClose?: (() => void) | undefined;
   readonly triggerClassName?: string | undefined;
 }) {
   const { me, loading } = useAccount();
@@ -54,7 +55,7 @@ export function UserWhistlePanel({
       recipientName={recipientName}
       compact={compact}
       triggerClassName={triggerClassName}
-      initiallyOpen={initiallyOpen}
+      onClose={onClose}
     />
   );
 }
@@ -64,12 +65,12 @@ function DirectWhistle({
   recipientName,
   compact,
   triggerClassName,
-  initiallyOpen,
+  onClose,
 }: {
   username: string;
   recipientName: string;
   compact: boolean;
-  initiallyOpen: boolean;
+  onClose?: (() => void) | undefined;
   triggerClassName?: string | undefined;
 }) {
   const { transport } = useHoomaFrontend();
@@ -79,7 +80,7 @@ function DirectWhistle({
     ? t("playerCardWhistleRecipient", "صفر ل{{name}}", { name: recipientName })
     : `Whistle ${recipientName}`;
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
-  const [open, setOpen] = useState(initiallyOpen);
+  const [open, setOpen] = useState(onClose !== undefined);
   const list = useCallback(
     (cursor?: string) => profileApi.directWhistles(username, cursor),
     [profileApi, username],
@@ -130,7 +131,7 @@ function DirectWhistle({
           <button
             type="button"
             aria-label={arabicCard ? t("close", "Close Whistle") : "Close Whistle"}
-            onClick={() => setOpen(false)}
+            onClick={onClose ?? (() => setOpen(false))}
           >
             ×
           </button>
@@ -170,7 +171,7 @@ function DirectWhistle({
     </div>
   );
 
-  if (!compact) return conversation;
+  if (!compact || onClose) return conversation;
   return (
     <>
       <button

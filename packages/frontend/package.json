@@ -38,6 +38,10 @@
       "types": "./src/shell.ts",
       "default": "./dist/shell.js"
     },
+    "./play-opening": {
+      "types": "./src/events/PlayFlowOpening.tsx",
+      "default": "./dist/events/PlayFlowOpening.js"
+    },
     "./home": {
       "types": "./src/home.ts",
       "default": "./dist/home.js"

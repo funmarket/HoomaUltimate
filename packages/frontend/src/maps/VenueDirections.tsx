@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   DirectionsVenue,
   DrivingRoute,
@@ -13,7 +13,8 @@ import { createDeviceLocationSession } from "./device/device-location-session";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 
 type VenueDirectionsProps = {
-  readonly summary: string;
+  readonly summary: ReactNode;
+  readonly summaryClassName?: string | undefined;
   readonly load: (signal: AbortSignal) => Promise<DirectionsVenue | null>;
   readonly routeFrom: (
     origin: GeographicCoordinates,
@@ -35,7 +36,9 @@ export function VenueDirections(props: VenueDirectionsProps) {
       className="osm-event-directions"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="hooma-outline-control hooma-action">{props.summary}</summary>
+      <summary className={props.summaryClassName ?? "hooma-outline-control hooma-action"}>
+        {props.summary}
+      </summary>
       {open ? <VenueDirectionsPanel {...props} /> : null}
     </details>
   );

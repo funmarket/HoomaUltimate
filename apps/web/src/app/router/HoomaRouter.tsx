@@ -9,8 +9,10 @@ import {
   useLocation,
   useNavigate,
   useParams,
+  useSearchParams,
 } from "react-router-dom";
-import { HoomaFrontendProvider, useHoomaFrontend } from "@hooma/frontend/shell";
+import { PlayFlowBoundary } from "@hooma/frontend/play-opening";
+import { canPopAppHistory, HoomaFrontendProvider, useHoomaFrontend } from "@hooma/frontend/shell";
 import { AccountProvider, useAccount } from "../../account/AccountProvider";
 import { RequireAccount } from "../../account/RequireAccount";
 import { HomePage } from "../../home/HomePage";
@@ -328,11 +330,6 @@ const RefereeInvitePage = lazyWithReload(() =>
 const FormationBuilderPage = lazyWithReload(() =>
   import("../../pages/FormationBuilderRoute").then((m) => ({
     default: m.FormationBuilderRoutePage,
-  })),
-);
-const EventChatPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({
-    default: m.EventChatPage,
   })),
 );
 const CheckInPage = lazyWithReload(() =>
@@ -673,7 +670,13 @@ function EventFormationRoute() {
 
 function EventChatRoute() {
   const { eventId } = useParams();
-  return <EventChatPage eventId={requiredParam("eventId", eventId)} />;
+  // The match chat lives under the lineup; links to its former page open it there.
+  return (
+    <Navigate
+      replace
+      to={`/events/${encodeURIComponent(requiredParam("eventId", eventId))}/formation#match-chat`}
+    />
+  );
 }
 
 function EventCheckInRoute() {
@@ -719,6 +722,38 @@ function apiBaseUrl(): string {
     return import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000";
   }
   return "";
+}
+
+/** Leaves a creation screen that is still loading: back to where it was opened, or to its section. */
+function useLeaveTo(section: string) {
+  const navigate = useNavigate();
+  return () =>
+    canPopAppHistory(window.history.state?.idx)
+      ? navigate(-1)
+      : navigate(section, { replace: true });
+}
+
+function CreateEventRoute() {
+  const [params] = useSearchParams();
+  const leave = useLeaveTo("/play");
+  // Watch creation is an ordinary page.
+  if (params.get("type") === "WATCH") return <CreateEventPage />;
+  return (
+    <PlayFlowBoundary onExit={leave}>
+      <CreateEventPage />
+    </PlayFlowBoundary>
+  );
+}
+
+function TeamsControlRoute() {
+  const [params] = useSearchParams();
+  const leave = useLeaveTo("/teams");
+  if (!params.get("challengedTeamId")?.trim()) return <CoachControlRoomPage />;
+  return (
+    <PlayFlowBoundary onExit={leave}>
+      <CoachControlRoomPage />
+    </PlayFlowBoundary>
+  );
 }
 
 function HoomaRoutes() {
@@ -803,7 +838,7 @@ function HoomaRoutes() {
               <Route path="/places" element={<PlacesPage />} />
               <Route path="/places/:placeId/edit" element={<PlaceEditRoute />} />
               <Route path="/places/:placeId" element={<PlaceDetailRoute />} />
-              <Route path="/events/new" element={<CreateEventPage />} />
+              <Route path="/events/new" element={<CreateEventRoute />} />
               <Route path="/events/:eventId/edit" element={<EventEditRoute />} />
               <Route path="/events/shared/:token" element={<EventSharedGameRoute />} />
               <Route path="/events/:eventId/referee" element={<PlayRefereeRoute />} />
@@ -842,7 +877,7 @@ function HoomaRoutes() {
               <Route path="/athletes/:athletesCommunityId" element={<AthletesDetailRoute />} />
               <Route path="/teams" element={<TeamsPage />} />
               <Route path="/teams/new" element={<CreateTeamPage />} />
-              <Route path="/teams/control" element={<CoachControlRoomPage />} />
+              <Route path="/teams/control" element={<TeamsControlRoute />} />
               <Route path="/teams/games/:gameId" element={<TeamGameRoute />} />
               <Route path="/teams/games/:gameId/referee" element={<TeamGameRefereeRoute />} />
               <Route path="/teams/challenges/:challengeId" element={<TeamChallengeRoute />} />

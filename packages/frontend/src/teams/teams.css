@@ -111,14 +111,12 @@
   align-items: end;
 }
 .teams-page .success-box,
-.team-match .success-box,
 .teams-page .error-box,
 .team-profile-page .error-box {
   padding: 12px 14px;
   border-radius: 12px;
 }
-.teams-page .success-box,
-.team-match .success-box {
+.teams-page .success-box {
   background: color-mix(in srgb, var(--app-positive) 8%, var(--teams-panel));
   border: 1px solid var(--app-positive);
   color: var(--app-positive);
@@ -485,49 +483,10 @@
   display: grid;
 }
 
-.challenge-list,
 .game-list {
   display: grid;
   gap: 12px;
 }
-.team-game-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 18px;
-  border: 1px solid var(--teams-line);
-  border-radius: 16px;
-  background: var(--hooma-palette-raised);
-  color: var(--teams-text);
-}
-.team-game-card h3 {
-  margin: 4px 0;
-}
-.team-game-card p {
-  margin: 4px 0;
-  color: var(--teams-muted);
-}
-.challenge-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.team-game-card > strong {
-  min-width: 84px;
-  text-align: center;
-  font-family: Georgia, serif;
-  font-size: 24px;
-  color: var(--teams-accent);
-}
-.team-game-card em {
-  font-style: normal;
-  color: var(--teams-gold);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-}
-
 .team-profile-hero {
   display: grid;
   gap: 14px;
@@ -676,10 +635,6 @@
   .team-discovery-grid {
     grid-template-columns: 1fr;
   }
-  .team-game-card {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .team-profile-grid {
     grid-template-columns: 1fr;
   }
@@ -689,55 +644,12 @@
 .teams-page .teams-member-surface:is(.panel, .member-gate) {
   box-shadow: none;
 }
-.team-match__facts {
-  display: grid;
-  gap: 6px;
-  margin: 12px 0;
-}
-.team-match__thread {
-  display: grid;
-  gap: 8px;
-  margin: 12px 0;
-  padding: 0;
-  list-style: none;
-}
 .team-match__form {
   display: grid;
   gap: 8px;
 }
-.team-match__form textarea {
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-.team-match {
-  min-width: 0;
-  max-width: 100%;
-}
-.team-match .team-game-card {
-  display: block;
-  min-width: 0;
-}
-.team-match h2,
-.team-match h3,
-.team-match p,
-.team-match li,
-.team-match label {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.team-match .team-game-pitch-link,
-.team-match button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-.team-match__form button {
-  justify-content: center;
-  justify-self: start;
-}
 
-/* Matchday sections: phone-first, single column, 44px touch targets. */
+/* Team cards (discipline) in the Coach Control Room. */
 .team-matchday {
   display: grid;
   gap: 10px;
@@ -761,33 +673,12 @@
 .team-matchday .muted {
   color: var(--hooma-palette-muted);
 }
-.team-matchday .team-match__thread li {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 12px;
-  background: var(--hooma-palette-raised);
-}
-.team-matchday .team-match__thread strong {
-  color: var(--hooma-palette-accent);
-  font-size: 13px;
-}
 .team-matchday .team-match__form label {
   display: grid;
   gap: 6px;
   color: var(--hooma-palette-muted);
   font-size: 13px;
   font-weight: 600;
-}
-.team-matchday .team-match__form textarea {
-  padding: 10px 12px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 12px;
-  background: var(--hooma-palette-raised);
-  color: var(--hooma-palette-text);
-  font: inherit;
-  font-size: 15px;
 }
 .team-matchday .team-match__form button,
 .team-matchday button {
@@ -805,12 +696,6 @@
 }
 .team-matchday .team-match__form button:disabled {
   opacity: 0.55;
-}
-.team-matchday__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: end;
 }
 .team-matchday__squad {
   display: grid;
@@ -837,10 +722,6 @@
 }
 .team-matchday button {
   max-width: 100%;
-}
-.team-matchday__proposal {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 /* Flat member lists: content sits on the page, not inside another bordered panel. */
@@ -929,43 +810,26 @@
   border-color: var(--hooma-palette-danger);
 }
 
-/* Rev47 game typography. The shared match card also serves Requests and Tournaments; keep them unchanged. */
+/* Rev47 game typography. Games and challenges; the Tournament cards keep their own. */
+.challenge-list .team-match-card__side strong,
 .teams-games .team-match-card__side strong {
   font-family: "Saira Semi Condensed", var(--font-ui);
   font-size: clamp(16px, 4.6vw, 18px);
   font-weight: 700;
   color: var(--hooma-on-artwork);
 }
+.challenge-list .team-match-card__vs,
 .teams-games .team-match-card__vs {
   font-family: "Saira Semi Condensed", var(--font-ui);
   font-size: clamp(22px, 6vw, 24px);
   font-weight: 700;
   color: var(--hooma-on-artwork);
 }
+.challenge-list .team-match-card__status--accent,
 .teams-games .team-match-card__status--accent {
   color: var(--hooma-accent-on-artwork);
 }
+.challenge-list .team-match-card__status--gold,
 .teams-games .team-match-card__status--gold {
-  color: color-mix(in srgb, var(--teams-gold) 45%, var(--hooma-on-artwork));
-}
-.team-match .team-game-card > div > h2 {
-  font-family: "Saira Semi Condensed", var(--font-ui);
-  font-size: clamp(24px, 6.7vw, 26px);
-  font-weight: 700;
-}
-.team-match .team-match__facts p {
-  font-size: 14px;
-}
-.team-match .team-match__scoreline[data-sporting-status="LIVE"] {
-  color: var(--app-positive);
-}
-.team-match .team-match__scoreline[data-sporting-status="REVIEW"] {
-  color: var(--app-warning);
-}
-.team-match .team-match__scoreline strong {
-  color: var(--hooma-palette-text);
-  font-family: "Saira Semi Condensed", var(--font-ui);
-  font-size: clamp(30px, 8vw, 32px);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--app-gold) 45%, var(--hooma-on-artwork));
 }

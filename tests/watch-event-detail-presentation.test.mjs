@@ -79,17 +79,19 @@ test("Watch detail remains compact and responsive on phone-width layouts", () =>
 });
 
 test("Play event detail keeps its existing domain presentation", () => {
-  const page = source("packages/frontend/src/events/EventDetailPage.tsx");
+  const page = source("packages/frontend/src/events/PlayEventDetail.tsx");
+  const facts = source("packages/frontend/src/events/PlayMatchFacts.tsx");
+  const matchday = source("packages/frontend/src/events/PlayMatchdayActions.tsx");
+  const lineup = source("packages/frontend/src/events/FormationBuilderPage.tsx");
 
-  assert.match(page, /className="play-event-card__ball"/);
-  assert.match(page, /<span>\{t\("format"\)\}<\/span>/);
-  assert.match(page, /<span>\{t\("pitchSurface"\)\}<\/span>/);
-  assert.match(page, /play\?\.pitchSurface/);
-  assert.match(page, /<span>\{t\("level"\)\}<\/span>/);
-  assert.match(page, /<span>\{t\("community"\)\}<\/span>/);
-  assert.match(page, /t\("formationBuilder"\)/);
-  assert.match(page, /t\("eventChat"\)/);
-  assert.match(page, /t\("checkIn"\)/);
+  for (const fact of ["format", "pitchSurface", "level", "community"])
+    assert.match(facts, new RegExp(`label=\\{t\\("${fact}"\\)\\}`));
+  assert.match(facts, /play\?\.pitchSurface/);
+  assert.match(page, /<PlayMatchFacts event=\{event\} \/>/);
+  assert.match(page, /\/formation`\}/);
+  assert.match(page, /t\("lineupAndChat"\)/);
+  assert.match(lineup, /<PlayMatchChat/);
+  assert.match(matchday, /t\("checkIn"\)/);
 });
 
 test("the Event venue opens on demand and never asks for GPS while routing is disabled", async () => {

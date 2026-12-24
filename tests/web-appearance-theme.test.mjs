@@ -311,7 +311,11 @@ test("shared outline actions cover resting, selected, hovered, disabled and focu
 test("legacy panel rules do not repaint opted-in shared actions", () => {
   const css = readFileSync(new URL("../apps/web/src/styles.css", import.meta.url), "utf8");
   for (const state of ["", ":hover", ":disabled"]) {
-    assert.ok(css.includes(`.panel > button:where(:not(.hooma-outline-control))${state} {`));
+    assert.ok(
+      css.includes(
+        `.panel > button:where(:not(.hooma-outline-control, .hooma-solid-action))${state} {`,
+      ),
+    );
   }
 });
 
@@ -333,11 +337,10 @@ test("Teams member surfaces use the selected palette without changing the groupe
     css,
     /\.teams-page,\s*\.team-profile-page\s*\{[^}]*--teams-panel: var\(--hooma-palette-surface\)/,
   );
-  assert.match(css, /\.team-game-card\s*\{[^}]*background: var\(--hooma-palette-raised\)/);
   const card = readFileSync(
     new URL("../packages/frontend/src/teams/team-match-card.css", import.meta.url),
     "utf8",
   );
   assert.match(card, /\.team-match-card\s*\{[^}]*color: var\(--hooma-on-artwork\)/);
-  assert.doesNotMatch(css, /\.challenge-card|\.team-fixture/);
+  assert.doesNotMatch(css, /\.challenge-card|\.team-fixture|\.team-game-card/);
 });

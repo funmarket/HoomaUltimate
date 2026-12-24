@@ -54,7 +54,7 @@ const common: CommonCatalog = {
       "Traduits : l’accueil, Play, la découverte dans Watch et ce menu. D’autres écrans restent en anglais.",
     screenLoading: "Chargement de cet écran…",
     screenUnavailable: "Impossible de charger cet écran.",
-    reloadScreen: "Recharger",
+    reloadScreen: "Réessayer",
     switchFailed: "Cette langue n’a pas pu charger. Ta langue actuelle n’a pas changé. Réessaie.",
     saveFailed:
       "Impossible d’enregistrer ta langue sur ton compte. Elle reste active sur cet appareil.",
