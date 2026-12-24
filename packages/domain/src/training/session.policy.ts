@@ -5,8 +5,7 @@ export const TRAINING_SESSION_MAX_MS = 24 * 60 * 60 * 1000;
 const CLOCK_TOLERANCE_MS = 5 * 60 * 1000;
 
 export type TrainingSessionCheck =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly reason: "ORDER" | "TOO_LONG" | "FUTURE" };
+  { readonly ok: true } | { readonly ok: false; readonly reason: "ORDER" | "TOO_LONG" | "FUTURE" };
 
 /** Times come from the athlete's phone, which may have kept the session offline for days. */
 export function checkTrainingSession(

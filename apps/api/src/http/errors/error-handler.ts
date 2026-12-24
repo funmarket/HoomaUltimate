@@ -42,6 +42,7 @@ import { AthletesIdentityMediaError } from "../../modules/athletes/domain/athlet
 import { CommunityIdentityMediaError } from "../../modules/communities/domain/community-identity-media-error.js";
 import { TeamError } from "../../modules/teams/domain/team-error.js";
 import { ArenaChallengeError } from "../../modules/arena/domain/arena-challenge-error.js";
+import { TrainingError } from "../../modules/training/domain/training-error.js";
 import { TeamIdentityMediaError } from "../../modules/teams/domain/team-identity-media-error.js";
 import { AvatarError } from "../../modules/identity/domain/avatar-error.js";
 import { AppError } from "./app-error.js";
@@ -463,6 +464,10 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     response
       .status(PLACE_MEDIA_STATUS[error.code])
       .json({ error: { code: error.code, message: error.message } });
+    return;
+  }
+  if (error instanceof TrainingError) {
+    response.status(error.status).json({ error: { code: error.code, message: error.message } });
     return;
   }
   if (error instanceof PageBannerError) {

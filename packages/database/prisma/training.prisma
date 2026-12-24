@@ -1,0 +1,32 @@
+// Training card: private to one athlete. Items and results are always read and written whole.
+model TrainingSet {
+  id          String   @id
+  userId      String
+  name        String
+  items       Json
+  rounds      Int
+  restSeconds Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt, id])
+}
+
+// Name and items are copied from the set, so history survives later edits and deletion of the set.
+model TrainingSession {
+  id             String   @id @default(cuid())
+  userId         String
+  idempotencyKey String
+  name           String
+  items          Json
+  rounds         Int
+  startedAt      DateTime
+  endedAt        DateTime
+  results        Json
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, startedAt, id])
+}
