@@ -1,3 +1,4 @@
+import type { CreatedRide, RideCreation } from "./ride-create-once.js";
 import type {
   PublicRideOffer,
   PublicRideOfferList,
@@ -33,7 +34,11 @@ export interface RideOfferListInput {
 }
 
 /** Create input after the service has resolved the pickup or origin to its private location. */
-export type RideOfferCreateRecord = Omit<RideOfferCreateInput, "originLocation" | "matchDayLeg"> & {
+export type RideOfferCreateRecord = Omit<
+  RideOfferCreateInput,
+  "originLocation" | "matchDayLeg" | "idempotencyKey"
+> & {
+  readonly creation?: RideCreation | null;
   readonly originLocation?: RidePrivateLocation | null | undefined;
   readonly matchDayLeg?: RideMatchDayLeg | null | undefined;
   readonly originPlaceId?: string | null | undefined;
@@ -99,7 +104,12 @@ export interface RideOfferRepository {
     rideOfferId: string,
     viewerUserId: string,
   ): Promise<{ label: string; latitude: number; longitude: number } | null>;
+  /** Stores an Offer; a creation key this driver already used raises RideCreationTakenError. */
   create(driverUserId: string, input: RideOfferCreateRecord): Promise<RideOfferForOwnerRecord>;
+  findCreated(
+    driverUserId: string,
+    creationKey: string,
+  ): Promise<CreatedRide<RideOfferForOwnerRecord> | null>;
   update(
     rideOfferId: string,
     driverUserId: string,

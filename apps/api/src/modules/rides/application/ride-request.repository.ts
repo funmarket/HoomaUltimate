@@ -1,3 +1,4 @@
+import type { CreatedRide, RideCreation } from "./ride-create-once.js";
 import type { RideCommunityKind } from "@hooma/contracts/rides";
 import type {
   PublicRideRequest,
@@ -21,8 +22,9 @@ import type {
 /** Create input after the service has resolved the pickup to its private location. */
 export type RideRequestCreateRecord = Omit<
   RideRequestCreateInput,
-  "pickupLocation" | "matchDayLeg" | "endpointPolicy"
+  "pickupLocation" | "matchDayLeg" | "endpointPolicy" | "idempotencyKey"
 > & {
+  readonly creation?: RideCreation | null;
   readonly pickupLocation?: RidePrivateLocation | null | undefined;
   readonly matchDayLeg?: RideMatchDayLeg | null | undefined;
   readonly endpointPolicy?: RideEndpointPolicy | null | undefined;
@@ -90,7 +92,12 @@ export interface RideRequestRepository {
     rideRequestId: string,
     requesterUserId: string,
   ): Promise<RideRequestForOwner | null>;
+  /** Stores a Request; a creation key this requester already used raises RideCreationTakenError. */
   create(requesterUserId: string, input: RideRequestCreateRecord): Promise<RideRequestForOwner>;
+  findCreated(
+    requesterUserId: string,
+    creationKey: string,
+  ): Promise<CreatedRide<RideRequestForOwner> | null>;
   update(
     rideRequestId: string,
     requesterUserId: string,

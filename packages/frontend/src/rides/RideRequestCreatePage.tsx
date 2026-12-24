@@ -380,6 +380,8 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   const [saving, setSaving] = useState(false);
   // A ref, not state: a second submit in the same tick must see the first one already in flight.
   const savingRef = useRef(false);
+  /** One key per ride being posted, kept across retries so a lost answer never posts it twice. */
+  const creationKeyRef = useRef("");
   const [error, setError] = useState("");
   const requestPreviewGeneration = useRef(0);
   const [expiryVersion, setExpiryVersion] = useState(0);
@@ -701,6 +703,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
     savingRef.current = true;
     setSaving(true);
     setError("");
+    const idempotencyKey = (creationKeyRef.current ||= crypto.randomUUID());
     try {
       const baseInput = {
         context: matchDayRide ? "MATCHDAY" : rideContext,
@@ -729,6 +732,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
           } satisfies RideRequestUpdateInput)
         : await api.createRequest({
             ...baseInput,
+            idempotencyKey,
             ...(matchDayRide ? { matchDayLeg: direction === "TO" ? "TO_GAME" : "OFF_GAME" } : {}),
             ...(journeyPolicy ? { endpointPolicy: journeyPolicy } : {}),
             audience: buildRideRequestAudience(
@@ -737,6 +741,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
               selectedCommunityIds,
             ),
           } satisfies RideRequestCreateInput);
+      creationKeyRef.current = "";
       setExistingRequest(saved);
       setSavedRequest(saved);
       setAudienceDirty(false);

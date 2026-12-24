@@ -1,3 +1,4 @@
+import { claimRideCreation, rideCreationData } from "./ride-creation-rows.js";
 import { offerCompensationData, offerTermsChange } from "./ride-offer-terms.js";
 import {
   ownerDestinationLocation,
@@ -378,33 +379,46 @@ export class PrismaRideOfferRepository implements RideOfferRepository {
           select: { registeredVehicleKey: true },
         })
       : null;
-    const created = await this.db.rideOffer.create({
-      data: {
-        driverUserId,
-        context: input.context ?? "MATCHDAY",
-        matchDayLeg: input.matchDayLeg ?? null,
-        ...rideDestinationData(input.destination),
-        originAreaLabel: input.originAreaLabel,
-        originLocationLabel: input.originLocation?.label ?? null,
-        originLatitude: input.originLocation?.latitude ?? null,
-        originLongitude: input.originLocation?.longitude ?? null,
-        originPlaceId: input.originPlaceId ?? null,
-        originEventId: input.originEventId ?? null,
-        departureAt: new Date(input.departureAt),
-        totalSeats: input.totalSeats,
-        ...offerCompensationData(input.compensationTerms ?? { type: "FREE" }),
-        registeredVehicleKey: registeredVehicle?.registeredVehicleKey ?? null,
-        vehicleMake: input.vehicleMake ?? null,
-        vehicleModel: input.vehicleModel ?? null,
-        vehicleColor: input.vehicleColor ?? null,
-        vehicleYear: input.vehicleYear ?? null,
-        note: input.note ?? null,
-        waypoints: { create: waypointCreateData(input.waypoints ?? []) },
-      },
-      select: ownerRideOfferSelect,
-    });
+    const created = await claimRideCreation(() =>
+      this.db.rideOffer.create({
+        data: {
+          driverUserId,
+          context: input.context ?? "MATCHDAY",
+          matchDayLeg: input.matchDayLeg ?? null,
+          ...rideDestinationData(input.destination),
+          originAreaLabel: input.originAreaLabel,
+          originLocationLabel: input.originLocation?.label ?? null,
+          originLatitude: input.originLocation?.latitude ?? null,
+          originLongitude: input.originLocation?.longitude ?? null,
+          originPlaceId: input.originPlaceId ?? null,
+          originEventId: input.originEventId ?? null,
+          departureAt: new Date(input.departureAt),
+          totalSeats: input.totalSeats,
+          ...offerCompensationData(input.compensationTerms ?? { type: "FREE" }),
+          registeredVehicleKey: registeredVehicle?.registeredVehicleKey ?? null,
+          vehicleMake: input.vehicleMake ?? null,
+          vehicleModel: input.vehicleModel ?? null,
+          vehicleColor: input.vehicleColor ?? null,
+          vehicleYear: input.vehicleYear ?? null,
+          note: input.note ?? null,
+          ...rideCreationData(input.creation),
+          waypoints: { create: waypointCreateData(input.waypoints ?? []) },
+        },
+        select: ownerRideOfferSelect,
+      }),
+    );
 
     return serializeOwnerRideOffer(created);
+  }
+
+  async findCreated(driverUserId: string, creationKey: string) {
+    const row = await this.db.rideOffer.findUnique({
+      where: { driverUserId_creationKey: { driverUserId, creationKey } },
+      select: { ...ownerRideOfferSelect, creationFingerprint: true },
+    });
+    return row
+      ? { fingerprint: row.creationFingerprint, ride: serializeOwnerRideOffer(row) }
+      : null;
   }
 
   async getJourneyState(

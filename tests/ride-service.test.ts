@@ -1262,6 +1262,10 @@ class FakeRideOfferRepository implements RideOfferRepository {
     return this.journeyState;
   }
 
+  async findCreated() {
+    return null;
+  }
+
   async create(driverUserId: string, input: RideOfferCreateRecord) {
     this.createCalls += 1;
     this.createdDriverUserId = driverUserId;
@@ -1326,6 +1330,10 @@ class FakeRideRequestRepository implements RideRequestRepository {
 
   async getJourneyState() {
     return this.journeyState;
+  }
+
+  async findCreated() {
+    return null;
   }
 
   async create(requesterUserId: string, input: RideRequestCreateRecord) {

@@ -114,6 +114,8 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
   const [loadingExisting, setLoadingExisting] = useState(editing);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  /** One key per ride being posted, kept across retries so a lost answer never posts it twice. */
+  const creationKeyRef = useRef("");
   const [savedPhotoRevision, setSavedPhotoRevision] = useState(0);
   const [initialPhotoUpload, setInitialPhotoUpload] = useState(false);
   const [error, setError] = useState("");
@@ -191,6 +193,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     savingRef.current = true;
     setSaving(true);
     setError("");
+    const idempotencyKey = (creationKeyRef.current ||= crypto.randomUUID());
     try {
       // Offers never choose a Match Day leg here, so the payload omits matchDayLeg (immutable once set).
       const sharedInput: Omit<RideOfferCreateInput, "matchDayLeg" | "originLocation"> = {
@@ -215,9 +218,15 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             offerId,
             originLocationEdited ? { ...sharedInput, originLocation } : sharedInput,
           )
-        : await api.createOffer({ ...sharedInput, originLocation, registeredVehicleReviewedAt });
+        : await api.createOffer({
+            ...sharedInput,
+            idempotencyKey,
+            originLocation,
+            registeredVehicleReviewedAt,
+          });
       const shouldCopyPhoto = copyDefaultVehiclePhoto && !vehiclePhotoFile;
       if (shouldCopyPhoto || (!offerId && vehiclePhotoFile)) setInitialPhotoUpload(true);
+      creationKeyRef.current = "";
       setExistingOffer(saved);
       setSavedOffer(saved);
       if (shouldCopyPhoto || (!offerId && vehiclePhotoFile)) {

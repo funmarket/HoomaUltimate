@@ -1563,3 +1563,95 @@ test("one member cannot use up the shared address lookup for everyone else", asy
     );
   }
 });
+
+test("a resent ride publish returns the ride already posted, never a second one", async () => {
+  const server = createApp(config, createRideTestContainer()).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = Date.now().toString(36);
+  const poster = await register(base, `ride_resend_${suffix}`);
+  const other = await register(base, `ride_resend_other_${suffix}`);
+  const destination = { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" };
+  const journeys = [
+    {
+      path: "offers",
+      body: {
+        context: "GENERAL",
+        destination,
+        originAreaLabel: "Lac 2",
+        departureAt: futureDate(90),
+        totalSeats: 2,
+        compensationTerms: { type: "FREE" },
+      },
+      count: (userId: string) => db.rideOffer.count({ where: { driverUserId: userId } }),
+    },
+    {
+      path: "requests",
+      body: {
+        context: "GENERAL",
+        destination,
+        pickupAreaLabel: "Lac 2",
+        desiredDepartureAt: futureDate(120),
+        expiresAt: futureDate(60),
+        passengerCount: 1,
+        compensationTerms: { type: "FREE" },
+        audience: { scope: "GLOBAL" },
+      },
+      count: (userId: string) => db.rideRequest.count({ where: { requesterUserId: userId } }),
+    },
+  ];
+  try {
+    for (const { path, body, count } of journeys) {
+      const post = async (cookie: string, payload: Record<string, unknown>) => {
+        const response = await fetch(`${base}/api/v1/rides/${path}`, {
+          method: "POST",
+          headers: headers(cookie),
+          body: JSON.stringify(payload),
+        });
+        return {
+          status: response.status,
+          body: (await response.json()) as { id?: string; error?: { code: string } },
+        };
+      };
+      const idempotencyKey = crypto.randomUUID();
+      const keyed = { ...body, idempotencyKey };
+
+      // Several copies arriving together, then a late retry: one ride, one id.
+      const copies = await Promise.all(Array.from({ length: 5 }, () => post(poster.cookie, keyed)));
+      copies.push(await post(poster.cookie, keyed));
+      assert.deepEqual(
+        copies.map((copy) => copy.status),
+        copies.map(() => 201),
+        path,
+      );
+      assert.equal(new Set(copies.map((copy) => copy.body.id)).size, 1, path);
+      assert.equal(await count(poster.userId), 1, path);
+
+      // The same attempt with different details is refused, so an edit is never silently lost.
+      const changed = await post(poster.cookie, { ...keyed, note: "Leaving from the café" });
+      assert.equal(changed.status, 409);
+      assert.equal(changed.body.error?.code, "RIDE_ALREADY_POSTED");
+      assert.equal(await count(poster.userId), 1, path);
+
+      // The key belongs to one member, and a client that sends none still posts normally.
+      const theirs = await post(other.cookie, keyed);
+      assert.equal(theirs.status, 201);
+      assert.notEqual(theirs.body.id, copies[0]?.body.id);
+      await post(poster.cookie, body);
+      await post(poster.cookie, body);
+      assert.equal(await count(poster.userId), 3, path);
+    }
+  } finally {
+    server.close();
+    for (const { userId } of [poster, other]) {
+      await db.rideOffer.deleteMany({ where: { driverUserId: userId } });
+      await db.rideRequest.deleteMany({ where: { requesterUserId: userId } });
+      await db.webSession.deleteMany({ where: { userId } });
+      await db.webCredential.deleteMany({ where: { userId } });
+      await db.userPresentation.deleteMany({ where: { userId } });
+      await db.user.deleteMany({ where: { id: userId } });
+    }
+  }
+});
