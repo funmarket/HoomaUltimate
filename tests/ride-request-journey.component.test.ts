@@ -347,19 +347,16 @@ test("Pick Me Up offers only the current device location: no area, map, search o
   await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view) => {
     await view.findByRole("button", { name: "Use my current location", hidden: true });
     assert.equal(view.queryByLabelText("Pickup area"), null);
-    assert.equal(
-      view.queryByRole("button", { name: /Choose private pickup point/, hidden: true }),
-      null,
-    );
+    assert.equal(view.queryByLabelText("Pickup address"), null);
     assert.equal(view.queryByRole("button", { name: "Stadium", hidden: true }), null);
     assert.equal(view.queryByRole("button", { name: "HOOMA Pitches", hidden: true }), null);
   });
 });
 
-test("ordinary GENERAL requests keep the area and private point mechanics and no current-location control", async () => {
+test("ordinary GENERAL requests offer a pickup address with its map and the area and no current-location control", async () => {
   await withRequestPage({ search: "?context=GENERAL" }, async (view) => {
     await view.findByLabelText("Pickup area");
-    assert.ok(view.getByRole("button", { name: /Choose private pickup point/, hidden: true }));
+    assert.ok(view.getByLabelText("Pickup address"));
     assert.equal(
       view.queryByRole("button", { name: "Use my current location", hidden: true }),
       null,

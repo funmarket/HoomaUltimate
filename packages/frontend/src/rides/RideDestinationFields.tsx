@@ -210,7 +210,7 @@ function PitchOrStadiumDestination({
       {destination.type === "CUSTOM" ? (
         <AddressField
           label="Stadium name or location"
-          publicDestination
+          describePoints
           text={destination.customDestinationLabel}
           location={destination.customDestinationLocation}
           onTextChange={(value) =>
@@ -286,7 +286,7 @@ function OrdinaryDestination({
     <>
       <AddressField
         label={label}
-        publicDestination
+        describePoints
         text={text}
         location={destination.type === "PLACE" ? null : destination.customDestinationLocation}
         onTextChange={(value) =>
@@ -335,7 +335,8 @@ export function AddressField({
   places,
   onSelectPlace,
   showMap = true,
-  publicDestination = false,
+  describePoints = false,
+  required = true,
   prefillSearch = true,
   preserveLabelOnMove = true,
 }: {
@@ -347,11 +348,9 @@ export function AddressField({
   readonly places?: readonly PublicPlaceSummary[];
   readonly onSelectPlace?: (place: PublicPlaceSummary) => void;
   readonly showMap?: boolean;
-  /**
-   * An explicitly public map destination (every Ride destination point is public). Only then are selected
-   * points described through the shared geocoder; private pickups never set it and are never sent.
-   */
-  readonly publicDestination?: boolean;
+  /** A point picked on the map is described with its address. */
+  readonly describePoints?: boolean;
+  readonly required?: boolean;
   /** Public destinations keep their text as the search and their label on a pin move; a private point passes false for both. */
   readonly prefillSearch?: boolean;
   readonly preserveLabelOnMove?: boolean;
@@ -391,7 +390,7 @@ export function AddressField({
               if (event.key === "Escape") setSuggestionsOpen(false);
             }}
             placeholder="Address, landmark or approved place"
-            required
+            required={required}
           />
           {showMap ? (
             <button
@@ -453,7 +452,7 @@ export function AddressField({
             initialLabel={text}
             prefillSearch={prefillSearch}
             searchLocations={rideApi.searchLocations}
-            {...(publicDestination
+            {...(describePoints
               ? {
                   lookupAddress: (point: ConfirmedMapPoint, signal: AbortSignal) =>
                     reverseLocation(transport, point, signal),

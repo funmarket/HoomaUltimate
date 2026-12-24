@@ -18,6 +18,8 @@ const requestCreatePage = (
       "request-form/audience.ts",
       "request-form/useRequestAudience.ts",
       "request-form/RequestShareFields.tsx",
+      "request-form/RequestSaved.tsx",
+      "request-form/RequestPickupFields.tsx",
     ].map((file) => readFile(`packages/frontend/src/rides/${file}`, "utf8")),
   )
 ).join("\n");
