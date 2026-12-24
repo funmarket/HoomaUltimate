@@ -419,7 +419,8 @@ test("account chrome keeps its safe-area geometry while Light Mode changes only 
 
   assert.match(topbar, /background:\s*var\(--hooma-palette-surface\)/);
   assert.doesNotMatch(topbar, /--shell-inline|margin-inline/);
-  assert.match(topbar, /padding-top:\s*max\(8px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(css, /--hooma-topbar-pad:\s*max\(8px, env\(safe-area-inset-top, 0px\)\)/);
+  assert.match(topbar, /padding-top:\s*var\(--hooma-topbar-pad\)/);
   assert.match(topbar, /padding-bottom:\s*10px/);
   assert.match(topbar, /--hooma-ui-page-inline/);
   assert.doesNotMatch(topbar, /--hooma-ui-lane-/);

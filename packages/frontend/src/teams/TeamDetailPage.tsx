@@ -240,9 +240,9 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
           <span className="eyebrow">{t("publicTeam")}</span>
           <h2>{t("challengeTitle")}</h2>
           <p className="muted">{t("challengeInfo")}</p>
-          <a
+          <Link
             className="button secondary"
-            href={
+            to={
               canManage
                 ? "/teams/control"
                 : managedTeams.length
@@ -251,7 +251,7 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
             }
           >
             {canManage ? t("controls") : managedTeams.length ? t("challenge") : t("opponents")}
-          </a>
+          </Link>
         </section>
       </div>
     </div>

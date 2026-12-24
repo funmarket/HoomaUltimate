@@ -153,8 +153,9 @@ function inspectExpression(node: ts.Node): void {
     // Suspense is a transparent React boundary. Trace its rendered children so lazy
     // routed panels still participate in lane ownership without treating React's
     // built-in wrapper as an app-owned presentation component.
-    if (tag === "Suspense") {
-      assert.ok(ts.isJsxElement(node), "Suspense must contain a traced presentation");
+    // PlayFlowBoundary is the same boundary with the full-screen flow as its loading state.
+    if (tag === "Suspense" || tag === "PlayFlowBoundary") {
+      assert.ok(ts.isJsxElement(node), "A boundary must contain a traced presentation");
       for (const child of node.children) {
         if (!ts.isJsxText(child) || child.text.trim()) inspectExpression(child);
       }

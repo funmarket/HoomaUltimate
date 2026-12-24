@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import { TeamDiscoveryCard, TeamMatchCard } from "@hooma/ui/team";
 import type { ManagedTeam, PublicTeamSummary, TeamChallengeSummary, TeamGameSummary } from "../api";
@@ -48,6 +48,7 @@ function report(reason: unknown): string {
 }
 
 export function TeamsPage() {
+  const navigate = useNavigate();
   const t = useTeamsText();
   const { api, authenticationHref } = useHoomaFrontend();
   const [tab, setTab] = useState<TeamsTab>("discover");
@@ -425,6 +426,7 @@ export function TeamsPage() {
                         ? `/teams/control?challengedTeamId=${encodeURIComponent(team.id)}`
                         : null
                     }
+                    onChallenge={navigate}
                   />
                 ))}
               </div>

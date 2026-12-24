@@ -1,31 +1,13 @@
 /* Step flow shell: one question per screen between a progress bar and one pinned action. */
-.play-flow-dialog {
-  inline-size: 100%;
-  max-inline-size: none;
-  block-size: 100%;
-  max-block-size: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.play-flow-dialog__pending {
-  position: fixed;
-  inset: 0;
-  padding: calc(env(safe-area-inset-top, 0px) + 9px) 9px;
-  background: var(--play-canvas);
-}
-
 .play-steps {
-  --play-head: calc(env(safe-area-inset-top, 0px) + 51px);
+  --play-head: 51px;
 
   position: fixed;
-  inset: 0;
+  inset: var(--hooma-topbar-end) 0 0;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  block-size: 100dvh;
+  block-size: calc(100dvh - var(--hooma-topbar-end));
   overflow: hidden;
   background: var(--play-canvas);
 }
@@ -36,6 +18,20 @@
   inline-size: 100%;
   max-inline-size: 520px;
   margin-inline: auto;
+}
+
+/* The page underneath keeps its place but cannot be seen or reached. */
+:root[data-step-flow] :is(.shell-content, .hooma-shell-back, .hooma-bottom-nav) {
+  visibility: hidden;
+}
+
+:root[data-step-flow] :is(.play-flow-dialog, .play-steps) {
+  visibility: visible;
+}
+
+/* Takes focus so Escape works; its content is what is seen. */
+.play-flow-dialog {
+  outline: none;
 }
 
 /* The head floats, so the first screen's map can run behind it. */
@@ -89,6 +85,14 @@
 
 .play-steps__progress button[data-done="true"]::before {
   background: var(--play-accent);
+}
+
+/* Stands where the progress marks will be. */
+.play-steps__track {
+  align-self: center;
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--play-off);
 }
 
 .play-steps__body {
@@ -159,6 +163,7 @@
   cursor: pointer;
 }
 
+.play-steps__action--waiting,
 .play-steps__action:disabled {
   opacity: 0.45;
   cursor: default;
@@ -177,7 +182,7 @@
 }
 
 .play-steps__notice {
-  margin: 0;
+  margin-block: 0;
   color: var(--play-muted);
   font-size: 13.5px;
   text-align: center;
@@ -200,7 +205,7 @@
 }
 
 /* Short phones keep a screen in one view by spending less on the gaps. */
-@media (max-height: 830px) {
+@media (max-height: 920px) {
   .play-steps {
     --play-group-gap: 16px;
     --play-legend-gap: 7px;

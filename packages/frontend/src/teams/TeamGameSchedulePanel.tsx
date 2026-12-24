@@ -1,6 +1,7 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { TeamGameSide } from "@hooma/contracts/team-games";
 import { useHoomaFrontend } from "../context";
+import { PlayFlowBoundary } from "../events/PlayFlowOpening";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import {
   createTeamGameApi,
@@ -141,7 +142,7 @@ export function TeamGameSchedulePanel({
         </p>
       ) : null}
       {proposing && mySide ? (
-        <Suspense fallback={null}>
+        <PlayFlowBoundary onExit={() => setProposing(false)} overlay>
           <TeamGameKickoffComposer
             title={t(pending ? "gameReplaceProposal" : "gameProposeKickoff")}
             onClose={() => setProposing(false)}
@@ -151,7 +152,7 @@ export function TeamGameSchedulePanel({
               await load();
             }}
           />
-        </Suspense>
+        </PlayFlowBoundary>
       ) : null}
     </section>
   );

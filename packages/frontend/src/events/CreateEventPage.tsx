@@ -1,11 +1,12 @@
 import { useHoomaTranslation } from "@hooma/ui";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useIdentityScope } from "../identity-scope";
 import type { PublicEvent } from "./api";
 import { CreatePlayGame } from "./CreatePlayGame";
 import { CreateWatchEvent } from "./CreateWatchEvent";
-import { PlayCatalogPending } from "./PlayCatalogPending";
+import { canPopAppHistory } from "../navigation/back-history";
+import { PlayFlowOpening } from "./PlayFlowOpening";
 import { canReplayPlayMatch } from "./play-event-prefill";
 import { useEventApi } from "./useEventApi";
 
@@ -22,8 +23,9 @@ export function CreateEventPage() {
 }
 
 function ReplayCreateMatch({ source }: { readonly source: string }) {
-  const { t, ready } = useHoomaTranslation("play");
+  const { t, ready, unavailable } = useHoomaTranslation("play");
   const api = useEventApi();
+  const navigate = useNavigate();
   const [match, setMatch] = useState<PublicEvent | null>();
   useEffect(() => {
     const controller = new AbortController();
@@ -38,12 +40,18 @@ function ReplayCreateMatch({ source }: { readonly source: string }) {
     );
     return () => controller.abort();
   }, [api, source]);
-  if (!ready) return <PlayCatalogPending />;
   if (match) return <CreatePlayGame replay={match} />;
   return (
     <div className="hooma-lane--content">
-      {match === undefined ? (
-        <p role="status">{t("loadingGames")}</p>
+      {match === undefined || !ready ? (
+        <PlayFlowOpening
+          onExit={() =>
+            canPopAppHistory(window.history.state?.idx)
+              ? navigate(-1)
+              : navigate("/play", { replace: true })
+          }
+          failed={unavailable}
+        />
       ) : (
         <div className="panel">
           <p role="alert">{t("playAgainUnavailable")}</p>

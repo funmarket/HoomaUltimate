@@ -11,6 +11,7 @@ import {
   type ComponentType,
   type FormEvent,
 } from "react";
+import { Link } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import type { PlayPlayerAvailabilityInput } from "@hooma/contracts/play";
 import { PickupMatchCard } from "@hooma/ui/play";
@@ -492,7 +493,7 @@ export function PlayPage({
     <section className="play-page">
       {banner}
       <div className="hooma-lane--content">
-        <a className="page-banner__action page-banner__action--play" href="/events/new">
+        <Link className="page-banner__action page-banner__action--play" to="/events/new">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path
               d="M12 5v14M5 12h14"
@@ -502,7 +503,7 @@ export function PlayPage({
             />
           </svg>
           {t("createMatch")}
-        </a>
+        </Link>
       </div>
 
       <div className="hooma-lane--nav">

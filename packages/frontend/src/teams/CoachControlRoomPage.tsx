@@ -1,12 +1,13 @@
 import { TeamDisciplinePanel } from "./TeamDisciplinePanel";
 import { lazyWithReload } from "@hooma/ui/lazy";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { TeamCapabilityInput } from "@hooma/contracts";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { ManagedTeam, TeamChallengeSummary, TeamControlDetail, createHoomaApi } from "../api";
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useHoomaFrontend } from "../context";
+import { PlayFlowBoundary, PlayFlowOpening } from "../events/PlayFlowOpening";
 import { canPopAppHistory } from "../navigation/back-history";
 import { createPitchApi } from "../pitch/api";
 import { TeamManagementHeader } from "@hooma/ui/team";
@@ -157,6 +158,19 @@ export function CoachControlRoomPage() {
     }
   }
 
+  const closeChallenge = () => setChallenge("closed");
+  const exitChallenge = () => {
+    // Opened from a Team's Challenge button, Back returns there.
+    if (challengedTeamId && canPopAppHistory(window.history.state?.idx)) navigate(-1);
+    else closeChallenge();
+  };
+
+  if (managedLoading && challengedTeamId && challenge === "open" && !error)
+    return (
+      <div className="hooma-lane--content">
+        <PlayFlowOpening onExit={exitChallenge} overlay />
+      </div>
+    );
   if (managedLoading && !error)
     return (
       <div className="hooma-lane--content">
@@ -167,20 +181,15 @@ export function CoachControlRoomPage() {
   const challengers = teams.filter((candidate) => candidate.id !== challengedTeamId);
   const opponent = opponents.find((candidate) => candidate.id === challengedTeamId);
   const canChallenge = Boolean(selected) && (!challengedTeamId || Boolean(opponent));
-  const closeChallenge = () => setChallenge("closed");
   const challengeFlow =
     challenge !== "none" && canChallenge ? (
-      <Suspense fallback={null}>
+      <PlayFlowBoundary open={challenge === "open"} onExit={exitChallenge} overlay>
         <TeamChallengeComposer
           key={selectedTeamId}
           api={api.teams}
           open={challenge === "open"}
           onClose={closeChallenge}
-          onExit={() => {
-            // Opened from a Team's Challenge button, Back returns there.
-            if (challengedTeamId && canPopAppHistory(window.history.state?.idx)) navigate(-1);
-            else closeChallenge();
-          }}
+          onExit={exitChallenge}
           onSent={() => {
             setChallenge("none");
             setError("");
@@ -193,7 +202,10 @@ export function CoachControlRoomPage() {
           initialOpponentTeamId={challengedTeamId}
           pitches={pitches}
         />
-      </Suspense>
+      </PlayFlowBoundary>
+    ) : challengedTeamId && challenge === "open" && challengers.length && !error ? (
+      // The opponent is still on its way.
+      <PlayFlowOpening onExit={exitChallenge} overlay />
     ) : null;
   const challengeButton = (
     <button

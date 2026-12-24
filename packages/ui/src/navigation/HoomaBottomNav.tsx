@@ -1,4 +1,5 @@
-import { type CSSProperties, type MouseEvent } from "react";
+import type { CSSProperties } from "react";
+import { shouldHandleClientNavigation } from "./client-navigation.js";
 import { LiveIcon } from "./nav-icons.js";
 
 type NavVisual =
@@ -56,17 +57,6 @@ export interface HoomaBottomNavProps {
 function isCurrent(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
-}
-
-function shouldHandleClientNavigation(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return (
-    event.button === 0 &&
-    !event.defaultPrevented &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
-  );
 }
 
 function NavVisualView({ visual }: { readonly visual: NavVisual }) {

@@ -64,10 +64,10 @@ export function PlayMatchdayActions({
           </Link>
         ) : null}
         {canManage && canReplayPlayMatch(event) ? (
-          <a className="play-match-action" href={playAgainHref(event.id)}>
+          <Link className="play-match-action" to={playAgainHref(event.id)}>
             <RepeatIcon />
             {t("playAgain")}
-          </a>
+          </Link>
         ) : null}
         {canShare ? (
           <EventShareControl

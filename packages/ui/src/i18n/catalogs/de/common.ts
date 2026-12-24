@@ -54,7 +54,7 @@ const common: CommonCatalog = {
       "Übersetzt: Startseite, Play, die Suche in Watch und dieses Menü. Andere Seiten bleiben auf Englisch.",
     screenLoading: "Diese Ansicht wird geladen…",
     screenUnavailable: "Diese Ansicht konnte nicht geladen werden.",
-    reloadScreen: "Neu laden",
+    reloadScreen: "Erneut versuchen",
     switchFailed:
       "Diese Sprache konnte nicht geladen werden. Deine aktuelle Sprache bleibt unverändert. Versuch es erneut.",
     saveFailed:

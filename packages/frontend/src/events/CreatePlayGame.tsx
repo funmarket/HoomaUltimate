@@ -11,10 +11,10 @@ import { successNavigationState } from "../interaction-feedback";
 import { createPitchApi } from "../pitch/api";
 import type { PublicEvent } from "./api";
 import { PlayAudienceFields } from "./PlayAudienceFields";
-import { PlayCatalogPending } from "./PlayCatalogPending";
 import { PlayChoices } from "./PlayChoices";
 import { PlayCostField } from "./PlayCostField";
 import { PlayCreateRefereeField } from "./PlayCreateRefereeField";
+import { PlayFlowOpening } from "./PlayFlowOpening";
 import { PlayMatchFields } from "./PlayMatchFields";
 import { PlayStep, PlayStepFlow } from "./PlayStepFlow";
 import { PlaySummary, summaryStart } from "./PlaySummary";
@@ -27,7 +27,7 @@ import { useEventApi } from "./useEventApi";
 
 /** Create Match: five screens over one form. Each field owns its state; the form is what is sent. */
 export function CreatePlayGame({ replay }: { readonly replay?: PublicEvent }) {
-  const { t, ready, language } = useHoomaTranslation("play");
+  const { t, ready, unavailable, language } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { api, transport, protectedError } = useHoomaFrontend();
   const navigate = useNavigate();
@@ -92,6 +92,11 @@ export function CreatePlayGame({ replay }: { readonly replay?: PublicEvent }) {
     }
   }
 
+  const exit = () =>
+    canPopAppHistory(window.history.state?.idx)
+      ? navigate(-1)
+      : navigate("/play", { replace: true });
+
   if (!me && error)
     return (
       <div className="hooma-lane--content">
@@ -100,7 +105,12 @@ export function CreatePlayGame({ replay }: { readonly replay?: PublicEvent }) {
         </section>
       </div>
     );
-  if (!ready) return <PlayCatalogPending />;
+  if (!ready)
+    return (
+      <div className="hooma-lane--content">
+        <PlayFlowOpening onExit={exit} failed={unavailable} />
+      </div>
+    );
 
   // Format, kickoff and cost.
   const describe = (data: FormData) => {
@@ -133,11 +143,7 @@ export function CreatePlayGame({ replay }: { readonly replay?: PublicEvent }) {
             setStep(next);
             setErrorStep(undefined);
           }}
-          onExit={() =>
-            canPopAppHistory(window.history.state?.idx)
-              ? navigate(-1)
-              : navigate("/play", { replace: true })
-          }
+          onExit={exit}
           summary={<PlaySummary describe={describe} />}
           alert={error}
           publish={{ label: pending ? t("publishing") : t("publishGame"), pending }}
