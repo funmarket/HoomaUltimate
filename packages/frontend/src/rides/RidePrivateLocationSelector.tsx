@@ -28,13 +28,13 @@ export function RidePrivateLocationSelector({
       <div className="ride-actions">
         <button
           type="button"
-          className="ride-button"
+          className="ride-action"
           onClick={() => setOpen((current) => !current)}
         >
           {value ? `Change ${title.toLowerCase()}` : `Choose ${title.toLowerCase()}`}
         </button>
         {value ? (
-          <button type="button" className="ride-button" onClick={() => onChange(null)}>
+          <button type="button" className="ride-action" onClick={() => onChange(null)}>
             Clear private location
           </button>
         ) : null}

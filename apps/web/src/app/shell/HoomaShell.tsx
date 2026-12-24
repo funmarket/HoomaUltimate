@@ -24,6 +24,7 @@ import { useTelegramBackButton } from "../../telegram/useTelegramBackButton";
 import { interfaceProductForRoute } from "./interface-product-for-route";
 import { buildAccountMenuSections } from "./account-menu-model";
 import { showShellBack } from "./back-navigation";
+import { useOpenPagesAtTop } from "./open-pages-at-top";
 import { shellPresentationForPath } from "./page-presentation";
 import {
   navigateWithPageBannerPrefetch,
@@ -63,6 +64,7 @@ export function HoomaShell({
   useAccountInterfaceLanguage(me);
   const languageControl = useInterfaceLanguageControl(me?.id ?? null);
   const goBack = useTelegramBackButton(runtime);
+  useOpenPagesAtTop();
 
   useEffect(() => runtime.connect(), [runtime]);
 

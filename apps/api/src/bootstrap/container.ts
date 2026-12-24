@@ -2,6 +2,10 @@ import {
   readLiveMatchFacts,
   readViewerMatchStats,
 } from "../modules/officiating/application/player-match-records.js";
+import { PhoneVerificationService } from "../modules/identity/application/phone-verification.service.js";
+import { PrismaPhoneRepository } from "../modules/identity/infrastructure/prisma-phone.repository.js";
+import { RideContactService } from "../modules/rides/application/ride-contact.service.js";
+import { PrismaRideContactRepository } from "../modules/rides/infrastructure/prisma-ride-contact.repository.js";
 import { createSportingRecords } from "./sporting-records.js";
 import { createPlayerSportingRead, createPlayHoomaScoreReader } from "./play-hooma-score.js";
 import { teamGameRefereeBoard } from "./team-game-referee-board.js";
@@ -817,6 +821,22 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     rideRequestResponseRepository,
     drivingRoutingProvider,
   );
+  const phoneVerificationService = new PhoneVerificationService(
+    new PrismaPhoneRepository(database),
+    config.WHATSAPP_VERIFY_NUMBER &&
+      config.WHATSAPP_APP_SECRET &&
+      config.WHATSAPP_WEBHOOK_VERIFY_TOKEN
+      ? {
+          number: config.WHATSAPP_VERIFY_NUMBER,
+          appSecret: config.WHATSAPP_APP_SECRET,
+          verifyToken: config.WHATSAPP_WEBHOOK_VERIFY_TOKEN,
+        }
+      : null,
+  );
+  const rideContactService = new RideContactService(new PrismaRideContactRepository(database), {
+    phonesOf: (userIds) => phoneVerificationService.phonesOf(userIds),
+    findByUserIds: (userIds) => userPresentationReader.findByUserIds(userIds),
+  });
   const rideRequestResponseService = new RideRequestResponseService(
     rideRequestResponseRepository,
     rideRequestRepository,
@@ -929,6 +949,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     identityService,
     avatarService,
     passwordRecoveryService,
+    phoneVerificationService,
+    rideContactService,
     identityAdminService,
     platformAdminService,
     pageBannerService,

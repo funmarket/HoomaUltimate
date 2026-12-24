@@ -1,4 +1,6 @@
+import { Link } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { RidePhoneVerify } from "./RidePhoneVerify";
 import type { PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
@@ -262,9 +264,9 @@ export function RideRequestResponsePanel({
               </div>
             ) : null}
             {response.status === "ACCEPTED" && !selectionLive && openRideHref ? (
-              <a className="ride-link" href={openRideHref}>
+              <Link className="ride-link" to={openRideHref}>
                 Open Ride
-              </a>
+              </Link>
             ) : null}
             {response.status === "ACCEPTED" && selectionLive ? (
               <RideCoordinationCard
@@ -420,6 +422,7 @@ export function RideRequestResponsePanel({
     ) : null;
   return (
     <section className="ride-form panel">
+      <RidePhoneVerify reason="driver" />
       <p className="eyebrow">GIVE A LIFT</p>
       <p className="muted">The passenger chooses one driver. Exact pickup details stay private.</p>
       {errors}
@@ -486,9 +489,9 @@ export function RideMineResponseCard({
   // The server decides where this Request can be opened for this driver (null when nowhere), and a
   // closed Request has left the detail route, so history stays visible without a broken link.
   return (open || selected) && response.detailHref ? (
-    <a className="ride-recent-card" href={response.detailHref}>
+    <Link className="ride-recent-card" to={response.detailHref}>
       {body}
-    </a>
+    </Link>
   ) : (
     <article className="ride-recent-card">{body}</article>
   );

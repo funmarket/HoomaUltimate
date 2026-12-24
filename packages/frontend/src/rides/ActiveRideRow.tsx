@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import { formatRideTime } from "./ride-view-model";
 import type { ActiveRide } from "./useActiveRides";
@@ -16,14 +17,14 @@ export function ActiveRideRow({
   readonly actions?: ReactNode;
 }) {
   const link = (
-    <a className="ride-active-row__link" href={ride.href}>
+    <Link className="ride-active-row__link" to={ride.href}>
       <span className="ride-active-row__body">
         <small>{ride.role === "PASSENGER" ? "YOUR RIDE · PASSENGER" : "YOUR RIDE · DRIVER"}</small>
         <strong>{ride.destination}</strong>
         <span>{formatRideTime(ride.departureAt)}</span>
       </span>
       <span className="ride-active-row__cta">Open Ride</span>
-    </a>
+    </Link>
   );
   return (
     <div className={actions ? "ride-active-row ride-active-row--actions" : "ride-active-row"}>
