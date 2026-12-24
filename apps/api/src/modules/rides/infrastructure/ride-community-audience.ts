@@ -1,4 +1,3 @@
-import { activeCommunityMemberWhere } from "@hooma/database";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import type { RideCommunityTargets } from "@hooma/contracts/rides";
 import type { RideCommunitySummary } from "../application/ride-community-membership.reader.js";
@@ -29,20 +28,6 @@ export async function isActiveCommunityMember(
     select: { communityId: true },
   });
   return membership !== null;
-}
-
-/** A Community both Users currently belong to: active, with an active membership for each. */
-export function activeSharedCommunityWhere(input: {
-  readonly viewerUserId: string;
-  readonly requesterUserId: string;
-}): Prisma.CommunityWhereInput {
-  return {
-    status: "ACTIVE",
-    AND: [
-      activeCommunityMemberWhere(input.viewerUserId),
-      activeCommunityMemberWhere(input.requesterUserId),
-    ],
-  };
 }
 
 export { communityRequestAudienceWhere } from "@hooma/database";

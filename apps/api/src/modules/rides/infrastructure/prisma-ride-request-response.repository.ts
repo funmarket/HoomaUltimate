@@ -1,5 +1,5 @@
 import { enqueueRideNotices } from "./ride-lifecycle-outbox.js";
-import { createRideEligibility } from "@hooma/database";
+import { activeCommunityMemberWhere, createRideEligibility } from "@hooma/database";
 import { isSelectedResponseLive } from "@hooma/domain/rides";
 import type { PrismaClient } from "@hooma/database";
 import type {
@@ -26,10 +26,7 @@ import {
   publicRideRequestSelect,
   serializePublicRideRequest,
 } from "./prisma-ride-request.repository.js";
-import {
-  activeSharedCommunityWhere,
-  communityRequestAudienceWhere,
-} from "./ride-community-audience.js";
+import { communityRequestAudienceWhere } from "./ride-community-audience.js";
 
 const responseSelect = {
   id: true,
@@ -66,6 +63,31 @@ function serializeResponse(row: ResponseRow): RideRequestResponse {
     driverConfirmedPickupAt: row.driverConfirmedPickupAt?.toISOString() ?? null,
     passengerConfirmedPickupAt: row.passengerConfirmedPickupAt?.toISOString() ?? null,
   };
+}
+
+type DriverLinkRequest = {
+  readonly id: string;
+  readonly status: string;
+  readonly expiresAt: Date;
+  readonly audienceScope: string;
+  readonly requesterUserId: string;
+};
+
+type ActiveMembers = { readonly memberships: readonly { readonly userId: string }[] };
+
+function detailPath(request: { readonly id: string }): string {
+  return `/rides/requests/${encodeURIComponent(request.id)}`;
+}
+
+/** Which of these Requests' own requesters are still active members of the selected group. */
+function activeRequesterMemberships(requests: readonly DriverLinkRequest[]) {
+  const userIds = [...new Set(requests.map(({ requesterUserId }) => requesterUserId))];
+  return {
+    memberships: {
+      where: { userId: { in: userIds }, leftAt: null },
+      select: { userId: true },
+    },
+  } as const;
 }
 
 export class PrismaRideRequestResponseRepository implements RideRequestResponseRepository {
@@ -155,15 +177,13 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
       },
     });
     const page = rows.slice(0, query.limit);
-    const items = await Promise.all(
-      page.map(async (row) => ({
+    const links = await this.detailHrefs(page, driverUserId);
+    return {
+      items: page.map((row) => ({
         ...serializeResponse(row),
         request: serializePublicRideRequest(row.rideRequest),
-        detailHref: await this.detailHrefFor(row.rideRequest, driverUserId, row.status),
+        detailHref: links.get(row.rideRequest.id) ?? null,
       })),
-    );
-    return {
-      items,
       nextCursor: rows.length > query.limit ? (rows[query.limit - 1]?.id ?? null) : null,
     };
   }
@@ -172,52 +192,79 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
    * Where the driver may open this Request now. An open Request has a detail route, and so does a live
    * selection of this driver (to reopen the private card). A Global one
    * is public; a Community one needs a Community the driver and the requester are both active in, and
-   * with none there is no link rather than a guessed or broadened one.
+   * with none there is no link rather than a guessed or broadened one. The whole page is resolved with at
+   * most one read per audience table, never one per row.
    */
-  private async detailHrefFor(
-    request: {
-      readonly id: string;
-      readonly status: string;
-      readonly expiresAt: Date;
-      readonly audienceScope: string;
-      readonly requesterUserId: string;
-    },
+  private async detailHrefs(
+    rows: readonly {
+      readonly status: RideRequestResponseStatus;
+      readonly rideRequest: DriverLinkRequest;
+    }[],
     driverUserId: string,
-    responseStatus: RideRequestResponseStatus,
-  ): Promise<string | null> {
-    const base = `/rides/requests/${encodeURIComponent(request.id)}`;
-    // The selected driver reopens the private coordination card for as long as the selection is live.
-    if (isSelectedResponseLive({ responseStatus, requestStatus: request.status })) return base;
-    if (request.status !== "OPEN" || request.expiresAt <= new Date()) return null;
-    if (request.audienceScope !== "COMMUNITY") return base;
-    const audience = await this.db.rideRequestCommunityAudience.findFirst({
+  ): Promise<ReadonlyMap<string, string>> {
+    const links = new Map<string, string>();
+    const targeted: DriverLinkRequest[] = [];
+    const now = new Date();
+    for (const { status, rideRequest: request } of rows) {
+      // The selected driver reopens the private coordination card for as long as the selection is live.
+      const live = isSelectedResponseLive({
+        responseStatus: status,
+        requestStatus: request.status,
+      });
+      if (!live && (request.status !== "OPEN" || request.expiresAt <= now)) continue;
+      if (live || request.audienceScope !== "COMMUNITY") links.set(request.id, detailPath(request));
+      else targeted.push(request);
+    }
+    if (!targeted.length) return links;
+
+    const communities = await this.db.rideRequestCommunityAudience.findMany({
       where: {
-        rideRequestId: request.id,
-        community: activeSharedCommunityWhere({
-          viewerUserId: driverUserId,
-          requesterUserId: request.requesterUserId,
-        }),
+        rideRequestId: { in: targeted.map(({ id }) => id) },
+        community: { status: "ACTIVE", ...activeCommunityMemberWhere(driverUserId) },
       },
       orderBy: [{ createdAt: "asc" }, { communityId: "asc" }],
-      select: { communityId: true },
+      select: {
+        rideRequestId: true,
+        communityId: true,
+        community: { select: activeRequesterMemberships(targeted) },
+      },
     });
-    if (audience) return `${base}?community=${encodeURIComponent(audience.communityId)}`;
-    const athletes = await this.db.rideRequestAthletesAudience.findFirst({
+    const requesters = new Map(targeted.map((request) => [request.id, request.requesterUserId]));
+    const requesterIn = (rideRequestId: string, group: ActiveMembers) =>
+      group.memberships.some(({ userId }) => userId === requesters.get(rideRequestId));
+    for (const { rideRequestId, communityId, community } of communities) {
+      if (links.has(rideRequestId) || !requesterIn(rideRequestId, community)) continue;
+      links.set(
+        rideRequestId,
+        `${detailPath({ id: rideRequestId })}?community=${encodeURIComponent(communityId)}`,
+      );
+    }
+
+    const remaining = targeted.filter(({ id }) => !links.has(id));
+    if (!remaining.length) return links;
+    const athletes = await this.db.rideRequestAthletesAudience.findMany({
       where: {
-        rideRequestId: request.id,
+        rideRequestId: { in: remaining.map(({ id }) => id) },
         athletesCommunity: {
           status: "ACTIVE",
-          AND: [driverUserId, request.requesterUserId].map((userId) => ({
-            memberships: { some: { userId, leftAt: null } },
-          })),
+          memberships: { some: { userId: driverUserId, leftAt: null } },
         },
       },
       orderBy: { athletesCommunityId: "asc" },
-      select: { athletesCommunityId: true },
+      select: {
+        rideRequestId: true,
+        athletesCommunityId: true,
+        athletesCommunity: { select: activeRequesterMemberships(remaining) },
+      },
     });
-    return athletes
-      ? `${base}?community=${encodeURIComponent(athletes.athletesCommunityId)}&kind=ATHLETES`
-      : null;
+    for (const { rideRequestId, athletesCommunityId, athletesCommunity } of athletes) {
+      if (links.has(rideRequestId) || !requesterIn(rideRequestId, athletesCommunity)) continue;
+      links.set(
+        rideRequestId,
+        `${detailPath({ id: rideRequestId })}?community=${encodeURIComponent(athletesCommunityId)}&kind=ATHLETES`,
+      );
+    }
+    return links;
   }
 
   async submit(input: {

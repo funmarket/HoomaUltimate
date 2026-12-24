@@ -2049,3 +2049,57 @@ async function cleanupRideFixture(fixture: RideFixture): Promise<void> {
 function futureDate(minutesFromNow: number): Date {
   return new Date(Date.now() + minutesFromNow * 60_000);
 }
+
+test("a driver's page of responses links each Community Request through a group both people are still in", async () => {
+  const [driver, requester, former] = await Promise.all(
+    [1, 2, 3].map(() => db.user.create({ data: {} })),
+  );
+  assert.ok(driver && requester && former);
+  const community = await db.community.create({
+    data: {
+      slug: `ride-links-${driver.id}`,
+      name: "Ride links",
+      createdByUserId: driver.id,
+      memberships: {
+        create: [
+          { userId: driver.id },
+          { userId: requester.id },
+          { userId: former.id, leftAt: new Date() },
+        ],
+      },
+    },
+  });
+  const ids: string[] = [];
+  try {
+    for (const requesterUserId of [requester.id, former.id, requester.id]) {
+      const { id } = await db.rideRequest.create({
+        data: {
+          requesterUserId,
+          context: "MATCHDAY",
+          matchDayLeg: "TO_GAME",
+          customDestinationLabel: "Stadium",
+          pickupAreaLabel: "Ariana",
+          desiredDepartureAt: futureDate(90),
+          passengerCount: 1,
+          expiresAt: futureDate(60),
+          audienceScope: "COMMUNITY",
+          communityAudiences: { create: { communityId: community.id } },
+          driverResponses: { create: { driverUserId: driver.id } },
+        },
+      });
+      ids.push(id);
+    }
+    const page = await responseRepository.listForDriver(driver.id, { limit: 20 });
+    const links = new Map(page.items.map((item) => [item.rideRequestId, item.detailHref]));
+    const link = (id: string) => `/rides/requests/${id}?community=${community.id}`;
+    assert.equal(links.get(ids[0]!), link(ids[0]!));
+    assert.equal(links.get(ids[1]!), null, "the requester left, so there is no authorized link");
+    assert.equal(links.get(ids[2]!), link(ids[2]!));
+  } finally {
+    await db.rideRequestDriverResponse.deleteMany({ where: { rideRequestId: { in: ids } } });
+    await db.rideRequest.deleteMany({ where: { id: { in: ids } } });
+    await db.communityMembership.deleteMany({ where: { communityId: community.id } });
+    await db.community.delete({ where: { id: community.id } });
+    await db.user.deleteMany({ where: { id: { in: [driver.id, requester.id, former.id] } } });
+  }
+});
