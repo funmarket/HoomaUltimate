@@ -70,9 +70,9 @@ export function SportingArenaPage({
 
   return (
     <div className="page gamers-page gamers-home-page">
-      <h1 className="sporting-arena-title">HOOMA Arena</h1>
       <PageBanner placementId="ARENA_TOP" className="page-banner--arena" />
       <div className="hooma-lane--nav">
+        <h1 className="sporting-arena-title">HOOMA Arena</h1>
         <div className="sporting-arena-nav">
           <nav className="sporting-arena-primary" aria-label="Arena sections">
             {sections.map((item) => (

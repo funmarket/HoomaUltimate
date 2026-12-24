@@ -82,7 +82,13 @@ test("all canonical public roots have exactly one PageBanner page-top owner", ()
       `${path} must use the shared PageBanner API seam`,
     );
 
-    assert.equal(source.includes("fallback={"), false, `${path} must not include a legacy hero`);
+    // Suspense's own loading text is not a hero; any other fallback would be.
+    const withoutSuspense = source.replaceAll("<Suspense fallback={", "<Suspense {");
+    assert.equal(
+      withoutSuspense.includes("fallback={"),
+      false,
+      `${path} must not include a legacy hero`,
+    );
     for (const token of forbidden) {
       assert.equal(source.includes(token), false, `${path} must not retain ${token}`);
     }

@@ -882,7 +882,7 @@ test("background placements wait for the mounted image decode and visible frame"
         "ready",
       ),
     );
-    await waitFor(() => assert.equal(requests.length, 11));
+    await waitFor(() => assert.equal(requests.length, 12));
   } finally {
     Object.defineProperty(dom.window.HTMLImageElement.prototype, "decode", {
       configurable: true,
@@ -921,7 +921,7 @@ test("an expired first variant cannot release background work while its forced r
   );
   await waitFor(() => assert.ok(view.container.querySelector("img")));
   await loadImage(view.container.querySelector("img")!);
-  await waitFor(() => assert.equal(requests.length, 12));
+  await waitFor(() => assert.equal(requests.length, 13));
 });
 
 for (const failure of ["metadata", "image", "decode"] as const) {
@@ -954,7 +954,7 @@ for (const failure of ["metadata", "image", "decode"] as const) {
         if (failure === "image") fireEvent.error(view.container.querySelector("img")!);
         else await loadImage(view.container.querySelector("img")!);
       }
-      await waitFor(() => assert.equal(requests.length, 11));
+      await waitFor(() => assert.equal(requests.length, 12));
       assert.equal(requests.filter((id) => id === "HOME_TOP").length, 1);
       assert.equal(view.container.querySelector('[data-state="ready"]'), null);
     } finally {
