@@ -6,6 +6,7 @@ import type {
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
+import { RidePhoneVerify } from "./RidePhoneVerify";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import {
   RideCompensationFields,
@@ -315,6 +316,8 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "View offers"}
         />
+
+        {!editing && !savedOffer ? <RidePhoneVerify reason="driver" /> : null}
 
         {savedOffer ? (
           <section className="ride-created panel">

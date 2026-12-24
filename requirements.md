@@ -1174,6 +1174,16 @@ Approved requirements include:
 - future Payments integration only through explicit Payments-owned execution;
 - shared Whistle only through a valid Ride relationship/context.
 
+Phone numbers (owner decision, 24 December 2026):
+
+- a driver verifies a number before offering a Ride or answering a request; passengers may verify;
+- verification is free for HOOMA: the member sends HOOMA a one-time code over WhatsApp;
+- after verifying, the member sees "HOOMA VERIFIED"; HOOMA's own number is not written in the app;
+- once a Ride is accepted the passenger sees the driver's number, and the driver sees the passenger's only if the passenger shares it;
+- a driver may choose to show the number to signed-in members while the Offer is open;
+- a cancelled or expired Ride, or one more than a day past departure, shows no numbers;
+- nothing is enforced until the WhatsApp settings are configured.
+
 Ride is explicitly authorized for a durable Rides-owned domain, persistence, API and frontend vertical slice. Ride has exactly one canonical domain: Matchday Ride and Anywhere Ride are user-facing contexts over the same Ride offers, requests, participation, meeting-point, waypoint and vehicle-photo model. The canonical context values are `MATCHDAY` and `GENERAL`; user-facing `GENERAL` wording is Anywhere Ride.
 
 Ride compensation terms are advertised Ride terms only. A Ride can be advertised as `FREE` or `CASH`. Driver offers can advertise `FREE` or `CASH` with an integer minor-unit amount, ISO currency and basis such as per-seat or total. Passenger requests can advertise no cash offer (`FREE`) or a `CASH` offer with integer minor-unit amount and ISO currency. Human-entered Ride cash amounts must convert to integer minor units through a shared supported-currency exponent source; the current supported cash currency list is `TND`, `EUR` and `USD`, and `TND` uses three decimal minor-unit precision. Ride compensation terms must not create payment intents, checkout, settlement, wallet, card, provider callback, paid-status or payment-received state. Payment execution belongs to the separately governed Payments domain if implemented.

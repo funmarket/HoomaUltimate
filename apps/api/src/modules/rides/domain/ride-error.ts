@@ -3,6 +3,9 @@ import type { RidePolicyErrorCode } from "./ride-policy.js";
 export type RideErrorCode =
   | RidePolicyErrorCode
   | "RIDE_ALREADY_POSTED"
+  | "RIDE_DRIVER_PHONE_REQUIRED"
+  | "RIDE_PHONE_NOT_VERIFIED"
+  | "RIDE_PHONE_SHARE_FORBIDDEN"
   | "RIDE_OFFER_NOT_FOUND"
   | "RIDE_OFFER_NOT_MUTABLE"
   | "RIDE_OFFER_TERMS_LOCKED"

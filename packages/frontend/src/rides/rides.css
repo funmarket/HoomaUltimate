@@ -1439,3 +1439,17 @@
     font-size: 1.25rem;
   }
 }
+
+.ride-verified {
+  margin: 0;
+  color: var(--hooma-palette-accent);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ride-phone-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding-inline: 4px;
+}
