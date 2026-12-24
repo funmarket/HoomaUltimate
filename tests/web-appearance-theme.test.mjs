@@ -344,3 +344,16 @@ test("Teams member surfaces use the selected palette without changing the groupe
   assert.match(card, /\.team-match-card\s*\{[^}]*color: var\(--hooma-on-artwork\)/);
   assert.doesNotMatch(css, /\.challenge-card|\.team-fixture|\.team-game-card/);
 });
+
+test("the step flows take their backgrounds from the active theme, never from colors of their own", () => {
+  const css = readFileSync("packages/frontend/src/events/play-theme.css", "utf8");
+  const declared = (token) =>
+    [...css.matchAll(new RegExp(`${token}: ([^;]+);`, "g"))].map((m) => m[1]);
+  assert.deepEqual(declared("--play-canvas"), ["var(--hooma-palette-canvas)"]);
+  assert.deepEqual(declared("--play-card"), ["var(--hooma-palette-surface)"]);
+  const steps = readFileSync("packages/frontend/src/events/play-steps.css", "utf8");
+  for (const block of [".play-steps {", ".play-steps__foot {"]) {
+    const rule = steps.slice(steps.indexOf(`\n${block}`)).split("}")[0];
+    assert.match(rule, /background: var\(--play-canvas\);/, block);
+  }
+});
