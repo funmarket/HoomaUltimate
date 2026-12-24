@@ -5,7 +5,8 @@ import type {
 } from "./device-location.js";
 
 type BrowserLocationSource = {
-  readonly geolocation?: Pick<Geolocation, "getCurrentPosition">;
+  readonly geolocation?: Pick<Geolocation, "getCurrentPosition"> &
+    Partial<Pick<Geolocation, "watchPosition" | "clearWatch">>;
   readonly permissions?: Pick<Permissions, "query">;
 };
 
@@ -43,6 +44,25 @@ export function createBrowserDeviceLocation(
         );
       } catch {
         onFailure("UNAVAILABLE");
+      }
+    },
+
+    follow(options, onPosition, onFailure) {
+      const source = browser.geolocation;
+      if (!source?.watchPosition || !source.clearWatch) {
+        onFailure("UNSUPPORTED");
+        return () => {};
+      }
+      try {
+        const id = source.watchPosition(
+          onPosition,
+          (error) => onFailure(positionFailure(error.code)),
+          options,
+        );
+        return () => source.clearWatch!(id);
+      } catch {
+        onFailure("UNAVAILABLE");
+        return () => {};
       }
     },
 
