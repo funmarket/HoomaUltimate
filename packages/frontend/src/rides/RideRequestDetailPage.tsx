@@ -20,6 +20,7 @@ import {
   isDriverSelectionRequest,
   rideDirectionLabel,
 } from "./ride-view-model";
+import { RideContacts } from "./RideContacts";
 import { RideRequestResponsePanel } from "./RideRequestResponses";
 import {
   isCurrentRideOperation,
@@ -375,6 +376,11 @@ function RideRequestDetailContent({
           {directionLabel ? <p className="muted">{directionLabel}</p> : null}
           <p>Pickup area: {item.pickupAreaLabel}</p>
         </header>
+        <RideContacts
+          kind="requests"
+          rideId={requestId}
+          refreshKey={`${item.status}:${refreshToken}`}
+        />
         <div className="ride-form panel">
           <p>Departure: {formatRideTime(item.desiredDepartureAt)}</p>
           <p>

@@ -1,3 +1,4 @@
+import "./helpers/flow-dom.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";

@@ -580,6 +580,8 @@ model User {
   pitchBookingShares            PitchBookingShare[]              @relation("PitchBookingShareCreator")
   pitchAvailabilityWatches      PitchAvailabilityWatch[]
   managedPlayLineups PlayEventDetails[] @relation("PlayLineupManager")
+  phone                         UserPhone?
+  phoneChallenge                UserPhoneChallenge?
 }
 
 model UserPresentation {
@@ -1518,6 +1520,8 @@ model RideOffer {
   // from unboarded seats and never applied to an Offer that already completed normally.
   endedEarlyAt           DateTime?
   /// The publish attempt that created this row and a hash of its details; null when the client sent none.
+  /// The driver chose to show their number to signed-in members while the Offer is open.
+  showPhone              Boolean                 @default(false)
   creationKey            String?  @db.VarChar(36)
   creationFingerprint    String?  @db.Char(64)
   createdAt              DateTime                @default(now())
@@ -1724,6 +1728,8 @@ model RideRequestDriverResponse {
   /// only its own, once, and clears only its own while the selection is live. Either one means on board.
   driverConfirmedPickupAt    DateTime?
   passengerConfirmedPickupAt DateTime?
+  /// The Request owner's choice to show their number to this selected driver. Null = not shared.
+  passengerPhoneSharedAt     DateTime?
   rideRequest   RideRequest               @relation(fields: [rideRequestId], references: [id], onDelete: Cascade)
   driver        User                      @relation("RideRequestDriverResponseDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
   driverReports RideDriverReport[]
@@ -1759,6 +1765,8 @@ model RideParticipation {
   // participation is live. Either one means the passenger is on board; reliability credit needs the driver's.
   driverConfirmedPickupAt    DateTime?
   passengerConfirmedPickupAt DateTime?
+  // The passenger's choice to show their number to the driver; older than requestedAt means an earlier booking.
+  passengerPhoneSharedAt     DateTime?
   rideOffer       RideOffer               @relation(fields: [rideOfferId], references: [id], onDelete: Cascade)
   passenger       User                    @relation("RideParticipationPassenger", fields: [passengerUserId], references: [id], onDelete: Cascade)
   meetingPoint    RideMeetingPoint?
@@ -2046,4 +2054,20 @@ model PageBannerSlideVariant {
 
   @@unique([slideId, variant])
   @@index([objectKey])
+}
+
+/// A member's WhatsApp number, stored only after they proved control of it. One number, one account.
+model UserPhone {
+  userId     String   @id
+  e164       String   @unique @db.VarChar(16)
+  verifiedAt DateTime
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// The one pending verification code of a member. Only its hash is stored.
+model UserPhoneChallenge {
+  userId    String   @id
+  codeHash  String   @unique @db.Char(64)
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

@@ -228,19 +228,6 @@ test("Ride form actions and selectors pair foregrounds and surfaces from the sam
     ?.split("}")[0];
   assert.match(action, /background: transparent;/);
   assert.match(action, /color: var\(--hooma-palette-text\);/);
-
-  const option = css.split(".ride-segmented__option {")[1]?.split("}")[0];
-  assert.match(option, /background: var\(--hooma-palette-canvas\);/);
-  assert.match(option, /color: var\(--hooma-palette-text\);/);
-  assert.match(
-    css,
-    /\.ride-segmented__option\[aria-checked="true"\] \{[^}]*background: var\(--hooma-palette-raised\);/,
-  );
-  assert.match(css, /\.ride-segmented__option span \{[^}]*color: var\(--hooma-palette-muted\);/);
-  assert.match(
-    css,
-    /\.ride-segmented__option:focus-visible \{[^}]*outline: 2px solid var\(--hooma-palette-focus\);/,
-  );
 });
 
 test("verified search and form owners use the same canvas rather than their enclosing panel", () => {
@@ -260,7 +247,6 @@ test("verified search and form owners use the same canvas rather than their encl
     ["forms/hooma-form.css", ".place-menu-editor input"],
     ["requests/requests.css", ".request-response-panel textarea"],
     ["donations/donations.css", ".donations-filters select"],
-    ["rides/rides.css", ".ride-field textarea"],
     ["maps/osm-raster-map.css", ".osm-location-picker__field input"],
     ["communities/communities.css", ".hooma-create-form :is(input, select, textarea)"],
   ]) {

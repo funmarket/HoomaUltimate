@@ -4,6 +4,7 @@ import express from "express";
 import helmet from "helmet";
 import type { ApiConfig } from "@hooma/config";
 import type { AppContainer } from "./container.js";
+import { createWhatsAppWebhookRouter } from "../modules/identity/http/phone.routes.js";
 import { createHealthRouter } from "../http/system/health.routes.js";
 import { createPublicV1Router } from "../http/public-v1/router.js";
 import { createMemberV1Router } from "../http/v1/router.js";
@@ -20,6 +21,10 @@ export function createApp(config: ApiConfig, container: AppContainer) {
       origin: [config.WEB_ORIGIN, config.TELEGRAM_ORIGIN],
       credentials: true,
     }),
+  );
+  app.use(
+    "/api/public/v1/webhooks/whatsapp",
+    createWhatsAppWebhookRouter(container.phoneVerificationService),
   );
   app.use(express.json({ limit: "1mb" }));
   app.use(createHealthRouter(container.readinessService));

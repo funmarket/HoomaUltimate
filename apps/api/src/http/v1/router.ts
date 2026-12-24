@@ -1,4 +1,9 @@
 import { createDiscoveryMemberRouter } from "../../modules/discovery/http/discovery.routes.js";
+import { createPhoneMemberRouter } from "../../modules/identity/http/phone.routes.js";
+import {
+  createRideContactRouter,
+  createRideDriverPhoneGate,
+} from "../../modules/rides/http/ride-contact.routes.js";
 import { asyncHandler } from "../middleware/async-handler.js";
 import {
   createRefereeInviteClaimRouter,
@@ -296,6 +301,14 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     }),
   );
   router.use("/geolocation", createLocationMemberRouter(container.locationProvider));
+  router.use("/me/phone", createPhoneMemberRouter(container.phoneVerificationService));
+  const driverPhoneGate = createRideDriverPhoneGate(
+    container.rideContactService,
+    () => container.phoneVerificationService.available,
+  );
+  router.post("/rides/offers", driverPhoneGate);
+  router.post("/rides/requests/:requestId/responses", driverPhoneGate);
+  router.use("/rides", createRideContactRouter(container.rideContactService));
   router.use(
     "/rides",
     createRideMemberRouter({

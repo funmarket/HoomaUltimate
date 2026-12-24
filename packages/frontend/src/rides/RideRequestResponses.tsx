@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { RidePhoneVerify } from "./RidePhoneVerify";
 import type { PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
@@ -420,6 +421,7 @@ export function RideRequestResponsePanel({
     ) : null;
   return (
     <section className="ride-form panel">
+      <RidePhoneVerify reason="driver" />
       <p className="eyebrow">GIVE A LIFT</p>
       <p className="muted">The passenger chooses one driver. Exact pickup details stay private.</p>
       {errors}

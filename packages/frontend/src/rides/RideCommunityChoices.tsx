@@ -32,7 +32,7 @@ export function RideCommunityChoices({
 }) {
   const { t } = useHoomaTranslation();
   return (
-    <fieldset className="ride-form-section" disabled={disabled}>
+    <fieldset className="ride-group" disabled={disabled}>
       <legend>{t("rideSharing.choose")}</legend>
       {communities.map((community) => {
         const key = rideCommunityKey(community);
@@ -119,7 +119,7 @@ export function RideOfferCommunitySharing({ offerId }: { offerId: string }) {
   }
 
   return (
-    <section className="ride-form-section ride-share-with">
+    <section className="ride-group ride-share-with">
       <h3>{t("rideSharing.shareWith")}</h3>
       {communities?.length ? (
         <>
@@ -131,7 +131,7 @@ export function RideOfferCommunitySharing({ offerId }: { offerId: string }) {
           />
           <button
             type="button"
-            className="ride-button"
+            className="ride-action"
             disabled={saving}
             onClick={() => void save()}
           >

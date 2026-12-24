@@ -13,6 +13,7 @@ import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { HoomaApiError } from "../http";
 import { createRideApi } from "./api";
+import { RideContacts } from "./RideContacts";
 import { readOfferDetail, isExpectedMeetingPointMiss } from "./ride-private";
 import { RideParticipationWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { RideCompensationBadge } from "./RideCompensationBadge";
@@ -599,6 +600,11 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
     <div className="hooma-lane--content">
       <section className="ride-page ride-detail">
         {readFailure}
+        <RideContacts
+          kind="offers"
+          rideId={offerId}
+          refreshKey={`${offer.status}:${myParticipation?.status ?? ""}`}
+        />
         <article className="ride-detail-card panel">
           <div className="ride-detail-card__photo">
             {offer.hasVehiclePhoto ? (
@@ -819,11 +825,12 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
               ) : null}
             </div>
             {acceptedParticipations.length ? (
-              <form className="ride-form ride-meeting-form" onSubmit={saveMeetingPoint}>
+              <form className="ride-form play-form ride-meeting-form" onSubmit={saveMeetingPoint}>
                 <h3>Private meeting point</h3>
-                <label className="ride-field">
+                <label className="play-field">
                   <span>Accepted passenger</span>
                   <select
+                    className="play-input"
                     value={meetingParticipationId}
                     disabled={busy}
                     onChange={(event) => {
@@ -1090,11 +1097,12 @@ function PassengerParticipationPanel({
   }
 
   return (
-    <form className="ride-form panel" onSubmit={onRequestSeat}>
+    <form className="ride-form play-form panel" onSubmit={onRequestSeat}>
       <p className="eyebrow">JOIN THIS RIDE</p>
-      <label className="ride-field">
+      <label className="play-field">
         <span>Seats requested</span>
         <input
+          className="play-input"
           type="number"
           min="1"
           max={availableSeats}
@@ -1105,9 +1113,13 @@ function PassengerParticipationPanel({
         />
       </label>
       {stops.length > 0 ? (
-        <label className="ride-field">
+        <label className="play-field">
           <span>Drop-off</span>
-          <select value={dropoff} onChange={(event) => setDropoff(event.target.value)}>
+          <select
+            className="play-input"
+            value={dropoff}
+            onChange={(event) => setDropoff(event.target.value)}
+          >
             <option value="">{destinationLabel} (destination)</option>
             {stops.map((stop) => (
               <option key={stop.sequence} value={String(stop.sequence)}>

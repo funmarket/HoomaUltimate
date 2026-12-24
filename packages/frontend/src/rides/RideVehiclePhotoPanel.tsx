@@ -69,12 +69,12 @@ export function RideVehiclePhotoPanel({
   }
 
   return (
-    <section className="ride-photo-panel">
+    <section className="ride-photo-panel play-form">
       <form onSubmit={upload}>
         {previewUrl ? (
           <img className="ride-photo-preview" src={previewUrl} alt="Selected vehicle preview" />
         ) : null}
-        <label className="ride-field">
+        <label className="play-field">
           <span>{hasVehiclePhoto ? "Replace vehicle photo" : "Vehicle photo"}</span>
           <input
             ref={fileInput}
@@ -87,7 +87,7 @@ export function RideVehiclePhotoPanel({
         </label>
         <div className="ride-actions">
           <button
-            className="ride-button ride-button--primary"
+            className="ride-action ride-action--primary"
             type="submit"
             disabled={!file || busy || disabled}
           >
@@ -95,7 +95,7 @@ export function RideVehiclePhotoPanel({
           </button>
           {hasVehiclePhoto ? (
             <button
-              className="ride-button"
+              className="ride-action"
               type="button"
               disabled={busy || disabled}
               onClick={() => void removePhoto()}
