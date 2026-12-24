@@ -12,8 +12,10 @@ import { PlayChoices } from "../events/PlayChoices";
 import { PlayFlowDialog } from "../events/PlayFlowDialog";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { PlayNumber } from "../events/PlayStepper";
-import { PlayWhenField } from "../events/PlayWhenField";
+import { localDateTime, PlayWhenField } from "../events/PlayWhenField";
+import { HoomaApiError } from "../http";
 import { createArenaChallengeApi } from "./arena-challenge-api";
+import { createArenaEnrollmentApi } from "./arena-enrollment-api";
 import { agreedText, amountText, challengeName, challengeRule } from "./arena-challenge-text";
 import "./arena-form.css";
 
@@ -25,7 +27,8 @@ export type ArenaFormStart =
       readonly username?: string;
       readonly amount?: number | null;
     }
-  | { readonly kind: "RESULT"; readonly challenge: ArenaChallenge };
+  /** Another time or place, or how it ended. */
+  | { readonly kind: "COUNTER" | "RESULT"; readonly challenge: ArenaChallenge };
 
 type FormProps = {
   readonly open: boolean;
@@ -33,18 +36,30 @@ type FormProps = {
   readonly onDone: (challenge: ArenaChallenge) => void;
 };
 
+const TITLES = {
+  CHALLENGE: "New challenge",
+  COUNTER: "Suggest another time",
+  RESULT: "Challenge result",
+} as const;
+
 const nameOf = (athlete: ArenaChallengeParticipant) => athlete.nickname || athlete.displayName;
 
-/** The two forms of a challenge, each on one screen: what you propose, and how it ended. */
-export function ArenaForm({ start, ...props }: FormProps & { readonly start: ArenaFormStart }) {
+/** The forms of a challenge, each on one screen: what you propose, another time, how it ended. */
+export function ArenaForm({
+  start,
+  onOpen,
+  ...props
+}: FormProps & {
+  readonly start: ArenaFormStart;
+  /** Shows a challenge that is already waiting between the two. */
+  readonly onOpen: (challenge: ArenaChallenge) => void;
+}) {
   return (
-    <PlayFlowDialog
-      open={props.open}
-      label={start.kind === "CHALLENGE" ? "New challenge" : "Challenge result"}
-      onClose={props.onClose}
-    >
+    <PlayFlowDialog open={props.open} label={TITLES[start.kind]} onClose={props.onClose}>
       {start.kind === "CHALLENGE" ? (
-        <ProposeForm start={start} {...props} />
+        <ProposeForm start={start} onOpen={onOpen} {...props} />
+      ) : start.kind === "COUNTER" ? (
+        <CounterForm challenge={start.challenge} {...props} />
       ) : (
         <ResultForm challenge={start.challenge} {...props} />
       )}
@@ -57,7 +72,10 @@ function useSend(onDone: FormProps["onDone"], fallback: string) {
   const api = useMemo(() => createArenaChallengeApi(transport), [transport]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  async function send(operation: () => Promise<ArenaChallenge>) {
+  async function send(
+    operation: () => Promise<ArenaChallenge>,
+    onRefused?: (reason: HoomaApiError) => void,
+  ) {
     if (pending) return;
     setPending(true);
     setError("");
@@ -65,6 +83,7 @@ function useSend(onDone: FormProps["onDone"], fallback: string) {
       onDone(await operation());
     } catch (reason) {
       setError(protectedError(reason, fallback));
+      if (reason instanceof HoomaApiError) onRefused?.(reason);
     } finally {
       setPending(false);
     }
@@ -77,7 +96,11 @@ function ProposeForm({
   open,
   onClose,
   onDone,
-}: FormProps & { readonly start: Extract<ArenaFormStart, { kind: "CHALLENGE" }> }) {
+  onOpen,
+}: FormProps & {
+  readonly onOpen: (challenge: ArenaChallenge) => void;
+  readonly start: Extract<ArenaFormStart, { kind: "CHALLENGE" }>;
+}) {
   const { ruleSet } = start;
   const { amounts, unit, sport } = arenaRules(ruleSet);
   const { api, pending, error, setError, send } = useSend(onDone, "Unable to send this challenge");
@@ -85,6 +108,9 @@ function ProposeForm({
   const [amount, setAmount] = useState(String(start.amount ?? amounts[0] ?? ""));
   const [when, setWhen] = useState("later");
   const [opponents, setOpponents] = useState<readonly ArenaChallengeParticipant[]>([]);
+  const { transport, protectedError } = useHoomaFrontend();
+  // What the athlete can do about a refusal, without leaving what they typed.
+  const [fix, setFix] = useState<"ADD_SPORT" | "ADDING" | "ADDED" | ArenaChallenge | null>(null);
   const fight = sport === "BOXING" || sport === "MMA";
   const chosen = username.trim().replace(/^@/, "");
 
@@ -107,21 +133,58 @@ function ProposeForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const startsAt = String(data.get("startsAt") ?? "");
-    if (startsAt && Date.parse(startsAt) <= Date.now()) {
-      setError("Pick a time that has not passed");
+    setFix(null);
+    const meeting = readMeeting(event.currentTarget);
+    if (!meeting) {
+      setError(PASSED);
       return;
     }
-    void send(() =>
-      api.create({
-        username: chosen,
-        ruleSet,
-        amount: amounts.length ? Number(amount) : null,
-        startsAt: startsAt ? new Date(startsAt).toISOString() : null,
-        place: String(data.get("place") ?? "").trim() || null,
-      }),
+    void send(
+      () =>
+        api.create({
+          username: chosen,
+          ruleSet,
+          amount: amounts.length ? Number(amount) : null,
+          ...meeting,
+        }),
+      ({ code }) => {
+        if (code === "ARENA_SPORT_MISSING") setFix("ADD_SPORT");
+        else if (code === "ARENA_OPPONENT_UNAVAILABLE") void findWaiting();
+      },
     );
+  }
+
+  /** The refusal itself never says why, so look in the athlete's own challenges. */
+  async function findWaiting() {
+    try {
+      const { items } = await api.list(new AbortController().signal);
+      const same = chosen.toLowerCase();
+      const waiting = items.find(
+        (item) =>
+          item.status === "PENDING" &&
+          item.sport === sport &&
+          [item.challenger, item.challenged].some((one) => one.username.toLowerCase() === same),
+      );
+      if (waiting) setFix(waiting);
+    } catch {
+      /* The refusal stands without a shortcut. */
+    }
+  }
+
+  async function addSport() {
+    if (fix !== "ADD_SPORT") return;
+    setFix("ADDING");
+    try {
+      const enrollment = createArenaEnrollmentApi(transport);
+      const { nickname, sports } = await enrollment.mine(new AbortController().signal);
+      if (!sports.includes(sport))
+        await enrollment.save({ privateConsent: true, nickname, sports: [...sports, sport] });
+      setError("");
+      setFix("ADDED");
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to save your sports"));
+      setFix("ADD_SPORT");
+    }
   }
 
   return (
@@ -129,8 +192,42 @@ function ProposeForm({
       <PlayStepFlow
         overlay={open}
         onExit={onClose}
-        alert={error || null}
-        summary={<p className="play-summary">{challengeRule(ruleSet)}</p>}
+        alert={
+          error ? (
+            <>
+              {error}
+              {fix === "ADD_SPORT" || fix === "ADDING" ? (
+                <>
+                  <button
+                    type="button"
+                    className="arena-form__fix"
+                    disabled={fix === "ADDING"}
+                    onClick={() => void addSport()}
+                  >
+                    {fix === "ADDING" ? "Adding…" : `Add ${sportLabel(sport)} to my sports`}
+                  </button>
+                  <small>
+                    HOOMA keeps your sports privately. Athletes in a challenge with you see that you
+                    both do it.
+                  </small>
+                </>
+              ) : fix && typeof fix === "object" ? (
+                <button type="button" className="arena-form__fix" onClick={() => onOpen(fix)}>
+                  Open the waiting challenge
+                </button>
+              ) : null}
+            </>
+          ) : null
+        }
+        summary={
+          fix === "ADDED" ? (
+            <p className="play-steps__notice" role="status">
+              {sportLabel(sport)} is in your sports now. Send your challenge.
+            </p>
+          ) : (
+            <p className="play-summary">{challengeRule(ruleSet)}</p>
+          )
+        }
         publish={{ label: pending ? "Sending…" : "Send challenge", pending }}
       >
         <PlayStep id="challenge" title={challengeName(ruleSet)}>
@@ -189,28 +286,7 @@ function ProposeForm({
               { value: "now", label: "Pick now" },
             ]}
           />
-          {when === "now" ? (
-            <>
-              <PlayWhenField
-                kickoffOnly
-                defaultStart=""
-                defaultEnd=""
-                legends={{ day: "Day", time: "Time" }}
-              />
-              <label className="play-field">
-                <span>
-                  Place <small>(optional)</small>
-                </span>
-                <input
-                  className="play-input"
-                  name="place"
-                  autoComplete="off"
-                  maxLength={120}
-                  placeholder={fight ? "Which gym" : "Where you meet"}
-                />
-              </label>
-            </>
-          ) : null}
+          {when === "now" ? <MeetingFields fight={fight} /> : null}
           {fight ? (
             <p className="play-hint">
               Fight only in a gym, with protection, and with a coach or referee in charge.
@@ -220,6 +296,94 @@ function ProposeForm({
             They see all of this before they accept. You both need {sportLabel(sport)} in your Arena
             sports.
           </p>
+        </PlayStep>
+      </PlayStepFlow>
+    </form>
+  );
+}
+
+const PASSED = "Pick a time that has not passed";
+
+/** When and where, as typed. Null when that time has passed. */
+function readMeeting(form: HTMLFormElement) {
+  const data = new FormData(form);
+  const startsAt = String(data.get("startsAt") ?? "");
+  if (startsAt && Date.parse(startsAt) <= Date.now()) return null;
+  return {
+    startsAt: startsAt ? new Date(startsAt).toISOString() : null,
+    place: String(data.get("place") ?? "").trim() || null,
+  };
+}
+
+function MeetingFields({
+  fight,
+  startsAt = null,
+  place = null,
+}: {
+  readonly fight: boolean;
+  readonly startsAt?: string | null;
+  readonly place?: string | null;
+}) {
+  return (
+    <>
+      <PlayWhenField
+        kickoffOnly
+        defaultStart={startsAt ? localDateTime(new Date(startsAt)) : ""}
+        defaultEnd=""
+        legends={{ day: "Day", time: "Time" }}
+      />
+      <label className="play-field">
+        <span>
+          Place <small>(optional)</small>
+        </span>
+        <input
+          className="play-input"
+          name="place"
+          autoComplete="off"
+          maxLength={120}
+          defaultValue={place ?? ""}
+          placeholder={fight ? "Which gym" : "Where you meet"}
+        />
+      </label>
+    </>
+  );
+}
+
+/** The invited athlete keeps the challenge and proposes when and where instead. */
+function CounterForm({
+  challenge,
+  open,
+  onClose,
+  onDone,
+}: FormProps & { readonly challenge: ArenaChallenge }) {
+  const { api, pending, error, setError, send } = useSend(onDone, "Unable to send this suggestion");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const meeting = readMeeting(event.currentTarget);
+    if (!meeting) {
+      setError(PASSED);
+      return;
+    }
+    void send(() => api.counter(challenge.id, meeting));
+  }
+
+  return (
+    <form className="arena-form" onSubmit={submit}>
+      <PlayStepFlow
+        overlay={open}
+        onExit={onClose}
+        alert={error || null}
+        summary={<p className="play-summary">{agreedText(challenge)}</p>}
+        publish={{ label: pending ? "Sending…" : "Send suggestion", pending }}
+      >
+        <PlayStep id="meeting" title="When suits you?">
+          <MeetingFields
+            fight={challenge.sport === "BOXING" || challenge.sport === "MMA"}
+            startsAt={challenge.startsAt}
+            place={challenge.place}
+          />
+          <p className="play-hint">{nameOf(challenge.challenger)} then accepts or declines it.</p>
         </PlayStep>
       </PlayStepFlow>
     </form>

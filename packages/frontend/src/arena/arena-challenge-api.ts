@@ -1,5 +1,6 @@
 import type {
   ArenaChallenge,
+  ArenaChallengeCounter,
   ArenaChallengeCreate,
   ArenaChallengePage,
   ArenaRivalrySummary,
@@ -33,6 +34,11 @@ export function createArenaChallengeApi(transport: HoomaTransport) {
     transition: (id: string, action: "accept" | "decline" | "cancel") =>
       request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/${action}`, {
         method: "POST",
+      }),
+    counter: (id: string, input: ArenaChallengeCounter) =>
+      request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/counter`, {
+        method: "POST",
+        body: JSON.stringify(input),
       }),
     submitResult: (id: string, input: ArenaResultProposalCreate) =>
       request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/results`, {

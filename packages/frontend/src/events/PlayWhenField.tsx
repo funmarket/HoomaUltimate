@@ -11,7 +11,8 @@ const DEFAULT_DURATION = 90;
 const pad = (value: number) => String(value).padStart(2, "0");
 const localDate = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-const localDateTime = (date: Date) =>
+/** What a datetime-local field holds. */
+export const localDateTime = (date: Date) =>
   `${localDate(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 const minutesBetween = (start: string, end: string) =>
   Math.round((Date.parse(end) - Date.parse(start)) / 60_000);

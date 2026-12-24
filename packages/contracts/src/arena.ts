@@ -91,18 +91,21 @@ export const arenaRivalrySummarySchema = z.object({
   latestOpponentScore: z.number().int().nonnegative(),
   latestConfirmedAt: z.string().datetime(),
 });
+const arenaMeetingFields = {
+  startsAt: z.string().datetime().nullable(),
+  place: z
+    .string()
+    .trim()
+    .max(120)
+    .nullable()
+    .transform((value) => value || null),
+};
 export const arenaChallengeCreateSchema = z
   .object({
     username: z.string().trim().min(1).max(32),
     ruleSet: arenaChallengeRuleSetSchema,
     amount: z.number().int().positive().nullable(),
-    startsAt: z.string().datetime().nullable(),
-    place: z
-      .string()
-      .trim()
-      .max(120)
-      .nullable()
-      .transform((value) => value || null),
+    ...arenaMeetingFields,
   })
   .refine(
     ({ ruleSet, amount }) => {
@@ -111,6 +114,12 @@ export const arenaChallengeCreateSchema = z
     },
     { path: ["amount"], message: "Choose one of the offered distances or rounds" },
   );
+/** Another time or place for a challenge you received. Sport and amount stay as they were. */
+export const arenaChallengeCounterSchema = z
+  .object(arenaMeetingFields)
+  .refine(({ startsAt, place }) => startsAt !== null || place !== null, {
+    message: "Suggest a time or a place",
+  });
 export const arenaResultProposalCreateSchema = z.object({
   challengerScore: z.number().int().min(0).max(2_147_483_647),
   challengedScore: z.number().int().min(0).max(2_147_483_647),
@@ -129,5 +138,6 @@ export type ArenaChallenge = z.infer<typeof arenaChallengeSchema>;
 export type ArenaChallengePage = z.infer<typeof arenaChallengePageSchema>;
 export type ArenaRivalrySummary = z.infer<typeof arenaRivalrySummarySchema>;
 export type ArenaChallengeCreate = z.infer<typeof arenaChallengeCreateSchema>;
+export type ArenaChallengeCounter = z.infer<typeof arenaChallengeCounterSchema>;
 export type ArenaResultProposalCreate = z.infer<typeof arenaResultProposalCreateSchema>;
 export type ArenaResultProposalRespond = z.infer<typeof arenaResultProposalRespondSchema>;

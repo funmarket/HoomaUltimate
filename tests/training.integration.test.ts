@@ -21,6 +21,7 @@ const base = "/api/v1/training";
 const items = [
   { exercise: "PUSH_UPS", name: null, mode: "REPS", target: 15 },
   { exercise: "RUN", name: null, mode: "STOPWATCH", target: null },
+  { exercise: "GLUTE_BRIDGE", name: null, mode: "REPS", target: 15 },
 ];
 const set = { name: "Morning", items, rounds: 2, restSeconds: 45 };
 const session = (over: object = {}) => ({

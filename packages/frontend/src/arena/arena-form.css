@@ -61,3 +61,24 @@
   color: var(--play-muted);
   font-size: 14px;
 }
+
+/* What to do about a refusal, beside the refusal. */
+.arena-form__fix {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 48px;
+  margin-block: 8px 4px;
+  padding-inline: 16px;
+  border: 1px solid var(--play-accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--play-accent);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.arena-form__fix + small {
+  color: var(--play-muted);
+}

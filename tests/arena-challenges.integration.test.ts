@@ -529,3 +529,147 @@ test("athletes agree on a run or a fight, and each is won by its own rule", asyn
     server.close();
   }
 });
+
+test("a refusal names only your own missing sport, and an invitation can go back with another time", async () => {
+  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  const suffix = randomUUID().slice(0, 8);
+  const usernames = [`counter_a_${suffix}`, `counter_b_${suffix}`, `counter_c_${suffix}`] as const;
+  const path = "/api/v1/arena/challenges";
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const send = (url: string, method: string, body: unknown, cookie = "") =>
+      fetch(`http://127.0.0.1:${address.port}${url}`, {
+        method,
+        headers: { ...json, cookie },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    async function join(username: string, sports: string[]) {
+      const registered = await send("/api/public/v1/auth/register", "POST", {
+        loginUsername: username,
+        password: "correct horse battery staple",
+        displayUsername: username,
+        displayName: username,
+      });
+      assert.equal(registered.status, 201, await registered.clone().text());
+      const cookie = registered.headers.get("set-cookie")!.split(";")[0]!;
+      const enrollment = { privateConsent: true, nickname: null, sports };
+      if (sports.length)
+        assert.equal(
+          (await send("/api/v1/arena/enrollment", "PUT", enrollment, cookie)).status,
+          200,
+        );
+      return cookie;
+    }
+    const alice = await join(usernames[0], ["RUNNING", "BOXING"]);
+    const bob = await join(usernames[1], ["RUNNING", "SWIMMING"]);
+    const newcomer = await join(usernames[2], []);
+    const propose = (cookie: string, username: string, input: object) =>
+      send(path, "POST", { username, startsAt: null, place: null, ...input }, cookie);
+    const refusal = async (response: Response) => {
+      const { error } = (await response.json()) as { error: { code: string; message: string } };
+      return { status: response.status, code: error.code, message: error.message };
+    };
+    const run = { ruleSet: "RUN_V1", amount: 5000 };
+
+    // Your own sport is missing: said plainly, also to somebody who never chose any sport.
+    for (const [cookie, input] of [
+      [alice, { ruleSet: "SWIM_V1", amount: 100 }],
+      [newcomer, run],
+    ] as const) {
+      const own = await refusal(await propose(cookie, usernames[1], input));
+      assert.deepEqual([own.status, own.code], [409, "ARENA_SPORT_MISSING"]);
+    }
+
+    const first = await propose(alice, usernames[1], run);
+    assert.equal(first.status, 201, await first.clone().text());
+    const invitation = (await first.json()) as { id: string };
+    // The other athlete's missing sport reads exactly like a challenge that is already waiting.
+    const theirs = await refusal(
+      await propose(alice, usernames[1], { ruleSet: "BOXING_MATCH_V1", amount: 3 }),
+    );
+    assert.deepEqual([theirs.status, theirs.code], [404, "ARENA_OPPONENT_UNAVAILABLE"]);
+    assert.deepEqual(await refusal(await propose(alice, usernames[1], run)), theirs);
+
+    const soon = new Date(Date.now() + 86_400_000).toISOString();
+    const other = { startsAt: soon, place: "The lake" };
+    const counter = (cookie: string, id: string, body: object = other) =>
+      send(`${path}/${id}/counter`, "POST", body, cookie);
+    const status = async (id: string) =>
+      ((await (await send(`${path}/${id}`, "GET", undefined, alice)).json()) as { status: string })
+        .status;
+    const passed = new Date(Date.now() - 60_000).toISOString();
+    assert.equal((await counter(alice, invitation.id)).status, 409, "not your own invitation");
+    assert.equal((await counter(newcomer, invitation.id)).status, 409, "nor a stranger's");
+    const nothing = { startsAt: null, place: "  " };
+    assert.equal((await counter(bob, invitation.id, nothing)).status, 400);
+    assert.equal((await counter(bob, invitation.id, { ...other, startsAt: passed })).status, 400);
+    assert.equal(await status(invitation.id), "PENDING", "a refused suggestion changes nothing");
+
+    const back = await counter(bob, invitation.id);
+    assert.equal(back.status, 201, await back.clone().text());
+    const suggestion = (await back.json()) as { id: string };
+    assert.partialDeepStrictEqual(suggestion, {
+      ...run,
+      ...other,
+      status: "PENDING",
+      viewerRole: "CHALLENGER",
+      expiresAt: soon,
+      challenger: { username: usernames[1] },
+      challenged: { username: usernames[0] },
+    });
+    assert.equal(await status(invitation.id), "DECLINED");
+    assert.equal((await counter(bob, invitation.id)).status, 409, "answered once");
+    const { userId: aliceId } = await db.userPresentation.findUniqueOrThrow({
+      where: { username: usernames[0] },
+      select: { userId: true },
+    });
+    const told = await db.outboxEvent.findMany({
+      where: { topic: ARENA_CHALLENGE_NOTIFICATION_TOPIC, aggregateId: suggestion.id },
+    });
+    assert.deepEqual(
+      told.map(({ payload }) => {
+        const { type, recipientUserId } = arenaChallengeNotificationSchema.parse(payload);
+        return { type, recipientUserId };
+      }),
+      [{ type: "ARENA_CHALLENGE_RECEIVED", recipientUserId: aliceId }],
+    );
+
+    // Whoever answers at the same moment, exactly one answer counts.
+    let open = suggestion.id;
+    let [invited, sender] = [alice, bob];
+    for (let turn = 0; turn < 8; turn++) {
+      const rival = turn % 2 ? "cancel" : "accept";
+      const [one, two] = await Promise.all([
+        counter(invited, open),
+        send(`${path}/${open}/${rival}`, "POST", undefined, rival === "cancel" ? sender : invited),
+      ]);
+      const label = `${rival} ${turn}: ${one.status} ${two.status}`;
+      assert.deepEqual([one.status, two.status].sort(), one.ok ? [201, 409] : [200, 409], label);
+      if (one.ok) {
+        open = ((await one.json()) as { id: string }).id;
+        [invited, sender] = [sender, invited];
+      } else {
+        const next = await propose(sender, usernames[sender === alice ? 1 : 0], run);
+        assert.equal(next.status, 201, await next.clone().text());
+        open = ((await next.json()) as { id: string }).id;
+      }
+      assert.equal(
+        await db.arenaChallenge.count({
+          where: {
+            status: "PENDING",
+            OR: [{ challengerUserId: aliceId }, { challengedUserId: aliceId }],
+          },
+        }),
+        1,
+        label,
+      );
+    }
+  } finally {
+    await db.user.deleteMany({
+      where: { webCredential: { loginUsername: { in: [...usernames] } } },
+    });
+    server.close();
+  }
+});

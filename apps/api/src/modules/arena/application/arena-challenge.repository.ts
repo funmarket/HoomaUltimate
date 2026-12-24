@@ -45,12 +45,22 @@ export type ArenaChallengePageRecord = {
 };
 
 export interface ArenaChallengeRepository {
+  /** "SPORT_MISSING" speaks only of the challenger. Null covers every other reason. */
   createPending(input: {
     challengerUserId: string;
     challengedUserId: string;
     sport: AthletesSport;
     ruleSet: ArenaChallengeRuleSet;
     amount: number | null;
+    startsAt: Date | null;
+    place: string | null;
+    now: Date;
+    expiresAt: Date;
+  }): Promise<ArenaChallengeRecord | "SPORT_MISSING" | null>;
+  /** The invited athlete closes the invitation and sends it back with another time or place. */
+  counterPending(input: {
+    challengeId: string;
+    actorUserId: string;
     startsAt: Date | null;
     place: string | null;
     now: Date;

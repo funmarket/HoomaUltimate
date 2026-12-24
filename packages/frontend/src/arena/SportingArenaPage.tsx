@@ -148,7 +148,11 @@ export function SportingArenaPage({
                 userId={me?.id ?? null}
                 signInHref={accountLoading ? null : authenticationHref("/gamers")}
               />
-              <ArenaChallengeList enabled={me !== null} onSent={showChallenge}>
+              <ArenaChallengeList
+                enabled={me !== null}
+                onSent={showChallenge}
+                onOpen={showChallenge}
+              >
                 {me ? (
                   <div className="training-list__more">
                     <button

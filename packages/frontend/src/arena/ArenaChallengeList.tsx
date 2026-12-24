@@ -11,7 +11,10 @@ const ArenaForm = lazy(() =>
 );
 
 /** Opens a challenge form over the page it was started from; Back returns there. */
-export function useArenaForm(onDone: (challenge: ArenaChallenge, start: ArenaFormStart) => void) {
+export function useArenaForm(
+  onDone: (challenge: ArenaChallenge, start: ArenaFormStart) => void,
+  onOpen: (challenge: ArenaChallenge) => void,
+) {
   const [start, setStart] = useState<ArenaFormStart | null>(null);
   // Counts openings, so every form starts clean.
   const [opening, setOpening] = useState(0);
@@ -30,6 +33,10 @@ export function useArenaForm(onDone: (challenge: ArenaChallenge, start: ArenaFor
               start={start}
               open
               onClose={close}
+              onOpen={(challenge) => {
+                close();
+                onOpen(challenge);
+              }}
               onDone={(challenge) => {
                 close();
                 onDone(challenge, start);
@@ -46,14 +53,17 @@ export function useArenaForm(onDone: (challenge: ArenaChallenge, start: ArenaFor
 export function ArenaChallengeList({
   enabled,
   onSent,
+  onOpen,
   children,
 }: {
   readonly enabled: boolean;
   readonly onSent: (challenge: ArenaChallenge) => void;
+  /** Shows a challenge that is already waiting. */
+  readonly onOpen: (challenge: ArenaChallenge) => void;
   /** What stands under the list. */
   readonly children?: ReactNode;
 }) {
-  const { begin, form } = useArenaForm(onSent);
+  const { begin, form } = useArenaForm(onSent, onOpen);
   return (
     <section className="training-list" aria-labelledby="arena-challenge-list">
       <h2 id="arena-challenge-list">Challenge an athlete</h2>

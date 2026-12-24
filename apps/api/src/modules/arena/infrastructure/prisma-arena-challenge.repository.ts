@@ -105,14 +105,16 @@ async function notify(
   });
 }
 
-/** Enrollment rows are locked in stable user-id order so withdrawal and challenge actions serialize. */
+/**
+ * Which of these athletes take part in Arena with this sport. Their enrollment rows are locked in
+ * stable user-id order, so withdrawal and challenge actions serialize.
+ */
 async function lockActiveEnrollments(
   tx: Prisma.TransactionClient,
   userIds: readonly string[],
   sport: AthletesSport,
-): Promise<boolean> {
+): Promise<readonly string[]> {
   const uniqueIds = [...new Set(userIds)].sort();
-  if (uniqueIds.length !== 2) return false;
   const rows = await tx.$queryRaw<Array<{ userId: string }>>(Prisma.sql`
     SELECT enrollment."userId"
     FROM "ArenaEnrollment" enrollment
@@ -124,7 +126,7 @@ async function lockActiveEnrollments(
     ORDER BY enrollment."userId"
     FOR UPDATE OF enrollment
   `);
-  return rows.length === 2;
+  return rows.map(({ userId }) => userId);
 }
 
 function encodeCursor(createdAt: Date, id: string): string {
@@ -149,6 +151,11 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
   }
   return null;
 }
+
+type PendingChallenge = Parameters<ArenaChallengeRepository["createPending"]>[0];
+
+const pairKey = (pair: Pick<PendingChallenge, "challengerUserId" | "challengedUserId">) =>
+  [pair.challengerUserId, pair.challengedUserId].sort().join(":");
 
 export class PrismaArenaChallengeRepository implements ArenaChallengeRepository {
   constructor(private readonly database: PrismaClient) {}
@@ -188,66 +195,101 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
     return row ? mapChallenge(row) : null;
   }
 
-  async createPending(input: {
-    challengerUserId: string;
-    challengedUserId: string;
-    sport: AthletesSport;
-    ruleSet: ArenaChallengeRuleSet;
-    amount: number | null;
+  async createPending(
+    input: PendingChallenge,
+  ): Promise<ArenaChallengeRecord | "SPORT_MISSING" | null> {
+    if (input.challengerUserId === input.challengedUserId) return null;
+    return this.unlessAlreadyPending(async (tx) => {
+      await this.expireDueForUser(tx, input.challengerUserId, input.now);
+      await this.expireDueForUser(tx, input.challengedUserId, input.now);
+      const active = await lockActiveEnrollments(
+        tx,
+        [input.challengerUserId, input.challengedUserId],
+        input.sport,
+      );
+      if (!active.includes(input.challengerUserId)) return "SPORT_MISSING";
+      if (active.length !== 2) return null;
+      const duplicate = await tx.arenaChallenge.findFirst({
+        where: { sport: input.sport, pairKey: pairKey(input), status: "PENDING" },
+        select: { id: true },
+      });
+      return duplicate ? null : this.open(tx, input);
+    });
+  }
+
+  async counterPending(input: {
+    challengeId: string;
+    actorUserId: string;
     startsAt: Date | null;
     place: string | null;
     now: Date;
     expiresAt: Date;
   }): Promise<ArenaChallengeRecord | null> {
-    if (input.challengerUserId === input.challengedUserId) return null;
-    const pairKey = [input.challengerUserId, input.challengedUserId].sort().join(":");
-    try {
-      return await this.database.$transaction(async (tx) => {
-        await this.expireDueForUser(tx, input.challengerUserId, input.now);
-        await this.expireDueForUser(tx, input.challengedUserId, input.now);
-        if (
-          !(await lockActiveEnrollments(
-            tx,
-            [input.challengerUserId, input.challengedUserId],
-            input.sport,
-          ))
-        ) {
-          return null;
-        }
-        const duplicate = await tx.arenaChallenge.findFirst({
-          where: { sport: input.sport, pairKey, status: "PENDING" },
-          select: { id: true },
-        });
-        if (duplicate) return null;
-        const challenge = await tx.arenaChallenge.create({
-          data: {
-            sport: input.sport,
-            ruleSet: input.ruleSet,
-            amount: input.amount,
-            startsAt: input.startsAt,
-            place: input.place,
-            challengerUserId: input.challengerUserId,
-            challengedUserId: input.challengedUserId,
-            pairKey,
-            expiresAt: input.expiresAt,
-          },
-          select: { id: true },
-        });
-        await notify(tx, {
-          type: "ARENA_CHALLENGE_RECEIVED",
-          challengeId: challenge.id,
-          recipientUserId: input.challengedUserId,
-          actorUserId: input.challengerUserId,
-          occurredAt: input.now,
-        });
-        return this.getById(tx, challenge.id);
+    const { challengeId, actorUserId, ...meeting } = input;
+    return this.unlessAlreadyPending(async (tx) => {
+      const current = await tx.arenaChallenge.findUnique({
+        where: { id: challengeId },
+        select: {
+          challengerUserId: true,
+          challengedUserId: true,
+          sport: true,
+          ruleSet: true,
+          amount: true,
+        },
       });
+      if (!current || current.challengedUserId !== actorUserId) return null;
+      const sport = current.sport as AthletesSport;
+      const active = await lockActiveEnrollments(
+        tx,
+        [current.challengerUserId, actorUserId],
+        sport,
+      );
+      if (active.length !== 2) return null;
+      // Only one answer to an invitation can win: this one, accept, decline or cancel.
+      const closed = await tx.arenaChallenge.updateMany({
+        where: { id: challengeId, status: "PENDING", expiresAt: { gt: input.now } },
+        data: { status: "DECLINED", respondedAt: input.now, updatedAt: input.now },
+      });
+      if (closed.count !== 1) return null;
+      return this.open(tx, {
+        ...meeting,
+        sport,
+        ruleSet: current.ruleSet,
+        amount: current.amount,
+        challengerUserId: actorUserId,
+        challengedUserId: current.challengerUserId,
+      });
+    });
+  }
+
+  /** Two athletes have one open challenge in a sport. The database refuses a second one. */
+  private async unlessAlreadyPending<T>(
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T | null> {
+    try {
+      return await this.database.$transaction(work);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         return null;
       }
       throw error;
     }
+  }
+
+  private async open(tx: Prisma.TransactionClient, input: PendingChallenge) {
+    const { now, ...data } = input;
+    const { id } = await tx.arenaChallenge.create({
+      data: { ...data, pairKey: pairKey(input) },
+      select: { id: true },
+    });
+    await notify(tx, {
+      type: "ARENA_CHALLENGE_RECEIVED",
+      challengeId: id,
+      recipientUserId: input.challengedUserId,
+      actorUserId: input.challengerUserId,
+      occurredAt: now,
+    });
+    return this.getById(tx, id);
   }
 
   async listForUser(
@@ -466,11 +508,13 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
       }
       if (input.action === "ACCEPT" || input.action === "DECLINE") {
         if (
-          !(await lockActiveEnrollments(
-            tx,
-            [current.challengerUserId, current.challengedUserId],
-            current.sport as AthletesSport,
-          ))
+          (
+            await lockActiveEnrollments(
+              tx,
+              [current.challengerUserId, current.challengedUserId],
+              current.sport as AthletesSport,
+            )
+          ).length !== 2
         ) {
           return null;
         }
@@ -551,11 +595,13 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         return null;
       }
       if (
-        !(await lockActiveEnrollments(
-          tx,
-          [current.challengerUserId, current.challengedUserId],
-          current.sport as AthletesSport,
-        ))
+        (
+          await lockActiveEnrollments(
+            tx,
+            [current.challengerUserId, current.challengedUserId],
+            current.sport as AthletesSport,
+          )
+        ).length !== 2
       ) {
         return null;
       }
@@ -634,11 +680,13 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         return null;
       }
       if (
-        !(await lockActiveEnrollments(
-          tx,
-          [current.challengerUserId, current.challengedUserId],
-          current.sport as AthletesSport,
-        ))
+        (
+          await lockActiveEnrollments(
+            tx,
+            [current.challengerUserId, current.challengedUserId],
+            current.sport as AthletesSport,
+          )
+        ).length !== 2
       ) {
         return null;
       }

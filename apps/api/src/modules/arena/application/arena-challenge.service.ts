@@ -5,6 +5,7 @@ import {
   arenaRules,
   arenaScoresAllowed,
   type ArenaChallenge,
+  type ArenaChallengeCounter,
   type ArenaChallengeCreate,
   type ArenaChallengePage,
   type ArenaChallengeStatus,
@@ -138,6 +139,28 @@ export class ArenaChallengeService {
     return arenaRivalrySummarySchema.parse(summary);
   }
 
+  /** When and where, and until when the invitation can be answered. */
+  private meeting({ startsAt: time, place }: ArenaChallengeCounter) {
+    const now = this.now();
+    const startsAt = time ? new Date(time) : null;
+    if (startsAt && startsAt <= now) {
+      throw new ArenaChallengeError(
+        400,
+        "ARENA_CHALLENGE_IN_PAST",
+        "Pick a time that has not passed",
+      );
+    }
+    return {
+      startsAt,
+      place,
+      now,
+      // An invitation is worth nothing once its own time has passed.
+      expiresAt: new Date(
+        Math.min(now.getTime() + PENDING_TTL_MS, startsAt?.getTime() ?? Infinity),
+      ),
+    };
+  }
+
   async challenge(viewerId: string, input: ArenaChallengeCreate): Promise<ArenaChallenge> {
     const challengedId = await this.identity.findUserIdByUsername(input.username);
     if (!challengedId || challengedId === viewerId) {
@@ -147,29 +170,22 @@ export class ArenaChallengeService {
         "Eligible opponent not found",
       );
     }
-    const now = this.now();
-    const startsAt = input.startsAt ? new Date(input.startsAt) : null;
-    if (startsAt && startsAt <= now) {
-      throw new ArenaChallengeError(
-        400,
-        "ARENA_CHALLENGE_IN_PAST",
-        "Pick a time that has not passed",
-      );
-    }
+    const sport = arenaRules(input.ruleSet).sport;
     const record = await this.repository.createPending({
       challengerUserId: viewerId,
       challengedUserId: challengedId,
-      sport: arenaRules(input.ruleSet).sport,
+      sport,
       ruleSet: input.ruleSet,
       amount: input.amount,
-      startsAt,
-      place: input.place,
-      now,
-      // An invitation is worth nothing once its own time has passed.
-      expiresAt: new Date(
-        Math.min(now.getTime() + PENDING_TTL_MS, startsAt?.getTime() ?? Infinity),
-      ),
+      ...this.meeting(input),
     });
+    if (record === "SPORT_MISSING") {
+      throw new ArenaChallengeError(
+        409,
+        "ARENA_SPORT_MISSING",
+        "Challenge not sent. This sport is not in your Arena sports yet.",
+      );
+    }
     if (!record) {
       throw new ArenaChallengeError(
         404,
@@ -186,6 +202,21 @@ export class ArenaChallengeService {
       actorUserId: viewerId,
       action,
       now: this.now(),
+    });
+    if (!record)
+      throw new ArenaChallengeError(
+        409,
+        "ARENA_CHALLENGE_STATE_CONFLICT",
+        "Challenge action is unavailable",
+      );
+    return this.serialize(record, viewerId);
+  }
+
+  async counter(viewerId: string, challengeId: string, input: ArenaChallengeCounter) {
+    const record = await this.repository.counterPending({
+      challengeId,
+      actorUserId: viewerId,
+      ...this.meeting(input),
     });
     if (!record)
       throw new ArenaChallengeError(

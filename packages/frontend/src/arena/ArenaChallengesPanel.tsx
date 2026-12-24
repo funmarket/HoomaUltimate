@@ -186,10 +186,16 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
   }
   const sent = (challenge: ArenaChallenge) =>
     void show(challenge, `Challenge sent to @${challenge.challenged.username}.`);
-  const { begin, form } = useArenaForm((challenge, start) =>
-    start.kind === "RESULT"
-      ? void show(challenge, "Result sent. The other athlete must confirm it.")
-      : sent(challenge),
+  const openWaiting = (challenge: ArenaChallenge) =>
+    void show(challenge, "This challenge is still waiting.");
+  const { begin, form } = useArenaForm(
+    (challenge, start) =>
+      start.kind === "RESULT"
+        ? void show(challenge, "Result sent. The other athlete must confirm it.")
+        : start.kind === "COUNTER"
+          ? void show(challenge, `Suggestion sent to @${challenge.challenged.username}.`)
+          : sent(challenge),
+    openWaiting,
   );
 
   async function loadMore() {
@@ -254,6 +260,14 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                         }
                       >
                         Decline
+                      </button>
+                      <button
+                        type="button"
+                        className="arena-action"
+                        disabled={busy || !challengeCanAct}
+                        onClick={() => begin({ kind: "COUNTER", challenge: challengeItem })}
+                      >
+                        Suggest another time
                       </button>
                     </>
                   ) : null}
@@ -510,7 +524,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
           </button>
         ) : null}
       </section>
-      <ArenaChallengeList enabled={!loading} onSent={sent} />
+      <ArenaChallengeList enabled={!loading} onSent={sent} onOpen={openWaiting} />
     </div>
   );
 }

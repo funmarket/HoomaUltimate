@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { arenaEnrollmentUpdateSchema } from "@hooma/contracts/arena";
 import {
+  arenaChallengeCounterSchema,
   arenaChallengeCreateSchema,
   arenaResultProposalCreateSchema,
   arenaResultProposalRespondSchema,
@@ -72,6 +73,21 @@ export function createArenaEnrollmentRouter(
       }),
     );
   }
+  router.post(
+    "/challenges/:challengeId/counter",
+    asyncHandler(async (request, response) => {
+      const input = arenaChallengeCounterSchema.parse(request.body);
+      response
+        .status(201)
+        .json(
+          await challengeService.counter(
+            getAuth(request).userId,
+            String(request.params.challengeId),
+            input,
+          ),
+        );
+    }),
+  );
   router.post(
     "/challenges/:challengeId/results",
     asyncHandler(async (request, response) => {
