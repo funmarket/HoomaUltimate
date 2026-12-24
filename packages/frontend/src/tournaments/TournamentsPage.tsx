@@ -33,7 +33,7 @@ export function TournamentsPage() {
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
   const errorText = useRef(protectedError);
   errorText.current = protectedError;
-  const [filter, setFilter] = useState<Filter>("OPEN");
+  const [filter, setFilter] = useState<Filter>("RUNNING");
   const [listing, setListing] = useState<Listing | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
