@@ -76,6 +76,15 @@ test("private Arena enrollment isolates reads, updates and withdrawal across two
     assert.deepEqual(await enroll(first), firstSaved);
     assert.deepEqual(await enroll(second), secondSaved);
 
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const joined = await fetch(`${base}/api/v1/me/profile/identities/athlete`, {
+        method: "POST",
+        headers: { cookie: first, origin: config.WEB_ORIGIN },
+      });
+      assert.equal(joined.status, 200);
+      assert.deepEqual(((await joined.json()) as { identities: string[] }).identities, ["ATHLETE"]);
+    }
+
     assert.deepEqual(await enroll(first, "DELETE"), empty);
     assert.deepEqual(await enroll(first), empty);
     assert.deepEqual(await enroll(second), secondSaved);

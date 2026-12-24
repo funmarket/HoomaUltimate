@@ -44,10 +44,10 @@ const profile = {
   checkingYourHoomaAccount: "Comprobando tu cuenta de HOOMA…",
   creating: "Creando…",
   createHoomaAccount: "Crear cuenta de HOOMA",
-  continueToGamers: "Ir a Gamers",
+  continueToArena: "Ir a Arena",
   keepBrowsing: "Seguir explorando",
-  accountReadyGamerSetupIncomplete:
-    "Tu cuenta de HOOMA ya existe, pero la configuración de Gamer no se completó: {{message}}",
+  accountReadyAthleteSetupIncomplete:
+    "Tu cuenta de HOOMA ya existe, pero la configuración de Athlete no se completó: {{message}}",
   loadingProfile: "Cargando perfil…",
   unableToLoadYourHoomaProfile: "No se pudo cargar tu perfil de HOOMA.",
   signInToViewYourHoomaProfile: "Entra para ver tu perfil de HOOMA.",
@@ -167,20 +167,12 @@ const profile = {
   intermediate: "Intermedio",
   advanced: "Avanzado",
   mixed: "Mixto",
-  imAGamer: "Soy Gamer",
-  gamesIPlay: "Mis juegos",
-  gamerSetupHelp:
-    "Elige al menos un juego e indica el alias que usas allí. HOOMA creará esos perfiles ahora para que no repitas la configuración en Gamers.",
-  loadingGames: "Cargando juegos…",
-  noGamerGamesAreAvailableYet: "Aún no hay juegos Gamer disponibles.",
-  gamerHandle: "Alias en {{game}}",
-  showMySelectedGameProfilesInChallengers:
-    "Mostrar mis perfiles de juego seleccionados en Challengers",
-  gamerSetupGamesUnavailable:
-    "No se pudieron cargar los juegos Gamer. Reintenta antes de continuar.",
-  gamerSetupGameRequired:
-    "Elige al menos un juego para completar la configuración de Gamer durante el registro.",
-  gamerSetupHandleRequired: "Indica tu alias en {{game}}.",
+  imAnAthlete: "Soy atleta",
+  sportsIDo: "Mis deportes",
+  athleteSetupHelp: "Tus deportes son privados. Tu perfil muestra que eres atleta.",
+  athletePrivateConsent: "Acepto guardar mis deportes en privado.",
+  athleteSetupSportRequired: "Elige al menos un deporte.",
+  athleteSetupConsentRequired: "Acepta guardar tus deportes en privado o desactiva «Soy atleta».",
 } satisfies ProfileCatalog;
 
 export default profile;

@@ -42,10 +42,10 @@ const profile = {
   checkingYourHoomaAccount: "Checking your HOOMA account…",
   creating: "Creating…",
   createHoomaAccount: "Create HOOMA account",
-  continueToGamers: "Continue to Gamers",
+  continueToArena: "Continue to Arena",
   keepBrowsing: "Keep browsing",
-  accountReadyGamerSetupIncomplete:
-    "Your HOOMA account was created, but Gamer setup did not finish: {{message}}",
+  accountReadyAthleteSetupIncomplete:
+    "Your HOOMA account was created, but Athlete setup did not finish: {{message}}",
   loadingProfile: "Loading profile…",
   unableToLoadYourHoomaProfile: "Unable to load your HOOMA profile.",
   signInToViewYourHoomaProfile: "Sign in to view your HOOMA Profile.",
@@ -167,17 +167,12 @@ const profile = {
   intermediate: "Intermediate",
   advanced: "Advanced",
   mixed: "Mixed",
-  imAGamer: "I’m a Gamer",
-  gamesIPlay: "Games I play",
-  gamerSetupHelp:
-    "Choose at least one game and enter the handle you actually use there. HOOMA will create those game profiles now so you do not have to repeat setup in Gamers.",
-  loadingGames: "Loading games…",
-  noGamerGamesAreAvailableYet: "No Gamer games are available yet.",
-  gamerHandle: "{{game}} handle",
-  showMySelectedGameProfilesInChallengers: "Show my selected game profiles in Challengers",
-  gamerSetupGamesUnavailable: "Gamer games could not be loaded. Try again before continuing.",
-  gamerSetupGameRequired: "Choose at least one game to finish Gamer setup during signup.",
-  gamerSetupHandleRequired: "Enter your {{game}} handle.",
+  imAnAthlete: "I’m an Athlete",
+  sportsIDo: "Sports I do",
+  athleteSetupHelp: "Your sports stay private. Your profile shows that you are an Athlete.",
+  athletePrivateConsent: "I agree to save my sports privately.",
+  athleteSetupSportRequired: "Choose at least one sport.",
+  athleteSetupConsentRequired: "Agree to save your sports privately, or turn off “I’m an Athlete”.",
 } as const;
 
 export default profile;

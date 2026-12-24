@@ -54,6 +54,8 @@ export function ProfileEditor({
   const [photoUrl, setPhotoUrl] = useState(profile.presentation.photoUrl ?? "");
   const [bio, setBio] = useState(profile.presentation.bio ?? "");
   const [identities, setIdentities] = useState<ProfileIdentity[]>([...profile.identities]);
+  // Gamer stays offered only to members who were already gamers when the editor opened.
+  const [isGamer] = useState(() => profile.identities.includes("GAMER"));
   const [refereeDirectoryOptIn, setRefereeDirectoryOptIn] = useState(
     profile.refereeDirectoryOptIn ?? false,
   );
@@ -414,19 +416,21 @@ export function ProfileEditor({
           <fieldset className="profile-identity-fieldset">
             <legend className="visually-hidden">{t("selectYourHoomaIdentities")}</legend>
             <div className="profile-identity-chips">
-              {PROFILE_IDENTITIES.map((identity) => {
-                const selected = identities.includes(identity);
-                return (
-                  <label key={identity} data-selected={selected}>
-                    <input
-                      type="checkbox"
-                      checked={selected}
-                      onChange={(event) => toggleIdentity(identity, event.target.checked)}
-                    />
-                    <ProfileIdentityLabel identity={identity} selected={selected} />
-                  </label>
-                );
-              })}
+              {PROFILE_IDENTITIES.filter((identity) => identity !== "GAMER" || isGamer).map(
+                (identity) => {
+                  const selected = identities.includes(identity);
+                  return (
+                    <label key={identity} data-selected={selected}>
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={(event) => toggleIdentity(identity, event.target.checked)}
+                      />
+                      <ProfileIdentityLabel identity={identity} selected={selected} />
+                    </label>
+                  );
+                },
+              )}
             </div>
           </fieldset>
         </section>
@@ -503,14 +507,16 @@ export function ProfileEditor({
             </div>
           </section>
         ) : null}
-        <Link to="/gamers?view=gaming" className="profile-gamer-link">
-          <ProfileIcon name="GAMER" />
-          <div>
-            <strong>{t("gamerProfile")}</strong>
-            <span>{t("manageYourGameHandlesVisibilityAndChallenges")}</span>
-          </div>
-          <ProfileIcon name="arrow" />
-        </Link>
+        {isGamer ? (
+          <Link to="/gamers?view=gaming" className="profile-gamer-link">
+            <ProfileIcon name="GAMER" />
+            <div>
+              <strong>{t("gamerProfile")}</strong>
+              <span>{t("manageYourGameHandlesVisibilityAndChallenges")}</span>
+            </div>
+            <ProfileIcon name="arrow" />
+          </Link>
+        ) : null}
       </fieldset>
       {profile.identities.includes("ATHLETE") ? (
         <AthleteIdentityCard presentation={profile.presentation} />

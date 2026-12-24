@@ -22,7 +22,7 @@ test("the existing Gamers route exposes the live Arena experience", async () => 
     router,
     /<GamersPage me=\{me\} accountLoading=\{loading\} accountError=\{error\} \/>/,
   );
-  assert.match(gamers, /legacy \|\| initialChallengeIntent\(\)/);
+  assert.match(gamers, /legacy \? \(/);
   assert.match(gamers, /<LegacyGamersPage key=\{account.me\?\.id\}/);
   assert.match(arena, /"Gladiators", "Challengers", "Arena", "Champions Board"/);
   assert.match(arena, /<GladiatorEnrollment key=\{me.id\} active=\{gladiators\}/);

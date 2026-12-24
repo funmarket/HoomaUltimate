@@ -136,6 +136,22 @@ async function createProfile(
   };
 }
 
+/** A challenge sent before new gaming challenges were closed. */
+function earlierChallenge(
+  gameId: string,
+  challengerProfileId: string,
+  challengedProfileId: string,
+) {
+  return db.gamerChallenge.create({
+    data: {
+      gameId,
+      challengerProfileId,
+      challengedProfileId,
+      pairKey: [challengerProfileId, challengedProfileId].sort().join(":"),
+    },
+  });
+}
+
 test("Gamer enrollment is additive, idempotent and leaves canonical presentation unchanged", async () => {
   await resetTestData();
   const { server, base } = await startApp();
@@ -360,26 +376,19 @@ test("global Gamer discovery includes real active profiles while Challengers sta
   }
 });
 
-test("G3 challenges enforce ownership, same-game/open rules, duplicate safety and Arena lifecycle", async () => {
+test("New gaming challenges are closed while earlier ones keep ownership and finish", async () => {
   await resetTestData();
   const { server, base } = await startApp();
 
   try {
     const games = await activeGames(base);
     const fc = games.find((game) => game.slug === "ea-sports-fc-mobile");
-    const ludo = games.find((game) => game.slug === "ludo");
     assert.ok(fc);
-    assert.ok(ludo);
 
     const aliceCookie = await register(base, "g3-alice");
     const bobCookie = await register(base, "g3-bob");
-    const carolCookie = await register(base, "g3-carol");
-    const noProfileCookie = await register(base, "g3-no-profile");
-
     const alice = await createProfile(base, aliceCookie, fc.id, "Alice FC");
     const bob = await createProfile(base, bobCookie, fc.id, "Bob FC");
-    const carol = await createProfile(base, carolCookie, fc.id, "Carol FC", false);
-    const bobLudo = await createProfile(base, bobCookie, ludo.id, "Bob Ludo");
 
     const anonymousChallenge = await fetch(`${base}/api/v1/gamers/games/${fc.id}/challenges`, {
       method: "POST",
@@ -388,57 +397,18 @@ test("G3 challenges enforce ownership, same-game/open rules, duplicate safety an
     });
     assert.equal(anonymousChallenge.status, 401);
 
-    const withoutProfile = await fetch(
-      `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-      authenticatedPost(noProfileCookie, { challengedProfileId: bob.id }),
-    );
-    assert.equal(withoutProfile.status, 409);
-
-    const selfChallenge = await fetch(
-      `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-      authenticatedPost(aliceCookie, { challengedProfileId: alice.id }),
-    );
-    assert.equal(selfChallenge.status, 400);
-
-    const crossGame = await fetch(
-      `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-      authenticatedPost(aliceCookie, { challengedProfileId: bobLudo.id }),
-    );
-    assert.equal(crossGame.status, 404);
-
-    const closedTarget = await fetch(
-      `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-      authenticatedPost(aliceCookie, { challengedProfileId: carol.id }),
-    );
-    assert.equal(closedTarget.status, 409);
-
-    const first = await fetch(
+    const refused = await fetch(
       `${base}/api/v1/gamers/games/${fc.id}/challenges`,
       authenticatedPost(aliceCookie, { challengedProfileId: bob.id }),
     );
-    assert.equal(first.status, 201);
-    const challenge = (await first.json()) as {
-      id: string;
-      status: string;
-      challenger: { id: string };
-      challenged: { id: string };
-    };
-    assert.equal(challenge.status, "PENDING");
-    assert.equal(challenge.challenger.id, alice.id);
-    assert.equal(challenge.challenged.id, bob.id);
-
-    const sameDirectionDuplicate = await fetch(
-      `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-      authenticatedPost(aliceCookie, { challengedProfileId: bob.id }),
+    assert.equal(refused.status, 410);
+    assert.equal(
+      ((await refused.json()) as { error: { code: string } }).error.code,
+      "GAMER_CHALLENGES_CLOSED",
     );
-    assert.equal(sameDirectionDuplicate.status, 409);
+    assert.equal(await db.gamerChallenge.count(), 0);
 
-    const reverseDirectionDuplicate = await fetch(
-      `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-      authenticatedPost(bobCookie, { challengedProfileId: alice.id }),
-    );
-    assert.equal(reverseDirectionDuplicate.status, 409);
-    assert.equal(await db.gamerChallenge.count({ where: { gameId: fc.id, status: "PENDING" } }), 1);
+    const challenge = await earlierChallenge(fc.id, alice.id, bob.id);
 
     const forbiddenAccept = await fetch(
       `${base}/api/v1/gamers/games/${fc.id}/challenges/${challenge.id}/accept`,
@@ -485,12 +455,7 @@ test("G3 challenges enforce ownership, same-game/open rules, duplicate safety an
       arenaBody.items.some((item) => item.id === challenge.id && item.status === "ACCEPTED"),
     );
 
-    const second = await fetch(
-      `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-      authenticatedPost(aliceCookie, { challengedProfileId: bob.id }),
-    );
-    assert.equal(second.status, 201);
-    const secondChallenge = (await second.json()) as { id: string };
+    const secondChallenge = await earlierChallenge(fc.id, alice.id, bob.id);
     const cancel = await fetch(
       `${base}/api/v1/gamers/games/${fc.id}/challenges/${secondChallenge.id}/cancel`,
       authenticatedPost(aliceCookie),
@@ -498,42 +463,13 @@ test("G3 challenges enforce ownership, same-game/open rules, duplicate safety an
     assert.equal(cancel.status, 200);
     assert.equal(((await cancel.json()) as { status: string }).status, "CANCELLED");
 
-    const third = await fetch(
-      `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-      authenticatedPost(bobCookie, { challengedProfileId: alice.id }),
-    );
-    assert.equal(third.status, 201);
-    const thirdChallenge = (await third.json()) as { id: string };
+    const thirdChallenge = await earlierChallenge(fc.id, bob.id, alice.id);
     const decline = await fetch(
       `${base}/api/v1/gamers/games/${fc.id}/challenges/${thirdChallenge.id}/decline`,
       authenticatedPost(aliceCookie),
     );
     assert.equal(decline.status, 200);
     assert.equal(((await decline.json()) as { status: string }).status, "DECLINED");
-
-    const fourth = await fetch(
-      `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-      authenticatedPost(aliceCookie, { challengedProfileId: bob.id }),
-    );
-    assert.equal(fourth.status, 201);
-    const fourthChallenge = (await fourth.json()) as { id: string };
-    await fetch(
-      `${base}/api/v1/gamers/games/${fc.id}/challenges/${fourthChallenge.id}/cancel`,
-      authenticatedPost(aliceCookie),
-    );
-
-    const concurrentPair = await Promise.all([
-      fetch(
-        `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-        authenticatedPost(aliceCookie, { challengedProfileId: bob.id }),
-      ),
-      fetch(
-        `${base}/api/v1/gamers/games/${fc.id}/challenges`,
-        authenticatedPost(bobCookie, { challengedProfileId: alice.id }),
-      ),
-    ]);
-    assert.deepEqual(concurrentPair.map((response) => response.status).sort(), [201, 409]);
-    assert.equal(await db.gamerChallenge.count({ where: { gameId: fc.id, status: "PENDING" } }), 1);
 
     const inactiveCreate = await fetch(
       `${base}/api/v1/gamers/games`,

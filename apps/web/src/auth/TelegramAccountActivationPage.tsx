@@ -3,11 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import { DeviceLocationPermissionControl } from "@hooma/frontend/maps";
 import { useHoomaFrontend } from "@hooma/frontend/shell";
 import {
-  completeGamerSignupOnboarding,
-  GamerSignupFields,
-  useGamerSignupSelection,
-  validateGamerSignupSelection,
-} from "./GamerSignupOnboarding";
+  completeAthleteSignup,
+  AthleteSignupFields,
+  useAthleteSignupSelection,
+  validateAthleteSignupSelection,
+} from "./AthleteSignupOnboarding";
 
 function safeReturnTo(): string {
   const value = new URLSearchParams(window.location.search).get("returnTo");
@@ -19,7 +19,7 @@ export function TelegramAccountActivationPage() {
   const { t } = useProfileText();
   const { api, transport, createAccountFromDeliveryIdentity } = useHoomaFrontend();
   const returnTo = useMemo(safeReturnTo, []);
-  const gamerOnboarding = useGamerSignupSelection();
+  const athleteSignup = useAthleteSignupSelection();
   const [checking, setChecking] = useState(true);
   const [creating, setCreating] = useState(false);
   const [accountCreated, setAccountCreated] = useState(false);
@@ -47,7 +47,7 @@ export function TelegramAccountActivationPage() {
   }, [api, returnTo]);
 
   async function createAccount() {
-    const validationError = validateGamerSignupSelection(gamerOnboarding.selection, t);
+    const validationError = validateAthleteSignupSelection(athleteSignup.selection, t);
     if (validationError) {
       setError(validationError);
       return;
@@ -61,14 +61,14 @@ export function TelegramAccountActivationPage() {
       created = true;
       setAccountCreated(true);
       await api.identity.me();
-      await completeGamerSignupOnboarding(gamerOnboarding.selection, transport);
+      await completeAthleteSignup(athleteSignup.selection, transport);
       window.location.replace(
-        returnTo !== "/" ? returnTo : gamerOnboarding.selection.enabled ? "/gamers" : "/",
+        returnTo !== "/" ? returnTo : athleteSignup.selection.enabled ? "/gamers" : "/",
       );
     } catch (reason) {
       const message =
         reason instanceof Error ? reason.message : t("unableToCreateYourHoomaAccount");
-      setError(created ? t("accountReadyGamerSetupIncomplete", { message }) : message);
+      setError(created ? t("accountReadyAthleteSetupIncomplete", { message }) : message);
     } finally {
       setCreating(false);
     }
@@ -80,23 +80,16 @@ export function TelegramAccountActivationPage() {
         <p className="eyebrow">{t("hoomaAccount")}</p>
         <h2>{t("createYourHoomaProfile")}</h2>
         <p>{t("guestBrowsingHelp")}</p>
-        {!accountCreated ? <GamerSignupFields onboarding={gamerOnboarding} /> : null}
+        {!accountCreated ? <AthleteSignupFields onboarding={athleteSignup} /> : null}
         {!checking && !accountCreated ? <DeviceLocationPermissionControl /> : null}
         {checking ? <p className="status">{t("checkingYourHoomaAccount")}</p> : null}
         {!checking && !accountCreated ? (
-          <button
-            type="button"
-            disabled={
-              creating ||
-              (gamerOnboarding.selection.enabled && gamerOnboarding.selection.gamesLoading)
-            }
-            onClick={() => void createAccount()}
-          >
+          <button type="button" disabled={creating} onClick={() => void createAccount()}>
             {creating ? t("creating") : t("createHoomaAccount")}
           </button>
         ) : null}
         {accountCreated ? (
-          <a href="/gamers">{t("continueToGamers")}</a>
+          <a href="/gamers">{t("continueToArena")}</a>
         ) : (
           <a href={returnTo}>{t("keepBrowsing")}</a>
         )}

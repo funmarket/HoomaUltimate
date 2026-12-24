@@ -44,10 +44,10 @@ const profile = {
   checkingYourHoomaAccount: "Verifica del tuo account HOOMA…",
   creating: "Creazione…",
   createHoomaAccount: "Crea un account HOOMA",
-  continueToGamers: "Vai a Gamers",
+  continueToArena: "Vai ad Arena",
   keepBrowsing: "Continua a esplorare",
-  accountReadyGamerSetupIncomplete:
-    "Il tuo account HOOMA è stato creato, ma la configurazione Gamer non è completa: {{message}}",
+  accountReadyAthleteSetupIncomplete:
+    "Il tuo account HOOMA è stato creato, ma la configurazione Athlete non è completa: {{message}}",
   loadingProfile: "Caricamento profilo…",
   unableToLoadYourHoomaProfile: "Impossibile caricare il tuo profilo HOOMA.",
   signInToViewYourHoomaProfile: "Accedi per vedere il tuo profilo HOOMA.",
@@ -170,18 +170,13 @@ const profile = {
   intermediate: "Intermedio",
   advanced: "Avanzato",
   mixed: "Misto",
-  imAGamer: "Sono Gamer",
-  gamesIPlay: "I miei giochi",
-  gamerSetupHelp:
-    "Scegli almeno un gioco e inserisci il nome che usi lì. HOOMA crea subito i profili di gioco, così non dovrai configurarli di nuovo in Gamers.",
-  loadingGames: "Caricamento giochi…",
-  noGamerGamesAreAvailableYet: "Nessun gioco Gamer disponibile al momento.",
-  gamerHandle: "Nome in {{game}}",
-  showMySelectedGameProfilesInChallengers: "Mostra i profili di gioco selezionati in Challengers",
-  gamerSetupGamesUnavailable: "Impossibile caricare i giochi Gamer. Riprova prima di continuare.",
-  gamerSetupGameRequired:
-    "Scegli almeno un gioco per completare la configurazione Gamer durante l’iscrizione.",
-  gamerSetupHandleRequired: "Inserisci il tuo nome in {{game}}.",
+  imAnAthlete: "Sono un atleta",
+  sportsIDo: "I miei sport",
+  athleteSetupHelp: "I tuoi sport restano privati. Il tuo profilo mostra che sei un atleta.",
+  athletePrivateConsent: "Accetto di salvare i miei sport in privato.",
+  athleteSetupSportRequired: "Scegli almeno uno sport.",
+  athleteSetupConsentRequired:
+    "Accetta di salvare i tuoi sport in privato oppure disattiva “Sono un atleta”.",
 } satisfies ProfileCatalog;
 
 export default profile;

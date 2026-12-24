@@ -144,30 +144,8 @@ function mapAccessRecord(row: SelectedChallenge): GamerChallengeAccessRecord | n
   };
 }
 
-function isUniqueConstraint(error: unknown): boolean {
-  return Boolean(error && typeof error === "object" && "code" in error && error.code === "P2002");
-}
-
 export class PrismaGamerChallengeRepository implements GamerChallengeRepository {
   constructor(private readonly db: PrismaClient) {}
-
-  async createPending(input: {
-    gameId: string;
-    challengerProfileId: string;
-    challengedProfileId: string;
-    pairKey: string;
-  }): Promise<GamerChallengeRecord | null> {
-    try {
-      const row = (await this.db.gamerChallenge.create({
-        data: input,
-        select: challengeSelect,
-      })) as SelectedChallenge;
-      return mapChallenge(row);
-    } catch (error) {
-      if (isUniqueConstraint(error)) return null;
-      throw error;
-    }
-  }
 
   async getAccessRecord(challengeId: string): Promise<GamerChallengeAccessRecord | null> {
     const row = (await this.db.gamerChallenge.findUnique({
