@@ -160,6 +160,14 @@ function transportRoutes(
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
+    // Naming a map point is a lookup, not a saved call.
+    if (url.pathname.endsWith("/api/v1/geolocation/reverse"))
+      return Response.json({
+        label: "12 Rue du Lac, Ariana",
+        latitude: body?.latitude,
+        longitude: body?.longitude,
+        external: { provider: "openstreetmap", names: {}, address: { locality: "Ariana" } },
+      });
     if (method !== "GET") calls.push({ method, path: url.pathname, body });
     if (url.pathname.endsWith("/api/public/v1/auth/session"))
       return session.status === 200
@@ -347,16 +355,16 @@ test("Pick Me Up offers only the current device location: no area, map, search o
   await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view) => {
     await view.findByRole("button", { name: "Use my current location", hidden: true });
     assert.equal(view.queryByLabelText("Pickup area"), null);
-    assert.equal(view.queryByLabelText("Pickup address"), null);
+    assert.equal(view.queryByLabelText("Pickup area"), null);
     assert.equal(view.queryByRole("button", { name: "Stadium", hidden: true }), null);
     assert.equal(view.queryByRole("button", { name: "HOOMA Pitches", hidden: true }), null);
   });
 });
 
-test("ordinary GENERAL requests offer a pickup address with its map and the area and no current-location control", async () => {
+test("ordinary GENERAL requests enter the pickup area like an address and no current-location control", async () => {
   await withRequestPage({ search: "?context=GENERAL" }, async (view) => {
     await view.findByLabelText("Pickup area");
-    assert.ok(view.getByLabelText("Pickup address"));
+    assert.ok(view.getByLabelText("Pickup area"));
     assert.equal(
       view.queryByRole("button", { name: "Use my current location", hidden: true }),
       null,
@@ -1077,30 +1085,58 @@ test("Off The Game lists its pickup venue before the ordinary destination; Stadi
   });
 });
 
-test("only the public destination picker describes selected points; the Stadium pickup picker never offers address lookup", async () => {
+test("the pickup and destination pickers both name a point picked on the map", async () => {
   await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
     clickButton(view, "Off The Game");
     clickButton(view, "Stadium");
-    const lookup = "Look up address for selected point";
     const automatic = "Look up addresses automatically as I move the point";
+    for (const index of [0, 1]) {
+      rtl.fireEvent.click(
+        view.getAllByRole("button", { name: "MAP", hidden: true })[index] as HTMLElement,
+      );
+      await view.findByRole("button", {
+        name: "Look up address for selected point",
+        hidden: true,
+      });
+      assert.equal((view.getByLabelText(automatic) as HTMLInputElement).checked, true);
+      rtl.fireEvent.click(view.getByRole("button", { name: "Cancel", hidden: true }));
+    }
+  });
+});
 
-    rtl.fireEvent.click(
-      view.getAllByRole("button", { name: "MAP", hidden: true })[0] as HTMLElement,
-    );
-    await view.findByLabelText("Address or place");
-    assert.equal(
-      view.queryByRole("button", { name: lookup, hidden: true }),
-      null,
-      "private pickup: no lookup",
-    );
-    assert.equal(view.queryByLabelText(automatic), null);
-    rtl.fireEvent.click(view.getByRole("button", { name: "Cancel", hidden: true }));
+test("a pickup picked on the map keeps the spot private and shares only its town", async () => {
+  const spot = { label: "12 Rue du Lac, Ariana", latitude: 36.86, longitude: 10.19 };
+  await withRequestPage(
+    { search: "?context=GENERAL", searchResults: [spot] },
+    async (view, calls) => {
+      await fillDestination(view);
+      rtl.fireEvent.click(
+        view.getAllByRole("button", { name: "MAP", hidden: true })[0] as HTMLElement,
+      );
+      rtl.fireEvent.change(await view.findByLabelText("Address or place"), {
+        target: { value: "Rue du Lac" },
+      });
+      rtl.fireEvent.click(view.getByRole("button", { name: "Search", hidden: true }));
+      rtl.fireEvent.click(await view.findByRole("button", { name: spot.label, hidden: true }));
+      rtl.fireEvent.click(view.getByRole("button", { name: "Confirm location", hidden: true }));
+      await view.findByText("Others see only: Ariana");
+      submitForm(view);
+      await waitForRequest(calls);
+      const body = calls.find((call) => call.path.endsWith("/api/v1/rides/requests"))?.body;
+      assert.equal(body?.pickupAreaLabel, "Ariana");
+      assert.deepEqual(body?.pickupLocation, spot);
+    },
+  );
+});
 
-    rtl.fireEvent.click(
-      view.getAllByRole("button", { name: "MAP", hidden: true })[1] as HTMLElement,
-    );
-    await view.findByRole("button", { name: lookup, hidden: true });
-    assert.equal((view.getByLabelText(automatic) as HTMLInputElement).checked, true);
+test("a typed pickup area is shared as written, with no private point", async () => {
+  await withRequestPage({ search: "?context=GENERAL" }, async (view, calls) => {
+    await fillDestination(view);
+    rtl.fireEvent.change(view.getByLabelText("Pickup area"), { target: { value: "La Marsa" } });
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(calls[0]?.body?.pickupAreaLabel, "La Marsa");
+    assert.equal(calls[0]?.body?.pickupLocation, null);
   });
 });
 

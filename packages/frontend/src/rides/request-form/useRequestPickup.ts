@@ -76,7 +76,7 @@ export function useRequestPickup({ editing }: { readonly editing: boolean }) {
     setPickupMode(request.pickupEventId ? "EVENT" : request.pickupPlaceId ? "PLACE" : "MANUAL");
     setPickupAreaLabel(request.pickupAreaLabel);
     setPickupLocation(request.pickupLocation ?? null);
-    setAddressText(request.pickupLocation?.label ?? "");
+    setAddressText(request.pickupLocation?.label ?? request.pickupAreaLabel);
     setPickupPlaceId(request.pickupPlaceId ?? "");
     setPickupEventId(request.pickupEventId ?? "");
   }, []);

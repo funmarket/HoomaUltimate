@@ -1,7 +1,8 @@
 import { RideApprovedPlaceSelect } from "../RideApprovedPlaceSelect";
 import { RideChoiceSwitch } from "../RideChoiceSwitch";
 import { RideEventSelect } from "../RideEventSelect";
-import { ManualPickupFields } from "./ManualPickupFields";
+import { PickupAreaField } from "./PickupAreaField";
+import { StadiumPickupFields } from "./StadiumPickupFields";
 import { eventAreaLabel, pickupFromPlace, type PickupMode } from "./pickup";
 import type { useRequestPickup } from "./useRequestPickup";
 
@@ -84,24 +85,20 @@ export function RequestPickupFields({
           }
         />
         {pickupSelectors}
-        {pickup.mode === "MANUAL" ? (
-          <ManualPickupFields pickup={pickup} label="Stadium name or location" addressRequired />
-        ) : null}
+        {pickup.mode === "MANUAL" ? <StadiumPickupFields pickup={pickup} /> : null}
       </>
     ) : null;
-  /** An ordinary pickup: a private address and a public area. A stored Place or Event is kept until replaced. */
+  /** An ordinary pickup: one field, separate from the destination. A stored Place or Event is kept until replaced. */
   const ordinaryPickup =
     pickupOptions.length === 0 ? (
       <>
         {pickupSelectors}
         {pickup.mode !== "MANUAL" ? (
           <button type="button" className="ride-action" onClick={() => pickup.chooseMode("MANUAL")}>
-            Use my own pickup address instead
+            Enter my own pickup area instead
           </button>
         ) : null}
-        {pickup.mode === "MANUAL" && !pickMeUp ? (
-          <ManualPickupFields pickup={pickup} label="Pickup address" />
-        ) : null}
+        {pickup.mode === "MANUAL" && !pickMeUp ? <PickupAreaField pickup={pickup} /> : null}
       </>
     ) : null;
   return part === "venue" ? pickupVenue : ordinaryPickup;

@@ -1,48 +1,33 @@
 import { useRef } from "react";
-import { useHoomaFrontend } from "../../context";
-import { reverseLocation } from "../../maps/location-api";
 import { AddressField } from "../RideDestinationFields";
 import type { useRequestPickup } from "./useRequestPickup";
+import { useTownName } from "./useTownName";
 
-/**
- * A pickup the passenger names: an address searched or picked on the map, and the public area.
- * The address stays private; only the area is public, so the map fills it with the town alone.
- */
-export function ManualPickupFields({
+/** A Match Day stadium pickup: its private location, and the public area on its own. */
+export function StadiumPickupFields({
   pickup,
-  label,
-  addressRequired = false,
 }: {
   readonly pickup: ReturnType<typeof useRequestPickup>;
-  readonly label: string;
-  readonly addressRequired?: boolean;
 }) {
-  const { transport } = useHoomaFrontend();
+  const town = useTownName();
   // An area the map filled may be replaced by the next map choice; a typed one is never touched.
   const filledArea = useRef("");
   const areaRef = useRef(pickup.areaLabel);
   areaRef.current = pickup.areaLabel;
 
-  async function fillArea(point: { readonly latitude: number; readonly longitude: number }) {
-    try {
-      const found = await reverseLocation(transport, point);
-      const town = found?.external?.address.locality;
-      const current = areaRef.current.trim();
-      if (!town || (current && current !== filledArea.current)) return;
-      filledArea.current = town;
-      pickup.setAreaLabel(town);
-    } catch {
-      // The area stays for the passenger to type; the confirmed point is already kept.
-    }
-  }
+  const fillArea = (found: string) => {
+    const current = areaRef.current.trim();
+    if (current && current !== filledArea.current) return;
+    filledArea.current = found;
+    pickup.setAreaLabel(found);
+  };
 
   return (
     <>
       <AddressField
-        label={label}
+        label="Stadium name or location"
         text={pickup.addressText}
         location={pickup.location}
-        required={addressRequired}
         describePoints
         prefillSearch={false}
         preserveLabelOnMove={false}
@@ -57,7 +42,7 @@ export function ManualPickupFields({
             latitude: point.latitude,
             longitude: point.longitude,
           });
-          void fillArea(point);
+          void town.name(point, fillArea);
         }}
       />
       <label className="play-field">
@@ -70,7 +55,7 @@ export function ManualPickupFields({
           required
         />
       </label>
-      <small>Only this general area is public. The pickup address stays private.</small>
+      <small>Only this general area is public. The stadium location stays private.</small>
     </>
   );
 }
