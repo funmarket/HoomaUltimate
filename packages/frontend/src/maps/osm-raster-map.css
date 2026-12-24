@@ -254,17 +254,32 @@
 .osm-track-mark--start {
   background: var(--app-lime);
 }
+/* Start is round; finish is a chequered square, so colour is not the only difference. */
+.osm-track-mark--start {
+  width: 20px;
+  height: 20px;
+}
 .osm-track-mark--finish {
-  background: #222;
+  border-radius: 3px;
+  background: repeating-conic-gradient(#222 0 25%, #fff 0 50%) 0 0 / 10px 10px;
 }
 .osm-track-mark--here {
   background: var(--hooma-palette-info);
 }
 
 /* A run is watched at arm's length: the live map takes about half of a phone screen. */
+/* The page around it may set --osm-live-height when it has less room. */
 .osm-live-track .osm-map-canvas,
 .osm-live-track .osm-map-message {
-  height: clamp(280px, 50vh, 560px);
+  height: var(--osm-live-height, clamp(280px, 50vh, 560px));
+}
+.osm-live-track .osm-map-canvas-wrap,
+.osm-live-track .osm-map-message {
+  min-height: 0;
+}
+.osm-live-track .osm-map-controls button {
+  width: 48px;
+  height: 48px;
 }
 .osm-track-mark--km {
   display: grid;

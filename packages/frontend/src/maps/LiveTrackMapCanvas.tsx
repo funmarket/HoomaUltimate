@@ -148,7 +148,7 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
           [Math.min(...longitudes), Math.min(...latitudes)],
           [Math.max(...longitudes), Math.max(...latitudes)],
         ],
-        { padding: 35, maxZoom: 17, duration: 0 },
+        { padding: 48, maxZoom: 17, duration: 0 },
       );
     }
     if (points.length > 1) fitted.current = true;
@@ -165,6 +165,8 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
       map = new MapLibreMap({
         container: container.current,
         ...osmMapOptions,
+        // One finger pans a map being run with; a finished one sits in a page that must scroll.
+        cooperativeGestures: Boolean(initial.finished),
         style: osmRasterStyle,
         center: [center.longitude, center.latitude],
         zoom: 16,
@@ -202,7 +204,17 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
         map.remove();
       }
     };
-  }, [retryKey]);
+  }, [retryKey, props.finished]);
+
+  useEffect(() => {
+    if (!mapError) return;
+    const retry = () => {
+      setMapError(false);
+      setRetryKey((key) => key + 1);
+    };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [mapError]);
 
   useEffect(draw, [props.segments, props.current, props.follow, props.finished]);
 

@@ -1,5 +1,5 @@
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { OsmCredit } from "./OsmCredit";
 
 export interface LiveTrackMapProps {
@@ -23,9 +23,27 @@ export function LiveTrackMap(props: LiveTrackMapProps) {
   const located = Boolean(props.current) || props.segments.some((part) => part.length > 0);
   const [Canvas, setCanvas] = useState<ComponentType<LiveTrackMapProps> | null>(null);
   const [failed, setFailed] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine !== false);
+  // A map already on screen stays when the signal drops; a new one needs a connection.
+  const shown = useRef(false);
+  const offline = !online && !shown.current;
+  if (located && Canvas && !offline) shown.current = true;
 
   useEffect(() => {
-    if (!located || Canvas) return;
+    const changed = () => {
+      setOnline(navigator.onLine !== false);
+      setFailed(false);
+    };
+    window.addEventListener("online", changed);
+    window.addEventListener("offline", changed);
+    return () => {
+      window.removeEventListener("online", changed);
+      window.removeEventListener("offline", changed);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!located || Canvas || offline || failed) return;
     let active = true;
     void import("./LiveTrackMapCanvas")
       .then((module) => {
@@ -37,18 +55,18 @@ export function LiveTrackMap(props: LiveTrackMapProps) {
     return () => {
       active = false;
     };
-  }, [located, Canvas]);
+  }, [located, Canvas, offline, failed]);
 
   return (
     <section className="osm-map-section osm-live-track" aria-label={props.label}>
-      {failed ? (
+      {failed || offline ? (
         (props.failureFallback ?? <p className="osm-map-message">Interactive map unavailable.</p>)
       ) : located && Canvas ? (
         <Canvas {...props} />
       ) : (
         <div className="osm-map-message">{props.waiting}</div>
       )}
-      {!failed && located && Canvas ? <OsmCredit /> : null}
+      {!failed && !offline && located && Canvas ? <OsmCredit /> : null}
     </section>
   );
 }
