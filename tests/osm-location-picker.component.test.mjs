@@ -428,16 +428,40 @@ test("typing searches once after a pause; short and prefilled text never search"
     assert.deepEqual(searches, []);
     for (const value of ["Tun", "Tuni", "Tunis"]) {
       fireEvent.change(input, { target: { value } });
-      act(() => t.mock.timers.tick(400));
+      act(() => t.mock.timers.tick(200));
     }
     assert.deepEqual(searches, []);
-    await act(async () => t.mock.timers.tick(1_000));
+    await act(async () => t.mock.timers.tick(100));
     assert.deepEqual(searches, ["Tunis"]);
     assert.ok(view.getByText("Tunis result"));
     fireEvent.change(input, { target: { value: "Sfax" } });
     fireEvent.click(view.getByText("Search"));
     await act(async () => t.mock.timers.tick(5_000));
     assert.deepEqual(searches, ["Tunis", "Sfax"]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a query shorter than three characters is never sent, by button or Enter", async () => {
+  const searches = [];
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: null,
+      searchLocations: async (query) => {
+        searches.push(query);
+        return [];
+      },
+      onConfirm() {},
+      onCancel() {},
+    }),
+  );
+  try {
+    const input = view.getByLabelText("Address or place");
+    fireEvent.change(input, { target: { value: " Tu " } });
+    assert.equal(view.getByText("Search").disabled, true);
+    await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
+    assert.deepEqual(searches, []);
   } finally {
     cleanup();
   }

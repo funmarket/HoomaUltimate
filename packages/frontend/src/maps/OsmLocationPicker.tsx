@@ -1,4 +1,7 @@
-import type { GeographicLocationCandidate } from "@hooma/contracts/geolocation";
+import {
+  minLocationSearchLength,
+  type GeographicLocationCandidate,
+} from "@hooma/contracts/geolocation";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Map as MapLibreMap, Marker, NavigationControl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -17,8 +20,7 @@ import { observeOsmMapFailure } from "./observe-osm-map-failure";
 import { osmMapOptions, osmRasterStyle, tileFreeRouteStyle } from "./osm-raster-style";
 
 /** The server paces provider requests about one second apart; typing faster than that must not queue. */
-const AUTO_SEARCH_DELAY_MS = 1_000;
-const AUTO_SEARCH_MIN_LENGTH = 3;
+const AUTO_SEARCH_DELAY_MS = 300;
 
 export type MapPoint = GeographicCoordinates;
 export type LocationSearchResult = GeographicLocationCandidate;
@@ -129,7 +131,7 @@ export function OsmLocationPicker({
 
   /** Search while typing: one request after the typing pauses; prefilled text never starts one. */
   function scheduleAutoSearch(value: string) {
-    if (value.trim().length < AUTO_SEARCH_MIN_LENGTH) return;
+    if (value.trim().length < minLocationSearchLength) return;
     autoSearchTimer.current = setTimeout(() => {
       autoSearchTimer.current = null;
       void findLocationsRef.current?.();
@@ -346,8 +348,8 @@ export function OsmLocationPicker({
 
   async function findLocations() {
     const query = search.trim();
-    if (localOnly || !searchLocations || !activeRef.current || !query || pending === "search")
-      return;
+    if (localOnly || !searchLocations || !activeRef.current || pending === "search") return;
+    if (query.length < minLocationSearchLength) return;
     setError("");
     setResults([]);
     setPending("search");
@@ -642,7 +644,7 @@ export function OsmLocationPicker({
           </label>
           <button
             type="button"
-            disabled={!search.trim() || pending === "search"}
+            disabled={search.trim().length < minLocationSearchLength || pending === "search"}
             onClick={() => void findLocations()}
           >
             Search

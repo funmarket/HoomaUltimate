@@ -1,8 +1,11 @@
 import { z } from "zod";
 import type { GeoJsonPosition } from "./geolocation/coordinates.js";
 
+/** Shortest address query the server sends to the geocoder. */
+export const minLocationSearchLength = 3;
+
 export const locationSearchInputSchema = z
-  .object({ query: z.string().trim().min(1).max(200) })
+  .object({ query: z.string().trim().min(minLocationSearchLength).max(200) })
   .strict();
 
 export const locationReverseInputSchema = z
