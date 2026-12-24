@@ -1747,6 +1747,7 @@ test("recent Ride request preview refresh leaves the creation form draft intact"
       );
     return Response.json({});
   };
+  await (await import("@hooma/ui/i18n")).prepareInterfaceOverlay("play", "en");
   const view = render(
     React.createElement(
       HoomaFrontendProvider,

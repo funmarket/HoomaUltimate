@@ -53,9 +53,10 @@ export function RideEventSelect({
   }, [eventApi, playApi, source]);
 
   return (
-    <label className="ride-field">
+    <label className="play-field">
       <span>{label}</span>
       <select
+        className="play-input"
         value={value}
         required
         onChange={(event) =>

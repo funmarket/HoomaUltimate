@@ -22,7 +22,7 @@ export function RideChoiceSwitch({
   readonly onSelect?: (id: string) => void;
 }) {
   return (
-    <nav className="ride-segmented" aria-label={label}>
+    <nav className="play-options play-options--switch" aria-label={label}>
       {options.map((option) => {
         const selected = option.id === selectedId;
         const body = (
@@ -34,7 +34,7 @@ export function RideChoiceSwitch({
         return option.href ? (
           <a
             key={option.id}
-            className="ride-segmented__option"
+            className="play-option"
             href={option.href}
             aria-current={selected ? "true" : undefined}
           >
@@ -44,7 +44,7 @@ export function RideChoiceSwitch({
           <button
             key={option.id}
             type="button"
-            className="ride-segmented__option"
+            className="play-option"
             aria-pressed={selected}
             onClick={() => onSelect?.(option.id)}
           >

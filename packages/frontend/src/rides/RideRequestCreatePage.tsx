@@ -396,9 +396,10 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
    */
   const publicPickupArea = (
     <>
-      <label className="ride-field">
+      <label className="play-field">
         <span>Pickup area</span>
         <input
+          className="play-input"
           value={pickupAreaLabel}
           onChange={(event) => setPickupAreaLabel(event.target.value)}
           placeholder="Public area only, not an exact private address"
@@ -453,7 +454,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
       <>
         {pickupSelectors}
         {pickupMode !== "MANUAL" ? (
-          <button type="button" className="ride-button" onClick={() => choosePickupMode("MANUAL")}>
+          <button type="button" className="ride-action" onClick={() => choosePickupMode("MANUAL")}>
             Use a private point instead
           </button>
         ) : null}
@@ -560,9 +561,10 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   );
   const departureField = (
     <>
-      <label className="ride-field">
+      <label className="play-field">
         <span>Desired departure</span>
         <input
+          className="play-input"
           type="datetime-local"
           value={desiredDepartureAt}
           onChange={(event) => setDesiredDepartureAt(event.target.value)}
@@ -573,9 +575,10 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   );
   const passengerField = (
     <>
-      <label className="ride-field">
+      <label className="play-field">
         <span>Passengers</span>
         <input
+          className="play-input"
           type="number"
           min="1"
           inputMode="numeric"
@@ -593,9 +596,10 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   );
   const expiresField = (
     <>
-      <label className="ride-field">
+      <label className="play-field">
         <span>Request expires</span>
         <input
+          className="play-input"
           type="datetime-local"
           value={expiresAt}
           onChange={(event) => setExpiresAt(event.target.value)}
@@ -606,9 +610,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
   );
   const noteField = (
     <>
-      <label className="ride-field">
+      <label className="play-field">
         <span>Note</span>
-        <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={3} />
+        <textarea
+          className="play-input"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          rows={3}
+        />
       </label>
     </>
   );
@@ -706,24 +715,24 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
                 : `Your request is live from ${savedRequest.pickupAreaLabel}. You can review or edit it in My Rides.`}
             </p>
             <div className="ride-actions">
-              <a className="ride-button ride-button--primary" href="/rides/mine">
+              <a className="ride-action ride-action--primary" href="/rides/mine">
                 Back to My Rides
               </a>
               {!editing ? (
-                <a className="ride-button" href={createAnotherHref}>
+                <a className="ride-action" href={createAnotherHref}>
                   Create another
                 </a>
               ) : null}
             </div>
           </section>
         ) : readOnly ? null : (
-          <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
+          <form className="play-form play-form--page" onSubmit={submit}>
             {switchFields}
-            <section className="ride-form-section">
+            <section className="ride-group">
               {routeFields}
               {departureField}
             </section>
-            <section className="ride-form-section">
+            <section className="ride-group">
               <p className="eyebrow">SEATS</p>
               {passengerField}
             </section>
@@ -733,14 +742,14 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
               editing={editing}
               existingRequest={existingRequest}
             />
-            <section className="ride-form-section">
+            <section className="ride-group">
               <p className="eyebrow">DETAILS</p>
               {expiresField}
               {noteField}
             </section>
             {error ? <p className="error">{error}</p> : null}
             <button
-              className="ride-button ride-button--primary"
+              className="ride-action ride-action--primary"
               type="submit"
               data-light-action="positive"
               disabled={saving || audience.invalid}

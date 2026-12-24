@@ -293,7 +293,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             <RideCompensationBadge terms={existingOffer.compensationTerms} />
             <p>This Ride offer is read-only.</p>
             <a
-              className="ride-button ride-button--primary"
+              className="ride-action ride-action--primary"
               href={`/rides/offers/${existingOffer.id}`}
             >
               View offer
@@ -306,9 +306,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
 
   const routeFields = (
     <>
-      <label className="ride-field">
+      <label className="play-field">
         <span>Where are you leaving from?</span>
         <input
+          className="play-input"
           value={originAreaLabel}
           onChange={(event) => setOriginAreaLabel(event.target.value)}
           placeholder="Lac 2, downtown, north gate..."
@@ -337,9 +338,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     </>
   );
   const departureField = (
-    <label className="ride-field">
+    <label className="play-field">
       <span>Departure</span>
       <input
+        className="play-input"
         type="datetime-local"
         value={departureAt}
         onChange={(event) => setDepartureAt(event.target.value)}
@@ -357,10 +359,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     />
   );
   const vehicleFields = (
-    <section className="ride-form-section">
+    <section className="ride-group">
       <p className="eyebrow">VEHICLE</p>
       <button
-        className="ride-button"
+        className="ride-action"
         type="button"
         disabled={saving || loadingDefaultVehicle}
         onClick={() => void useDefaultVehicle()}
@@ -368,7 +370,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         {loadingDefaultVehicle ? "Loading saved vehicle…" : "Use my saved vehicle"}
       </button>
       {defaultVehicleAvailable ? (
-        <label className="ride-field">
+        <label className="play-field">
           <input
             type="checkbox"
             checked={copyDefaultVehiclePhoto}
@@ -378,9 +380,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         </label>
       ) : null}
       <div className="ride-form__grid">
-        <label className="ride-field">
+        <label className="play-field">
           <span>Vehicle make</span>
           <input
+            className="play-input"
             value={vehicleMake}
             onChange={(event) => {
               setRegisteredVehicleReviewedAt(undefined);
@@ -388,9 +391,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             }}
           />
         </label>
-        <label className="ride-field">
+        <label className="play-field">
           <span>Vehicle model</span>
           <input
+            className="play-input"
             value={vehicleModel}
             onChange={(event) => {
               setRegisteredVehicleReviewedAt(undefined);
@@ -398,9 +402,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             }}
           />
         </label>
-        <label className="ride-field">
+        <label className="play-field">
           <span>Vehicle year</span>
           <input
+            className="play-input"
             type="number"
             inputMode="numeric"
             min="1886"
@@ -412,9 +417,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             }}
           />
         </label>
-        <label className="ride-field">
+        <label className="play-field">
           <span>Vehicle color</span>
           <input
+            className="play-input"
             value={vehicleColor}
             onChange={(event) => {
               setRegisteredVehicleReviewedAt(undefined);
@@ -424,7 +430,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         </label>
       </div>
       {!editing ? (
-        <label className="ride-field">
+        <label className="play-field">
           <span>Optional vehicle photo</span>
           <input
             ref={vehiclePhotoInput}
@@ -446,7 +452,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           ) : null}
           {vehiclePhotoFile ? (
             <button
-              className="ride-button"
+              className="ride-action"
               type="button"
               disabled={saving}
               onClick={() => {
@@ -462,9 +468,14 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     </section>
   );
   const noteField = (
-    <label className="ride-field">
+    <label className="play-field">
       <span>Note</span>
-      <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={3} />
+      <textarea
+        className="play-input"
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        rows={3}
+      />
     </label>
   );
 
@@ -561,28 +572,29 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             )}
             <div className="ride-actions">
               <a
-                className="ride-button ride-button--primary"
+                className="ride-action ride-action--primary"
                 href={`/rides/offers/${savedOffer.id}`}
               >
                 Manage offer
               </a>
-              <a className="ride-button" href={editing ? "/rides/mine" : createAnotherHref}>
+              <a className="ride-action" href={editing ? "/rides/mine" : createAnotherHref}>
                 {editing ? "Back to My Rides" : "Create another"}
               </a>
             </div>
           </section>
         ) : (
-          <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
-            <section className="ride-form-section">
+          <form className="play-form play-form--page" onSubmit={submit}>
+            <section className="ride-group">
               {routeFields}
               {departureField}
             </section>
             {stopsFields}
-            <section className="ride-form-section">
+            <section className="ride-group">
               <p className="eyebrow">SEATS</p>
-              <label className="ride-field">
+              <label className="play-field">
                 <span>Available seats</span>
                 <input
+                  className="play-input"
                   type="number"
                   min="1"
                   inputMode="numeric"
@@ -594,13 +606,13 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             </section>
             {priceFields}
             {vehicleFields}
-            <section className="ride-form-section">
+            <section className="ride-group">
               <p className="eyebrow">DETAILS</p>
               {noteField}
             </section>
             {error ? <p className="error">{error}</p> : null}
             <button
-              className="ride-button ride-button--primary"
+              className="ride-action ride-action--primary"
               data-light-action="positive"
               type="submit"
               disabled={saving}

@@ -4,7 +4,6 @@ import { useEffect, type ComponentProps, type FormEvent } from "react";
 import { PlayFlowOpening } from "../events/PlayFlowOpening";
 import { PlayStepFlow } from "../events/PlayStepFlow";
 import { canPopAppHistory } from "../navigation/back-history";
-import "./ride-step-flow.css";
 
 function leaveRideFlow() {
   if (canPopAppHistory(window.history.state?.idx)) window.history.back();

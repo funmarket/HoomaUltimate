@@ -825,11 +825,12 @@ export function RideOfferDetailPage({ offerId }: { readonly offerId: string }) {
               ) : null}
             </div>
             {acceptedParticipations.length ? (
-              <form className="ride-form ride-meeting-form" onSubmit={saveMeetingPoint}>
+              <form className="ride-form play-form ride-meeting-form" onSubmit={saveMeetingPoint}>
                 <h3>Private meeting point</h3>
-                <label className="ride-field">
+                <label className="play-field">
                   <span>Accepted passenger</span>
                   <select
+                    className="play-input"
                     value={meetingParticipationId}
                     disabled={busy}
                     onChange={(event) => {
@@ -1096,11 +1097,12 @@ function PassengerParticipationPanel({
   }
 
   return (
-    <form className="ride-form panel" onSubmit={onRequestSeat}>
+    <form className="ride-form play-form panel" onSubmit={onRequestSeat}>
       <p className="eyebrow">JOIN THIS RIDE</p>
-      <label className="ride-field">
+      <label className="play-field">
         <span>Seats requested</span>
         <input
+          className="play-input"
           type="number"
           min="1"
           max={availableSeats}
@@ -1111,9 +1113,13 @@ function PassengerParticipationPanel({
         />
       </label>
       {stops.length > 0 ? (
-        <label className="ride-field">
+        <label className="play-field">
           <span>Drop-off</span>
-          <select value={dropoff} onChange={(event) => setDropoff(event.target.value)}>
+          <select
+            className="play-input"
+            value={dropoff}
+            onChange={(event) => setDropoff(event.target.value)}
+          >
             <option value="">{destinationLabel} (destination)</option>
             {stops.map((stop) => (
               <option key={stop.sequence} value={String(stop.sequence)}>

@@ -15,7 +15,7 @@ export function CurrentLocationPickup({
       <div className="ride-actions">
         <button
           type="button"
-          className="ride-button ride-button--primary"
+          className="ride-action ride-action--primary"
           onClick={pickMeUp.locate}
         >
           {pickupLocation ? "Use my current location again" : "Use my current location"}
@@ -31,7 +31,7 @@ export function CurrentLocationPickup({
           <div className="ride-actions">
             <button
               type="button"
-              className="ride-button ride-button--primary"
+              className="ride-action ride-action--primary"
               onClick={pickMeUp.confirm}
             >
               Confirm this pickup point

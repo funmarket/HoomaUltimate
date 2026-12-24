@@ -177,9 +177,10 @@ function PitchOrStadiumDestination({
 }) {
   return (
     <>
-      <label className="ride-field">
+      <label className="play-field">
         <span>Destination</span>
         <select
+          className="play-input"
           value={destination.type}
           onChange={(event) =>
             onChange(switchVenue(destination, event.target.value as RideDestinationInput["type"]))
@@ -263,7 +264,7 @@ function OrdinaryDestination({
         />
         <button
           type="button"
-          className="ride-button"
+          className="ride-action"
           onClick={() => onChange({ ...emptyDestination })}
         >
           Use an address or approved place instead
@@ -378,10 +379,11 @@ export function AddressField({
           setSuggestionsOpen(false);
       }}
     >
-      <label className="ride-field">
+      <label className="play-field">
         <span>{label}</span>
         <div className="ride-address-field__row">
           <input
+            className="play-input"
             value={text}
             onFocus={() => setSuggestionsOpen(true)}
             onChange={(event) => changeText(event.target.value)}
@@ -394,7 +396,7 @@ export function AddressField({
           {showMap ? (
             <button
               type="button"
-              className="ride-button ride-address-field__map"
+              className="ride-action ride-address-field__map"
               onClick={() => {
                 setSuggestionsOpen(false);
                 setPickerOpen(true);

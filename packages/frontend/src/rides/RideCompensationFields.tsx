@@ -101,11 +101,8 @@ export function RideCompensationFields({
   }
 
   return (
-    <section
-      className="ride-form-section ride-compensation-fields"
-      aria-labelledby="ride-terms-title"
-    >
-      <div className="ride-form-section__header">
+    <section className="ride-group ride-compensation-fields" aria-labelledby="ride-terms-title">
+      <div className="ride-group__header">
         <p className="eyebrow" id="ride-terms-title">
           {mode === "offer" ? "RIDE TERMS" : "RIDE BUDGET"}
         </p>
@@ -116,13 +113,13 @@ export function RideCompensationFields({
         </p>
       </div>
       <div
-        className="ride-segmented"
+        className="play-options play-options--switch"
         role="group"
         aria-label={mode === "offer" ? "Ride terms" : "Ride budget"}
       >
         <button
           aria-pressed={value.type === "FREE"}
-          className="ride-segmented__option"
+          className="play-option"
           type="button"
           onClick={selectFree}
         >
@@ -131,7 +128,7 @@ export function RideCompensationFields({
         {offersSplit ? (
           <button
             aria-pressed={splitSelected}
-            className="ride-segmented__option"
+            className="play-option"
             type="button"
             onClick={selectSplit}
           >
@@ -140,7 +137,7 @@ export function RideCompensationFields({
         ) : null}
         <button
           aria-pressed={cashSelected}
-          className="ride-segmented__option"
+          className="play-option"
           type="button"
           onClick={selectCash}
         >
@@ -149,9 +146,10 @@ export function RideCompensationFields({
       </div>
       {value.type === "CASH" ? (
         <div className="ride-form__grid ride-compensation-fields__cash">
-          <label className="ride-field">
+          <label className="play-field">
             <span>Amount</span>
             <input
+              className="play-input"
               inputMode="decimal"
               pattern="[0-9]+(\.[0-9]+)?"
               placeholder="10.500"
@@ -160,9 +158,10 @@ export function RideCompensationFields({
               onChange={(event) => onChange({ ...value, amount: event.target.value })}
             />
           </label>
-          <label className="ride-field">
+          <label className="play-field">
             <span>Currency</span>
             <select
+              className="play-input"
               required
               value={value.currency}
               onChange={(event) =>
@@ -177,9 +176,10 @@ export function RideCompensationFields({
             </select>
           </label>
           {mode === "offer" && !splitSelected ? (
-            <label className="ride-field">
+            <label className="play-field">
               <span>Charge</span>
               <select
+                className="play-input"
                 required
                 value={value.basis}
                 onChange={(event) =>

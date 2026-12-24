@@ -15,8 +15,8 @@ export function RequestShareFields({
 }) {
   const { t } = useHoomaTranslation();
   return (
-    <section className="ride-form-section ride-share-with">
-      <div className="ride-form-section__header">
+    <section className="ride-group ride-share-with">
+      <div className="ride-group__header">
         <p className="eyebrow">{t("rideSharing.shareWith")}</p>
       </div>
       {editing && audience.choice === "SAVED" && existingRequest ? (
@@ -25,9 +25,10 @@ export function RequestShareFields({
           <strong>{savedAudienceLabel(existingRequest, t("rideSharing.everyone"))}</strong>
         </p>
       ) : null}
-      <label className="ride-field">
+      <label className="play-field">
         <span>{t("rideSharing.shareWith")}</span>
         <select
+          className="play-input"
           value={audience.choice}
           onChange={(event) =>
             audience.choose(event.target.value as WritableRideRequestAudienceChoice)
@@ -60,9 +61,10 @@ export function RequestShareFields({
         />
       ) : null}
       {audience.choice === "ONE" ? (
-        <label className="ride-field ride-community-select">
+        <label className="play-field ride-community-select">
           <span>{t("rideSharing.one")}</span>
           <select
+            className="play-input"
             value={audience.selectedMembership ? audience.selectedCommunityId : ""}
             onChange={(event) => {
               audience.setSelectedCommunityId(event.target.value);

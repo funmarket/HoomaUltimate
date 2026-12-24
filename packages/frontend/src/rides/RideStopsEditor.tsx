@@ -61,7 +61,7 @@ export function RideStopsEditor({
     onChange(next.map((stop, sequence) => ({ ...stop, sequence })));
   };
   return (
-    <section className="ride-form-section ride-stops">
+    <section className="ride-group ride-stops">
       <p className="eyebrow">STOPS ALONG THE WAY</p>
       <small>
         Optional. Passengers see the stop names publicly; exact points are shared only with accepted
@@ -70,10 +70,10 @@ export function RideStopsEditor({
       <ol className="ride-stops__list">
         {stops.map((stop, index) => (
           <li key={stop.key} className="ride-stops__item">
-            <label className="ride-field">
+            <label className="play-field">
               <span>Stop {index + 1} area</span>
               <input
-                className="hooma-field"
+                className="play-input"
                 value={stop.areaLabel}
                 maxLength={120}
                 required
@@ -92,7 +92,7 @@ export function RideStopsEditor({
             <div className="ride-actions">
               <button
                 type="button"
-                className="ride-button"
+                className="ride-action"
                 onClick={() => move(index, -1)}
                 disabled={index === 0}
                 aria-label={`Move stop ${index + 1} up`}
@@ -101,7 +101,7 @@ export function RideStopsEditor({
               </button>
               <button
                 type="button"
-                className="ride-button"
+                className="ride-action"
                 onClick={() => move(index, 1)}
                 disabled={index === stops.length - 1}
                 aria-label={`Move stop ${index + 1} down`}
@@ -110,7 +110,7 @@ export function RideStopsEditor({
               </button>
               <button
                 type="button"
-                className="ride-button"
+                className="ride-action"
                 onClick={() => onChange(stops.filter((_, at) => at !== index))}
               >
                 Remove
@@ -122,7 +122,7 @@ export function RideStopsEditor({
       {stops.length < RIDE_MAX_WAYPOINTS ? (
         <button
           type="button"
-          className="ride-button"
+          className="ride-action"
           onClick={() =>
             onChange([
               ...stops,
