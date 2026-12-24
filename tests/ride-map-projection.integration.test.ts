@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient, PrismaClient } from "@hooma/database";
-import {
-  PrismaRideOfferRepository,
-  PrismaRideRequestRepository,
-} from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideOfferRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideRequestRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request.repository.js";
 import { PrismaRideReferenceReader } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-reference.readers.js";
 
 test("Ride map snapshot preserves canonical Place/Event geography and clears custom points on switching", async () => {

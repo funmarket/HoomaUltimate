@@ -175,13 +175,18 @@ import { RideDirectionsService } from "../modules/rides/application/ride-directi
 import { RideMeetingPointDirectionsService } from "../modules/rides/application/ride-meeting-point-directions.service.js";
 import { RidePlannedRouteService } from "../modules/rides/application/ride-planned-route.service.js";
 import { RidePickupDirectionsService } from "../modules/rides/application/ride-pickup-directions.service.js";
-import { RideService } from "../modules/rides/application/ride.service.js";
+import { RideLocationService } from "../modules/rides/application/ride-location.service.js";
+import { RideMineService } from "../modules/rides/application/ride-mine.service.js";
+import { RideVehiclePhotoService } from "../modules/rides/application/ride-vehicle-photo.service.js";
+import { RideJourneyValidator } from "../modules/rides/application/ride-journey.validator.js";
+import { RideOfferService } from "../modules/rides/application/ride-offer.service.js";
+import { RideRequestService } from "../modules/rides/application/ride-request.service.js";
+import { RideParticipationService } from "../modules/rides/application/ride-participation.service.js";
 import { RideDriverProfileService } from "../modules/rides/application/ride-driver-profile.service.js";
 import { PrismaRideCommunityInteractionRepository } from "../modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
-import {
-  PrismaRideOfferRepository,
-  PrismaRideRequestRepository,
-} from "../modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideOfferRepository } from "../modules/rides/infrastructure/prisma-ride.repository.js";
+import { PrismaRideRequestRepository } from "../modules/rides/infrastructure/prisma-ride-request.repository.js";
+import { PrismaRideParticipationRepository } from "../modules/rides/infrastructure/prisma-ride-participation.repository.js";
 import { PrismaRideRequestResponseRepository } from "../modules/rides/infrastructure/prisma-ride-request-response.repository.js";
 import { PrismaRideReferenceReader } from "../modules/rides/infrastructure/prisma-ride-reference.readers.js";
 import { PrismaRideVehiclePhotoRepository } from "../modules/rides/infrastructure/prisma-ride-vehicle-photo.repository.js";
@@ -709,6 +714,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const helpTaxonomyService = new HelpTaxonomyService(helpTaxonomyRepository);
   const rideOfferRepository = new PrismaRideOfferRepository(database);
+  const rideParticipationRepository = new PrismaRideParticipationRepository(database);
   const rideRequestRepository = new PrismaRideRequestRepository(database);
   const rideReferenceReader = new PrismaRideReferenceReader(database);
   const rideVehiclePhotoRepository = new PrismaRideVehiclePhotoRepository(database);
@@ -721,27 +727,65 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     userAgent: `HOOMA Ride (${config.WEB_ORIGIN})`,
     redis,
   });
-  const rideService = new RideService(
-    rideOfferRepository,
-    rideRequestRepository,
-    rideOfferRepository,
-    rideOfferRepository,
+  const rideJourneyValidator = new RideJourneyValidator(
     rideReferenceReader,
     rideReferenceReader,
-    rideReferenceReader,
-    userPresentationReader,
-    rideVehiclePhotoRepository,
-    storage,
     approvedPitchReader,
+  );
+  const rideOfferService = new RideOfferService(
+    rideOfferRepository,
+    rideJourneyValidator,
+    userPresentationReader,
+    rideReferenceReader,
+  );
+  const rideLocationService = new RideLocationService(
+    rideOfferService,
     locationProvider,
     rideReferenceReader,
   );
-  const rideDirectionsService = new RideDirectionsService(rideService, drivingRoutingProvider);
-  const rideMeetingPointDirectionsService = new RideMeetingPointDirectionsService(
-    rideService,
+  const rideVehiclePhotoService = new RideVehiclePhotoService(
+    rideOfferRepository,
+    rideOfferService,
+    rideVehiclePhotoRepository,
+    storage,
+  );
+  const rideMineService = new RideMineService(
+    rideOfferRepository,
+    rideRequestRepository,
+    rideParticipationRepository,
+  );
+  const rideRequestService = new RideRequestService(
+    rideRequestRepository,
+    rideReferenceReader,
+    rideJourneyValidator,
+    rideOfferRepository,
+  );
+  const rideParticipationService = new RideParticipationService(
+    rideOfferRepository,
+    rideParticipationRepository,
+    rideParticipationRepository,
+  );
+  const rideDirectionsService = new RideDirectionsService(
+    {
+      getPublicOfferMapLocation: (rideOfferId) =>
+        rideLocationService.getPublicOfferMapLocation(rideOfferId),
+      getPublicRequest: (rideRequestId) => rideRequestService.getPublicRequest(rideRequestId),
+    },
     drivingRoutingProvider,
   );
-  const ridePlannedRouteService = new RidePlannedRouteService(rideService, drivingRoutingProvider);
+  const rideMeetingPointDirectionsService = new RideMeetingPointDirectionsService(
+    rideParticipationService,
+    drivingRoutingProvider,
+  );
+  const ridePlannedRouteService = new RidePlannedRouteService(
+    {
+      getMyOffer: (driverUserId, rideOfferId) =>
+        rideOfferService.getMyOffer(driverUserId, rideOfferId),
+      getPublicOfferMapLocation: (rideOfferId) =>
+        rideLocationService.getPublicOfferMapLocation(rideOfferId),
+    },
+    drivingRoutingProvider,
+  );
   const rideDriverProfileService = new RideDriverProfileService(
     new PrismaRideDriverProfileRepository(database, new PrismaAuditWriter(database)),
     storage,
@@ -751,7 +795,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     },
     {
       copy: async (driverUserId, offerId, photo) => {
-        await rideService.replaceOfferVehiclePhoto(driverUserId, offerId, {
+        await rideVehiclePhotoService.replaceOfferVehiclePhoto(driverUserId, offerId, {
           contentType: photo.contentType,
           body: photo.body,
         });
@@ -803,7 +847,14 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     gamerService,
     canonicalUserReader,
     athletesService,
-    rideService,
+    {
+      requireWhistleRead: (viewerUserId, rideRequestId) =>
+        rideRequestService.requireWhistleRead(viewerUserId, rideRequestId),
+      requireWhistlePost: (actorUserId, rideRequestId) =>
+        rideRequestService.requireWhistlePost(actorUserId, rideRequestId),
+      requireParticipationWhistle: (viewerUserId, participationId) =>
+        rideParticipationService.requireParticipationWhistle(viewerUserId, participationId),
+    },
     whistleBoard,
     createRideEligibility(database),
     requestDeviceTimeZone,
@@ -844,7 +895,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       donations: donationService,
       fundMe: fundraisingService,
       places: placeService,
-      rides: rideService,
+      rideOffers: rideOfferService,
+      rideRequests: rideRequestService,
     },
     {
       async groups(userId) {
@@ -859,7 +911,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       },
       events: eventService,
       pitch: pitchShareTargetService,
-      rides: rideService,
+      rides: rideRequestService,
       arena: arenaChallengeService,
     },
   );
@@ -947,7 +999,12 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     fundraisingMediaService,
     helpTaxonomyService,
     locationProvider,
-    rideService,
+    rideOfferService,
+    rideLocationService,
+    rideVehiclePhotoService,
+    rideMineService,
+    rideRequestService,
+    rideParticipationService,
     rideDriverProfileService,
     rideDriverCardService,
     rideRequestResponseService,

@@ -7,7 +7,7 @@ import type {
 import { calculateDrivingRoute } from "../../routing/application/calculate-driving-route.js";
 import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 
-/** The narrow Ride reads this service needs; `RideService` provides them. */
+/** The narrow Ride reads this service needs; `RideOfferService` and `RideLocationService` provide them. */
 export type RidePlannedRouteReader = {
   /** The driver's own Offer; throws RIDE_OFFER_MANAGE_FORBIDDEN for anyone else, passengers included. */
   getMyOffer(

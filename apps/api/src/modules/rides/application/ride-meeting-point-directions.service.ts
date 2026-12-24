@@ -4,7 +4,7 @@ import { calculateDrivingRoute } from "../../routing/application/calculate-drivi
 import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import { RideError } from "../domain/ride-error.js";
 
-/** The one Ride read this service needs; `RideService.getMeetingPoint` provides it. */
+/** The one Ride read this service needs; `RideParticipationService.getMeetingPoint` provides it. */
 export type RideMeetingPointReader = {
   /** Throws RIDE_MEETING_POINT_FORBIDDEN unless the viewer is the driver or the accepted passenger of a live participation. */
   getMeetingPoint(

@@ -286,7 +286,17 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     createFundraisingMemberRouter(container.fundraisingService, container.fundraisingMediaService),
   );
   router.use("/geolocation", createLocationMemberRouter(container.locationProvider));
-  router.use("/rides", createRideMemberRouter(container.rideService));
+  router.use(
+    "/rides",
+    createRideMemberRouter({
+      offers: container.rideOfferService,
+      requests: container.rideRequestService,
+      vehiclePhotos: container.rideVehiclePhotoService,
+      locations: container.rideLocationService,
+      participations: container.rideParticipationService,
+      mine: container.rideMineService,
+    }),
+  );
   router.use("/rides", createRideDirectionsMemberRouter(container.rideDirectionsService));
   router.use("/rides", createRidePickupDirectionsRouter(container.ridePickupDirectionsService));
   router.use(

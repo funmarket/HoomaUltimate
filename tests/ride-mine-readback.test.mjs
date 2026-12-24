@@ -2,13 +2,29 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [contracts, apiClient, minePage, routes, rideRepository, rideService] = await Promise.all([
+const [
+  contracts,
+  apiClient,
+  minePage,
+  routes,
+  rideRepository,
+  rideRequestRepository,
+  rideParticipationRepository,
+  rideOfferPublic,
+  rideMineService,
+] = await Promise.all([
   readFile("packages/contracts/src/rides.ts", "utf8"),
   readFile("packages/frontend/src/rides/api.ts", "utf8"),
   readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8"),
   readFile("apps/api/src/modules/rides/http/ride.routes.ts", "utf8"),
   readFile("apps/api/src/modules/rides/infrastructure/prisma-ride.repository.ts", "utf8"),
-  readFile("apps/api/src/modules/rides/application/ride.service.ts", "utf8"),
+  readFile("apps/api/src/modules/rides/infrastructure/prisma-ride-request.repository.ts", "utf8"),
+  readFile(
+    "apps/api/src/modules/rides/infrastructure/prisma-ride-participation.repository.ts",
+    "utf8",
+  ),
+  readFile("apps/api/src/modules/rides/infrastructure/ride-offer-public.ts", "utf8"),
+  readFile("apps/api/src/modules/rides/application/ride-mine.service.ts", "utf8"),
 ]);
 
 test("Ride My Rides has a bounded authenticated server contract", () => {
@@ -30,7 +46,7 @@ test("Ride My Rides has a bounded authenticated server contract", () => {
 
 test("Ride My Rides member route derives actor identity from auth", () => {
   assert.match(routes, /router\.get\(\s*"\/mine"/);
-  assert.match(routes, /service\.getMyRides\(getAuth\(request\)\.userId/);
+  assert.match(routes, /mine\.getMyRides\(getAuth\(request\)\.userId/);
   assert.doesNotMatch(
     routes,
     /driverUserId.*request\.body|requesterUserId.*request\.body|passengerUserId.*request\.body/,
@@ -40,23 +56,25 @@ test("Ride My Rides member route derives actor identity from auth", () => {
 test("Ride My Rides repository queries stay Ride-owned and indexed actor fields", () => {
   assert.match(rideRepository, /listForDriver\(\s*driverUserId/);
   assert.match(rideRepository, /where: \{ driverUserId \}/);
-  assert.match(rideRepository, /listForRequester\(\s*requesterUserId/);
-  assert.match(rideRepository, /where: \{\s*requesterUserId,/);
+  assert.match(rideRequestRepository, /listForRequester\(\s*requesterUserId/);
+  assert.match(rideRequestRepository, /where: \{\s*requesterUserId,/);
   // The live-selection filter is the existing Request state, not a new field or table.
   assert.match(
-    rideRepository,
+    rideRequestRepository,
     /input\.selection === "active"[\s\S]*?status: "MATCHED"[\s\S]*?matchDayLeg: \{ not: null \}[\s\S]*?endpointPolicy: \{ not: null \}/,
   );
-  assert.match(rideRepository, /listForPassenger\(\s*passengerUserId/);
-  assert.match(rideRepository, /where: \{ passengerUserId \}/);
-  assert.match(rideRepository, /rideOffer: \{ select: publicRideOfferSelect \}/);
-  assert.doesNotMatch(
-    rideRepository,
-    /db\.user\.|tx\.user\.|db\.userPresentation\.|tx\.userPresentation\./,
-  );
-  const passengerSelect = rideRepository.slice(
-    rideRepository.indexOf("const rideParticipationWithOfferSelect"),
-    rideRepository.indexOf("const rideMeetingPointSelect"),
+  assert.match(rideParticipationRepository, /listForPassenger\(\s*passengerUserId/);
+  assert.match(rideParticipationRepository, /where: \{ passengerUserId \}/);
+  assert.match(rideParticipationRepository, /rideOffer: \{ select: publicRideOfferSelect \}/);
+  for (const repository of [rideRepository, rideRequestRepository, rideParticipationRepository]) {
+    assert.doesNotMatch(
+      repository,
+      /db\.user\.|tx\.user\.|db\.userPresentation\.|tx\.userPresentation\./,
+    );
+  }
+  const passengerSelect = rideParticipationRepository.slice(
+    rideParticipationRepository.indexOf("const rideParticipationWithOfferSelect"),
+    rideParticipationRepository.indexOf("const rideMeetingPointSelect"),
   );
   assert.doesNotMatch(passengerSelect, /meetingPoint|latitude|longitude/);
 });
@@ -67,9 +85,9 @@ test("Ride My Rides offer summaries stay nested-bounded", () => {
     rideRepository.indexOf("async getPublic"),
   );
   assert.match(listForDriverMethod, /select: mineRideOfferSelect/);
-  const mineOfferSelect = rideRepository.slice(
-    rideRepository.indexOf("const mineRideOfferSelect"),
-    rideRepository.indexOf("const ownerRideOfferSelect"),
+  const mineOfferSelect = rideOfferPublic.slice(
+    rideOfferPublic.indexOf("const mineRideOfferSelect"),
+    rideOfferPublic.indexOf("export type MineRideOfferRow"),
   );
   assert.match(mineOfferSelect, /_count: \{ select: \{ participations: true \} \}/);
   assert.doesNotMatch(listForDriverMethod, /select: ownerRideOfferSelect/);
@@ -85,15 +103,12 @@ test("Ride My Rides offer summaries stay nested-bounded", () => {
   assert.match(minePage, /offer\.participationCount/);
 });
 
-test("Ride service composes My Rides without browser memory or meeting point aggregate", () => {
-  assert.match(rideService, /getMyRides\(actorUserId/);
-  assert.match(rideService, /offers\.listForDriver\(actorUserId/);
-  assert.match(rideService, /requests\.listForRequester\(actorUserId/);
-  assert.match(rideService, /participations\.listForPassenger\(actorUserId/);
-  const mineMethod = rideService.slice(
-    rideService.indexOf("async getMyRides"),
-    rideService.indexOf("async replaceOfferVehiclePhoto"),
-  );
+test("Ride Mine service composes My Rides without browser memory or meeting point aggregate", () => {
+  assert.match(rideMineService, /getMyRides\(actorUserId/);
+  assert.match(rideMineService, /offers\.listForDriver\(actorUserId/);
+  assert.match(rideMineService, /requests\.listForRequester\(actorUserId/);
+  assert.match(rideMineService, /participations\.listForPassenger\(actorUserId/);
+  const mineMethod = rideMineService.slice(rideMineService.indexOf("async getMyRides"));
   assert.doesNotMatch(mineMethod, /meetingPoints|getForAuthorizedViewer/);
   assert.doesNotMatch(mineMethod, /userPresentations|findByUserIds/);
 });
