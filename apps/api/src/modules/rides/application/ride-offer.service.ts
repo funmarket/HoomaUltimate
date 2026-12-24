@@ -8,6 +8,7 @@ import type {
 import type { UserPresentationReader } from "../../identity/application/user-presentation.reader.js";
 import { RideError } from "../domain/ride-error.js";
 import type { RideCommunityMembershipReader } from "./ride-community-membership.reader.js";
+import { createRideOnce, splitRideCreation, type RideCreation } from "./ride-create-once.js";
 import type { RideJourneyValidator } from "./ride-journey.validator.js";
 import { type ResolvedRidePickup } from "./ride-journey.validator.js";
 import { normalizeLimit } from "./ride-list-limit.js";
@@ -101,6 +102,20 @@ export class RideOfferService {
   }
 
   async createOffer(driverUserId: string, input: RideOfferCreateInput) {
+    const { details, creation } = splitRideCreation(input);
+    const offer = await createRideOnce(
+      creation,
+      (key) => this.offers.findCreated(driverUserId, key),
+      () => this.publishOffer(driverUserId, details, creation),
+    );
+    return this.withRideOfferPresentations(offer);
+  }
+
+  private async publishOffer(
+    driverUserId: string,
+    input: Omit<RideOfferCreateInput, "idempotencyKey">,
+    creation: RideCreation | null,
+  ) {
     const destination = await this.journey.validateDestination(input.destination);
     const pickup = await this.journey.resolvePickup(input.originLocation);
     await this.journey.assertJourney({
@@ -111,13 +126,13 @@ export class RideOfferService {
       destinationEventType: destination.eventType,
       pickup,
     });
-    const offer = await withRidePolicy(() =>
+    return withRidePolicy(() =>
       this.offers.create(driverUserId, {
         ...input,
         ...pickupWriteFields(pickup),
+        creation,
       } satisfies RideOfferCreateRecord),
     );
-    return this.withRideOfferPresentations(offer);
   }
 
   async updateOffer(driverUserId: string, rideOfferId: string, input: RideOfferUpdateInput) {

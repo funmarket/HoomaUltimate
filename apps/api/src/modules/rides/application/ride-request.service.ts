@@ -7,6 +7,7 @@ import type {
 import { RideError } from "../domain/ride-error.js";
 import { isDriverSelectionRequest } from "../domain/ride-request-response-policy.js";
 import type { RideCommunityMembershipReader } from "./ride-community-membership.reader.js";
+import { createRideOnce, splitRideCreation, type RideCreation } from "./ride-create-once.js";
 import type { RideJourneyValidator } from "./ride-journey.validator.js";
 import { type ResolvedRidePickup } from "./ride-journey.validator.js";
 import { normalizeLimit } from "./ride-list-limit.js";
@@ -75,6 +76,19 @@ export class RideRequestService {
   }
 
   async createRequest(requesterUserId: string, input: RideRequestCreateInput) {
+    const { details, creation } = splitRideCreation(input);
+    return createRideOnce(
+      creation,
+      (key) => this.requests.findCreated(requesterUserId, key),
+      () => this.publishRequest(requesterUserId, details, creation),
+    );
+  }
+
+  private async publishRequest(
+    requesterUserId: string,
+    input: Omit<RideRequestCreateInput, "idempotencyKey">,
+    creation: RideCreation | null,
+  ) {
     if (new Date(input.expiresAt) <= new Date()) {
       throw new RideError("RIDE_REQUEST_NOT_MUTABLE", "Ride request expiry must be in the future");
     }
@@ -93,6 +107,7 @@ export class RideRequestService {
       this.requests.create(requesterUserId, {
         ...input,
         ...requestPickupWriteFields(pickup),
+        creation,
       } satisfies RideRequestCreateRecord),
     );
   }

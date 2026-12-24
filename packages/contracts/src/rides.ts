@@ -449,6 +449,8 @@ export const rideWaypointInputSchema = z
 export const rideOfferCompleteSchema = z.object({ early: z.boolean().optional() }).strict();
 
 export const rideOfferCreateSchema = z.object({
+  /** One publish attempt; resending it returns the ride already posted. */
+  idempotencyKey: z.string().uuid().optional(),
   context: rideContextSchema.default("MATCHDAY"),
   destination: rideDestinationSchema,
   originAreaLabel: areaLabelSchema,
@@ -470,6 +472,7 @@ export const rideOfferCreateSchema = z.object({
 // Create defaults (context, compensation) are not inherited: a partial edit must not rewrite stored values.
 export const rideOfferUpdateSchema = rideOfferCreateSchema
   .omit({
+    idempotencyKey: true,
     matchDayLeg: true,
     context: true,
     compensationTerms: true,
@@ -535,6 +538,8 @@ export const rideRequestAudienceCommandSchema = z
   );
 
 export const rideRequestCreateSchema = z.object({
+  /** One publish attempt; resending it returns the ride already posted. */
+  idempotencyKey: z.string().uuid().optional(),
   context: rideContextSchema.default("MATCHDAY"),
   destination: rideDestinationSchema,
   pickupAreaLabel: areaLabelSchema,
@@ -553,6 +558,7 @@ export const rideRequestCreateSchema = z.object({
 // Create defaults (context, compensation, audience) are not inherited: a partial edit must not rewrite stored values.
 export const rideRequestUpdateSchema = rideRequestCreateSchema
   .omit({
+    idempotencyKey: true,
     matchDayLeg: true,
     endpointPolicy: true,
     context: true,

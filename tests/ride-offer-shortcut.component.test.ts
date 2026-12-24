@@ -14,7 +14,8 @@ let rtl: Rtl;
 type OfferWrite = {
   readonly method: string;
   readonly path: string;
-  readonly body: { readonly compensationTerms?: unknown } | undefined;
+  readonly body:
+    { readonly compensationTerms?: unknown; readonly idempotencyKey?: unknown } | undefined;
 };
 
 const future = "2030-06-13T12:00:00.000Z";
@@ -335,4 +336,29 @@ test("a retired Split Gas or Ride Services link opens the ordinary Share a Seat 
       { writes },
     );
   }
+});
+
+test("retrying a publish whose answer was lost sends the same attempt, so the ride is posted once", async () => {
+  const writes: OfferWrite[] = [];
+  await withOfferCreatePage(
+    "?context=GENERAL",
+    async (view) => {
+      const answer = globalThis.fetch;
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const response = await answer(input, init);
+        if (init?.method === "POST" && writes.length === 1) throw new TypeError("Failed to fetch");
+        return response;
+      }) as typeof fetch;
+      await fillOfferRoute(view);
+      const form = view.container.querySelector("form") as HTMLFormElement;
+      rtl.fireEvent.submit(form);
+      await rtl.waitFor(() => assert.notEqual(errorText(view), ""));
+      rtl.fireEvent.submit(form);
+      await rtl.waitFor(() => assert.equal(writes.length, 2));
+      const keys = writes.map((write) => write.body?.idempotencyKey);
+      assert.match(String(keys[0]), /^[0-9a-f-]{36}$/);
+      assert.equal(keys[1], keys[0]);
+    },
+    { writes },
+  );
 });

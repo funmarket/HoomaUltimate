@@ -1,3 +1,4 @@
+import { claimRideCreation, rideCreationData } from "./ride-creation-rows.js";
 import {
   ownerDestinationLocation,
   privateLocationFromRow,
@@ -529,41 +530,54 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
     requesterUserId: string,
     input: RideRequestCreateRecord,
   ): Promise<RideRequestForOwner> {
-    return this.db.$transaction(async (tx) => {
-      const audience = await resolveAudienceForWrite(tx, requesterUserId, input.audience);
-      const created = await tx.rideRequest.create({
-        data: {
-          requesterUserId,
-          context: input.context ?? "MATCHDAY",
-          matchDayLeg: input.matchDayLeg ?? null,
-          endpointPolicy: input.endpointPolicy ?? null,
-          ...rideDestinationData(input.destination),
-          pickupAreaLabel: input.pickupAreaLabel,
-          pickupLocationLabel: input.pickupLocation?.label ?? null,
-          pickupLatitude: input.pickupLocation?.latitude ?? null,
-          pickupLongitude: input.pickupLocation?.longitude ?? null,
-          pickupPlaceId: input.pickupPlaceId ?? null,
-          pickupEventId: input.pickupEventId ?? null,
-          desiredDepartureAt: new Date(input.desiredDepartureAt),
-          passengerCount: input.passengerCount,
-          ...requestCompensationData(input.compensationTerms ?? { type: "FREE" }),
-          note: input.note ?? null,
-          expiresAt: new Date(input.expiresAt),
-          audienceScope: audience.scope,
-          athletesAudiences: {
-            create: audience.athletesCommunityIds.map((athletesCommunityId) => ({
-              athletesCommunityId,
-            })),
+    return claimRideCreation(() =>
+      this.db.$transaction(async (tx) => {
+        const audience = await resolveAudienceForWrite(tx, requesterUserId, input.audience);
+        const created = await tx.rideRequest.create({
+          data: {
+            requesterUserId,
+            context: input.context ?? "MATCHDAY",
+            matchDayLeg: input.matchDayLeg ?? null,
+            endpointPolicy: input.endpointPolicy ?? null,
+            ...rideDestinationData(input.destination),
+            pickupAreaLabel: input.pickupAreaLabel,
+            pickupLocationLabel: input.pickupLocation?.label ?? null,
+            pickupLatitude: input.pickupLocation?.latitude ?? null,
+            pickupLongitude: input.pickupLocation?.longitude ?? null,
+            pickupPlaceId: input.pickupPlaceId ?? null,
+            pickupEventId: input.pickupEventId ?? null,
+            desiredDepartureAt: new Date(input.desiredDepartureAt),
+            passengerCount: input.passengerCount,
+            ...requestCompensationData(input.compensationTerms ?? { type: "FREE" }),
+            note: input.note ?? null,
+            ...rideCreationData(input.creation),
+            expiresAt: new Date(input.expiresAt),
+            audienceScope: audience.scope,
+            athletesAudiences: {
+              create: audience.athletesCommunityIds.map((athletesCommunityId) => ({
+                athletesCommunityId,
+              })),
+            },
+            communityAudiences: {
+              create: audience.communityIds.map((communityId) => ({ communityId })),
+            },
           },
-          communityAudiences: {
-            create: audience.communityIds.map((communityId) => ({ communityId })),
-          },
-        },
-        select: ownerRideRequestSelect,
-      });
+          select: ownerRideRequestSelect,
+        });
 
-      return serializeOwnerRideRequest(created);
+        return serializeOwnerRideRequest(created);
+      }),
+    );
+  }
+
+  async findCreated(requesterUserId: string, creationKey: string) {
+    const row = await this.db.rideRequest.findUnique({
+      where: { requesterUserId_creationKey: { requesterUserId, creationKey } },
+      select: { ...ownerRideRequestSelect, creationFingerprint: true },
     });
+    return row
+      ? { fingerprint: row.creationFingerprint, ride: serializeOwnerRideRequest(row) }
+      : null;
   }
 
   async getJourneyState(
