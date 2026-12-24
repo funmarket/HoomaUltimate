@@ -179,7 +179,11 @@ test("tactics panel edits only the managed side and saves through the game forma
     assert.match(pitch.querySelector("img")?.getAttribute("src") ?? "", new RegExp(`${id}\\.jpg`));
   }
   assert.equal(home.querySelectorAll(".formation-pitch--artwork select").length, 5);
-
+  // One control per position: the player is named once and picked from that same spot.
+  for (const slot of home.querySelectorAll(".formation-slot--game")) {
+    assert.equal(slot.querySelectorAll("button, select").length, 1);
+    assert.ok(slot.querySelector("select.formation-slot__picker"));
+  }
   const save = [...home.querySelectorAll("button")].find((b) => b.textContent === "Save draft");
   assert.ok(save);
   rtl.fireEvent.click(save);
@@ -257,5 +261,22 @@ test("tactics panel edits only the managed side and saves through the game forma
     ["Classic 3 - 1 - 2", "2 - 3 - 1", "3 - 2 - 1", "2 - 2 - 2", "Custom"],
   );
   assert.equal(shapes.value, "3-1-2");
+  // Neighbours in a line share its width, so a name can never run into the next one.
+  const spots = [...home.querySelectorAll<HTMLElement>(".formation-slot--game")].map((slot) => ({
+    x: Number.parseFloat(slot.style.left),
+    y: Number.parseFloat(slot.style.top),
+    room: Number.parseFloat(slot.style.maxWidth),
+  }));
+  let neighbours = 0;
+  for (const spot of spots)
+    for (const other of spots) {
+      if (other === spot || other.x === spot.x || Math.abs(other.y - spot.y) >= 12) continue;
+      neighbours += 1;
+      assert.ok(
+        spot.room <= Math.abs(other.x - spot.x) + 0.001,
+        `${spot.x},${spot.y}: ${spot.room}`,
+      );
+    }
+  assert.ok(neighbours > 0);
   rtl.cleanup();
 });

@@ -30,7 +30,7 @@ export function TournamentField({ detail }: { readonly detail: TournamentDetail 
             <li key={entry?.id ?? `open-${index}`} aria-hidden={entry ? undefined : true}>
               {entry ? (
                 <TeamBadge
-                  name={entry.team?.name ?? "Unavailable team"}
+                  name={entry.team?.name ?? t("unavailableTeam")}
                   src={entry.team?.badgeUrl ?? null}
                   className="tournament-field__crest"
                 />

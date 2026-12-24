@@ -161,7 +161,7 @@
 }
 
 .formation-pitch--artwork {
-  /* The Team stadium of TeamLineupPitch.css, tall enough for a picker under every player. */
+  /* The Team stadium of TeamLineupPitch.css, tall enough for every line of players. */
   position: relative;
   isolation: isolate;
   min-block-size: 36rem;
@@ -173,7 +173,7 @@
 
 /* Ten or eleven a side need the room between the lines that Play's pitch gives them. */
 .formation-pitch--artwork:has(.formation-slot--game:nth-child(10)) {
-  min-block-size: 46rem;
+  min-block-size: 49rem;
 }
 
 .formation-pitch--artwork > .formation-pitch__players {
@@ -442,7 +442,7 @@
   white-space: nowrap;
 }
 
-.formation-slot--game > select {
+.formation-slot__select {
   width: 82px;
   min-height: 26px;
   padding: 2px 5px;
@@ -452,6 +452,20 @@
   background: var(--hooma-field-fill);
   font-size: 0.64rem;
   font-weight: 750;
+}
+
+/* The player on the Team pitch is the list itself: one control, as large as the photo and name. */
+.formation-slot__picker {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .formation-slot--game:has(:focus-visible) .formation-slot__marker--game {
@@ -558,7 +572,7 @@
     height: 48px;
   }
 
-  .formation-slot--game > select {
+  .formation-slot__select {
     width: 74px;
     font-size: 0.6rem;
   }
@@ -589,11 +603,36 @@
     font-size: 0.57rem;
   }
 
-  .formation-slot--game > select {
+  .formation-slot__select {
     width: 69px;
     min-height: 24px;
     font-size: 0.56rem;
   }
+}
+
+/* On the Team stadium a line's players share its width, down to five across a small phone. */
+.formation-pitch--artwork .formation-slot__marker--game {
+  inline-size: min(52px, calc(100% - 10px));
+  block-size: auto;
+  aspect-ratio: 1;
+}
+
+.formation-pitch--artwork .formation-slot__name {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.25em;
+  box-sizing: border-box;
+  max-inline-size: calc(100% - 2px);
+  padding: 2px 4px;
+  border-radius: 8px;
+  font: 700 12px/1.15 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.formation-pitch--artwork .formation-slot__name bdi {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (prefers-reduced-motion: reduce) {

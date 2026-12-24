@@ -1,6 +1,8 @@
 import type { TeamsCatalog } from "../types.js";
+import tournaments from "./tournaments.js";
 
 const teams: TeamsCatalog = {
+  ...tournaments,
   sections: "Seções de Teams",
   discover: "Descobrir",
   mine: "Meus Teams",

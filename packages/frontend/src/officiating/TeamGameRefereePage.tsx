@@ -11,6 +11,7 @@ import "./referee-appointment.css";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { createRefereeBoardApi, createTeamGameOfficiatingApi } from "./api";
+import { useTeamsFailure, useTeamsText } from "../teams/use-teams-text";
 import { MatchRefereeCandidates } from "./MatchRefereeCandidates";
 import { RefereeBoardPanel } from "./RefereeBoardPanel";
 
@@ -38,7 +39,9 @@ function TeamGameRefereeWorkspace({
   gameId: string;
   candidate?: string | undefined;
 }) {
-  const { transport, protectedError } = useHoomaFrontend();
+  const { transport } = useHoomaFrontend();
+  const t = useTeamsText();
+  const failed = useTeamsFailure();
   const viewer = useIdentityScope();
   const setupApi = useMemo(
     () => createTeamGameOfficiatingApi(transport, gameId),
@@ -71,12 +74,11 @@ function TeamGameRefereeWorkspace({
         }
       },
       (failure: unknown) => {
-        if (!controller.signal.aborted)
-          setError(protectedError(failure, "Unable to load officiating"));
+        if (!controller.signal.aborted) setError(failed(failure, "officialsLoadFailed"));
       },
     );
     return () => controller.abort();
-  }, [viewer, refresh, setupApi, protectedError]);
+  }, [viewer, refresh, setupApi, failed]);
 
   async function apply(command: SetupCommand) {
     if (!state || pending.current || !viewer) return;
@@ -93,8 +95,7 @@ function TeamGameRefereeWorkspace({
         setReason("");
       }
     } catch (failure) {
-      if (scope.current === viewer)
-        setError(protectedError(failure, "Unable to update officiating"));
+      if (scope.current === viewer) setError(failed(failure, "officialsUpdateFailed"));
     } finally {
       pending.current = false;
       if (scope.current === viewer) setBusy(false);
@@ -110,12 +111,11 @@ function TeamGameRefereeWorkspace({
         if (!controller.signal.aborted) setReferees(page.items);
       },
       (failure: unknown) => {
-        if (!controller.signal.aborted)
-          setDirectoryError(protectedError(failure, "Unable to load opted-in referees"));
+        if (!controller.signal.aborted) setDirectoryError(failed(failure, "officialsListFailed"));
       },
     );
     return () => controller.abort();
-  }, [viewer, state?.canStartSetup, state?.canReplaceReviewer, boardApi, protectedError]);
+  }, [viewer, state?.canStartSetup, state?.canReplaceReviewer, boardApi, failed]);
 
   function submitProposal(event: FormEvent) {
     event.preventDefault();
@@ -152,12 +152,12 @@ function TeamGameRefereeWorkspace({
           href={side ? `/teams/games/${encodeURIComponent(gameId)}` : "/teams"}
         >
           <HoomaBackIcon />
-          {side ? "Match" : "Teams"}
+          {t(side ? "officialsMatch" : "tournamentTeams")}
         </a>
         <h1 id="team-game-referee-heading" className="referee-appointment__title">
-          Referee Board
+          {t("officialsBoard")}
         </h1>
-        {!viewer ? <p>Sign in to open officiating for this match.</p> : null}
+        {!viewer ? <p>{t("officialsSignIn")}</p> : null}
         {error ? (
           <p role="alert" className="error">
             {error}
@@ -170,10 +170,10 @@ function TeamGameRefereeWorkspace({
             disabled={busy}
             onClick={() => setRefresh((value) => value + 1)}
           >
-            Refresh officiating
+            {t("officialsRefresh")}
           </button>
         ) : null}
-        {viewer && !state && !error ? <p role="status">Loading officiating…</p> : null}
+        {viewer && !state && !error ? <p role="status">{t("officialsLoading")}</p> : null}
         <datalist id="team-game-referee-directory">
           {referees.map((item) => (
             <option key={item.username} value={item.username}>
@@ -184,18 +184,22 @@ function TeamGameRefereeWorkspace({
         {state ? (
           <>
             {hasSetup ? (
-              <section className="referee-appointment" aria-label="Match officials">
-                <h2>Match officials</h2>
+              <section className="referee-appointment" aria-label={t("officials")}>
+                <h2>{t("officials")}</h2>
                 {state.status === "SETUP" ? (
                   <p>
-                    Coach consent · Home {state.agreed.HOME ? "approved" : "pending"} · Away{" "}
-                    {state.agreed.AWAY ? "approved" : "pending"}
+                    {t("officialsConsent", {
+                      home: t(state.agreed.HOME ? "officialsApproved" : "officialsPending"),
+                      away: t(state.agreed.AWAY ? "officialsApproved" : "officialsPending"),
+                    })}
                   </p>
                 ) : null}
                 {state.status === "SETUP" && agreed ? (
                   <p>
-                    Lineups · Home {state.ready.HOME ? "ready" : "pending"} · Away{" "}
-                    {state.ready.AWAY ? "ready" : "pending"}
+                    {t("officialsLineups", {
+                      home: t(state.ready.HOME ? "officialsReady" : "officialsPending"),
+                      away: t(state.ready.AWAY ? "officialsReady" : "officialsPending"),
+                    })}
                   </p>
                 ) : null}
                 {state.canStartSetup ? (
@@ -207,7 +211,7 @@ function TeamGameRefereeWorkspace({
                       disabled={busy}
                     />
                     <label className="hooma-touch-field">
-                      <span>Referee HOOMA username</span>
+                      <span>{t("officialsReferee")}</span>
                       <input
                         required
                         maxLength={65}
@@ -215,12 +219,12 @@ function TeamGameRefereeWorkspace({
                         autoComplete="off"
                         value={refereeUsername}
                         onChange={(event) => setRefereeUsername(event.target.value)}
-                        placeholder="Choose a listed referee or enter a username"
+                        placeholder={t("officialsRefereeHint")}
                       />
                     </label>
                     {directoryError ? <p role="alert">{directoryError}</p> : null}
                     <label className="hooma-touch-field">
-                      <span>Independent reviewer HOOMA username</span>
+                      <span>{t("officialsReviewer")}</span>
                       <input
                         required
                         maxLength={65}
@@ -236,14 +240,16 @@ function TeamGameRefereeWorkspace({
                       className="hooma-touch-action hooma-touch-action--primary"
                       disabled={busy}
                     >
-                      Propose officials
+                      {t("officialsPropose")}
                     </button>
                   </form>
                 ) : null}
                 {state.status === "SETUP" && state.refereeUserId ? (
                   <p>
-                    Proposed referee: {state.refereeName ?? "Name unavailable"} · Reviewer:{" "}
-                    {state.reviewerName ?? "Name unavailable"}
+                    {t("officialsProposed", {
+                      referee: state.refereeName ?? t("officialsNameless"),
+                      reviewer: state.reviewerName ?? t("officialsNameless"),
+                    })}
                   </p>
                 ) : null}
                 {state.canStartSetup && pendingOtherSide ? (
@@ -253,7 +259,7 @@ function TeamGameRefereeWorkspace({
                     disabled={busy}
                     onClick={() => void apply({ command: "APPROVE" })}
                   >
-                    Approve officials and tracked officiating
+                    {t("officialsApprove")}
                   </button>
                 ) : null}
                 {side && state.status === "SETUP" && state.agreed[side] ? (
@@ -263,7 +269,7 @@ function TeamGameRefereeWorkspace({
                     disabled={busy}
                     onClick={() => void apply({ command: "WITHDRAW" })}
                   >
-                    Withdraw from tracked officiating
+                    {t("officialsWithdraw")}
                   </button>
                 ) : null}
                 {state.canReady && side && !state.ready[side] ? (
@@ -273,7 +279,7 @@ function TeamGameRefereeWorkspace({
                     disabled={busy}
                     onClick={() => void apply({ command: "READY" })}
                   >
-                    Confirm published lineup
+                    {t("officialsConfirmLineup")}
                   </button>
                 ) : null}
                 {state.canReplaceReviewer ? (
@@ -288,7 +294,7 @@ function TeamGameRefereeWorkspace({
                     }}
                   >
                     <label className="hooma-touch-field">
-                      <span>Replacement reviewer HOOMA username</span>
+                      <span>{t("officialsNewReviewer")}</span>
                       <input
                         required
                         maxLength={65}
@@ -304,7 +310,7 @@ function TeamGameRefereeWorkspace({
                       className="hooma-touch-action hooma-touch-action--primary"
                       disabled={busy}
                     >
-                      Propose replacement reviewer
+                      {t("officialsProposeReviewer")}
                     </button>
                   </form>
                 ) : null}
@@ -317,15 +323,17 @@ function TeamGameRefereeWorkspace({
                     disabled={busy}
                     onClick={() => void apply({ command: "APPROVE_REVIEWER" })}
                   >
-                    Approve replacement {state.replacement.reviewerName ?? "reviewer"}
+                    {t("officialsApproveReviewer", {
+                      reviewer: state.replacement.reviewerName ?? "",
+                    }).trim()}
                   </button>
                 ) : null}
                 {state.abandonment ? (
-                  <p>Closure requested: {state.abandonment.requestReason}</p>
+                  <p>{t("officialsClosure", { reason: state.abandonment.requestReason })}</p>
                 ) : null}
                 {state.status === "ABANDONED" ? (
                   <p role="status">
-                    Match abandoned. No official result. {state.abandonment?.closeReason}
+                    {t("officialsAbandoned")} {state.abandonment?.closeReason}
                   </p>
                 ) : null}
                 {state.canRequestAbandon || state.canCloseAbandoned ? (
@@ -340,7 +348,7 @@ function TeamGameRefereeWorkspace({
                     }}
                   >
                     <label className="hooma-touch-field">
-                      <span>Reason</span>
+                      <span>{t("officialsReason")}</span>
                       <textarea
                         required
                         minLength={3}
@@ -354,7 +362,7 @@ function TeamGameRefereeWorkspace({
                       className="hooma-touch-action hooma-touch-action--danger"
                       disabled={busy}
                     >
-                      {state.canCloseAbandoned ? "Close as abandoned" : "Request abandoned closure"}
+                      {t(state.canCloseAbandoned ? "officialsClose" : "officialsRequestClose")}
                     </button>
                   </form>
                 ) : null}

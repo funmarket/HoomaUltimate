@@ -12,9 +12,9 @@ test("the same kick-off instant shows each viewer's own local clock", async () =
   const original = process.env.TZ;
   try {
     process.env.TZ = "Africa/Tunis";
-    const tunis = formatKickoff(instant);
+    const tunis = formatKickoff(instant, "en");
     process.env.TZ = "America/New_York";
-    const newYork = formatKickoff(instant);
+    const newYork = formatKickoff(instant, "en");
     assert.match(tunis, /1:00\s?PM/);
     assert.match(newYork, /8:00\s?AM/);
     assert.doesNotMatch(tunis, /Africa|America/, "no zone name is shown to the viewer");

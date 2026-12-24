@@ -1,18 +1,21 @@
 import { FOOTBALL_FORMAT_PLAYER_COUNTS } from "@hooma/contracts";
+import { nowCardLocale } from "../discovery/NowCardPresentation";
 import { detectDeviceTimezone } from "../time/device-timezone";
+import type { TeamsText } from "../teams/use-teams-text";
 import type { TournamentDetail, TournamentSummary } from "@hooma/contracts/tournaments";
 
-export function formatLabel(format: TournamentSummary["format"]): string {
-  return `${FOOTBALL_FORMAT_PLAYER_COUNTS[format]}-a-side`;
+export function formatLabel(t: TeamsText, format: TournamentSummary["format"]): string {
+  return t("teamSize", { count: FOOTBALL_FORMAT_PLAYER_COUNTS[format] });
 }
 
-export function statusLabel(status: TournamentSummary["status"]): string {
-  return {
-    REGISTRATION_OPEN: "Registration open",
-    IN_PROGRESS: "In progress",
-    COMPLETED: "Finished",
-    CANCELLED: "Cancelled",
-  }[status];
+export function statusLabel(t: TeamsText, status: TournamentSummary["status"]): string {
+  const keys = {
+    REGISTRATION_OPEN: "statusRegistration",
+    IN_PROGRESS: "statusRunning",
+    COMPLETED: "statusFinished",
+    CANCELLED: "statusCancelled",
+  } as const;
+  return t(keys[status]);
 }
 
 export function statusTone(status: TournamentSummary["status"]): "accent" | "gold" | "neutral" {
@@ -21,12 +24,12 @@ export function statusTone(status: TournamentSummary["status"]): "accent" | "gol
 }
 
 /** "Final", "Semifinals", "Quarterfinals", then "Round n" counted from the first round. */
-export function roundLabel(round: number, totalRounds: number): string {
+export function roundLabel(t: TeamsText, round: number, totalRounds: number): string {
   const fromEnd = totalRounds - round;
-  if (fromEnd === 0) return "Final";
-  if (fromEnd === 1) return "Semifinals";
-  if (fromEnd === 2) return "Quarterfinals";
-  return `Round ${round}`;
+  if (fromEnd === 0) return t("roundFinal");
+  if (fromEnd === 1) return t("roundSemifinals");
+  if (fromEnd === 2) return t("roundQuarterfinals");
+  return t("roundNamed", { number: round });
 }
 
 export function groupRounds(matches: TournamentDetail["matches"]) {
@@ -41,13 +44,9 @@ export function currentRound(rounds: ReturnType<typeof groupRounds>): number {
   return open ? open[0] : (rounds.at(-1)?.[0] ?? 1);
 }
 
-function stamp(iso: string, timeZone: string, withDate: boolean): string {
-  return new Intl.DateTimeFormat(undefined, {
-    timeZone,
-    ...(withDate ? { weekday: "short", day: "numeric", month: "short" } : {}),
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(iso));
+/** Dates read in the interface language; English keeps the device's own regional format. */
+export function dateLocale(language: string): string | undefined {
+  return language === "en" ? undefined : nowCardLocale(language);
 }
 
 /**
@@ -62,22 +61,32 @@ export function viewerTimeZone(): { readonly zone: string; readonly known: boole
 }
 
 /** A stored instant as the viewer's device clock shows it. The stored UTC instant is never altered. */
-export function formatKickoff(iso: string): string {
+export function formatKickoff(iso: string, language: string): string {
   const { zone, known } = viewerTimeZone();
-  const text = stamp(iso, zone, true);
+  const text = new Intl.DateTimeFormat(dateLocale(language), {
+    timeZone: zone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
   return known ? text : `${text} UTC`;
 }
 
 /** A League's rounds are matchdays; a knockout's rounds are named from the final backwards. */
 export function fixtureRoundLabel(
+  t: TeamsText,
   round: number,
   totalRounds: number,
   competition: "KNOCKOUT" | "LEAGUE",
 ): string {
-  return competition === "LEAGUE" ? `Matchday ${round}` : roundLabel(round, totalRounds);
+  return competition === "LEAGUE"
+    ? t("matchdayNamed", { number: round })
+    : roundLabel(t, round, totalRounds);
 }
 
 /** The competition's name as the screens show it. */
-export function competitionLabel(competition: "KNOCKOUT" | "LEAGUE"): string {
-  return competition === "LEAGUE" ? "League" : "Knockout";
+export function competitionLabel(t: TeamsText, competition: "KNOCKOUT" | "LEAGUE"): string {
+  return t(competition === "LEAGUE" ? "league" : "knockout");
 }

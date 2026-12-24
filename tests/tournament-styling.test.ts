@@ -75,8 +75,8 @@ test("Tournament entry team identities link only when a real Team exists", () =>
   );
   assert.ok(entries.includes("to={`/teams/${encodeURIComponent(entry.team.id)}`}"));
   assert.ok(entries.includes("entry.team ? ("));
-  assert.match(entries, /UNAVAILABLE/);
-  assert.match(entries, /View team <ArrowRight aria-hidden="true" \/>/);
+  assert.match(entries, /t\("unavailableTeam"\)/);
+  assert.match(entries, /\{t\("view"\)\} <ArrowRight aria-hidden="true" \/>/);
   assert.match(entries, /<\/Link>[\s\S]*?<span className="tournaments-actions">/);
   assert.equal(
     (entries.match(/state=\{\{ returnTo, returnState: \{ tab: "teams" \} \}\}/g) ?? []).length,

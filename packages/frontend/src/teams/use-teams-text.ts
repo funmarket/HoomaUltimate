@@ -12,6 +12,9 @@ export function useTeamsText() {
     t(key, { ...options, defaultValue: english[key] });
 }
 
+/** The translator itself, for wording helpers that are not components. */
+export type TeamsText = ReturnType<typeof useTeamsText>;
+
 /** Describes a failed request in the language on screen. The function itself never changes with it. */
 export function useTeamsFailure() {
   const { protectedError } = useHoomaFrontend();

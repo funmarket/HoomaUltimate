@@ -117,8 +117,6 @@ export function TeamGameSideBoard({
           picker={
             editable
               ? {
-                  tapLabel: ({ index, position }) =>
-                    `${t("gameChoosePlayer")}: ${position} ${index + 1}`,
                   selectLabel: ({ index }) => t("gameStarter", { number: index + 1 }),
                   taken: new Set(slots.flatMap(({ playerId }) => playerId ?? [])),
                   onPick: ({ index }, playerId) =>

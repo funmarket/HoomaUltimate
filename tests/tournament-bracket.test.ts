@@ -1,3 +1,4 @@
+import { t } from "./helpers/english-teams.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
@@ -106,11 +107,11 @@ test("the connector confirms only a recorded winner occupying its canonical slot
 test("an unresolved slot names where its team will come from, never an invented team", () => {
   const names = entriesOf(four);
   const final = fourMatches[2]!;
-  assert.deepEqual(sideText(final, "home", names, 2), {
+  assert.deepEqual(sideText(t, final, "home", names, 2), {
     name: null,
     placeholder: "Winner of Semifinals 1",
   });
-  assert.deepEqual(sideText(final, "away", names, 2), {
+  assert.deepEqual(sideText(t, final, "away", names, 2), {
     name: null,
     placeholder: "Winner of Semifinals 2",
   });
@@ -141,7 +142,7 @@ test("a first-round bye is advanced, not played, and has no score", () => {
   assert.equal(matchKind(match(2, 1)), "awaiting");
   assert.equal(totalRoundsOf([byeMatch, played]), 1);
   const names = entriesOf(teams);
-  assert.deepEqual(sideText(byeMatch, "away", names, 3), { name: null, placeholder: "Bye" });
+  assert.deepEqual(sideText(t, byeMatch, "away", names, 3), { name: null, placeholder: "Bye" });
 });
 
 test("the connecting lines of a larger draw follow the same topology in every round", () => {

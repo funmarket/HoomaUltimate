@@ -1,4 +1,7 @@
+import tournaments from "./tournaments.js";
+
 const teams = {
+  ...tournaments,
   sections: "Teams sections",
   discover: "Discover",
   mine: "My Teams",

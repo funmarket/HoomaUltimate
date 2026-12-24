@@ -12,8 +12,9 @@ export type FormationPitchSlot = {
 
 /** Lets the viewer change the players on the pitch itself. */
 export type FormationPicker<Slot> = {
-  readonly tapLabel: (slot: Slot) => string;
   readonly selectLabel: (slot: Slot) => string;
+  /** Names a tap button beside a list that stays visible. Without it the player itself is the list. */
+  readonly tapLabel?: ((slot: Slot) => string) | undefined;
   /** Players already placed; they stay listed but cannot be chosen twice. */
   readonly taken: ReadonlySet<string>;
   readonly onPick: (slot: Slot, playerId: string | null) => void;
@@ -47,7 +48,13 @@ export function FormationPitch<Slot extends FormationPitchSlot>({
       )}
       <div className="formation-pitch__players">
         {slots.map((slot) => (
-          <PitchSlot key={slot.id} slot={slot} players={players} picker={picker} />
+          <PitchSlot
+            key={slot.id}
+            slot={slot}
+            players={players}
+            picker={picker}
+            room={artwork ? roomFor(slot, slots) : null}
+          />
         ))}
       </div>
       {children}
@@ -59,10 +66,13 @@ function PitchSlot<Slot extends FormationPitchSlot>({
   slot,
   players,
   picker,
+  room,
 }: {
   readonly slot: Slot;
   readonly players: ReadonlyMap<string, FormationPlayer>;
   readonly picker: FormationPicker<Slot> | undefined;
+  /** The width this position may use, as a share of the pitch. */
+  readonly room: number | null;
 }) {
   const select = useRef<HTMLSelectElement>(null);
   const player = slot.playerId ? players.get(slot.playerId) : undefined;
@@ -72,43 +82,71 @@ function PitchSlot<Slot extends FormationPitchSlot>({
         {player ? <PlayerPortrait player={player} /> : slot.position}
         {player ? <span className="formation-slot__position">{slot.position}</span> : null}
       </span>
-      {player ? <span className="formation-slot__name">{player.name}</span> : null}
+      {player ? <span className="formation-slot__name">{nameLines(player.name)}</span> : null}
     </>
   );
+  const list = picker ? (
+    <select
+      ref={select}
+      className={picker.tapLabel ? "formation-slot__select" : "formation-slot__picker"}
+      aria-label={picker.selectLabel(slot)}
+      value={slot.playerId ?? ""}
+      onChange={(event) => picker.onPick(slot, event.target.value || null)}
+    >
+      <option value="">—</option>
+      {[...players].map(([id, candidate]) => (
+        <option value={id} key={id} disabled={picker.taken.has(id) && id !== slot.playerId}>
+          {candidate.name}
+        </option>
+      ))}
+    </select>
+  ) : null;
   return (
     <div
       className="formation-slot--game"
       data-assigned={Boolean(player)}
-      style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
+      style={{
+        left: `${slot.x}%`,
+        top: `${slot.y}%`,
+        ...(room === null ? {} : { maxWidth: `${room}%` }),
+      }}
     >
-      {picker ? (
-        <>
-          <button
-            className="formation-slot__tap-target"
-            type="button"
-            onClick={() => openPicker(select.current)}
-            aria-label={picker.tapLabel(slot)}
-          >
-            {marker}
-          </button>
-          <select
-            ref={select}
-            aria-label={picker.selectLabel(slot)}
-            value={slot.playerId ?? ""}
-            onChange={(event) => picker.onPick(slot, event.target.value || null)}
-          >
-            <option value="">—</option>
-            {[...players].map(([id, candidate]) => (
-              <option value={id} key={id} disabled={picker.taken.has(id) && id !== slot.playerId}>
-                {candidate.name}
-              </option>
-            ))}
-          </select>
-        </>
+      {picker?.tapLabel ? (
+        <button
+          className="formation-slot__tap-target"
+          type="button"
+          onClick={() => openPicker(select.current)}
+          aria-label={picker.tapLabel(slot)}
+        >
+          {marker}
+        </button>
       ) : (
         <div className="formation-slot__tap-target">{marker}</div>
       )}
+      {list}
     </div>
+  );
+}
+
+/** Positions closer than this down the pitch stand side by side and share its width. */
+const SAME_LINE = 12;
+
+function roomFor(slot: FormationPitchSlot, slots: readonly FormationPitchSlot[]): number | null {
+  const gaps = slots
+    .filter((other) => other.x !== slot.x && Math.abs(other.y - slot.y) < SAME_LINE)
+    .map((other) => Math.abs(other.x - slot.x));
+  return gaps.length ? Math.min(...gaps) : null;
+}
+
+/** First name, then the rest: a narrow position stacks them instead of cutting both short. */
+function nameLines(name: string): ReactNode {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  return rest.length ? (
+    <>
+      <bdi>{first}</bdi> <bdi>{rest.join(" ")}</bdi>
+    </>
+  ) : (
+    <bdi>{first}</bdi>
   );
 }
 

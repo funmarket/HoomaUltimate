@@ -20,6 +20,7 @@ import {
   totalRoundsOf,
   type Entries,
 } from "./tournament-bracket";
+import { useTeamsText } from "../teams/use-teams-text";
 import { formatLabel, roundLabel, currentRound, groupRounds } from "./tournament-format";
 import { readReturnState, type ReturnState } from "./tournament-navigation";
 import { useTournamentDetail } from "./use-tournament-detail";
@@ -46,6 +47,7 @@ function overviewScale(layout: { width: number; height: number }, element: HTMLE
 }
 
 function FullBracket({ tournamentId, storageKey }: { tournamentId: string; storageKey: string }) {
+  const t = useTeamsText();
   const { transport } = useHoomaFrontend();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
   const { detail, error, reload, retryable } = useTournamentDetail(tournaments, tournamentId);
@@ -152,7 +154,7 @@ function FullBracket({ tournamentId, storageKey }: { tournamentId: string; stora
                   className="hooma-outline-control hooma-action"
                   onClick={reload}
                 >
-                  Try again
+                  {t("tryAgain")}
                 </button>
               ) : null}
             </>
@@ -160,7 +162,7 @@ function FullBracket({ tournamentId, storageKey }: { tournamentId: string; stora
             <div className="tournaments-skeleton" aria-hidden="true" />
           )}
           <button type="button" className="hooma-outline-control hooma-action" onClick={close}>
-            Close
+            {t("close")}
           </button>
         </div>
       </div>
@@ -177,14 +179,14 @@ function FullBracket({ tournamentId, storageKey }: { tournamentId: string; stora
         <header className="tournament-full__bar">
           <div>
             <p className="tournament-full__eyebrow">
-              {detail.name} · {formatLabel(detail.format)}
+              {detail.name} · {formatLabel(t, detail.format)}
             </p>
-            <h1>Full bracket</h1>
+            <h1>{t("fullBracket")}</h1>
           </div>
           <button
             type="button"
             className="tournament-full__x"
-            aria-label="Close full bracket"
+            aria-label={t("fullBracketClose")}
             onClick={close}
           >
             ×
@@ -193,12 +195,12 @@ function FullBracket({ tournamentId, storageKey }: { tournamentId: string; stora
 
         {layout ? (
           <>
-            <p className="muted">Follow each winner into the next round.</p>
+            <p className="muted">{t("fullBracketHint")}</p>
             <div
               ref={viewport}
               className="tournament-full__viewport"
               role="region"
-              aria-label="Bracket diagram. Scroll to pan."
+              aria-label={t("bracketDiagram")}
               tabIndex={0}
               dir="ltr"
             >
@@ -225,7 +227,7 @@ function FullBracket({ tournamentId, storageKey }: { tournamentId: string; stora
                         className="tournament-full__round"
                         style={{ left: card?.x ?? 0, top: 0, width: CARD_WIDTH }}
                       >
-                        {roundLabel(number, totalRounds)}
+                        {roundLabel(t, number, totalRounds)}
                       </span>
                     );
                   })}
@@ -262,7 +264,7 @@ function FullBracket({ tournamentId, storageKey }: { tournamentId: string; stora
             <div className="tournament-full__controls">
               <button
                 type="button"
-                aria-label="Zoom out"
+                aria-label={t("zoomOut")}
                 disabled={scale <= overview + 0.001}
                 onClick={() =>
                   setScale((now) => Math.max(overview, clampScale(now - BRACKET_SCALE.step)))
@@ -282,38 +284,36 @@ function FullBracket({ tournamentId, storageKey }: { tournamentId: string; stora
                   element.scrollTop = 0;
                 }}
               >
-                Fit bracket
+                {t("bracketFit")}
               </button>
               <button
                 type="button"
-                aria-label="Zoom in"
+                aria-label={t("zoomIn")}
                 disabled={scale >= BRACKET_SCALE.max}
                 onClick={() => setScale((now) => clampScale(now + BRACKET_SCALE.step))}
               >
                 +
               </button>
               <button type="button" onClick={close}>
-                Close
+                {t("close")}
               </button>
             </div>
-            <ul className="tournament-full__legend" aria-label="Legend">
+            <ul className="tournament-full__legend" aria-label={t("legend")}>
               <li>
-                <span className="tournament-full__swatch is-confirmed" aria-hidden="true" /> Winner
-                advances
+                <span className="tournament-full__swatch is-confirmed" aria-hidden="true" />{" "}
+                {t("legendWinner")}
               </li>
               <li>
-                <span className="tournament-full__swatch is-open" aria-hidden="true" /> Waiting for
-                winner
+                <span className="tournament-full__swatch is-open" aria-hidden="true" />{" "}
+                {t("legendWaiting")}
               </li>
             </ul>
-            <p className="muted">Open any matchup for its match details.</p>
+            <p className="muted">{t("bracketOpenMatch")}</p>
           </>
         ) : (
           <div className="tournaments-registration">
-            <p>
-              {detail.acceptedTeams} of {detail.maxTeams} teams accepted.
-            </p>
-            <p className="muted">The bracket appears when the organizer starts the tournament.</p>
+            <p>{t("bracketAccepted", { count: detail.acceptedTeams, total: detail.maxTeams })}</p>
+            <p className="muted">{t("bracketLater")}</p>
           </div>
         )}
       </div>
@@ -339,13 +339,14 @@ export function BracketNode({
   style: { left: number; top: number };
   onOpen: () => void;
 }) {
+  const t = useTeamsText();
   const kind = matchKind(match);
-  const status = matchStatus(match, kind);
+  const status = matchStatus(t, match, kind);
   const rows = (["home", "away"] as const).map((side) => {
     const entryId = side === "home" ? match.homeEntryId : match.awayEntryId;
     const entry = entryId ? entries.get(entryId) : undefined;
-    const text = sideText(match, side, entries, totalRounds);
-    const name = entry ? (entry.team?.name ?? "Unavailable team") : null;
+    const text = sideText(t, match, side, entries, totalRounds);
+    const name = entry ? (entry.team?.name ?? t("unavailableTeam")) : null;
     const score =
       kind === "played"
         ? String(side === "home" ? match.homeScore : match.awayScore)
@@ -355,9 +356,9 @@ export function BracketNode({
     const won = entryId !== null && match.winnerEntryId === entryId;
     return { side, entry, name, placeholder: text.placeholder, score, won };
   });
-  const shootout = shootoutOf(match, entries);
-  const title = matchTitle(match, totalRounds);
-  const teams = rows.map((row) => row.name ?? row.placeholder).join(" vs ");
+  const shootout = shootoutOf(t, match, entries);
+  const title = matchTitle(t, match, totalRounds);
+  const teams = rows.map((row) => row.name ?? row.placeholder).join(` ${t("versus")} `);
   const score = kind === "played" ? ` ${match.homeScore}-${match.awayScore}.` : "";
   const label = `${title}: ${teams}.${score} ${shootout ? `${shootout.statement}.` : `${status.label}.`}`;
   return (
@@ -401,7 +402,7 @@ export function BracketNode({
           </span>
           <b className="tournament-node__score">{row.score}</b>
           {row.won ? (
-            <span className="tournament-node__won" role="img" aria-label="Winner" />
+            <span className="tournament-node__won" role="img" aria-label={t("winner")} />
           ) : null}
         </span>
       ))}

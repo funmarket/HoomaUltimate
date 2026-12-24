@@ -31,6 +31,7 @@ import type { RefereeEventKind } from "../referee/RefereeEventIcons";
 import type { RefereeBoardApi } from "./api";
 import { useIdentityScope } from "../identity-scope";
 import { useRefereeBoard, type BoardCommandOutcome } from "./use-referee-board";
+import { useTeamsText } from "../teams/use-teams-text";
 import "./referee-board-panel.css";
 
 export interface FixturePresentation {
@@ -110,6 +111,7 @@ export function RefereeBoardPanel({
   const account = useIdentityScope();
   const { language } = useHoomaTranslation();
   const isArabic = language === "ar";
+  const t = useTeamsText();
   const copy = isArabic ? liveRefereeArabic : liveRefereeEnglish;
   const contextKey = `${account ?? "none"}|${tournamentId}|${matchId}`;
   const { state, error, syncError, online, syncing, busy, queuedCount, act, reload } =
@@ -259,10 +261,8 @@ export function RefereeBoardPanel({
       <section className="referee-board-panel" aria-live="polite">
         <p className="referee-board-panel__status">
           {!online
-            ? queuedCount > 0
-              ? "Offline. Pending commands are still saved on this device."
-              : "Offline. Reconnect to load the Referee Board."
-            : error || "Loading the Referee Board…"}
+            ? t(queuedCount > 0 ? "boardOfflineQueued" : "boardOffline")
+            : error || t("boardLoading")}
         </p>
         {error && online ? (
           <button
@@ -270,7 +270,7 @@ export function RefereeBoardPanel({
             className="referee-board-panel__action"
             onClick={() => void reload()}
           >
-            Reload
+            {t("reload")}
           </button>
         ) : null}
       </section>
@@ -516,7 +516,7 @@ export function RefereeBoardPanel({
     Boolean(renderFixture) && phase === "READY" && !canControl && !model.timeline.length;
 
   const boardContent = (
-    <section className="referee-board-panel" aria-label="Referee Board">
+    <section className="referee-board-panel" aria-label={t("officialsBoard")}>
       {state.privateFixtureId && !privateTeamsOnly && state.viewer.role === "OFFICIAL" ? (
         <PrivateFixtureRoster
           key={contextKey}
