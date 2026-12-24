@@ -44,10 +44,10 @@ const profile = {
   checkingYourHoomaAccount: "Dein HOOMA-Konto wird geprüft…",
   creating: "Wird erstellt…",
   createHoomaAccount: "HOOMA-Konto erstellen",
-  continueToGamers: "Weiter zu Gamers",
+  continueToArena: "Weiter zu Arena",
   keepBrowsing: "Weiter umsehen",
-  accountReadyGamerSetupIncomplete:
-    "Dein HOOMA-Konto wurde erstellt, aber die Gamer-Einrichtung ist nicht abgeschlossen: {{message}}",
+  accountReadyAthleteSetupIncomplete:
+    "Dein HOOMA-Konto wurde erstellt, aber die Athlete-Einrichtung ist nicht abgeschlossen: {{message}}",
   loadingProfile: "Profil wird geladen…",
   unableToLoadYourHoomaProfile: "Dein HOOMA-Profil konnte nicht geladen werden.",
   signInToViewYourHoomaProfile: "Melde dich an, um dein HOOMA-Profil zu sehen.",
@@ -169,20 +169,13 @@ const profile = {
   intermediate: "Fortgeschrittener Einstieg",
   advanced: "Fortgeschritten",
   mixed: "Gemischt",
-  imAGamer: "Ich bin Gamer",
-  gamesIPlay: "Meine Spiele",
-  gamerSetupHelp:
-    "Wähle mindestens ein Spiel und gib deinen dort genutzten Spielernamen ein. HOOMA erstellt diese Spielprofile jetzt, damit du sie in Gamers nicht erneut einrichten musst.",
-  loadingGames: "Spiele werden geladen…",
-  noGamerGamesAreAvailableYet: "Noch keine Gamer-Spiele verfügbar.",
-  gamerHandle: "Spielername in {{game}}",
-  showMySelectedGameProfilesInChallengers:
-    "Meine ausgewählten Spielprofile in Challengers anzeigen",
-  gamerSetupGamesUnavailable:
-    "Gamer-Spiele konnten nicht geladen werden. Versuche es erneut, bevor du weitermachst.",
-  gamerSetupGameRequired:
-    "Wähle mindestens ein Spiel, um die Gamer-Einrichtung bei der Registrierung abzuschließen.",
-  gamerSetupHandleRequired: "Gib deinen Spielernamen in {{game}} ein.",
+  imAnAthlete: "Ich mache Sport",
+  sportsIDo: "Meine Sportarten",
+  athleteSetupHelp: "Deine Sportarten bleiben privat. Dein Profil zeigt, dass du Athlet bist.",
+  athletePrivateConsent: "Ich stimme zu, meine Sportarten privat zu speichern.",
+  athleteSetupSportRequired: "Wähle mindestens eine Sportart.",
+  athleteSetupConsentRequired:
+    "Stimme der privaten Speicherung zu oder schalte „Ich mache Sport“ aus.",
 } satisfies ProfileCatalog;
 
 export default profile;

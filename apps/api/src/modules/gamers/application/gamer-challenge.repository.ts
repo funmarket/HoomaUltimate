@@ -43,12 +43,6 @@ export type GamerChallengeAccessRecord = {
 };
 
 export interface GamerChallengeRepository {
-  createPending(input: {
-    gameId: string;
-    challengerProfileId: string;
-    challengedProfileId: string;
-    pairKey: string;
-  }): Promise<GamerChallengeRecord | null>;
   getAccessRecord(challengeId: string): Promise<GamerChallengeAccessRecord | null>;
   listForUserAndGame(userId: string, gameId: string): Promise<GamerChallengeRecord[]>;
   listAcceptedAcrossActiveGames(input: {

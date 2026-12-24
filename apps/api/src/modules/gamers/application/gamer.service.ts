@@ -129,55 +129,16 @@ export class GamerService {
     return `${otherProfile.gameId}:${pairKey}`;
   }
 
-  async createChallenge(userId: string, gameId: string, challengedProfileId: string) {
-    await this.requireActiveGame(gameId);
-    await this.requireGamerIdentity(userId);
-    const challenger = await this.profiles.getByUserAndGame(userId, gameId);
-    if (!challenger) {
-      throw new AppError(
-        409,
-        "GAMER_PROFILE_REQUIRED",
-        "Create your gamer profile before challenging",
-      );
-    }
-
-    const challenged = await this.profiles.getById(challengedProfileId);
-    if (!challenged || challenged.gameId !== gameId) {
-      throw new AppError(404, "GAMER_PROFILE_NOT_FOUND", "Gamer profile not found");
-    }
-    if (challenger.id === challenged.id) {
-      throw new AppError(400, "GAMER_CHALLENGE_SELF_FORBIDDEN", "You cannot challenge yourself");
-    }
-    if (!(await this.eligibility.hasGamerIdentity(challenged.userId))) {
-      throw new AppError(
-        409,
-        "GAMER_CHALLENGE_TARGET_INELIGIBLE",
-        "This gamer is not currently participating in Gamers",
-      );
-    }
-    if (!challenged.openToChallenge) {
-      throw new AppError(
-        409,
-        "GAMER_CHALLENGE_TARGET_CLOSED",
-        "This gamer is not open to challenges",
-      );
-    }
-
-    const pairKey = [challenger.id, challenged.id].sort().join(":");
-    const challenge = await this.challenges.createPending({
-      gameId,
-      challengerProfileId: challenger.id,
-      challengedProfileId: challenged.id,
-      pairKey,
-    });
-    if (!challenge) {
-      throw new AppError(
-        409,
-        "GAMER_CHALLENGE_ALREADY_PENDING",
-        "A pending challenge already exists between these gamers",
-      );
-    }
-    return challenge;
+  /**
+   * New gaming challenges are closed (ADR-094). Pending and accepted ones still
+   * finish through the methods below.
+   */
+  refuseNewChallenge(): never {
+    throw new AppError(
+      410,
+      "GAMER_CHALLENGES_CLOSED",
+      "New gaming challenges are closed. Challenges you already have can still be finished.",
+    );
   }
 
   async listMyChallenges(userId: string, gameId: string) {

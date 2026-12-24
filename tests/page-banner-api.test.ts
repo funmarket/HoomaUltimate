@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PAGE_BANNER_PLACEMENT_IDS } from "@hooma/contracts/page-banner";
 import type { PageBannerPlacementId } from "@hooma/contracts/page-banner";
 import { createPageBannerApi } from "../packages/frontend/src/page-banner/api.ts";
 import { createPlatformAdminApi } from "../packages/frontend/src/platform-admin/api.ts";
@@ -89,12 +90,15 @@ test("public PageBanner cache evicts the least recently used placement at its bo
   };
   try {
     const api = createPageBannerApi({ baseUrl: "http://api.test" });
-    const placements = Array.from({ length: 12 }, (_, index) => `PLACEMENT_${index}`);
+    const placements = Array.from(
+      { length: PAGE_BANNER_PLACEMENT_IDS.length + 1 },
+      (_, index) => `PLACEMENT_${index}`,
+    );
     for (const placementId of placements) {
       await api.publicRead(placementId as PageBannerPlacementId);
     }
     await api.publicRead(placements[0] as PageBannerPlacementId);
-    assert.equal(calls, 13);
+    assert.equal(calls, placements.length + 1);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -360,10 +364,10 @@ test("session preparation is one serial pass and never retries the already reque
     const first = api.prepareSession();
     assert.equal(first, api.prepareSession());
     await first;
-    assert.equal(requests.length, 11);
-    assert.equal(new Set(requests).size, 11);
+    assert.equal(requests.length, 12);
+    assert.equal(new Set(requests).size, 12);
     await api.prepareSession();
-    assert.equal(requests.length, 11);
+    assert.equal(requests.length, 12);
   } finally {
     globalThis.fetch = originalFetch;
   }

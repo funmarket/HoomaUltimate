@@ -3,7 +3,10 @@ import type {
   PageBannerPublicSlide,
   PageBannerPublicVariant,
 } from "./api";
-import type { PageBannerPlacementId } from "@hooma/contracts/page-banner";
+import {
+  PAGE_BANNER_PLACEMENT_IDS,
+  type PageBannerPlacementId,
+} from "@hooma/contracts/page-banner";
 
 export const SIGNED_ARTWORK_MARGIN_MS = 60_000;
 
@@ -202,7 +205,7 @@ export function createArtworkPreparation(
       pump();
     }
     records.set(data.placementId, record);
-    while (records.size > 11) {
+    while (records.size > PAGE_BANNER_PLACEMENT_IDS.length) {
       const oldest = records.keys().next().value;
       if (oldest === undefined) break;
       invalidate(oldest);

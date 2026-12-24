@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PAGE_BANNER_PLACEMENT_IDS } from "@hooma/contracts/page-banner";
 import { createPageBannerApi } from "../packages/frontend/src/page-banner/api.ts";
 import {
   detectPageBannerLocale,
@@ -125,9 +126,11 @@ test("session warm-up reads every placement once in the visitor language and no 
     await api.publicRead("PLAY_TOP");
     api.beginActive("PLAY_TOP").settle();
     await api.prepareSession();
-    assert.equal(calls.length, 11);
-    assert.equal(new Set(calls.map((call) => call.placementId)).size, 11);
+    assert.equal(calls.length, 12);
+    assert.equal(new Set(calls.map((call) => call.placementId)).size, 12);
     assert.deepEqual(new Set(calls.map((call) => call.locale)), new Set(["it"]));
+    // Reading them all must not push the first page's banner out again.
+    for (const placementId of PAGE_BANNER_PLACEMENT_IDS) assert.ok(api.peek(placementId));
   } finally {
     globalThis.fetch = originalFetch;
   }

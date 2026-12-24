@@ -9,10 +9,25 @@ import {
   type ReactNode,
 } from "react";
 import type { MeResponse } from "@hooma/contracts";
-import { HoomaIdentityScope, useHoomaFrontend, type ManagedTeam } from "@hooma/frontend/shell";
+import {
+  HoomaApiError,
+  HoomaIdentityScope,
+  keepOfflineOwner,
+  readOfflineOwner,
+  useHoomaFrontend,
+  type ManagedTeam,
+} from "@hooma/frontend/shell";
+
+/** A signal too weak to say who is signed in within this time counts as none. */
+const PATIENCE_MS = 5000;
 
 type AccountState = {
   readonly me: MeResponse | null;
+  /**
+   * Whose training this phone may start while HOOMA cannot be reached. It is not a session: `me`
+   * stays empty, and only Arena training reads this.
+   */
+  readonly offlineOwnerId: string | null;
   readonly managedTeams: readonly ManagedTeam[];
   readonly hasPlatformControlAccess: boolean;
   readonly loading: boolean;
@@ -28,6 +43,7 @@ const AccountContext = createContext<AccountState | null>(null);
 export function AccountProvider({ children }: { readonly children: ReactNode }) {
   const { api, transport } = useHoomaFrontend();
   const [me, setMe] = useState<MeResponse | null>(null);
+  const [offlineOwnerId, setOfflineOwnerId] = useState<string | null>(null);
   const [managedTeams, setManagedTeams] = useState<ManagedTeam[]>([]);
   const [hasPlatformControlAccess, setHasPlatformControlAccess] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -46,9 +62,14 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
     authorityInFlight.current = null;
     setLoading(true);
     setError("");
+    const slow = setTimeout(() => {
+      if (isCurrent()) setOfflineOwnerId(readOfflineOwner());
+    }, PATIENCE_MS);
     try {
       const currentUser = await api.identity.meOptional();
       if (!isCurrent()) return true;
+      keepOfflineOwner(currentUser?.id ?? null);
+      setOfflineOwnerId(null);
       // Authority belongs to one account: a different identity starts without the previous one's
       // teams or platform access until its own reads settle.
       if (authorityOwner.current !== (currentUser?.id ?? null)) {
@@ -67,11 +88,14 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
       if (!isCurrent()) return true;
       authorityOwner.current = null;
       setMe(null);
+      // An answer from HOOMA, even a refusal, is not a missing signal.
+      setOfflineOwnerId(reason instanceof HoomaApiError ? null : readOfflineOwner());
       setManagedTeams([]);
       setHasPlatformControlAccess(false);
       setError(reason instanceof Error ? reason.message : "Unable to load account state");
       return false;
     } finally {
+      clearTimeout(slow);
       if (isCurrent()) setLoading(false);
     }
   }
@@ -114,6 +138,8 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
     readSequence.current++;
     authorityOwner.current = null;
     authorityInFlight.current = null;
+    keepOfflineOwner(null);
+    setOfflineOwnerId(null);
     setLoading(false);
     setMe(null);
     setManagedTeams([]);
@@ -127,9 +153,18 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
     };
   }, [api]);
 
+  // With the signal back, HOOMA says who is signed in before anything is sent.
+  useEffect(() => {
+    if (!offlineOwnerId) return;
+    const again = () => void refresh();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [offlineOwnerId, api]);
+
   const value = useMemo<AccountState>(
     () => ({
       me,
+      offlineOwnerId,
       managedTeams,
       hasPlatformControlAccess,
       loading,
@@ -138,7 +173,15 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
       loadAccountAuthority,
       endSession,
     }),
-    [me, managedTeams, hasPlatformControlAccess, loading, error, loadAccountAuthority],
+    [
+      me,
+      offlineOwnerId,
+      managedTeams,
+      hasPlatformControlAccess,
+      loading,
+      error,
+      loadAccountAuthority,
+    ],
   );
 
   return (

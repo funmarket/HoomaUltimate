@@ -29,6 +29,7 @@ const placementLabels: Readonly<Record<string, string>> = {
   GEAR_UP_TOP: "Gear Up",
   RIDE_TOP: "Ride",
   ATHLETES_TOP: "Athletes",
+  ARENA_TOP: "Arena",
 };
 
 const localeLabels: Readonly<Record<PageBannerLocale, string>> = {

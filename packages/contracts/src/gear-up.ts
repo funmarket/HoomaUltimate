@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { athletesSportSchema, type AthletesSport } from "./athletes.js";
+import { ATHLETES_SPORTS, athletesSportSchema, type AthletesSport } from "./athletes.js";
 import { geographicOriginSchema } from "./geolocation/nearby.js";
 import {
   placeSubmissionOriginSchema,
@@ -217,7 +217,7 @@ export const gearUpProductNearbyQuerySchema = gearUpProductDiscoveryQuerySchema.
 const gearUpShopInputSchema = z
   .object({
     offerTypes: z.array(gearUpOfferTypeSchema).min(1).max(2),
-    sports: z.array(athletesSportSchema).min(1).max(9),
+    sports: z.array(athletesSportSchema).min(1).max(ATHLETES_SPORTS.length),
     categories: z.array(gearUpProductCategorySchema).min(1).max(GEAR_UP_PRODUCT_CATEGORIES.length),
     paymentMethods: z
       .array(gearUpPaymentMethodSchema)
@@ -260,7 +260,7 @@ export const gearUpProductCreateSchema = z
     title: z.string().trim().min(1).max(160),
     brand: z.string().trim().max(120).optional().nullable(),
     description: z.string().trim().min(1).max(2000),
-    sports: z.array(athletesSportSchema).min(1).max(9),
+    sports: z.array(athletesSportSchema).min(1).max(ATHLETES_SPORTS.length),
     category: gearUpProductCategorySchema,
     price: z.number().min(0).max(1_000_000_000).optional().nullable(),
     currency: z.string().trim().length(3).default("TND"),

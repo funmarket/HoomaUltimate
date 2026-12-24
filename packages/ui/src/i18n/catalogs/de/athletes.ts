@@ -178,6 +178,8 @@ const athletes = {
   sportTENNIS: "Tennis",
   sportPADEL: "Padel",
   sportGYM_FITNESS: "Fitness und Studio",
+  sportBOXING: "Boxen",
+  sportMMA: "MMA",
   sportOTHER: "Sonstiges",
   categoryJERSEYS_KITS: "Trikots und Sets",
   categoryTRAINING_WEAR: "Trainingskleidung",

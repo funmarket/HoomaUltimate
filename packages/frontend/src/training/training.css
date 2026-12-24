@@ -1,0 +1,299 @@
+/* Build your own. Its lists can be long, so they pass behind the head. */
+.training-form .play-steps__top {
+  background: var(--play-canvas);
+}
+
+.training-picks {
+  margin-inline: calc(-1 * var(--play-gutter));
+  border-block-start: 1px solid var(--play-line);
+}
+
+.training-picks > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 60px;
+  padding: 8px var(--play-gutter);
+  border: 0;
+  border-block-end: 1px solid var(--play-line);
+  background: none;
+  color: var(--play-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.training-picks > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.training-picks span {
+  flex: 1;
+  min-inline-size: 0;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.training-picks small {
+  display: block;
+  color: var(--play-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* The order it will be trained in. */
+.training-picks b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1.5px solid var(--play-line);
+  border-radius: 50%;
+  font-size: 15px;
+}
+
+.training-picks > button[aria-pressed="true"] {
+  background: var(--play-selected);
+  color: var(--play-selected-text);
+}
+
+.training-picks > button[aria-pressed="true"] b {
+  border-color: var(--play-accent);
+  background: var(--play-accent);
+  color: var(--play-on-accent);
+}
+
+.training-form .training-picks > button:focus-visible {
+  outline-offset: -2px;
+}
+
+.training-own {
+  display: flex;
+  gap: 8px;
+}
+
+:is(.training-form, .training-message) :is(.training-own > *, .play-option, .play-input) {
+  min-block-size: 48px;
+}
+
+.training-own > .play-input {
+  flex: 1;
+}
+
+.training-amounts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.training-amounts > li {
+  display: grid;
+  gap: 8px;
+  padding-block: 10px 14px;
+  border-block-end: 1px solid var(--play-line);
+}
+
+.training-amounts > li > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 48px;
+}
+
+.training-amounts strong {
+  min-inline-size: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.training-amounts .play-hint {
+  margin: 0;
+}
+
+:is(.training-form, .training-message) .play-stepper > button {
+  inline-size: 48px;
+  block-size: 48px;
+}
+
+:is(.training-form, .training-message) .play-stepper > input {
+  inline-size: 64px;
+  block-size: 48px;
+}
+
+/* Finish and carry on. */
+.training-message {
+  justify-content: center;
+}
+
+.training-total {
+  margin: 0;
+  color: var(--play-muted);
+  font-size: 20px;
+}
+
+.training-total strong {
+  color: var(--play-text);
+  font: 700 88px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.training-done {
+  margin: 0;
+  border-block-start: 1px solid var(--play-line);
+}
+
+.training-done > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--play-line);
+}
+
+.training-done dt {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.training-done dd {
+  flex: none;
+  margin: 0;
+  font-weight: 700;
+}
+
+/* While training. */
+.training-run--rest {
+  background: color-mix(in srgb, var(--play-accent) 12%, var(--play-canvas));
+}
+
+.training-run > * {
+  inline-size: 100%;
+  max-inline-size: 520px;
+  margin-inline: auto;
+}
+
+.training-run__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 56px;
+  padding-inline: 8px;
+  color: var(--play-muted);
+}
+
+.training-run__top button {
+  min-inline-size: 64px;
+  min-block-size: 48px;
+  border: 0;
+  background: none;
+  color: var(--play-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.training-run__bar {
+  block-size: 4px;
+  background: var(--play-off);
+}
+
+.training-run__bar i {
+  display: block;
+  block-size: 100%;
+  background: var(--play-accent);
+}
+
+.training-run__pad {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 0;
+  padding: 8px var(--play-gutter);
+  border: 0;
+  background: none;
+  color: var(--play-text);
+  font: inherit;
+  font-size: 18px;
+  text-align: center;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
+.training-run__pad:active {
+  background: color-mix(in srgb, var(--play-accent) 14%, transparent);
+}
+
+.play-form .training-run__pad:focus-visible {
+  outline-offset: -4px;
+}
+
+.training-run__name {
+  max-inline-size: 100%;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.training-run__number {
+  font: 700 min(44vw, 28dvh, 200px) / 0.95
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.training-run__number[data-long="true"] {
+  font-size: min(26vw, 24dvh, 130px);
+}
+
+.training-run__pad small {
+  color: var(--play-muted);
+  font-size: 15px;
+}
+
+.training-run__next {
+  margin-block: 0 12px;
+  padding-inline: var(--play-gutter);
+  color: var(--play-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.training-run__foot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 var(--play-gutter) max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+}
+
+.training-run__foot button {
+  min-block-size: 56px;
+  border: 1px solid var(--play-line);
+  border-radius: 8px;
+  background: var(--play-card);
+  color: var(--play-text);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.training-run__foot button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.training-run__foot .training-run__go {
+  border-color: transparent;
+  background: var(--play-accent);
+  color: var(--play-on-accent);
+}

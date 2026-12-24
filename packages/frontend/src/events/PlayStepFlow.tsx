@@ -46,6 +46,8 @@ export function PlayStepFlow({
   summary,
   alert,
   overlay,
+  initialStep,
+  summaryOnEveryStep = false,
 }: {
   readonly children: ReactNode;
   /** The step holding the current error, if any. */
@@ -65,12 +67,16 @@ export function PlayStepFlow({
   readonly alert?: ReactNode;
   /** Set when the flow covers another page: whether it is open, so Back also closes its first screen. */
   readonly overlay?: boolean;
+  /** The screen to open on; the first one otherwise. */
+  readonly initialStep?: string | undefined;
+  /** Keeps the summary in view from the first screen, not only beside the publish button. */
+  readonly summaryOnEveryStep?: boolean;
 }) {
   const { t } = useHoomaTranslation("play");
   const steps = Children.toArray(children)
     .filter(isValidElement)
     .map((child) => (child as ReactElement<StepProps>).props);
-  const [current, setCurrent] = useState(steps[0]!.id);
+  const [current, setCurrent] = useState(initialStep ?? steps[0]!.id);
   const [missing, setMissing] = useState(false);
   // How often each optional screen was skipped; a new count remounts it empty.
   const [skips, setSkips] = useState<Readonly<Record<string, number>>>({});
@@ -172,7 +178,7 @@ export function PlayStepFlow({
             {alert}
           </p>
         ) : null}
-        {last ? summary : null}
+        {last || summaryOnEveryStep ? summary : null}
         {missing ? (
           <p className="play-steps__notice" role="status">
             {t("stepMissing")}

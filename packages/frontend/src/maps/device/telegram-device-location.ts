@@ -46,9 +46,11 @@ function permissionOf(manager: TelegramLocationManager): LocationPermissionState
   return manager.isAccessGranted ? "GRANTED" : "DENIED";
 }
 
+const TELEGRAM_FOLLOW_INTERVAL_MS = 2_000;
+
 export function createTelegramDeviceLocation(host: TelegramLocationHost): DeviceLocationAdapter {
   const manager = host.LocationManager;
-  return {
+  const adapter: DeviceLocationAdapter = {
     acquire(options, onPosition, onFailure) {
       if (!manager) {
         onFailure("UNSUPPORTED");
@@ -112,6 +114,35 @@ export function createTelegramDeviceLocation(host: TelegramLocationHost): Device
       }
     },
 
+    // LocationManager has no watch call, so following asks for one position after another.
+    follow(options, onPosition, onFailure) {
+      let stopped = false;
+      let next: ReturnType<typeof setTimeout> | undefined;
+      const poll = () => {
+        const again = () => {
+          if (!stopped) next = setTimeout(poll, TELEGRAM_FOLLOW_INTERVAL_MS);
+        };
+        adapter.acquire(
+          options,
+          (position) => {
+            if (stopped) return;
+            onPosition(position);
+            again();
+          },
+          (reason) => {
+            if (stopped) return;
+            onFailure(reason);
+            if (reason !== "PERMISSION_DENIED" && reason !== "UNSUPPORTED") again();
+          },
+        );
+      };
+      poll();
+      return () => {
+        stopped = true;
+        clearTimeout(next);
+      };
+    },
+
     observePermission(listener) {
       let active = true;
       const emit = () => {
@@ -135,4 +166,5 @@ export function createTelegramDeviceLocation(host: TelegramLocationHost): Device
       };
     },
   };
+  return adapter;
 }

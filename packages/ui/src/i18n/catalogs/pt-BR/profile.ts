@@ -44,10 +44,10 @@ const profile = {
   checkingYourHoomaAccount: "Verificando sua conta HOOMA…",
   creating: "Criando…",
   createHoomaAccount: "Criar conta HOOMA",
-  continueToGamers: "Ir para Gamers",
+  continueToArena: "Ir para a Arena",
   keepBrowsing: "Continuar explorando",
-  accountReadyGamerSetupIncomplete:
-    "Sua conta HOOMA foi criada, mas a configuração do Gamer não terminou: {{message}}",
+  accountReadyAthleteSetupIncomplete:
+    "Sua conta HOOMA foi criada, mas a configuração de Athlete não terminou: {{message}}",
   loadingProfile: "Carregando perfil…",
   unableToLoadYourHoomaProfile: "Não foi possível carregar seu perfil HOOMA.",
   signInToViewYourHoomaProfile: "Entre para ver seu perfil HOOMA.",
@@ -168,20 +168,13 @@ const profile = {
   intermediate: "Intermediário",
   advanced: "Avançado",
   mixed: "Misto",
-  imAGamer: "Sou Gamer",
-  gamesIPlay: "Meus jogos",
-  gamerSetupHelp:
-    "Escolha pelo menos um jogo e informe o nome que você usa nele. A HOOMA cria os perfis agora, sem precisar repetir a configuração em Gamers.",
-  loadingGames: "Carregando jogos…",
-  noGamerGamesAreAvailableYet: "Ainda não há jogos Gamer disponíveis.",
-  gamerHandle: "Nome no {{game}}",
-  showMySelectedGameProfilesInChallengers:
-    "Mostrar meus perfis de jogo selecionados no Challengers",
-  gamerSetupGamesUnavailable:
-    "Não foi possível carregar os jogos Gamer. Tente de novo antes de continuar.",
-  gamerSetupGameRequired:
-    "Escolha pelo menos um jogo para concluir a configuração Gamer no cadastro.",
-  gamerSetupHandleRequired: "Informe seu nome no {{game}}.",
+  imAnAthlete: "Sou atleta",
+  sportsIDo: "Meus esportes",
+  athleteSetupHelp: "Seus esportes ficam privados. Seu perfil mostra que você é atleta.",
+  athletePrivateConsent: "Concordo em salvar meus esportes de forma privada.",
+  athleteSetupSportRequired: "Escolha pelo menos um esporte.",
+  athleteSetupConsentRequired:
+    "Concorde em salvar seus esportes de forma privada ou desative “Sou atleta”.",
 } satisfies ProfileCatalog;
 
 export default profile;

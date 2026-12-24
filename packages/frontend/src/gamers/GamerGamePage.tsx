@@ -11,19 +11,14 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { createGamersApi } from "./api";
 import { EaFcMatchBridge } from "./EaFcMatchBridge";
-import { GamerChallengeSetupModal } from "./GamerChallengeSetupModal";
 import { GamerHudCard } from "./GamerHudCard";
 import { GamerMatchCard } from "./GamerMatchCard";
 import { createGamerOnboardingApi } from "./onboarding";
 
-type HubTab = "CHALLENGERS" | "ARENA";
+type HubTab = "PLAYERS" | "ARENA";
 
 function errorMessage(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Unexpected Gamers error";
-}
-
-function initialChallengeProfileId(): string | null {
-  return new URL(window.location.href).searchParams.get("challenge");
 }
 
 export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
@@ -38,10 +33,8 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
   const [profile, setProfile] = useState<GamerProfile | null>(null);
   const [handle, setHandle] = useState("");
   const [openToChallenge, setOpenToChallenge] = useState(false);
-  const [challengeIntentId, setChallengeIntentId] = useState(initialChallengeProfileId);
-  const [challengeTarget, setChallengeTarget] = useState<GamerChallenger | null>(null);
   const [whistleProfileId, setWhistleProfileId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<HubTab>("CHALLENGERS");
+  const [activeTab, setActiveTab] = useState<HubTab>("PLAYERS");
   const [loading, setLoading] = useState(true);
   const [accountLoading, setAccountLoading] = useState(true);
   const [identityLoading, setIdentityLoading] = useState(false);
@@ -147,16 +140,6 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
     };
   }, [api, game, loadMemberState]);
 
-  useEffect(() => {
-    if (!challengeIntentId || !challengers.length) return;
-    const target = challengers.find((challenger) => challenger.id === challengeIntentId);
-    setChallengeIntentId(null);
-    const url = new URL(window.location.href);
-    url.searchParams.delete("challenge");
-    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-    if (target) setChallengeTarget(target);
-  }, [challengeIntentId, challengers]);
-
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!game) return;
@@ -177,35 +160,6 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
     }
   }
 
-  async function sendChallengeNow(challengedProfileId: string) {
-    if (!game) return;
-    setActionId(challengedProfileId);
-    setMemberError("");
-    setNotice("");
-    try {
-      await gamersApi.createChallenge(game.id, { challengedProfileId });
-      setNotice("Challenge sent. It is now waiting for a response in Arena.");
-      await loadChallenges(game.id);
-      setActiveTab("ARENA");
-    } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to send challenge"));
-    } finally {
-      setActionId("");
-    }
-  }
-
-  function challengePlayer(challenger: GamerChallenger) {
-    if (!game) return;
-    if (me && isGamer && profile && !identityLoading) {
-      void sendChallengeNow(challenger.id);
-      return;
-    }
-    setNotice("");
-    setMemberError("");
-    setWhistleProfileId(null);
-    setChallengeTarget(challenger);
-  }
-
   function toggleWhistle(otherProfileId: string) {
     if (!game) return;
     if (!me) {
@@ -219,7 +173,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
       setNotice(
         isGamer
           ? `Add your ${game.name} handle before sending a Gamer Whistle.`
-          : "Join Gamers from the Gamers homepage before sending a Gamer Whistle.",
+          : "Gamer Whistle is for members who already have a game profile.",
       );
       return;
     }
@@ -259,17 +213,6 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
   }
 
   const signInHref = authenticationHref(`/gamers/games/${encodeURIComponent(gameSlug)}`);
-  const pendingProfileIds = useMemo(() => {
-    const ids = new Set<string>();
-    challenges.forEach((challenge) => {
-      if (challenge.status === "PENDING") {
-        ids.add(challenge.challenger.id);
-        ids.add(challenge.challenged.id);
-      }
-    });
-    return ids;
-  }, [challenges]);
-
   if (loading && !game) {
     return (
       <div className="page gamers-page gamer-game-page">
@@ -303,7 +246,8 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
           <span className="eyebrow">GAME HUB</span>
           <h1>{game.name}</h1>
           <p>
-            Build your game identity, find a real opponent, and take accepted challenges into Arena.
+            New challenges are closed. The ones you already have can still be answered, played and
+            finished here.
           </p>
         </header>
       </div>
@@ -311,11 +255,11 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
       <div className="hooma-lane--nav">
         <nav className="gamer-hub-tabs" aria-label={`${game.name} sections`}>
           <button
-            className={`gamer-hub-tab${activeTab === "CHALLENGERS" ? " active" : ""}`}
+            className={`gamer-hub-tab${activeTab === "PLAYERS" ? " active" : ""}`}
             type="button"
-            onClick={() => setActiveTab("CHALLENGERS")}
+            onClick={() => setActiveTab("PLAYERS")}
           >
-            CHALLENGERS
+            PLAYERS
           </button>
           <span className="gamer-hub-tab disabled" aria-disabled="true">
             SQUADS
@@ -349,7 +293,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
         </div>
       ) : null}
 
-      {activeTab === "CHALLENGERS" ? (
+      {activeTab === "PLAYERS" ? (
         <>
           <div className="hooma-lane--content">
             <section className="panel gamer-profile-editor" aria-labelledby="gamer-profile-heading">
@@ -366,12 +310,13 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
               ) : null}
               {!accountLoading && !identityLoading && me && !isGamer ? (
                 <div className="member-gate">
-                  <strong>Gamer participation is enabled from the Gamers homepage.</strong>
+                  <strong>Game profiles belong to existing gamers.</strong>
                   <span className="muted">
-                    Join once on your canonical HOOMA identity, then add game-specific handles here.
+                    New gaming challenges are closed. Training and sporting challenges are open in
+                    Arena.
                   </span>
-                  <a className="button secondary" href="/gamers?view=gaming">
-                    Go to Gamers
+                  <a className="button secondary" href="/gamers">
+                    Open Arena
                   </a>
                 </div>
               ) : null}
@@ -394,8 +339,8 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                       onChange={(event) => setOpenToChallenge(event.target.checked)}
                     />
                     <span>
-                      <strong>OPEN TO CHALLENGE</strong>
-                      <small>Show this game profile in public Challengers.</small>
+                      <strong>OPEN TO WHISTLE</strong>
+                      <small>List this game profile here and let other gamers Whistle you.</small>
                     </span>
                   </label>
                   <button className="button" type="submit" disabled={saving || !handle.trim()}>
@@ -405,7 +350,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
               ) : null}
               {!accountLoading && !me ? (
                 <div className="member-gate">
-                  <strong>Challengers are public. Gamer actions use your HOOMA account.</strong>
+                  <strong>Players are public. Your challenges need your HOOMA account.</strong>
                   {signInHref ? (
                     <a className="button secondary" href={signInHref}>
                       Sign in
@@ -420,23 +365,22 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
             <section className="gamers-section" aria-labelledby="challengers-heading">
               <div className="gamers-section-heading">
                 <div>
-                  <span className="eyebrow">CHALLENGERS</span>
-                  <h2 id="challengers-heading">Players open to play</h2>
+                  <span className="eyebrow">PLAYERS</span>
+                  <h2 id="challengers-heading">Players open to Whistle</h2>
                 </div>
                 <span className="gamers-count">{challengers.length} open</span>
               </div>
               {!challengers.length ? (
                 <div className="state-card">
-                  <strong>No challengers are open yet.</strong>
+                  <strong>No players are open yet.</strong>
                   <p className="muted">
-                    Players appear here only after explicitly switching on OPEN TO CHALLENGE.
+                    Players appear here only after switching on OPEN TO WHISTLE.
                   </p>
                 </div>
               ) : (
                 <div className="gamer-challenger-grid">
                   {challengers.map((challenger) => {
                     const isOwn = profile?.id === challenger.id;
-                    const alreadyPending = pendingProfileIds.has(challenger.id) && !isOwn;
                     const whistleOpen = whistleProfileId === challenger.id;
                     return (
                       <GamerHudCard
@@ -444,10 +388,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                         player={{ ...challenger, openToChallenge: true }}
                         game={game}
                         isOwn={isOwn}
-                        challengeLabel={profile && isGamer ? "Challenge" : "Set up to challenge"}
-                        challengeDisabled={actionId === challenger.id || alreadyPending}
                         whistleOpen={whistleOpen}
-                        onChallenge={() => challengePlayer(challenger)}
                         onToggleWhistle={() => toggleWhistle(challenger.id)}
                         onCloseWhistle={() => setWhistleProfileId(null)}
                       />
@@ -471,14 +412,12 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
             {!me ? (
               <div className="state-card">
                 <strong>Sign in to enter your Arena.</strong>
-                <p className="muted">
-                  Public challenger browsing stays open; challenge activity belongs to your account.
-                </p>
+                <p className="muted">Your gaming challenges and results belong to your account.</p>
               </div>
             ) : !challenges.length ? (
               <div className="state-card">
                 <strong>No challenge activity yet.</strong>
-                <p className="muted">Send a challenge from a Gamer card.</p>
+                <p className="muted">New gaming challenges are closed.</p>
               </div>
             ) : (
               <div className="gamer-arena-grid">
@@ -547,25 +486,6 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
           </section>
         </div>
       )}
-
-      {challengeTarget ? (
-        <div className="hooma-lane--content">
-          <GamerChallengeSetupModal
-            game={game}
-            challengedProfileId={challengeTarget.id}
-            challengedName={challengeTarget.presentation.displayName}
-            returnTo={`/gamers/games/${encodeURIComponent(game.slug)}?challenge=${encodeURIComponent(challengeTarget.id)}`}
-            onClose={() => setChallengeTarget(null)}
-            onSent={async () => {
-              const account = await api.identity.meOptional();
-              if (account) await loadMemberState(game, account);
-              await loadChallengers(game.id);
-              setNotice("Challenge sent. It is now waiting for a response in Arena.");
-              setActiveTab("ARENA");
-            }}
-          />
-        </div>
-      ) : null}
     </div>
   );
 }

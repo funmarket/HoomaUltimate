@@ -50,7 +50,7 @@ export interface PageBannerPublicReadOptions {
 }
 
 const PUBLIC_READ_FRESH_MS = 15_000;
-const MAX_CACHED_PLACEMENTS = 11;
+const MAX_CACHED_PLACEMENTS = PAGE_BANNER_PLACEMENT_IDS.length;
 
 /** Every cache, request and generation is scoped to one placement in one visitor language. */
 type ReadKey = `${PageBannerPlacementId}|${PageBannerLocale}`;

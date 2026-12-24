@@ -123,7 +123,7 @@ async function saveGamerProfile(base: string, cookie: string, gameId: string, ha
   });
 }
 
-test("canonical GAMER identity gates participation while signup-style onboarding can precreate game profiles", async () => {
+test("canonical GAMER identity gates participation and accepting an earlier challenge", async () => {
   await resetTestData();
   const { server, base } = await startApp();
 
@@ -179,18 +179,28 @@ test("canonical GAMER identity gates participation while signup-style onboarding
     );
     assert.equal(challengerProfileResponse.status, 200);
 
-    const challengeResponse = await fetch(`${base}/api/v1/gamers/games/${fc.id}/challenges`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        cookie: challengerCookie,
-        origin: config.WEB_ORIGIN,
+    const challengerProfile = (await challengerProfileResponse.json()) as { id: string };
+
+    // Sent before new gaming challenges were closed: it can still be accepted after rejoining.
+    const earlier = await db.gamerChallenge.create({
+      data: {
+        gameId: fc.id,
+        challengerProfileId: challengerProfile.id,
+        challengedProfileId: fcProfile.id,
+        pairKey: [challengerProfile.id, fcProfile.id].sort().join(":"),
       },
-      body: JSON.stringify({ challengedProfileId: fcProfile.id }),
     });
-    assert.equal(challengeResponse.status, 409);
-    const targetError = (await challengeResponse.json()) as { error?: { code?: string } };
-    assert.equal(targetError.error?.code, "GAMER_CHALLENGE_TARGET_INELIGIBLE");
+    const accept = () =>
+      fetch(`${base}/api/v1/gamers/games/${fc.id}/challenges/${earlier.id}/accept`, {
+        method: "POST",
+        headers: { cookie: targetCookie, origin: config.WEB_ORIGIN },
+      });
+    const refused = await accept();
+    assert.equal(refused.status, 409);
+    const targetError = (await refused.json()) as { error?: { code?: string } };
+    assert.equal(targetError.error?.code, "GAMER_IDENTITY_REQUIRED");
+    await setIdentities(base, targetCookie, ["GAMER"]);
+    assert.equal((await accept()).status, 200);
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),

@@ -444,6 +444,28 @@ test("typing searches once after a pause; short and prefilled text never search"
   }
 });
 
+test("the OpenStreetMap credit sits under the map box, not inside it", async () => {
+  const before = maps.length;
+  const view = render(
+    React.createElement(OsmLocationPicker, {
+      initial: { latitude: 36.8, longitude: 10.18, label: "Tunis" },
+      onConfirm() {},
+      onCancel() {},
+    }),
+  );
+  try {
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    assert.equal(maps.at(-1).options.attributionControl, false);
+    const credit = view.getByRole("link", { name: "OpenStreetMap contributors" });
+    const box = view.getByRole("region", { name: "Choose location on map" });
+    assert.equal(credit.getAttribute("href"), "https://www.openstreetmap.org/copyright");
+    assert.equal(box.contains(credit), false);
+    assert.ok(box.compareDocumentPosition(credit) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  } finally {
+    cleanup();
+  }
+});
+
 test("single address field: typing searches, and a result or tap applies with no confirm step", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const applied = [];

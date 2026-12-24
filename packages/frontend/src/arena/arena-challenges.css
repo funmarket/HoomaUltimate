@@ -1,63 +1,13 @@
 .arena-challenges {
   display: grid;
   gap: 16px;
+  margin-block-end: 32px;
 }
 
-.arena-challenges > header h2,
-.arena-challenges > header p {
+.arena-challenges > h2 {
   margin: 0;
-}
-
-.arena-challenges > header p {
-  margin-top: 4px;
-  color: var(--gamers-muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.arena-challenge-create {
-  display: grid;
-  gap: 6px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--gamers-line-soft);
-}
-
-.arena-challenge-create > label {
-  color: var(--gamers-text);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.arena-challenge-create-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-}
-
-.arena-challenge-create-row input,
-.arena-challenge-detail input[type="number"] {
-  min-width: 0;
-  min-height: 44px;
-  border: 0;
-  border-bottom: 1px solid var(--gamers-line);
-  border-radius: 0;
-  background: transparent;
-  color: var(--gamers-text);
-  font: inherit;
-  font-size: 14px;
-}
-
-.arena-challenge-create-row input:focus-visible,
-.arena-challenge-detail input[type="number"]:focus-visible {
-  outline: 2px solid var(--gamers-lime);
-  outline-offset: 2px;
-}
-
-.arena-challenge-create > small {
-  color: var(--gamers-muted);
-  font-size: 12px;
-  line-height: 1.4;
+  color: var(--hooma-palette-text);
+  font: 700 1.375rem/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
 }
 
 .arena-challenge-list {
@@ -77,8 +27,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   padding: 6px 4px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -86,8 +36,8 @@
   background: transparent;
   color: var(--gamers-text);
   font: inherit;
-  font-size: 13px;
-  font-weight: 750;
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1.2;
   cursor: pointer;
   text-align: left;
@@ -138,31 +88,11 @@
 }
 
 .arena-challenge-detail > p,
-.arena-challenge-detail form > p,
 .arena-challenge-detail > div > p {
   margin: 0;
   color: var(--gamers-muted);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.45;
-}
-
-.arena-challenge-detail form {
-  display: grid;
-  gap: 8px;
-}
-
-.arena-challenge-detail form > label {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(72px, 112px);
-  align-items: center;
-  gap: 10px;
-  color: var(--gamers-text);
-  font-size: 12px;
-}
-
-.arena-challenge-detail input[type="number"] {
-  min-height: 40px;
-  text-align: end;
 }
 
 .arena-rivalry {
@@ -175,7 +105,7 @@
 .arena-rivalry h3 {
   margin: 0;
   color: var(--gamers-lime);
-  font-size: 13px;
+  font-size: 15px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -193,27 +123,27 @@
 
 .arena-rivalry-record dt {
   color: var(--gamers-muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .arena-rivalry-record dd {
   margin: 2px 0 0;
   color: var(--gamers-text);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 750;
   overflow-wrap: anywhere;
 }
 
 .arena-rivalry > .muted {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
 .arena-challenges-empty {
   margin: 0;
   color: var(--gamers-muted);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 @media (max-width: 380px) {

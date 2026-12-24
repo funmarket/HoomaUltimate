@@ -323,7 +323,9 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
                       </div>
                     </header>
                     <ul className="profile-identity-chips">
-                      {PROFILE_IDENTITIES.map((identity) => {
+                      {PROFILE_IDENTITIES.filter(
+                        (identity) => identity !== "GAMER" || profile.identities.includes("GAMER"),
+                      ).map((identity) => {
                         const selected = profile.identities.includes(identity);
                         return (
                           <li key={identity} data-selected={selected}>

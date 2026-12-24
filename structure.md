@@ -129,6 +129,8 @@ Ownership consequences:
 
 - `apps/web` is the only product application source tree.
 - `apps/telegram` is a deployment/runtime compatibility facade, not a separate product frontend.
+- `apps/web/offline` builds the one service worker (`/hooma-offline.js`), which lets Arena training open
+  without a signal. No product adds its own.
 - Telegram runtime adapters belong with the canonical Web application and may adapt host mechanics
   only; they must not fork routes, pages, components, styling, domain state or business rules.
 - `apps/telegram/src` is forbidden.
@@ -198,6 +200,8 @@ Changes to shared dependencies are allowed when they are genuinely required by t
 check guards product ownership and emitted behavior rather than banning shared code by name.
 
 `maps/device/` is the canonical device-location authority: `browser-device-location` alone calls native geolocation; `device-location-session` owns permission observation, validation, freshness, cancellation and cleanup. Existing domain consumers select acquisition options and retain their business/coordinate persistence authority. The shared `DeviceLocationPermissionControl` reuses that session and `useDeviceLocationPermission` in Web registration and Telegram activation; it exposes only permission feedback, never a coordinate payload or persistent consent/preference. The permission hook treats an uninitialized session as unknown without subscribing or starting GPS.
+
+`startFollowing` in `maps/device/` follows the position while the app is open on screen (browser watch; Telegram repeated single fixes), dropping inaccurate fixes and reporting gaps; there is no background tracking. `LiveTrackMap` draws a track being recorded without refitting per point, and `TrackDrawing` draws the same segments as SVG with no map library or tiles. Consumers own distance, pace, pauses, storage and privacy.
 
 The shared `maps/` package owns the deferred MapLibre/OpenStreetMap geographic renderer and map styles. `places/PlaceLocationMap.tsx` adapts canonical Place summaries; Ride owns its location selection, private-location policy, compatible Ride geocoding routes and narrow public destination map projection. Shared address search uses the configured OpenStreetMap-compatible Nominatim endpoint, with Redis-coordinated request pacing and hashed result caching; the endpoint can be changed through `RIDE_NOMINATIM_BASE_URL`. The generic location picker uses domain-neutral search results and never nests a form inside its caller. Global Maps V4 governs candidate/confirmed selection: map/GPS changes resolve fresh readable labels where authorized, with an explicit manual fallback; confirmed state survives cancellation and failed/stale resolution. Custom destination search can be prefilled; private location descriptions never prefill search. Explicit search adopts the selected result label and coordinate pair; map/GPS use the shared reverse-resolution capability. Private reverse lookups must bypass cache reads and writes; existing rate pacing and redacted errors remain. Search and GPS have component-lifetime guards independent of MapLibre availability; Ride adapters retain app authentication error handling. Ride selectors persist readable labels with complete coordinate pairs, while exact origin/pickup/meeting data stays outside public and Community projections. Search failures are recoverable service errors, not successful empty lookups. Authorized meeting-point coordinates use the authenticated no-store Ride read and are rendered with the shared MapLibre/OpenStreetMap component; labeled schematic SVGs remain map-preview fallbacks.
 
@@ -562,6 +566,7 @@ Core routes include:
 /places
 /teams
 /gamers
+/gamers/training
 /requests
 /requests/fundme
 /requests/donations

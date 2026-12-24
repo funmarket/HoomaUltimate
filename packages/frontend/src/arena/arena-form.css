@@ -1,0 +1,84 @@
+/* A long form passes behind the way back. */
+.arena-form .play-steps__top {
+  background: var(--play-canvas);
+}
+
+/* One screen per form, so there is no progress to show. */
+.arena-form .play-steps__progress {
+  visibility: hidden;
+}
+
+.arena-form :is(.play-option, .play-input, .play-steps__action) {
+  min-block-size: 48px;
+}
+
+.arena-form__opponents {
+  margin-block-end: 8px;
+}
+
+.arena-form .play-options--rail > .play-option {
+  min-block-size: 48px;
+}
+
+/* The winner is a whole row to tap. */
+.arena-form .play-options--levels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.arena-form .play-options--levels > .play-option {
+  min-block-size: 60px;
+  padding-inline: 18px;
+  font-size: 18px;
+}
+
+.arena-form .play-stepper > button {
+  inline-size: 48px;
+  block-size: 48px;
+}
+
+.arena-form .play-stepper > input {
+  inline-size: 96px;
+  block-size: 48px;
+}
+
+.arena-form__sports {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.arena-form__time {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.arena-form__time small {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--play-muted);
+  font-size: 14px;
+}
+
+/* What to do about a refusal, beside the refusal. */
+.arena-form__fix {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 48px;
+  margin-block: 8px 4px;
+  padding-inline: 16px;
+  border: 1px solid var(--play-accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--play-accent);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.arena-form__fix + small {
+  color: var(--play-muted);
+}

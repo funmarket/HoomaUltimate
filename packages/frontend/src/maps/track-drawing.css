@@ -1,0 +1,32 @@
+.osm-track-drawing {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 18px;
+  background: var(--app-surface);
+}
+.osm-track-drawing polyline {
+  fill: none;
+  stroke: var(--hooma-palette-info, #afcfe6);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.osm-track-drawing__start {
+  fill: var(--app-lime);
+}
+.osm-track-drawing__finish {
+  fill: var(--app-text-strong);
+}
+.osm-track-drawing__km circle {
+  fill: #fff;
+}
+.osm-track-drawing__km text {
+  fill: #222;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}

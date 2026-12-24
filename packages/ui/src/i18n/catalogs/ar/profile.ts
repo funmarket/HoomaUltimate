@@ -44,9 +44,10 @@ const profile = {
   checkingYourHoomaAccount: "جارٍ التحقّق من حساب HOOMA…",
   creating: "جارٍ الإنشاء…",
   createHoomaAccount: "افتح حساب HOOMA",
-  continueToGamers: "روح إلى Gamers",
+  continueToArena: "روح إلى Arena",
   keepBrowsing: "كمّل تصفّح",
-  accountReadyGamerSetupIncomplete: "حسابك على HOOMA جاهز، لكن إعداد Gamer ما اكتمل: {{message}}",
+  accountReadyAthleteSetupIncomplete:
+    "حسابك على HOOMA جاهز، لكن إعداد Athlete ما اكتمل: {{message}}",
   loadingProfile: "جارٍ تحميل الملف…",
   unableToLoadYourHoomaProfile: "ما قدرنا نحمّل ملفك في HOOMA.",
   signInToViewYourHoomaProfile: "سجّل دخولك عشان تشوف ملفك على HOOMA.",
@@ -165,17 +166,12 @@ const profile = {
   intermediate: "متوسّط",
   advanced: "متقدّم",
   mixed: "مختلط",
-  imAGamer: "أنا Gamer",
-  gamesIPlay: "الألعاب اللي ألعبها",
-  gamerSetupHelp:
-    "اختَر لعبة واحدة على الأقل واكتب اسمك فيها. HOOMA تنشئ ملفات الألعاب الآن حتى ما تعيد إعدادها في Gamers.",
-  loadingGames: "جارٍ تحميل الألعاب…",
-  noGamerGamesAreAvailableYet: "ما في ألعاب Gamer متاحة لسه.",
-  gamerHandle: "اسمك في {{game}}",
-  showMySelectedGameProfilesInChallengers: "أظهر ملفات اللعب المختارة في Challengers",
-  gamerSetupGamesUnavailable: "ما قدرنا نحمّل ألعاب Gamer. جرّب مرة ثانية قبل ما تكمّل.",
-  gamerSetupGameRequired: "اختَر لعبة واحدة على الأقل عشان تكمّل إعداد Gamer أثناء التسجيل.",
-  gamerSetupHandleRequired: "اكتب اسمك في {{game}}.",
+  imAnAthlete: "أنا رياضي",
+  sportsIDo: "الرياضات اللي أمارسها",
+  athleteSetupHelp: "رياضاتك تبقى خاصة. ملفك يبيّن إنك رياضي.",
+  athletePrivateConsent: "أوافق على حفظ رياضاتي بشكل خاص.",
+  athleteSetupSportRequired: "اختَر رياضة واحدة على الأقل.",
+  athleteSetupConsentRequired: "وافق على حفظ رياضاتك بشكل خاص، أو ألغِ «أنا رياضي».",
 } satisfies ProfileCatalog;
 
 export default profile;

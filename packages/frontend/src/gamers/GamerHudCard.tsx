@@ -20,22 +20,16 @@ export function GamerHudCard({
   player,
   game,
   isOwn = false,
-  challengeLabel,
-  challengeDisabled = false,
   whistleOpen = false,
   whistleDisabled = false,
-  onChallenge,
   onToggleWhistle,
   onCloseWhistle,
 }: {
   readonly player: GamerHudPlayer;
   readonly game: Pick<GamerGame, "id" | "slug" | "name">;
   readonly isOwn?: boolean;
-  readonly challengeLabel: string;
-  readonly challengeDisabled?: boolean;
   readonly whistleOpen?: boolean;
   readonly whistleDisabled?: boolean;
-  readonly onChallenge: () => void;
   readonly onToggleWhistle: () => void;
   readonly onCloseWhistle: () => void;
 }) {
@@ -51,7 +45,7 @@ export function GamerHudCard({
           fallback={player.presentation.displayName.slice(0, 1).toUpperCase()}
         >
           <span className={player.openToChallenge ? "gamer-open-badge" : "gamer-closed-badge"}>
-            {player.openToChallenge ? "OPEN TO CHALLENGE" : "NOT OPEN TO CHALLENGE"}
+            {player.openToChallenge ? "OPEN TO WHISTLE" : "NOT OPEN TO WHISTLE"}
           </span>
         </SportingHudPortrait>
         <div className="gamer-challenger-copy">
@@ -88,14 +82,6 @@ export function GamerHudCard({
               disabled={whistleDisabled || !player.openToChallenge}
             >
               WHISTLE
-            </button>
-            <button
-              className="button gamer-challenge-button"
-              type="button"
-              onClick={onChallenge}
-              disabled={challengeDisabled || !player.openToChallenge}
-            >
-              {player.openToChallenge ? challengeLabel : "Not open"}
             </button>
           </div>
           {whistleOpen && player.openToChallenge ? (

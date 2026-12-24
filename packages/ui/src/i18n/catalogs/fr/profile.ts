@@ -45,10 +45,10 @@ const profile = {
   checkingYourHoomaAccount: "Vérification de ton compte HOOMA…",
   creating: "Création…",
   createHoomaAccount: "Créer un compte HOOMA",
-  continueToGamers: "Continuer vers Gamers",
+  continueToArena: "Continuer vers Arena",
   keepBrowsing: "Continuer à explorer",
-  accountReadyGamerSetupIncomplete:
-    "Ton compte HOOMA est créé, mais la configuration Gamer n’a pas abouti : {{message}}",
+  accountReadyAthleteSetupIncomplete:
+    "Ton compte HOOMA est créé, mais la configuration Athlete n’a pas abouti : {{message}}",
   loadingProfile: "Chargement du profil…",
   unableToLoadYourHoomaProfile: "Impossible de charger ton profil HOOMA.",
   signInToViewYourHoomaProfile: "Connecte-toi pour voir ton profil HOOMA.",
@@ -171,19 +171,13 @@ const profile = {
   intermediate: "Intermédiaire",
   advanced: "Avancé",
   mixed: "Mixte",
-  imAGamer: "Je suis Gamer",
-  gamesIPlay: "Mes jeux",
-  gamerSetupHelp:
-    "Choisis au moins un jeu et saisis le pseudo que tu y utilises. HOOMA crée ces profils maintenant pour t’éviter de les reconfigurer dans Gamers.",
-  loadingGames: "Chargement des jeux…",
-  noGamerGamesAreAvailableYet: "Aucun jeu Gamer pour l’instant.",
-  gamerHandle: "Pseudo dans {{game}}",
-  showMySelectedGameProfilesInChallengers:
-    "Afficher mes profils de jeu sélectionnés dans Challengers",
-  gamerSetupGamesUnavailable: "Impossible de charger les jeux Gamer. Réessaie avant de continuer.",
-  gamerSetupGameRequired:
-    "Choisis au moins un jeu pour terminer la configuration Gamer lors de l’inscription.",
-  gamerSetupHandleRequired: "Saisis ton pseudo dans {{game}}.",
+  imAnAthlete: "Je suis athlète",
+  sportsIDo: "Mes sports",
+  athleteSetupHelp: "Tes sports restent privés. Ton profil indique que tu es athlète.",
+  athletePrivateConsent: "J’accepte d’enregistrer mes sports en privé.",
+  athleteSetupSportRequired: "Choisis au moins un sport.",
+  athleteSetupConsentRequired:
+    "Accepte l’enregistrement privé de tes sports ou décoche « Je suis athlète ».",
 } satisfies ProfileCatalog;
 
 export default profile;
