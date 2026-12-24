@@ -1177,12 +1177,31 @@
   font-weight: 700;
 }
 
+/* Every fixture panel shows whether it is open: the arrow points down when closed and up when open. */
+:is(.tournaments-tool-toggle, .lineup-freeze__chevron) svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(90deg);
+}
+[aria-expanded="true"]:is(.tournaments-tool-toggle, .lineup-freeze__toggle) svg {
+  transform: rotate(-90deg);
+}
+.team-match-card__actions .tournaments-tool-toggle[aria-expanded="true"] {
+  border-color: var(--teams-accent);
+}
+
 /* Lineup selection controls: clear, phone-sized choices that match the shared Teams forms. */
 .lineup-freeze {
   display: grid;
   gap: 12px;
   min-width: 0;
-  padding: 14px;
+  padding: 4px 14px;
   border: 1px solid var(--teams-line);
   border-radius: 16px;
   background: var(--teams-panel);
@@ -1191,6 +1210,32 @@
 .lineup-freeze__title {
   margin: 0;
   font-size: 1rem;
+}
+.lineup-freeze .lineup-freeze__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.lineup-freeze__toggle .lineup-freeze__status {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.lineup-freeze__body:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  padding-block-end: 12px;
 }
 .lineup-freeze__list {
   display: grid;
@@ -1230,6 +1275,7 @@
   justify-self: end;
   border-color: var(--teams-accent);
 }
+.lineup-freeze__toggle:focus-visible,
 .lineup-freeze__pick:focus-visible,
 .lineup-freeze__save:focus-visible {
   outline: 2px solid var(--teams-accent);

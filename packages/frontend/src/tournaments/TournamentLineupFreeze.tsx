@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useHoomaTranslation } from "@hooma/ui";
+import { useEffect, useId, useRef, useState } from "react";
+import { AccountMenuChevronIcon, useHoomaTranslation } from "@hooma/ui";
 import type { TournamentFrozenLineup } from "@hooma/contracts/tournaments";
 import { HoomaApiError } from "../http";
 
@@ -172,6 +172,8 @@ export function TournamentLineupFreeze({
     null,
   );
   const [readAttempt, setReadAttempt] = useState(0);
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -280,6 +282,18 @@ export function TournamentLineupFreeze({
     }
   };
 
+  const summary = loadError
+    ? isArabic
+      ? "ما نجّمش نحمّل التشكيلة"
+      : "Could not be loaded"
+    : players === null
+      ? isArabic
+        ? "نحمّل في اللاعبين…"
+        : "Loading the roster…"
+      : isArabic
+        ? `${frozen ? "التشكيلة محفوظة · " : ""}${starters.length} أساسي · ${bench.length} احتياط`
+        : `${frozen ? "Saved lineup · " : ""}${starters.length} starter${starters.length === 1 ? "" : "s"} · ${bench.length} on the bench`;
+
   return (
     <section
       className="lineup-freeze"
@@ -287,106 +301,114 @@ export function TournamentLineupFreeze({
       dir={isArabic ? "rtl" : "ltr"}
     >
       <h4 className="lineup-freeze__title">
-        {isArabic ? "التشكيلة" : "Lineup"} · {teamName}
+        <button
+          type="button"
+          className="lineup-freeze__toggle"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen((now) => !now)}
+        >
+          <span>
+            {isArabic ? "التشكيلة" : "Lineup"} · {teamName}
+            <small className="lineup-freeze__status">{summary}</small>
+          </span>
+          <span className="lineup-freeze__chevron">
+            <AccountMenuChevronIcon />
+          </span>
+        </button>
       </h4>
-      {loadError ? (
-        <>
-          <p role="alert" className="lineup-freeze__error">
-            {lineupMessage(loadError.cause, isArabic, [], {}, true)}
+      {/* Hidden, not removed: closing the panel never loses an unsaved selection. */}
+      <div id={bodyId} className="lineup-freeze__body" hidden={!open}>
+        {loadError ? (
+          <>
+            <p role="alert" className="lineup-freeze__error">
+              {lineupMessage(loadError.cause, isArabic, [], {}, true)}
+            </p>
+            <button
+              type="button"
+              className="lineup-freeze__save"
+              onClick={() => setReadAttempt((attempt) => attempt + 1)}
+            >
+              {isArabic ? "عاود حمّل التشكيلة" : "Retry lineup"}
+            </button>
+          </>
+        ) : players === null ? null : players.length === 0 ? (
+          <p className="lineup-freeze__status">
+            {isArabic
+              ? "ما فماش لاعبين نشطين في الفريق."
+              : "This Team has no active players to choose from."}
           </p>
-          <button
-            type="button"
-            className="lineup-freeze__save"
-            onClick={() => setReadAttempt((attempt) => attempt + 1)}
-          >
-            {isArabic ? "عاود حمّل التشكيلة" : "Retry lineup"}
-          </button>
-        </>
-      ) : players === null ? (
-        <p className="lineup-freeze__status">
-          {isArabic ? "نحمّل في اللاعبين…" : "Loading the roster…"}
-        </p>
-      ) : players.length === 0 ? (
-        <p className="lineup-freeze__status">
-          {isArabic
-            ? "ما فماش لاعبين نشطين في الفريق."
-            : "This Team has no active players to choose from."}
-        </p>
-      ) : (
-        <ul className="lineup-freeze__list">
-          {players
-            .filter((player) => !frozen || slots[player.userId])
-            .map((player) => {
-              const slot = slots[player.userId];
-              return (
-                <li key={player.userId} className="lineup-freeze__row">
-                  <span className="lineup-freeze__name">
-                    {player.name ?? (player.unavailable ? unavailable : unknownPlayer)}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={frozen || busy}
-                    aria-pressed={slot === "STARTER"}
-                    onClick={() => choose(player.userId, "STARTER")}
-                    className="lineup-freeze__pick"
-                  >
-                    {isArabic ? "أساسي" : "Starter"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={frozen || busy}
-                    aria-pressed={slot === "BENCH"}
-                    onClick={() => choose(player.userId, "BENCH")}
-                    className="lineup-freeze__pick"
-                  >
-                    {isArabic ? "احتياط" : "Bench"}
-                  </button>
-                </li>
-              );
-            })}
-        </ul>
-      )}
-      <p className="lineup-freeze__status">
-        {isArabic
-          ? `${frozen ? "التشكيلة محفوظة · " : ""}${starters.length} أساسي · ${bench.length} احتياط`
-          : `${frozen ? "Saved lineup · " : ""}${starters.length} starter${starters.length === 1 ? "" : "s"} · ${bench.length} on the bench`}
-      </p>
-      {error ? (
-        <p role="alert" className="lineup-freeze__error">
-          {error}
-        </p>
-      ) : null}
-      <button
-        type="button"
-        className="lineup-freeze__save"
-        disabled={
-          frozen ||
-          busy ||
-          (!alreadyFrozen &&
-            (players === null ||
-              Boolean(loadError) ||
-              starters.length === 0 ||
-              starters.length > 40 ||
-              bench.length > 40))
-        }
-        onClick={alreadyFrozen ? viewSaved : submit}
-      >
-        {alreadyFrozen
-          ? isArabic
-            ? "شوف التشكيلة المحفوظة"
-            : "View saved lineup"
-          : isArabic
-            ? frozen
-              ? "التشكيلة محفوظة"
-              : busy
-                ? "نحفظ…"
-                : "احفظ التشكيلة"
-            : frozen
-              ? "Lineup saved"
-              : busy
-                ? "Saving…"
-                : "Save lineup"}
-      </button>
+        ) : (
+          <ul className="lineup-freeze__list">
+            {players
+              .filter((player) => !frozen || slots[player.userId])
+              .map((player) => {
+                const slot = slots[player.userId];
+                return (
+                  <li key={player.userId} className="lineup-freeze__row">
+                    <span className="lineup-freeze__name">
+                      {player.name ?? (player.unavailable ? unavailable : unknownPlayer)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={frozen || busy}
+                      aria-pressed={slot === "STARTER"}
+                      onClick={() => choose(player.userId, "STARTER")}
+                      className="lineup-freeze__pick"
+                    >
+                      {isArabic ? "أساسي" : "Starter"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={frozen || busy}
+                      aria-pressed={slot === "BENCH"}
+                      onClick={() => choose(player.userId, "BENCH")}
+                      className="lineup-freeze__pick"
+                    >
+                      {isArabic ? "احتياط" : "Bench"}
+                    </button>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+        {error ? (
+          <p role="alert" className="lineup-freeze__error">
+            {error}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          className="lineup-freeze__save"
+          disabled={
+            frozen ||
+            busy ||
+            (!alreadyFrozen &&
+              (players === null ||
+                Boolean(loadError) ||
+                starters.length === 0 ||
+                starters.length > 40 ||
+                bench.length > 40))
+          }
+          onClick={alreadyFrozen ? viewSaved : submit}
+        >
+          {alreadyFrozen
+            ? isArabic
+              ? "شوف التشكيلة المحفوظة"
+              : "View saved lineup"
+            : isArabic
+              ? frozen
+                ? "التشكيلة محفوظة"
+                : busy
+                  ? "نحفظ…"
+                  : "احفظ التشكيلة"
+              : frozen
+                ? "Lineup saved"
+                : busy
+                  ? "Saving…"
+                  : "Save lineup"}
+        </button>
+      </div>
     </section>
   );
 }
