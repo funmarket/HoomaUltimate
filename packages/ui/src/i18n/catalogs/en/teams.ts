@@ -203,6 +203,8 @@ const teams = {
   gameTacticsLoading: "Loading tactics…",
   gameTacticsReload: "Reload tactics",
   gameLineup: "Lineup",
+  gameMatchSize: "Match size",
+  gameMatchSizeNote: "The match size changes for both teams.",
   gameFormation: "Formation",
   gameCustomShape: "Custom",
   gameStarter: "Starter {{number}}",

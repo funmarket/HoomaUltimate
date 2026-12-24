@@ -202,6 +202,8 @@ const teams: TeamsCatalog = {
   gameTacticsLoading: "التكتيك قاعد يتحمّل…",
   gameTacticsReload: "عاود حمّل التكتيك",
   gameLineup: "التشكيلة",
+  gameMatchSize: "عدد اللاعبين في الفريق",
+  gameMatchSizeNote: "عدد اللاعبين يتبدّل للفريقين.",
   gameFormation: "الخطّة",
   gameCustomShape: "على كيفك",
   gameStarter: "لاعب أساسي {{number}}",

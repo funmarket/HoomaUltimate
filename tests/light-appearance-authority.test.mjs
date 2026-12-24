@@ -457,7 +457,6 @@ test("Shell chrome uses palette surfaces and unmigrated domains retain their Lig
 
 test("Play and HOOMA controls use the palette in all themes", async () => {
   const play = await featureCss("events/play.css");
-  const listings = await featureCss("events/play-player-listing.css");
   assertLightRole(play, ".play-view-tab.is-active", "color", "var(--hooma-palette-text)");
   assert.match(
     play,
@@ -563,14 +562,15 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "communities.css: .hooma-card-media",
     "communities.css: .hooma-hq-logo, .hooma-preview-logo",
     "community-media.css: .hooma-card-logo",
-    "formation-builder-pitch.css: .formation-pitch--stadium",
-    "formation-builder-pitch.css: .formation-pitch--stadium::before",
-    "formation-builder-pitch.css: .formation-pitch--stadium::after",
-    "formation-builder-pitch.css: .formation-pitch__surface",
-    "formation-builder-pitch.css: .formation-slot__marker--game",
-    "formation-builder-pitch.css: .formation-slot__position",
-    "formation-builder-pitch.css: .formation-slot__name",
-    "formation-builder-pitch.css: .formation-bench-player__portrait",
+    "formation-pitch.css: .formation-pitch--artwork",
+    "formation-pitch.css: .formation-pitch--stadium",
+    "formation-pitch.css: .formation-pitch--stadium::before",
+    "formation-pitch.css: .formation-pitch--stadium::after",
+    "formation-pitch.css: .formation-pitch__surface",
+    "formation-pitch.css: .formation-slot__marker--game",
+    "formation-pitch.css: .formation-slot__position",
+    "formation-pitch.css: .formation-slot__name",
+    "formation-pitch.css: .formation-bench-player__portrait",
     "play-player-listing.css: .play-player-card",
     "play-player-listing.css: .play-player-card__portrait",
     "play-player-listing.css: .play-looking-badge",
@@ -593,8 +593,6 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "user-card.css: .user-card__actions > .profile-whistle--sheet",
     "user-card.css: .user-card__actions .profile-whistle__heading button",
     "play.css: .pickup-match-card-pro__pitch-mark",
-    "play.css: .formation-pitch",
-    "play.css: .formation-slot__marker",
     "watch-event-detail.css: .watch-event-detail__venue-image",
     "watch-event-detail.css: .watch-event-detail__venue-placeholder",
     "gamers.css: .gamer-card-portrait-panel",

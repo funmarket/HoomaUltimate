@@ -1,4 +1,5 @@
 import { requireOpenTeamGame } from "./team-game-officiating-roster.js";
+import type { FootballFormatInput } from "@hooma/contracts";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import type { TeamGameFormationInput, TeamGameSide } from "@hooma/contracts/team-games";
 import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
@@ -13,7 +14,12 @@ const participantSelect = {
   teamId: true,
   source: true,
   removedAt: true,
-  user: { select: { id: true, presentation: { select: { displayName: true, username: true } } } },
+  user: {
+    select: {
+      id: true,
+      presentation: { select: { displayName: true, username: true, photoUrl: true } },
+    },
+  },
 } satisfies Prisma.TeamGameParticipantSelect;
 
 const formationSelect = {
@@ -81,6 +87,19 @@ export class PrismaTeamGameTacticsRepository implements TeamGameTacticsRepositor
       select: { id: true },
     });
     return rows.map((row) => row.id);
+  }
+
+  changeFormat(gameId: string, format: FootballFormatInput): Promise<boolean> {
+    return this.db.$transaction(async (tx) => {
+      await requireOpenTeamGame(tx, gameId);
+      const officiating = await tx.teamGameOfficiatingAgreement.findUnique({
+        where: { gameId },
+        select: { frozenRoster: true },
+      });
+      if (officiating?.frozenRoster) return false;
+      await tx.teamGame.update({ where: { id: gameId }, data: { format } });
+      return true;
+    });
   }
 
   saveFormation(input: {

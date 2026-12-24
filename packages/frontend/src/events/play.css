@@ -379,69 +379,6 @@
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
-.formation-pitch {
-  position: relative;
-  aspect-ratio: 0.72;
-  overflow: hidden;
-  border: 2px solid rgba(242, 234, 215, 0.42);
-  border-radius: 24px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.035) 50%, transparent 50%), #123d27;
-}
-.formation-pitch::before {
-  content: "";
-  position: absolute;
-  inset: 5%;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  pointer-events: none;
-}
-.formation-pitch__half {
-  position: absolute;
-  left: 5%;
-  right: 5%;
-  top: 50%;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.35);
-}
-.formation-pitch__circle {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 70px;
-  height: 70px;
-  transform: translate(-50%, -50%);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 50%;
-}
-.formation-slot {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  width: 86px;
-}
-.formation-slot__marker {
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border: 2px solid #c4dc43;
-  border-radius: 50%;
-  background: #11120f;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 950;
-  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
-}
-.formation-slot select {
-  width: 100%;
-  border: 1px solid var(--hooma-field-outline);
-  border-radius: 8px;
-  background: var(--hooma-field-fill);
-  color: var(--hooma-field-ink);
-  padding: 4px;
-  font-size: 9px;
-}
 .formation-viewer-note {
   margin: 0;
   color: var(--app-text-secondary);
@@ -494,11 +431,6 @@ button.play-event-primary-action:focus-visible,
   }
   .formation-pitches {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 460px) {
-  .formation-slot {
-    width: 72px;
   }
 }
 .play-shared-game {

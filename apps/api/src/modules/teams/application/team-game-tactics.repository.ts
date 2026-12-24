@@ -1,3 +1,4 @@
+import type { FootballFormatInput } from "@hooma/contracts";
 import type { TeamGameFormationInput, TeamGameSide } from "@hooma/contracts/team-games";
 
 export interface TeamGameTacticsGame {
@@ -15,6 +16,8 @@ export interface TeamGameTacticsRepository {
   readSides(gameId: string): Promise<unknown>;
   /** Ids of this side's participants that have not been removed. */
   listSideParticipantIds(gameId: string, side: TeamGameSide): Promise<string[]>;
+  /** False once the referee has started the match and its players are fixed. */
+  changeFormat(gameId: string, format: FootballFormatInput): Promise<boolean>;
   saveFormation(input: {
     gameId: string;
     teamId: string;

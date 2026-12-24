@@ -1,5 +1,5 @@
 /* The match page of an accepted challenge. The card on top is team-match-card.css, the stadium
-   lineup is TeamLineupPitch.css; everything between and below them is styled here. */
+   lineup is formation-pitch.css; everything between and below them is styled here. */
 .team-game,
 .team-game__stack {
   display: grid;
@@ -47,10 +47,31 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 14px 16px;
 }
 
-.team-game__side-head > div:last-child {
+.team-game__side-head > div:not(.team-game__crest) {
+  flex: 1;
   min-inline-size: 0;
+}
+
+.team-game__side-head > bdi {
+  flex: none;
+  color: var(--hooma-palette-accent);
+  font: 700 22px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.team-game__no-lineup {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  color: var(--hooma-on-artwork);
+  font: 700 20px/1.3 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: center;
 }
 
 .team-game__crest {
@@ -207,20 +228,20 @@ textarea.team-game__field {
 
 .team-game__starters > li {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 84px;
+  grid-template-columns: minmax(0, 1fr) 96px;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 
-/* The same number the player carries on the pitch. */
-.team-game__number {
-  display: grid;
-  place-items: center;
-  inline-size: 34px;
-  block-size: 34px;
-  border: 2px solid var(--app-gold);
-  border-radius: 50%;
-  font: 700 16px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+.team-game__starters bdi {
+  overflow: hidden;
+  font: 700 17px/1.25 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-game__starters bdi[data-open] {
+  color: var(--hooma-palette-muted);
 }
 
 .team-game__bench {
@@ -258,9 +279,16 @@ textarea.team-game__field {
   inline-size: 40px;
   block-size: 40px;
   border-radius: 50%;
+  overflow: hidden;
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
   font: 700 15px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.team-game__portrait > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
 }
 
 .team-game__player {
@@ -345,16 +373,5 @@ textarea.team-game__field {
   .team-game__sides {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
-  }
-}
-
-@media (max-width: 359px) {
-  .team-game__starters > li {
-    grid-template-columns: 30px minmax(0, 1fr) 76px;
-  }
-
-  .team-game__number {
-    inline-size: 30px;
-    block-size: 30px;
   }
 }

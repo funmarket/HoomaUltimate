@@ -218,7 +218,7 @@ test("an empty slot names its position once; an assigned slot keeps badge and na
   const page = await mountBuilder([]);
   try {
     await page.waitFor(() => page.view.getAllByText("Ana Saleh"));
-    const slots = [...page.view.container.querySelectorAll(".formation-slot")];
+    const slots = [...page.view.container.querySelectorAll(".formation-slot--game")];
     const empty = slots.filter((item) => item.getAttribute("data-assigned") === "false");
     assert.equal(empty.length, 8);
     for (const item of empty) {

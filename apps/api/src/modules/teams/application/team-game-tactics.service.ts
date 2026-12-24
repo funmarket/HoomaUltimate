@@ -1,3 +1,4 @@
+import type { FootballFormatInput } from "@hooma/contracts";
 import type { TeamGameFormationInput, TeamGameSide } from "@hooma/contracts/team-games";
 import { validateGameFormation } from "../domain/team-game-formation-policy.js";
 import { TeamError } from "../domain/team-error.js";
@@ -60,6 +61,16 @@ export class TeamGameTacticsService {
     if (violation)
       throw new TeamError(400, `TEAM_GAME_FORMATION_${violation}`, violationText(violation));
     return this.repository.saveFormation({ gameId, teamId, side, userId, formation });
+  }
+
+  /** The match size belongs to the match, so either side's lineup manager changes it for both. */
+  async changeFormat(userId: string, gameId: string, format: FootballFormatInput) {
+    const { game, editable } = await this.matchTactics(userId, gameId);
+    if (!editable.HOME && !editable.AWAY)
+      throw new TeamError(403, "TEAM_CAPABILITY_REQUIRED", "You cannot change this match");
+    if (game.format !== format && !(await this.repository.changeFormat(gameId, format)))
+      throw new TeamError(409, "TEAM_GAME_STARTED", "The match has started, so its size is fixed");
+    return { format };
   }
 
   private async requireGame(gameId: string) {

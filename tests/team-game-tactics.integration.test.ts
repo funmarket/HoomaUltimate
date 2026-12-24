@@ -25,7 +25,16 @@ test("accepted Challenge games snapshot both lineups; each side is edited indepe
     [away.id, awayCoach.id],
   ]);
   await makeTeamMatchReady(db, home.id, homeCoach.id);
-  await makeTeamMatchReady(db, away.id, awayCoach.id);
+  const [awayPlayerId] = await makeTeamMatchReady(db, away.id, awayCoach.id);
+  const pictured = await db.teamPlayer.findUniqueOrThrow({ where: { id: awayPlayerId! } });
+  await db.userPresentation.create({
+    data: {
+      userId: pictured.userId,
+      username: `pictured${suffix}`,
+      displayName: "Pictured",
+      photoUrl: "/media/pictured.jpg",
+    },
+  });
   const challenge = await db.teamChallenge.create({
     data: {
       challengerTeamId: home.id,
@@ -59,6 +68,14 @@ test("accepted Challenge games snapshot both lineups; each side is edited indepe
       };
     };
     assert.deepEqual(view.editable, { HOME: false, AWAY: true });
+    const photos = view.sides.AWAY.participants as Array<{
+      user: { id: string; presentation: { photoUrl: string | null } | null };
+    }>;
+    assert.equal(
+      photos.find(({ user }) => user.id === pictured.userId)?.user.presentation?.photoUrl,
+      "/media/pictured.jpg",
+      "the lineup shows each player's profile photo",
+    );
     for (const side of [view.sides.HOME, view.sides.AWAY]) {
       assert.equal(side.participants.length, 5);
       assert.equal(side.formation?.published, true);
@@ -123,7 +140,37 @@ test("accepted Challenge games snapshot both lineups; each side is edited indepe
     assert.equal(awayIds.length, 5);
     // The Team-wide lineup is never touched by a game edit.
     assert.equal(await db.teamLineup.count({ where: { teamId: home.id, name: "Home tweak" } }), 0);
+
+    // Either side's lineup manager sets the match size; both lineups then need the new one.
+    await assert.rejects(
+      () => service.changeFormat(stranger.id, game.id, "SIX_V_SIX"),
+      (error: { statusCode?: number }) => error.statusCode === 404,
+    );
+    await service.changeFormat(awayCoach.id, game.id, "SIX_V_SIX");
+    assert.equal(
+      (await db.teamGame.findUniqueOrThrow({ where: { id: game.id } })).format,
+      "SIX_V_SIX",
+    );
+    await assert.rejects(
+      () => service.saveSideFormation(homeCoach.id, game.id, "HOME", draft(false)),
+      (error: { code?: string }) => error.code === "TEAM_GAME_FORMATION_FORMAT_MISMATCH",
+      "a page still on the old size cannot bring it back",
+    );
+    await db.teamGameOfficiatingAgreement.create({
+      data: {
+        gameId: game.id,
+        refereeUserId: homeCoach.id,
+        reviewerUserId: awayCoach.id,
+        frozenRoster: [{ userId: "x", side: "HOME", role: "STARTER" }],
+      },
+    });
+    await assert.rejects(
+      () => service.changeFormat(awayCoach.id, game.id, "FIVE_V_FIVE"),
+      (error: { code?: string }) => error.code === "TEAM_GAME_STARTED",
+      "the size is fixed once the referee has started the match",
+    );
   } finally {
+    await db.teamGameOfficiatingAgreement.deleteMany({ where: { game: { homeTeamId: home.id } } });
     await db.teamGame.deleteMany({ where: { homeTeamId: home.id } });
     await db.teamChallenge.deleteMany({ where: { id: challenge.id } });
     await db.team.deleteMany({ where: { id: { in: [home.id, away.id] } } });

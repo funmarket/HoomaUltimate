@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { footballFormatSchema } from "@hooma/contracts";
 import { teamGameFormationSchema, teamGameSideSchema } from "@hooma/contracts/team-games";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -13,6 +14,13 @@ export function createTeamGameTacticsRouter(service: TeamGameTacticsService): Ro
     asyncHandler(async (req, res) =>
       res.json(await service.matchTactics(getAuth(req).userId, String(req.params.gameId))),
     ),
+  );
+  router.put(
+    "/games/:gameId/format",
+    asyncHandler(async (req, res) => {
+      const { format } = z.object({ format: footballFormatSchema }).strict().parse(req.body);
+      res.json(await service.changeFormat(getAuth(req).userId, String(req.params.gameId), format));
+    }),
   );
   router.put(
     "/games/:gameId/sides/:side/formation",

@@ -206,6 +206,8 @@ const teams: TeamsCatalog = {
   gameTacticsLoading: "Taktik wird geladen…",
   gameTacticsReload: "Taktik neu laden",
   gameLineup: "Aufstellung",
+  gameMatchSize: "Spieler pro Team",
+  gameMatchSizeNote: "Die Spielerzahl ändert sich für beide Teams.",
   gameFormation: "Formation",
   gameCustomShape: "Eigene",
   gameStarter: "Startelf {{number}}",
