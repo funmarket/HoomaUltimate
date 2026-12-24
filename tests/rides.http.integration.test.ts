@@ -1667,3 +1667,66 @@ test("a resent ride publish returns the ride already posted, never a second one"
     }
   }
 });
+
+test("Home lists public ride offers and requests for guests", async () => {
+  const container = createRideTestContainer();
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  let userId: string | null = null;
+
+  try {
+    const member = await register(base, `ride_home_${Date.now().toString(36)}`);
+    userId = member.userId;
+    await seedDriverCard(db, member.userId);
+    const post = async (path: string, body: unknown) => {
+      const response = await fetch(`${base}/api/v1/rides/${path}`, {
+        method: "POST",
+        headers: headers(member.cookie),
+        body: JSON.stringify(body),
+      });
+      assert.equal(response.status, 201);
+      return ((await response.json()) as { id: string }).id;
+    };
+    // Departing within minutes keeps both cards inside the rail's soonest-first cap.
+    const destination = { type: "CUSTOM", customDestinationLabel: "Stade de Rades" };
+    const offerId = await post("offers", {
+      context: "GENERAL",
+      destination,
+      originAreaLabel: "Lac 2",
+      originLocation: { label: "Private driveway", latitude: 36.8, longitude: 10.2 },
+      departureAt: futureDate(3),
+      totalSeats: 2,
+      compensationTerms: { type: "FREE" },
+    });
+    const requestId = await post("requests", {
+      context: "GENERAL",
+      destination,
+      pickupAreaLabel: "Aouina",
+      pickupLocation: { label: "Private corner", latitude: 36.85, longitude: 10.25 },
+      desiredDepartureAt: futureDate(3),
+      expiresAt: futureDate(30),
+      passengerCount: 1,
+      compensationTerms: { type: "FREE" },
+    });
+
+    const home = await fetch(
+      `${base}/api/public/v1/discovery/now?order=soonest&layout=sections&limit=50`,
+    );
+    assert.equal(home.status, 200);
+    const { items } = (await home.json()) as {
+      items: { activityType: string; sourceId: string }[];
+    };
+    const listed = items.map((item) => `${item.activityType}:${item.sourceId}`);
+    assert.ok(listed.includes(`RIDE_OFFERED:${offerId}`), "public offer is on Home");
+    assert.ok(listed.includes(`RIDE_NEEDED:${requestId}`), "public request is on Home");
+  } finally {
+    server.close();
+    if (userId) {
+      await db.rideOffer.deleteMany({ where: { driverUserId: userId } });
+      await db.rideRequest.deleteMany({ where: { requesterUserId: userId } });
+    }
+  }
+});

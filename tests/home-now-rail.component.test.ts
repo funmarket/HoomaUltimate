@@ -81,7 +81,7 @@ test("Home renders real feed cards in a horizontal rail and opens their canonica
     const sections = [...view.container.querySelectorAll(".home-now__sections section")];
     assert.deepEqual(
       sections.map((section) => section.querySelector("h2")?.textContent),
-      ["MATCHDAY", "DRIVE", "HOOMA NOW"],
+      ["MATCHDAY", "HOOMA RIDE", "HOOMA NOW"],
     );
     assert.equal(paths[0]?.searchParams.get("layout"), "sections");
     assert.ok(view.queryByText("Use my current location"));
@@ -131,10 +131,10 @@ test("Home renders real feed cards in a horizontal rail and opens their canonica
     rail.querySelector<HTMLAnchorElement>('a[href="/events/play-two"]')!.focus();
     await advance("2030-12-21T18:00:00Z");
     assert.equal(view.queryByRole("heading", { name: "MATCHDAY" }), null);
-    assert.equal(document.activeElement, view.getByRole("heading", { name: "DRIVE" }));
+    assert.equal(document.activeElement, view.getByRole("heading", { name: "HOOMA RIDE" }));
     view.getByRole("heading", { name: "HOOMA NOW" }).focus();
     await advance("2030-12-21T18:01:00Z");
-    assert.equal(view.queryByRole("heading", { name: "DRIVE" }), null);
+    assert.equal(view.queryByRole("heading", { name: "HOOMA RIDE" }), null);
     assert.equal(document.activeElement, view.getByRole("heading", { name: "HOOMA NOW" }));
   } finally {
     Date.now = originalNow;
