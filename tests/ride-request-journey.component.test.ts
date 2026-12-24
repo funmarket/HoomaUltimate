@@ -397,6 +397,31 @@ test("first acquisition and confirmation submits the correct point and nothing e
   );
 });
 
+test("retrying a request whose answer was lost sends the same attempt, so it is posted once", async () => {
+  await withRequestPage(
+    { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: { fix: firstFix } },
+    async (view, calls) => {
+      const answer = globalThis.fetch;
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const response = await answer(input, init);
+        if (init?.method === "POST" && calls.length === 1) throw new TypeError("Failed to fetch");
+        return response;
+      }) as typeof fetch;
+      clickButton(view, "Use my current location");
+      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await fillDestination(view);
+      await confirmCurrentLocation(view);
+      submitForm(view);
+      await rtl.waitFor(() => assert.notEqual(errorText(view), ""));
+      submitForm(view);
+      await rtl.waitFor(() => assert.equal(calls.length, 2));
+      const keys = calls.map((call) => call.body?.idempotencyKey);
+      assert.match(String(keys[0]), /^[0-9a-f-]{36}$/);
+      assert.equal(keys[1], keys[0]);
+    },
+  );
+});
+
 test("a second acquisition immediately invalidates the first confirmed point", async () => {
   await withRequestPage(
     { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: "manual" },

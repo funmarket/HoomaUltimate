@@ -1517,6 +1517,9 @@ model RideOffer {
   // Set only by the explicit "End ride early" action, in the same write as completedAt. It is never inferred
   // from unboarded seats and never applied to an Offer that already completed normally.
   endedEarlyAt           DateTime?
+  /// The publish attempt that created this row and a hash of its details; null when the client sent none.
+  creationKey            String?  @db.VarChar(36)
+  creationFingerprint    String?  @db.Char(64)
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
   driver                 User                    @relation("RideOfferDriver", fields: [driverUserId], references: [id], onDelete: Cascade)
@@ -1530,6 +1533,7 @@ model RideOffer {
   athletesAudiences RideOfferAthletesAudience[]
   communityAudiences     RideOfferCommunityAudience[]
 
+  @@unique([driverUserId, creationKey])
   @@index([status, departureAt, id])
   @@index([context, status, departureAt, id])
   @@index([driverUserId, status, departureAt])
@@ -1659,6 +1663,9 @@ model RideRequest {
   expiresAt              DateTime
   audienceScope          RideRequestAudienceScope @default(GLOBAL)
   status                 RideRequestStatus @default(OPEN)
+  /// The publish attempt that created this row and a hash of its details; null when the client sent none.
+  creationKey            String?  @db.VarChar(36)
+  creationFingerprint    String?  @db.Char(64)
   createdAt              DateTime          @default(now())
   updatedAt              DateTime          @updatedAt
   requester              User              @relation("RideRequestRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
@@ -1670,6 +1677,7 @@ model RideRequest {
   communityAudiences     RideRequestCommunityAudience[]
   driverResponses        RideRequestDriverResponse[]
 
+  @@unique([requesterUserId, creationKey])
   @@index([audienceScope, status, expiresAt])
   @@index([context, status, desiredDepartureAt, id])
   @@index([requesterUserId, status, createdAt])
