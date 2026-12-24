@@ -154,7 +154,7 @@
   margin-block-start: -20px;
   padding: 34px var(--play-gutter) 13px;
   border-radius: 20px 20px 0 0;
-  background: var(--play-raised);
+  background: var(--play-canvas);
 }
 
 /* Grab mark. */
@@ -197,7 +197,7 @@
   padding: 10px 14px 10px 44px;
   border: 1px solid var(--play-line);
   border-radius: 8px;
-  background: var(--play-canvas);
+  background: var(--play-field);
   color: var(--play-text);
   font: inherit;
   text-overflow: ellipsis;
