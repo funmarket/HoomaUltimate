@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
+import { ReadyTrainings } from "../training/ReadyTrainings";
 import { ArenaEnrollmentPanel } from "./ArenaEnrollmentPanel";
 const ArenaChallengesPanel = lazy(() =>
   import("./ArenaChallengesPanel").then((module) => ({ default: module.ArenaChallengesPanel })),
@@ -137,39 +138,45 @@ export function SportingArenaPage({
               </div>
             )
           ) : section === "Arena" ? (
-            <section className="state-card">
-              <strong>HOOMA Arena</strong>
-              <p className="muted">
-                Challenge an enrolled Gladiator to a private 60-second push-up contest. Confirmed
-                ties are draws; disputed results remain unresolved.
-              </p>
-              {me ? (
-                <button
-                  type="button"
-                  className="button primary"
-                  onClick={() => navigateSection("Challengers")}
-                >
-                  Challenge a Gladiator
-                </button>
-              ) : accountLoading ? (
-                <p role="status">Checking your HOOMA account…</p>
-              ) : accountError ? (
-                <p role="alert">Unable to load your HOOMA account.</p>
-              ) : signInHref ? (
-                <a className="button secondary" href={signInHref}>
-                  Create or sign in
-                </a>
-              ) : null}
-              {me ? (
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => navigateSection("Gladiators")}
-                >
-                  Manage sporting enrollment
-                </button>
-              ) : null}
-            </section>
+            <>
+              <ReadyTrainings
+                userId={me?.id ?? null}
+                signInHref={accountLoading ? null : authenticationHref("/gamers")}
+              />
+              <section className="state-card">
+                <strong>HOOMA Arena</strong>
+                <p className="muted">
+                  Challenge an enrolled Gladiator to a private 60-second push-up contest. Confirmed
+                  ties are draws; disputed results remain unresolved.
+                </p>
+                {me ? (
+                  <button
+                    type="button"
+                    className="button primary"
+                    onClick={() => navigateSection("Challengers")}
+                  >
+                    Challenge a Gladiator
+                  </button>
+                ) : accountLoading ? (
+                  <p role="status">Checking your HOOMA account…</p>
+                ) : accountError ? (
+                  <p role="alert">Unable to load your HOOMA account.</p>
+                ) : signInHref ? (
+                  <a className="button secondary" href={signInHref}>
+                    Create or sign in
+                  </a>
+                ) : null}
+                {me ? (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => navigateSection("Gladiators")}
+                  >
+                    Manage sporting enrollment
+                  </button>
+                ) : null}
+              </section>
+            </>
           ) : (
             <section className="state-card">
               <strong>{section}</strong>

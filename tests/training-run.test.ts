@@ -42,7 +42,9 @@ test("the clock reads real time, whatever the phone did in between", () => {
 
 test("rest comes between rounds only", () => {
   const kinds = (rounds: number, rest: number) =>
-    runSteps(start([pushUps, plank], rounds, rest)).map(({ kind }) => kind[0]).join("");
+    runSteps(start([pushUps, plank], rounds, rest))
+      .map(({ kind }) => kind[0])
+      .join("");
   assert.equal(kinds(2, 30), "WWRWW");
   assert.equal(kinds(2, 0), "WWWW");
 });

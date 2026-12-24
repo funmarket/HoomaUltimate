@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
+import "./helpers/flow-dom";
 
 test("Arena section navigation can be deep-linked and follows browser history", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {

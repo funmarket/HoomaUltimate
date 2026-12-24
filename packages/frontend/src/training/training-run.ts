@@ -151,10 +151,9 @@ export function tickRun(run: TrainingRunState, now: number): TrainingRunState {
 /** Ends the training here. One left open for over a day ended when it was last used. */
 export function finishRun(run: TrainingRunState, now: number): TrainingRunState {
   if (run.endedAt !== null) return run;
-  const end = Math.max(
-    run.startedAt,
-    now - run.startedAt > DAY_SECONDS * 1000 ? run.lastAt : now,
-  );
-  const { results } = nextStep(run, end);
-  return { ...run, results, lastAt: end, endedAt: end };
+  const end = Math.max(run.startedAt, now - run.startedAt > DAY_SECONDS * 1000 ? run.lastAt : now);
+  const state = tickRun(run, end);
+  if (state.endedAt !== null) return state;
+  const { results } = nextStep(state, end);
+  return { ...state, results, lastAt: end, endedAt: end };
 }

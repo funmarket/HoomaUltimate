@@ -82,6 +82,10 @@
       "types": "./src/entries/rides.ts",
       "default": "./dist/entries/rides.js"
     },
+    "./entries/training": {
+      "types": "./src/entries/training.ts",
+      "default": "./dist/entries/training.js"
+    },
     "./entries/pitch": {
       "types": "./src/entries/pitch.ts",
       "default": "./dist/entries/pitch.js"

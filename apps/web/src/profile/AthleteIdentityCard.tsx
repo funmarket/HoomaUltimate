@@ -86,6 +86,9 @@ export function AthleteIdentityCard({
       <Link className="profile-context-link" to="/gamers?section=gladiators">
         Manage Athlete Profile <span aria-hidden="true">›</span>
       </Link>
+      <Link className="profile-context-link" to="/gamers/training">
+        Training <span aria-hidden="true">›</span>
+      </Link>
     </section>
   );
 }
