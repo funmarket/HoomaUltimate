@@ -260,3 +260,27 @@
 .osm-track-mark--here {
   background: var(--hooma-palette-info);
 }
+
+/* A run is watched at arm's length: the live map takes about half of a phone screen. */
+.osm-live-track .osm-map-canvas,
+.osm-live-track .osm-map-message {
+  height: clamp(280px, 50vh, 560px);
+}
+.osm-track-mark--km {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-width: 2px;
+  color: #222;
+  background: #fff;
+  font: 700 11px/1 sans-serif;
+}
+.osm-track-mark--here[data-heading]::before {
+  content: "";
+  position: absolute;
+  inset: -13px;
+  background: var(--hooma-palette-info);
+  clip-path: polygon(50% 0, 66% 26%, 34% 26%);
+  transform: rotate(var(--heading));
+}

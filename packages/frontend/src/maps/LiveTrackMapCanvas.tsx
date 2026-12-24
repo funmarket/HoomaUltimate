@@ -5,7 +5,7 @@ import "./osm-raster-map.css";
 import type { LiveTrackMapProps } from "./LiveTrackMap";
 import { observeOsmMapFailure } from "./observe-osm-map-failure";
 import { osmMapOptions, osmRasterStyle } from "./osm-raster-style";
-import { trackEnds } from "./track-geometry";
+import { headingDegrees, kilometrePoints, trackEnds } from "./track-geometry";
 
 const TRACK = "hooma-live-track";
 const ACCURACY = "hooma-live-accuracy";
@@ -83,6 +83,15 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
         source: ACCURACY,
         paint: { "fill-color": color(), "fill-opacity": 0.25 },
       });
+    // A light edge under the line keeps the route readable over streets of any colour.
+    if (!map.getLayer(`${TRACK}-casing`))
+      map.addLayer({
+        id: `${TRACK}-casing`,
+        type: "line",
+        source: TRACK,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#fff", "line-width": 9 },
+      });
     if (!map.getLayer(TRACK))
       map.addLayer({
         id: TRACK,
@@ -104,6 +113,28 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
         marks.current.delete(kind);
       } else if (marker) marker.setLngLat([point.longitude, point.latitude]);
       else marks.current.set(kind, mark(map, kind, [point.longitude, point.latitude]));
+    }
+
+    // Kilometres only ever get added while running, so existing marks stay where they are.
+    const reached = kilometrePoints(segments);
+    reached.forEach((point, index) => {
+      const id = `km${index + 1}`;
+      if (marks.current.has(id)) return;
+      const marker = mark(map, "km", [point.longitude, point.latitude]);
+      marker.getElement().textContent = String(index + 1);
+      marks.current.set(id, marker);
+    });
+    for (const [id, marker] of marks.current)
+      if (id.startsWith("km") && Number(id.slice(2)) > reached.length) {
+        marker.remove();
+        marks.current.delete(id);
+      }
+
+    const here = marks.current.get("here")?.getElement();
+    const heading = headingDegrees(segments);
+    if (here && heading !== undefined) {
+      here.dataset.heading = String(heading);
+      here.style.setProperty("--heading", `${heading}deg`);
     }
 
     if (follow && current) {

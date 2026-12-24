@@ -40,7 +40,7 @@ export function LiveTrackMap(props: LiveTrackMapProps) {
   }, [located, Canvas]);
 
   return (
-    <section className="osm-map-section" aria-label={props.label}>
+    <section className="osm-map-section osm-live-track" aria-label={props.label}>
       {failed ? (
         (props.failureFallback ?? <p className="osm-map-message">Interactive map unavailable.</p>)
       ) : located && Canvas ? (

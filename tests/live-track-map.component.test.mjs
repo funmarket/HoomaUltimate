@@ -59,6 +59,9 @@ class MarkerFake {
     this.element = element;
     markers.push(this);
   }
+  getElement() {
+    return this.element;
+  }
   setLngLat(value) {
     this.position = value;
     return this;
@@ -173,6 +176,42 @@ test("a position that arrives while tiles are loading is still drawn", async () 
   }
 });
 
+test("each whole kilometre is marked, never counting the jump across a gap", async () => {
+  maps.length = 0;
+  markers.length = 0;
+  // 0.001 degrees of latitude is about 111 m.
+  const part = (from, count) => Array.from({ length: count }, (_, i) => at(from + i * 0.001));
+  const segments = [part(36, 6), part(36.5, 10)];
+  const view = render(element({ current: fix(36.509), segments }));
+  try {
+    await waitFor(() => assert.equal(maps.length, 1));
+    await waitFor(() => assert.ok(markers.length > 0));
+    const kilometres = markers.filter((marker) => marker.element.className.includes("--km"));
+    assert.deepEqual(
+      kilometres.map((marker) => [marker.element.textContent, marker.position]),
+      [["1", [10, part(36.5, 10)[4].latitude]]],
+    );
+    assert.ok(maps[0].layers.has("hooma-live-track-casing"));
+  } finally {
+    cleanup();
+  }
+});
+
+test("the position marker points the way the runner is heading", async () => {
+  maps.length = 0;
+  markers.length = 0;
+  const view = render(element({ current: fix(36), segments: [[at(36)]] }));
+  const here = () => markers.find((marker) => marker.element.className.includes("--here"));
+  try {
+    await waitFor(() => assert.ok(here()));
+    assert.equal(here().element.dataset.heading, undefined);
+    view.rerender(element({ current: fix(36), segments: [[at(36), at(36, 10.001)]] }));
+    assert.equal(here().element.dataset.heading, "90");
+  } finally {
+    cleanup();
+  }
+});
+
 test("a finished run is fitted once and shows start and finish", async () => {
   maps.length = 0;
   markers.length = 0;
@@ -189,7 +228,9 @@ test("a finished run is fitted once and shows start and finish", async () => {
       ],
     ]);
     assert.deepEqual(
-      markers.map((marker) => [marker.element.className, marker.position]),
+      markers
+        .filter((marker) => !marker.element.className.includes("--km"))
+        .map((marker) => [marker.element.className, marker.position]),
       [
         ["osm-track-mark osm-track-mark--start", [10, 36]],
         ["osm-track-mark osm-track-mark--finish", [10.2, 36.1]],
