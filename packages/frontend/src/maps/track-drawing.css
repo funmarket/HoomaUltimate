@@ -21,3 +21,12 @@
 .osm-track-drawing__finish {
   fill: var(--app-text-strong);
 }
+.osm-track-drawing__km circle {
+  fill: #fff;
+}
+.osm-track-drawing__km text {
+  fill: #222;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}

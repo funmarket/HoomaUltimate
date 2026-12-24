@@ -183,13 +183,15 @@
   gap: 12px;
 }
 
-.osm-map-section .maplibregl-ctrl-attrib {
-  color: #222;
-  background: #fffe;
+.osm-credit {
+  margin: 4px 0 0;
+  color: var(--app-text-secondary);
+  font-size: 11px;
+  text-align: end;
 }
 
-.osm-map-section .maplibregl-ctrl-attrib a {
-  color: #145ca8;
+.osm-credit a {
+  color: inherit;
 }
 
 @keyframes osm-map-loading {
@@ -252,9 +254,48 @@
 .osm-track-mark--start {
   background: var(--app-lime);
 }
+/* Start is round; finish is a chequered square, so colour is not the only difference. */
+.osm-track-mark--start {
+  width: 20px;
+  height: 20px;
+}
 .osm-track-mark--finish {
-  background: #222;
+  border-radius: 3px;
+  background: repeating-conic-gradient(#222 0 25%, #fff 0 50%) 0 0 / 10px 10px;
 }
 .osm-track-mark--here {
   background: var(--hooma-palette-info);
+}
+
+/* A run is watched at arm's length: the live map takes about half of a phone screen. */
+/* The page around it may set --osm-live-height when it has less room. */
+.osm-live-track .osm-map-canvas,
+.osm-live-track .osm-map-message {
+  height: var(--osm-live-height, clamp(280px, 50vh, 560px));
+}
+.osm-live-track .osm-map-canvas-wrap,
+.osm-live-track .osm-map-message {
+  min-height: 0;
+}
+.osm-live-track .osm-map-controls button {
+  width: 48px;
+  height: 48px;
+}
+.osm-track-mark--km {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-width: 2px;
+  color: #222;
+  background: #fff;
+  font: 700 11px/1 sans-serif;
+}
+.osm-track-mark--here[data-heading]::before {
+  content: "";
+  position: absolute;
+  inset: -13px;
+  background: var(--hooma-palette-info);
+  clip-path: polygon(50% 0, 66% 26%, 34% 26%);
+  transform: rotate(var(--heading));
 }
