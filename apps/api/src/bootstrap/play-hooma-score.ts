@@ -2,6 +2,8 @@ import type { PrismaClient } from "@hooma/database";
 import { summarizePlayHoomaScore } from "../modules/events/domain/play-hooma-score.js";
 import { readPlayScoringParticipation } from "../modules/events/infrastructure/prisma-play-scoring-participation.js";
 import { readPlayerCoachCards } from "../modules/teams/infrastructure/prisma-team-discipline.repository.js";
+import type { RefereeBoardStore } from "../modules/officiating/application/referee-board.store.js";
+import { createFixtureSportingRecords } from "./fixture-sporting-records.js";
 import { createPlaySportingRecords } from "./play-sporting-records.js";
 
 export function summarizePlayScoreFromRecords(
@@ -23,52 +25,49 @@ export function calculatePlayScoreFromRecords(
   return summarizePlayScoreFromRecords(...args).rating;
 }
 
-/** Only adopted result facts are score inputs; for Teams, the latest result revision owns each game. */
-export async function readOfficialScoreFacts(database: PrismaClient, userId: string) {
-  const [teams, tournaments] = await Promise.all([
-    database.$queryRaw<Array<{ goals: number; yellowCards: number; redCards: number }>>`
-      SELECT fact.goals, fact."yellowCards", fact."redCards"
-      FROM "TeamGameOfficialResult" result
-      JOIN "TeamGameOfficialFact" fact ON fact."resultId" = result.id
-      WHERE fact."userId" = ${userId}
-        AND fact.role = 'PLAYER'
-        AND result.revision = (
-          SELECT MAX(latest.revision)
-          FROM "TeamGameOfficialResult" latest
-          WHERE latest."gameId" = result."gameId"
-        )
-    `,
-    database.tournamentConfirmedFact.findMany({
-      where: { userId, role: "PLAYER", match: { completedAt: { not: null } } },
-      select: { goals: true, yellowCards: true, redCards: true },
-    }),
-  ]);
-  return [...teams, ...tournaments];
-}
-
-/** One read path for the public Player Card and the private Play Passport score. */
-export function createPlayHoomaScoreReader(database: PrismaClient) {
+/** One effective read for the public Player Card and the private Passport: official facts, then live ones. */
+export function createPlayerSportingRead(
+  database: PrismaClient,
+  teamBoardStore: RefereeBoardStore,
+  tournamentBoardStore: RefereeBoardStore,
+) {
   const readPlayRecords = createPlaySportingRecords(database);
+  const readFixtureRecords = createFixtureSportingRecords(
+    database,
+    teamBoardStore,
+    tournamentBoardStore,
+  );
   return async (userId: string) => {
-    const [play, participation, official, coachCards] = await Promise.all([
+    const [play, fixtures, participation, coachCards] = await Promise.all([
       readPlayRecords(userId),
+      readFixtureRecords(userId),
       readPlayScoringParticipation(database, userId),
-      readOfficialScoreFacts(database, userId),
       readPlayerCoachCards(database, userId),
     ]);
-    const facts = [...play.final, ...play.live, ...official];
+    return {
+      play,
+      fixtures,
+      coachCards,
+      ...summarizePlayScoreFromRecords(
+        play,
+        participation,
+        [...fixtures.final, ...fixtures.live],
+        coachCards,
+      ),
+    };
+  };
+}
+
+export function createPlayHoomaScoreReader(read: ReturnType<typeof createPlayerSportingRead>) {
+  return async (userId: string) => {
+    const { play, fixtures, coachCards, rating, hasOutcomes } = await read(userId);
+    const facts = [...play.final, ...play.live, ...fixtures.final, ...fixtures.live];
     const cardTotals = facts.reduce(
       (acc, fact) => ({
         yellowCards: acc.yellowCards + fact.yellowCards,
         redCards: acc.redCards + fact.redCards,
       }),
       { yellowCards: coachCards.yellowCards, redCards: coachCards.redCards },
-    );
-    const { rating, hasOutcomes } = summarizePlayScoreFromRecords(
-      play,
-      participation,
-      official,
-      coachCards,
     );
     return {
       overallRating: rating,

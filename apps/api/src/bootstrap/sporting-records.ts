@@ -1,93 +1,27 @@
 import type { PrismaClient } from "@hooma/database";
-import { summarizePlayScoreFromRecords, readOfficialScoreFacts } from "./play-hooma-score.js";
-import { createPlaySportingRecords } from "./play-sporting-records.js";
-import { readPlayScoringParticipation } from "../modules/events/infrastructure/prisma-play-scoring-participation.js";
+import type { createPlayerSportingRead } from "./play-hooma-score.js";
 import { goalsFor } from "../modules/officiating/domain/match-clock.js";
 import { effectiveMatchEvents } from "../modules/officiating/domain/official-facts.js";
 import {
   readLiveMatchFacts,
-  readLivePlayerFacts,
   summarizeMatchRecords,
 } from "../modules/officiating/application/player-match-records.js";
 import type { RefereeBoardStore } from "../modules/officiating/application/referee-board.store.js";
 import type { TeamService } from "../modules/teams/application/team.service.js";
-import { readPlayerCoachCards } from "../modules/teams/infrastructure/prisma-team-discipline.repository.js";
-import type { TournamentService } from "../modules/tournaments/application/tournament.service.js";
 
 export function createSportingRecords(
   database: PrismaClient,
   teamService: TeamService,
-  tournamentService: TournamentService,
   teamBoardStore: RefereeBoardStore,
-  tournamentBoardStore: RefereeBoardStore,
+  readPlayer: ReturnType<typeof createPlayerSportingRead>,
 ) {
-  const readPlayRecords = createPlaySportingRecords(database);
   const playerMatchRecords = async (userId: string) => {
-    const boardCandidates = await database.officiatingMatch.findMany({
-      where: {
-        AND: [
-          {
-            OR: [
-              { operationalDeadlineAt: { gt: new Date() } },
-              { reviewDeadlineAt: { not: null } },
-            ],
-          },
-          {
-            OR: [
-              { match: { lineup: { some: { userId } }, completedAt: null } },
-              { teamGame: { participants: { some: { userId } }, status: "CONFIRMED" } },
-            ],
-          },
-        ],
-      },
-      select: { teamGameId: true, tournamentMatchId: true },
-    });
-    const active = await Promise.all(
-      boardCandidates.map(({ teamGameId, tournamentMatchId }) =>
-        teamGameId
-          ? readLivePlayerFacts(teamBoardStore, teamGameId, userId)
-          : readLivePlayerFacts(tournamentBoardStore, tournamentMatchId!, userId),
-      ),
-    );
-    const [tournament, games, play, participation, officialScoreFacts, coachCards] =
-      await Promise.all([
-        tournamentService.confirmedFactsForUser(userId, userId),
-        database.teamGameOfficialFact.findMany({
-          where: { userId, role: "PLAYER" },
-          select: {
-            appearance: true,
-            goals: true,
-            assists: true,
-            fouls: true,
-            yellowCards: true,
-            redCards: true,
-            playingSeconds: true,
-            result: { select: { gameId: true } },
-          },
-        }),
-        readPlayRecords(userId),
-        readPlayScoringParticipation(database, userId),
-        readOfficialScoreFacts(database, userId),
-        readPlayerCoachCards(database, userId),
-      ]);
-    const records = summarizeMatchRecords(
-      [
-        ...tournament
-          .filter((fact) => fact.role === "PLAYER")
-          .map((fact) => ({ ...fact, matchId: fact.tournamentMatchId })),
-        ...games.map((fact) => ({ ...fact, matchId: fact.result.gameId })),
-        ...play.final,
-      ],
-      [...active.filter((fact) => fact !== null), ...play.live],
-    );
-    const { rating, hasOutcomes } = summarizePlayScoreFromRecords(
-      play,
-      participation,
-      officialScoreFacts,
-      coachCards,
-    );
+    const { play, fixtures, rating, hasOutcomes } = await readPlayer(userId);
     return {
-      ...records,
+      ...summarizeMatchRecords(
+        [...fixtures.final, ...play.final],
+        [...fixtures.live, ...play.live],
+      ),
       hoomaScore: rating,
       scoreHasOutcomes: hasOutcomes,
       ...(play.live.length && { provisionalPlay: true }),
