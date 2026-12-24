@@ -12,7 +12,8 @@ import { PlayChoices } from "../events/PlayChoices";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { PlayNumber, PlayStepper } from "../events/PlayStepper";
 import { PlaySwitch } from "../events/PlaySwitch";
-import { autoName, DEFAULT_TARGET, EXERCISES, itemName, newItem, planLine } from "./training-plans";
+import { EXERCISES, MUSCLES } from "./exercises";
+import { autoName, DEFAULT_TARGET, itemName, newItem, planLine } from "./training-plans";
 
 const RESTS = [0, 30, 45, 60, 90];
 const UNIT = { REPS: "times", TIME: "seconds" } as const;
@@ -55,7 +56,7 @@ export function TrainingSetForm({
     ...(Object.keys(EXERCISES) as (keyof typeof EXERCISES)[]).map((exercise) => ({
       exercise: exercise as TrainingExercise,
       name: null as string | null,
-      note: EXERCISES[exercise][1],
+      note: MUSCLES[EXERCISES[exercise].muscle] as string,
     })),
     ...own.map((label) => ({ exercise: "CUSTOM" as const, name: label, note: "Your own" })),
   ];

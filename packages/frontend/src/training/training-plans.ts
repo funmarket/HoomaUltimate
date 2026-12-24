@@ -6,27 +6,7 @@ import {
   type TrainingSession,
   type TrainingSetInput,
 } from "@hooma/contracts/training";
-
-type BuiltIn = Exclude<TrainingExercise, "CUSTOM">;
-
-/** Name, what it works, and how it usually starts. */
-export const EXERCISES: Readonly<
-  Record<BuiltIn, readonly [name: string, note: string, mode: TrainingMode, target: number | null]>
-> = {
-  PUSH_UPS: ["Push-ups", "Chest and arms", "REPS", 15],
-  SQUATS: ["Squats", "Legs", "REPS", 20],
-  PLANK: ["Plank", "Core", "TIME", 40],
-  SIT_UPS: ["Sit-ups", "Core", "REPS", 20],
-  BURPEES: ["Burpees", "Whole body", "REPS", 10],
-  PULL_UPS: ["Pull-ups", "Back and arms", "REPS", 8],
-  LUNGES: ["Lunges", "Legs", "REPS", 20],
-  JUMPING_JACKS: ["Jumping jacks", "Warm-up", "REPS", 30],
-  MOUNTAIN_CLIMBERS: ["Mountain climbers", "Core and legs", "REPS", 30],
-  JUMP_ROPE: ["Jump rope", "Footwork", "TIME", 60],
-  RUN: ["Run", "Endurance", "STOPWATCH", null],
-  SPRINT: ["Sprint", "Speed", "TIME", 20],
-  STRETCH: ["Stretch", "Recovery", "TIME", 60],
-};
+import { EXERCISES } from "./exercises";
 
 export const DEFAULT_TARGET: Readonly<Record<TrainingMode, number | null>> = {
   REPS: 15,
@@ -36,12 +16,13 @@ export const DEFAULT_TARGET: Readonly<Record<TrainingMode, number | null>> = {
 
 export function newItem(exercise: TrainingExercise, name: string | null = null): TrainingItem {
   if (exercise === "CUSTOM") return { exercise, name, mode: "REPS", target: DEFAULT_TARGET.REPS };
-  const [, , mode, target] = EXERCISES[exercise];
+  const { mode, target } = EXERCISES[exercise];
   return { exercise, name: null, mode, target };
 }
 
+/** A training saved by a newer HOOMA can hold an exercise this one does not know. */
 export const itemName = ({ exercise, name }: Pick<TrainingItem, "exercise" | "name">): string =>
-  exercise === "CUSTOM" ? (name ?? "") : EXERCISES[exercise][0];
+  exercise === "CUSTOM" ? (name ?? "") : (EXERCISES[exercise]?.name ?? "Exercise");
 
 export const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
@@ -65,18 +46,21 @@ export function clockText(value: number): string {
 
 type Plan = Pick<TrainingSetInput, "items" | "rounds" | "restSeconds">;
 
+/** About how long one round takes: three seconds for each repetition. */
+export const roundSeconds = (items: readonly TrainingItem[]): number =>
+  items.reduce((sum, { mode, target }) => sum + (mode === "REPS" ? target! * 3 : (target ?? 0)), 0);
+
+export const planSeconds = ({ items, rounds, restSeconds }: Plan): number =>
+  roundSeconds(items) * rounds + restSeconds * (rounds - 1);
+
 /** One line that says what a training is; a stopwatch has no length to promise. */
-export function planLine({ items, rounds, restSeconds }: Plan): string {
+export function planLine(plan: Plan): string {
+  const { items, rounds } = plan;
   const open = items.some(({ mode }) => mode === "STOPWATCH");
-  const work = items.reduce(
-    (sum, { mode, target }) => sum + (mode === "REPS" ? target! * 3 : (target ?? 0)),
-    0,
-  );
-  const total = work * rounds + restSeconds * (rounds - 1);
   return [
     plural(items.length, "exercise"),
     plural(rounds, "round"),
-    open ? "stopwatch" : `about ${Math.max(1, Math.round(total / 60))} min`,
+    open ? "stopwatch" : `about ${Math.max(1, Math.round(planSeconds(plan) / 60))} min`,
   ].join(", ");
 }
 
