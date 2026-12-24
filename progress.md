@@ -1155,3 +1155,24 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Ride now writes recipient-scoped intents in the same transaction as each supported response, Request, or seat transition. Expiry queues notices for the actual rows updated. The shared inbox retains Arena's released view and appends Ride lifecycle types in view 14.
 - The Worker checks the recorded participants on the current or archived numbered seat attempt. A response can be delivered after selection or fulfilment without giving the recipient access to private Ride data. Retries preserve read state. Private Offer-seat Whistle remains silent.
 - The current Ride Request state machine has no selected-driver withdrawal. This change covers existing transitions and leaves that separate policy unresolved.
+
+## Training card
+
+- Training stores private sets and sessions, with ready trainings on Arena, a two-screen form, a run screen with counts, timers and a stopwatch, and a history page linked from the Athlete Card.
+- PostgreSQL tests cover privacy between accounts, ten simultaneous saves of one session, the 30-set and 365-session limits, paging and a phone clock that runs ahead. Unit tests cover timers across a locked phone, unsent saves and account separation; a component test covers the whole flow.
+- The flow was driven in Chromium at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System and Light appearances, including a training finished offline and sent on reconnection. Real iPhone, Android and Telegram devices, wake lock and sound remain unverified.
+- The Arena home shows the managed `ARENA_TOP` banner instead of its own header picture. It was checked at the same widths switched Off through the real API and switched On with stand-in artwork; an upload through Banner Admin was not.
+
+## Athlete signup and agreed Arena challenges
+
+- Signup offers "I'm an Athlete" instead of "I'm a Gamer" and lands on Arena. New gaming challenges answer 410; existing ones can still be finished.
+- Arena challenges cover push-ups, pull-ups, run, bike ride, swim, tennis, boxing and MMA, each with one form for the proposal and one for the result (ADR-094).
+- PostgreSQL tests cover a shared sport being required, the offered amounts, the faster time winning, records kept apart by distance, and a fight with one winner. A component test covers both forms.
+- Both flows were driven in Chromium at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System and Light appearances, with two accounts from proposal to rematch. Real phones, Telegram and hosted migrations remain unverified.
+
+## Training without a signal and challenge fixes
+
+- Forty no-equipment exercises and sixteen routines are defined with their checks. The routines have no screen yet: the Home screens wait for approved exercise pictures.
+- Arena opens and trains without a signal (ADR-095). In Chromium at the seven phone widths in both appearances: opened with the server stopped, trained, reloaded in the middle, saved, and sent exactly once when the server returned with a newer build, which showed at once. A component test covers two people sharing one phone.
+- A refused challenge can be put right in the form, and an invited athlete can suggest another time. The browser check found that a challenge could be sent before the added sport was saved; sending now waits for it.
+- Real iPhone, Android and Telegram devices remain unverified.

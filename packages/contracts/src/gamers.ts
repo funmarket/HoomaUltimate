@@ -63,10 +63,6 @@ export const gamerDiscoveryListSchema = z.object({
 
 export const gamerChallengeStatusSchema = z.enum(["PENDING", "ACCEPTED", "DECLINED", "CANCELLED"]);
 
-export const gamerChallengeCreateSchema = z.object({
-  challengedProfileId: z.string().min(1),
-});
-
 export const gamerChallengeParticipantSchema = z.object({
   id: z.string().min(1),
   handle: z.string().min(1),
@@ -179,7 +175,6 @@ export type GamerChallengerList = z.infer<typeof gamerChallengerListSchema>;
 export type GamerDiscoveryItem = z.infer<typeof gamerDiscoveryItemSchema>;
 export type GamerDiscoveryList = z.infer<typeof gamerDiscoveryListSchema>;
 export type GamerChallengeStatus = z.infer<typeof gamerChallengeStatusSchema>;
-export type GamerChallengeCreateInput = z.infer<typeof gamerChallengeCreateSchema>;
 export type GamerChallengeParticipant = z.infer<typeof gamerChallengeParticipantSchema>;
 export type GamerChallenge = z.infer<typeof gamerChallengeSchema>;
 export type GamerChallengeList = z.infer<typeof gamerChallengeListSchema>;

@@ -42,6 +42,7 @@ import { createRefereeHireRouter } from "../../modules/officiating/http/referee-
 import { createRefereeCenterRouter } from "../../modules/officiating/http/referee-center.routes.js";
 import { createPrivateRefereeFixtureRouter } from "../../modules/officiating/http/private-referee-fixture.routes.js";
 import { createGamerMemberRouter } from "../../modules/gamers/http/gamer.routes.js";
+import { createTrainingRouter } from "../../modules/training/http/training.routes.js";
 import { createArenaEnrollmentRouter } from "../../modules/arena/http/arena-enrollment.routes.js";
 import { createPlayMemberRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestMemberRouter } from "../../modules/requests/http/request.routes.js";
@@ -258,6 +259,16 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   router.use(
     "/officiating",
     createRefereeBoardRouter(container.privateOfficiating.service, "PRIVATE"),
+  );
+  router.use(
+    "/training",
+    createApiRateLimitMiddleware(container.apiRateLimiter, {
+      bucket: "training-write",
+      identity: "authenticated-user",
+      methods: ["POST", "PUT", "DELETE"],
+      limit: 30,
+    }),
+    createTrainingRouter(container.trainingService),
   );
   router.use(
     "/arena",

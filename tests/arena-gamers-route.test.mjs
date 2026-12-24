@@ -20,9 +20,9 @@ test("the existing Gamers route exposes the live Arena experience", async () => 
   assert.doesNotMatch(home, /ArenaFoundationPreview/);
   assert.match(
     router,
-    /<GamersPage me=\{me\} accountLoading=\{loading\} accountError=\{error\} \/>/,
+    /<GamersPage\s+me=\{me\}\s+offlineOwnerId=\{offlineOwnerId\}\s+accountLoading=\{loading\}\s+accountError=\{error\}\s+\/>/,
   );
-  assert.match(gamers, /legacy \|\| initialChallengeIntent\(\)/);
+  assert.match(gamers, /legacy \? \(/);
   assert.match(gamers, /<LegacyGamersPage key=\{account.me\?\.id\}/);
   assert.match(arena, /"Gladiators", "Challengers", "Arena", "Champions Board"/);
   assert.match(arena, /<GladiatorEnrollment key=\{me.id\} active=\{gladiators\}/);
@@ -35,7 +35,7 @@ test("the existing Gamers route exposes the live Arena experience", async () => 
   assert.match(arena, /window\.addEventListener\("popstate", syncSection\)/);
   assert.match(arena, /href="\/gamers\?view=gaming"/);
   assert.doesNotMatch(arena, /createGamersApi|gamersApi\./);
-  assert.match(enrollment, /<details className="sporting-enrollment-sports">/);
+  assert.match(enrollment, /<ArenaSportsForm/);
   assert.match(card, /export function SportingChallengeCard/);
   assert.equal(card.match(/<MatchVersusCard/g)?.length, 2);
   assert.match(gamers, /Gamers match cards/);

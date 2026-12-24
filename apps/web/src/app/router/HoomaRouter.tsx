@@ -347,6 +347,11 @@ const GamersPage = lazyWithReload(() =>
     default: m.GamersPage,
   })),
 );
+const TrainingPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/training").then((m) => ({
+    default: m.TrainingPage,
+  })),
+);
 const GamerGamePage = lazyWithReload(() =>
   import("@hooma/frontend/entries/gamers").then((m) => ({
     default: m.GamerGamePage,
@@ -406,8 +411,27 @@ function PublicProfileRoute() {
 }
 
 function GamersRoute() {
-  const { me, loading, error } = useAccount();
-  return <GamersPage me={me} accountLoading={loading} accountError={error} />;
+  const { me, offlineOwnerId, loading, error } = useAccount();
+  return (
+    <GamersPage
+      me={me}
+      offlineOwnerId={offlineOwnerId}
+      accountLoading={loading}
+      accountError={error}
+    />
+  );
+}
+
+function TrainingRoute() {
+  const { me, offlineOwnerId, loading, error } = useAccount();
+  return (
+    <TrainingPage
+      userId={me?.id ?? null}
+      offlineOwnerId={offlineOwnerId}
+      accountLoading={loading}
+      accountError={error}
+    />
+  );
 }
 
 function AthletesHubRoute() {
@@ -899,6 +923,7 @@ function HoomaRoutes() {
                 element={<TournamentFixtureRoute />}
               />
               <Route path="/gamers" element={<GamersRoute />} />
+              <Route path="/gamers/training" element={<TrainingRoute />} />
               <Route path="/gamers/games/:gameSlug" element={<GamerGameRoute />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

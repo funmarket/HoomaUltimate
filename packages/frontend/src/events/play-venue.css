@@ -97,7 +97,7 @@
   block-size: calc(100% + var(--osm-address-drop, 0px));
 }
 
-/* The tiles take the theme; the pin and the attribution stay true. */
+/* The tiles take the theme; the pin stays true. */
 .osm-address__map .maplibregl-canvas {
   filter: var(--play-map-filter);
 }
@@ -132,20 +132,6 @@
   -webkit-line-clamp: 2;
 }
 
-.osm-address__map .maplibregl-ctrl-bottom-right {
-  inset-block-end: calc(20px + var(--osm-address-drop, 0px));
-}
-
-.osm-address__map .maplibregl-ctrl.maplibregl-ctrl-attrib {
-  background: color-mix(in srgb, var(--play-canvas) 70%, transparent);
-  color: var(--play-muted);
-  font-size: 10px;
-}
-
-.osm-address__map .maplibregl-ctrl-attrib a {
-  color: inherit;
-}
-
 .osm-address__sheet {
   position: relative;
   display: flex;
@@ -155,6 +141,13 @@
   padding: 34px var(--play-gutter) 13px;
   border-radius: 20px 20px 0 0;
   background: var(--play-canvas);
+}
+
+/* The map's credit is the first line under it. */
+.osm-address__sheet > .osm-credit {
+  flex-basis: 100%;
+  margin: -12px 0 0;
+  color: var(--play-muted);
 }
 
 /* Grab mark. */

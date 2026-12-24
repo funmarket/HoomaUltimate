@@ -24,27 +24,25 @@ test("Gamer discovery reuses one HUD card across homepage and game hub", async (
   assert.match(card, /\{player\.handle\}/);
   assert.match(card, /<span>HOOMA ID<\/span>/);
   assert.match(card, /\{player\.presentation\.displayName\}/);
-  assert.match(card, /OPEN TO CHALLENGE/);
-  assert.match(card, /NOT OPEN TO CHALLENGE/);
+  assert.match(card, /"OPEN TO WHISTLE" : "NOT OPEN TO WHISTLE"/);
   assert.match(card, /gamer-card-signal/);
   assert.match(card, />\s*WHISTLE\s*<\/button>/);
-  assert.match(card, /gamer-challenge-button/);
   assert.match(card, /<GamerWhistlePanel/);
   assert.doesNotMatch(card, /OPEN PROFILE/);
   assert.doesNotMatch(card, /\/profiles\//);
 
   assert.match(home, /GAMERS/);
-  assert.match(home, /CHALLENGERS/);
   assert.match(home, /GAME CATALOG/);
   assert.match(home, /gamersApi\.discovery\(\)/);
   assert.match(home, /<GamerHudCard/);
-  assert.match(home, /<GamerChallengeSetupModal/);
-  assert.match(home, /Join Gamers with your existing HOOMA profile/);
-  assert.match(home, /onboardingApi\.joinGamers\(\)/);
+  assert.match(home, /New gaming challenges are closed/);
   assert.doesNotMatch(home, /gamers\.map\([\s\S]*<article className="gamer-challenger-card"/);
 
   assert.match(gamePage, /<GamerHudCard/);
-  assert.match(gamePage, /<GamerChallengeSetupModal/);
+  assert.match(gamePage, /onboardingApi\.joinGamers\(\)/);
+  for (const source of [card, home, gamePage]) {
+    assert.doesNotMatch(source, /createChallenge|GamerChallengeSetupModal|onChallenge/);
+  }
   assert.doesNotMatch(gamePage, /<article className="gamer-challenger-card"/);
   assert.doesNotMatch(gamePage, /gamerOptInProfileInput/);
 
@@ -54,8 +52,6 @@ test("Gamer discovery reuses one HUD card across homepage and game hub", async (
   assert.match(css, /\.gamer-card-portrait-panel\s*\{/);
   assert.match(css, /\.gamer-card-actions\s*\{/);
   assert.match(homeCss, /\.gamers-home-tabs\s*\{/);
-  assert.match(homeCss, /\.gamer-modal-backdrop\s*\{/);
-  assert.match(homeCss, /\.gamer-setup-modal\s*\{/);
   assert.match(homeCss, /@media \(max-width: 500px\)/);
 
   assert.doesNotMatch(router, /GamerProfilePage/);

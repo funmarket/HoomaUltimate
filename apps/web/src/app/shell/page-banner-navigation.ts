@@ -26,6 +26,7 @@ const placementByCanonicalPath: Readonly<Record<string, PageBannerPlacementId>> 
   "/requests": "REQUESTS_TOP",
   "/athletes/gear-up": "GEAR_UP_TOP",
   "/rides": "RIDE_TOP",
+  "/gamers": "ARENA_TOP",
 };
 
 export function pageBannerPlacementForPath(

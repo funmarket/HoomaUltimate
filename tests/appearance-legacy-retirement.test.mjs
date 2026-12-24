@@ -67,7 +67,7 @@ test("shell navigation, menus and ordinary shared surfaces do not override Light
   }
 });
 
-test("Request selection and Gamer challenge controls paint a complete color pair", () => {
+test("Request selection paints a complete color pair", () => {
   const requests = readFileSync(source("packages/frontend/src/requests/requests.css"), "utf8");
   const state =
     requests.match(/\.request-root-switch button\[aria-pressed="true"\][^{]*\{([^}]+)\}/)?.[1] ??
@@ -75,9 +75,4 @@ test("Request selection and Gamer challenge controls paint a complete color pair
   assert.match(state, /background: color-mix\(in srgb, var\(--hooma-palette-accent\)/);
   assert.match(state, /color: var\(--hooma-palette-text\)/);
   assert.match(state, /text-decoration: underline/);
-  const gamers = readFileSync(source("packages/frontend/src/gamers/gamers.css"), "utf8");
-  const control = gamers.match(/\.gamers-page \.gamer-challenge-button\s*\{([^}]+)\}/)?.[1] ?? "";
-  assert.match(control, /background: var\(--hooma-palette-surface\)/);
-  assert.match(control, /color: var\(--hooma-palette-text\)/);
-  assert.match(gamers, /\.gamer-challenge-button::after\s*\{[^}]*color: currentColor/);
 });

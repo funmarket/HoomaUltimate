@@ -177,6 +177,8 @@ const athletes = {
   sportTENNIS: "تنس",
   sportPADEL: "بادل",
   sportGYM_FITNESS: "جيم ولياقة",
+  sportBOXING: "ملاكمة",
+  sportMMA: "MMA",
   sportOTHER: "أخرى",
   categoryJERSEYS_KITS: "قمصان وأطقم",
   categoryTRAINING_WEAR: "ملابس التمرين",

@@ -26,9 +26,9 @@
       "types": "./src/index.ts",
       "default": "./dist/index.js"
     },
-    "./gamer-onboarding": {
-      "types": "./src/gamers/onboarding.ts",
-      "default": "./dist/gamers/onboarding.js"
+    "./athlete-signup": {
+      "types": "./src/arena/athlete-signup.ts",
+      "default": "./dist/arena/athlete-signup.js"
     },
     "./arena-enrollment": {
       "types": "./src/arena/ArenaEnrollmentPanel.tsx",
@@ -81,6 +81,10 @@
     "./entries/rides": {
       "types": "./src/entries/rides.ts",
       "default": "./dist/entries/rides.js"
+    },
+    "./entries/training": {
+      "types": "./src/entries/training.ts",
+      "default": "./dist/entries/training.js"
     },
     "./entries/pitch": {
       "types": "./src/entries/pitch.ts",

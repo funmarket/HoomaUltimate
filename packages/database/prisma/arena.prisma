@@ -1,6 +1,13 @@
 // Arena-owned participation enrollment. Sport choices are private preferences, not public identity.
 enum ArenaChallengeRuleSet {
   PUSH_UPS_60_SECONDS_V1
+  PULL_UPS_V1
+  RUN_V1
+  CYCLE_V1
+  SWIM_V1
+  TENNIS_MATCH_V1
+  BOXING_MATCH_V1
+  MMA_MATCH_V1
 }
 
 enum ArenaChallengeStatus {
@@ -48,6 +55,11 @@ model ArenaChallenge {
   id                 String                  @id @default(cuid())
   sport              AthletesSport
   ruleSet            ArenaChallengeRuleSet
+  /// Metres for a race, rounds for a fight, empty when the rule set has no choice.
+  amount             Int?
+  /// The agreed time and place, when they were chosen. Only the two participants read them.
+  startsAt           DateTime?
+  place              String?
   challengerUserId   String
   challengedUserId   String
   pairKey            String
@@ -72,8 +84,9 @@ model ArenaChallengeResultProposal {
   challengeId                String
   revision                   Int
   submittedByUserId          String
-  challengerRepetitions      Int
-  challengedRepetitions      Int
+  /// Repetitions, seconds, or 1 for the winner of a match, as the rule set measures.
+  challengerScore            Int                           @map("challengerRepetitions")
+  challengedScore            Int                           @map("challengedRepetitions")
   status                     ArenaResultProposalStatus    @default(PENDING_CONFIRMATION)
   respondedByUserId          String?
   respondedAt                DateTime?

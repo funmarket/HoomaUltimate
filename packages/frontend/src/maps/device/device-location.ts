@@ -45,6 +45,12 @@ export interface DeviceLocationAdapter {
     onPosition: (position: DevicePosition) => void,
     onFailure: (reason: DeviceLocationAdapterFailure) => void,
   ): void;
+  /** Keeps delivering positions until the returned function is called. */
+  follow(
+    options: Required<PositionOptions>,
+    onPosition: (position: DevicePosition) => void,
+    onFailure: (reason: DeviceLocationAdapterFailure) => void,
+  ): () => void;
   observePermission(listener: (state: LocationPermissionState) => void): () => void;
 }
 

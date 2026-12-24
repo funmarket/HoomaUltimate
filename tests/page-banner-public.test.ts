@@ -323,8 +323,8 @@ test("provider preparation is once per API instance even under StrictMode effect
       ),
     ),
   );
-  await waitFor(() => assert.equal(placements.length, 11));
-  assert.equal(new Set(placements).size, 11);
+  await waitFor(() => assert.equal(placements.length, 12));
+  assert.equal(new Set(placements).size, 12);
 });
 
 test("direct entry starts metadata reads for all approved placements before passive effects", () => {
@@ -340,6 +340,7 @@ test("direct entry starts metadata reads for all approved placements before pass
     "GEAR_UP_TOP",
     "RIDE_TOP",
     "ATHLETES_TOP",
+    "ARENA_TOP",
   ] as const;
 
   for (const placementId of placements) {
@@ -881,7 +882,7 @@ test("background placements wait for the mounted image decode and visible frame"
         "ready",
       ),
     );
-    await waitFor(() => assert.equal(requests.length, 11));
+    await waitFor(() => assert.equal(requests.length, 12));
   } finally {
     Object.defineProperty(dom.window.HTMLImageElement.prototype, "decode", {
       configurable: true,
@@ -920,7 +921,7 @@ test("an expired first variant cannot release background work while its forced r
   );
   await waitFor(() => assert.ok(view.container.querySelector("img")));
   await loadImage(view.container.querySelector("img")!);
-  await waitFor(() => assert.equal(requests.length, 12));
+  await waitFor(() => assert.equal(requests.length, 13));
 });
 
 for (const failure of ["metadata", "image", "decode"] as const) {
@@ -953,7 +954,7 @@ for (const failure of ["metadata", "image", "decode"] as const) {
         if (failure === "image") fireEvent.error(view.container.querySelector("img")!);
         else await loadImage(view.container.querySelector("img")!);
       }
-      await waitFor(() => assert.equal(requests.length, 11));
+      await waitFor(() => assert.equal(requests.length, 12));
       assert.equal(requests.filter((id) => id === "HOME_TOP").length, 1);
       assert.equal(view.container.querySelector('[data-state="ready"]'), null);
     } finally {

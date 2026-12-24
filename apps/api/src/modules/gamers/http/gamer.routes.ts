@@ -2,7 +2,6 @@ import { Router, raw } from "express";
 import {
   eaFcRoomCodeInputSchema,
   gamerArenaQuerySchema,
-  gamerChallengeCreateSchema,
   gamerGameCreateSchema,
   gamerMatchResultHeadersSchema,
   gamerProfileInputSchema,
@@ -66,21 +65,7 @@ export function createGamerMemberRouter(service: GamerService, matches: GamerMat
       );
     }),
   );
-  router.post(
-    "/games/:gameId/challenges",
-    asyncHandler(async (req, res) => {
-      const input = gamerChallengeCreateSchema.parse(req.body);
-      res
-        .status(201)
-        .json(
-          await service.createChallenge(
-            getAuth(req).userId,
-            String(req.params.gameId),
-            input.challengedProfileId,
-          ),
-        );
-    }),
-  );
+  router.post("/games/:gameId/challenges", () => service.refuseNewChallenge());
   router.get(
     "/games/:gameId/challenges",
     asyncHandler(async (req, res) =>

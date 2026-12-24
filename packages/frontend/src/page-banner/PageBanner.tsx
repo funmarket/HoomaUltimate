@@ -24,6 +24,7 @@ const placementLabels: Readonly<Record<PageBannerPlacementId, string>> = {
   GEAR_UP_TOP: "Gear Up",
   RIDE_TOP: "Ride",
   ATHLETES_TOP: "Athletes",
+  ARENA_TOP: "Arena",
 };
 
 type PreparedSlide = {

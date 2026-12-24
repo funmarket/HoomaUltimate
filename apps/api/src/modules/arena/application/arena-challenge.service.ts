@@ -2,12 +2,15 @@ import {
   arenaChallengePageSchema,
   arenaChallengeSchema,
   arenaRivalrySummarySchema,
+  arenaRules,
+  arenaScoresAllowed,
   type ArenaChallenge,
+  type ArenaChallengeCounter,
+  type ArenaChallengeCreate,
   type ArenaChallengePage,
   type ArenaChallengeStatus,
   type ArenaResultProposalRespond,
 } from "@hooma/contracts/arena";
-import type { AthletesSport } from "@hooma/contracts/athletes";
 import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
 import { ArenaChallengeError } from "../domain/arena-challenge-error.js";
 import type {
@@ -49,6 +52,9 @@ export class ArenaChallengeService {
       id: record.id,
       sport: record.sport,
       ruleSet: record.ruleSet,
+      amount: record.amount,
+      startsAt: record.startsAt?.toISOString() ?? null,
+      place: record.place,
       status: record.status,
       viewerRole: viewerId === record.challengerUserId ? "CHALLENGER" : "CHALLENGED",
       challenger: {
@@ -70,8 +76,8 @@ export class ArenaChallengeService {
         revision: proposal.revision,
         submittedByRole:
           proposal.submittedByUserId === record.challengerUserId ? "CHALLENGER" : "CHALLENGED",
-        challengerRepetitions: proposal.challengerRepetitions,
-        challengedRepetitions: proposal.challengedRepetitions,
+        challengerScore: proposal.challengerScore,
+        challengedScore: proposal.challengedScore,
         status: proposal.status,
         respondedByRole: proposal.respondedByUserId
           ? proposal.respondedByUserId === record.challengerUserId
@@ -118,7 +124,11 @@ export class ArenaChallengeService {
         "Rivalry records are available after a confirmed result",
       );
     }
-    const summary = await this.repository.getRivalrySummary(challengeId, viewerId);
+    const summary = await this.repository.getRivalrySummary(
+      challengeId,
+      viewerId,
+      arenaRules(challenge.ruleSet).measure === "TIME",
+    );
     if (!summary || summary.meetings === 0) {
       throw new ArenaChallengeError(
         409,
@@ -129,8 +139,30 @@ export class ArenaChallengeService {
     return arenaRivalrySummarySchema.parse(summary);
   }
 
-  async challenge(viewerId: string, username: string): Promise<ArenaChallenge> {
-    const challengedId = await this.identity.findUserIdByUsername(username);
+  /** When and where, and until when the invitation can be answered. */
+  private meeting({ startsAt: time, place }: ArenaChallengeCounter) {
+    const now = this.now();
+    const startsAt = time ? new Date(time) : null;
+    if (startsAt && startsAt <= now) {
+      throw new ArenaChallengeError(
+        400,
+        "ARENA_CHALLENGE_IN_PAST",
+        "Pick a time that has not passed",
+      );
+    }
+    return {
+      startsAt,
+      place,
+      now,
+      // An invitation is worth nothing once its own time has passed.
+      expiresAt: new Date(
+        Math.min(now.getTime() + PENDING_TTL_MS, startsAt?.getTime() ?? Infinity),
+      ),
+    };
+  }
+
+  async challenge(viewerId: string, input: ArenaChallengeCreate): Promise<ArenaChallenge> {
+    const challengedId = await this.identity.findUserIdByUsername(input.username);
     if (!challengedId || challengedId === viewerId) {
       throw new ArenaChallengeError(
         404,
@@ -138,19 +170,27 @@ export class ArenaChallengeService {
         "Eligible opponent not found",
       );
     }
-    const now = this.now();
+    const sport = arenaRules(input.ruleSet).sport;
     const record = await this.repository.createPending({
       challengerUserId: viewerId,
       challengedUserId: challengedId,
-      sport: "GYM_FITNESS" as AthletesSport,
-      now,
-      expiresAt: new Date(now.getTime() + PENDING_TTL_MS),
+      sport,
+      ruleSet: input.ruleSet,
+      amount: input.amount,
+      ...this.meeting(input),
     });
+    if (record === "SPORT_MISSING") {
+      throw new ArenaChallengeError(
+        409,
+        "ARENA_SPORT_MISSING",
+        "Challenge not sent. This sport is not in your Arena sports yet.",
+      );
+    }
     if (!record) {
       throw new ArenaChallengeError(
         404,
         "ARENA_OPPONENT_UNAVAILABLE",
-        "Eligible opponent unavailable",
+        "Challenge not sent. You both need this sport in your Arena sports, with no other challenge in it waiting between you.",
       );
     }
     return this.serialize(record, viewerId);
@@ -172,11 +212,34 @@ export class ArenaChallengeService {
     return this.serialize(record, viewerId);
   }
 
+  async counter(viewerId: string, challengeId: string, input: ArenaChallengeCounter) {
+    const record = await this.repository.counterPending({
+      challengeId,
+      actorUserId: viewerId,
+      ...this.meeting(input),
+    });
+    if (!record)
+      throw new ArenaChallengeError(
+        409,
+        "ARENA_CHALLENGE_STATE_CONFLICT",
+        "Challenge action is unavailable",
+      );
+    return this.serialize(record, viewerId);
+  }
+
   async submitResult(
     viewerId: string,
     challengeId: string,
-    scores: { challengerRepetitions: number; challengedRepetitions: number },
+    scores: { challengerScore: number; challengedScore: number },
   ) {
+    const { ruleSet } = await this.getMine(viewerId, challengeId);
+    if (!arenaScoresAllowed(ruleSet, scores.challengerScore, scores.challengedScore)) {
+      throw new ArenaChallengeError(
+        400,
+        "ARENA_RESULT_INVALID",
+        "This result does not fit the agreed challenge",
+      );
+    }
     const record = await this.repository.submitResult({
       challengeId,
       actorUserId: viewerId,

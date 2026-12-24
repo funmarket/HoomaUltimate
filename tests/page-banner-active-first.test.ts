@@ -89,7 +89,7 @@ test("startup makes no background metadata request before the mounted active ban
     assert.deepEqual(f.calls, ["HOME_TOP"]);
     active.settle();
     await session;
-    assert.equal(f.calls.length, 11);
+    assert.equal(f.calls.length, 12);
     active.release();
   } finally {
     f.close();

@@ -1,0 +1,93 @@
+/* Running: numbers to read at arm's length. The frame is the training screen's. */
+.run-screen__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 0;
+  padding: 8px var(--play-gutter);
+  color: var(--play-text);
+  font-size: 18px;
+  text-align: center;
+}
+
+.run-screen__main p {
+  margin: 0;
+}
+
+.run-screen__main .training-run__number {
+  font-size: min(38vw, 24dvh, 180px);
+}
+
+.run-screen__main .training-run__number[data-long="true"] {
+  font-size: min(26vw, 22dvh, 130px);
+}
+
+.run-screen__note {
+  margin-block: 0;
+  padding-inline: var(--play-gutter);
+  color: var(--play-muted);
+  text-align: center;
+}
+
+.run-screen__numbers {
+  display: flex;
+  margin-block: 0 14px;
+  padding-inline: var(--play-gutter);
+}
+
+.run-screen__numbers > div {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.run-screen__numbers dt {
+  color: var(--play-muted);
+  font-size: 15px;
+}
+
+.run-screen__numbers dd {
+  margin: 0;
+  color: var(--play-text);
+  font: 700 clamp(22px, 7.4vw, 34px) / 1.15
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.run-screen__map {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-block-size: 0;
+  padding: 8px var(--play-gutter);
+  overflow: hidden auto;
+}
+
+.training-run__top button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.training-run__foot .run-screen__hold {
+  grid-column: 1 / -1;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  background: linear-gradient(var(--play-accent), var(--play-accent)) no-repeat left / 0% 100%
+    var(--play-card);
+}
+
+.run-screen__hold[data-holding="true"] {
+  background-size: 100% 100%;
+  color: var(--play-on-accent);
+  transition: background-size 1s linear;
+}
+
+.training-message .osm-track-drawing {
+  max-inline-size: 280px;
+}

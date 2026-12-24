@@ -1,0 +1,135 @@
+/* Lists on the Arena and Training pages: flat rows split by a line, the name first. */
+.training-page {
+  display: grid;
+  gap: 32px;
+}
+
+.training-list {
+  margin-block-end: 20px;
+  color: var(--hooma-palette-text);
+}
+
+.training-page .training-list {
+  margin-block-end: 0;
+}
+
+.training-list h2 {
+  margin: 0 0 8px;
+  font: 700 1.375rem/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.training-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.training-list li {
+  border-block-end: 1px solid var(--hooma-palette-outline);
+}
+
+.training-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 64px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.training-row {
+  cursor: pointer;
+}
+
+button.training-row:disabled {
+  cursor: default;
+}
+
+.training-row > span:first-child {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.training-row strong {
+  display: block;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.training-row small {
+  display: block;
+  color: var(--hooma-palette-muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.training-row__go {
+  flex: none;
+  color: var(--hooma-palette-accent);
+  font: 700 1.0625rem/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.training-row:disabled .training-row__go {
+  visibility: hidden;
+}
+
+.training-row:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.training-row__actions,
+.training-list__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-inline: -12px;
+}
+
+.training-row__actions {
+  margin-block-start: -8px;
+}
+
+.training-list__more > .hooma-touch-action {
+  color: var(--hooma-palette-text);
+}
+
+.training-list__more > .hooma-touch-action--primary {
+  margin: 8px 12px 0;
+  color: var(--hooma-palette-on-primary);
+}
+
+.training-empty,
+.training-notice {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+}
+
+.training-notice p {
+  margin: 0;
+  color: var(--hooma-palette-danger);
+}
+
+.training-best {
+  margin-block-end: 12px;
+}
+
+.training-best strong {
+  color: var(--hooma-palette-text);
+}
+
+.training-route {
+  margin-inline: -12px;
+}
+
+.training-route .osm-track-drawing {
+  max-inline-size: 280px;
+  margin-block: 4px 16px;
+}

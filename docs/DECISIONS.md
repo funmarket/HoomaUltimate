@@ -787,6 +787,8 @@ Global Maps owns shared coordinate validation, GPS, picker/viewer, geocoding, pr
 
 **Activation boundaries:** General Maps work remains suspended by owner, except for the explicitly resumed Global Device GPS completion: reuse `packages/frontend/src/maps/device/` and the original shared picker, reconcile eligible existing consumers and the approved initial profile permission request without adding a permission policy, persistent consent authority or background tracking. Keep this work separate from Notifications and inherit the independently owned picker readiness correction after integration. Preserve the integrated #546/#556 baseline and bounded later consumer changes. D5 private tile imagery, resize handling, full physical/Telegram acceptance and production OSRM activation are open. Marker-only private preview is not final visual acceptance. The rejected proxy approach is not approved. **Privacy boundary unchanged:** the supersession of the earlier no-reverse selection wording does not relax private pickup privacy. Any reverse lookup of a private coordinate must be an authenticated, explicit, no-store, cache-bypassing, disclosed request whose address text and coordinates are not logged; exact pickup stays requester-only except the owner-consent selected-driver read of ADR-075. Proposed dedicated 3 GB graph storage is separate from hooma-media, PostgreSQL and Redis; provisioning, hosted gateway, log redaction, provenance and resource acceptance require separate approval. No automatic tracking or private disclosure. CF-7 consent remains Ride-owned.
 
+**Runner tracking (owner, 24 December 2026):** for Arena Runner v1 the owner approved, despite the suspension above, shared position following and track views in `maps/`: screen on, no background tracking. The training domain owns the run; the shared layer stores nothing. Telegram following is not yet proven on a device.
+
 ## ADR-080 — Pitch reservations are owner-confirmed; nothing future is released automatically
 
 **Decision (9 December 2026, Product Owner):** The venue owner is responsible for a Pitch reservation because the owner earns the money. A reservation holds its slot and leaves the public Pitch page at once; it never releases automatically while the game is in the future. It frees only when the verified owner cancels it (for example no payment or an unreachable customer) or the customer cancels it before `startsAt`. The owner is notified of each new reservation, contacts the customer, collects payment outside HOOMA and **confirms** it; confirmation (`confirmedAt`) is separate from `MARK_PAID`. A callback phone is mandatory and server-validated; it is visible only to that customer and the verified owner. A customer holds at most three unconfirmed future reservations (abuse guard, because holds no longer expire). After `endsAt` the worker closes each reservation idempotently: confirmed becomes `COMPLETED`; unconfirmed becomes `CANCELLED` with `VENUE_NEVER_CONFIRMED`, which is neither a played game nor a customer no-show. Only the verified owner may record a no-show on a confirmed reservation, within seven days after it ends; that creates one `PitchNoShowWarning` shown privately to that customer as **Previous No Show** for 28 days after the latest warning. The warning never blocks booking and is never produced by venue inaction. Amendment (10 December 2026, Product Owner): Play's Player Card shows a yellow-card indicator while a warning is active, through a narrow Pitch-owned reader (`playersWithActiveNoShowWarning`) kept independent of the attendance rate; it reveals no reservation, venue or date, and the warning stays off public profiles and share cards. Cancellation fees and refunds are not enforced: HOOMA collects no payment.
@@ -928,3 +930,35 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **Unchanged:** private communities, private matches, team games, chats, Whistles, Referee Board commands and exact Ride points stay private.
 
 **Live score:** `GET /api/public/v1/events/:eventId/referee` and `/api/public/v1/tournaments/:tournamentId/matches/:matchId/referee` give a spectator the ordinary viewer's Board: score, clock, goals and substitutions, never individual cards, the referee's identity, the report or any control. A Play match page shows the live scoreboard to everyone who may open the match, from one hour before kickoff.
+
+## ADR-093 — The training card is a private domain whose timers run on the phone
+
+**Decision (24 December 2026; Product Owner):** Every athlete gets a training card with ready trainings, their own exercises, counted and timed sets and a stopwatch, without heart rate or other sensors. It opens over Arena in the Create Match form style, but starts from content rather than a form.
+
+**How:** a `training` API module at `/api/v1/training` owns two tables. The phone keeps the running state as timestamps and sends one record when a training is saved, so training itself makes no request. Saves carry their own key and wait on the phone when there is no connection.
+
+**Alternatives:** storing every tap or timer change was refused for its load and because it needs a connection. Extending `ArenaEnrollment` or the Arena challenges was refused: those are consented or two-person records with their own rules.
+
+**Consequences:** one additive migration (`20261224090000_training_card`). Its screens load only when training is opened, or in advance on the training page. The history is personal and proves nothing about a contest.
+
+**Arena home banner (24 December 2026; Product Owner):** the Arena home uses the existing PageBanner system of ADR-063 through one new placement, `ARENA_TOP`, which starts Off (`20261224100000_arena_page_banner`). It replaces the page's own header picture, as on every other placement. Nothing else about PageBanner changes.
+
+## ADR-094 — Arena replaces the Gamers trail; athletes agree on a sporting challenge
+
+**Decision (24 December 2026; Product Owner):** The Athlete and Arena path replaces the Gamers path from signup to challenges. New gaming challenges are closed; existing profiles, results and open challenges stay and can be finished. The idea of sending and accepting a challenge is kept, for contests both athletes agree on, such as push-ups, a run, a boxing match or an MMA match.
+
+**How:** Arena's existing challenge flow is extended with versioned rule sets, an amount, a time and a place. Accepting is the agreement. Boxing and MMA join the shared sports list, so they also appear in Athletes communities, requests, donations and Gear Up.
+
+**Alternatives:** converting the Gamers tables was refused, because their results belong to games and must stay true. A free-form challenge with its own rules was left out, because no result could be compared or won by a known rule.
+
+**Consequences:** one additive migration (`20261224110000_arena_sport_challenges`); old push-up challenges remain valid. The result fields of the Arena API were renamed from repetitions to scores and creating now needs a rule set, so the API and the web app must be released together.
+
+## ADR-095 — Arena training opens without a signal from one complete kept build
+
+**Decision (24 December 2026; Product Owner):** Training at home or outdoors must work without a signal, including opening HOOMA.
+
+**How:** the web build writes `/hooma-offline.js`, a service worker holding the page and the exact file list of that build: the frame, Arena, training and their languages, about 600 KB. Arena's own pages register it, so members who never open Arena download nothing. A phone keeps one complete version or none. Page openings ask the network first and use the kept page only when it fails or, for Arena, takes over four seconds. The worker never handles `/api/`, other sites or anything that is sent.
+
+**Alternatives:** keeping whatever a phone happened to load was refused, because files of two versions could mix. Keeping the whole application was refused for its size and because the other products need live data. A ready-made library was not needed for one page.
+
+**Consequences:** the build fails when a needed file is no longer found or the Telegram script tag in `index.html` changes. The kept page asks for Telegram's script only inside Telegram, where opening without a signal is not yet proven. Building with `HOOMA_OFFLINE=off` publishes a worker that makes every phone forget what it kept. New exercise ids are part of the contract, so the API is released before or together with the web app.

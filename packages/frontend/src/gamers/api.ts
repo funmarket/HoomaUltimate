@@ -2,7 +2,6 @@ import type {
   EaFcRoomCodeInput,
   GamerArenaMatchList,
   GamerChallenge,
-  GamerChallengeCreateInput,
   GamerChallengeList,
   GamerChallengerList,
   GamerDiscoveryList,
@@ -61,12 +60,6 @@ export function createGamersApi(transport: HoomaTransport) {
       request<GamerChallengeList>(
         transport,
         `/api/v1/gamers/games/${encodeURIComponent(gameId)}/challenges`,
-      ),
-    createChallenge: (gameId: string, input: GamerChallengeCreateInput) =>
-      request<GamerChallenge>(
-        transport,
-        `/api/v1/gamers/games/${encodeURIComponent(gameId)}/challenges`,
-        { method: "POST", body: JSON.stringify(input) },
       ),
     acceptChallenge: (gameId: string, challengeId: string) =>
       request<GamerChallenge>(

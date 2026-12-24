@@ -7,6 +7,8 @@ type NumberProps = {
   readonly name?: string;
   readonly min: number;
   readonly max?: number;
+  /** How much one tap changes it. */
+  readonly by?: number;
   /** Where counting starts from an empty value. */
   readonly blank?: number;
   readonly required?: boolean;
@@ -20,6 +22,7 @@ export function PlayNumber({
   name,
   min,
   max,
+  by = 1,
   blank = min,
   required = false,
   value,
@@ -31,7 +34,7 @@ export function PlayNumber({
   };
   return (
     <div className="play-stepper">
-      <button type="button" aria-label={`${label} −`} onClick={() => step(-1)}>
+      <button type="button" aria-label={`${label} −`} onClick={() => step(-by)}>
         −
       </button>
       <input
@@ -47,7 +50,7 @@ export function PlayNumber({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-      <button type="button" aria-label={`${label} +`} onClick={() => step(1)}>
+      <button type="button" aria-label={`${label} +`} onClick={() => step(by)}>
         +
       </button>
     </div>

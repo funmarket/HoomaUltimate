@@ -1169,7 +1169,7 @@ G2/G3 profile rules:
 - GamerProfile is game-specific identity and participation state, never a second User identity;
 - the game handle belongs to GamerProfile, while canonical username, display name, photo, and bio remain owned by User/UserPresentation;
 - the same User may have separate GamerProfiles and handles for different games;
-- only profiles with `openToChallenge == true` appear in public Challengers discovery;
+- only profiles with `openToChallenge == true` appear in public player discovery, shown as open to Whistle;
 - public Challenger cards expose only GamerProfile `id`, game `handle`, and the canonical public presentation required by the card;
 - Gamers discovery uses the shared Gamer HUD card rather than a second Gamer-specific public profile system; canonical HOOMA identity remains available through `/profile/:username` where navigation is provided;
 - neither public projection exposes canonical `userId`, internal `gameId`, GamerProfile timestamps, login credentials, email, sessions, or other private account data;
@@ -1199,7 +1199,7 @@ G3 challenge rules:
 - GamerChallenge belongs only to Gamers; it never reuses TeamChallenge, TeamGame, Play Event, Team membership, Team authority, or football challenge tables;
 - challenger and challenged identities are GamerProfile records in the same ACTIVE GamerGame;
 - self-challenge is forbidden in service policy and by a PostgreSQL check constraint;
-- the challenged GamerProfile must be open to challenge at creation time;
+- creation is closed (ADR-094): the create route answers 410 `GAMER_CHALLENGES_CLOSED`. Existing rows keep every rule below;
 - `pairKey` is derived from the two GamerProfile ids in deterministic sorted order and therefore represents an unordered pair;
 - PostgreSQL owns concurrency safety through a partial unique index on `(gameId, pairKey)` while `status == PENDING`, so same-direction and reverse-direction simultaneous requests cannot create two unresolved challenges;
 - only the challenged GamerProfile’s canonical User may accept or decline a PENDING challenge;
@@ -1210,8 +1210,11 @@ G3 challenge rules:
 ## Match Card and Arena
 
 - The new sporting Arena is a separate domain from this historical Gamers Arena projection. `/gamers` is its direct entry point and opens on HOOMA Arena. The four primary sections are Gladiators, Challengers, Arena and Champions Board. Private enrollment lives in Gladiators. A separate Gaming history & games link opens the legacy views, and existing game and challenge URLs continue to resolve. Global navigation stays hidden by product direction.
-- `ArenaEnrollment` persists only explicitly consented private sport preferences and an optional private nickname. It does not establish ATHLETE identity, public Gladiator discovery, sporting affiliation, eligibility, ranking, or result. Withdrawal clears the private nickname and sport preferences.
-- Keep `GamerChallenge`, `GamerMatchSession`, EA SPORTS FC Mobile verification, and all historical Gamer results within Gamers. They are not sporting challenges, sessions, or achievements. Arena challenge/result records need their own rules/measure snapshot; MIZAN's Tournament facts remain read-only and Tournament-owned.
+- `ArenaEnrollment` persists only explicitly consented private sport preferences and an optional private nickname. It does not establish ATHLETE identity, public Gladiator discovery, sporting affiliation, eligibility, ranking, or result. Withdrawal clears the private nickname and sport preferences. Signing up as an Athlete makes two separate writes: this enrollment, and the ATHLETE identity through Identity.
+- `ArenaChallenge` holds what two athletes agreed on: `ruleSet`, `amount` (metres or rounds, when the rule set has a choice) `startsAt` and `place`. `ARENA_RULE_SETS` in `@hooma/contracts/arena` is the one owner of each rule set's sport, measure and offered amounts. A rule set never changes once used; a different rule is a new version.
+- Suggesting another time closes the PENDING challenge as DECLINED and creates a new one with the two athletes exchanged, in one transaction. A challenge is never edited.
+- `ArenaChallengeResultProposal` stores one score per athlete in the measure of the rule set: a count, seconds, or 1 for the winner of a match. The columns keep their first names, `challengerRepetitions` and `challengedRepetitions`; the code calls them scores. Head-to-head records compare only the same pair, rule set and amount.
+- Keep `GamerChallenge`, `GamerMatchSession`, EA SPORTS FC Mobile verification, and all historical Gamer results within Gamers. They are not sporting challenges, sessions, or achievements. MIZAN's Tournament facts remain read-only and Tournament-owned.
 - Public sporting participant presentation must use an Identity-owned read that enforces visibility server-side. `IdentityService.publicProfile()` currently looks up by username and returns presentation data without applying a profile-wide visibility preference, so it is not sufficient authorization for Arena discovery or opponent presentation.
 
 - an ACCEPTED GamerChallenge is the canonical G3 Match Card; there is deliberately no `GamerMatch` table or duplicate accepted-match identity;
@@ -1221,6 +1224,17 @@ G3 challenge rules:
 - actual gameplay remains external to HOOMA; HOOMA does not claim game-server telemetry or presence;
 - SQUADS and RANKINGS remain unavailable until their dedicated slices are implemented truthfully;
 - generic ranking calculation, GamerSquad, Gamer Squad Whistle authorization, and global Gamer chat/feed remain future work.
+
+## Training card
+
+- Training is its own domain, separate from Arena, Gamers and Officiating. It owns `TrainingSet` and `TrainingSession`; no other domain reads or writes them, and they create no result, ranking or public record.
+- `TrainingSession` copies the name, exercises and rounds it was trained with, so it does not refer to a `TrainingSet`. `(userId, idempotencyKey)` stores a repeated save once. The newest 365 per athlete are kept; older ones go in the transaction that adds one.
+- A run result may carry `distanceMeters` and `splitSeconds`. They are totals: the route is never sent to the server, and the contract drops any position that comes with them. `packages/frontend/src/training/run-track.ts` owns distance, splits and pace, and uses the shared `geographicDistanceKm`; `run-plan.ts` owns the "First 5 km" plan.
+- The client names a new `TrainingSet` with a UUID, so its save can be repeated. An id that belongs to another athlete reads as not found. An athlete-scoped transaction lock holds the limits of 30 sets and 365 sessions.
+- Times come from the athlete's phone. A session that ends before it starts or lasts over 24 hours is refused. One from a clock that runs ahead is moved back to the present and keeps its length.
+- The training in progress and unsent saves live in the browser's storage under the account id.
+- `packages/frontend/src/training/exercises.ts` owns the built-in exercises and `routines.ts` the routines made from them. The contract holds only the exercise ids.
+- The browser also keeps the id of the last account the server confirmed (`hooma-offline-owner`). While the server cannot be reached it names whose training this is. It is not a session: no request carries it, and unsent saves go out only once the server confirms that account.
 
 ## EA SPORTS FC Mobile match-session bridge
 

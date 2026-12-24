@@ -1,6 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
+import { PageBanner } from "../page-banner/PageBanner";
+import { keepArena } from "../offline/keep-arena";
+import { ReadyTrainings } from "../training/ReadyTrainings";
+import type { ArenaChallenge } from "@hooma/contracts/arena";
+import { ArenaChallengeList } from "./ArenaChallengeList";
 import { ArenaEnrollmentPanel } from "./ArenaEnrollmentPanel";
 const ArenaChallengesPanel = lazy(() =>
   import("./ArenaChallengesPanel").then((module) => ({ default: module.ArenaChallengesPanel })),
@@ -39,10 +44,13 @@ function GladiatorEnrollment({
 
 export function SportingArenaPage({
   me,
+  offlineOwnerId = null,
   accountLoading,
   accountError,
 }: {
   readonly me: MeResponse | null;
+  /** Who may train here while HOOMA cannot be reached. */
+  readonly offlineOwnerId?: string | null;
   readonly accountLoading: boolean;
   readonly accountError: string;
 }) {
@@ -53,6 +61,7 @@ export function SportingArenaPage({
     window.addEventListener("popstate", syncSection);
     return () => window.removeEventListener("popstate", syncSection);
   }, []);
+  useEffect(keepArena, []);
   function navigateSection(next: Section) {
     const url = new URL(window.location.href);
     if (readSectionFromLocation() === next) {
@@ -63,20 +72,22 @@ export function SportingArenaPage({
     window.history.pushState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     setSection(next);
   }
+  function showChallenge(challenge: ArenaChallenge) {
+    window.history.pushState(
+      window.history.state,
+      "",
+      `/gamers?section=${sectionSlugs.Challengers}&challenge=${encodeURIComponent(challenge.id)}`,
+    );
+    setSection("Challengers");
+  }
   const gladiators = section === "Gladiators";
   const signInHref = authenticationHref(`/gamers?section=${sectionSlugs.Gladiators}`);
 
   return (
     <div className="page gamers-page gamers-home-page">
-      <div className="hooma-lane--media">
-        <header className="gamers-hero panel">
-          <h1>HOOMA ARENA</h1>
-          <a className="gamer-back-link" href="/gamers?view=gaming">
-            Gaming history &amp; games
-          </a>
-        </header>
-      </div>
+      <PageBanner placementId="ARENA_TOP" className="page-banner--arena" />
       <div className="hooma-lane--nav">
+        <h1 className="sporting-arena-title">HOOMA Arena</h1>
         <div className="sporting-arena-nav">
           <nav className="sporting-arena-primary" aria-label="Arena sections">
             {sections.map((item) => (
@@ -137,39 +148,40 @@ export function SportingArenaPage({
               </div>
             )
           ) : section === "Arena" ? (
-            <section className="state-card">
-              <strong>HOOMA Arena</strong>
-              <p className="muted">
-                Challenge an enrolled Gladiator to a private 60-second push-up contest. Confirmed
-                ties are draws; disputed results remain unresolved.
-              </p>
-              {me ? (
-                <button
-                  type="button"
-                  className="button primary"
-                  onClick={() => navigateSection("Challengers")}
-                >
-                  Challenge a Gladiator
-                </button>
-              ) : accountLoading ? (
-                <p role="status">Checking your HOOMA account…</p>
-              ) : accountError ? (
-                <p role="alert">Unable to load your HOOMA account.</p>
-              ) : signInHref ? (
-                <a className="button secondary" href={signInHref}>
-                  Create or sign in
-                </a>
-              ) : null}
-              {me ? (
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => navigateSection("Gladiators")}
-                >
-                  Manage sporting enrollment
-                </button>
-              ) : null}
-            </section>
+            <>
+              <ReadyTrainings
+                userId={me?.id ?? offlineOwnerId}
+                signInHref={accountLoading ? null : authenticationHref("/gamers")}
+              />
+              <ArenaChallengeList
+                enabled={me !== null}
+                onSent={showChallenge}
+                onOpen={showChallenge}
+              >
+                {me ? (
+                  <div className="training-list__more">
+                    <button
+                      type="button"
+                      className="hooma-touch-action"
+                      onClick={() => navigateSection("Challengers")}
+                    >
+                      My challenges
+                    </button>
+                    <button
+                      type="button"
+                      className="hooma-touch-action"
+                      onClick={() => navigateSection("Gladiators")}
+                    >
+                      My sports
+                    </button>
+                  </div>
+                ) : offlineOwnerId ? null : accountLoading ? (
+                  <p role="status">Checking your HOOMA account…</p>
+                ) : accountError ? (
+                  <p role="alert">Unable to load your HOOMA account.</p>
+                ) : null}
+              </ArenaChallengeList>
+            </>
           ) : (
             <section className="state-card">
               <strong>{section}</strong>
@@ -182,6 +194,11 @@ export function SportingArenaPage({
           )}
         </div>
       )}
+      <div className="hooma-lane--content">
+        <a className="sporting-arena-gaming" href="/gamers?view=gaming">
+          Gaming history &amp; games
+        </a>
+      </div>
     </div>
   );
 }

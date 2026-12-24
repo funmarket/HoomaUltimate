@@ -238,6 +238,8 @@ The owner-approved Global UX Remodeling & Gamification Master Booklet, Rev47 (13
 - **Sporting experience, fewer boxes:** premium portrait-first hierarchy; real identity, photography, crests and meaningful facts lead. Use flat surfaces, compact contextual actions and restrained decoration. Do not default to nested panels, outlined selection boxes, oversized secondary buttons or generic dashboard cards. Selected text/icons use the canonical accent plus a discreet non-color state cue. Primary commitments may use the approved filled action; inputs, warnings, destructive actions and confirmations retain meaningful boundaries. Maintain native semantics, visible focus and non-overlapping actual 48 × 48 CSS px targets even when visible paint is smaller.
 - **Typography:** Saira Semi Condensed for sporting titles, names, scores and interactive labels; Source Sans 3 for supporting text. Use canonical typography roles, locally bundled licensed fonts with necessary weights/subsets, suitable fallbacks and verified Arabic glyph coverage. Use Rev47 guidance for new layouts: page titles 26–30px, section/team/player titles 18–22px, interactive labels 15–17px, scores 32–40px, match clocks 20–24px, body 14–16px, metadata 12–13px; adapt to readability and exact approved composition. The shared typography dependency belongs to Global Theme (UX01); do not introduce private product fonts or claim the roles are already implemented. Do not globally alter protected Home or card typography.
 - **Discovery and creation:** search first, one filter disclosure where appropriate, results immediately; preserve effective filters, query/cursor semantics and state recovery. Profile once: reuse authorized known facts, disclose optional details progressively, retain required inputs, explicit audience/consent and consequential choices. Show one relevant next action, honest pending/error/empty/success states and confirmed readback; no fake counters, scores, rewards or authority.
+- **Forms and anything a person fills in:** every new or remodeled form uses the Create Match screens and controls (`PlayStepFlow`, `PlayChoices`, `PlayWhenField`, `PlayStepper` and `PlaySwitch`), not the older boxed fields. Offer choices to tap first and ask for typing only where nothing can be offered. Keep the main action in reach at the bottom. Add a screen only when it asks something new, never as a trail of "Next" (owner direction, 24 December 2026).
+- **The whole app moves to this style:** every page, feature and function is to be upgraded to it, page by page, with its behavior unchanged. Protected surfaces and approved artwork below change only when the owner approves that page (owner direction, 24 December 2026).
 - **Approved references:** implement the actual owner-approved composition, assets, sizing, spacing, controls and actions rather than reinterpret a mockup. On approved new Tournament/Matchday layouts only canonical theme colors may adapt. Use the latest approved Profile, Passport, Athlete and Driver Card references in their authorized remodeling scope; preserve Gamer Card visual identity and existing ownership. Historical sketches are not replacement authority. Tournament V5 and subsequent owner decisions govern functional scope, not sample data or historical V3 instructions.
 - **Protected surfaces:** preserve Home, gateways, HOOMA NOW, global shell/navigation, approved banners, exact five-item Teams SVG menu (including spacing, selection, routes, hit areas and real Requests count hidden at zero), current Teams search, photographic Team discovery cards, existing sporting Game cards, Coach Control Room, lineup/formation tools, Player Card and their actions. Preserve approved Pitch ticket/reservation artwork and existing Gamer Card identity. Add authorized effective sporting statistics only as subordinate sections below original cards/banners; distinguish unknown from zero and competition from lifetime records. Do not replace protected cards with generic rows. No change to protected composition without specific owner approval.
 - **One Global Theme, independent products:** retain existing palettes and paired roles in all six appearances, including System. Light is not a second stylesheet. Reuse canonical presentation primitives with scoped adoption; no blanket CSS override, new theme authority, hidden legacy UI or cross-product loading dependency. All seven interface languages must fit; Arabic content reads RTL without reversing established navigation geometry. Keep device/event time semantics and existing Web/Telegram shared product.
@@ -1089,7 +1091,43 @@ Only current authorized members may access the future private ULTRAS Whistle Boa
 
 ---
 
+# 15A. Training card
+
+Every member has a private training card at `/gamers/training`, opened from Arena and from the Athlete Card. Only the athlete can read, change or delete it. It has no heart rate or other sensor feature.
+
+- Arena lists ready trainings that start with one tap. Nothing is requested until one is opened. A visitor sees them and is asked to sign in to train.
+- Building your own takes two screens, exercises then amounts, with the result always in view. A training holds 1 to 12 exercises, 1 to 20 rounds and up to 10 minutes of rest between rounds. Each exercise is counted (1 to 500), timed (5 seconds to 1 hour) or run on a stopwatch, and may be the athlete's own.
+- While training, a tap counts or pauses. Finishing a counted exercise without a tap records its target; leaving an exercise early keeps what was done.
+- Timers follow real time through a locked phone or a closed app. Going back never ends a training: it is offered again. A finished training is saved only when the athlete chooses to.
+- A training finished without a connection stays on the phone under that account and is sent the next time that account opens training online.
+- After Arena has been opened once with a signal, it opens and trains without one, for the account last confirmed on that phone. Without a signal every other page leads to Arena, which says so plainly. Nothing is sent until HOOMA confirms that same account, and signing out forgets it. With a signal, HOOMA always opens its newest version.
+- Building your own offers forty exercises that need no equipment.
+- A member keeps up to 30 trainings and the newest 365 sessions. History keeps what was trained even after that training is changed or deleted.
+- People must not be led through a run of screens without a purpose: content that can be started comes first, and a form opens only when it is wanted (owner direction, 24 December 2026).
+
+---
+
+# 15B. Arena challenges between athletes
+
+Two athletes agree on a sporting contest, do it in real life and record one result (owner direction, 24 December 2026).
+
+- The offered challenges are push-ups in 60 seconds, pull-ups, a run, a bike ride, a swim, a tennis match, a boxing match and an MMA match. A run, ride or swim has a chosen distance; a fight has a chosen number of rounds.
+- Arena lists them all. Choosing one opens one form on one screen: the opponent's username, the distance or rounds, and optionally the day, time and place. People already met in Arena are offered as one-tap choices. A chosen time must be still to come, and the invitation ends when it arrives (otherwise after seven days). The opponent sees all of it before accepting; accepting is the agreement, and it cannot be changed afterwards.
+- Instead of accepting or declining, the invited athlete may suggest another day, time or place. This closes the first invitation and sends the same challenge back, for the other athlete to accept.
+- An athlete who is refused because the sport is not among their own can add it in the form, keeping what they typed. An athlete whose challenge to that person is still unanswered can open it from the form. A refusal never says anything about the other athlete.
+- Counted challenges are won by the higher count, timed ones by the faster time, and matches by the named winner. Equal results are a draw.
+- Either athlete enters the result and the other confirms or disputes it. A disputed result has no winner.
+- Both athletes need that sport in their private Arena sports. One pair may have one unanswered challenge per sport. Challenges, results and head-to-head records are visible only to the two athletes.
+- Every Arena form, My sports included, follows the form rule in §3.0.
+- Boxing and MMA forms say to fight only in a gym, with protection, and with a coach or referee in charge.
+
+At signup a member may choose "I'm an Athlete", pick sports and agree to save them privately. They then land on Arena, and their profile shows that they are an Athlete but not their sports. Signup no longer offers a gamer choice.
+
+---
+
 # 16. Gamers
+
+**Closed to new gaming challenges (owner decision, 24 December 2026):** no one can send a new gaming challenge. Existing gamer profiles, results and history stay, and challenges already sent can still be answered, played and finished. They are reached through "Gaming history & games" on Arena, and through the profile of members who are already gamers. Where the direction below describes sending challenges, this decision replaces it.
 
 Gamers is an explicitly authorized independent domain. It must not reuse football Team identity, membership, challenge or authority tables.
 
@@ -1102,8 +1140,8 @@ Approved product direction includes:
 - one canonical HOOMA User may own at most one active GamerProfile per game;
 - GamerProfile stores only game-specific identity/participation data such as game handle and open-to-challenge state; canonical HOOMA display name/photo/bio remain owned by Identity;
 - first-class launch focus begins with EA SPORTS FC Mobile and Ludo/Ludo King, subject to exact product naming used by the implemented catalog;
-- game hub areas are `CHALLENGERS | SQUADS | ARENA | RANKINGS`;
-- challenger state must use truthful wording such as `OPEN TO CHALLENGE`; do not invent `ONLINE` presence without a real presence source;
+- game hub areas are `PLAYERS | SQUADS | ARENA | RANKINGS`;
+- player state must use truthful wording such as `OPEN TO WHISTLE`; do not invent `ONLINE` presence without a real presence source;
 - V1 challenges are 1v1 GamerProfile-to-GamerProfile within the same game;
 - self-challenge and cross-game challenge are forbidden, and duplicate unresolved pair/game challenges must be prevented safely;
 - accepted challenge is the canonical HOOMA Match Card unless a later proven persistence need requires a separate match identity;
@@ -1757,9 +1795,9 @@ When the product owner makes a newer explicit decision that conflicts with this 
 
 ## 34. PageBanner initial product contract
 
-PageBanner is an optional Platform Admin-managed `PAGE_TOP` banner surface for HOME, PLAY, WATCH, HOOMA, TEAMS, PITCH, PLACES, REQUESTS, GEAR_UP, RIDE and ATHLETES. Each page has one stable placement ID formed from its page name and `_TOP`; each placement may retain zero to three ordered slides. The private Admin control toggles a placement on or off without deleting its stored slides or metadata.
+PageBanner is an optional Platform Admin-managed `PAGE_TOP` banner surface for HOME, PLAY, WATCH, HOOMA, TEAMS, PITCH, PLACES, REQUESTS, GEAR_UP, RIDE, ATHLETES and ARENA (the Arena home at `/gamers`, added by the owner on 24 December 2026). Each page has one stable placement ID formed from its page name and `_TOP`; each placement may retain zero to three ordered slides. The private Admin control toggles a placement on or off without deleting its stored slides or metadata.
 
-**Page-top hero replacement (Product Owner decision, 2026-11-04):** The managed PageBanner is the only page-top hero on all eleven placements; retired/native heroes are not fallbacks. During loading, disabled or empty placement, failed public reads, or failed image load/decode, the banner renders no hero, error message, shimmer or reserved placeholder, and regular page content begins without it. Page controls and actions remain independent of optional banner media. Only fully loaded/decoded managed slides may appear, displaying the entire uploaded artwork at its preserved aspect ratio without cropping, stretching or generated letterbox padding. PageBanner variants retain their existing master/display/mobile maximum bounds; existing previously padded objects require an explicit Admin artwork replacement to gain the new proportions. Manual navigation, slide order, click destinations, alt text and existing Admin/media lifecycle stay intact; automatic rotation remains off.
+**Page-top hero replacement (Product Owner decision, 2026-11-04):** The managed PageBanner is the only page-top hero on every placement; retired/native heroes are not fallbacks. During loading, disabled or empty placement, failed public reads, or failed image load/decode, the banner renders no hero, error message, shimmer or reserved placeholder, and regular page content begins without it. Page controls and actions remain independent of optional banner media. Only fully loaded/decoded managed slides may appear, displaying the entire uploaded artwork at its preserved aspect ratio without cropping, stretching or generated letterbox padding. PageBanner variants retain their existing master/display/mobile maximum bounds; existing previously padded objects require an explicit Admin artwork replacement to gain the new proportions. Manual navigation, slide order, click destinations, alt text and existing Admin/media lifecycle stay intact; automatic rotation remains off.
 
 Each slide may be enabled or disabled, decorative or informational, and clickable or non-clickable. Informational artwork requires alt text; decorative artwork may omit it. Click targets may be internal HOOMA destinations or validated external HTTP(S) URLs. PageBanner image bytes are domain-owned object-storage media processed through the approved `PAGE_BANNER_STANDARD` variants; initial artwork is supplied separately from this backend slice. Public reads expose only enabled placement/slides. Updated clients explicitly request immutable delivery with `X-Hooma-PageBanner-Delivery: immutable` and receive stable PageBanner API artwork URLs containing the immutable media identity. Requests without this capability retain existing five-minute signed delivery so open tabs and independently rolled Web/API services remain compatible. Successful artwork delivery uses a one-year public immutable cache policy; replacing artwork changes its URL. Metadata remains authoritative for display eligibility with a 15-second frontend freshness window and HTTP `no-store`, without stale-while-revalidate. Uncached image requests check current enabled placement/slide and current media identity; disabled, deleted or replaced artwork returns a non-cacheable error. Already cached public artwork bytes cannot be recalled, but must not be displayed when current metadata excludes them. The existing bucket and reference-safe cleanup lifecycle remain unchanged. Rotation and the small pause/play control are frontend behavior, with automatic rotation disabled by default.
 

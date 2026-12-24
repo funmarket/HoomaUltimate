@@ -5,11 +5,11 @@ import { DeviceLocationPermissionControl } from "@hooma/frontend/maps";
 import { useHoomaFrontend } from "@hooma/frontend/shell";
 import { useAccount } from "../account/AccountProvider";
 import {
-  completeGamerSignupOnboarding,
-  GamerSignupFields,
-  useGamerSignupSelection,
-  validateGamerSignupSelection,
-} from "./GamerSignupOnboarding";
+  completeAthleteSignup,
+  AthleteSignupFields,
+  useAthleteSignupSelection,
+  validateAthleteSignupSelection,
+} from "./AthleteSignupOnboarding";
 
 function safeReturnTo(): string {
   const value = new URLSearchParams(window.location.search).get("returnTo");
@@ -348,13 +348,13 @@ function RegisterForm({
 }: RegisterFormCallbacks & { handle?: string }) {
   const { t } = useProfileText();
   const { api, transport } = useHoomaFrontend();
-  const gamerOnboarding = useGamerSignupSelection();
+  const athleteSignup = useAthleteSignupSelection();
   const [submitting, setSubmitting] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onError("");
-    const validationError = validateGamerSignupSelection(gamerOnboarding.selection, t);
+    const validationError = validateAthleteSignupSelection(athleteSignup.selection, t);
     if (validationError) {
       onError(validationError);
       return;
@@ -372,12 +372,12 @@ function RegisterForm({
         email: String(data.get("email")) || null,
       });
       accountCreated = true;
-      await completeGamerSignupOnboarding(gamerOnboarding.selection, transport);
-      await onSuccess(gamerOnboarding.selection.enabled ? "/gamers" : undefined);
+      await completeAthleteSignup(athleteSignup.selection, transport);
+      await onSuccess(athleteSignup.selection.enabled ? "/gamers" : undefined);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : t("unableToCreateAccount");
       if (accountCreated) {
-        await onCreatedWithWarning(t("accountReadyGamerSetupIncomplete", { message }));
+        await onCreatedWithWarning(t("accountReadyAthleteSetupIncomplete", { message }));
       } else {
         onError(message);
       }
@@ -414,15 +414,12 @@ function RegisterForm({
         {t("emailOptional")}
         <input name="email" type="email" autoComplete="email" />
       </label>
-      <GamerSignupFields onboarding={gamerOnboarding} />
+      <AthleteSignupFields onboarding={athleteSignup} />
       <DeviceLocationPermissionControl />
       <button
         className="hooma-outline-control hooma-action hooma-outline-control--primary"
         type="submit"
-        disabled={
-          submitting ||
-          (gamerOnboarding.selection.enabled && gamerOnboarding.selection.gamesLoading)
-        }
+        disabled={submitting}
       >
         {submitting ? t("creatingAccount") : t("createAccount")}
       </button>

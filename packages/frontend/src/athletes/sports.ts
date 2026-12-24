@@ -8,6 +8,8 @@ export const sports: readonly { value: AthletesSport; label: string }[] = [
   { value: "TENNIS", label: "Tennis" },
   { value: "PADEL", label: "Padel" },
   { value: "GYM_FITNESS", label: "Gym/Fitness" },
+  { value: "BOXING", label: "Boxing" },
+  { value: "MMA", label: "MMA" },
   { value: "OTHER", label: "Other" },
 ];
 
