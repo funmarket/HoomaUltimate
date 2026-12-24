@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useFlowScreen } from "../events/use-flow-screen";
 import { useDismissibleLayer } from "../navigation/dismissible-layers";
+import { EXERCISES, nextSwap } from "./exercises";
+import { ExerciseFigure } from "./figure/ExerciseFigure";
+import { fetchPoses } from "./figure/poses";
+import { readPreferences } from "./training-preferences";
 import { itemName, seconds } from "./training-plans";
 import { clockText } from "./run-text";
 import { elapsedMs } from "./training-clock";
 import {
   addTime,
+  canSwap,
   count,
   currentItem,
   currentStep,
@@ -14,6 +19,7 @@ import {
   remainingSeconds,
   runSteps,
   stepDone,
+  swapItem,
   tickRun,
   toggleClock,
   type TrainingRunState,
@@ -33,6 +39,7 @@ export function TrainingRun({
   readonly onClose: () => void;
 }) {
   const [now, setNow] = useState(Date.now);
+  const [{ person }] = useState(readPreferences);
   const latest = useRef(run);
   latest.current = run;
   const change = useRef(onChange);
@@ -77,6 +84,8 @@ export function TrainingRun({
     };
   }, [open]);
 
+  useEffect(() => fetchPoses(run.plan.items, person), [run.plan.items, person]);
+
   const step = currentStep(run);
   if (!step) return null;
   const item = currentItem(run);
@@ -86,6 +95,16 @@ export function TrainingRun({
   const paused = run.clock.since === null;
   const left = remainingSeconds(run, now);
   const elapsed = Math.floor(elapsedMs(run.clock, now) / 1000);
+  // While resting, what comes next can already be seen.
+  const shown = item ?? (following ? run.plan.items[following.itemIndex ?? 0]! : null);
+  const tip = item && item.exercise !== "CUSTOM" ? EXERCISES[item.exercise]?.tip : undefined;
+  const swap =
+    item && canSwap(run)
+      ? nextSwap(
+          item.exercise,
+          run.plan.items.map(({ exercise }) => exercise),
+        )
+      : null;
   const name = item ? itemName(item) : "Rest";
   const goal = counted
     ? `of ${item.target}`
@@ -130,18 +149,35 @@ export function TrainingRun({
         onClick={tap}
         aria-label={`${name}. ${hint}`}
       >
+        {shown ? (
+          <span className="training-run__figure">
+            <ExerciseFigure
+              exercise={shown.exercise}
+              person={person}
+              moving={open && !(item && paused)}
+            />
+          </span>
+        ) : null}
         <span className="training-run__name">{name}</span>
+        {tip ? <small>{tip}</small> : null}
         <span className="training-run__number" data-long={!counted && (left ?? elapsed) >= 3600}>
           {counted ? run.count : clockText(left ?? elapsed)}
         </span>
         <span>{goal}</span>
         <small>{hint}</small>
       </button>
-      <p className="training-run__next">
-        {following
-          ? `Next: ${following.kind === "REST" ? "rest" : itemName(run.plan.items[following.itemIndex]!)}`
-          : "Last one"}
-      </p>
+      <div className="training-run__next">
+        <span>
+          {following
+            ? `Next: ${following.kind === "REST" ? "rest" : itemName(run.plan.items[following.itemIndex]!)}`
+            : "Last one"}
+        </span>
+        {swap ? (
+          <button type="button" onClick={() => apply(swapItem(latest.current, swap, Date.now()))}>
+            Swap for {EXERCISES[swap].name}
+          </button>
+        ) : null}
+      </div>
       <div className="training-run__foot">
         {counted ? (
           <button

@@ -58,7 +58,26 @@
   white-space: nowrap;
 }
 
+/* The part of the plan in hand, over the map. */
+.run-screen__leg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  margin: 0;
+  color: var(--play-muted);
+}
+
+.run-screen__leg strong {
+  color: var(--play-text);
+  font: 700 30px/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
 .run-screen__map {
+  /* Header, top row, numbers and buttons keep their place; the map takes what is left. */
+  --osm-live-height: clamp(150px, calc(100dvh - 340px), 620px);
+
   display: flex;
   flex: 1;
   flex-direction: column;

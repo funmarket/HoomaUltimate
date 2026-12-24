@@ -5,6 +5,7 @@ import { PlayFlowDialog } from "../events/PlayFlowDialog";
 import { createTrainingApi } from "./training-api";
 import { finishRun, startRun, type TrainingRunState } from "./training-run";
 import { keepRun, keepSave, readRun } from "./training-store";
+import { HomeTraining } from "./HomeTraining";
 import { TrainingFinish } from "./TrainingFinish";
 import { TrainingResume } from "./TrainingResume";
 import { TrainingRun } from "./TrainingRun";
@@ -14,9 +15,11 @@ import "./training.css";
 
 export type TrainingStart =
   /** Starts at once; without a plan the athlete builds one. */
-  | { readonly plan: TrainingSetInput | null; readonly set?: undefined }
+  | { readonly plan: TrainingSetInput | null; readonly set?: undefined; readonly home?: undefined }
   /** A saved training to change. */
-  | { readonly plan?: undefined; readonly set: TrainingSet };
+  | { readonly plan?: undefined; readonly set: TrainingSet; readonly home?: undefined }
+  /** Choosing one of HOOMA's trainings at home. */
+  | { readonly plan?: undefined; readonly set?: undefined; readonly home: true };
 
 const newRun = (plan: TrainingSetInput) => startRun(plan, crypto.randomUUID(), Date.now());
 
@@ -43,10 +46,13 @@ export function TrainingFlow({
   const [run, setRun] = useState<TrainingRunState | null>(null);
   // A training that was already under way is offered back before anything else starts.
   const [found, setFound] = useState(false);
+  /** A home training being changed before it starts. */
+  const [draft, setDraft] = useState<TrainingSetInput | null>(null);
   const [seen, setSeen] = useState(0);
   if (seen !== opening) {
     const kept = readRun(userId);
     setSeen(opening);
+    setDraft(null);
     setFound(kept !== null && kept.endedAt === null);
     setRun(kept ?? (start.plan ? newRun(start.plan) : null));
   }
@@ -111,12 +117,20 @@ export function TrainingFlow({
         />
       ) : run ? (
         <TrainingRun run={run} open={open} onChange={setRun} onClose={onClose} />
+      ) : start.home && !draft ? (
+        <HomeTraining
+          open={open}
+          onClose={onClose}
+          onStart={(plan) => setRun(newRun(plan))}
+          onEdit={setDraft}
+        />
       ) : (
         <TrainingSetForm
           key={opening}
           set={start.set ?? null}
+          draft={draft}
           open={open}
-          onClose={onClose}
+          onClose={draft ? () => setDraft(null) : onClose}
           onStart={build}
         />
       )}

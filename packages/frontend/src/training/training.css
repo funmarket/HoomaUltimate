@@ -111,6 +111,37 @@
   overflow-wrap: anywhere;
 }
 
+.training-amounts__figure {
+  flex: none;
+  inline-size: 64px;
+}
+
+.training-amounts__figure:empty {
+  display: none;
+}
+
+.training-amounts__figure + strong {
+  flex: 1;
+}
+
+.training-amounts__actions > button {
+  flex: 1;
+  min-block-size: 48px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--play-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.training-amounts__actions > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .training-amounts .play-hint {
   margin: 0;
 }
@@ -254,17 +285,65 @@
   font-size: min(26vw, 24dvh, 130px);
 }
 
+/* The figure gives way first: the number has to stay readable from the floor. */
+.training-run__figure {
+  flex: 0 1 auto;
+  min-block-size: 0;
+}
+
+.training-run__figure:empty {
+  display: none;
+}
+
+.training-run__figure > .exercise-figure {
+  inline-size: auto;
+  max-inline-size: 100%;
+  block-size: min(17dvh, 38vw, 190px);
+}
+
+.training-run__figure > .exercise-figure[data-standing="true"] {
+  block-size: min(27dvh, 70vw, 280px);
+}
+
+.training-run__figure > .exercise-figure[data-side="true"] {
+  inline-size: min(80vw, 320px);
+  block-size: auto;
+}
+
+.training-run__figure:not(:empty) ~ .training-run__number {
+  font-size: min(32vw, 17dvh, 150px);
+}
+
 .training-run__pad small {
   color: var(--play-muted);
   font-size: 15px;
 }
 
 .training-run__next {
-  margin-block: 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 16px;
+  min-block-size: 48px;
+  margin-block: 0 4px;
   padding-inline: var(--play-gutter);
   color: var(--play-muted);
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+.training-run__next button {
+  min-block-size: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--play-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .training-run__foot {

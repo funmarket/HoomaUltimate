@@ -118,8 +118,9 @@ test("a run is measured, kept through a closed app and saved without its route",
     tap("Finish");
     view.getByText("Well done");
     view.getByText(/Part of this run was not measured/);
-    view.getByRole("img", { name: "Your route" });
     t.mock.timers.reset();
+    // No street map in this test, so the route is drawn alone.
+    await view.findByRole("img", { name: "Your route" });
     tap("Save training");
     await view.findByText("Saved. Only you can see it.");
     assert.equal(saves.length, 1);

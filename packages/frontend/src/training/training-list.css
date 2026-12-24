@@ -70,6 +70,16 @@ button.training-row:disabled {
   line-height: 1.4;
 }
 
+.training-list h3 {
+  margin: 20px 0 8px;
+  font: 700 1.125rem/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.training-row__figure {
+  flex: none;
+  inline-size: 72px;
+}
+
 .training-row__go {
   flex: none;
   color: var(--hooma-palette-accent);

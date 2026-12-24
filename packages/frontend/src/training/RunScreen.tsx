@@ -20,7 +20,7 @@ const SIGNAL = {
 } as const;
 const HOLD_MS = 1_000;
 
-/** While running: large numbers first, the street map only when it is asked for. */
+/** While running: the map with the numbers under it, or only large numbers. */
 export function RunScreen({
   run,
   open,
@@ -34,7 +34,7 @@ export function RunScreen({
 }) {
   const [now, setNow] = useState(Date.now);
   const [locked, setLocked] = useState(false);
-  const [map, setMap] = useState(false);
+  const [map, setMap] = useState(true);
   const [follow, setFollow] = useState(true);
   const running = run.clock.since !== null;
   const tone = useTone();
@@ -85,7 +85,7 @@ export function RunScreen({
     >
       <div className="training-run__top">
         <button type="button" disabled={locked} onClick={() => setMap(!map)}>
-          {map ? "Show numbers" : "Show map"}
+          {map ? "Big numbers" : "Show map"}
         </button>
         <span role="status">{running ? SIGNAL[signal] : "Paused"}</span>
       </div>
@@ -96,13 +96,26 @@ export function RunScreen({
       ) : null}
       {map ? (
         <div className="run-screen__map">
+          {planned ? (
+            <p className="run-screen__leg">
+              <strong role="status">{name}</strong>
+              {part ? <strong>{clockText(part.remainingSeconds)}</strong> : null}
+              {following ? (
+                <span>
+                  Next: {LEG_NAME[following.kind]} {seconds(following.seconds)}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
           <LiveTrackMap
             label="Map of your run"
             segments={track.segments}
             current={here ? { coordinates: here, accuracyMeters: here.accuracyMeters } : undefined}
             follow={follow}
             onFollowChange={setFollow}
-            waiting={signal === "OFF" ? "No location, so no map." : "Looking for GPS"}
+            waiting={
+              signal === "OFF" ? "No location, so no map." : "The map opens at your first position."
+            }
             failureFallback={drawing}
           />
           {follow ? null : (

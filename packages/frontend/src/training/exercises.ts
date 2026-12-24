@@ -363,3 +363,14 @@ export const swapsFor = (
       EXERCISES[other].muscle === EXERCISES[exercise].muscle &&
       !inUse.includes(other),
   );
+
+/** The one a swap offers: tapping it again and again goes through all of them. */
+export function nextSwap(
+  exercise: TrainingExercise,
+  inUse: readonly TrainingExercise[],
+): BuiltInExercise | null {
+  if (exercise === "CUSTOM" || !EXERCISES[exercise]) return null;
+  const others = swapsFor(exercise, inUse);
+  const place = BUILT_IN.indexOf(exercise);
+  return others.find((other) => BUILT_IN.indexOf(other) > place) ?? others[0] ?? null;
+}

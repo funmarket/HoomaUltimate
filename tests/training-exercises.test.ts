@@ -3,6 +3,7 @@ import test from "node:test";
 import { trainingExerciseSchema, trainingItemSchema } from "@hooma/contracts/training";
 import {
   EXERCISES,
+  nextSwap,
   swapsFor,
   type BuiltInExercise,
 } from "../packages/frontend/src/training/exercises";
@@ -26,6 +27,18 @@ test("a swap works the same muscles and is not already in the training", () => {
   assert.ok(swaps.length > 0);
   assert.ok(swaps.every((name) => EXERCISES[name].muscle === "LEGS"));
   assert.ok(!swaps.includes("SQUATS") && !swaps.includes("LUNGES"));
+});
+
+test("swapping again and again offers every other one before it repeats", () => {
+  const seen = new Set<string>();
+  let current: BuiltInExercise = "SQUATS";
+  for (let turn = 0; turn < 6; turn++) {
+    seen.add(current);
+    current = nextSwap(current, [current])!;
+  }
+  assert.equal(current, "SQUATS");
+  assert.equal(seen.size, names.filter((name) => EXERCISES[name].muscle === "LEGS").length);
+  assert.equal(nextSwap("CUSTOM", []), null);
 });
 
 test("an exercise from a newer HOOMA still has a readable name", () => {

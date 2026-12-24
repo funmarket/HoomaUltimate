@@ -36,30 +36,56 @@ test("a ready training starts with one tap, and Back never loses it", async () =
   const back = () => act(() => void dismissTopDismissibleLayer());
 
   assert.equal(calls.length, 0, "the Arena page asks for nothing by itself");
-  await tap(/^Push-ups/);
-  await tap("Push-ups. Tap anywhere to count");
-  await tap("Push-ups. Tap anywhere to count");
+  const figure = () => view.container.ownerDocument.querySelector(".training-run__figure img");
+  await tap(/^At home/);
+  await view.findByRole("heading", { name: "Train at home" });
+  fireEvent.click(view.getByRole("radio", { name: "Men" }));
+  fireEvent.click(view.getByRole("radio", { name: "Tone up" }));
+  fireEvent.click(view.getByRole("radio", { name: "5 min" }));
+  await tap("Start Quiet floor");
+  assert.match(figure()!.getAttribute("src")!, /\/man-bridge-down/, "the chosen figure shows it");
+  await tap("Swap for Donkey kicks");
+  await tap("Donkey kicks. Tap anywhere to count");
+  await tap("Donkey kicks. Tap anywhere to count");
+  assert.equal(view.queryByRole("button", { name: /^Swap/ }), null, "nothing done is lost");
   await tap("Take one off");
   back();
 
-  await tap(/^Full body/);
+  await tap(/^At home/);
   await view.findByText("You have a training open");
   await tap("Carry on");
   assert.equal(
-    (await view.findByRole("button", { name: /Tap anywhere/ })).textContent?.includes("1of 15"),
+    (await view.findByRole("button", { name: /Tap anywhere/ })).textContent?.includes("1of 20"),
     true,
   );
   await tap("End");
   await view.findByText("Well done");
   back();
-  await tap(/^Push-ups/);
+  await tap(/^At home/);
   await tap("Save training");
   await view.findByText("Saved. Only you can see it.");
   const [session] = saved("/sessions");
   assert.equal(saved("/sessions").length, 1);
   assert.deepEqual(session?.body.results, [{ itemIndex: 0, round: 0, value: 1 }]);
+  assert.equal((session?.body.items as { exercise: string }[])[0]?.exercise, "DONKEY_KICKS");
   await tap("Close");
-  assert.equal(window.localStorage.length, 0);
+  const kept = () => Object.keys(window.localStorage);
+  assert.deepEqual(kept(), ["hooma-training-choices"]);
+
+  // The name opens the same training to change it; Back returns to the choices.
+  await tap(/^At home/);
+  await tap(/^Quiet floor.*Change it/);
+  const order = () =>
+    [...document.querySelectorAll(".training-amounts strong")].map((name) => name.textContent);
+  assert.deepEqual(order(), ["Glute bridge", "Superman", "Leg raises", "Knee push-ups"]);
+  await tap("Move Glute bridge down");
+  await tap("Remove Leg raises");
+  await tap("Swap Superman for Pull-ups");
+  assert.deepEqual(order(), ["Pull-ups", "Glute bridge", "Knee push-ups"]);
+  back();
+  back();
+  await view.findByRole("heading", { name: "Train at home" });
+  back();
 
   await tap("Build your own");
   const next = await view.findByRole("button", { name: "Next" });
@@ -84,6 +110,19 @@ test("a ready training starts with one tap, and Back never loses it", async () =
   await tap("End");
   await tap("Do not save");
   assert.equal(saved("/sessions").length, 1);
-  assert.equal(window.localStorage.length, 0);
+  assert.deepEqual(kept(), ["hooma-training-choices"]);
   view.unmount();
+
+  const guest = rtl.render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "" } },
+      React.createElement(ReadyTrainings, { userId: null, signInHref: "/sign-in" }),
+    ),
+  );
+  fireEvent.click(guest.getByRole("button", { name: /^At home/ }));
+  await guest.findByRole("heading", { name: "Train at home" });
+  assert.ok(guest.getByText("Quiet floor"), "a guest sees the trainings");
+  assert.equal(guest.queryByRole("button", { name: /^Start/ }), null);
+  guest.unmount();
 });
