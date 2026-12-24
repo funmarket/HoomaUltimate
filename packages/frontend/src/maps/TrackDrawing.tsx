@@ -1,5 +1,5 @@
 import type { Track } from "./track-geometry";
-import { trackEnds } from "./track-geometry";
+import { kilometrePoints, trackEnds } from "./track-geometry";
 import "./track-drawing.css";
 
 /** The shape of a track, north up, with no map library or tiles: it works without a signal. */
@@ -38,8 +38,26 @@ export function TrackDrawing({
       {segments.map((part, index) => (
         <polyline key={index} points={part.map((point) => project(point).join(",")).join(" ")} />
       ))}
-      <circle className="osm-track-drawing__start" cx={0} cy={0} r={size * 0.025} />
-      <circle className="osm-track-drawing__finish" cx={endX} cy={endY} r={size * 0.025} />
+      {kilometrePoints(segments).map((point, index) => {
+        const [x, y] = project(point);
+        return (
+          <g key={index} className="osm-track-drawing__km">
+            <circle cx={x} cy={y} r={size * 0.03} />
+            <text x={x} y={y} fontSize={size * 0.036}>
+              {index + 1}
+            </text>
+          </g>
+        );
+      })}
+      {/* Start is round and finish square, so colour is not the only difference. */}
+      <circle className="osm-track-drawing__start" cx={0} cy={0} r={size * 0.03} />
+      <rect
+        className="osm-track-drawing__finish"
+        x={endX - size * 0.022}
+        y={endY - size * 0.022}
+        width={size * 0.044}
+        height={size * 0.044}
+      />
     </svg>
   );
 }

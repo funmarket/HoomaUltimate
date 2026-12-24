@@ -5,7 +5,7 @@ import "./osm-raster-map.css";
 import type { LiveTrackMapProps } from "./LiveTrackMap";
 import { observeOsmMapFailure } from "./observe-osm-map-failure";
 import { osmMapOptions, osmRasterStyle } from "./osm-raster-style";
-import { trackEnds } from "./track-geometry";
+import { headingDegrees, kilometrePoints, trackEnds } from "./track-geometry";
 
 const TRACK = "hooma-live-track";
 const ACCURACY = "hooma-live-accuracy";
@@ -83,6 +83,15 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
         source: ACCURACY,
         paint: { "fill-color": color(), "fill-opacity": 0.25 },
       });
+    // A light edge under the line keeps the route readable over streets of any colour.
+    if (!map.getLayer(`${TRACK}-casing`))
+      map.addLayer({
+        id: `${TRACK}-casing`,
+        type: "line",
+        source: TRACK,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#fff", "line-width": 9 },
+      });
     if (!map.getLayer(TRACK))
       map.addLayer({
         id: TRACK,
@@ -106,6 +115,28 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
       else marks.current.set(kind, mark(map, kind, [point.longitude, point.latitude]));
     }
 
+    // Kilometres only ever get added while running, so existing marks stay where they are.
+    const reached = kilometrePoints(segments);
+    reached.forEach((point, index) => {
+      const id = `km${index + 1}`;
+      if (marks.current.has(id)) return;
+      const marker = mark(map, "km", [point.longitude, point.latitude]);
+      marker.getElement().textContent = String(index + 1);
+      marks.current.set(id, marker);
+    });
+    for (const [id, marker] of marks.current)
+      if (id.startsWith("km") && Number(id.slice(2)) > reached.length) {
+        marker.remove();
+        marks.current.delete(id);
+      }
+
+    const here = marks.current.get("here")?.getElement();
+    const heading = headingDegrees(segments);
+    if (here && heading !== undefined) {
+      here.dataset.heading = String(heading);
+      here.style.setProperty("--heading", `${heading}deg`);
+    }
+
     if (follow && current) {
       map.jumpTo({ center: [current.coordinates.longitude, current.coordinates.latitude] });
     } else if (!follow && !fitted.current && points.length > 1) {
@@ -117,7 +148,7 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
           [Math.min(...longitudes), Math.min(...latitudes)],
           [Math.max(...longitudes), Math.max(...latitudes)],
         ],
-        { padding: 35, maxZoom: 17, duration: 0 },
+        { padding: 48, maxZoom: 17, duration: 0 },
       );
     }
     if (points.length > 1) fitted.current = true;
@@ -134,6 +165,8 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
       map = new MapLibreMap({
         container: container.current,
         ...osmMapOptions,
+        // One finger pans a map being run with; a finished one sits in a page that must scroll.
+        cooperativeGestures: Boolean(initial.finished),
         style: osmRasterStyle,
         center: [center.longitude, center.latitude],
         zoom: 16,
@@ -171,7 +204,17 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
         map.remove();
       }
     };
-  }, [retryKey]);
+  }, [retryKey, props.finished]);
+
+  useEffect(() => {
+    if (!mapError) return;
+    const retry = () => {
+      setMapError(false);
+      setRetryKey((key) => key + 1);
+    };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [mapError]);
 
   useEffect(draw, [props.segments, props.current, props.follow, props.finished]);
 
