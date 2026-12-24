@@ -8,6 +8,7 @@ function source(path) {
 
 const card = source("packages/frontend/src/officiating/RefereeBoardCard.tsx");
 const panel = source("packages/frontend/src/officiating/RefereeBoardPanel.tsx");
+const appointment = source("packages/frontend/src/officiating/RefereeAppointment.tsx");
 const copy = source("packages/frontend/src/officiating/referee-period-timing.ts");
 
 test("The Board card is presentational: no requests, transport or domain contracts", () => {
@@ -98,9 +99,9 @@ test("Organizer can appoint another HOOMA official through the canonical revisio
     panel,
     /api\.appoint\(tournamentId, matchId, \{\s*mode: username === initialDirectoryUsername \? "DIRECTORY" : "USERNAME",\s*username,\s*expectedRevision: revision,/,
   );
-  assert.match(panel, /state\.enabled \?/);
+  assert.match(appointment, /canManage && enabled \?/);
   assert.ok(panel.includes('mode: "SELF"'));
-  assert.ok(panel.includes("api.refereeDirectory(cursor, controller.signal)"));
+  assert.ok(appointment.includes("api.refereeDirectory(cursor, controller.signal)"));
   assert.ok(panel.includes('decision: "DECLINE"'));
   assert.ok(panel.includes("expectedRevision: revision"));
   assert.ok(panel.includes('decision: "ACCEPT"'));
@@ -132,11 +133,11 @@ test("TeamGame kickoff uses owner readiness and completed tracked fixtures retai
 });
 
 test("Organizer setup is visible before kickoff and the live hero uses stadium artwork", () => {
-  assert.ok(panel.includes('phase === "READY"'));
-  assert.ok(panel.includes('"Change referee"'));
-  assert.ok(panel.includes('"Assign referee"'));
+  assert.ok(panel.includes('beforeKickoff={phase === "READY"}'));
+  assert.match(appointment, /\{copy\.change\}/);
+  assert.match(appointment, /\{copy\.assign\}/);
   assert.match(panel, /state\.viewer\.canManage/);
-  assert.match(panel, /phase === "READY" && \(state\.enabled \|\| state\.viewer\.canActivate\)/);
+  assert.match(appointment, /beforeKickoff && \(enabled \|\| canActivate\)/);
   const css = source("packages/frontend/src/officiating/referee-board-card.css");
   assert.match(css, /url\("\/teams\/lineup-stadium\.webp"\)/);
   assert.match(css, /--rb-accent: var\(--hooma-palette-accent\)/);

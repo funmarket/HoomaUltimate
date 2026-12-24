@@ -2,224 +2,225 @@
 .referee-center__section {
   display: grid;
   gap: 14px;
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .referee-center {
   padding-block-end: calc(88px + env(safe-area-inset-bottom, 0px));
-  color: var(--app-text-strong);
+  color: var(--hooma-palette-text);
 }
 
-.referee-center__header {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-}
-
-.referee-center__header h1,
-.referee-center__section h2,
-.referee-center__section h3 {
-  font-family: "Saira Semi Condensed", sans-serif;
+.referee-center :is(h1, h2, h3, p) {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.referee-center__header h1 {
-  inline-size: 100%;
-  text-align: start;
+.referee-center :is(h1, h2, h3),
+.referee-center__past > summary {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-weight: 700;
+  line-height: 1.15;
 }
 
-.referee-center__nav,
+.referee-center__title {
+  font-size: 1.75rem;
+}
+
+.referee-center :is(h2, h3),
+.referee-center__past > summary {
+  font-size: 1.25rem;
+}
+
+.referee-center__nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-block-end: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 60%, transparent);
+}
+
+.referee-center__nav > a {
+  min-inline-size: 0;
+  padding-inline: 2px;
+}
+
+.referee-center__create {
+  justify-self: start;
+}
+
 .referee-center__counts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.referee-center__nav [aria-current="page"] {
-  border-color: var(--hooma-palette-accent);
-  color: var(--hooma-palette-accent);
-  background: var(--hooma-palette-surface);
-}
-
-.referee-center__counts {
+  gap: 10px;
   margin: 0;
 }
 
 .referee-center__counts > div,
-.referee-center__fixture {
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--hooma-palette-outline);
+.referee-center__request {
+  min-inline-size: 0;
+  padding: 14px;
   border-radius: 16px;
   background: var(--hooma-palette-surface);
   overflow-wrap: anywhere;
 }
 
+.referee-center__counts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.referee-center__counts dt {
+  color: var(--hooma-palette-muted);
+  font-size: 0.875rem;
+}
+
 .referee-center__counts dd {
   margin: 0;
-  font-size: 1.45rem;
-  font-weight: 700;
+  font: 700 2.25rem / 1
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
 }
 
 .referee-center__month {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) 48px;
-  gap: 8px;
   align-items: center;
+  gap: 8px;
   text-align: center;
+}
+
+.referee-center__month svg {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+.referee-center h3 > a {
+  padding-inline: 0;
+  text-align: start;
 }
 
 .referee-center__list {
   display: grid;
   gap: 10px;
-  padding: 0;
   margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-.referee-center__fixture,
-.referee-center__fixture-link {
+/* The next thing a referee does on a match. */
+.referee-center__list .team-match-card__actions .primary {
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+}
+
+.referee-center__request {
   display: grid;
   gap: 8px;
 }
 
-.referee-center__fixture-link {
-  margin-block: 4px;
-  min-height: 48px;
-  min-width: 0;
-  text-decoration: none;
-  color: inherit;
-}
-
-.referee-center__fixture-meta {
+.referee-center__request-top {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 6px 12px;
+  gap: 4px 12px;
+}
+
+.referee-center__request-top > small {
   color: var(--hooma-palette-muted);
   font-size: 0.8125rem;
-}
-
-.referee-center__fixture-meta small {
-  font-size: inherit;
-}
-
-.referee-center__fixture-meta [data-lifecycle="LIVE"],
-.referee-center__action {
-  color: var(--hooma-palette-accent);
   font-weight: 700;
 }
 
-.referee-center__fixture-meta [data-lifecycle="AWAITING_REPORT"],
-.referee-center__fixture-meta [data-lifecycle="INVITED"] {
-  color: var(--app-gold);
-  font-weight: 700;
-}
-
-.referee-center__sides {
+.referee-center__request-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 8px;
 }
 
-.referee-center__side {
-  display: grid;
-  min-width: 0;
-  justify-items: center;
-  text-align: center;
-  font-weight: 700;
-  line-height: 1.2;
+.referee-center__past > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+  cursor: pointer;
 }
 
-.referee-center__crest {
-  box-sizing: border-box;
-  inline-size: 48px;
-  block-size: 48px;
-  max-inline-size: 48px;
-  max-block-size: 48px;
-  overflow: hidden;
+.referee-center__past > summary > span {
+  color: var(--hooma-palette-muted);
 }
 
-.referee-center__crest img {
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: contain;
+.referee-center__past > summary::after {
+  inline-size: 9px;
+  block-size: 9px;
+  margin-inline: auto 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  content: "";
+  transform: rotate(45deg);
 }
 
-.referee-center
-  :is(a, button, select):where(
-    :not(.hooma-touch-action, .hooma-touch-field > select)
-  ):focus-visible {
-  outline: 2px solid var(--hooma-palette-accent);
+.referee-center__past[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.referee-center :is(summary, .referee-center__game):focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
 
-.referee-center :is(a.hooma-action, button.hooma-action, select) {
-  min-block-size: 48px;
-  min-inline-size: 48px;
-}
-
-.referee-center__nav > a {
-  min-inline-size: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.referee-center__counts dt {
-  text-align: start;
-}
-
+/* Hiring: the same stadium and touchline artwork as the referee's card in the directory. */
 .referee-center__hire-recipient {
   display: grid;
-  gap: 4px;
-  padding: 14px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 16px;
+  align-content: end;
+  gap: 2px;
+  min-block-size: 132px;
+  padding: 16px;
+  border-radius: 20px;
   background:
+    linear-gradient(90deg, var(--hooma-artwork-scrim), transparent),
+    url("/play/referee-touchline.webp") right 29% / auto 170% no-repeat,
     linear-gradient(var(--hooma-artwork-scrim), var(--hooma-artwork-scrim)),
-    url("/teams/lineup-stadium.webp") center / cover no-repeat,
-    var(--hooma-palette-surface);
+    url("/teams/lineup-stadium.webp") center / cover no-repeat;
   color: var(--hooma-on-artwork);
   overflow-wrap: anywhere;
 }
 
+.referee-center__hire-recipient > strong {
+  font: 700 1.5rem / 1.15
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+}
+
+.referee-center__choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block-end: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 60%, transparent);
+}
+
 .referee-center__hire-hint {
-  margin: 0;
   color: var(--hooma-palette-muted);
 }
 
-.referee-center__hire .hooma-touch-field > textarea {
-  min-block-size: 82px;
-}
-
-.referee-center__hire-actions,
-.referee-center__hire-history {
-  --referee-hire-rule: color-mix(in srgb, var(--hooma-palette-outline) 36%, transparent);
-}
-
 .referee-center__hire-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-  padding-block: 7px;
-  border-block: 1px solid var(--referee-hire-rule);
-}
-
-.referee-center__hire-history {
   display: grid;
-  gap: 8px;
-  min-inline-size: 0;
-  padding: 12px;
-  border: 1px solid var(--referee-hire-rule);
-  border-radius: 10px;
-  background: var(--hooma-palette-surface);
-  overflow-wrap: anywhere;
+  gap: 4px;
 }
 
-.referee-center__hire-history strong {
-  color: var(--hooma-palette-text);
+.referee-center__game {
+  display: grid;
+  gap: 4px;
+  min-block-size: 48px;
+  align-content: center;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--hooma-palette-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.referee-center__game > small {
+  color: var(--hooma-palette-muted);
+  font-size: 0.8125rem;
 }

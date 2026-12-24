@@ -457,18 +457,6 @@ button.play-event-primary-action:focus-visible,
   font-weight: 800;
 }
 
-.referee-user-search {
-  min-inline-size: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-}
-
-.referee-user-search :is(input, select) {
-  box-sizing: border-box;
-  max-inline-size: 100%;
-}
-
 .play-people {
   display: grid;
   gap: 14px;

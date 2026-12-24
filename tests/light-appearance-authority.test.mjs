@@ -495,7 +495,7 @@ test("Hire adopts the Rev47 touch controls without changing legacy palette defau
   ]);
   assert.doesNotMatch(hire, /className="(?:hooma-field|hooma-outline-control)\b/);
   assert.match(hire, /className="hooma-touch-field"/);
-  assert.match(hire, /type="submit"\s+className="hooma-touch-action hooma-touch-action--metallic"/);
+  assert.match(hire, /type="submit"\s+className="hooma-touch-action hooma-touch-action--primary"/);
   assert.match(hire, /type="button"\s+className="hooma-touch-action"\s+onClick=\{close\}/);
   assertLightRole(
     forms,

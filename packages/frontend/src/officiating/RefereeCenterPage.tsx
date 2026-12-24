@@ -7,7 +7,8 @@ import {
   type RefereeCenterLifecycle,
   type RefereeCenterPageData,
 } from "@hooma/contracts/officiating";
-import { TeamBadge } from "@hooma/ui/team";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { TeamMatchCard } from "@hooma/ui/team";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import "@fontsource/saira-semi-condensed/latin-700.css";
 import { useHoomaFrontend } from "../context";
@@ -19,6 +20,9 @@ import {
   refereeCenterEnglish,
   type RefereeCenterCopy,
 } from "./referee-center-copy";
+import "../forms/hooma-form.css";
+import "../teams/team-media.css";
+import "../teams/team-match-card.css";
 import "./referee-center.css";
 
 type Destination = (typeof refereeCenterDestinations)[number];
@@ -47,19 +51,24 @@ export function RefereeCenterPage({
   const scope = params.toString();
   const returnTo = `${root}/${destination}${scope ? `?${scope}` : ""}`;
   const signInHref = authenticationHref(returnTo);
+  const results = (
+    <CenterResults
+      key={`${destination}:${scope}`}
+      destination={destination}
+      copy={copy}
+      language={language}
+    />
+  );
   return (
     <div className="hooma-lane--content referee-center" dir="ltr" lang={language}>
-      <header className="referee-center__header">
-        <Link className="hooma-outline-control hooma-action" to="/profile" dir="auto">
-          {copy.profile}
-        </Link>
-        <h1 dir={arabic ? "rtl" : "ltr"}>{copy.title}</h1>
-      </header>
+      <h1 className="referee-center__title" dir={arabic ? "rtl" : "ltr"}>
+        {copy.title}
+      </h1>
       {!signedIn ? (
-        <section className="panel referee-center__section">
+        <section className="referee-center__section">
           <p dir="auto">{copy.signIn}</p>
           {signInHref ? (
-            <a href={signInHref} className="hooma-outline-control hooma-action">
+            <a href={signInHref} className="hooma-touch-action hooma-touch-action--primary">
               {copy.signInAction}
             </a>
           ) : null}
@@ -69,7 +78,7 @@ export function RefereeCenterPage({
           <nav className="referee-center__nav" aria-label={copy.title}>
             {refereeCenterDestinations.map((tab) => (
               <Link
-                className="hooma-outline-control hooma-action"
+                className="hooma-touch-action hooma-touch-action--selection"
                 to={`${root}/${tab}${tab === "calendar" && params.get("month") ? `?month=${encodeURIComponent(params.get("month")!)}` : ""}`}
                 aria-current={tab === destination ? "page" : undefined}
                 dir="auto"
@@ -79,13 +88,11 @@ export function RefereeCenterPage({
               </Link>
             ))}
           </nav>
-          {destination === "desk" ? <RefereeHireDesk arabic={arabic} /> : null}
-          <CenterResults
-            key={`${destination}:${scope}`}
-            destination={destination}
-            copy={copy}
-            language={language}
-          />
+          {destination === "desk" ? (
+            <RefereeHireDesk arabic={arabic}>{results}</RefereeHireDesk>
+          ) : (
+            results
+          )}
         </>
       )}
     </div>
@@ -203,7 +210,12 @@ function CenterResults({
       aria-busy={status === "loading"}
     >
       {destination === "desk" && data?.canCreatePrivate ? (
-        <Link className="hooma-outline-control hooma-action" to="/referee/private/new" dir="auto">
+        <Link
+          className="hooma-touch-action hooma-touch-action--metallic referee-center__create"
+          to="/referee/private/new"
+          dir="auto"
+        >
+          <Plus aria-hidden="true" />
           {copy.create}
         </Link>
       ) : null}
@@ -211,28 +223,28 @@ function CenterResults({
         <div className="referee-center__section">
           <div className="referee-center__month">
             <button
-              className="hooma-outline-control hooma-action"
+              className="hooma-touch-action"
               type="button"
               aria-label={copy.prev}
               onClick={() => moveMonth(-1)}
             >
-              ‹
+              <ChevronLeft aria-hidden="true" />
             </button>
             <h2 dir="auto">
               {month.toLocaleDateString(language, { month: "long", year: "numeric" })}
             </h2>
             <button
-              className="hooma-outline-control hooma-action"
+              className="hooma-touch-action"
               type="button"
               aria-label={copy.next}
               onClick={() => moveMonth(1)}
             >
-              ›
+              <ChevronRight aria-hidden="true" />
             </button>
           </div>
           {selectedDay ? (
             <button
-              className="hooma-outline-control hooma-action"
+              className="hooma-touch-action"
               type="button"
               onClick={() => setParams({ month: monthKey })}
               dir="auto"
@@ -243,7 +255,7 @@ function CenterResults({
         </div>
       ) : null}
       {destination === "my-games" ? (
-        <label className="hooma-field">
+        <label className="hooma-touch-field">
           <span dir="auto">{copy.filter}</span>
           <select
             value={lifecycle ?? ""}
@@ -279,7 +291,7 @@ function CenterResults({
           {destination === "my-games" ? null : group.day && !selectedDay ? (
             <h3>
               <Link
-                className="hooma-outline-control hooma-action"
+                className="hooma-touch-action"
                 dir="auto"
                 to={`${root}/calendar?month=${monthKey}&day=${group.day}`}
               >
@@ -306,7 +318,7 @@ function CenterResults({
         <div role="alert">
           <p dir="auto">{copy.failure}</p>
           <button
-            className="hooma-outline-control hooma-action"
+            className="hooma-touch-action"
             type="button"
             onClick={() => setRetry((value) => value + 1)}
             dir="auto"
@@ -318,7 +330,7 @@ function CenterResults({
       {status === "ready" && data?.nextCursor ? (
         <button
           type="button"
-          className="hooma-outline-control hooma-action"
+          className="hooma-touch-action"
           onClick={() => setCursor(data.nextCursor ?? undefined)}
           dir="auto"
         >
@@ -329,9 +341,21 @@ function CenterResults({
   );
 }
 
-function boardLabel(lifecycle: RefereeCenterLifecycle, copy: RefereeCenterCopy) {
-  return lifecycle === "INVITED" ? copy.RESPOND : lifecycle === "LIVE" ? copy.RESUME : copy.OPEN;
-}
+const ACTION = {
+  INVITED: "RESPOND",
+  UPCOMING: "OPEN",
+  LIVE: "RESUME",
+  AWAITING_REPORT: "OPEN",
+  COMPLETED: "OPEN",
+} as const satisfies Record<RefereeCenterLifecycle, keyof RefereeCenterCopy>;
+
+const TONE = {
+  INVITED: "gold",
+  UPCOMING: "neutral",
+  LIVE: "accent",
+  AWAITING_REPORT: "gold",
+  COMPLETED: "neutral",
+} as const satisfies Record<RefereeCenterLifecycle, string>;
 
 function RefereeFixtureCard({
   item,
@@ -343,56 +367,37 @@ function RefereeFixtureCard({
   language: string;
 }) {
   const when = item.scheduledAt ?? item.confirmedAt;
+  const waitsForReferee =
+    item.lifecycle === "INVITED" ||
+    item.lifecycle === "LIVE" ||
+    item.lifecycle === "AWAITING_REPORT";
+  const side = (team: Fixture["home"], id: string) => (team ? { id, ...team } : null);
   return (
-    <li className="referee-center__fixture">
-      <div className="referee-center__fixture-meta">
-        <small dir="auto">{copy[item.context.type]}</small>
-        <small dir="auto" data-lifecycle={item.lifecycle}>
-          {copy[item.lifecycle]}
-        </small>
-      </div>
-      <Link className="referee-center__fixture-link" to={refereeFixtureHref(item.context)}>
-        {item.title ? (
-          <strong dir="auto">{item.title}</strong>
-        ) : (
-          <span className="referee-center__sides">
-            <span className="referee-center__side">
-              {item.home ? (
-                <TeamBadge
-                  src={item.home.badgeUrl}
-                  name={item.home.name}
-                  className="referee-center__crest"
-                />
-              ) : null}
-              <bdi>{item.home?.name ?? "–"}</bdi>
-            </span>
-            <span dir="auto">{copy.vs}</span>
-            <span className="referee-center__side">
-              {item.away ? (
-                <TeamBadge
-                  src={item.away.badgeUrl}
-                  name={item.away.name}
-                  className="referee-center__crest"
-                />
-              ) : null}
-              <bdi>{item.away?.name ?? "–"}</bdi>
-            </span>
-          </span>
-        )}
-        <span className="referee-center__action" dir="auto">
-          {boardLabel(item.lifecycle, copy)} <span aria-hidden="true">→</span>
-        </span>
-      </Link>
-      <div className="referee-center__fixture-meta">
-        {when ? (
-          <time dateTime={when} dir="auto">
-            {new Date(when).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}
-          </time>
-        ) : (
-          <small dir="auto">{copy.unscheduled}</small>
-        )}
-        {item.venueLabel ? <small dir="auto">{item.venueLabel}</small> : null}
-      </div>
+    <li>
+      <TeamMatchCard
+        eyebrow={copy[item.context.type]}
+        statusLabel={copy[item.lifecycle]}
+        statusTone={TONE[item.lifecycle]}
+        title={item.title}
+        home={side(item.home, "home")}
+        away={side(item.away, "away")}
+        openLabel="–"
+        centerLabel={copy.vs}
+        dateLabel={
+          when
+            ? new Date(when).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })
+            : copy.unscheduled
+        }
+        venue={item.venueLabel}
+      >
+        <Link
+          className={waitsForReferee ? "primary" : undefined}
+          to={refereeFixtureHref(item.context)}
+          dir="auto"
+        >
+          {copy[ACTION[item.lifecycle]]}
+        </Link>
+      </TeamMatchCard>
     </li>
   );
 }

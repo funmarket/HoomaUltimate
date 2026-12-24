@@ -58,7 +58,7 @@ export function RefereeUserSearch({
 
   return (
     <div className="referee-user-search" dir={language === "ar" ? "rtl" : undefined}>
-      <label className="hooma-field">
+      <label className="hooma-touch-field">
         <span>{t("refereeSearchUsers")}</span>
         <input
           type="search"
@@ -91,7 +91,7 @@ export function RefereeUserSearch({
       {current?.result === null ? (
         <button
           type="button"
-          className="play-action play-action--secondary"
+          className="hooma-touch-action"
           disabled={disabled}
           onClick={() => {
             setLookup(undefined);
@@ -102,7 +102,7 @@ export function RefereeUserSearch({
         </button>
       ) : null}
       {items.length ? (
-        <label className="hooma-field">
+        <label className="hooma-touch-field">
           <span>{t("refereeSearchResults")}</span>
           <select
             disabled={disabled}
