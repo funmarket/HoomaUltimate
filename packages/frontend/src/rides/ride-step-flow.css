@@ -1,0 +1,53 @@
+/* Ride's fields inside the step frame: flat on the app background, styled with the flow's tokens. */
+.ride-flow .play-step {
+  gap: var(--play-group-gap);
+}
+
+.ride-flow :is(.ride-form-section, .ride-form, .ride-private-location).panel,
+.ride-flow .ride-form-section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ride-flow .ride-field > span:first-child {
+  color: var(--play-text);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.ride-flow .ride-field :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  min-block-size: 46px;
+  border: 1px solid var(--play-line);
+  border-radius: 8px;
+  background: var(--play-field);
+  color: var(--play-text);
+  font-size: 16px;
+}
+
+.ride-flow .ride-button {
+  min-height: 46px;
+  border: 1px solid var(--play-line);
+  border-radius: 8px;
+  background: var(--play-card);
+  color: var(--play-text);
+}
+
+.ride-flow .play-hint a {
+  display: inline-flex;
+  min-block-size: 44px;
+  align-items: center;
+  color: var(--play-accent);
+}
+
+.ride-flow .ride-request-preview.panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}

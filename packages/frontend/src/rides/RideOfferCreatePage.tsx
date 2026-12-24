@@ -5,7 +5,10 @@ import type {
   RideOfferForOwner,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
+import { PlayStep } from "../events/PlayStepFlow";
+import { PlayStepper } from "../events/PlayStepper";
 import { createRideApi } from "./api";
+import { RideStepFlow } from "./RideStepFlow";
 import { RidePhoneVerify } from "./RidePhoneVerify";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import {
@@ -301,6 +304,211 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     );
   }
 
+  const routeFields = (
+    <>
+      <label className="ride-field">
+        <span>Where are you leaving from?</span>
+        <input
+          value={originAreaLabel}
+          onChange={(event) => setOriginAreaLabel(event.target.value)}
+          placeholder="Lac 2, downtown, north gate..."
+          required
+        />
+      </label>
+      <small>
+        Only a general area appears in public Ride discovery. Keep exact addresses in the private
+        selector below.
+      </small>
+      <RidePrivateLocationSelector
+        title="Exact driver origin"
+        value={originLocation}
+        onChange={(location) => {
+          setOriginLocationEdited(true);
+          setOriginLocation(location);
+        }}
+      />
+      <RideDestinationFields
+        destination={destination}
+        onChange={setDestination}
+        footballScoped={rideContext === "MATCHDAY"}
+        publicMapNotice
+        destinationLabel={destinationPrompt}
+      />
+    </>
+  );
+  const departureField = (
+    <label className="ride-field">
+      <span>Departure</span>
+      <input
+        type="datetime-local"
+        value={departureAt}
+        onChange={(event) => setDepartureAt(event.target.value)}
+        required
+      />
+    </label>
+  );
+  const stopsFields = <RideStopsEditor stops={stops} onChange={setStops} />;
+  const priceFields = (
+    <RideCompensationFields
+      mode="offer"
+      value={compensation}
+      onChange={setCompensation}
+      splitTotal={!editing && shortcut === ""}
+    />
+  );
+  const vehicleFields = (
+    <section className="ride-form-section">
+      <p className="eyebrow">VEHICLE</p>
+      <button
+        className="ride-button"
+        type="button"
+        disabled={saving || loadingDefaultVehicle}
+        onClick={() => void useDefaultVehicle()}
+      >
+        {loadingDefaultVehicle ? "Loading saved vehicle…" : "Use my saved vehicle"}
+      </button>
+      {defaultVehicleAvailable ? (
+        <label className="ride-field">
+          <input
+            type="checkbox"
+            checked={copyDefaultVehiclePhoto}
+            onChange={(event) => setCopyDefaultVehiclePhoto(event.target.checked)}
+          />
+          Copy the saved vehicle photo into this offer
+        </label>
+      ) : null}
+      <div className="ride-form__grid">
+        <label className="ride-field">
+          <span>Vehicle make</span>
+          <input
+            value={vehicleMake}
+            onChange={(event) => {
+              setRegisteredVehicleReviewedAt(undefined);
+              setVehicleMake(event.target.value);
+            }}
+          />
+        </label>
+        <label className="ride-field">
+          <span>Vehicle model</span>
+          <input
+            value={vehicleModel}
+            onChange={(event) => {
+              setRegisteredVehicleReviewedAt(undefined);
+              setVehicleModel(event.target.value);
+            }}
+          />
+        </label>
+        <label className="ride-field">
+          <span>Vehicle year</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min="1886"
+            max={new Date().getFullYear() + 1}
+            value={vehicleYear}
+            onChange={(event) => {
+              setRegisteredVehicleReviewedAt(undefined);
+              setVehicleYear(event.target.value);
+            }}
+          />
+        </label>
+        <label className="ride-field">
+          <span>Vehicle color</span>
+          <input
+            value={vehicleColor}
+            onChange={(event) => {
+              setRegisteredVehicleReviewedAt(undefined);
+              setVehicleColor(event.target.value);
+            }}
+          />
+        </label>
+      </div>
+      {!editing ? (
+        <label className="ride-field">
+          <span>Optional vehicle photo</span>
+          <input
+            ref={vehiclePhotoInput}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+            onChange={(event) => {
+              setCopyDefaultVehiclePhoto(false);
+              setVehiclePhotoFile(event.target.files?.[0] ?? null);
+            }}
+          />
+          {vehiclePhotoFile ? <span>{vehiclePhotoFile.name} selected</span> : null}
+          {vehiclePhotoPreview ? (
+            <img
+              className="ride-photo-preview"
+              src={vehiclePhotoPreview}
+              alt="Selected vehicle preview"
+            />
+          ) : null}
+          {vehiclePhotoFile ? (
+            <button
+              className="ride-button"
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setVehiclePhotoFile(null);
+                if (vehiclePhotoInput.current) vehiclePhotoInput.current.value = "";
+              }}
+            >
+              Remove selected photo
+            </button>
+          ) : null}
+        </label>
+      ) : null}
+    </section>
+  );
+  const noteField = (
+    <label className="ride-field">
+      <span>Note</span>
+      <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={3} />
+    </label>
+  );
+
+  if (!editing && !savedOffer) {
+    return (
+      <RideStepFlow
+        label={offerCopy.title}
+        onSubmit={submit}
+        alert={error}
+        summary={
+          <p className="play-summary" dir="auto">
+            {departureAt.replace("T", " ")} - {totalSeats} seats
+          </p>
+        }
+        publish={{ label: saving ? "Creating..." : "Publish offer", pending: saving }}
+      >
+        <PlayStep id="route" title={offerCopy.title}>
+          <p className="play-hint">
+            {offerCopy.purpose}{" "}
+            <a href={`/rides/offers${contextQuery(rideContext)}`}>View offers</a>
+          </p>
+          <RidePhoneVerify reason="driver" />
+          {routeFields}
+        </PlayStep>
+        <PlayStep id="when" title="When and how many seats?">
+          {departureField}
+          <PlayStepper
+            label="Available seats"
+            min={1}
+            required
+            value={totalSeats}
+            onChange={setTotalSeats}
+          />
+          {stopsFields}
+        </PlayStep>
+        <PlayStep id="car" title="Price and car">
+          {priceFields}
+          {vehicleFields}
+          {noteField}
+        </PlayStep>
+      </RideStepFlow>
+    );
+  }
+
   return (
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
@@ -316,8 +524,6 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "View offers"}
         />
-
-        {!editing && !savedOffer ? <RidePhoneVerify reason="driver" /> : null}
 
         {savedOffer ? (
           <section className="ride-created panel">
@@ -368,45 +574,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         ) : (
           <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
             <section className="ride-form-section">
-              <label className="ride-field">
-                <span>Where are you leaving from?</span>
-                <input
-                  value={originAreaLabel}
-                  onChange={(event) => setOriginAreaLabel(event.target.value)}
-                  placeholder="Lac 2, downtown, north gate..."
-                  required
-                />
-              </label>
-              <small>
-                Only a general area appears in public Ride discovery. Keep exact addresses in the
-                private selector below.
-              </small>
-              <RidePrivateLocationSelector
-                title="Exact driver origin"
-                value={originLocation}
-                onChange={(location) => {
-                  setOriginLocationEdited(true);
-                  setOriginLocation(location);
-                }}
-              />
-              <RideDestinationFields
-                destination={destination}
-                onChange={setDestination}
-                footballScoped={rideContext === "MATCHDAY"}
-                publicMapNotice
-                destinationLabel={destinationPrompt}
-              />
-              <label className="ride-field">
-                <span>Departure</span>
-                <input
-                  type="datetime-local"
-                  value={departureAt}
-                  onChange={(event) => setDepartureAt(event.target.value)}
-                  required
-                />
-              </label>
+              {routeFields}
+              {departureField}
             </section>
-            <RideStopsEditor stops={stops} onChange={setStops} />
+            {stopsFields}
             <section className="ride-form-section">
               <p className="eyebrow">SEATS</p>
               <label className="ride-field">
@@ -421,121 +592,11 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 />
               </label>
             </section>
-            <RideCompensationFields
-              mode="offer"
-              value={compensation}
-              onChange={setCompensation}
-              splitTotal={!editing && shortcut === ""}
-            />
-            <section className="ride-form-section">
-              <p className="eyebrow">VEHICLE</p>
-              <button
-                className="ride-button"
-                type="button"
-                disabled={saving || loadingDefaultVehicle}
-                onClick={() => void useDefaultVehicle()}
-              >
-                {loadingDefaultVehicle ? "Loading saved vehicle…" : "Use my saved vehicle"}
-              </button>
-              {defaultVehicleAvailable ? (
-                <label className="ride-field">
-                  <input
-                    type="checkbox"
-                    checked={copyDefaultVehiclePhoto}
-                    onChange={(event) => setCopyDefaultVehiclePhoto(event.target.checked)}
-                  />
-                  Copy the saved vehicle photo into this offer
-                </label>
-              ) : null}
-              <div className="ride-form__grid">
-                <label className="ride-field">
-                  <span>Vehicle make</span>
-                  <input
-                    value={vehicleMake}
-                    onChange={(event) => {
-                      setRegisteredVehicleReviewedAt(undefined);
-                      setVehicleMake(event.target.value);
-                    }}
-                  />
-                </label>
-                <label className="ride-field">
-                  <span>Vehicle model</span>
-                  <input
-                    value={vehicleModel}
-                    onChange={(event) => {
-                      setRegisteredVehicleReviewedAt(undefined);
-                      setVehicleModel(event.target.value);
-                    }}
-                  />
-                </label>
-                <label className="ride-field">
-                  <span>Vehicle year</span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min="1886"
-                    max={new Date().getFullYear() + 1}
-                    value={vehicleYear}
-                    onChange={(event) => {
-                      setRegisteredVehicleReviewedAt(undefined);
-                      setVehicleYear(event.target.value);
-                    }}
-                  />
-                </label>
-                <label className="ride-field">
-                  <span>Vehicle color</span>
-                  <input
-                    value={vehicleColor}
-                    onChange={(event) => {
-                      setRegisteredVehicleReviewedAt(undefined);
-                      setVehicleColor(event.target.value);
-                    }}
-                  />
-                </label>
-              </div>
-              {!editing ? (
-                <label className="ride-field">
-                  <span>Optional vehicle photo</span>
-                  <input
-                    ref={vehiclePhotoInput}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    capture="environment"
-                    onChange={(event) => {
-                      setCopyDefaultVehiclePhoto(false);
-                      setVehiclePhotoFile(event.target.files?.[0] ?? null);
-                    }}
-                  />
-                  {vehiclePhotoFile ? <span>{vehiclePhotoFile.name} selected</span> : null}
-                  {vehiclePhotoPreview ? (
-                    <img
-                      className="ride-photo-preview"
-                      src={vehiclePhotoPreview}
-                      alt="Selected vehicle preview"
-                    />
-                  ) : null}
-                  {vehiclePhotoFile ? (
-                    <button
-                      className="ride-button"
-                      type="button"
-                      disabled={saving}
-                      onClick={() => {
-                        setVehiclePhotoFile(null);
-                        if (vehiclePhotoInput.current) vehiclePhotoInput.current.value = "";
-                      }}
-                    >
-                      Remove selected photo
-                    </button>
-                  ) : null}
-                </label>
-              ) : null}
-            </section>
+            {priceFields}
+            {vehicleFields}
             <section className="ride-form-section">
               <p className="eyebrow">DETAILS</p>
-              <label className="ride-field">
-                <span>Note</span>
-                <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={3} />
-              </label>
+              {noteField}
             </section>
             {error ? <p className="error">{error}</p> : null}
             <button

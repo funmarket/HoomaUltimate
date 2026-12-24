@@ -1,3 +1,4 @@
+import "./helpers/flow-dom.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -103,6 +104,7 @@ async function withOfferCreatePage(
       writable: true,
     });
     rtl = await import("@testing-library/react");
+    await (await import("@hooma/ui/i18n")).prepareInterfaceOverlay("play", "en");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
     const { RideOfferCreatePage } =
       await import("../packages/frontend/src/rides/RideOfferCreatePage.tsx");
@@ -131,7 +133,7 @@ async function withOfferCreatePage(
 
 test("an On My Way offer asks no ride-type question and shows its guidance", async () => {
   await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
-    assert.equal(view.getByRole("link", { name: "Drive" }).getAttribute("href"), "/rides");
+    assert.ok(view.getByRole("button", { name: "Back", hidden: true }), "the step screen has its own way out");
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.ok(view.getByText(/You are already planning a journey/));
     assert.equal(view.queryByText(/visible on the public map/) !== null, true);
@@ -140,7 +142,7 @@ test("an On My Way offer asks no ride-type question and shows its guidance", asy
 
 test("a plain Offer entry is an ordinary GENERAL offer with no Matchday/Anywhere choice", async () => {
   await withOfferCreatePage("", async (view) => {
-    assert.equal(view.getByRole("link", { name: "Drive" }).getAttribute("href"), "/rides");
+    assert.ok(view.getByRole("button", { name: "Back", hidden: true }), "the step screen has its own way out");
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.equal(view.queryByText("TRIP"), null, "the ordinary offer has no generic TRIP heading");
     assert.ok(view.getByLabelText("Where are you leaving from?"));
@@ -181,13 +183,13 @@ async function publishOffer(view: ReturnType<Rtl["render"]>, writes: OfferWrite[
 
 test("Share a Seat offers Free, Split Gas and Cash Offer; On My Way keeps Free ride and Charge cash", async () => {
   await withOfferCreatePage("", async (view) => {
-    for (const name of ["Free", "Split Gas", "Cash Offer"]) view.getByRole("button", { name });
-    assert.equal(view.queryByRole("button", { name: "Free ride" }), null);
+    for (const name of ["Free", "Split Gas", "Cash Offer"]) view.getByRole("button", { name, hidden: true });
+    assert.equal(view.queryByRole("button", { name: "Free ride", hidden: true }), null);
   });
   await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
-    view.getByRole("button", { name: "Free ride" });
-    view.getByRole("button", { name: "Charge cash" });
-    assert.equal(view.queryByRole("button", { name: "Split Gas" }), null);
+    view.getByRole("button", { name: "Free ride", hidden: true });
+    view.getByRole("button", { name: "Charge cash", hidden: true });
+    assert.equal(view.queryByRole("button", { name: "Split Gas", hidden: true }), null);
   });
 });
 
@@ -197,12 +199,12 @@ test("a per-seat quote is never reinterpreted as a total: Split Gas clears it, r
     "?context=GENERAL",
     async (view) => {
       await fillOfferRoute(view);
-      rtl.fireEvent.click(view.getByRole("button", { name: "Cash Offer" }));
+      rtl.fireEvent.click(view.getByRole("button", { name: "Cash Offer", hidden: true }));
       rtl.fireEvent.change(view.getByLabelText("Currency"), { target: { value: "USD" } });
       rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "20" } });
       assert.equal((view.getByLabelText("Charge") as HTMLSelectElement).value, "PER_SEAT");
 
-      rtl.fireEvent.click(view.getByRole("button", { name: "Split Gas" }));
+      rtl.fireEvent.click(view.getByRole("button", { name: "Split Gas", hidden: true }));
       assert.equal(
         (view.getByLabelText("Amount") as HTMLInputElement).value,
         "",
@@ -223,7 +225,7 @@ test("a per-seat quote is never reinterpreted as a total: Split Gas clears it, r
       assert.equal(writes.length, 0, "a blank Split Gas total sends no write");
 
       rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "50" } });
-      rtl.fireEvent.click(view.getByRole("button", { name: "Split Gas" }));
+      rtl.fireEvent.click(view.getByRole("button", { name: "Split Gas", hidden: true }));
       assert.equal(
         (view.getByLabelText("Amount") as HTMLInputElement).value,
         "50",
@@ -253,7 +255,7 @@ test("a fresh Cash Offer publishes its per-seat price in the chosen currency", a
     "?context=GENERAL",
     async (view) => {
       await fillOfferRoute(view);
-      rtl.fireEvent.click(view.getByRole("button", { name: "Cash Offer" }));
+      rtl.fireEvent.click(view.getByRole("button", { name: "Cash Offer", hidden: true }));
       rtl.fireEvent.change(view.getByLabelText("Currency"), { target: { value: "EUR" } });
       rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "12.5" } });
       const body = await publishOffer(view, writes);
@@ -274,9 +276,9 @@ test("Free after Split Gas clears the total and publishes only FREE", async () =
     "?context=GENERAL",
     async (view) => {
       await fillOfferRoute(view);
-      rtl.fireEvent.click(view.getByRole("button", { name: "Split Gas" }));
+      rtl.fireEvent.click(view.getByRole("button", { name: "Split Gas", hidden: true }));
       rtl.fireEvent.change(view.getByLabelText("Amount"), { target: { value: "50" } });
-      rtl.fireEvent.click(view.getByRole("button", { name: "Free" }));
+      rtl.fireEvent.click(view.getByRole("button", { name: "Free", hidden: true }));
       assert.equal(view.queryByLabelText("Amount"), null, "Free shows no amount");
       const body = await publishOffer(view, writes);
       assert.deepEqual(body?.compensationTerms, { type: "FREE" });
@@ -298,10 +300,10 @@ test("a saved offer reopens with its exact cash terms, and an unrelated edit kee
         // The field shows the same amount without trailing zeros; the edit below sends the exact minor units.
         assert.equal(Number((view.getByLabelText("Amount") as HTMLInputElement).value), 10.5);
         assert.equal(
-          view.getByRole("button", { name: "Charge cash" }).getAttribute("aria-pressed"),
+          view.getByRole("button", { name: "Charge cash", hidden: true }).getAttribute("aria-pressed"),
           "true",
         );
-        assert.equal(view.queryByRole("button", { name: "Split Gas" }), null);
+        assert.equal(view.queryByRole("button", { name: "Split Gas", hidden: true }), null);
         assert.equal((view.getByLabelText("Charge") as HTMLSelectElement).value, terms.basis);
         rtl.fireEvent.change(view.getByLabelText("Note"), { target: { value: "Bring a cooler" } });
         rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
@@ -327,7 +329,7 @@ test("a retired Split Gas or Ride Services link opens the ordinary Share a Seat 
         assert.equal(view.queryByRole("navigation", { name: "Split Gas role" }), null);
         assert.equal(view.queryByText("Offer transportation to people who need a ride."), null);
         view.getByLabelText("Where are you leaving from?");
-        view.getByRole("button", { name: "Split Gas" });
+        view.getByRole("button", { name: "Split Gas", hidden: true });
         await fillOfferRoute(view);
         await publishOffer(view, writes);
         const createAnother = await view.findByRole("link", { name: "Create another" });

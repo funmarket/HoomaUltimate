@@ -1,3 +1,4 @@
+import "./helpers/flow-dom.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -268,6 +269,7 @@ async function withRequestPage(
       writable: true,
     });
     rtl = await import("@testing-library/react");
+    await (await import("@hooma/ui/i18n")).prepareInterfaceOverlay("play", "en");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
     const { RideRequestCreatePage } =
       await import("../packages/frontend/src/rides/RideRequestCreatePage.tsx");
@@ -336,26 +338,32 @@ function submitBlocked(view: View, calls: RecordedCall[]) {
 
 async function confirmCurrentLocation(view: View) {
   // The fix arrives from a device callback, so the confirm control must render before it is clicked.
-  await view.findByRole("button", { name: "Confirm this pickup point" });
+  await view.findByRole("button", { name: "Confirm this pickup point", hidden: true });
   clickButton(view, "Confirm this pickup point");
   await view.findByText(/Pickup point confirmed from your current location/);
 }
 
 test("Pick Me Up offers only the current device location: no area, map, search or other pickup choice", async () => {
   await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view) => {
-    await view.findByRole("button", { name: "Use my current location" });
+    await view.findByRole("button", { name: "Use my current location", hidden: true });
     assert.equal(view.queryByLabelText("Pickup area"), null);
-    assert.equal(view.queryByRole("button", { name: /Choose private pickup point/ }), null);
-    assert.equal(view.queryByRole("button", { name: "Stadium" }), null);
-    assert.equal(view.queryByRole("button", { name: "HOOMA Pitches" }), null);
+    assert.equal(
+      view.queryByRole("button", { name: /Choose private pickup point/, hidden: true }),
+      null,
+    );
+    assert.equal(view.queryByRole("button", { name: "Stadium", hidden: true }), null);
+    assert.equal(view.queryByRole("button", { name: "HOOMA Pitches", hidden: true }), null);
   });
 });
 
 test("ordinary GENERAL requests keep the area and private point mechanics and no current-location control", async () => {
   await withRequestPage({ search: "?context=GENERAL" }, async (view) => {
     await view.findByLabelText("Pickup area");
-    assert.ok(view.getByRole("button", { name: /Choose private pickup point/ }));
-    assert.equal(view.queryByRole("button", { name: "Use my current location" }), null);
+    assert.ok(view.getByRole("button", { name: /Choose private pickup point/, hidden: true }));
+    assert.equal(
+      view.queryByRole("button", { name: "Use my current location", hidden: true }),
+      null,
+    );
   });
 });
 
@@ -375,7 +383,7 @@ test("first acquisition and confirmation submits the correct point and nothing e
     { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: { fix: firstFix } },
     async (view, calls) => {
       clickButton(view, "Use my current location");
-      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await view.findByRole("button", { name: "Confirm this pickup point", hidden: true });
       assert.equal(
         view.geolocationCalls[0]?.maximumAge,
         0,
@@ -408,7 +416,7 @@ test("retrying a request whose answer was lost sends the same attempt, so it is 
         return response;
       }) as typeof fetch;
       clickButton(view, "Use my current location");
-      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await view.findByRole("button", { name: "Confirm this pickup point", hidden: true });
       await fillDestination(view);
       await confirmCurrentLocation(view);
       submitForm(view);
@@ -450,7 +458,7 @@ test("a newly acquired point replaces the previous one only after it is confirme
 
       clickButton(view, "Use my current location again");
       resolveFix(view, 1, secondFix);
-      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await view.findByRole("button", { name: "Confirm this pickup point", hidden: true });
       submitBlocked(view, calls);
 
       await confirmCurrentLocation(view);
@@ -510,7 +518,7 @@ test("a late callback from a superseded acquisition cannot overwrite the newer p
       clickButton(view, "Use my current location");
       // The newer acquisition answers first; the superseded one answers late with a different point.
       resolveFix(view, 1, secondFix);
-      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await view.findByRole("button", { name: "Confirm this pickup point", hidden: true });
       resolveFix(view, 0, firstFix);
 
       await confirmCurrentLocation(view);
@@ -532,10 +540,10 @@ test("a late failure from a superseded acquisition cannot clear a newer candidat
       clickButton(view, "Use my current location");
       clickButton(view, "Use my current location");
       resolveFix(view, 1, secondFix);
-      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await view.findByRole("button", { name: "Confirm this pickup point", hidden: true });
       failFix(view, 0, 1);
       assert.equal(view.queryByRole("alert"), null, "the superseded denial is ignored");
-      assert.ok(view.getByRole("button", { name: "Confirm this pickup point" }));
+      assert.ok(view.getByRole("button", { name: "Confirm this pickup point", hidden: true }));
     },
   );
 });
@@ -562,7 +570,7 @@ test("a Watch football event pickup is offered for Off The Game and sent as an E
     clickButton(view, "Off The Game");
     clickButton(view, "Watch football event");
     const eventSelect = (await view.findByLabelText("Watch football event")) as HTMLSelectElement;
-    await view.findByRole("option", { name: /Derby Night/ });
+    await view.findByRole("option", { name: /Derby Night/, hidden: true });
     rtl.fireEvent.change(eventSelect, { target: { value: watchEvent.id } });
     assert.equal(
       view.queryByLabelText("Select football pitch"),
@@ -580,7 +588,7 @@ test("a Watch football event pickup is offered for Off The Game and sent as an E
 
 test("a Match Day request keeps MATCHDAY context with no context selector", async () => {
   await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view, calls) => {
-    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type", hidden: true }), null);
     assert.equal(view.queryByText(/Ride context:/), null, "no fixed-context explanation");
     // A typed stadium name has no map point yet: the form asks for the MAP confirmation and sends nothing.
     rtl.fireEvent.change(view.getByLabelText("Destination"), { target: { value: "CUSTOM" } });
@@ -592,9 +600,9 @@ test("a Match Day request keeps MATCHDAY context with no context selector", asyn
 
 test("a Pick Me Up request asks no ride-type question, shows no public-map notice, and puts Current Location first", async () => {
   await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view) => {
-    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type", hidden: true }), null);
     assert.equal(view.queryByText(/visible on the public map/), null);
-    const locate = view.getByRole("button", { name: "Use my current location" });
+    const locate = view.getByRole("button", { name: "Use my current location", hidden: true });
     const destination = view.getByLabelText(/Address or approved place|Where are you going\?/);
     assert.ok(
       locate.compareDocumentPosition(destination) & 4,
@@ -605,7 +613,7 @@ test("a Pick Me Up request asks no ride-type question, shows no public-map notic
 
 test("a retired Split Gas request link opens the ordinary request with no role switch and no cash budget", async () => {
   await withRequestPage({ search: "?context=GENERAL&shortcut=split-gas" }, async (view) => {
-    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type", hidden: true }), null);
     assert.equal(view.queryByRole("navigation", { name: "Split Gas role" }), null);
     assert.equal(
       view.queryByText(/Where are you going\?/),
@@ -613,7 +621,9 @@ test("a retired Split Gas request link opens the ordinary request with no role s
       "the ordinary destination label applies",
     );
     assert.equal(
-      view.getByRole("button", { name: "No cash offer" }).getAttribute("aria-pressed"),
+      view
+        .getByRole("button", { name: "No cash offer", hidden: true })
+        .getAttribute("aria-pressed"),
       "true",
       "the budget starts with no cash offer",
     );
@@ -622,7 +632,7 @@ test("a retired Split Gas request link opens the ordinary request with no role s
 
 test("a scoped GENERAL request does not ask the ride-type question again", async () => {
   await withRequestPage({ search: "?context=GENERAL" }, async (view) => {
-    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type", hidden: true }), null);
   });
 });
 
@@ -635,7 +645,7 @@ test("a persisted Match Day leg keeps MATCHDAY context and offers no context cha
   });
   await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
     await view.findByLabelText("Select football pitch");
-    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type", hidden: true }), null);
     assert.equal(
       view.queryByRole("navigation", { name: "Match Day direction" }),
       null,
@@ -652,7 +662,7 @@ test("a legacy MATCHDAY request without a journey leg keeps its context on edit 
   const manage = ownerRequest({ context: "MATCHDAY", matchDayLeg: null });
   await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
     await view.findByLabelText("Pickup area");
-    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type", hidden: true }), null);
     submitForm(view);
     await waitForRequest(calls);
     assert.equal(calls[0]?.body?.context, "MATCHDAY");
@@ -678,14 +688,16 @@ test("a Match Day stadium pickup keeps the typed location private and sends the 
       );
 
       // MAP opens the existing picker for the stadium pickup, the first MAP in the form.
-      rtl.fireEvent.click(view.getAllByRole("button", { name: "MAP" })[0] as HTMLElement);
+      rtl.fireEvent.click(
+        view.getAllByRole("button", { name: "MAP", hidden: true })[0] as HTMLElement,
+      );
       // The private picker's search starts empty, so the owner enters the search text explicitly.
       rtl.fireEvent.change(await view.findByLabelText("Address or place"), {
         target: { value: "Stade Olympique" },
       });
-      rtl.fireEvent.click(await view.findByRole("button", { name: "Search" }));
-      rtl.fireEvent.click(await view.findByRole("button", { name: stadium.label }));
-      rtl.fireEvent.click(view.getByRole("button", { name: "Confirm location" }));
+      rtl.fireEvent.click(await view.findByRole("button", { name: "Search", hidden: true }));
+      rtl.fireEvent.click(await view.findByRole("button", { name: stadium.label, hidden: true }));
+      rtl.fireEvent.click(view.getByRole("button", { name: "Confirm location", hidden: true }));
 
       await fillDestination(view);
       submitForm(view);
@@ -716,7 +728,9 @@ test("editing a stored Off The Game pitch pickup restores its pitch control and 
   await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
     await view.findByLabelText("Select football pitch");
     assert.equal(
-      view.getByRole("button", { name: "HOOMA Pitches" }).getAttribute("aria-pressed"),
+      view
+        .getByRole("button", { name: "HOOMA Pitches", hidden: true })
+        .getAttribute("aria-pressed"),
       "true",
     );
     clickButton(view, "Stadium");
@@ -734,7 +748,7 @@ test("HOOMA Places offers published Events as its destination and sends the Even
     async (view, calls) => {
       clickButton(view, "Published event");
       const select = (await view.findByLabelText("Published event")) as HTMLSelectElement;
-      await view.findByRole("option", { name: /Derby Night/ });
+      await view.findByRole("option", { name: /Derby Night/, hidden: true });
       rtl.fireEvent.change(select, { target: { value: watchEvent.id } });
       submitForm(view);
       await waitForRequest(calls);
@@ -749,7 +763,7 @@ test("Create another from a Pick Me Up request keeps the shortcut and starts wit
     { search: "?context=GENERAL&shortcut=pick-me-up", geolocation: { fix: firstFix } },
     async (view, calls) => {
       clickButton(view, "Use my current location");
-      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await view.findByRole("button", { name: "Confirm this pickup point", hidden: true });
       await fillDestination(view);
       await confirmCurrentLocation(view);
       submitForm(view);
@@ -763,9 +777,12 @@ test("Create another from a Pick Me Up request keeps the shortcut and starts wit
   );
   // The link opens a new form: no confirmed or pending pickup carries over, so nothing can be sent.
   await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view, calls) => {
-    await view.findByRole("button", { name: "Use my current location" });
+    await view.findByRole("button", { name: "Use my current location", hidden: true });
     assert.equal(view.queryByText(/Pickup point confirmed/), null);
-    assert.equal(view.queryByRole("button", { name: "Confirm this pickup point" }), null);
+    assert.equal(
+      view.queryByRole("button", { name: "Confirm this pickup point", hidden: true }),
+      null,
+    );
     submitBlocked(view, calls);
   });
 });
@@ -776,7 +793,7 @@ test("an approved place chosen in the address field keeps its canonical referenc
       /Address or approved place|Where are you going\?/,
     )) as HTMLInputElement;
     rtl.fireEvent.focusIn(input);
-    rtl.fireEvent.click(await view.findByRole("button", { name: /Cafe Thirteen/ }));
+    rtl.fireEvent.click(await view.findByRole("button", { name: /Cafe Thirteen/, hidden: true }));
     assert.match(input.value, /Cafe Thirteen/);
     submitForm(view);
     await waitForRequest(calls);
@@ -790,7 +807,7 @@ test("editing the selected place text clears its canonical reference and sends a
       /Address or approved place|Where are you going\?/,
     )) as HTMLInputElement;
     rtl.fireEvent.focusIn(input);
-    rtl.fireEvent.click(await view.findByRole("button", { name: /Cafe Thirteen/ }));
+    rtl.fireEvent.click(await view.findByRole("button", { name: /Cafe Thirteen/, hidden: true }));
     rtl.fireEvent.change(input, { target: { value: "Ariana market" } });
     submitForm(view);
     await waitForRequest(calls);
@@ -804,7 +821,7 @@ test("editing the selected place text clears its canonical reference and sends a
 /** Node.DOCUMENT_POSITION_FOLLOWING: a node that comes after this one in document order. */
 /** An edit loads its stored request first, so the replacement control appears after a render. */
 async function replaceCurrentLocationButton(view: View): Promise<string> {
-  await view.findByRole("button", { name: "Use my current location again" });
+  await view.findByRole("button", { name: "Use my current location again", hidden: true });
   return "Use my current location again";
 }
 
@@ -823,7 +840,7 @@ test("editing a Pick Me Up request shows its stored point, and an unrelated edit
   const manage = ownerRequest(pickMeUpEdit);
   await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
     await view.findByText("PICKUP — CURRENT LOCATION");
-    assert.ok(view.getByRole("button", { name: "Use my current location again" }));
+    assert.ok(view.getByRole("button", { name: "Use my current location again", hidden: true }));
     assert.equal(view.queryByLabelText("Pickup area"), null);
     submitForm(view);
     await waitForRequest(calls);
@@ -847,7 +864,7 @@ test("a Pick Me Up pickup is replaced on edit only by a fresh acquisition that i
     async (view, calls) => {
       clickButton(view, await replaceCurrentLocationButton(view));
       resolveFix(view, 0, secondFix);
-      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await view.findByRole("button", { name: "Confirm this pickup point", hidden: true });
       submitBlocked(view, calls);
 
       await confirmCurrentLocation(view);
@@ -891,7 +908,10 @@ test("editing a HOOMA Places pickup keeps its direction fixed and sends neither 
   });
   await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
     await view.findByText("PICK UP FROM HOOMA PLACES");
-    assert.equal(view.queryByRole("radiogroup", { name: "HOOMA Places direction" }), null);
+    assert.equal(
+      view.queryByRole("radiogroup", { name: "HOOMA Places direction", hidden: true }),
+      null,
+    );
     view.getByText("Pick Up From HOOMA Places", { selector: "strong" });
     submitForm(view);
     await waitForRequest(calls);
@@ -952,7 +972,9 @@ test("a server refusal on a HOOMA Places edit is shown and the stored destinatio
       await view.findByText(/must be an approved HOOMA place or a published Event/);
       assert.equal(calls.length, 1, "the refused save was sent once and not retried");
       assert.equal(
-        view.getByRole("button", { name: "Save Ride request" }).hasAttribute("disabled"),
+        view
+          .getByRole("button", { name: "Save Ride request", hidden: true })
+          .hasAttribute("disabled"),
         false,
       );
     },
@@ -1009,18 +1031,18 @@ const DOCUMENT_POSITION_FOLLOWING = 4;
 
 test("specialized journeys name themselves and drop the generic TRIP heading", async () => {
   await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
-    assert.equal(view.getByRole("link", { name: "Drive" }).getAttribute("href"), "/rides");
+    assert.ok(view.getByRole("button", { name: "Back" }), "the step screen has its own way out");
     assert.equal(view.queryByText("TRIP"), null, "Match Day has no generic TRIP heading");
     assert.ok(view.getByText("TO THE GAME"));
-    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type", hidden: true }), null);
   });
   await withRequestPage({ search: "?context=GENERAL&shortcut=hooma-places" }, async (view) => {
-    assert.equal(view.getByRole("link", { name: "Drive" }).getAttribute("href"), "/rides");
+    assert.ok(view.getByRole("button", { name: "Back" }), "the step screen has its own way out");
     assert.equal(view.queryByText("TRIP"), null, "HOOMA Places has no generic TRIP heading");
     assert.ok(view.getByText("RIDE TO HOOMA PLACES"));
   });
   await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view) => {
-    assert.equal(view.getByRole("link", { name: "Drive" }).getAttribute("href"), "/rides");
+    assert.ok(view.getByRole("button", { name: "Back" }), "the step screen has its own way out");
     assert.equal(view.queryByText("TRIP"), null, "Pick Me Up has no generic TRIP heading");
     assert.ok(view.getByText("PICKUP — CURRENT LOCATION"));
   });
@@ -1029,7 +1051,7 @@ test("specialized journeys name themselves and drop the generic TRIP heading", a
 test("an ordinary Ride request has no generic TRIP heading and lists its pickup area before the destination", async () => {
   await withRequestPage({ search: "?context=GENERAL" }, async (view) => {
     assert.equal(view.queryByText("TRIP"), null);
-    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
+    assert.equal(view.queryByRole("radiogroup", { name: "Ride type", hidden: true }), null);
     const pickupArea = view.getByLabelText("Pickup area");
     const destination = view.getByLabelText(/Address or approved place|Where are you going\?/);
     assert.ok(
@@ -1052,7 +1074,7 @@ test("Off The Game lists its pickup venue before the ordinary destination; Stadi
     view.getByLabelText("Stadium name or location");
     view.getByLabelText("Pickup area");
     assert.ok(
-      view.getAllByRole("button", { name: "MAP" }).length >= 2,
+      view.getAllByRole("button", { name: "MAP", hidden: true }).length >= 2,
       "the stadium pickup and the destination each offer MAP",
     );
   });
@@ -1065,14 +1087,22 @@ test("only the public destination picker describes selected points; the Stadium 
     const lookup = "Look up address for selected point";
     const automatic = "Look up addresses automatically as I move the point";
 
-    rtl.fireEvent.click(view.getAllByRole("button", { name: "MAP" })[0] as HTMLElement);
+    rtl.fireEvent.click(
+      view.getAllByRole("button", { name: "MAP", hidden: true })[0] as HTMLElement,
+    );
     await view.findByLabelText("Address or place");
-    assert.equal(view.queryByRole("button", { name: lookup }), null, "private pickup: no lookup");
+    assert.equal(
+      view.queryByRole("button", { name: lookup, hidden: true }),
+      null,
+      "private pickup: no lookup",
+    );
     assert.equal(view.queryByLabelText(automatic), null);
-    rtl.fireEvent.click(view.getByRole("button", { name: "Cancel" }));
+    rtl.fireEvent.click(view.getByRole("button", { name: "Cancel", hidden: true }));
 
-    rtl.fireEvent.click(view.getAllByRole("button", { name: "MAP" })[1] as HTMLElement);
-    await view.findByRole("button", { name: lookup });
+    rtl.fireEvent.click(
+      view.getAllByRole("button", { name: "MAP", hidden: true })[1] as HTMLElement,
+    );
+    await view.findByRole("button", { name: lookup, hidden: true });
     assert.equal((view.getByLabelText(automatic) as HTMLInputElement).checked, true);
   });
 });
@@ -1189,7 +1219,7 @@ function errorNote(view: View): string {
 /** Waits until a community choice has loaded its memberships and can be selected. */
 async function waitForCommunityChoice(view: View, name: string) {
   await rtl.waitFor(() => {
-    if ((view.getByRole("option", { name }) as HTMLOptionElement).disabled)
+    if ((view.getByRole("option", { name, hidden: true }) as HTMLOptionElement).disabled)
       throw new Error(`${name} is still unavailable`);
   });
 }
@@ -1269,7 +1299,8 @@ test("a failed HOOMA lookup blocks a community audience with no public write and
           throw new Error("lookup failure not shown");
       });
       assert.equal(
-        (view.getByRole("option", { name: "All my HOOMAs" }) as HTMLOptionElement).disabled,
+        (view.getByRole("option", { name: "All my HOOMAs", hidden: true }) as HTMLOptionElement)
+          .disabled,
         true,
       );
       // A forced change to a community choice must still be refused by the submit guard, not only by a label.
@@ -1353,7 +1384,9 @@ test("a confirmed Stadium pickup opens its private picker with an empty search, 
       savedStadium.label,
       "the saved description stays visible as the point's description",
     );
-    rtl.fireEvent.click(view.getAllByRole("button", { name: "MAP" })[0] as HTMLElement);
+    rtl.fireEvent.click(
+      view.getAllByRole("button", { name: "MAP", hidden: true })[0] as HTMLElement,
+    );
     await view.findByLabelText("Address or place");
     assert.equal(
       (view.getByLabelText("Address or place") as HTMLInputElement).value,
@@ -1361,7 +1394,7 @@ test("a confirmed Stadium pickup opens its private picker with an empty search, 
       "the private search starts empty, not with the saved description",
     );
     assert.equal(calls.length, 0, "opening the picker writes nothing");
-    rtl.fireEvent.click(view.getByRole("button", { name: "Cancel" }));
+    rtl.fireEvent.click(view.getByRole("button", { name: "Cancel", hidden: true }));
     assert.equal(
       (view.getByLabelText("Stadium name or location") as HTMLInputElement).value,
       savedStadium.label,
@@ -1419,7 +1452,10 @@ for (const [label, fix, stale] of [
         clickButton(view, "Use my current location");
         resolveFix(view, 0, fix, stale ? Date.now() - 60_000 : Date.now());
         await view.findByRole("alert");
-        assert.equal(view.queryByRole("button", { name: "Confirm this pickup point" }), null);
+        assert.equal(
+          view.queryByRole("button", { name: "Confirm this pickup point", hidden: true }),
+          null,
+        );
       },
     );
   });
@@ -1441,10 +1477,13 @@ test("permission revocation withdraws an unconfirmed device pickup without chang
     async (view, calls) => {
       clickButton(view, await replaceCurrentLocationButton(view));
       resolveFix(view, 0, secondFix);
-      await view.findByRole("button", { name: "Confirm this pickup point" });
+      await view.findByRole("button", { name: "Confirm this pickup point", hidden: true });
       await rtl.act(async () => view.changePermission("denied"));
       await view.findByRole("alert");
-      assert.equal(view.queryByRole("button", { name: "Confirm this pickup point" }), null);
+      assert.equal(
+        view.queryByRole("button", { name: "Confirm this pickup point", hidden: true }),
+        null,
+      );
       submitForm(view);
       await waitForRequest(calls);
       assert.equal(

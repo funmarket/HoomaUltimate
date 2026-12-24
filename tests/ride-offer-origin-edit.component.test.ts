@@ -1,3 +1,4 @@
+import "./helpers/flow-dom.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -104,6 +105,7 @@ async function withOfferEditPage(
       writable: true,
     });
     rtl = await import("@testing-library/react");
+    await (await import("@hooma/ui/i18n")).prepareInterfaceOverlay("play", "en");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
     const { RideOfferCreatePage } =
       await import("../packages/frontend/src/rides/RideOfferCreatePage.tsx");
