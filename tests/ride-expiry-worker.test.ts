@@ -15,6 +15,7 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
   const participationUpdates: unknown[] = [];
   const requestUpdates: unknown[] = [];
   const outboxWrites: unknown[] = [];
+  const batchReads: unknown[] = [];
   const tx = {
     rideOffer: {
       findMany: async (args: unknown) => {
@@ -41,6 +42,10 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
       return offer ? [{ id, status: offer.status, departureAt: offer.departureAt }] : [];
     },
     rideParticipation: {
+      findMany: async (args: unknown) => {
+        batchReads.push(args);
+        return [{ id: "seat-3-1" }];
+      },
       updateManyAndReturn: async (args: unknown) => {
         participationUpdates.push(args);
         const index = participationUpdates.length;
@@ -54,6 +59,12 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
       },
     },
     rideRequest: {
+      findMany: async (args: unknown) => {
+        batchReads.push(args);
+        return requestUpdates.length === 0
+          ? [{ id: "request-1-1" }]
+          : [{ id: "request-2-1" }, { id: "request-2-2" }];
+      },
       updateManyAndReturn: async (args: unknown) => {
         requestUpdates.push(args);
         const count = requestUpdates.length === 1 ? 1 : 2;
@@ -92,6 +103,7 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
   // Pending requests on Offers kept open by an accepted seat are closed, accepted seats are not touched.
   assert.deepEqual(participationUpdates[2], {
     where: {
+      id: { in: ["seat-3-1"] },
       status: "REQUESTED",
       rideOffer: {
         status: { in: ["OPEN", "FULL"] },
@@ -108,12 +120,13 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
   assert.equal(requestUpdates.length, 2);
   assert.equal(outboxWrites.length, 1);
   assert.deepEqual(requestUpdates[0], {
-    where: { status: "OPEN", expiresAt: { lte: now } },
+    where: { id: { in: ["request-1-1"] }, status: "OPEN", expiresAt: { lte: now } },
     data: { status: "EXPIRED", updatedAt: now },
     select: { id: true, requesterUserId: true },
   });
   assert.deepEqual(requestUpdates[1], {
     where: {
+      id: { in: ["request-2-1", "request-2-2"] },
       status: "MATCHED",
       expiresAt: { lte: now },
       driverResponses: { none: { status: "ACCEPTED" } },
@@ -121,4 +134,16 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
     data: { status: "EXPIRED", updatedAt: now },
     select: { id: true, requesterUserId: true },
   });
+  // Each sweep is bounded and oldest-first, so a backlog never becomes one unbounded transaction.
+  assert.deepEqual(
+    batchReads.map((args) => {
+      const { orderBy, take } = args as { orderBy: unknown; take: number };
+      return { orderBy, take };
+    }),
+    [
+      { orderBy: [{ requestedAt: "asc" }, { id: "asc" }], take: 500 },
+      { orderBy: [{ expiresAt: "asc" }, { id: "asc" }], take: 500 },
+      { orderBy: [{ expiresAt: "asc" }, { id: "asc" }], take: 500 },
+    ],
+  );
 });
