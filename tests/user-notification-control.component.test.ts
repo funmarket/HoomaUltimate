@@ -1074,8 +1074,9 @@ for (const ending of ["close", "hidden", "pagehide", "expiry", "runtime"] as con
       }
       if (ending === "pagehide") fireEvent(dom.window, new dom.window.Event("pagehide"));
       if (ending === "expiry") {
+        // The code is painted before React runs the effect that schedules its expiry.
+        await waitFor(() => assert.ok(expire));
         now += 60_001;
-        assert.ok(expire);
         await act(async () => expire!());
       }
       if (ending === "runtime") {
