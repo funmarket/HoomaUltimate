@@ -7,17 +7,19 @@ import type {
   TournamentTeamHistory,
 } from "@hooma/contracts/tournaments";
 import { useHoomaFrontend } from "../context";
+import { useHoomaTranslation } from "@hooma/ui";
+import { useTeamsFailure, useTeamsText, type TeamsText } from "../teams/use-teams-text";
 import { createTournamentsApi } from "./api";
 import { fixtureRoundLabel, formatKickoff, statusLabel } from "./tournament-format";
 import "./tournaments.css";
 
 type Side = { id: string; name: string; badgeUrl: string | null };
 
-function scoreText(fixture: TournamentCoachingFixture): string {
+function scoreText(t: TeamsText, fixture: TournamentCoachingFixture): string {
   if (fixture.scoreFor === null || fixture.scoreAgainst === null) return "";
   const score = `${fixture.scoreFor}–${fixture.scoreAgainst}`;
   return fixture.penaltiesFor !== null && fixture.penaltiesAgainst !== null
-    ? `${score} (pens ${fixture.penaltiesFor}–${fixture.penaltiesAgainst})`
+    ? `${score} (${t("pensShort", { score: `${fixture.penaltiesFor}–${fixture.penaltiesAgainst}` })})`
     : score;
 }
 
@@ -33,7 +35,10 @@ export function TournamentCoachingBoardPage({
   entryId: string;
 }) {
   const navigate = useNavigate();
-  const { transport, protectedError } = useHoomaFrontend();
+  const { transport } = useHoomaFrontend();
+  const t = useTeamsText();
+  const failure = useTeamsFailure();
+  const { language } = useHoomaTranslation();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
   const [board, setBoard] = useState<TournamentCoachingBoard | null>(null);
   const [error, setError] = useState("");
@@ -51,11 +56,11 @@ export function TournamentCoachingBoardPage({
       },
       (reason) => {
         if (controller.signal.aborted) return;
-        setError(protectedError(reason, "The coaching board could not be loaded"));
+        setError(failure(reason, "coachingFailed"));
       },
     );
     return () => controller.abort();
-  }, [tournaments, tournamentId, entryId, protectedError]);
+  }, [tournaments, tournamentId, entryId, failure]);
 
   // The archive is a separate read, so a failure there never hides the board itself.
   useEffect(() => {
@@ -69,11 +74,11 @@ export function TournamentCoachingBoardPage({
       },
       (reason) => {
         if (controller.signal.aborted) return;
-        setArchiveError(protectedError(reason, "The competition archive could not be loaded"));
+        setArchiveError(failure(reason, "coachingArchiveFailed"));
       },
     );
     return () => controller.abort();
-  }, [tournaments, teamId, protectedError]);
+  }, [tournaments, teamId, failure]);
 
   const back = (
     <button
@@ -83,7 +88,7 @@ export function TournamentCoachingBoardPage({
         navigate(`/tournaments/${encodeURIComponent(tournamentId)}`, { state: { tab: "teams" } })
       }
     >
-      Back to tournament
+      {t("backToTournament")}
     </button>
   );
 
@@ -115,7 +120,7 @@ export function TournamentCoachingBoardPage({
         <div className="hooma-lane--content coaching-board__stack">
           {back}
           <p className="muted" role="status">
-            Loading the coaching board…
+            {t("coachingLoading")}
           </p>
         </div>
       </div>
@@ -124,7 +129,7 @@ export function TournamentCoachingBoardPage({
 
   const team: Side = board.entry.team ?? {
     id: board.entry.id,
-    name: "Unavailable team",
+    name: t("unavailableTeam"),
     badgeUrl: null,
   };
   const next = board.nextFixture;
@@ -136,22 +141,24 @@ export function TournamentCoachingBoardPage({
           {back}
           <h1>{team.name}</h1>
           <p className="muted">
-            {board.tournament.name} · {statusLabel(board.tournament.status)}
+            {board.tournament.name} · {statusLabel(t, board.tournament.status)}
           </p>
         </header>
 
         <section aria-labelledby="coaching-next">
-          <h2 id="coaching-next">Next fixture</h2>
+          <h2 id="coaching-next">{t("coachingNext")}</h2>
           {next ? (
             <TeamMatchCard
-              eyebrow={`${fixtureRoundLabel(next.round, board.totalRounds, board.tournament.competition)} · ${next.position}`}
-              statusLabel="Scheduled"
+              eyebrow={`${fixtureRoundLabel(t, next.round, board.totalRounds, board.tournament.competition)} · ${next.position}`}
+              statusLabel={t("matchScheduled")}
               statusTone="accent"
               home={team}
               away={next.opponent}
-              openLabel="To be decided"
+              openLabel={t("matchUndecided")}
               centerLabel="VS"
-              dateLabel={next.scheduledAt ? formatKickoff(next.scheduledAt) : "Not scheduled"}
+              dateLabel={
+                next.scheduledAt ? formatKickoff(next.scheduledAt, language) : t("matchUnscheduled")
+              }
               venue={next.venueLabel}
             >
               <button
@@ -159,40 +166,44 @@ export function TournamentCoachingBoardPage({
                 className="hooma-outline-control hooma-action"
                 onClick={() => openFixture(next.matchId)}
               >
-                Open fixture
+                {t("fixtureOpen")}
               </button>
             </TeamMatchCard>
           ) : (
-            <p className="muted">No fixture remains for this team in this tournament.</p>
+            <p className="muted">{t("coachingNoNext")}</p>
           )}
         </section>
 
         <section aria-labelledby="coaching-results">
-          <h2 id="coaching-results">Official results</h2>
+          <h2 id="coaching-results">{t("coachingResults")}</h2>
           {board.results.length === 0 ? (
-            <p className="muted">No official result yet.</p>
+            <p className="muted">{t("coachingNoResults")}</p>
           ) : (
-            <ol className="tournaments-history" aria-label="Official results">
+            <ol className="tournaments-history" aria-label={t("coachingResults")}>
               {board.results.map((fixture) => (
                 <li key={fixture.matchId}>
                   <strong>
-                    {fixture.outcome === "WON" ? "Won" : "Lost"} {scoreText(fixture)}
+                    {t(fixture.outcome === "WON" ? "won" : "lost")}{" "}
+                    <bdi>{scoreText(t, fixture)}</bdi>
                   </strong>
                   <span>
                     {fixtureRoundLabel(
+                      t,
                       fixture.round,
                       board.totalRounds,
                       board.tournament.competition,
                     )}{" "}
-                    · vs {fixture.opponent?.name ?? "Opponent to be decided"}
+                    · {t("versus")} {fixture.opponent?.name ?? t("coachingOpponentOpen")}
                   </span>
-                  {fixture.scheduledAt ? <span>{formatKickoff(fixture.scheduledAt)}</span> : null}
+                  {fixture.scheduledAt ? (
+                    <span>{formatKickoff(fixture.scheduledAt, language)}</span>
+                  ) : null}
                   <button
                     type="button"
                     className="hooma-outline-control hooma-action"
                     onClick={() => openFixture(fixture.matchId)}
                   >
-                    Open fixture
+                    {t("fixtureOpen")}
                   </button>
                 </li>
               ))}
@@ -201,19 +212,19 @@ export function TournamentCoachingBoardPage({
         </section>
 
         <section aria-labelledby="coaching-archive">
-          <h2 id="coaching-archive">Competition archive</h2>
+          <h2 id="coaching-archive">{t("coachingArchive")}</h2>
           {archiveError ? (
             <p className="error-box" role="alert">
               {archiveError}
             </p>
           ) : !archive ? (
             <p className="muted" role="status">
-              Loading the archive…
+              {t("coachingArchiveLoading")}
             </p>
           ) : archive.items.length === 0 ? (
-            <p className="muted">This team has no accepted competition yet.</p>
+            <p className="muted">{t("coachingArchiveEmpty")}</p>
           ) : (
-            <ol className="tournaments-history" aria-label="Competition archive">
+            <ol className="tournaments-history" aria-label={t("coachingArchive")}>
               {archive.items.map((item) => (
                 <li key={item.entryId}>
                   <strong>
@@ -228,7 +239,8 @@ export function TournamentCoachingBoardPage({
                     </button>
                   </strong>
                   <span>
-                    {statusLabel(item.status)} · {item.wins} won from {item.played} played
+                    {statusLabel(t, item.status)} ·{" "}
+                    {t("coachingRecord", { wins: item.wins, played: item.played })}
                   </span>
                 </li>
               ))}

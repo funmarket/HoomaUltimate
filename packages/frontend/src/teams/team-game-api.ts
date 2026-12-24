@@ -1,3 +1,4 @@
+import type { FootballFormatInput } from "@hooma/contracts";
 import type { TeamGameFormationInput, TeamGameSide } from "@hooma/contracts/team-games";
 import { request, type HoomaTransport } from "../http";
 
@@ -7,7 +8,7 @@ export type TeamGameParticipantView = {
   source: "TEAM_PLAYER" | "GUEST";
   user: {
     id: string;
-    presentation: { displayName: string; username: string } | null;
+    presentation: { displayName: string; username: string; photoUrl?: string | null } | null;
   };
 };
 
@@ -111,6 +112,12 @@ export function createTeamGameApi(transport: HoomaTransport) {
       request<TeamGameTactics>(
         transport,
         `/api/v1/teams/games/${encodeURIComponent(gameId)}/tactics`,
+      ),
+    changeFormat: (gameId: string, format: FootballFormatInput) =>
+      request<{ format: FootballFormatInput }>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/format`,
+        { method: "PUT", body: JSON.stringify({ format }) },
       ),
     saveFormation: (gameId: string, side: TeamGameSide, input: TeamGameFormationInput) =>
       request<TeamGameFormationView>(

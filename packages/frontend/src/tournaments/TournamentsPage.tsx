@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { PlayFlowBoundary } from "../events/PlayFlowOpening";
 import { useIdentityScope } from "../identity-scope";
+import { useTeamsFailure, useTeamsText } from "../teams/use-teams-text";
 import { createTournamentsApi } from "./api";
 import { TournamentCard } from "./TournamentCard";
 import "./tournaments.css";
@@ -14,12 +15,15 @@ const CreateTournamentFlow = lazyWithReload(() =>
 
 type Filter = "OPEN" | "RUNNING" | "DONE";
 
-const FILTERS: ReadonlyArray<{ key: Filter; label: string; status: TournamentSummary["status"] }> =
-  [
-    { key: "OPEN", label: "Open", status: "REGISTRATION_OPEN" },
-    { key: "RUNNING", label: "In progress", status: "IN_PROGRESS" },
-    { key: "DONE", label: "Finished", status: "COMPLETED" },
-  ];
+const FILTERS = [
+  { key: "OPEN", label: "statusOpen", status: "REGISTRATION_OPEN" },
+  { key: "RUNNING", label: "statusRunning", status: "IN_PROGRESS" },
+  { key: "DONE", label: "statusFinished", status: "COMPLETED" },
+] as const satisfies ReadonlyArray<{
+  key: Filter;
+  label: string;
+  status: TournamentSummary["status"];
+}>;
 
 interface Listing {
   /** The filter these items belong to, so a cursor is never replayed against another filter. */
@@ -29,11 +33,11 @@ interface Listing {
 }
 
 export function TournamentsPage() {
-  const { transport, protectedError, authenticationHref } = useHoomaFrontend();
+  const { transport, authenticationHref } = useHoomaFrontend();
+  const t = useTeamsText();
+  const failure = useTeamsFailure();
   const account = useIdentityScope();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
-  const errorText = useRef(protectedError);
-  errorText.current = protectedError;
   const [filter, setFilter] = useState<Filter>("RUNNING");
   const [listing, setListing] = useState<Listing | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -59,11 +63,11 @@ export function TournamentsPage() {
       (reason) => {
         if (controller.signal.aborted) return;
         setListing(null);
-        setError(errorText.current(reason, "Tournaments could not be loaded"));
+        setError(failure(reason, "tournamentsLoadFailed"));
       },
     );
     return () => controller.abort();
-  }, [tournaments, status]);
+  }, [tournaments, status, failure]);
 
   async function loadMore() {
     const controller = page.current;
@@ -87,8 +91,7 @@ export function TournamentsPage() {
           : { status, ...next },
       );
     } catch (reason) {
-      if (!controller.signal.aborted)
-        setError(errorText.current(reason, "More tournaments could not be loaded"));
+      if (!controller.signal.aborted) setError(failure(reason, "tournamentsMoreFailed"));
     } finally {
       setLoadingMore(false);
     }
@@ -101,8 +104,8 @@ export function TournamentsPage() {
     <div className="page tournaments-page">
       <div className="hooma-lane--content tournaments-stack tournaments-intro">
         <header>
-          <h1>Tournaments</h1>
-          <p className="muted">Find a competition or run your own.</p>
+          <h1>{t("tournaments")}</h1>
+          <p className="muted">{t("tournamentsIntro")}</p>
         </header>
         <button
           type="button"
@@ -117,11 +120,15 @@ export function TournamentsPage() {
             setSetup("open");
           }}
         >
-          + Create tournament
+          + {t("tournamentCreate")}
         </button>
       </div>
       <div className="hooma-lane--content tournaments-stack">
-        <div className="teams-tabs tournaments-status" role="group" aria-label="Tournament status">
+        <div
+          className="teams-tabs tournaments-status"
+          role="group"
+          aria-label={t("tournamentStatusFilter")}
+        >
           {FILTERS.map((item) => (
             <button
               key={item.key}
@@ -130,7 +137,7 @@ export function TournamentsPage() {
               aria-pressed={item.key === filter}
               onClick={() => setFilter(item.key)}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
         </div>
@@ -156,7 +163,7 @@ export function TournamentsPage() {
           ))}
         </ul>
         {settled && listing.items.length === 0 && !error ? (
-          <p className="muted">No tournaments here yet.</p>
+          <p className="muted">{t("tournamentsEmpty")}</p>
         ) : null}
         {settled && listing.nextCursor ? (
           <button
@@ -165,7 +172,7 @@ export function TournamentsPage() {
             disabled={loadingMore}
             onClick={() => void loadMore()}
           >
-            {loadingMore ? "Loading..." : "Show more"}
+            {t(loadingMore ? "loading" : "tournamentsMore")}
           </button>
         ) : null}
         {setup !== "none" ? (

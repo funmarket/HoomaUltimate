@@ -12,8 +12,6 @@ import { fixtureRoundLabel, roundLabel } from "./tournament-format";
 type Api = ReturnType<typeof createTournamentsApi>;
 type Run = (action: () => Promise<unknown>, done: string) => Promise<boolean>;
 
-const UNAVAILABLE = "Unavailable team";
-
 /**
  * The organizer's draw step: preview the bracket start would create, then start with exactly that preview.
  * The preview is read-only. Any change to the accepted field clears it, and start refuses a stale draw on the server.
@@ -61,7 +59,7 @@ export function TournamentDrawPreview({
       if (currentField.current !== fieldKey) return;
       setPreview(null);
       dialog.current?.close();
-      fail(reason instanceof Error ? reason.message : "The draw could not be previewed");
+      fail(reason instanceof Error ? reason.message : t("drawFailed"));
     } finally {
       setPreviewing(false);
     }
@@ -69,7 +67,9 @@ export function TournamentDrawPreview({
 
   const openLabel = (round: number, position: number, which: "home" | "away") => {
     const feeder = knockoutFeeder(round, position, which);
-    return feeder ? `Winner of ${roundLabel(feeder.round, rounds)} ${feeder.position}` : "Bye";
+    return feeder
+      ? t("winnerOf", { match: `${roundLabel(t, feeder.round, rounds)} ${feeder.position}` })
+      : t("matchBye");
   };
 
   async function start() {
@@ -80,7 +80,7 @@ export function TournamentDrawPreview({
           seedOrder: preview.seeds.map((seed) => seed.entryId),
           fieldFingerprint: preview.fieldFingerprint,
         }),
-      "The tournament has started.",
+      t("drawStarted"),
     );
     // A refused start means the field changed: the old preview must not stay on screen.
     if (!started) setPreview(null);
@@ -89,11 +89,7 @@ export function TournamentDrawPreview({
 
   return (
     <div className="tournament-draw">
-      <p className="muted">
-        {league
-          ? "Preview the round-robin fixtures. Nothing changes until you start."
-          : "Preview the bracket start would create. Nothing changes until you start."}
-      </p>
+      <p className="muted">{t(league ? "drawLeagueNote" : "drawKnockoutNote")}</p>
       {detail.acceptedTeams < 2 ? <p>{t("drawNeedsTeams")}</p> : null}
       <button
         type="button"
@@ -101,7 +97,7 @@ export function TournamentDrawPreview({
         disabled={busy || previewing || detail.acceptedTeams < 2}
         onClick={() => void showPreview()}
       >
-        {previewing ? "Previewing..." : "Preview draw"}
+        {t(previewing ? "drawPreviewing" : "drawPreview")}
       </button>
       <dialog
         ref={dialog}
@@ -112,38 +108,43 @@ export function TournamentDrawPreview({
         }}
       >
         <div className="tournament-flow-dialog__header">
-          <h2 id="tournament-draw-title">Draw preview</h2>
+          <h2 id="tournament-draw-title">{t("drawTitle")}</h2>
           <button
             type="button"
             className="hooma-outline-control hooma-action"
             disabled={busy}
             onClick={() => dialog.current?.close()}
           >
-            Close
+            {t("close")}
           </button>
         </div>
         {preview ? (
           <>
             <p className="tournament-draw__estimate">
-              {preview.seeds.length} accepted teams · {preview.playedMatches}{" "}
-              {preview.playedMatches === 1 ? "match" : "matches"} to play
-              {league
-                ? ` · ${preview.rounds} ${preview.rounds === 1 ? "matchday" : "matchdays"}`
-                : ` · ${preview.byes} ${preview.byes === 1 ? "bye" : "byes"}`}
+              {[
+                t("drawAcceptedCount", { count: preview.seeds.length }),
+                t("drawMatchCount", { count: preview.playedMatches }),
+                league
+                  ? t("drawMatchdayCount", { count: preview.rounds })
+                  : t("drawByeCount", { count: preview.byes }),
+              ].join(" · ")}
             </p>
-            <p className="muted">Nothing changes until you start.</p>
-            <section aria-label={league ? "Teams" : "Seeding"} className="tournament-draw__seeds">
-              <h3>{league ? "Teams" : "Seeding"}</h3>
+            <p className="muted">{t("drawUnchanged")}</p>
+            <section
+              aria-label={t(league ? "tournamentTeams" : "drawSeeding")}
+              className="tournament-draw__seeds"
+            >
+              <h3>{t(league ? "tournamentTeams" : "drawSeeding")}</h3>
               <ol>
                 {preview.seeds.map((seed) => (
-                  <li key={seed.entryId}>{seed.team?.name ?? UNAVAILABLE}</li>
+                  <li key={seed.entryId}>{seed.team?.name ?? t("unavailableTeam")}</li>
                 ))}
               </ol>
             </section>
-            <section aria-label="Draw" className="tournament-draw__rounds">
+            <section aria-label={t("draw")} className="tournament-draw__rounds">
               {Array.from({ length: rounds }, (_, index) => index + 1).map((round) => (
                 <div key={round} className="tournament-draw__round">
-                  <h3>{fixtureRoundLabel(round, rounds, detail.competition)}</h3>
+                  <h3>{fixtureRoundLabel(t, round, rounds, detail.competition)}</h3>
                   {preview.matches
                     .filter((match) => match.round === round)
                     .map((match) => {
@@ -154,7 +155,7 @@ export function TournamentDrawPreview({
                         return seed
                           ? {
                               id: seed.entryId,
-                              name: seed.team?.name ?? UNAVAILABLE,
+                              name: seed.team?.name ?? t("unavailableTeam"),
                               badgeUrl: seed.team?.badgeUrl ?? null,
                             }
                           : null;
@@ -163,23 +164,20 @@ export function TournamentDrawPreview({
                       return (
                         <TeamMatchCard
                           key={`${match.round}-${match.position}`}
-                          eyebrow={`${fixtureRoundLabel(match.round, rounds, detail.competition)} · ${match.position}`}
-                          statusLabel={isBye ? "Bye" : "Not scheduled"}
+                          eyebrow={`${fixtureRoundLabel(t, match.round, rounds, detail.competition)} · ${match.position}`}
+                          statusLabel={t(isBye ? "matchBye" : "matchUnscheduled")}
                           statusTone="neutral"
                           home={sideOf(match.homeEntryId)}
                           away={sideOf(match.awayEntryId)}
                           homeOpenLabel={openLabel(match.round, match.position, "home")}
                           awayOpenLabel={openLabel(match.round, match.position, "away")}
-                          dateLabel={isBye ? "No match is played" : "Not scheduled"}
+                          dateLabel={t(isBye ? "matchNotPlayed" : "matchUnscheduled")}
                         />
                       );
                     })}
                 </div>
               ))}
-              <p className="muted">
-                Duration is not estimated: the period and interval rules for tournament fixtures
-                await the owner's approval.
-              </p>
+              <p className="muted">{t("drawNoDuration")}</p>
             </section>
             <div className="tournament-draw__actions">
               <button
@@ -188,7 +186,7 @@ export function TournamentDrawPreview({
                 disabled={busy || previewing}
                 onClick={() => void showPreview()}
               >
-                Preview again
+                {t("drawPreviewAgain")}
               </button>
               <button
                 type="button"
@@ -196,7 +194,7 @@ export function TournamentDrawPreview({
                 disabled={busy || !preview.canStart}
                 onClick={() => void start()}
               >
-                Start competition
+                {t("drawStart")}
               </button>
             </div>
           </>

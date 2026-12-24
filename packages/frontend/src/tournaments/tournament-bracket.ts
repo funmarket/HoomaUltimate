@@ -1,5 +1,6 @@
 import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
 import { knockoutAdvancement, knockoutFeeder } from "@hooma/contracts/tournaments";
+import type { TeamsText } from "../teams/use-teams-text";
 import { roundLabel } from "./tournament-format";
 
 /**
@@ -13,7 +14,7 @@ export type Side = "home" | "away";
 export type MatchKind = "bye" | "played" | "ready" | "awaiting";
 
 export const CARD_WIDTH = 184;
-export const CARD_HEIGHT = 116;
+export const CARD_HEIGHT = 124;
 const COLUMN_GAP = 36;
 const SLOT_GAP = 18;
 const SLOT_HEIGHT = CARD_HEIGHT + SLOT_GAP;
@@ -35,17 +36,18 @@ export function matchKind(match: TournamentMatch): MatchKind {
 }
 
 export function matchStatus(
+  t: TeamsText,
   match: TournamentMatch,
   kind: MatchKind,
 ): { label: string; tone: "accent" | "gold" | "neutral" } {
-  if (kind === "bye") return { label: "Bye", tone: "neutral" };
-  if (kind === "played") return { label: "Full time", tone: "accent" };
+  if (kind === "bye") return { label: t("matchBye"), tone: "neutral" };
+  if (kind === "played") return { label: t("matchFullTime"), tone: "accent" };
   if (kind === "ready") {
     return match.scheduledAt
-      ? { label: "Scheduled", tone: "gold" }
-      : { label: "To schedule", tone: "gold" };
+      ? { label: t("matchScheduled"), tone: "gold" }
+      : { label: t("matchToSchedule"), tone: "gold" };
   }
-  return { label: "Awaiting teams", tone: "neutral" };
+  return { label: t("matchAwaiting"), tone: "neutral" };
 }
 
 /** The diagram to draw, or null while no draw exists (registration), when the page shows the registration status. */
@@ -54,12 +56,12 @@ export function drawnLayout(matches: readonly TournamentMatch[]): BracketLayout 
 }
 
 /** Fixture title for a node: "Semifinal 1", "Quarterfinal 3", "Final". */
-export function matchTitle(match: TournamentMatch, totalRounds: number): string {
+export function matchTitle(t: TeamsText, match: TournamentMatch, totalRounds: number): string {
   const fromEnd = totalRounds - match.round;
-  if (fromEnd === 0) return "Final";
-  if (fromEnd === 1) return `Semifinal ${match.position}`;
-  if (fromEnd === 2) return `Quarterfinal ${match.position}`;
-  return `Round ${match.round} · ${match.position}`;
+  if (fromEnd === 0) return t("roundFinal");
+  if (fromEnd === 1) return t("semifinalNamed", { number: match.position });
+  if (fromEnd === 2) return t("quarterfinalNamed", { number: match.position });
+  return `${t("roundNamed", { number: match.round })} · ${match.position}`;
 }
 
 /**
@@ -67,6 +69,7 @@ export function matchTitle(match: TournamentMatch, totalRounds: number): string 
  * separate, the shootout is shown home–away, and the canonical winner is named in words.
  */
 export function shootoutOf(
+  t: TeamsText,
   match: TournamentMatch,
   entries: Entries,
 ): { score: string; statement: string } | null {
@@ -74,14 +77,14 @@ export function shootoutOf(
   const { homePenalties: home, awayPenalties: away } = match;
   if (home === null || away === null) return null;
   const winnerEntry = match.winnerEntryId ? entries.get(match.winnerEntryId) : undefined;
-  const winnerName = winnerEntry ? (winnerEntry.team?.name ?? "Unavailable team") : null;
+  const winnerName = winnerEntry ? (winnerEntry.team?.name ?? t("unavailableTeam")) : null;
   const winnerFirst =
     match.winnerEntryId === match.homeEntryId ? `${home}-${away}` : `${away}-${home}`;
   return {
-    score: `Pens ${home}–${away}`,
+    score: t("pensShort", { score: `${home}–${away}` }),
     statement: winnerName
-      ? `${winnerName} won ${winnerFirst} on penalties`
-      : `Penalties ${home}-${away}`,
+      ? t("pensWon", { team: winnerName, score: winnerFirst })
+      : t("pensScore", { score: `${home}-${away}` }),
   };
 }
 
@@ -95,6 +98,7 @@ export function feederOf(
 
 /** The team name shown for a side, or the placeholder that says where it will come from. */
 export function sideText(
+  t: TeamsText,
   match: TournamentMatch,
   side: Side,
   entries: Entries,
@@ -103,16 +107,18 @@ export function sideText(
   const entryId = side === "home" ? match.homeEntryId : match.awayEntryId;
   const entry = entryId ? entries.get(entryId) : undefined;
   if (entry) {
-    return { name: entry.team?.name ?? "Unavailable team", placeholder: "" };
+    return { name: entry.team?.name ?? t("unavailableTeam"), placeholder: "" };
   }
   const feeder = feederOf(match, side);
   if (feeder) {
     return {
       name: null,
-      placeholder: `Winner of ${roundLabel(feeder.round, totalRounds)} ${feeder.position}`,
+      placeholder: t("winnerOf", {
+        match: `${roundLabel(t, feeder.round, totalRounds)} ${feeder.position}`,
+      }),
     };
   }
-  return { name: null, placeholder: "Bye" };
+  return { name: null, placeholder: t("matchBye") };
 }
 
 export interface BracketCard {

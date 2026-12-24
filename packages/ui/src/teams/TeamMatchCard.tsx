@@ -17,6 +17,8 @@ export interface TeamMatchCardSide {
 export interface TeamMatchCardProps {
   /** Short context above the sides, e.g. "Incoming". */
   readonly eyebrow?: string;
+  /** A match known by its name only: shown in place of the two sides. */
+  readonly title?: string | null | undefined;
   readonly statusLabel: string;
   readonly statusTone?: "accent" | "gold" | "neutral";
   /** A side that is not decided yet (a later bracket slot, a bye) is `null`: no crest or name is invented. */
@@ -28,6 +30,8 @@ export interface TeamMatchCardProps {
   readonly onTeamClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
   readonly phaseLabel?: string | undefined;
   readonly clockLabel?: string | undefined;
+  /** What a screen reader calls the clock, in the screen's language. */
+  readonly clockName?: string | undefined;
   readonly minimumLabel?: string | undefined;
   /** In-fixture score context. Not a second clock or match control. */
   readonly scoreboardSupplement?: ReactNode;
@@ -116,6 +120,7 @@ function Side({
 /** One card for Team challenges and games: two crests on the shared artwork, then when and where. */
 export function TeamMatchCard({
   eyebrow,
+  title,
   statusLabel,
   statusTone = "neutral",
   home,
@@ -129,6 +134,7 @@ export function TeamMatchCard({
   centerLabel = "VS",
   phaseLabel,
   clockLabel,
+  clockName = "Match clock",
   minimumLabel,
   scoreboardSupplement,
   scoreVisible,
@@ -156,18 +162,24 @@ export function TeamMatchCard({
         </span>
       </div>
       {phaseLabel ? <p className="team-match-card__phase">{phaseLabel}</p> : null}
-      <div className="team-match-card__teams">
-        <Side team={home} openLabel={homeOpenLabel} href={homeHref} onClick={onTeamClick} />
-        <span className="team-match-card__vs" data-score={scoreVisible || undefined}>
-          {centerLabel}
-        </span>
-        <Side team={away} openLabel={awayOpenLabel} href={awayHref} onClick={onTeamClick} />
-      </div>
+      {title ? (
+        <strong className="team-match-card__title" dir="auto">
+          {title}
+        </strong>
+      ) : (
+        <div className="team-match-card__teams">
+          <Side team={home} openLabel={homeOpenLabel} href={homeHref} onClick={onTeamClick} />
+          <span className="team-match-card__vs" data-score={scoreVisible || undefined}>
+            {centerLabel}
+          </span>
+          <Side team={away} openLabel={awayOpenLabel} href={awayHref} onClick={onTeamClick} />
+        </div>
+      )}
       {clockLabel ? (
         <p
           className="team-match-card__clock"
           data-paused={paused || undefined}
-          aria-label="Match clock"
+          aria-label={clockName}
         >
           <bdi>{clockLabel}</bdi>
           {minimumLabel ? <small className="team-match-card__minimum">{minimumLabel}</small> : null}

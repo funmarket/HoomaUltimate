@@ -1,0 +1,86 @@
+/* The organizer's result panel inside a fixture card. Its controls and colors are Play's. */
+.tournament-result {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 14px;
+  min-inline-size: 0;
+  padding: 14px;
+  border: 1px solid var(--play-line);
+  border-radius: 14px;
+  background: var(--play-raised);
+  text-align: start;
+}
+
+.tournament-result__side {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.tournament-result__side > strong {
+  font-size: 16px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.tournament-result__crest {
+  inline-size: 36px;
+  min-inline-size: 36px;
+  block-size: 36px;
+  font-size: 13px;
+}
+
+.tournament-result__penalties {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 14px 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--play-line);
+}
+
+.tournament-result__penalties > legend {
+  float: inline-start;
+  padding: 0;
+  font-weight: 600;
+}
+
+.tournament-result__penalties > .play-hint,
+.tournament-result__error {
+  margin: 0;
+}
+
+.tournament-result__error {
+  color: var(--hooma-palette-danger);
+}
+
+/* The card's own button rule sets the frame; this is the one filled action in it. */
+.team-match-card__actions .tournament-result__save {
+  border-color: transparent;
+  border-radius: 8px;
+  background: var(--play-accent);
+  color: var(--play-on-accent);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* The crest is already on the card above; the name needs its room. */
+@media (max-width: 374px) {
+  .tournament-result {
+    padding-inline: 10px;
+  }
+
+  .tournament-result__side {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .tournament-result__side > strong {
+    font-size: 15px;
+  }
+
+  .tournament-result__crest {
+    display: none;
+  }
+}

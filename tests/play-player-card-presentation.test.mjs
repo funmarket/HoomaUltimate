@@ -54,12 +54,15 @@ test("Play player cards route to the canonical profile and use real React-owned 
 });
 
 test("Play controls, player cards, and formation chrome use the same palette in every theme", async () => {
-  const [page, listing, formation] = await Promise.all(
-    ["play.css", "play-player-listing.css", "formation-builder-pitch.css"].map((style) =>
-      read(`packages/frontend/src/events/${style}`),
-    ),
+  const [page, listing, builder, formation] = await Promise.all(
+    [
+      "events/play.css",
+      "events/play-player-listing.css",
+      "events/formation-builder-pitch.css",
+      "formation/formation-pitch.css",
+    ].map((style) => read(`packages/frontend/src/${style}`)),
   );
-  for (const stylesheet of [page, listing, formation]) {
+  for (const stylesheet of [page, listing, builder, formation]) {
     assert.doesNotMatch(stylesheet, /\[(?:data-theme|data-appearance)\b|--hooma-paper-/);
   }
 

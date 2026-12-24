@@ -2,7 +2,7 @@ import { HoomaBackIcon } from "@hooma/ui/shell";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playFailure, playText } from "./play-copy";
 import { useHoomaTranslation } from "@hooma/ui";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   footballFormatLabel,
   footballFormatSchema,
@@ -10,7 +10,9 @@ import {
 } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
-import { resolveCanonicalUserPhotoUrl } from "../user-photo";
+import { FormationBench } from "../formation/FormationBench";
+import { FormationPitch } from "../formation/FormationPitch";
+import { FORMATION_PRESETS, defaultPreset } from "../formation/formation-presets";
 import type { EventLineup, EventLineupSlot, FormationRosterPlayer, PublicEvent } from "./api";
 import "./formation-builder-pitch.css";
 import { PlayMatchChat } from "./PlayMatchChat";
@@ -20,224 +22,24 @@ import { useEventApi } from "./useEventApi";
 
 type Format = FootballFormatInput;
 type Team = "A" | "B";
-type SlotTemplate = {
+type Slot = {
+  id: string;
+  team: Team;
   position: string;
   x: number;
   y: number;
-};
-type FormationPreset = {
-  id: string;
-  label: string;
-  slots: SlotTemplate[];
-};
-type Slot = SlotTemplate & {
-  id: string;
-  team: Team;
   label: string;
   userId: string | null;
 };
-
-const markingLine = "rgba(247, 248, 241, 0.84)";
-
-function spreadPositions(count: number): number[] {
-  if (count === 1) return [50];
-  const left = count >= 4 ? 15 : 20;
-  const right = 100 - left;
-  return Array.from({ length: count }, (_, index) => left + ((right - left) * index) / (count - 1));
-}
-
-function makeLine(y: number, positions: string[]): SlotTemplate[] {
-  return positions.map((position, index) => ({
-    position,
-    x: spreadPositions(positions.length)[index] ?? 50,
-    y,
-  }));
-}
-
-function makePreset(
-  id: string,
-  label: string,
-  lines: ReadonlyArray<{ y: number; positions: string[] }>,
-): FormationPreset {
-  return {
-    id,
-    label,
-    slots: [
-      { position: "GK", x: 50, y: 91 },
-      ...lines.flatMap((line) => makeLine(line.y, line.positions)),
-    ],
-  };
-}
-
-function explicitPreset(id: string, label: string, slots: SlotTemplate[]): FormationPreset {
-  return { id, label, slots };
-}
-
-const FORMATION_PRESETS: Record<Format, FormationPreset[]> = {
-  FIVE_V_FIVE: [
-    explicitPreset("classic-1-2-1", "Classic 1 - 2 - 1", [
-      { position: "GK", x: 50, y: 88 },
-      { position: "CB", x: 50, y: 66 },
-      { position: "W", x: 24, y: 40 },
-      { position: "W", x: 76, y: 40 },
-      { position: "ST", x: 50, y: 15 },
-    ]),
-    makePreset("2-1-1", "2 - 1 - 1", [
-      { y: 68, positions: ["CB", "CB"] },
-      { y: 43, positions: ["CM"] },
-      { y: 17, positions: ["ST"] },
-    ]),
-    makePreset("2-2", "2 - 2", [
-      { y: 66, positions: ["CB", "CB"] },
-      { y: 24, positions: ["W", "ST"] },
-    ]),
-  ],
-  SIX_V_SIX: [
-    makePreset("2-2-1", "2 - 2 - 1", [
-      { y: 69, positions: ["CB", "CB"] },
-      { y: 44, positions: ["CM", "CM"] },
-      { y: 18, positions: ["ST"] },
-    ]),
-    makePreset("1-2-2", "1 - 2 - 2", [
-      { y: 69, positions: ["CB"] },
-      { y: 45, positions: ["CM", "CM"] },
-      { y: 19, positions: ["W", "ST"] },
-    ]),
-    makePreset("2-1-2", "2 - 1 - 2", [
-      { y: 69, positions: ["CB", "CB"] },
-      { y: 45, positions: ["CM"] },
-      { y: 19, positions: ["W", "ST"] },
-    ]),
-  ],
-  SEVEN_V_SEVEN: [
-    explicitPreset("classic-3-1-2", "Classic 3 - 1 - 2", [
-      { position: "GK", x: 50, y: 90 },
-      { position: "CB", x: 50, y: 70 },
-      { position: "FB", x: 20, y: 60 },
-      { position: "FB", x: 80, y: 60 },
-      { position: "CM", x: 50, y: 42 },
-      { position: "W", x: 25, y: 20 },
-      { position: "W", x: 75, y: 20 },
-    ]),
-    makePreset("2-3-1", "2 - 3 - 1", [
-      { y: 70, positions: ["CB", "CB"] },
-      { y: 45, positions: ["W", "CM", "W"] },
-      { y: 18, positions: ["ST"] },
-    ]),
-    makePreset("3-2-1", "3 - 2 - 1", [
-      { y: 70, positions: ["FB", "CB", "FB"] },
-      { y: 43, positions: ["CM", "CM"] },
-      { y: 18, positions: ["ST"] },
-    ]),
-    makePreset("2-2-2", "2 - 2 - 2", [
-      { y: 70, positions: ["CB", "CB"] },
-      { y: 45, positions: ["CM", "CM"] },
-      { y: 19, positions: ["W", "ST"] },
-    ]),
-  ],
-  EIGHT_V_EIGHT: [
-    makePreset("3-3-1", "3 - 3 - 1", [
-      { y: 71, positions: ["FB", "CB", "FB"] },
-      { y: 45, positions: ["CM", "DM", "CM"] },
-      { y: 18, positions: ["ST"] },
-    ]),
-    makePreset("2-3-2", "2 - 3 - 2", [
-      { y: 71, positions: ["CB", "CB"] },
-      { y: 46, positions: ["W", "CM", "W"] },
-      { y: 19, positions: ["ST", "ST"] },
-    ]),
-    makePreset("3-2-2", "3 - 2 - 2", [
-      { y: 71, positions: ["FB", "CB", "FB"] },
-      { y: 45, positions: ["CM", "CM"] },
-      { y: 19, positions: ["W", "ST"] },
-    ]),
-  ],
-  NINE_V_NINE: [
-    makePreset("3-3-2", "3 - 3 - 2", [
-      { y: 72, positions: ["FB", "CB", "FB"] },
-      { y: 47, positions: ["CM", "DM", "CM"] },
-      { y: 20, positions: ["ST", "ST"] },
-    ]),
-    makePreset("3-2-3", "3 - 2 - 3", [
-      { y: 72, positions: ["FB", "CB", "FB"] },
-      { y: 48, positions: ["CM", "CM"] },
-      { y: 20, positions: ["W", "ST", "W"] },
-    ]),
-    makePreset("2-3-3", "2 - 3 - 3", [
-      { y: 72, positions: ["CB", "CB"] },
-      { y: 48, positions: ["CM", "DM", "CM"] },
-      { y: 20, positions: ["W", "ST", "W"] },
-    ]),
-  ],
-  TEN_V_TEN: [
-    makePreset("3-4-2", "3 - 4 - 2", [
-      { y: 73, positions: ["FB", "CB", "FB"] },
-      { y: 49, positions: ["W", "CM", "CM", "W"] },
-      { y: 21, positions: ["ST", "ST"] },
-    ]),
-    makePreset("4-3-2", "4 - 3 - 2", [
-      { y: 73, positions: ["FB", "CB", "CB", "FB"] },
-      { y: 48, positions: ["CM", "DM", "CM"] },
-      { y: 21, positions: ["ST", "ST"] },
-    ]),
-    makePreset("3-3-3", "3 - 3 - 3", [
-      { y: 73, positions: ["FB", "CB", "FB"] },
-      { y: 48, positions: ["CM", "DM", "CM"] },
-      { y: 21, positions: ["W", "ST", "W"] },
-    ]),
-  ],
-  ELEVEN_V_ELEVEN: [
-    explicitPreset("classic-4-1-2-3", "Classic 4 - 1 - 2 - 3", [
-      { position: "GK", x: 50, y: 92 },
-      { position: "FB", x: 14, y: 72 },
-      { position: "CB", x: 38, y: 78 },
-      { position: "CB", x: 62, y: 78 },
-      { position: "FB", x: 86, y: 72 },
-      { position: "DM", x: 50, y: 58 },
-      { position: "CM", x: 30, y: 43 },
-      { position: "CM", x: 70, y: 43 },
-      { position: "W", x: 18, y: 20 },
-      { position: "ST", x: 50, y: 12 },
-      { position: "W", x: 82, y: 20 },
-    ]),
-    makePreset("4-3-3", "4 - 3 - 3", [
-      { y: 74, positions: ["FB", "CB", "CB", "FB"] },
-      { y: 49, positions: ["CM", "DM", "CM"] },
-      { y: 21, positions: ["W", "ST", "W"] },
-    ]),
-    makePreset("4-4-2", "4 - 4 - 2", [
-      { y: 74, positions: ["FB", "CB", "CB", "FB"] },
-      { y: 49, positions: ["W", "CM", "CM", "W"] },
-      { y: 21, positions: ["ST", "ST"] },
-    ]),
-    makePreset("4-2-3-1", "4 - 2 - 3 - 1", [
-      { y: 76, positions: ["FB", "CB", "CB", "FB"] },
-      { y: 58, positions: ["DM", "DM"] },
-      { y: 37, positions: ["W", "AM", "W"] },
-      { y: 17, positions: ["ST"] },
-    ]),
-    makePreset("3-5-2", "3 - 5 - 2", [
-      { y: 74, positions: ["CB", "CB", "CB"] },
-      { y: 49, positions: ["WB", "CM", "DM", "CM", "WB"] },
-      { y: 21, positions: ["ST", "ST"] },
-    ]),
-  ],
-};
-
-function defaultFormation(format: Format): FormationPreset {
-  const preset = FORMATION_PRESETS[format][0];
-  if (!preset) throw new Error(`Missing formation preset for ${format}`);
-  return preset;
-}
 
 function isFormat(value: string | null | undefined): value is Format {
   return footballFormatSchema.safeParse(value).success;
 }
 
-function makeSlots(format: Format, presetId = defaultFormation(format).id): Slot[] {
+function makeSlots(format: Format, presetId = defaultPreset(format).id): Slot[] {
   const preset =
     FORMATION_PRESETS[format].find((candidate) => candidate.id === presetId) ??
-    defaultFormation(format);
+    defaultPreset(format);
   return (["A", "B"] as const).flatMap((team) =>
     preset.slots.map((slot, index) => ({
       id: `${team}-${index}`,
@@ -284,7 +86,7 @@ function slotsFromLineup(
   }
   const counts: Record<Team, number> = { A: 0, B: 0 };
   return {
-    presetId: defaultFormation(format).id,
+    presetId: defaultPreset(format).id,
     slots: saved.map((slot) => {
       const index = counts[slot.team]++;
       return {
@@ -312,59 +114,8 @@ function playerName(player: FormationRosterPlayer): string {
   return player.presentation?.displayName || player.presentation?.username || "HOOMA player";
 }
 
-function playerInitials(player: FormationRosterPlayer): string {
-  return playerName(player)
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
-
 function formatLabel(format: Format): string {
   return footballFormatLabel(format);
-}
-
-function PlayerPortrait({
-  player,
-  fallback,
-}: {
-  readonly player: FormationRosterPlayer | undefined;
-  readonly fallback: string;
-}) {
-  const { transport } = useHoomaFrontend();
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const photoUrl = player?.presentation?.photoUrl || null;
-  if (photoUrl && failedUrl !== photoUrl) {
-    return (
-      <img
-        src={resolveCanonicalUserPhotoUrl(photoUrl, transport.baseUrl) ?? undefined}
-        alt=""
-        onError={() => setFailedUrl(photoUrl)}
-      />
-    );
-  }
-  return <>{player ? playerInitials(player) : fallback}</>;
-}
-
-function PitchMarkings() {
-  const lineStyle = { "--formation-line": markingLine } as CSSProperties;
-  return (
-    <div className="formation-pitch__markings" aria-hidden="true" style={lineStyle}>
-      <span className="formation-field-boundary" />
-      <span className="formation-field-half" />
-      <span className="formation-field-circle" />
-      <span className="formation-field-center-dot" />
-      <span className="formation-field-box formation-field-box--top" />
-      <span className="formation-field-six formation-field-six--top" />
-      <span className="formation-field-spot formation-field-spot--top" />
-      <span className="formation-field-box formation-field-box--bottom" />
-      <span className="formation-field-six formation-field-six--bottom" />
-      <span className="formation-field-spot formation-field-spot--bottom" />
-      <span className="formation-goal formation-goal--top" />
-      <span className="formation-goal formation-goal--bottom" />
-    </div>
-  );
 }
 
 type CurrentRecord = {
@@ -385,13 +136,12 @@ export function FormationBuilderPage({
   const eventApi = useEventApi();
   const { protectedError, transport } = useHoomaFrontend();
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
-  const selectRefs = useRef<Record<string, HTMLSelectElement | null>>({});
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [players, setPlayers] = useState<FormationRosterPlayer[]>([]);
   const [currentRecord, setCurrentRecord] = useState<CurrentRecord | null>(null);
   const [editableTeams, setEditableTeams] = useState<Team[]>([]);
   const [format, setFormat] = useState<Format>("SEVEN_V_SEVEN");
-  const [formationId, setFormationId] = useState(() => defaultFormation("SEVEN_V_SEVEN").id);
+  const [formationId, setFormationId] = useState(() => defaultPreset("SEVEN_V_SEVEN").id);
   const [slots, setSlots] = useState<Slot[]>(() => makeSlots("SEVEN_V_SEVEN"));
   const [name, setName] = useState("Matchday formation");
   const [published, setPublished] = useState(true);
@@ -425,7 +175,7 @@ export function FormationBuilderPage({
         }
         const saved = lineup.slots.length
           ? slotsFromLineup(eventFormat, lineup.slots)
-          : { presetId: defaultFormation(eventFormat).id, slots: makeSlots(eventFormat) };
+          : { presetId: defaultPreset(eventFormat).id, slots: makeSlots(eventFormat) };
         // The editor starts from the one record the lineup came from, so an unchanged save
         // stays unchanged and a draft is not published by default.
         setCurrentRecord(
@@ -463,6 +213,16 @@ export function FormationBuilderPage({
     [slots],
   );
   const byId = useMemo(() => new Map(players.map((player) => [player.userId, player])), [players]);
+  const pitchPlayers = useMemo(
+    () =>
+      new Map(
+        players.map((player) => [
+          player.userId,
+          { name: playerName(player), photoUrl: player.presentation?.photoUrl },
+        ]),
+      ),
+    [players],
+  );
   const benchPlayers = useMemo(
     () => players.filter((player) => !assigned.has(player.userId)),
     [assigned, players],
@@ -477,30 +237,14 @@ export function FormationBuilderPage({
     setSuccess("");
   }
 
-  function assign(slotId: string, userId: string) {
+  function assign(slotId: string, userId: string | null) {
     setSlots((previous) =>
       previous.map((slot) => {
-        if (slot.id === slotId) return { ...slot, userId: userId || null };
+        if (slot.id === slotId) return { ...slot, userId };
         if (userId && slot.userId === userId) return { ...slot, userId: null };
         return slot;
       }),
     );
-  }
-
-  function openSlotPicker(slotId: string) {
-    const select = selectRefs.current[slotId];
-    if (!select) return;
-    const picker = select as HTMLSelectElement & { showPicker?: () => void };
-    try {
-      if (picker.showPicker) {
-        picker.showPicker();
-      } else {
-        select.focus();
-        select.click();
-      }
-    } catch {
-      select.focus();
-    }
   }
 
   async function save() {
@@ -643,10 +387,11 @@ export function FormationBuilderPage({
 
         <div className="formation-pitches">
           {(event ? (["A", "B"] as const) : []).map((team) => {
-            const accent = team === "A" ? "#31f56f" : "#f2c94c";
-            const teamStyle = { "--formation-accent": accent } as CSSProperties;
             return (
-              <section key={team} className="formation-team formation-team--game" style={teamStyle}>
+              <section
+                key={team}
+                className={`formation-team formation-team--game${team === "B" ? " formation-team--away" : ""}`}
+              >
                 <div className="formation-team__heading">
                   <h2>
                     {t("team")}
@@ -658,105 +403,37 @@ export function FormationBuilderPage({
                   <small>{formatLabel(format)}</small>
                 </div>
 
-                <div className="formation-pitch formation-pitch--stadium">
-                  <div className="formation-pitch__lights" aria-hidden="true" />
-                  <div className="formation-pitch__surface">
-                    <PitchMarkings />
-                  </div>
-                  <div className="formation-pitch__players">
-                    {slots
-                      .filter((slot) => slot.team === team)
-                      .map((slot) => {
-                        const player = slot.userId ? byId.get(slot.userId) : undefined;
-                        const marker = (
-                          <>
-                            <span className="formation-slot__marker formation-slot__marker--game">
-                              <PlayerPortrait player={player} fallback={slot.position} />
-                              {player ? (
-                                <span className="formation-slot__position">{slot.position}</span>
-                              ) : null}
-                            </span>
-                            {player ? (
-                              <span className="formation-slot__name">{playerName(player)}</span>
-                            ) : null}
-                          </>
-                        );
-                        return (
-                          <div
-                            className="formation-slot formation-slot--game"
-                            data-assigned={Boolean(player)}
-                            key={slot.id}
-                            style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                          >
-                            {canEditTeam(team) ? (
-                              <button
-                                className="formation-slot__tap-target"
-                                type="button"
-                                onClick={() => openSlotPicker(slot.id)}
-                                aria-label={t("editFormationSlot", {
-                                  team,
-                                  position: slot.position,
-                                })}
-                              >
-                                {marker}
-                              </button>
-                            ) : (
-                              <div className="formation-slot__tap-target">{marker}</div>
-                            )}
-                            {canEditTeam(team) ? (
-                              <select
-                                ref={(node) => {
-                                  selectRefs.current[slot.id] = node;
-                                }}
-                                aria-label={t("formationSlot", { team, position: slot.position })}
-                                value={slot.userId || ""}
-                                onChange={(event) => assign(slot.id, event.target.value)}
-                              >
-                                <option value="">—</option>
-                                {players.map((candidate) => (
-                                  <option
-                                    value={candidate.userId}
-                                    key={candidate.userId}
-                                    disabled={
-                                      assigned.has(candidate.userId) &&
-                                      candidate.userId !== slot.userId
-                                    }
-                                  >
-                                    {playerName(candidate)}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
+                <FormationPitch
+                  slots={slots
+                    .filter((slot) => slot.team === team)
+                    .map((slot) => ({ ...slot, playerId: slot.userId }))}
+                  players={pitchPlayers}
+                  picker={
+                    canEditTeam(team)
+                      ? {
+                          tapLabel: ({ position }) => t("editFormationSlot", { team, position }),
+                          selectLabel: ({ position }) => t("formationSlot", { team, position }),
+                          taken: assigned,
+                          onPick: (slot, playerId) => assign(slot.id, playerId),
+                        }
+                      : undefined
+                  }
+                />
 
                 {canEditTeam(team) ? (
-                  <section className="formation-bench" aria-label={t("benchAvailable", { team })}>
-                    <div className="formation-bench__header">
-                      <strong>{t("bench")}</strong>
-                      <span>{t("availableCount", { count: benchPlayers.length })}</span>
-                    </div>
-                    <div className="formation-bench__players">
-                      {benchPlayers.map((player) => (
-                        <button
-                          type="button"
-                          className="formation-bench-player"
-                          key={`${team}-${player.userId}`}
-                          title={`${playerName(player)} is currently unassigned`}
-                        >
-                          <span className="formation-bench-player__portrait">
-                            <PlayerPortrait player={player} fallback={playerInitials(player)} />
-                          </span>
-                          <span>{playerName(player)}</span>
-                        </button>
-                      ))}
-                      {!benchPlayers.length ? <p className="muted">{t("noBench")}</p> : null}
-                    </div>
+                  <FormationBench
+                    label={t("benchAvailable", { team })}
+                    title={t("bench")}
+                    count={t("availableCount", { count: benchPlayers.length })}
+                    players={benchPlayers.map((player) => ({
+                      id: player.userId,
+                      name: playerName(player),
+                      photoUrl: player.presentation?.photoUrl,
+                    }))}
+                  >
+                    {benchPlayers.length ? null : <p className="muted">{t("noBench")}</p>}
                     <p className="formation-bench__hint">{t("formationAssignHelp")}</p>
-                  </section>
+                  </FormationBench>
                 ) : null}
               </section>
             );

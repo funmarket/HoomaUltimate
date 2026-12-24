@@ -1,3 +1,4 @@
+import { t } from "./helpers/english-teams.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
@@ -65,16 +66,16 @@ test("an empty draw has no diagram, so the page can show the registration status
 });
 
 test("fixtures are titled by round and position", () => {
-  assert.equal(matchTitle(shootoutMatch, 2), "Semifinal 1");
-  assert.equal(matchTitle({ ...shootoutMatch, round: 2 }, 2), "Final");
-  assert.equal(matchTitle(shootoutMatch, 3), "Quarterfinal 1");
+  assert.equal(matchTitle(t, shootoutMatch, 2), "Semifinal 1");
+  assert.equal(matchTitle(t, { ...shootoutMatch, round: 2 }, 2), "Final");
+  assert.equal(matchTitle(t, shootoutMatch, 3), "Quarterfinal 1");
 });
 
 test("the shootout is home-away and names the official winner", () => {
-  const result = shootoutOf(shootoutMatch, entries);
+  const result = shootoutOf(t, shootoutMatch, entries);
   assert.equal(result?.score, "Pens 3–4");
   assert.equal(result?.statement, "Monastir Falcons won 4-3 on penalties");
-  assert.equal(shootoutOf({ ...shootoutMatch, homePenalties: null }, entries), null);
+  assert.equal(shootoutOf(t, { ...shootoutMatch, homePenalties: null }, entries), null);
 });
 
 test("the full-bracket node states the shootout and marks the winner without colour", () => {

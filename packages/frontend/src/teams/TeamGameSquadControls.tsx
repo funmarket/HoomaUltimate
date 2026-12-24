@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { TeamGameSide } from "@hooma/contracts/team-games";
 import type { TeamRosterPlayer } from "../api";
 import { useHoomaFrontend } from "../context";
+import { PlayerPortrait } from "../formation/PlayerPortrait";
 import { createTeamGameApi, type TeamGameParticipantView } from "./team-game-api";
 import { createTeamGameGuestApi, type TeamGameGuestInvite } from "./team-game-guest-api";
 import { participantName } from "./team-game-lineup";
@@ -83,6 +84,7 @@ export function TeamGameSquadControls({
             <PlayerRow
               key={participant.id}
               name={name}
+              photoUrl={participant.user.presentation?.photoUrl}
               note={participant.source === "GUEST" ? t("gameGuest") : null}
             >
               <button
@@ -181,17 +183,19 @@ export function TeamGameSquadControls({
 /** One squad member or open invitation, with the single action that fits. */
 function PlayerRow({
   name,
+  photoUrl,
   note,
   children,
 }: {
   readonly name: string;
+  readonly photoUrl?: string | null | undefined;
   readonly note: string | null;
   readonly children: ReactNode;
 }) {
   return (
     <li>
       <span className="team-game__portrait" aria-hidden="true">
-        {name.slice(0, 2).toUpperCase()}
+        <PlayerPortrait player={{ name, photoUrl }} />
       </span>
       <span className="team-game__player">
         <strong dir="auto">{name}</strong>

@@ -1,0 +1,210 @@
+/* The organizer's referee card, the referee's answer, and a Team match's officials. */
+.referee-appointment {
+  display: grid;
+  gap: 14px;
+  min-inline-size: 0;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 60%, transparent);
+  border-radius: 20px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+}
+
+.referee-appointment :is(h2, p, ul) {
+  margin: 0;
+}
+
+.referee-appointment h2 {
+  font: 700 1.375rem / 1.15
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+}
+
+.referee-appointment__title {
+  margin: 0;
+  font: 700 1.75rem / 1.15
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+}
+
+.referee-appointment__note {
+  color: var(--hooma-palette-muted);
+}
+
+.referee-appointment__official {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.referee-appointment__official > strong {
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.referee-appointment__status {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--hooma-palette-raised);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.referee-appointment__status[data-status="ACTIVE"] {
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+}
+
+.referee-appointment__face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--hooma-palette-raised);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.referee-appointment__face > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.referee-appointment__form {
+  display: grid;
+  gap: 14px;
+  min-inline-size: 0;
+}
+
+.referee-appointment__listed {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.referee-appointment__listed > span {
+  color: var(--hooma-palette-text-strong);
+  font: 700 0.9375rem / 1.3
+    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+}
+
+/* Four rows, then the list scrolls. */
+.referee-appointment__listed > ul {
+  max-block-size: 236px;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  border-radius: 12px;
+  background: var(--hooma-palette-raised);
+  list-style: none;
+}
+
+.referee-appointment__listed li + li {
+  border-block-start: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 40%, transparent);
+}
+
+.referee-appointment__listed button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 58px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.referee-appointment__listed button .referee-appointment__face {
+  background: var(--hooma-palette-surface);
+}
+
+.referee-appointment__listed button::after {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  box-sizing: border-box;
+  margin-inline-start: auto;
+  border: 2px solid var(--hooma-palette-outline);
+  border-radius: 50%;
+  content: "";
+}
+
+.referee-appointment__listed button[aria-pressed="true"]::after {
+  border: 6px solid var(--hooma-palette-accent);
+}
+
+.referee-appointment__listed button:focus-visible,
+.referee-appointment__change > summary:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -2px;
+}
+
+.referee-appointment__name {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.referee-appointment__name > bdi {
+  color: var(--hooma-palette-muted);
+  font-size: 0.8125rem;
+}
+
+.referee-appointment__change > summary {
+  display: flex;
+  align-items: center;
+  min-block-size: 48px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.referee-appointment__change > summary::after {
+  inline-size: 9px;
+  block-size: 9px;
+  margin-inline: auto 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  content: "";
+  transform: rotate(45deg);
+}
+
+.referee-appointment__change[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.referee-appointment__change[open] > summary {
+  margin-block-end: 8px;
+}
+
+.referee-appointment__answer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.referee-appointment__quiet {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  border-block-start: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 40%, transparent);
+  padding-block-start: 8px;
+}
+
+.referee-appointment__refresh {
+  justify-self: start;
+  padding-inline: 0;
+}
+
+.referee-user-search {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}

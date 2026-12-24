@@ -5,6 +5,7 @@ import { TeamBadge } from "@hooma/ui/team";
 import type { TournamentDetail } from "@hooma/contracts/tournaments";
 import type { ManagedTeam, PublicTeamList } from "../api";
 import { useHoomaFrontend } from "../context";
+import { useTeamsText } from "../teams/use-teams-text";
 import { TournamentEnterTeam } from "./TournamentEnterTeam";
 import { TournamentField } from "./TournamentField";
 import { TournamentInviteForm } from "./TournamentInviteForm";
@@ -13,7 +14,12 @@ import type { createTournamentsApi } from "./api";
 type Api = ReturnType<typeof createTournamentsApi>;
 type Run = (action: () => Promise<unknown>, done: string) => Promise<boolean>;
 
-const UNAVAILABLE = "Unavailable team";
+const ENTRY_STATUS = {
+  PENDING: "entryPending",
+  ACCEPTED: "entryAccepted",
+  REJECTED: "entryRejected",
+  WITHDRAWN: "entryWithdrawn",
+} as const;
 
 /** Registration and the entry list. The places, inviting and entering show only while registration is open. */
 export function TournamentEntries({
@@ -33,6 +39,7 @@ export function TournamentEntries({
   busy: boolean;
   run: Run;
 }) {
+  const t = useTeamsText();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
@@ -56,12 +63,7 @@ export function TournamentEntries({
           excludedTeams={entered}
           busy={busy}
           searchTeams={searchInviteTeams}
-          invite={(teamId) =>
-            run(
-              () => tournaments.invite(detail.id, teamId),
-              "Invitation sent. The team must accept to enter.",
-            )
-          }
+          invite={(teamId) => run(() => tournaments.invite(detail.id, teamId), t("invitationSent"))}
         />
       ) : null}
       {open ? (
@@ -71,39 +73,38 @@ export function TournamentEntries({
           busy={busy}
           loadManagedTeams={loadManagedTeams}
           enter={(teamId) =>
-            run(
-              () => tournaments.register(detail.id, teamId),
-              "Entry requested. The organizer will decide.",
-            )
+            run(() => tournaments.register(detail.id, teamId), t("entrySentNotice"))
           }
         />
       ) : null}
-      {detail.entries.length === 0 && !open ? <p className="muted">No teams yet.</p> : null}
+      {detail.entries.length === 0 && !open ? <p className="muted">{t("entriesEmpty")}</p> : null}
       {detail.entries.length ? (
         <ul className="tournaments-entries">
           {detail.entries.map((entry) => {
             const identity = (
               <>
                 <TeamBadge
-                  name={entry.team?.name ?? UNAVAILABLE}
+                  name={entry.team?.name ?? t("unavailableTeam")}
                   src={entry.team?.badgeUrl ?? null}
                   className="tournaments-entry-crest"
                 />
                 <span className="tournaments-entry-name">
-                  <strong dir="auto">{entry.team?.name ?? UNAVAILABLE}</strong>
+                  <strong dir="auto">{entry.team?.name ?? t("unavailableTeam")}</strong>
                   <span className="tournaments-entry-meta">
                     {entry.seed !== null ? (
                       <>
-                        <small>Seed #{entry.seed}</small>
+                        <small>{t("entrySeed", { number: entry.seed })}</small>
                         <span aria-hidden="true">·</span>
                       </>
                     ) : null}
                     <small>
-                      {entry.status === "INVITED"
-                        ? open
-                          ? "Invited · awaiting team response"
-                          : "Invitation closed"
-                        : entry.status.toLowerCase()}
+                      {t(
+                        entry.status === "INVITED"
+                          ? open
+                            ? "entryInvited"
+                            : "entryInviteClosed"
+                          : ENTRY_STATUS[entry.status],
+                      )}
                     </small>
                   </span>
                 </span>
@@ -136,7 +137,7 @@ export function TournamentEntries({
                   >
                     {identity}
                     <span className="hooma-touch-action hooma-touch-action--metallic hooma-touch-action--cue tournaments-entry-view">
-                      View team <ArrowRight aria-hidden="true" />
+                      {t("view")} <ArrowRight aria-hidden="true" />
                     </span>
                   </Link>
                 ) : (
@@ -152,11 +153,11 @@ export function TournamentEntries({
                         onClick={() =>
                           void run(
                             () => tournaments.decide(detail.id, entry.id, "ACCEPTED"),
-                            "Team accepted.",
+                            t("entryAcceptedNotice"),
                           )
                         }
                       >
-                        Accept
+                        {t("challengeAccept")}
                       </button>
                       <button
                         type="button"
@@ -165,11 +166,11 @@ export function TournamentEntries({
                         onClick={() =>
                           void run(
                             () => tournaments.decide(detail.id, entry.id, "REJECTED"),
-                            "Entry declined.",
+                            t("entryDeclinedNotice"),
                           )
                         }
                       >
-                        Decline
+                        {t("challengeDecline")}
                       </button>
                     </>
                   ) : null}
@@ -186,11 +187,11 @@ export function TournamentEntries({
                                 decision: "ACCEPTED",
                                 expectedRevision: entry.invitationRevision!,
                               }),
-                            "Invitation accepted. Your team is entered.",
+                            t("invitationAccepted"),
                           )
                         }
                       >
-                        Accept invitation
+                        {t("invitationAccept")}
                       </button>
                       <button
                         type="button"
@@ -203,11 +204,11 @@ export function TournamentEntries({
                                 decision: "REJECTED",
                                 expectedRevision: entry.invitationRevision!,
                               }),
-                            "Invitation declined.",
+                            t("invitationDeclined"),
                           )
                         }
                       >
-                        Decline invitation
+                        {t("invitationDecline")}
                       </button>
                     </>
                   ) : null}
@@ -221,7 +222,7 @@ export function TournamentEntries({
                         )
                       }
                     >
-                      Coaching board
+                      {t("coachingBoard")}
                     </button>
                   ) : null}
                   {entry.canWithdraw ? (
@@ -232,11 +233,11 @@ export function TournamentEntries({
                       onClick={() =>
                         void run(
                           () => tournaments.withdraw(detail.id, entry.id),
-                          "Entry withdrawn.",
+                          t("entryWithdrawnNotice"),
                         )
                       }
                     >
-                      Withdraw
+                      {t("entryWithdraw")}
                     </button>
                   ) : null}
                 </span>

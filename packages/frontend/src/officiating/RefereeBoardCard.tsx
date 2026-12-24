@@ -38,6 +38,8 @@ export interface RefereeBoardCardProps {
   /** Upper-case phase label, e.g. "SECOND HALF". */
   readonly phaseLabel: string;
   readonly live: boolean;
+  /** Before kickoff an empty event list is left out instead of drawn as an empty box. */
+  readonly started?: boolean;
   readonly hideSubstitution?: boolean;
   readonly paused?: boolean;
   readonly clockLabel: string;
@@ -74,6 +76,7 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
     away,
     phaseLabel,
     live,
+    started = true,
     hideSubstitution = false,
     paused = false,
     clockLabel,
@@ -212,47 +215,49 @@ export function RefereeBoardCard(props: RefereeBoardCardProps) {
 
       {sheet}
 
-      <section className="referee-board-card__timeline" aria-label={copy.events}>
-        <header>
-          <h3 dir={textDirection}>{copy.events}</h3>
-          {events.length > 8 ? (
-            <button
-              type="button"
-              className="referee-board-panel__action"
-              aria-expanded={allEvents}
-              onClick={() => setAllEvents((shown) => !shown)}
-            >
-              {arabic
-                ? allEvents
-                  ? "آخر اللقطات"
-                  : "اللقطات الكل ›"
-                : allEvents
-                  ? "Recent events"
-                  : "All events ›"}
-            </button>
-          ) : null}
-        </header>
-        {events.length === 0 ? (
-          <p className="referee-board-card__empty" dir={textDirection}>
-            {copy.emptyEvents}
-          </p>
-        ) : (
-          <ol aria-label={copy.timeline} tabIndex={0}>
-            {(allEvents ? events : events.slice(0, 8)).map((event) => (
-              <li key={event.id}>
-                <span className="referee-board-card__minute">{event.minute}</span>
-                <span className="referee-board-card__event-icon">
-                  <RefereeEventIcon kind={event.kind} size={18} />
-                </span>
-                <span className="referee-board-card__event-copy" dir={textDirection}>
-                  <strong>{event.title}</strong>
-                  <span>{event.detail}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      {started || events.length ? (
+        <section className="referee-board-card__timeline" aria-label={copy.events}>
+          <header>
+            <h3 dir={textDirection}>{copy.events}</h3>
+            {events.length > 8 ? (
+              <button
+                type="button"
+                className="referee-board-panel__action"
+                aria-expanded={allEvents}
+                onClick={() => setAllEvents((shown) => !shown)}
+              >
+                {arabic
+                  ? allEvents
+                    ? "آخر اللقطات"
+                    : "اللقطات الكل ›"
+                  : allEvents
+                    ? "Recent events"
+                    : "All events ›"}
+              </button>
+            ) : null}
+          </header>
+          {events.length === 0 ? (
+            <p className="referee-board-card__empty" dir={textDirection}>
+              {copy.emptyEvents}
+            </p>
+          ) : (
+            <ol aria-label={copy.timeline} tabIndex={0}>
+              {(allEvents ? events : events.slice(0, 8)).map((event) => (
+                <li key={event.id}>
+                  <span className="referee-board-card__minute">{event.minute}</span>
+                  <span className="referee-board-card__event-icon">
+                    <RefereeEventIcon kind={event.kind} size={18} />
+                  </span>
+                  <span className="referee-board-card__event-copy" dir={textDirection}>
+                    <strong>{event.title}</strong>
+                    <span>{event.detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      ) : null}
 
       {(live || paused) && (clockControl || onOpenAddedTime || onOpenPeriodControls) && (
         <>

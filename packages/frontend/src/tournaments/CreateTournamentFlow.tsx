@@ -1,13 +1,7 @@
 import { footballFormatLabel } from "@hooma/contracts";
-import {
-  TOURNAMENT_LEAGUE_MAX_TEAMS,
-  tournamentVenueSelectionSchema,
-  type TournamentCreate,
-  type TournamentVenueSelection,
-} from "@hooma/contracts/tournaments";
-import type { PublicPitch } from "@hooma/contracts/pitch";
+import { TOURNAMENT_LEAGUE_MAX_TEAMS, type TournamentCreate } from "@hooma/contracts/tournaments";
 import { useHoomaTranslation } from "@hooma/ui";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { PlayChoices } from "../events/PlayChoices";
@@ -16,30 +10,15 @@ import { PlayFormatChoices } from "../events/PlayFormatChoices";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { PlayStepper } from "../events/PlayStepper";
 import { PlaySummary } from "../events/PlaySummary";
-import { PlayVenuePicker } from "../events/PlayVenuePicker";
 import { HoomaApiError } from "../http";
-import { createPitchApi } from "../pitch/api";
 import { useTeamsText } from "../teams/use-teams-text";
 import { detectDeviceTimezone } from "../time/device-timezone";
 import { createTournamentsApi } from "./api";
-import { TournamentCommunityChoice } from "./TournamentCommunityChoice";
+import { readTournamentVenue } from "./tournament-venue";
+import { TournamentVenuePicker } from "./TournamentVenuePicker";
 
 type Competition = NonNullable<TournamentCreate["competition"]>;
 type ExtraTimeMode = "OFF" | "STANDARD" | "GOLDEN_GOAL";
-
-/** The venue the form holds, or nothing when it is left for later. */
-export function readTournamentVenue(data: FormData): TournamentVenueSelection | null {
-  const read = (field: string) => String(data.get(field) ?? "").trim();
-  const name = read("venueName");
-  // A name alone still says where it is.
-  const address = read("address") || name;
-  const venue = read("placeId")
-    ? { kind: "PITCH", placeId: read("placeId") }
-    : read("communityId")
-      ? { kind: "COMMUNITY", communityId: read("communityId") }
-      : { kind: "ADDRESS", address, ...(name && name !== address && { name }) };
-  return tournamentVenueSelectionSchema.safeParse(venue).data ?? null;
-}
 
 /** Create tournament: four screens over one form, over the tournaments page. */
 export function CreateTournamentFlow({
@@ -54,7 +33,6 @@ export function CreateTournamentFlow({
   const { transport, protectedError, authenticationHref } = useHoomaFrontend();
   const navigate = useNavigate();
   const tournaments = useMemo(() => createTournamentsApi(transport), [transport]);
-  const [pitches, setPitches] = useState<PublicPitch[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [needsSignIn, setNeedsSignIn] = useState(false);
@@ -73,19 +51,6 @@ export function CreateTournamentFlow({
   const teams = Number(maxTeams);
   const matches = knockout ? teams - 1 : (teams * (teams - 1)) / 2;
   const signInHref = authenticationHref("/tournaments");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    createPitchApi(transport)
-      .list(controller.signal)
-      .then(
-        (rows) => {
-          if (!controller.signal.aborted) setPitches(rows);
-        },
-        () => undefined,
-      );
-    return () => controller.abort();
-  }, [transport]);
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -164,15 +129,7 @@ export function CreateTournamentFlow({
           }}
         >
           <PlayStep id="where" title={t("tournamentWhereTitle")} optional>
-            <PlayVenuePicker
-              pitches={pitches}
-              initialPlaceId=""
-              optional
-              extra={{
-                label: "HOOMA",
-                children: <TournamentCommunityChoice />,
-              }}
-            />
+            <TournamentVenuePicker saved={null} />
           </PlayStep>
           <PlayStep id="name" title={t("tournamentNameTitle")}>
             <label className="play-field">

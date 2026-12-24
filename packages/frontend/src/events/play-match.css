@@ -150,6 +150,11 @@
   appearance: textfield;
 }
 
+/* Its reserved room would push the number off centre. */
+.play-stepper > input::-webkit-inner-spin-button {
+  display: none;
+}
+
 @media (max-height: 830px) {
   .play-options--formats > .play-option:nth-child(n) {
     min-block-size: 74px;

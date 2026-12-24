@@ -24,6 +24,8 @@ type StepProps = {
   readonly children: ReactNode;
   /** The whole screen can be left for later: its answers are cleared and the flow moves on. */
   readonly optional?: boolean;
+  /** The screen was left for later: drop whatever it was prefilled with. */
+  readonly onSkip?: () => void;
 };
 
 /** Describes one screen of the flow; PlayStepFlow renders it. */
@@ -203,6 +205,7 @@ export function PlayStepFlow({
             type="button"
             className="play-steps__skip"
             onClick={() => {
+              steps[index]!.onSkip?.();
               setSkips((counts) => ({ ...counts, [current]: (counts[current] ?? 0) + 1 }));
               next();
             }}

@@ -81,6 +81,7 @@ export function TeamGameTacticsPanel({
             team={teams?.[side]}
             editable={tactics.editable[side] && !closed}
             onSaved={reload}
+            onGameChanged={gameChanged}
           />
         ))}
       </div>

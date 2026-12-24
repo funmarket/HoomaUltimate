@@ -1,10 +1,12 @@
 import { useRef, type MouseEvent, type TouchEvent } from "react";
-import { TeamExpandIcon, TeamMatchCard } from "@hooma/ui/team";
+import { TeamBadge, TeamExpandIcon, TeamMatchCard } from "@hooma/ui/team";
 import {
   knockoutAdvancement,
   type TournamentDetail,
   type TournamentMatch,
 } from "@hooma/contracts/tournaments";
+import { useHoomaTranslation } from "@hooma/ui";
+import { useTeamsText, type TeamsText } from "../teams/use-teams-text";
 import { formatKickoff, groupRounds, roundLabel } from "./tournament-format";
 import {
   matchKind,
@@ -17,6 +19,7 @@ import {
   type Side,
 } from "./tournament-bracket";
 import type { FixtureNavigation } from "./tournament-navigation";
+import "./tournament-bracket.css";
 
 /** Round by round: one round at a time, its fixtures as the shared match cards, and where the winners go. */
 export function TournamentBracket({
@@ -32,6 +35,7 @@ export function TournamentBracket({
   onOpenFull: () => void;
   onOpenFixture: (navigation: FixtureNavigation) => void;
 }) {
+  const t = useTeamsText();
   const entries: Entries = new Map(detail.entries.map((entry) => [entry.id, entry]));
   const rounds = groupRounds(detail.matches);
   const totalRounds = totalRoundsOf(detail.matches);
@@ -73,18 +77,18 @@ export function TournamentBracket({
   }
 
   return (
-    <section className="tournament-bracket" aria-label="Bracket">
+    <section className="tournament-bracket" aria-label={t("bracket")}>
       <div className="tournament-bracket__heading">
         <div>
-          <h2>Bracket</h2>
-          <p className="muted">See who plays next and follow the winner.</p>
+          <h2>{t("bracket")}</h2>
+          <p className="muted">{t("bracketHint")}</p>
         </div>
         {rounds.length > 0 ? (
           <button
             id="full-bracket-button"
             type="button"
             className="tournament-bracket__expand"
-            aria-label="Open full bracket"
+            aria-label={t("bracketOpenFull")}
             onClick={onOpenFull}
           >
             <TeamExpandIcon />
@@ -94,31 +98,28 @@ export function TournamentBracket({
 
       {rounds.length === 0 ? (
         <div className="tournaments-registration">
-          <p>
-            {detail.acceptedTeams} of {detail.maxTeams} teams accepted.
-          </p>
+          <p>{t("bracketAccepted", { count: detail.acceptedTeams, total: detail.maxTeams })}</p>
           <p className="muted">
-            The bracket appears when the organizer starts the tournament. Its fixtures come from the
-            accepted teams in seed order.
+            {t("bracketLater")} {t("bracketSeeds")}
           </p>
         </div>
       ) : (
         <>
-          <nav className="tournament-round-nav" aria-label="Rounds">
+          <nav className="tournament-round-nav" aria-label={t("rounds")}>
             <button
               type="button"
               className="tournament-round-nav__arrow"
-              aria-label="Previous round"
+              aria-label={t("roundPrevious")}
               disabled={index <= 0}
               onClick={() => onRound(roundNumbers[index - 1] ?? activeRound)}
             >
               ‹
             </button>
-            <strong aria-live="polite">{roundLabel(activeRound, totalRounds)}</strong>
+            <strong aria-live="polite">{roundLabel(t, activeRound, totalRounds)}</strong>
             <button
               type="button"
               className="tournament-round-nav__arrow"
-              aria-label="Next round"
+              aria-label={t("roundNext")}
               disabled={index < 0 || index >= roundNumbers.length - 1}
               onClick={() => onRound(roundNumbers[index + 1] ?? activeRound)}
             >
@@ -146,15 +147,15 @@ export function TournamentBracket({
           </ul>
 
           {next ? (
-            <section className="tournament-next" aria-label="Next round">
+            <section className="tournament-next" aria-label={t("roundNext")}>
               <div className="tournament-next__heading">
-                <strong>Next round: {roundLabel(next, totalRounds)}</strong>
+                <strong>{t("roundNextNamed", { round: roundLabel(t, next, totalRounds) })}</strong>
                 <button
                   type="button"
                   className="tournament-next__view"
                   onClick={() => onRound(next)}
                 >
-                  View ›
+                  {t("roundView")} ›
                 </button>
               </div>
               <ul onClick={openCard}>
@@ -165,10 +166,12 @@ export function TournamentBracket({
                         className="tournament-next__match"
                         href={`/tournaments/${encodeURIComponent(detail.id)}/matches/${encodeURIComponent(match.id)}`}
                       >
-                        {fixtureLine(match, entries, totalRounds)}
+                        <NextMatch match={match} entries={entries} totalRounds={totalRounds} />
                       </a>
                     ) : (
-                      fixtureLine(match, entries, totalRounds)
+                      <span className="tournament-next__match">
+                        <NextMatch match={match} entries={entries} totalRounds={totalRounds} />
+                      </span>
                     )}
                   </li>
                 ))}
@@ -176,9 +179,7 @@ export function TournamentBracket({
             </section>
           ) : null}
           {roundNumbers.length > 1 ? (
-            <p className="muted tournament-bracket__hint">
-              Swipe between rounds or use the arrows.
-            </p>
+            <p className="muted tournament-bracket__hint">{t("bracketSwipe")}</p>
           ) : null}
         </>
       )}
@@ -187,16 +188,42 @@ export function TournamentBracket({
 }
 
 /** "Carthage FC vs Winner of Semifinals 2", naming only what the server has recorded. */
-function fixtureLine(match: TournamentMatch, entries: Entries, totalRounds: number) {
-  const parts = (["home", "away"] as const).map((side: Side) => {
-    const text = sideText(match, side, entries, totalRounds);
-    return text.name ?? text.placeholder;
-  });
-  return `${parts[0]} vs ${parts[1]}`;
+function NextMatch({
+  match,
+  entries,
+  totalRounds,
+}: {
+  match: TournamentMatch;
+  entries: Entries;
+  totalRounds: number;
+}) {
+  const t = useTeamsText();
+  const side = (at: Side) => {
+    const { name, placeholder } = sideText(t, match, at, entries, totalRounds);
+    const entry = entries.get((at === "home" ? match.homeEntryId : match.awayEntryId) ?? "");
+    return (
+      <span className="tournament-next__side">
+        {name ? (
+          <TeamBadge
+            name={name}
+            src={entry?.team?.badgeUrl ?? null}
+            className="tournament-next__crest"
+          />
+        ) : null}
+        <span dir="auto">{name ?? placeholder}</span>
+      </span>
+    );
+  };
+  return (
+    <>
+      {side("home")} <small>{t("versus")}</small> {side("away")}
+    </>
+  );
 }
 
 /** "Winner meets Carthage FC" when the other side of the next match is already decided, else where it goes. */
 function opponentAhead(
+  t: TeamsText,
   match: TournamentMatch,
   detail: TournamentDetail,
   entries: Entries,
@@ -209,8 +236,8 @@ function opponentAhead(
   const otherId = target ? (slot?.side === "home" ? target.awayEntryId : target.homeEntryId) : null;
   const other = otherId ? entries.get(otherId)?.team?.name : undefined;
   return other
-    ? `Winner meets ${other}`
-    : `Winner advances to ${roundLabel(match.round + 1, totalRounds)}`;
+    ? t("winnerMeets", { team: other })
+    : t("winnerAdvances", { round: roundLabel(t, match.round + 1, totalRounds) });
 }
 
 export function RoundCard({
@@ -226,38 +253,40 @@ export function RoundCard({
   totalRounds: number;
   href: string;
 }) {
+  const t = useTeamsText();
+  const { language } = useHoomaTranslation();
   const kind = matchKind(match);
-  const status = matchStatus(match, kind);
+  const status = matchStatus(t, match, kind);
   const side = (entryId: string | null) => {
     const entry = entryId ? entries.get(entryId) : undefined;
     if (!entry) return null;
     return entry.team
       ? { id: entry.team.id, name: entry.team.name, badgeUrl: entry.team.badgeUrl }
-      : { id: entry.id, name: "Unavailable team", badgeUrl: null };
+      : { id: entry.id, name: t("unavailableTeam"), badgeUrl: null };
   };
   const home = side(match.homeEntryId);
   const away = side(match.awayEntryId);
-  const homeText = sideText(match, "home", entries, totalRounds);
-  const awayText = sideText(match, "away", entries, totalRounds);
+  const homeText = sideText(t, match, "home", entries, totalRounds);
+  const awayText = sideText(t, match, "away", entries, totalRounds);
   const winner = match.winnerEntryId ? entries.get(match.winnerEntryId) : undefined;
-  const winnerName = winner?.team?.name ?? "Unavailable team";
+  const winnerName = winner?.team?.name ?? t("unavailableTeam");
   const next = nextRoundOf(match.round, totalRounds);
-  const pens = shootoutOf(match, entries)?.statement ?? null;
+  const pens = shootoutOf(t, match, entries)?.statement ?? null;
 
   // Only a recorded winner is named as advancing; an open match says where its winner goes.
   let advance: string | null = null;
   if (next !== null) {
     advance = winner
-      ? `${winnerName} advances to ${roundLabel(next, totalRounds)}`
-      : opponentAhead(match, detail, entries, totalRounds);
+      ? t("teamAdvances", { team: winnerName, round: roundLabel(t, next, totalRounds) })
+      : opponentAhead(t, match, detail, entries, totalRounds);
   } else if (winner) {
-    advance = `${winnerName} won the ${roundLabel(match.round, totalRounds).toLowerCase()}`;
+    advance = t("teamWonFinal", { team: winnerName });
   }
   const message = [pens, advance].filter(Boolean).join(" · ") || null;
 
   return (
     <TeamMatchCard
-      eyebrow={`${roundLabel(match.round, totalRounds)} · ${match.position}`}
+      eyebrow={`${roundLabel(t, match.round, totalRounds)} · ${match.position}`}
       statusLabel={status.label}
       statusTone={status.tone}
       home={home}
@@ -269,10 +298,10 @@ export function RoundCard({
       }
       dateLabel={
         kind === "bye"
-          ? "No match is played"
+          ? t("matchNotPlayed")
           : match.scheduledAt
-            ? formatKickoff(match.scheduledAt)
-            : "Not scheduled"
+            ? formatKickoff(match.scheduledAt, language)
+            : t("matchUnscheduled")
       }
       venue={match.venueLabel}
       message={message}

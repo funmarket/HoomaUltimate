@@ -18,7 +18,14 @@ const person = (id: string, name: string) => ({
   id,
   side: "HOME",
   source: "TEAM_PLAYER",
-  user: { id: `u-${id}`, presentation: { displayName: name, username: name.toLowerCase() } },
+  user: {
+    id: `u-${id}`,
+    presentation: {
+      displayName: name,
+      username: name.toLowerCase(),
+      photoUrl: id === "h1" || id === "a1" ? `/media/${id}.jpg` : null,
+    },
+  },
 });
 
 const side = (prefix: string) => ({
@@ -66,6 +73,7 @@ test("tactics panel edits only the managed side and saves through the game forma
   const posts: string[] = [];
   let checkedIn = false;
   let reads = 0;
+  let format = "FIVE_V_FIVE";
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.pathname === "/api/v1/teams/games/g1/check-ins")
@@ -125,7 +133,7 @@ test("tactics panel edits only the managed side and saves through the game forma
         game: {
           id: "g1",
           kind: "CHALLENGE",
-          format: "FIVE_V_FIVE",
+          format,
           status: "CONFIRMED",
           homeTeamId: "t-h",
           awayTeamId: "t-a",
@@ -135,6 +143,10 @@ test("tactics panel edits only the managed side and saves through the game forma
       });
     }
     if (url.pathname.endsWith("/guest-invites")) return json([]);
+    if (url.pathname === "/api/v1/teams/games/g1/format" && init?.method === "PUT") {
+      format = JSON.parse(String(init.body)).format;
+      return json({ format });
+    }
     if (init?.method === "PUT") {
       puts.push({ path: url.pathname, body: JSON.parse(String(init.body)) });
       return json({ id: "new" });
@@ -156,6 +168,22 @@ test("tactics panel edits only the managed side and saves through the game forma
   assert.ok(!away.querySelector("select, input, button"), "opponent side is read-only");
   assert.ok(away.textContent?.includes("view only"));
 
+  // Both sides keep the Team stadium: profile photos on the pitch, and the managed side
+  // changes its players on the pitch itself.
+  for (const [board, id] of [
+    [home, "h1"],
+    [away, "a1"],
+  ] as const) {
+    const pitch = board.querySelector(".formation-pitch--artwork") as HTMLElement;
+    assert.equal(pitch.querySelectorAll(".formation-slot--game").length, 5);
+    assert.match(pitch.querySelector("img")?.getAttribute("src") ?? "", new RegExp(`${id}\\.jpg`));
+  }
+  assert.equal(home.querySelectorAll(".formation-pitch--artwork select").length, 5);
+  // One control per position: the player is named once and picked from that same spot.
+  for (const slot of home.querySelectorAll(".formation-slot--game")) {
+    assert.equal(slot.querySelectorAll("button, select").length, 1);
+    assert.ok(slot.querySelector("select.formation-slot__picker"));
+  }
   const save = [...home.querySelectorAll("button")].find((b) => b.textContent === "Save draft");
   assert.ok(save);
   rtl.fireEvent.click(save);
@@ -169,23 +197,26 @@ test("tactics panel edits only the managed side and saves through the game forma
   await view.findByText("Draft saved.");
   await rtl.waitFor(() => assert.equal(reads, 2));
   await rtl.act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-  rtl.fireEvent.click(rtl.within(home).getByRole("button", { name: "1-2-1" }));
-  rtl.fireEvent.click(rtl.within(home).getByRole("checkbox", { name: "h6" }));
+  rtl.fireEvent.change(rtl.within(home).getByLabelText("Formation"), {
+    target: { value: "1-2-1" },
+  });
+  // Choosing a benched player on the pitch brings that player on and off the bench.
   rtl.fireEvent.change(rtl.within(home).getByLabelText("Role of starter 2"), {
     target: { value: "CB" },
   });
   const publish = rtl.within(home).getByText("Publish formation") as HTMLButtonElement;
   const second = rtl.within(home).getByLabelText("Starter 2");
+  assert.ok(second.closest(".formation-pitch--artwork"), "players are chosen on the pitch");
   rtl.fireEvent.change(second, { target: { value: "" } });
   assert.ok(publish.disabled);
-  rtl.fireEvent.change(second, { target: { value: "h2" } });
+  rtl.fireEvent.change(second, { target: { value: "h6" } });
   rtl.fireEvent.click(publish);
   await rtl.waitFor(() => assert.equal(puts.length, 2));
   assert.equal(puts[1]?.body.published, true);
   assert.equal(puts[1]?.body.formation, "1-2-1");
   assert.deepEqual(puts[1]?.body.bench, []);
   const saved = puts[1]?.body.slots as Array<{ participantId: string; position: string }>;
-  assert.equal(saved[1]?.participantId, "h2");
+  assert.equal(saved[1]?.participantId, "h6");
   assert.equal(saved[1]?.position, "CB");
 
   // Matchday sections reuse the same panel: check-in, schedule answer, squad add.
@@ -204,5 +235,48 @@ test("tactics panel edits only the managed side and saves through the game forma
     assert.ok(posts.includes("/api/v1/teams/games/g1/schedule-proposals/p1/accept"));
     assert.ok(posts.includes('/api/v1/teams/games/g1/sides/HOME/participants {"userId":"u-new"}'));
   });
+
+  // Another match size reshapes the managed board and keeps an unsaved choice.
+  rtl.fireEvent.change(rtl.within(home).getByLabelText("Starter 1"), { target: { value: "" } });
+  rtl.fireEvent.change(rtl.within(home).getByLabelText("Match size"), {
+    target: { value: "SIX_V_SIX" },
+  });
+  await rtl.waitFor(() =>
+    assert.equal(home.querySelectorAll(".formation-pitch--artwork select").length, 6),
+  );
+  assert.equal(format, "SIX_V_SIX");
+  assert.equal((rtl.within(home).getByLabelText("Starter 1") as HTMLSelectElement).value, "");
+  assert.equal((rtl.within(home).getByLabelText("Starter 2") as HTMLSelectElement).value, "h6");
+  assert.equal((rtl.within(home).getByLabelText("Formation") as HTMLSelectElement).value, "2-2-1");
+  // The picker is Play's own list, by the same names; the match keeps its custom layout too.
+  rtl.fireEvent.change(rtl.within(home).getByLabelText("Match size"), {
+    target: { value: "SEVEN_V_SEVEN" },
+  });
+  await rtl.waitFor(() =>
+    assert.equal(home.querySelectorAll(".formation-pitch--artwork select").length, 7),
+  );
+  const shapes = rtl.within(home).getByLabelText("Formation") as HTMLSelectElement;
+  assert.deepEqual(
+    [...shapes.options].map((option) => option.text),
+    ["Classic 3 - 1 - 2", "2 - 3 - 1", "3 - 2 - 1", "2 - 2 - 2", "Custom"],
+  );
+  assert.equal(shapes.value, "3-1-2");
+  // Neighbours in a line share its width, so a name can never run into the next one.
+  const spots = [...home.querySelectorAll<HTMLElement>(".formation-slot--game")].map((slot) => ({
+    x: Number.parseFloat(slot.style.left),
+    y: Number.parseFloat(slot.style.top),
+    room: Number.parseFloat(slot.style.maxWidth),
+  }));
+  let neighbours = 0;
+  for (const spot of spots)
+    for (const other of spots) {
+      if (other === spot || other.x === spot.x || Math.abs(other.y - spot.y) >= 12) continue;
+      neighbours += 1;
+      assert.ok(
+        spot.room <= Math.abs(other.x - spot.x) + 0.001,
+        `${spot.x},${spot.y}: ${spot.room}`,
+      );
+    }
+  assert.ok(neighbours > 0);
   rtl.cleanup();
 });

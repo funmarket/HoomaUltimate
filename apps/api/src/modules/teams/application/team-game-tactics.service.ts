@@ -1,5 +1,6 @@
+import type { FootballFormatInput } from "@hooma/contracts";
 import type { TeamGameFormationInput, TeamGameSide } from "@hooma/contracts/team-games";
-import { validateGameFormation } from "../domain/team-game-formation-policy.js";
+import { gameFormationError, validateGameFormation } from "../domain/team-game-formation-policy.js";
 import { TeamError } from "../domain/team-error.js";
 import type { TeamGameTacticsRepository } from "./team-game-tactics.repository.js";
 
@@ -57,9 +58,18 @@ export class TeamGameTacticsService {
     await this.access.requireManageLineup(userId, teamId);
     const participantIds = new Set(await this.repository.listSideParticipantIds(gameId, side));
     const violation = validateGameFormation(formation, game.format, participantIds);
-    if (violation)
-      throw new TeamError(400, `TEAM_GAME_FORMATION_${violation}`, violationText(violation));
+    if (violation) throw gameFormationError(violation);
     return this.repository.saveFormation({ gameId, teamId, side, userId, formation });
+  }
+
+  /** The match size belongs to the match, so either side's lineup manager changes it for both. */
+  async changeFormat(userId: string, gameId: string, format: FootballFormatInput) {
+    const { editable } = await this.matchTactics(userId, gameId);
+    if (!editable.HOME && !editable.AWAY)
+      throw new TeamError(403, "TEAM_CAPABILITY_REQUIRED", "You cannot change this match");
+    if (!(await this.repository.changeFormat(gameId, format)))
+      throw new TeamError(409, "TEAM_GAME_STARTED", "The match has started, so its size is fixed");
+    return { format };
   }
 
   private async requireGame(gameId: string) {
@@ -75,20 +85,5 @@ export class TeamGameTacticsService {
     } catch {
       return false;
     }
-  }
-}
-
-function violationText(violation: string): string {
-  switch (violation) {
-    case "FORMAT_MISMATCH":
-      return "Formation match format must equal the game's format";
-    case "PARTICIPANT_NOT_ON_SIDE":
-      return "Only this side's selected players can be placed in the formation";
-    case "PARTICIPANT_DUPLICATE":
-      return "A player cannot appear twice in the formation";
-    case "BENCH_OVERLAPS_STARTERS":
-      return "A player cannot be both a starter and on the bench";
-    default:
-      return "Assign every starter before publishing the formation";
   }
 }

@@ -1,0 +1,151 @@
+/* League table: one quiet theme surface with hairlines. Only the crests, the leader and the points stand
+   out. */
+.tournament-table {
+  --table-columns: 28px 32px minmax(0, 1fr) repeat(4, 24px) 36px 36px;
+
+  overflow: clip;
+  border-radius: 14px;
+  background: var(--teams-panel);
+  color: var(--teams-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.tournament-table > ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tournament-table__head,
+.tournament-table summary {
+  display: grid;
+  grid-template-columns: var(--table-columns);
+  align-items: center;
+  padding-inline: 10px;
+}
+
+.tournament-table__head {
+  min-block-size: 44px;
+  color: var(--teams-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.tournament-table__head > abbr {
+  text-decoration: none;
+}
+
+.tournament-table__head > [data-figure="points"] {
+  color: var(--teams-text);
+  font-weight: 700;
+}
+
+/* Over its column in every language: Arabic text does not mirror the table. */
+.tournament-table__team {
+  grid-column: 1 / 4;
+  text-align: left;
+}
+
+.tournament-table li {
+  border-block-start: 1px solid color-mix(in srgb, var(--teams-line) 45%, transparent);
+}
+
+.tournament-table summary {
+  min-block-size: 56px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.tournament-table summary::-webkit-details-marker {
+  display: none;
+}
+
+.tournament-table summary:focus-visible {
+  outline: 2px solid var(--teams-accent);
+  outline-offset: -3px;
+}
+
+.tournament-table__rank {
+  font-size: 16px;
+}
+
+[data-leader] .tournament-table__rank {
+  color: var(--teams-accent);
+  font-weight: 700;
+}
+
+.tournament-table__crest {
+  inline-size: 30px;
+  min-inline-size: 30px;
+  block-size: 30px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  font-size: 12px;
+}
+
+.tournament-table__name {
+  padding-inline: 10px 4px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.tournament-table__figure {
+  position: relative;
+  font-size: 16px;
+  text-align: center;
+}
+
+/* Named for screen readers; the header names it for the eye. */
+.tournament-table__figure > small {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tournament-table__figure[data-figure="points"] {
+  font-weight: 800;
+}
+
+.tournament-table__record {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 4px 10px 14px;
+  text-align: center;
+}
+
+.tournament-table__record > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.tournament-table__record dt {
+  color: var(--teams-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.tournament-table__record dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* No room for every column: won, drawn and lost stay behind the row. */
+@media (max-width: 374px) {
+  .tournament-table {
+    --table-columns: 28px 32px minmax(0, 1fr) 26px 38px 36px;
+  }
+
+  .tournament-table
+    :is(.tournament-table__head, summary)
+    > :is([data-figure="won"], [data-figure="drawn"], [data-figure="lost"]) {
+    display: none;
+  }
+}

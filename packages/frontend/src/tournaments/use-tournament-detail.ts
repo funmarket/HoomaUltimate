@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TournamentDetail } from "@hooma/contracts/tournaments";
-import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
+import { useTeamsFailure, useTeamsText } from "../teams/use-teams-text";
 import type { createTournamentsApi } from "./api";
 
 /**
@@ -14,9 +14,10 @@ export function useTournamentDetail(
   tournaments: ReturnType<typeof createTournamentsApi>,
   tournamentId: string,
 ) {
-  const { protectedError } = useHoomaFrontend();
-  const errorText = useRef(protectedError);
-  errorText.current = protectedError;
+  const failure = useTeamsFailure();
+  const t = useTeamsText();
+  const staleNote = useRef("");
+  staleNote.current = t("tournamentStale");
   const [detail, setDetail] = useState<TournamentDetail | null>(null);
   const [error, setError] = useState("");
   // The match an action failed on, so its editor can show the reason beside the fields being edited.
@@ -46,10 +47,10 @@ export function useTournamentDetail(
       if (controller.signal.aborted) return "superseded";
       const api = reason instanceof HoomaApiError ? reason : null;
       setRetryable(api === null || (api.status !== 403 && api.status !== 404));
-      setError(errorText.current(reason, "The tournament could not be loaded"));
+      setError(failure(reason, "tournamentLoadFailed"));
       return "failed";
     }
-  }, [tournaments, tournamentId]);
+  }, [tournaments, tournamentId, failure]);
 
   useEffect(() => {
     void refresh();
@@ -67,7 +68,7 @@ export function useTournamentDetail(
       try {
         await action();
       } catch (reason) {
-        setError(errorText.current(reason, "That could not be completed"));
+        setError(failure(reason, "tournamentActionFailed"));
         setErrorScope(scope ?? null);
         acting.current = false;
         setBusy(false);
@@ -77,7 +78,7 @@ export function useTournamentDetail(
       const outcome = await refresh();
       if (outcome === "failed") {
         setStale(true);
-        setNotice(`${done} The details shown may be out of date.`);
+        setNotice(`${done} ${staleNote.current}`);
       } else {
         setNotice(done);
       }
@@ -85,7 +86,7 @@ export function useTournamentDetail(
       setBusy(false);
       return true;
     },
-    [refresh],
+    [refresh, failure],
   );
 
   const fail = useCallback((message: string, scope?: string) => {

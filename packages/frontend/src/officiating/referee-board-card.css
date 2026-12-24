@@ -1,4 +1,4 @@
-/* The portrait Referee Board. Phone first (320–430 CSS px); wider screens only widen the same single column. */
+/* The Referee Board: one column that fills its page lane; the pitch-side console holds it to phone width. */
 .referee-board-card {
   --rb-accent: var(--hooma-palette-accent);
   --rb-amber: var(--hooma-paper-warning, var(--app-warning));
@@ -6,8 +6,6 @@
   display: grid;
   gap: 12px;
   width: 100%;
-  max-width: 430px;
-  margin: 0 auto;
   padding: 12px;
   box-sizing: border-box;
   border: 1px solid var(--rb-line);
@@ -286,9 +284,8 @@
 .referee-board-card__timeline {
   display: grid;
   gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--rb-line);
-  border-radius: 14px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--rb-line);
 }
 
 .referee-board-card__timeline h3 {

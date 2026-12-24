@@ -78,6 +78,12 @@
   align-items: start;
   gap: 8px;
 }
+.team-match-card__title {
+  font-size: 20px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .team-match-card__side {
   display: grid;
   justify-items: center;

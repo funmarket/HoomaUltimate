@@ -15,19 +15,27 @@ type VenueChoice = { kind: "PITCH"; id: string } | { kind: "MANUAL" } | { kind: 
 export function PlayVenuePicker({
   pitches,
   initialPlaceId,
+  initialPlaceName,
   initialManualVenue,
   optional = false,
   extra,
 }: {
   readonly pitches: readonly PublicPitch[];
   readonly initialPlaceId: string;
+  /** Names the initial pitch while the list loads, or once the list no longer holds it. */
+  readonly initialPlaceName?: string | undefined;
   readonly initialManualVenue?:
     | { readonly name: string; readonly address: string; readonly pin?: ManualVenue["pin"] }
     | undefined;
   /** The venue may be left open. */
   readonly optional?: boolean;
   /** A third kind of venue, with its own fields. */
-  readonly extra?: { readonly label: string; readonly children: ReactNode };
+  readonly extra?: {
+    readonly label: string;
+    readonly children: ReactNode;
+    /** The venue already saved is of this kind. */
+    readonly initial?: boolean;
+  };
 }) {
   const { t } = useHoomaTranslation("play");
   const [manualVenue, setManualVenue] = useState<ManualVenue>({
@@ -36,7 +44,11 @@ export function PlayVenuePicker({
     pin: initialManualVenue?.pin ?? null,
   });
   const [choice, setChoice] = useState<VenueChoice | undefined>(
-    initialManualVenue || !initialPlaceId ? { kind: "MANUAL" } : undefined,
+    extra?.initial
+      ? { kind: "EXTRA" }
+      : initialManualVenue || !initialPlaceId
+        ? { kind: "MANUAL" }
+        : undefined,
   );
   const [query, setQuery] = useState("");
   // The pitch stays chosen while the other tab is looked at.
@@ -47,10 +59,13 @@ export function PlayVenuePicker({
   const manual = choice?.kind === "MANUAL";
   const other = choice?.kind === "EXTRA";
   const onPitch = !manual && !other;
-  const selected = !onPitch
-    ? null
-    : (pitches.find(({ place }) => place.id === (choice?.kind === "PITCH" ? choice.id : picked))
-        ?.place ?? null);
+  const pitchId = choice?.kind === "PITCH" ? choice.id : picked;
+  const listed = onPitch ? pitches.find(({ place }) => place.id === pitchId)?.place : undefined;
+  const selected =
+    listed ??
+    (onPitch && initialPlaceName && pitchId === initialPlaceId
+      ? { id: initialPlaceId, name: initialPlaceName }
+      : null);
   const matchingPitches = pitches.filter(({ place }) => matchesPlaceQuery(place, query));
 
   function close() {
@@ -162,17 +177,17 @@ export function PlayVenuePicker({
       {selected ? (
         <>
           <input type="hidden" name="placeId" value={selected.id} />
-          {hasMapCoordinates(selected) ? (
+          {listed && hasMapCoordinates(listed) ? (
             <div>
               <PlaceLocationMap
-                key={selected.id}
-                place={selected}
+                key={listed.id}
+                place={listed}
                 onDemand
                 markerSrc="/brand/map-pin-play-venue.svg"
               />
               <a
                 className="hooma-outline-control hooma-action"
-                href={openStreetMapHref(selected)}
+                href={openStreetMapHref(listed)}
                 target="_blank"
                 rel="noreferrer"
               >

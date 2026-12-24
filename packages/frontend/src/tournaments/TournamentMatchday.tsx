@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import { TeamMatchCard } from "@hooma/ui/team";
 import type { TournamentDetail, TournamentMatch } from "@hooma/contracts/tournaments";
-import { fixtureRoundLabel, formatKickoff, viewerTimeZone } from "./tournament-format";
+import { useHoomaTranslation } from "@hooma/ui";
+import { useTeamsText } from "../teams/use-teams-text";
+import { dateLocale, fixtureRoundLabel, formatKickoff, viewerTimeZone } from "./tournament-format";
 
 /** A bye advances without a played score: it is not a fixture a spectator can attend. */
 function isBye(match: TournamentMatch): boolean {
@@ -22,6 +24,9 @@ export function TournamentMatchday({
   detail: TournamentDetail;
   onOpen: (match: TournamentMatch) => void;
 }) {
+  const t = useTeamsText();
+  const unavailable = t("unavailableTeam");
+  const { language } = useHoomaTranslation();
   const viewer = viewerTimeZone();
   const zoneSuffix = viewer.known ? "" : " UTC";
   const sides = useMemo(
@@ -31,10 +36,10 @@ export function TournamentMatchday({
           entry.id,
           entry.team
             ? { id: entry.team.id, name: entry.team.name, badgeUrl: entry.team.badgeUrl }
-            : { id: entry.id, name: "Unavailable team", badgeUrl: null },
+            : { id: entry.id, name: unavailable, badgeUrl: null },
         ]),
       ),
-    [detail.entries],
+    [detail.entries, unavailable],
   );
   const totalRounds = Math.max(1, ...detail.matches.map((match) => match.round));
   const fixtures = detail.matches.filter((match) => !isBye(match));
@@ -56,7 +61,7 @@ export function TournamentMatchday({
     const key = new Intl.DateTimeFormat("en-CA", { timeZone: viewer.zone }).format(instant);
     const day = days.get(key) ?? {
       label:
-        new Intl.DateTimeFormat(undefined, {
+        new Intl.DateTimeFormat(dateLocale(language), {
           timeZone: viewer.zone,
           weekday: "long",
           day: "numeric",
@@ -69,23 +74,25 @@ export function TournamentMatchday({
   }
 
   const side = (entryId: string | null): Side =>
-    entryId
-      ? (sides.get(entryId) ?? { id: entryId, name: "Unavailable team", badgeUrl: null })
-      : null;
+    entryId ? (sides.get(entryId) ?? { id: entryId, name: unavailable, badgeUrl: null }) : null;
 
   const card = (match: TournamentMatch) => {
     const played = match.homeScore !== null && match.awayScore !== null;
     return (
       <TeamMatchCard
         key={match.id}
-        eyebrow={`${fixtureRoundLabel(match.round, totalRounds, detail.competition)} · ${match.position}`}
-        statusLabel={played ? "Final" : match.scheduledAt ? "To play" : "Not scheduled"}
+        eyebrow={`${fixtureRoundLabel(t, match.round, totalRounds, detail.competition)} · ${match.position}`}
+        statusLabel={t(
+          played ? "gameScoreFinal" : match.scheduledAt ? "matchToPlay" : "matchUnscheduled",
+        )}
         statusTone={played ? "accent" : "neutral"}
         home={side(match.homeEntryId)}
         away={side(match.awayEntryId)}
-        openLabel="To be decided"
+        openLabel={t("matchUndecided")}
         centerLabel={played ? `${match.homeScore}-${match.awayScore}` : "VS"}
-        dateLabel={match.scheduledAt ? formatKickoff(match.scheduledAt) : "Not scheduled"}
+        dateLabel={
+          match.scheduledAt ? formatKickoff(match.scheduledAt, language) : t("matchUnscheduled")
+        }
         venue={match.venueLabel}
       >
         <button
@@ -93,14 +100,14 @@ export function TournamentMatchday({
           className="hooma-outline-control hooma-action"
           onClick={() => onOpen(match)}
         >
-          Open fixture
+          {t("fixtureOpen")}
         </button>
       </TeamMatchCard>
     );
   };
 
   if (fixtures.length === 0) {
-    return <p className="muted">Fixtures appear here once the organizer starts the tournament.</p>;
+    return <p className="muted">{t("fixturesLater")}</p>;
   }
 
   return (
@@ -112,8 +119,8 @@ export function TournamentMatchday({
         </section>
       ))}
       {undated.length > 0 ? (
-        <section aria-label="Not scheduled">
-          <h3>Not scheduled</h3>
+        <section aria-label={t("matchUnscheduled")}>
+          <h3>{t("matchUnscheduled")}</h3>
           {undated.map(card)}
         </section>
       ) : null}

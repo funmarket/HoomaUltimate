@@ -3,16 +3,15 @@ import type { TeamGameFormationInput, TeamGameSide } from "@hooma/contracts/team
 import { useMemo, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import {
-  FORMATIONS,
   formationFitsFormat,
   type FootballFormat,
   type PositionRole,
 } from "./team-formation-presets";
 import { createTeamGameApi, type TeamGameParticipantView } from "./team-game-api";
-import { participantName, withFormation, type TeamGameDraft } from "./team-game-lineup";
+import { participantName, type TeamGameDraft } from "./team-game-lineup";
 import { useTeamsFailure, useTeamsText } from "./use-teams-text";
 
-/** Shape, starters and bench of one side. The pitch above shows every change as it is made. */
+/** Roles and bench of one side. Shape and players are chosen on the pitch above. */
 export function TeamGameFormationEditor({
   gameId,
   side,
@@ -39,20 +38,19 @@ export function TeamGameFormationEditor({
   const [busy, setBusy] = useState(false);
 
   const starters = draft.slots.flatMap((slot) => (slot.participantId ? [slot.participantId] : []));
-  const used = new Set([...starters, ...draft.bench]);
   const complete = starters.length === draft.slots.length;
   const validShape = formationFitsFormat(draft.formation, format);
-  const shape = FORMATIONS[format].includes(draft.formation) ? draft.formation : "CUSTOM";
   const spare = participants.filter((participant) => !starters.includes(participant.id));
 
-  const changeSlot = (
-    index: number,
-    change: { participantId: string | null } | { position: PositionRole },
-  ) =>
+  const nameOf = (participantId: string | null) => {
+    const player = participants.find(({ id }) => id === participantId);
+    return player ? participantName(player, t("hoomaPlayer")) : t("gameChoosePlayer");
+  };
+  const changeRole = (index: number, position: PositionRole) =>
     onDraft((current) => ({
       ...current,
       slots: current.slots.map((slot, slotIndex) =>
-        slotIndex === index ? { ...slot, ...change } : slot,
+        slotIndex === index ? { ...slot, position } : slot,
       ),
     }));
 
@@ -89,49 +87,17 @@ export function TeamGameFormationEditor({
   return (
     <section className="team-game__panel" aria-label={t("gameLineup")}>
       <h4>{t("gameLineup")}</h4>
-      <div className="team-game__chips" role="group" aria-label={t("gameFormation")}>
-        {FORMATIONS[format].map((choice) => (
-          <button
-            key={choice}
-            type="button"
-            className="team-game__chip"
-            aria-pressed={shape === choice}
-            onClick={() => onDraft((current) => withFormation(current, choice, format))}
-          >
-            {choice === "CUSTOM" ? t("gameCustomShape") : <bdi>{choice}</bdi>}
-          </button>
-        ))}
-      </div>
       <ol className="team-game__starters">
         {draft.slots.map((slot, index) => (
           <li key={index}>
-            <span className="team-game__number" aria-hidden="true">
-              {index + 1}
-            </span>
-            <select
-              className="team-game__field"
-              aria-label={t("gameStarter", { number: index + 1 })}
-              value={slot.participantId ?? ""}
-              onChange={(event) => changeSlot(index, { participantId: event.target.value || null })}
-            >
-              <option value="">{t("gameChoosePlayer")}</option>
-              {participants.map((participant) => (
-                <option
-                  key={participant.id}
-                  value={participant.id}
-                  disabled={used.has(participant.id) && slot.participantId !== participant.id}
-                >
-                  {participantName(participant, t("hoomaPlayer"))}
-                </option>
-              ))}
-            </select>
+            <bdi data-open={slot.participantId ? undefined : true}>
+              {nameOf(slot.participantId)}
+            </bdi>
             <select
               className="team-game__field"
               aria-label={t("gameStarterRole", { number: index + 1 })}
               value={slot.position}
-              onChange={(event) =>
-                changeSlot(index, { position: event.target.value as PositionRole })
-              }
+              onChange={(event) => changeRole(index, event.target.value as PositionRole)}
             >
               {TEAM_POSITION_ROLES.map((role) => (
                 <option key={role} value={role}>

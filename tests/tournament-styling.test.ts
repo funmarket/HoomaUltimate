@@ -2,10 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const css = readFileSync(
-  new URL("../packages/frontend/src/tournaments/tournaments.css", import.meta.url),
-  "utf8",
-);
+const css = ["tournaments", "tournament-table", "tournament-bracket", "tournament-result"]
+  .map((file) =>
+    readFileSync(
+      new URL(`../packages/frontend/src/tournaments/${file}.css`, import.meta.url),
+      "utf8",
+    ),
+  )
+  .join("\n");
 
 test("tournament styling uses theme tokens only: no hex or rgba colours", () => {
   assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/);
@@ -71,8 +75,8 @@ test("Tournament entry team identities link only when a real Team exists", () =>
   );
   assert.ok(entries.includes("to={`/teams/${encodeURIComponent(entry.team.id)}`}"));
   assert.ok(entries.includes("entry.team ? ("));
-  assert.match(entries, /UNAVAILABLE/);
-  assert.match(entries, /View team <ArrowRight aria-hidden="true" \/>/);
+  assert.match(entries, /t\("unavailableTeam"\)/);
+  assert.match(entries, /\{t\("view"\)\} <ArrowRight aria-hidden="true" \/>/);
   assert.match(entries, /<\/Link>[\s\S]*?<span className="tournaments-actions">/);
   assert.equal(
     (entries.match(/state=\{\{ returnTo, returnState: \{ tab: "teams" \} \}\}/g) ?? []).length,

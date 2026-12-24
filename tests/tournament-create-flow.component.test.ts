@@ -64,7 +64,7 @@ test("Create tournament sends every answer and clamps a League to 16 teams", asy
 test("the tournament venue is read from whichever kind was chosen", async () => {
   await openFlowDom(() => []);
   const { readTournamentVenue } =
-    await import("../packages/frontend/src/tournaments/CreateTournamentFlow.js");
+    await import("../packages/frontend/src/tournaments/tournament-venue.js");
   const read = (fields: Record<string, string>) => {
     const data = new FormData();
     for (const [key, value] of Object.entries(fields)) data.set(key, value);

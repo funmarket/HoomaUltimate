@@ -1,11 +1,6 @@
 import type { MatchRefereeCandidate } from "@hooma/contracts/officiating";
-
-const roleLabel = {
-  COACH: "Coach",
-  MANAGER: "Manager",
-  PLAYER: "Player",
-  ORGANIZER: "Organizer",
-} as const;
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { refereeAppointmentCopy } from "./referee-appointment-copy";
 
 export function MatchRefereeCandidates({
   candidates,
@@ -18,20 +13,22 @@ export function MatchRefereeCandidates({
   onChange: (username: string) => void;
   disabled: boolean;
 }) {
+  const { language } = useHoomaTranslation();
+  const copy = refereeAppointmentCopy(language);
   if (!candidates?.length) return null;
   return (
-    <label className="hooma-field">
-      <span>Match-associated referees</span>
+    <label className="hooma-touch-field">
+      <span>{copy.candidates}</span>
       <select
         value={candidates.some((candidate) => candidate.username === username) ? username : ""}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
       >
-        <option value="">Choose a coach, manager or player</option>
+        <option value="">{copy.candidatesHint}</option>
         {candidates.map((candidate) => (
           <option key={candidate.username} value={candidate.username}>
             {candidate.displayName} (@{candidate.username}) ·{" "}
-            {candidate.roles.map((role) => roleLabel[role]).join(", ")}
+            {candidate.roles.map((role) => copy[role]).join(", ")}
           </option>
         ))}
       </select>
