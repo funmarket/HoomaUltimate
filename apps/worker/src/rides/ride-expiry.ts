@@ -9,6 +9,9 @@ export interface RideExpiryResult {
   readonly expiredRequests: number;
 }
 
+/** Rows one sweep may close per category; the next run takes the rest, oldest first. */
+const EXPIRY_BATCH = 500;
+
 export async function expireDueRides(
   database: PrismaClient,
   now = new Date(),
@@ -70,32 +73,50 @@ export async function expireDueRides(
       await closeExpiredSeats({ rideOfferId: id, status: { in: ["REQUESTED", "ACCEPTED"] } });
     }
     // Past pickup time a pending request can no longer be accepted; close it on Offers kept alive above.
-    await closeExpiredSeats({
+    const pendingSeats = {
       status: "REQUESTED",
       rideOffer: {
         status: { in: ["OPEN", "FULL"] },
         departureAt: { lte: now },
         participations: { some: { status: "ACCEPTED" } },
       },
+    } satisfies Prisma.RideParticipationWhereInput;
+    const seats = await tx.rideParticipation.findMany({
+      where: pendingSeats,
+      orderBy: [{ requestedAt: "asc" }, { id: "asc" }],
+      take: EXPIRY_BATCH,
+      select: { id: true },
     });
+    if (seats.length) {
+      await closeExpiredSeats({ id: { in: seats.map(({ id }) => id) }, ...pendingSeats });
+    }
+
+    // The batch is only a candidate list: the write repeats the full condition, so a Request that
+    // changed in between is left alone.
+    async function expireRequests(where: Prisma.RideRequestWhereInput) {
+      const due = await tx.rideRequest.findMany({
+        where,
+        orderBy: [{ expiresAt: "asc" }, { id: "asc" }],
+        take: EXPIRY_BATCH,
+        select: { id: true },
+      });
+      if (!due.length) return [];
+      return tx.rideRequest.updateManyAndReturn({
+        where: { id: { in: due.map(({ id }) => id) }, ...where },
+        data: { status: "EXPIRED", updatedAt: now },
+        select: { id: true, requesterUserId: true },
+      });
+    }
     // An OPEN Request expires at expiresAt. Its status is the guard, so a response accepted at the same
     // moment (which moves it to MATCHED) is never expired from under the owner.
-    const open = await tx.rideRequest.updateManyAndReturn({
-      where: { status: "OPEN", expiresAt: { lte: now } },
-      data: { status: "EXPIRED", updatedAt: now },
-      select: { id: true, requesterUserId: true },
-    });
+    const open = await expireRequests({ status: "OPEN", expiresAt: { lte: now } });
     // A MATCHED Request expires too, except one with a selected driver still ACCEPTED: that selection
     // stays live until the owner fulfils or cancels it. A MATCHED Request cannot gain an ACCEPTED
     // response later, so this condition is stable for the statement.
-    const matched = await tx.rideRequest.updateManyAndReturn({
-      where: {
-        status: "MATCHED",
-        expiresAt: { lte: now },
-        driverResponses: { none: { status: "ACCEPTED" } },
-      },
-      data: { status: "EXPIRED", updatedAt: now },
-      select: { id: true, requesterUserId: true },
+    const matched = await expireRequests({
+      status: "MATCHED",
+      expiresAt: { lte: now },
+      driverResponses: { none: { status: "ACCEPTED" } },
     });
     for (const request of [...open, ...matched]) {
       notices.push({

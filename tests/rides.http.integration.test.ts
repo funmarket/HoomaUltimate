@@ -1525,3 +1525,41 @@ test("the saved pickup reaches the selected driver only through the owner's live
     }
   }
 });
+
+test("one member cannot use up the shared address lookup for everyone else", async () => {
+  const limited = { ...config, API_RATE_LIMIT_LOCATION_MAX_REQUESTS: 2 };
+  const server = createApp(limited, createContainer(limited)).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const userIds: string[] = [];
+  try {
+    const suffix = Date.now().toString(36);
+    const busy = await register(base, `ride_busy_${suffix}`);
+    const other = await register(base, `ride_other_${suffix}`);
+    userIds.push(busy.userId, other.userId);
+    // An empty body is refused before the provider is called, so no lookup leaves this test.
+    const lookup = async (cookie: string, path: string) =>
+      (
+        await fetch(`${base}/api/v1${path}`, {
+          method: "POST",
+          headers: headers(cookie),
+          body: "{}",
+        })
+      ).status;
+    assert.equal(await lookup(busy.cookie, "/rides/locations/search"), 400);
+    assert.equal(await lookup(busy.cookie, "/geolocation/reverse"), 400);
+    // Both entry points share one allowance, because they share one provider queue.
+    assert.equal(await lookup(busy.cookie, "/rides/locations/reverse"), 429);
+    assert.equal(await lookup(busy.cookie, "/geolocation/search"), 429);
+    assert.equal(await lookup(other.cookie, "/rides/locations/search"), 400);
+    const mine = await fetch(`${base}/api/v1/rides/mine`, { headers: headers(busy.cookie) });
+    assert.equal(mine.status, 200, "the rest of Drive stays available");
+  } finally {
+    await db.user.deleteMany({ where: { id: { in: userIds } } });
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+});
