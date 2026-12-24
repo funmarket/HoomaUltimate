@@ -54,7 +54,7 @@ export function TournamentTeamTotals({
   children: ReactNode;
 }) {
   // The mounted Board already watches the server revision. Do not also poll totals.
-  const stats = useVisibleSportingRead(load, oncePerRevision, refreshKey);
+  const stats = useVisibleSportingRead(load, oncePerRevision, refreshKey, true);
   return <TeamTotalsContext.Provider value={stats}>{children}</TeamTotalsContext.Provider>;
 }
 

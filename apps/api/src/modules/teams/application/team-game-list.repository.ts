@@ -6,6 +6,8 @@ export interface TeamGameListItem {
   readonly scheduledAt: Date | null;
   readonly endsAt: Date | null;
   readonly venueName: string | null;
+  readonly address: string | null;
+  readonly place: { readonly name: string } | null;
   readonly homeTeam: { readonly id: string; readonly name: string };
   readonly awayTeam: { readonly id: string; readonly name: string };
 }

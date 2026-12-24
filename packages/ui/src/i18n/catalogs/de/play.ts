@@ -117,6 +117,7 @@ const play = {
   playVenueUseLocation: "Aktuellen Standort verwenden",
   stepNext: "Weiter",
   stepBack: "Zurück",
+  decideLater: "Später festlegen",
   stepMissing: "Einige Angaben fehlen",
   stepWhenTitle: "Wann geht es los?",
   stepMatchTitle: "Spieldetails",

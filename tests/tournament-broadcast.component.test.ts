@@ -107,8 +107,11 @@ test("Tournament inline and console stats share a read; only a tracked zero is s
     assert.equal(reads, 2);
 
     page.rerender(match(true, "rev2", null));
+    // A signed-out spectator never sees the previous account's copy; the same totals are read again for them.
     assert.equal(page.queryByRole("table", { name: "Live match stats" }), null);
-    assert.equal(reads, 2);
+    const spectator = await page.findByRole("table", { name: "Live match stats" });
+    assert.match(spectator.textContent!, /3Goals—/);
+    assert.equal(reads, 3);
   } finally {
     cleanup();
     dom.window.close();

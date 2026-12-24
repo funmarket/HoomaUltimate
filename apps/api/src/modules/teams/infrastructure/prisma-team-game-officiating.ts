@@ -37,6 +37,8 @@ const gameSelect = {
   status: true,
   scheduledAt: true,
   venueName: true,
+  address: true,
+  place: { select: { name: true } },
   homeTeamId: true,
   awayTeamId: true,
   challengeId: true,

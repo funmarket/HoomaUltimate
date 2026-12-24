@@ -24,7 +24,7 @@ import type {
   TournamentViewerTeamStats,
 } from "@hooma/contracts/tournaments";
 import { useIdentityScope } from "../identity-scope";
-import { useHoomaTranslation } from "@hooma/ui";
+import { AccountMenuChevronIcon, useHoomaTranslation } from "@hooma/ui";
 import { instantToZonedInput } from "../time/zoned-wall-time";
 import { fixtureRoundLabel, formatKickoff, viewerTimeZone } from "./tournament-format";
 import { RefereeBoardPanel, type FixturePresentation } from "../officiating/RefereeBoardPanel";
@@ -379,6 +379,19 @@ export function TournamentFixture({
       ? [pens, `Corrected ${match.resultRevisions - 1}×`].filter(Boolean).join(" · ")
       : pens;
   const toggle = (next: Exclude<Tool, null>) => setTool((now) => (now === next ? null : next));
+  /** Opens its panel, and closes it again on a second tap. */
+  const toolButton = (name: Exclude<Tool, null>, label: string, disabled = false) => (
+    <button
+      type="button"
+      className="tournaments-tool-toggle"
+      aria-expanded={tool === name}
+      disabled={disabled}
+      onClick={() => toggle(name)}
+    >
+      {label}
+      <AccountMenuChevronIcon />
+    </button>
+  );
   const closeWhen = (done: Promise<boolean>) =>
     done.then((ok) => {
       if (ok) setTool(null);
@@ -455,41 +468,12 @@ export function TournamentFixture({
         >
           {canManage ? (
             <>
-              <button
-                type="button"
-                aria-expanded={tool === "fixture"}
-                onClick={() => toggle("fixture")}
-              >
-                Fixture
-              </button>
-              <button
-                type="button"
-                aria-expanded={tool === "result"}
-                disabled={!ready}
-                onClick={() => toggle("result")}
-              >
-                Result
-              </button>
+              {toolButton("fixture", "Fixture")}
+              {toolButton("result", "Result", !ready)}
             </>
           ) : null}
-          {match.resultRevisions > 1 ? (
-            <button
-              type="button"
-              aria-expanded={tool === "history"}
-              onClick={() => toggle("history")}
-            >
-              Result history
-            </button>
-          ) : null}
-          {canCorrect ? (
-            <button
-              type="button"
-              aria-expanded={tool === "result"}
-              onClick={() => toggle("result")}
-            >
-              Correct result
-            </button>
-          ) : null}
+          {match.resultRevisions > 1 ? toolButton("history", "Result history") : null}
+          {canCorrect ? toolButton("result", "Correct result") : null}
           {tool === "fixture" && canManage ? (
             <ScheduleForm
               key={saved}

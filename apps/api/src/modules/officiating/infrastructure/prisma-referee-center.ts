@@ -68,7 +68,7 @@ function scopedFixtures(viewerId: string) {
     ), scoped AS (
       SELECT b.id, b."tournamentMatchId", b."teamGameId", b."playEventId", b."privateFixtureId",
         tm."tournamentId", COALESCE(tm."scheduledAt", tg."scheduledAt", pe."startsAt", pf."scheduledAt") AS "scheduledAt",
-        COALESCE(tm.venue->>'address', tm.venue->>'name', tm."venueLabel", tg."venueName", pe."venueName", pe."address") AS "venueLabel",
+        COALESCE(tm.venue->>'name', tm.venue->>'address', tm."venueLabel", tg_place.name, tg."venueName", tg."address", pe."venueName", pe."address") AS "venueLabel",
         pe.title,
         COALESCE(he."teamId", tg."homeTeamId") AS "homeTeamId",
         COALESCE(ae."teamId", tg."awayTeamId") AS "awayTeamId",
@@ -98,6 +98,7 @@ function scopedFixtures(viewerId: string) {
       LEFT JOIN "TournamentEntry" he ON he.id = tm."homeEntryId"
       LEFT JOIN "TournamentEntry" ae ON ae.id = tm."awayEntryId"
       LEFT JOIN "TeamGame" tg ON tg.id = b."teamGameId"
+      LEFT JOIN "Place" tg_place ON tg_place.id = tg."placeId"
       LEFT JOIN "TeamGameOfficiatingAgreement" ga ON ga."gameId" = tg.id
       LEFT JOIN "Team" ht ON ht.id = tg."homeTeamId"
       LEFT JOIN "Team" away_team ON away_team.id = tg."awayTeamId"

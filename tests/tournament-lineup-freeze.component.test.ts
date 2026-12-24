@@ -74,13 +74,18 @@ async function form(
       teamName: "Own Team",
     }),
   );
+  // The panel starts closed, so opening it is the first step.
+  assert.equal(view.queryByRole("button", { name: "Save lineup" }), null);
   await view.findByText("Amina");
+  const toggle = view.getByRole("button", { name: /^Lineup · Own Team/ });
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  rtl.fireEvent.click(toggle);
   const starter = rtl.within(view.getByText("Amina").closest("li")!).getByRole("button", {
     name: "Starter",
   });
   rtl.fireEvent.click(starter);
   rtl.fireEvent.click(view.getByRole("button", { name: "Save lineup" }));
-  return { view, starter, click: rtl.fireEvent.click };
+  return { view, starter, toggle, click: rtl.fireEvent.click };
 }
 
 test("an inactive selected player is named from the team's own roster and the draft stays editable", async (t) => {
@@ -139,4 +144,19 @@ test("a finished fixture explains the lock without losing the selected starter",
   assert.match(message ?? "", /before kickoff.*completed.*fixture/i);
   assert.equal(starter.getAttribute("aria-pressed"), "true");
   assert.equal(view.queryByRole("button", { name: "Lineup saved" }), null);
+});
+
+test("closing the panel hides it and keeps the unsaved selection", async (t) => {
+  const { view, starter, toggle, click } = await form(t, {
+    status: 409,
+    code: "TOURNAMENT_LINEUP_OPPOSING_SIDE",
+  });
+  await view.findByRole("alert");
+  click(toggle);
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(view.queryByRole("button", { name: "Save lineup" }), null);
+  assert.match(toggle.textContent ?? "", /1 starter · 0 on the bench/);
+  click(toggle);
+  assert.ok(view.getByRole("button", { name: "Save lineup" }));
+  assert.equal(starter.getAttribute("aria-pressed"), "true");
 });

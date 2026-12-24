@@ -135,7 +135,9 @@ function serializeMatch({
   return {
     ...row,
     ...(venue && { venue }),
-    venueLabel: venue ? (venue.kind === "ADDRESS" ? venue.address : venue.name) : row.venueLabel,
+    venueLabel: venue
+      ? (venue.name ?? (venue.kind === "ADDRESS" ? venue.address : null))
+      : row.venueLabel,
     resultRevisions: _count.revisions,
     resultSource: revisions[0]?.source ?? null,
     scheduledAt: row.scheduledAt?.toISOString() ?? null,

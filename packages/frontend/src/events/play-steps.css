@@ -1,4 +1,22 @@
-/* Create Match shell: one question per screen between a progress bar and one pinned action. */
+/* Step flow shell: one question per screen between a progress bar and one pinned action. */
+.play-flow-dialog {
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100%;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.play-flow-dialog__pending {
+  position: fixed;
+  inset: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 9px) 9px;
+  background: var(--play-canvas);
+}
+
 .play-steps {
   --play-head: calc(env(safe-area-inset-top, 0px) + 51px);
 
@@ -144,6 +162,18 @@
 .play-steps__action:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+.play-steps__skip {
+  min-block-size: 44px;
+  margin-block: -8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--play-accent);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
 }
 
 .play-steps__notice {

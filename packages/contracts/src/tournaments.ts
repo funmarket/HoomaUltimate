@@ -26,7 +26,13 @@ export const tournamentEntryStatusSchema = z.enum([
 
 export const tournamentVenueSelectionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("PITCH"), placeId: z.string().min(1).max(100) }).strict(),
-  z.object({ kind: z.literal("ADDRESS"), address: z.string().trim().min(1).max(120) }).strict(),
+  z
+    .object({
+      kind: z.literal("ADDRESS"),
+      address: z.string().trim().min(1).max(240),
+      name: z.string().trim().min(1).max(120).optional(),
+    })
+    .strict(),
   z.object({ kind: z.literal("COMMUNITY"), communityId: z.string().min(1).max(100) }).strict(),
 ]);
 

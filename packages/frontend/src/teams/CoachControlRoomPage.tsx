@@ -1,14 +1,20 @@
 import { TeamDisciplinePanel } from "./TeamDisciplinePanel";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { lazyWithReload } from "@hooma/ui/lazy";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import type { TeamCapabilityInput } from "@hooma/contracts";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { ManagedTeam, TeamChallengeSummary, TeamControlDetail, createHoomaApi } from "../api";
 import { useHoomaFrontend } from "../context";
+import { canPopAppHistory } from "../navigation/back-history";
 import { createPitchApi } from "../pitch/api";
 import { TeamManagementHeader } from "@hooma/ui/team";
-import { TeamChallengeComposer } from "./TeamChallengeComposer";
 import { TeamJoinRequestsPanel } from "./TeamJoinRequestsPanel";
+import { useTeamsText } from "./use-teams-text";
+
+const TeamChallengeComposer = lazyWithReload(() =>
+  import("./TeamChallengeComposer").then((module) => ({ default: module.TeamChallengeComposer })),
+);
 
 const CAPABILITIES: readonly TeamCapabilityInput[] = [
   "EDIT_TEAM",
@@ -23,6 +29,8 @@ export function CoachControlRoomPage() {
   const { api, transport, protectedError } = useHoomaFrontend();
   const [searchParams] = useSearchParams();
   const challengedTeamId = searchParams.get("challengedTeamId")?.trim() || "";
+  const text = useTeamsText();
+  const navigate = useNavigate();
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const [teams, setTeams] = useState<ManagedTeam[]>([]);
   const [managedLoading, setManagedLoading] = useState(true);
@@ -34,6 +42,10 @@ export function CoachControlRoomPage() {
   const [outgoing, setOutgoing] = useState<TeamChallengeSummary[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // A closed challenge keeps its draft; a sent one is gone.
+  const [challenge, setChallenge] = useState<"none" | "open" | "closed">(
+    challengedTeamId ? "open" : "none",
+  );
   const selected = useMemo(
     () => teams.find((candidate) => candidate.id === selectedTeamId) ?? null,
     [teams, selectedTeamId],
@@ -50,7 +62,8 @@ export function CoachControlRoomPage() {
   }, [api, challengedTeamId, pitchApi]);
 
   useEffect(() => {
-    if (!selectedTeamId) {
+    // The challenge setup page shows no managed Team details.
+    if (!selectedTeamId || challengedTeamId) {
       setTeam(null);
       return;
     }
@@ -67,7 +80,7 @@ export function CoachControlRoomPage() {
     return () => {
       active = false;
     };
-  }, [api, selectedTeamId]);
+  }, [api, challengedTeamId, selectedTeamId]);
 
   async function reloadManagedTeams() {
     try {
@@ -108,7 +121,7 @@ export function CoachControlRoomPage() {
   }
 
   async function reloadSelectedTeam() {
-    if (selectedTeamId) setTeam(await api.teams.controlDetail(selectedTeamId));
+    if (selectedTeamId && !challengedTeamId) setTeam(await api.teams.controlDetail(selectedTeamId));
   }
 
   async function reloadChallenges() {
@@ -149,10 +162,52 @@ export function CoachControlRoomPage() {
       </div>
     );
 
+  const challengers = teams.filter((candidate) => candidate.id !== challengedTeamId);
+  const opponent = opponents.find((candidate) => candidate.id === challengedTeamId);
+  const canChallenge = Boolean(selected) && (!challengedTeamId || Boolean(opponent));
+  const closeChallenge = () => setChallenge("closed");
+  const challengeFlow =
+    challenge !== "none" && canChallenge ? (
+      <Suspense fallback={null}>
+        <TeamChallengeComposer
+          key={selectedTeamId}
+          api={api.teams}
+          open={challenge === "open"}
+          onClose={closeChallenge}
+          onExit={() => {
+            // Opened from a Team's Challenge button, Back returns there.
+            if (challengedTeamId && canPopAppHistory(window.history.state?.idx)) navigate(-1);
+            else closeChallenge();
+          }}
+          onSent={() => {
+            setChallenge("none");
+            setError("");
+            setNotice(text("challengeSent"));
+            void reloadChallenges();
+          }}
+          initialTeamId={selectedTeamId}
+          managedTeams={challengers}
+          opponents={opponents}
+          initialOpponentTeamId={challengedTeamId}
+          pitches={pitches}
+        />
+      </Suspense>
+    ) : null;
+  const challengeButton = (
+    <button
+      type="button"
+      className="coach-primary-action"
+      data-light-action="challenge"
+      aria-haspopup="dialog"
+      disabled={!canChallenge}
+      onClick={() => setChallenge("open")}
+    >
+      {text("challengeCreate")}
+    </button>
+  );
+
   // An opponent-card handoff is a challenge setup, not the managed Team overview.
   if (challengedTeamId) {
-    const eligibleTeams = teams.filter((candidate) => candidate.id !== challengedTeamId);
-    const opponent = opponents.find((candidate) => candidate.id === challengedTeamId);
     return (
       <div className="hooma-lane--content">
         <section className="control-room">
@@ -172,37 +227,15 @@ export function CoachControlRoomPage() {
               {notice}
             </p>
           ) : null}
-          {eligibleTeams.length ? (
-            <label className="hooma-field">
-              <span>Your Team</span>
-              <select
-                value={selectedTeamId}
-                onChange={(event) => setSelectedTeamId(event.target.value)}
-              >
-                {eligibleTeams.map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>
-                    {candidate.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {challengers.length ? (
+            canChallenge ? (
+              challengeButton
+            ) : error ? null : (
+              <p role="status">Loading challenge setup…</p>
+            )
           ) : (
             <p className="status">You do not currently manage another Team.</p>
           )}
-          {selected && team?.id === selected.id && opponent ? (
-            <TeamChallengeComposer
-              key={`${selected.id}:${challengedTeamId}`}
-              api={api.teams}
-              team={team}
-              managedTeams={teams}
-              opponents={opponents}
-              initialOpponentTeamId={challengedTeamId}
-              pitches={pitches}
-              onRun={runAction}
-            />
-          ) : eligibleTeams.length && !error ? (
-            <p role="status">Loading challenge setup…</p>
-          ) : null}
           <ChallengeBoard
             api={api.teams}
             incoming={incoming}
@@ -210,6 +243,7 @@ export function CoachControlRoomPage() {
             onRun={runAction}
           />
         </section>
+        {challengeFlow}
       </div>
     );
   }
@@ -258,6 +292,14 @@ export function CoachControlRoomPage() {
             <div className="control-room__priority-stack">
               <TeamSettingsCard team={team} />
               <LineupControlCard team={team} />
+              <section className="panel control-room__priority-card">
+                <div>
+                  <p className="eyebrow">MATCHDAY</p>
+                  <h3>{text("challengeCreate")}</h3>
+                  <p>{text("challengeCreateHint")}</p>
+                </div>
+                {challengeButton}
+              </section>
             </div>
 
             <div className="control-room__grid">
@@ -265,15 +307,6 @@ export function CoachControlRoomPage() {
               <RosterCard api={api.teams} team={team} onRun={runAction} />
               <TeamDisciplinePanel teamId={team.id} players={team.players} />
               <AssistantCard api={api.teams} team={team} onRun={runAction} />
-              <TeamChallengeComposer
-                api={api.teams}
-                team={team}
-                managedTeams={teams}
-                opponents={opponents}
-                initialOpponentTeamId={challengedTeamId}
-                pitches={pitches}
-                onRun={runAction}
-              />
             </div>
             <ChallengeBoard
               api={api.teams}
@@ -284,6 +317,7 @@ export function CoachControlRoomPage() {
           </>
         ) : null}
       </section>
+      {challengeFlow}
     </div>
   );
 }

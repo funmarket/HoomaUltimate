@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import type { TournamentVenue, TournamentVenueSelection } from "@hooma/contracts/tournaments";
 import { useHoomaTranslation } from "@hooma/ui";
-import { useHoomaFrontend } from "../context";
-import { createCommunitiesApi } from "../communities/api";
-import { createPitchApi } from "../pitch/api";
+import { useVenueOptions } from "./use-venue-options";
 
 export function venueSelection(
   venue: TournamentVenue | undefined,
@@ -31,7 +29,9 @@ export function useTournamentVenueCopy() {
     address: ar ? "عنوان الملعب" : "Pitch address",
     community: ar ? "حومة من HOOMA" : "HOOMA Community",
     notBooked: ar ? "الملعب متحدّد، موش محجوز" : "Venue selected, not booked",
-    communityNote: ar ? "الحومة موش عنوان ملعب." : "A Community is not a pitch address.",
+    communityNote: ar
+      ? "الحومة هي الحي، موش عنوان ملعب."
+      : "A HOOMA is a neighborhood, not a pitch address.",
     pick: ar ? "اختار" : "Choose",
     loading: ar ? "قاعد يحمّل…" : "Loading venues…",
     empty: ar ? "ما فماش اختيارات." : "No venues available.",
@@ -87,8 +87,8 @@ export function TournamentVenueField({
           <span>{copy.address}</span>
           <input
             value={value.address}
-            onChange={(event) => onChange({ kind: "ADDRESS", address: event.target.value })}
-            maxLength={120}
+            onChange={(event) => onChange({ ...value, address: event.target.value })}
+            maxLength={240}
             required
           />
         </label>
@@ -115,8 +115,6 @@ export function TournamentVenueField({
   );
 }
 
-type Option = { id: string; label: string };
-
 function VenueChoices({
   kind,
   copy,
@@ -132,55 +130,7 @@ function VenueChoices({
   saved: ComponentProps<typeof TournamentVenueField>["saved"];
   onChoose: (id: string) => void;
 }) {
-  const { transport } = useHoomaFrontend();
-  const [options, setOptions] = useState<Option[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [requestPage, setRequestPage] = useState({ cursor: undefined as string | undefined });
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const requestRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    requestRef.current = controller;
-    const describe = (item: { name: string; city: string | null }) =>
-      [item.name, item.city].filter(Boolean).join(" · ");
-    const pending =
-      kind === "PITCH"
-        ? createPitchApi(transport)
-            .list(controller.signal)
-            .then((pitches) => ({
-              items: pitches.map(({ place }) => ({ id: place.id, label: describe(place) })),
-              nextCursor: null,
-            }))
-        : createCommunitiesApi(transport)
-            .publicList(requestPage.cursor, controller.signal)
-            .then((page) => ({
-              items: page.items.map((item) => ({ id: item.id, label: describe(item) })),
-              nextCursor: page.nextCursor,
-            }));
-    void pending.then(
-      ({ items, nextCursor }) => {
-        if (controller.signal.aborted) return;
-        setOptions((previous) =>
-          requestPage.cursor
-            ? [...previous, ...items.filter((item) => !previous.some((old) => old.id === item.id))]
-            : items,
-        );
-        setCursor(nextCursor);
-        setState("ready");
-      },
-      () => {
-        if (!controller.signal.aborted) setState("error");
-      },
-    );
-    return () => controller.abort();
-  }, [kind, requestPage, transport]);
-
-  function read(next?: string) {
-    requestRef.current?.abort();
-    setState("loading");
-    setRequestPage({ cursor: next });
-  }
+  const { options, state, more, retry } = useVenueOptions(kind);
 
   const existing =
     saved?.kind === kind &&
@@ -206,14 +156,14 @@ function VenueChoices({
       {state === "error" ? (
         <p role="alert">
           {copy.error}{" "}
-          <button type="button" onClick={() => read(requestPage.cursor)}>
+          <button type="button" onClick={retry}>
             {copy.retry}
           </button>
         </p>
       ) : state === "loading" ? (
         <small role="status">{copy.loading}</small>
-      ) : cursor ? (
-        <button type="button" onClick={() => read(cursor)}>
+      ) : more ? (
+        <button type="button" onClick={more}>
           {copy.more}
         </button>
       ) : options.length === 0 && !existing ? (

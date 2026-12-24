@@ -99,6 +99,8 @@ export type TeamGameListItem = {
   scheduledAt: string | null;
   endsAt: string | null;
   venueName: string | null;
+  address: string | null;
+  place: { name: string } | null;
   homeTeam: { id: string; name: string };
   awayTeam: { id: string; name: string };
 };

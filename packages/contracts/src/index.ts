@@ -243,13 +243,6 @@ export const teamChallengeCreateSchema = z
         message: "Choose a HOOMA Pitch or add a game location, not both",
       });
     }
-    if (!input.placeId && input.address && !input.venueName) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["venueName"],
-        message: "A location name is required when an address is provided",
-      });
-    }
   });
 export const teamChallengeMessageSchema = z.object({
   body: z.string().trim().min(1).max(1000),

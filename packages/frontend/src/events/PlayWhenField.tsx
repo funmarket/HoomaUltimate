@@ -21,11 +21,14 @@ export function PlayWhenField({
   defaultStart,
   defaultEnd,
   active = true,
+  optional = false,
 }: {
   readonly defaultStart: string;
   readonly defaultEnd: string;
   /** Whether the screen is shown; the wheel can only be positioned then. */
   readonly active?: boolean;
+  /** The time may be left open. */
+  readonly optional?: boolean;
 }) {
   const { t, language } = useHoomaTranslation("play");
   const [start, setStart] = useState(defaultStart);
@@ -62,10 +65,12 @@ export function PlayWhenField({
   const nextDay = (hour: string) =>
     days.find(({ value }) => Date.parse(`${value}T${hour}`) > Date.now())!.value;
   const setTime = (next: string) => setStart(`${day || nextDay(next)}T${next}`);
-  const end =
-    duration === "custom"
+  // An end time means nothing without a kickoff.
+  const end = !start
+    ? ""
+    : duration === "custom"
       ? customEnd
-      : start && duration > 0
+      : duration > 0
         ? localDateTime(new Date(Date.parse(start) + duration * 60_000))
         : "";
 
@@ -123,7 +128,7 @@ export function PlayWhenField({
           className="play-hidden"
           aria-label={t("starts")}
           tabIndex={-1}
-          required
+          required={!optional}
           value={start}
           onChange={(event) => setStart(event.target.value)}
         />
