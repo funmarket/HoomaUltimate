@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { RideTextKey } from "./use-ride-text";
 import { useRideText } from "./use-ride-text";
 import * as React from "react";
@@ -79,9 +80,9 @@ function FeatureCard({ feature }: { readonly feature: Feature }) {
     </>
   );
   return feature.href ? (
-    <a className={className} href={feature.href}>
+    <Link className={className} to={feature.href}>
       {body}
-    </a>
+    </Link>
   ) : (
     <div className={`${className} ride-feature-card--unavailable`} aria-disabled="true">
       {body}
@@ -103,9 +104,9 @@ function ShareARidePanel({ context }: { readonly context?: RideContext }) {
         <p className="ride-share-panel__tagline">{t("shareTagline")}</p>
       </header>
       <div className="ride-share-panel__options">
-        <a
+        <Link
           className="ride-share-option ride-share-option--seat"
-          href={`/rides/offers/new${scopedQuery}`}
+          to={`/rides/offers/new${scopedQuery}`}
         >
           <span className="ride-share-option__icon" aria-hidden="true">
             <CarIcon />
@@ -114,10 +115,10 @@ function ShareARidePanel({ context }: { readonly context?: RideContext }) {
             <span className="ride-share-option__title">{t("shareSeat")}</span>
             <span className="ride-share-option__copy">{t("shareSeatCopy")}</span>
           </span>
-        </a>
-        <a
+        </Link>
+        <Link
           className="ride-share-option ride-share-option--request"
-          href={`/rides/request${scopedQuery}`}
+          to={`/rides/request${scopedQuery}`}
         >
           <span className="ride-share-option__icon" aria-hidden="true">
             <HandRaiseIcon />
@@ -126,7 +127,7 @@ function ShareARidePanel({ context }: { readonly context?: RideContext }) {
             <span className="ride-share-option__title">{t("requestRide")}</span>
             <span className="ride-share-option__copy">{t("requestRideCopy")}</span>
           </span>
-        </a>
+        </Link>
       </div>
     </section>
   );

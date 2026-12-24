@@ -1,3 +1,4 @@
+import { Link, useLocation } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   RideRequestCreateInput,
@@ -51,7 +52,12 @@ function requestIsEditable(request: RideRequestForOwner | null): boolean {
   );
 }
 
-export function RideRequestCreatePage({ requestId }: { readonly requestId?: string }) {
+/** Every opening is a fresh form, also when "Create another" leads to the page already shown. */
+export function RideRequestCreatePage(props: { readonly requestId?: string }) {
+  return <RideRequestForm key={useLocation().key} {...props} />;
+}
+
+function RideRequestForm({ requestId }: { readonly requestId?: string }) {
   const { t } = useHoomaTranslation();
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
@@ -470,7 +476,7 @@ export function RideRequestCreatePage({ requestId }: { readonly requestId?: stri
         <PlayStep id="route" title={requestCopy.title}>
           <p className="play-hint">
             {requestCopy.purpose}{" "}
-            <a href={`/rides/offers${contextQuery(rideContext)}`}>Browse offers</a>
+            <Link to={`/rides/offers${contextQuery(rideContext)}`}>Browse offers</Link>
           </p>
           {switchFields}
           {routeFields}

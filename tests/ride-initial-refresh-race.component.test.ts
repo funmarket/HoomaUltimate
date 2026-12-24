@@ -99,7 +99,7 @@ async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const { cleanup, render, waitFor } = await import("@testing-library/react");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
   const components = await Promise.all([
     import("../packages/frontend/src/rides/RideGatewayPage"),
     import("../packages/frontend/src/rides/RideOffersPage"),
@@ -158,7 +158,7 @@ async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
             : components[4].RideRequestCreatePage;
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
       React.createElement(Component as React.ComponentType),
     ),

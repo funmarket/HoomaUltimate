@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useRideText } from "./use-ride-text";
 import { useCallback, useMemo } from "react";
 import type { PublicRideRequest } from "@hooma/contracts/rides";
@@ -50,9 +51,9 @@ export function RideRequestsPage() {
         ) : null}
         <div className="ride-recent-list">
           {items.map((item) => (
-            <a
+            <Link
               className="ride-recent-card"
-              href={`/rides/requests/${encodeURIComponent(item.id)}`}
+              to={`/rides/requests/${encodeURIComponent(item.id)}`}
               key={item.id}
             >
               <span className="ride-recent-card__body">
@@ -65,7 +66,7 @@ export function RideRequestsPage() {
                   })}
                 </span>
               </span>
-            </a>
+            </Link>
           ))}
         </div>
         {!loading && !items.length ? (

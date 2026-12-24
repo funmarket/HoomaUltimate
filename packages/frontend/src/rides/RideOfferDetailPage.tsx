@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { RideOfferCommunitySharing } from "./RideCommunityChoices";
 import { RideVenueDirections } from "./RideVenueDirections";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -1076,9 +1077,9 @@ function PassengerParticipationPanel({
         <p className="eyebrow">JOIN THIS RIDE</p>
         <p className="ride-state">Sign in to request a seat on this Ride.</p>
         {signInHref ? (
-          <a className="ride-button ride-button--primary" href={signInHref}>
+          <Link className="ride-button ride-button--primary" to={signInHref}>
             Sign in
-          </a>
+          </Link>
         ) : (
           <span className="muted">Open HOOMA through Telegram to authenticate.</span>
         )}

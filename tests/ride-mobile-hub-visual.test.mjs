@@ -52,7 +52,7 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
   assert.equal(rideEnglish.browseOffers, "Browse Offers");
   assert.match(gateway, /t\("myRides"\)/);
   assert.equal(rideEnglish.myRides, "My Rides");
-  assert.match(gateway, /href="\/rides\/mine"/);
+  assert.match(gateway, /to="\/rides\/mine"/);
   const actionsSource = gateway.slice(
     gateway.indexOf("function RidePageBannerActions"),
     gateway.indexOf("function RideRecentOffers"),
@@ -140,9 +140,9 @@ test("Ride hub shows Match Day, Places, Pick Me Up, the Share a Ride panel and O
 
   // Live shortcuts link into existing canonical workflows only.
   assert.match(grid, /href: "\/rides\/request\?context=MATCHDAY&shortcut=match-day"/);
-  assert.match(grid, /href=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
+  assert.match(grid, /to=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
   // Request a Ride is the ordinary request form, carrying the same scope.
-  assert.match(grid, /href=\{`\/rides\/request\$\{scopedQuery\}`\}/);
+  assert.match(grid, /to=\{`\/rides\/request\$\{scopedQuery\}`\}/);
   // On My Way is the only GENERAL offer preset on the hub.
   assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=on-my-way"/);
   assert.match(grid, /href: "\/rides\/request\?context=GENERAL&shortcut=hooma-places"/);

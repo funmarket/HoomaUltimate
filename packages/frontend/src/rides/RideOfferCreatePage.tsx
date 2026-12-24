@@ -1,3 +1,4 @@
+import { Link, useLocation } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   RidePrivateLocation,
@@ -41,11 +42,16 @@ import {
   toIsoDateTime,
 } from "./ride-view-model";
 
+/** Every opening is a fresh form, also when "Create another" leads to the page already shown. */
+export function RideOfferCreatePage(props: { readonly offerId?: string }) {
+  return <RideOfferForm key={useLocation().key} {...props} />;
+}
+
 /**
  * Presentation-only copy from a Drive shortcut marker: each shortcut's title, eyebrow and purpose on
  * a new offer. It never changes the form rules or the server contract.
  */
-export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) {
+function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(offerId);
@@ -223,12 +229,12 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
             <h2>{destinationLabel(existingOffer.destination)}</h2>
             <RideCompensationBadge terms={existingOffer.compensationTerms} />
             <p>This Ride offer is read-only.</p>
-            <a
+            <Link
               className="ride-action ride-action--primary"
-              href={`/rides/offers/${existingOffer.id}`}
+              to={`/rides/offers/${existingOffer.id}`}
             >
               View offer
-            </a>
+            </Link>
           </section>
         </section>
       </div>
@@ -317,7 +323,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         <PlayStep id="route" title={offerCopy.title}>
           <p className="play-hint">
             {offerCopy.purpose}{" "}
-            <a href={`/rides/offers${contextQuery(rideContext)}`}>View offers</a>
+            <Link to={`/rides/offers${contextQuery(rideContext)}`}>View offers</Link>
           </p>
           <RidePhoneVerify reason="driver" />
           {routeFields}

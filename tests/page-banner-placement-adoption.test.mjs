@@ -103,14 +103,14 @@ test("Ride retains its exact actions outside the optional RIDE_TOP PageBanner", 
   assert.match(source, /t\("myRides"\)/);
   assert.equal(rideEnglish.browseOffers, "Browse Offers");
   assert.equal(rideEnglish.myRides, "My Rides");
-  assert.ok(!source.includes("href={`/rides/request${scopedQuery}`}"));
-  assert.ok(source.includes("href={`/rides/offers${scopedQuery}`}"));
-  assert.ok(source.includes('href="/rides/mine"'));
+  assert.ok(!source.includes("to={`/rides/request${scopedQuery}`}"));
+  assert.ok(source.includes("to={`/rides/offers${scopedQuery}`}"));
+  assert.ok(source.includes('to="/rides/mine"'));
   // Share a Seat and Request a Ride sit in the Share a Ride panel and keep the context-scoped links.
   assert.match(grid, /t\("shareRide"\)/);
   assert.equal(rideEnglish.shareRide, "Share a Ride");
-  assert.ok(grid.includes("href={`/rides/offers/new${scopedQuery}`}"));
-  assert.ok(grid.includes("href={`/rides/request${scopedQuery}`}"));
+  assert.ok(grid.includes("to={`/rides/offers/new${scopedQuery}`}"));
+  assert.ok(grid.includes("to={`/rides/request${scopedQuery}`}"));
 });
 
 test("Athletes hub no longer owns a native hero or legacy delivery request", () => {

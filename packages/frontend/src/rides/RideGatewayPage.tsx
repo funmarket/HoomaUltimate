@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useRideText } from "./use-ride-text";
 import { useEffect, useMemo, useState } from "react";
 import type { PublicRideOffer, PublicRideRequest } from "@hooma/contracts/rides";
@@ -139,12 +140,12 @@ function RidePageBannerActions({ copy }: { readonly copy: ReturnType<typeof hero
   const scopedQuery = contextQuery(copy.context);
   return (
     <nav className="page-banner__actions page-banner__actions--ride" aria-label={t("actions")}>
-      <a className="hooma-outline-control ride-banner-action" href={`/rides/offers${scopedQuery}`}>
+      <Link className="hooma-outline-control ride-banner-action" to={`/rides/offers${scopedQuery}`}>
         {t("browseOffers")}
-      </a>
-      <a className="hooma-outline-control ride-banner-action" href="/rides/mine">
+      </Link>
+      <Link className="hooma-outline-control ride-banner-action" to="/rides/mine">
         {t("myRides")}
-      </a>
+      </Link>
     </nav>
   );
 }
@@ -171,7 +172,7 @@ function RideRecentOffers({
       />
       <div className="ride-recent-list">
         {offers.map((offer) => (
-          <a className="ride-recent-card" href={`/rides/offers/${offer.id}`} key={offer.id}>
+          <Link className="ride-recent-card" to={`/rides/offers/${offer.id}`} key={offer.id}>
             <span className="ride-recent-card__media" aria-label={t("vehiclePhoto")}>
               {offer.hasVehiclePhoto ? (
                 <img src={photoUrl(offer.id)} alt={t("vehicle")} />
@@ -192,7 +193,7 @@ function RideRecentOffers({
                 <RideCompensationBadge terms={offer.compensationTerms} translate={t} />
               </span>
             </span>
-          </a>
+          </Link>
         ))}
       </div>
       {!loading && !offers.length ? <p className="ride-empty-state">{t("noOffers")}</p> : null}
@@ -220,9 +221,9 @@ function RideRecentRequests({
       />
       <div className="ride-recent-list">
         {requests.map((requestItem) => (
-          <a
+          <Link
             className="ride-recent-card ride-recent-card--request"
-            href={`/rides/requests/${encodeURIComponent(requestItem.id)}`}
+            to={`/rides/requests/${encodeURIComponent(requestItem.id)}`}
             key={requestItem.id}
           >
             <span className="ride-recent-card__avatar" aria-hidden="true">
@@ -245,7 +246,7 @@ function RideRecentRequests({
                 />
               </span>
             </span>
-          </a>
+          </Link>
         ))}
       </div>
       {!loading && !requests.length ? <p className="ride-empty-state">{t("noRequests")}</p> : null}
@@ -265,9 +266,9 @@ function RidePanelHeading({
   return (
     <div className="ride-home-panel__header">
       <p className="eyebrow">{eyebrow}</p>
-      <a className="ride-link" href={actionHref}>
+      <Link className="ride-link" to={actionHref}>
         {actionLabel}
-      </a>
+      </Link>
     </div>
   );
 }
