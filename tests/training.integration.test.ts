@@ -114,6 +114,22 @@ test("the training card is private, safe to repeat and bounded", async (t) => {
       assert.equal(await db.trainingSession.count({ where: { userId: person.userId } }), 1);
     });
 
+    await t.test(
+      "a run keeps its distance and splits, and nothing about where it was",
+      async () => {
+        const person = await register();
+        const totals = { distanceMeters: 2_140, splitSeconds: [301, 312] };
+        const place = { latitude: 36.8, longitude: 10.18, segments: [[36.8, 10.18]] };
+        const results = [{ itemIndex: 1, round: 0, value: 660, ...totals, ...place }];
+        const response = await call(person, "/sessions", "POST", session({ results }));
+        assert.equal(response.status, 201, await response.clone().text());
+        const expected = [{ itemIndex: 1, round: 0, value: 660, ...totals }];
+        assert.deepEqual((await history(person)).items[0]?.results, expected);
+        const row = await db.trainingSession.findFirstOrThrow({ where: { userId: person.userId } });
+        assert.deepEqual(row.results, expected);
+      },
+    );
+
     await t.test("a phone clock that runs ahead does not lose the training", async () => {
       const person = await register();
       const ahead = Date.now() + 3_600_000;

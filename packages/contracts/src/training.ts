@@ -104,6 +104,10 @@ export const trainingResultSchema = z.object({
   round: z.number().int().min(0),
   /** Repetitions done or whole seconds trained. */
   value: z.number().int().min(0).max(86_400),
+  /** Outdoor runs only. Totals, never the route: that stays on the athlete's phone. */
+  distanceMeters: z.number().int().min(0).max(500_000).optional(),
+  /** Seconds taken for each whole kilometre, in order. */
+  splitSeconds: z.array(z.number().int().min(1).max(86_400)).max(100).optional(),
 });
 
 const sessionFields = z.object({

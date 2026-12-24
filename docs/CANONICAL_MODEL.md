@@ -1229,6 +1229,7 @@ G3 challenge rules:
 
 - Training is its own domain, separate from Arena, Gamers and Officiating. It owns `TrainingSet` and `TrainingSession`; no other domain reads or writes them, and they create no result, ranking or public record.
 - `TrainingSession` copies the name, exercises and rounds it was trained with, so it does not refer to a `TrainingSet`. `(userId, idempotencyKey)` stores a repeated save once. The newest 365 per athlete are kept; older ones go in the transaction that adds one.
+- A run result may carry `distanceMeters` and `splitSeconds`. They are totals: the route is never sent to the server, and the contract drops any position that comes with them. `packages/frontend/src/training/run-track.ts` owns distance, splits and pace, and uses the shared `geographicDistanceKm`; `run-plan.ts` owns the "First 5 km" plan.
 - The client names a new `TrainingSet` with a UUID, so its save can be repeated. An id that belongs to another athlete reads as not found. An athlete-scoped transaction lock holds the limits of 30 sets and 365 sessions.
 - Times come from the athlete's phone. A session that ends before it starts or lasts over 24 hours is refused. One from a clock that runs ahead is moved back to the present and keeps its length.
 - The training in progress and unsent saves live in the browser's storage under the account id.
