@@ -7,7 +7,7 @@
   padding: 14px;
   border: 1px solid var(--play-line);
   border-radius: 14px;
-  background: var(--play-raised);
+  background: var(--play-card);
   text-align: start;
 }
 
