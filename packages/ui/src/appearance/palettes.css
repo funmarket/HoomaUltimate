@@ -19,6 +19,8 @@
   --hooma-on-artwork: #f7f7f7;
   /* Artwork remains dark in both themes; soft page colors must not wash out white score text. */
   --hooma-artwork-base: #101a20;
+  --hooma-artwork-night: #000000;
+  --hooma-artwork-field: #00261b;
   --hooma-artwork-gold: #e8c36a;
   --hooma-artwork-scrim: rgb(0 0 0 / 64%);
   --hooma-accent-on-artwork: var(--hooma-palette-accent);

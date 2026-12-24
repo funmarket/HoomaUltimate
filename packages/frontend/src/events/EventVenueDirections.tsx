@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, type ReactNode } from "react";
 import type { DirectionsVenue } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { VenueDirections } from "../maps/VenueDirections";
@@ -14,7 +14,15 @@ function eventMapHref(venue: DirectionsVenue) {
   });
 }
 
-export function EventVenueDirections({ eventId }: { readonly eventId: string }) {
+export function EventVenueDirections({
+  eventId,
+  summary = "Venue map and directions",
+  summaryClassName,
+}: {
+  readonly eventId: string;
+  readonly summary?: ReactNode;
+  readonly summaryClassName?: string;
+}) {
   const api = useEventApi();
   const load = useCallback(
     (signal: AbortSignal) => api.directionsVenue(eventId, signal),
@@ -28,7 +36,8 @@ export function EventVenueDirections({ eventId }: { readonly eventId: string }) 
   return (
     <VenueDirections
       key={eventId}
-      summary="Venue map and directions"
+      summary={summary}
+      summaryClassName={summaryClassName}
       load={load}
       routeFrom={routeFrom}
       externalHref={eventMapHref}

@@ -1,0 +1,285 @@
+/* Match page tools (referee, sharing, players, attendance) and the match chat under the lineup. */
+.play-match-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.play-match-action,
+.play-share button,
+.play-venue__actions .osm-event-directions > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: none;
+  min-block-size: 48px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font: 700 16px/1.15 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.play-match-action .play-icon {
+  flex: none;
+  inline-size: 21px;
+  block-size: 21px;
+  color: var(--hooma-palette-accent);
+}
+
+.play-match-action small {
+  display: block;
+  color: var(--hooma-palette-muted);
+  font: 400 13px/1.35 var(--font-ui, "Source Sans 3", sans-serif);
+}
+
+.play-match-action--wide,
+.play-actions__note,
+.play-attendance[open],
+.play-share > :is(p, input, .play-share__community) {
+  grid-column: 1 / -1;
+}
+
+.play-match-action--center,
+.play-venue__actions .osm-event-directions > summary {
+  justify-content: center;
+  text-transform: uppercase;
+}
+
+.play-venue__actions .play-icon {
+  flex: none;
+  inline-size: 21px;
+  block-size: 21px;
+  color: inherit;
+}
+
+.play-attendance > summary,
+.play-venue__actions .osm-event-directions > summary {
+  list-style: none;
+}
+
+.play-attendance > summary::-webkit-details-marker {
+  display: none;
+}
+
+.play-actions__note {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 14px;
+}
+
+/* Its buttons join the surrounding grid of actions. */
+.play-share {
+  display: contents;
+}
+
+.play-share p,
+.play-attendance p {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.play-share button:disabled,
+.play-attendance button:disabled {
+  color: var(--hooma-palette-muted);
+  cursor: not-allowed;
+}
+
+.play-share :is(input, select),
+.play-chat__compose input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--hooma-field-outline);
+  border-radius: 10px;
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.play-share__community {
+  display: grid;
+  gap: 8px;
+}
+
+.play-share__community label {
+  display: grid;
+  gap: 6px;
+}
+
+.play-attendance {
+  min-inline-size: 0;
+}
+
+.play-attendance[open] > :not(summary) {
+  margin-block-start: 10px;
+}
+
+.play-attendance ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.play-attendance li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding-block: 10px;
+  border-block-end: 1px solid
+    color-mix(in srgb, var(--hooma-palette-outline) 40%, var(--hooma-palette-surface));
+}
+
+.play-attendance li > span:first-child {
+  flex: 1 1 120px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.play-attendance li > span:nth-child(2) {
+  color: var(--hooma-palette-muted);
+  font-size: 14px;
+}
+
+.play-attendance button {
+  min-block-size: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font: 700 15px/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  cursor: pointer;
+}
+
+.play-chat {
+  display: grid;
+  gap: 12px;
+  scroll-margin-block-start: 72px;
+}
+
+.play-chat__messages {
+  display: grid;
+  gap: 10px;
+  max-block-size: min(60vh, 460px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.play-chat__messages li {
+  display: flex;
+  align-items: start;
+  gap: 9px;
+}
+
+.play-chat__messages li[data-mine] {
+  flex-direction: row-reverse;
+}
+
+.play-chat__portrait {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--hooma-palette-raised);
+  font-weight: 700;
+}
+
+.play-chat__portrait img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.play-chat__messages li > div {
+  min-inline-size: 0;
+  max-inline-size: 80%;
+  padding: 7px 12px 8px;
+  border-radius: 4px 12px 12px;
+  background: var(--hooma-palette-raised);
+}
+
+.play-chat__messages li[data-mine] > div {
+  border-radius: 12px 4px 12px 12px;
+  background: color-mix(in srgb, var(--hooma-palette-accent) 14%, var(--hooma-palette-surface));
+}
+
+.play-chat__messages strong {
+  color: var(--hooma-palette-info);
+  font: 700 15px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.play-chat__messages li[data-mine] strong {
+  color: var(--hooma-palette-accent);
+}
+
+.play-chat__messages p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--hooma-palette-text);
+  font-size: 16px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.play-chat__compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.play-chat__compose button {
+  min-block-size: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+  font: 800 16px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.play-chat__compose button:disabled {
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-muted);
+  cursor: not-allowed;
+}
+
+.play-chat__help {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 13px;
+}
+
+:is(
+  .play-match-action,
+  .play-share button,
+  .play-attendance button,
+  .play-chat__compose button,
+  .play-chat__compose input
+):focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}

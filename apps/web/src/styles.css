@@ -511,8 +511,7 @@ nav a {
 }
 .event-form input,
 .event-form textarea,
-.event-form select,
-.chat-compose input {
+.event-form select {
   border: 1px solid var(--app-line-strong);
   border-radius: 10px;
   background: var(--hooma-field-fill);
@@ -522,7 +521,6 @@ nav a {
 }
 .event-form__primary-action,
 .event-actions button,
-.chat-compose button,
 .panel > button:where(:not(.hooma-outline-control)) {
   border: 1px solid var(--hooma-palette-accent);
   border-radius: 14px;
@@ -535,13 +533,11 @@ nav a {
 }
 .event-form__primary-action:hover,
 .event-actions button:hover,
-.chat-compose button:hover,
 .panel > button:where(:not(.hooma-outline-control)):hover {
   background: var(--hooma-palette-raised);
 }
 .event-form__primary-action:disabled,
 .event-actions button:disabled,
-.chat-compose button:disabled,
 .panel > button:where(:not(.hooma-outline-control)):disabled {
   cursor: not-allowed;
   background: var(--hooma-palette-raised);
@@ -577,24 +573,6 @@ nav a {
   border-radius: 999px;
   padding: 10px 14px;
   text-decoration: none;
-}
-.chat-list {
-  display: grid;
-  gap: 10px;
-  margin: 18px 0;
-}
-.chat-list article {
-  border: 1px solid var(--app-line);
-  border-radius: 12px;
-  padding: 12px;
-}
-.chat-list p {
-  margin-bottom: 0;
-}
-.chat-compose {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
 }
 @media (max-width: 700px) {
   .section-heading {

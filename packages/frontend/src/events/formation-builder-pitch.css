@@ -1,38 +1,73 @@
-.formation-toolbar--builder {
+.formation-settings {
   display: grid;
-  gap: 16px;
-}
-
-.formation-builder__selectors {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.formation-builder__selectors label,
-.formation-toolbar--builder > label:first-child,
-.formation-manager {
-  display: grid;
-  gap: 7px;
-  color: var(--hooma-palette-muted);
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.formation-builder__selectors select,
-.formation-toolbar--builder > label:first-child input,
-.formation-manager select {
-  width: 100%;
-  min-height: 48px;
-  border: 1px solid var(--hooma-field-outline);
+  gap: 14px;
+  min-inline-size: 0;
+  padding: 14px;
   border-radius: 14px;
-  color: var(--hooma-field-ink);
+  background: var(--hooma-palette-surface);
+  text-align: left;
+}
+
+.formation-settings__row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: end;
+  gap: 10px;
+}
+
+.formation-settings__field {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  color: var(--hooma-palette-muted);
+  font: 700 14px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.formation-settings__field :is(input, select, strong) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 48px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--hooma-field-outline);
+  border-radius: 10px;
   background: var(--hooma-field-fill);
-  font: inherit;
-  font-size: 0.98rem;
-  font-weight: 800;
+  color: var(--hooma-field-ink);
+  font: 700 17px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+/* The match size is fixed by the game, so it reads as a value and not as a control. */
+.formation-settings__field strong {
+  display: grid;
+  place-items: center;
+  border-color: transparent;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+}
+
+.formation-settings__publish {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 48px;
+  color: var(--hooma-palette-text);
+  font: 700 17px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  cursor: pointer;
+}
+
+.formation-settings__publish input {
+  flex: none;
+  inline-size: 26px;
+  block-size: 26px;
+  margin: 0;
+  accent-color: var(--hooma-palette-accent);
+}
+
+.formation-settings :is(input, select):focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
 }
 
 .formation-team--game {
@@ -510,10 +545,6 @@
 }
 
 @media (max-width: 760px) {
-  .formation-builder__selectors {
-    grid-template-columns: 1fr 1fr;
-  }
-
   .formation-pitch--stadium {
     min-height: 590px;
   }

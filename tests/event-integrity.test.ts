@@ -175,9 +175,10 @@ test("Event frontend consumers use canonical participation actions", async () =>
 
   assert.match(eventDetail, /eventApi\.myRsvp\(eventId\)/);
   assert.match(eventDetail, /setActions\(result\.actions\)/);
-  assert.match(eventDetail, /actions\?\.canCheckIn/);
-  assert.match(eventDetail, /checkInUnavailableReason === "TOO_EARLY"/);
-  assert.match(eventDetail, /actions\.checkInOpensAt/);
+  const matchday = await readFile("packages/frontend/src/events/PlayMatchdayActions.tsx", "utf8");
+  assert.match(matchday, /actions\?\.canCheckIn/);
+  assert.match(matchday, /checkInUnavailableReason === "TOO_EARLY"/);
+  assert.match(matchday, /actions\.checkInOpensAt/);
 
   assert.match(checkInPage, /eventApi\s*\.myRsvp\(eventId\)/);
   assert.match(checkInPage, /setActions\(result\.actions\)/);

@@ -330,11 +330,6 @@ const FormationBuilderPage = lazyWithReload(() =>
     default: m.FormationBuilderRoutePage,
   })),
 );
-const EventChatPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/events").then((m) => ({
-    default: m.EventChatPage,
-  })),
-);
 const CheckInPage = lazyWithReload(() =>
   import("@hooma/frontend/entries/events").then((m) => ({
     default: m.CheckInPage,
@@ -673,7 +668,13 @@ function EventFormationRoute() {
 
 function EventChatRoute() {
   const { eventId } = useParams();
-  return <EventChatPage eventId={requiredParam("eventId", eventId)} />;
+  // The match chat lives under the lineup; links to its former page open it there.
+  return (
+    <Navigate
+      replace
+      to={`/events/${encodeURIComponent(requiredParam("eventId", eventId))}/formation#match-chat`}
+    />
+  );
 }
 
 function EventCheckInRoute() {

@@ -26,6 +26,8 @@ type WhistleBoardProps = {
   readonly emptyTitle: string;
   readonly emptyText: string;
   readonly canCompose?: boolean;
+  /** One short rule under the composer instead of the full explanation, for a match page. */
+  readonly brief?: boolean;
 };
 
 function resetLabel(value: string): string {
@@ -46,6 +48,7 @@ function WhistleBoard({
   emptyTitle,
   emptyText,
   canCompose = true,
+  brief = false,
 }: WhistleBoardProps) {
   const { api, transport } = useHoomaFrontend();
   const fetchPage = useCallback(
@@ -131,23 +134,25 @@ function WhistleBoard({
 
   return (
     <article
-      className={`panel hooma-hq-module whistle-module hooma-whistle-board hooma-whistle-board--${contextType.toLowerCase()}`}
+      className={`panel hooma-hq-module whistle-module hooma-whistle-board hooma-whistle-board--${contextType.toLowerCase()}${brief ? " hooma-whistle-board--brief" : ""}`}
     >
       <div className="whistle-heading">
         <div>
-          <span className="eyebrow">{eyebrow}</span>
+          {brief ? null : <span className="eyebrow">{eyebrow}</span>}
           <h2>Whistle Board</h2>
         </div>
         <span className="whistle-quota">
           <strong>{feed.remainingToday}</strong>/11 left today
         </span>
       </div>
-      <p className="whistle-rule">
-        33 graphemes per Whistle. Your 11 daily Whistles reset at local midnight. Each message
-        expires at its sender&apos;s next local midnight. Available Whistles disappear at the same
-        reset.
-      </p>
-      {feed.resetsAt ? (
+      {brief ? null : (
+        <p className="whistle-rule">
+          33 graphemes per Whistle. Your 11 daily Whistles reset at local midnight. Each message
+          expires at its sender&apos;s next local midnight. Available Whistles disappear at the same
+          reset.
+        </p>
+      )}
+      {!brief && feed.resetsAt ? (
         <small className="muted">Next reset: {resetLabel(feed.resetsAt)}</small>
       ) : null}
 
@@ -176,6 +181,11 @@ function WhistleBoard({
           variant="context"
         />
       ) : null}
+      {brief ? (
+        <p className="whistle-rule">
+          33 characters each.{feed.resetsAt ? ` Resets at ${resetLabel(feed.resetsAt)}.` : ""}
+        </p>
+      ) : null}
     </article>
   );
 }
@@ -192,7 +202,13 @@ export function HoomaWhistleBoard({ communityId }: { readonly communityId: strin
   );
 }
 
-export function EventWhistleBoard({ eventId }: { readonly eventId: string }) {
+export function EventWhistleBoard({
+  eventId,
+  brief = false,
+}: {
+  readonly eventId: string;
+  readonly brief?: boolean;
+}) {
   return (
     <WhistleBoard
       contextType="EVENT"
@@ -200,6 +216,7 @@ export function EventWhistleBoard({ eventId }: { readonly eventId: string }) {
       eyebrow="EVENT · PARTICIPANTS"
       emptyTitle="Quiet before kickoff."
       emptyText="Be the first participant to send a short matchday signal."
+      brief={brief}
     />
   );
 }

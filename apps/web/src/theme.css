@@ -52,9 +52,7 @@
   --app-text: #f4f1ea;
   --app-text-secondary: #c8c3b8;
   --app-text-caption: #c8c3b8;
-  --hooma-matchday-artwork:
-    linear-gradient(var(--hooma-artwork-scrim), var(--hooma-artwork-scrim)),
-    url("/teams/lineup-stadium.webp") center bottom / cover no-repeat;
+  --hooma-matchday-artwork: url("/teams/lineup-stadium.webp");
   --app-gold: #e8c36a;
   --app-gold-dim: #b8953a;
   --app-outline: color-mix(in srgb, var(--app-surface) 78%, #ffffff);
@@ -83,7 +81,6 @@
 }
 
 :root[data-theme="light"] {
-  --hooma-matchday-artwork: none;
   --hooma-light-neutral: #e2e5ea;
   --hooma-ui-bg: #f0f4f9;
   --hooma-ui-surface: #ffffff;
@@ -198,13 +195,6 @@
   color: #ffffff;
 }
 
-/* Management actions: magenta. */
-:root[data-theme="light"] .play-event-management-action {
-  border-color: var(--hooma-palette-magenta);
-  background: var(--hooma-palette-magenta);
-  color: #ffffff;
-}
-
 /* Light tabs share a palette across Play and Teams while their features own layout. */
 :root[data-theme="light"] [data-light-tab="positive"] {
   --light-tab-accent: var(--app-positive);
@@ -283,12 +273,11 @@
   color: var(--hooma-palette-muted);
 }
 
-:root[data-theme="dark"] .foundation-shell:has(.play-event-page > .play-event-card--matchday) {
+.foundation-shell:has(.play-event-page) {
   isolation: isolate;
 }
 
-:root[data-theme="dark"]
-  .foundation-shell:has(.play-event-page > .play-event-card--matchday)::before {
+.foundation-shell:has(.play-event-page)::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -300,43 +289,6 @@
   background-position: center top;
   background-repeat: no-repeat;
   background-size: max(100%, 50svh) auto;
-}
-
-:root[data-theme="dark"] .play-event-page > .play-event-card--matchday::before,
-:root[data-theme="dark"]
-  .play-event-page
-  > .play-event-card--matchday
-  .play-event-card__pitch-grid {
-  display: none;
-}
-
-:root[data-theme="dark"]
-  .play-event-page:has(> .play-event-card--matchday)
-  > .hooma-whistle-board--event
-  .whistle-action:enabled {
-  --whistle-ready-edge: var(--app-positive);
-  background: #000;
-}
-
-:root[data-theme="dark"]
-  .play-event-page:has(> .play-event-card--matchday)
-  > .hooma-whistle-board--event
-  .whistle-action:enabled:hover {
-  border-color: color-mix(in srgb, var(--app-positive) 76%, white);
-}
-
-:root[data-theme="dark"]
-  .play-event-page:has(> .play-event-card--matchday)
-  > .hooma-whistle-board--event
-  .whistle-action:enabled
-  .whistle-action__signal {
-  color: var(--app-positive);
-}
-
-.play-event-page > .play-event-card--matchday .play-event-card__kicker {
-  border-color: var(--app-positive);
-  background: color-mix(in srgb, var(--app-positive) 12%, var(--hooma-palette-surface));
-  color: var(--app-positive);
 }
 
 :root[data-appearance="system"][data-theme="dark"] {

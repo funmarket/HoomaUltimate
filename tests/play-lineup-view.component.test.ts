@@ -50,6 +50,7 @@ type MountOptions = {
   formations?: unknown[];
   view?: unknown;
   saveError?: string;
+  chat?: unknown[];
 };
 
 async function mountBuilder(editableTeams: ("A" | "B")[], options: MountOptions = {}) {
@@ -91,6 +92,13 @@ async function mountBuilder(editableTeams: ("A" | "B")[], options: MountOptions 
         });
       return json({ id: "saved", ...record });
     }
+    if (url.pathname === "/api/v1/events/e1/chat")
+      return options.chat
+        ? json(options.chat)
+        : new Response(JSON.stringify({ error: { code: "EVENT_CHAT_FORBIDDEN", message: "x" } }), {
+            status: 403,
+            headers: { "content-type": "application/json" },
+          });
     if (url.pathname === "/api/v1/play/matches/e1" && canSee) {
       return json({
         id: "e1",
@@ -311,6 +319,47 @@ test("a newer save keeps the editor's changes and offers the latest lineup", asy
         "Matchday formation",
       ),
     );
+  } finally {
+    page.close();
+  }
+});
+
+test("the match chat closes the lineup page and names who wrote each message", async () => {
+  const message = (id: string, displayName: string, isMine: boolean) => ({
+    id,
+    body: `hello from ${displayName}`,
+    createdAt: "2030-01-01T10:00:00.000Z",
+    isMine,
+    user: { presentation: { displayName, username: displayName, photoUrl: null } },
+  });
+  const page = await mountBuilder([], {
+    chat: [message("m1", "Bilel", false), message("m2", "Ana", true)],
+  });
+  try {
+    await page.waitFor(() => page.view.getByText("hello from Bilel"));
+    const chat = page.view.container.querySelector("#match-chat");
+    assert.ok(chat && !chat.nextElementSibling, "the chat is the last section of the page");
+    const rows = [...chat.querySelectorAll("li")];
+    assert.deepEqual(
+      rows.map((row) => [row.querySelector("strong")?.textContent, row.dataset.mine]),
+      [
+        ["Bilel", undefined],
+        ["Ana", "true"],
+      ],
+    );
+    assert.ok(page.view.getByRole("button", { name: "Send" }));
+  } finally {
+    page.close();
+  }
+});
+
+test("a viewer the chat refuses keeps the lineup, without a composer", async () => {
+  const page = await mountBuilder([]);
+  try {
+    await page.waitFor(() => page.view.getAllByText("Ana Saleh"));
+    await page.waitFor(() => assert.ok(page.calls.includes("/api/v1/events/e1/chat")));
+    assert.equal(page.view.queryByRole("button", { name: "Send" }), null);
+    assert.equal(page.view.container.querySelector(".play-chat .error"), null);
   } finally {
     page.close();
   }

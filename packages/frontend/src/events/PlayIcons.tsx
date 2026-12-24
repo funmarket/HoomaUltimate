@@ -87,3 +87,19 @@ export const ClockIcon = () =>
     </>,
   );
 export const CheckIcon = () => icon(<path d="m5 12.5 4.5 4.5L19 7" />);
+export const MapIcon = () => icon(<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />);
+export const ShirtIcon = () =>
+  icon(<path d="M8 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5-3c-1 2-7 2-8 0z" />);
+export const LevelIcon = () => icon(<path d="M5 20v-6M12 20V9M19 20V4" strokeWidth="2.4" />);
+export const HoomaIcon = () => icon(<path d="m3 11 9-7 9 7M5 10v10h14V10M10 20v-6h4v6" />);
+export const RepeatIcon = () =>
+  icon(<path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5" />);
+export const TicketIcon = () =>
+  icon(<path d="M3 7h18v3.5a1.7 1.7 0 0 0 0 3V17H3v-3.5a1.7 1.7 0 0 0 0-3zM14 7v10" />);
+export const RefereeIcon = () =>
+  icon(
+    <>
+      <rect x="5" y="4" width="9" height="13" rx="1.5" />
+      <path d="M10 20h9V8" />
+    </>,
+  );

@@ -222,6 +222,12 @@ export function countPublicPlayOrganizerGames(
 export type PlayRefereeTarget =
   { readonly mode: "SELF" } | { readonly mode: "USERNAME"; readonly username: string };
 
+const chatAuthor = {
+  user: {
+    select: { presentation: { select: { displayName: true, username: true, photoUrl: true } } },
+  },
+} as const;
+
 export class PrismaEventRepository implements EventRepository {
   constructor(
     private readonly db: PrismaClient,
@@ -1842,11 +1848,13 @@ export class PrismaEventRepository implements EventRepository {
     if (!room) return null;
     const now = new Date();
     if (now < room.opensAt || now >= room.closesAt) return null;
-    return this.db.eventChatMessage.findMany({
+    const messages = await this.db.eventChatMessage.findMany({
       where: { roomId: room.id, expiresAt: { gt: now } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: 200,
+      include: chatAuthor,
     });
+    return messages.map((message) => ({ ...message, isMine: message.userId === userId }));
   }
 
   async postChat(eventId: string, userId: string, body: string) {
@@ -1855,9 +1863,11 @@ export class PrismaEventRepository implements EventRepository {
     if (!room) return null;
     const now = new Date();
     if (now < room.opensAt || now >= room.closesAt) return null;
-    return this.db.eventChatMessage.create({
+    const message = await this.db.eventChatMessage.create({
       data: { roomId: room.id, userId, body, expiresAt: room.closesAt },
+      include: chatAuthor,
     });
+    return { ...message, isMine: true };
   }
 
   private async serializePage(rows: PublicEventRow[], limit: number, includeCultural: boolean) {

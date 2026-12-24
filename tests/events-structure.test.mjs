@@ -129,7 +129,7 @@ test("venue country comes from the chosen Pitch or the submitted address, not st
 });
 
 test("older matches retain their pitch type without calling it a surface", async () => {
-  const page = await readFile("packages/frontend/src/events/EventDetailPage.tsx", "utf8");
+  const page = await readFile("packages/frontend/src/events/PlayMatchFacts.tsx", "utf8");
   assert.match(
     page,
     /play\?\.pitchSurface \? \([\s\S]*?t\("pitchSurface"\)[\s\S]*?\) : \([\s\S]*?t\("pitchType"\)[\s\S]*?pretty\(play\?\.pitchType\)/,

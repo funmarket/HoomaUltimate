@@ -1,10 +1,7 @@
-import { currencyMinorUnitExponent } from "@hooma/contracts/money";
-import type { PlayMatchCreator } from "@hooma/contracts/events";
-import type { ComponentType } from "react";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playText } from "./play-copy";
 import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError, isSignedOut } from "../http";
@@ -16,36 +13,16 @@ import type {
   PublicEvent,
 } from "./api";
 import { EventVenueDirections } from "./EventVenueDirections";
-import { EventAttendancePanel } from "./EventAttendancePanel";
-import { RefereeInviteCopy } from "./RefereeInviteCopy";
-import { EventPreviousPlayersPanel } from "./EventPreviousPlayersPanel";
-import { canReplayPlayMatch, playAgainHref } from "./play-event-prefill";
-import { lazyWithReload } from "@hooma/ui/lazy";
-import { UserAvatar } from "@hooma/ui/media";
-import { resolveCanonicalUserPhotoUrl } from "../user-photo";
-import { EventShareControl } from "./EventShareControl";
-import { PlayRoster, type PlayerCardComponent } from "./PlayRoster";
+import { PlayEventDetail, type ActiveRsvpState } from "./PlayEventDetail";
+import type { CreatorSheetComponent } from "./PlayOrganizerStrip";
+import type { PlayerCardComponent } from "./PlayRoster";
 import { useEventApi } from "./useEventApi";
 import { createPlayApi } from "./play-api";
 
-const PlayLiveScore = lazyWithReload(() =>
-  import("../officiating/PlayLiveScore").then((m) => ({ default: m.PlayLiveScore })),
-);
-
-type ActiveRsvpState = "CONFIRMED" | "WAITLISTED" | "ATTENDED" | null;
 type IconProps = { readonly color?: string };
 
 function activeRsvp(status: EventRsvpState | undefined): ActiveRsvpState {
   return status === "CONFIRMED" || status === "WAITLISTED" || status === "ATTENDED" ? status : null;
-}
-
-function pretty(value: string | null | undefined): string {
-  return value
-    ? value
-        .replaceAll("_", " ")
-        .toLowerCase()
-        .replace(/(^|\s)\S/g, (letter) => letter.toUpperCase())
-    : "—";
 }
 
 function CalendarIcon({ color }: IconProps = {}) {
@@ -108,24 +85,22 @@ function UsersIcon({ color }: IconProps = {}) {
     </svg>
   );
 }
-const playYellow = "#f2c94c";
 
 export function EventDetailPage({
   eventId,
   CreatorCard,
+  CreatorWhistle,
   PlayerCard,
   whistleViewer,
 }: {
   readonly eventId: string;
   readonly PlayerCard?: PlayerCardComponent;
-  readonly CreatorCard?: ComponentType<{
-    creator: PlayMatchCreator;
-    openWhistle: boolean;
-    onClose: () => void;
-  }>;
+  readonly CreatorCard?: CreatorSheetComponent;
+  /** The viewer's own Whistle conversation with the organizer. */
+  readonly CreatorWhistle?: CreatorSheetComponent;
   readonly whistleViewer?: string | undefined;
 }) {
-  const { t, language, ready } = useHoomaTranslation("play");
+  const { t, ready } = useHoomaTranslation("play");
   const {
     t: watchText,
     language: watchLanguage,
@@ -140,12 +115,6 @@ export function EventDetailPage({
   const { transport, protectedError } = useHoomaFrontend();
   const playApi = useMemo(() => createPlayApi(transport), [transport]);
   const [event, setEvent] = useState<PublicEvent | null>(null);
-  const [openCreator, setOpenCreator] = useState<{
-    eventId: string;
-    username: string;
-    openWhistle: boolean;
-  } | null>(null);
-  const creator = event?.id === eventId && event.type === "PLAY" ? event.creator : null;
   const [rsvp, setRsvp] = useState<ActiveRsvpState>(null);
   const [actions, setActions] = useState<EventParticipationActions | null>(null);
   const [canManage, setCanManage] = useState(false);
@@ -184,7 +153,6 @@ export function EventDetailPage({
   }, [activePlay, activeWatch, eventId]);
 
   useEffect(() => {
-    setOpenCreator(null);
     setWatchStatus(null);
     // A previous event's management authority must never carry over to this one.
     setCanManage(false);
@@ -330,7 +298,6 @@ export function EventDetailPage({
   const canJoin =
     actions?.canJoin ??
     (guest && event.status === "PUBLISHED" && Date.parse(event.startsAt) > Date.now());
-  const play = event.playDetails;
   const rsvpLabel =
     rsvp === "WAITLISTED"
       ? watchText("waitlisted")
@@ -357,397 +324,149 @@ export function EventDetailPage({
       ? watchText("venuePublisher")
       : watchText("communityPublisher");
 
+  if (!isWatch)
+    return (
+      <PlayEventDetail
+        event={event}
+        location={location}
+        rsvp={rsvp}
+        actions={actions}
+        canManage={canManage}
+        canJoin={canJoin}
+        pending={actionPending}
+        participationLoading={participationLoading}
+        status={status}
+        error={error}
+        players={lineupPlayers}
+        whistleViewer={whistleViewer}
+        CreatorCard={CreatorCard}
+        CreatorWhistle={CreatorWhistle}
+        PlayerCard={PlayerCard}
+        onJoin={() => void join()}
+        onLeave={() => void leave()}
+        onReconfirm={() => void reconfirm()}
+      />
+    );
+
   return (
     <div className="hooma-lane--content">
-      <div className="play-event-page">
-        {isWatch ? (
-          <section className="watch-event-detail">
-            <div className="watch-event-detail__kicker">
-              <span>{watchText("eventHeading")}</span>
-            </div>
+      <div className="watch-event-page">
+        <section className="watch-event-detail">
+          <div className="watch-event-detail__kicker">
+            <span>{watchText("eventHeading")}</span>
+          </div>
 
-            <div className="watch-event-detail__title-row">
-              <div className="watch-event-detail__title-copy">
-                <h1>{event.title}</h1>
-                {event.description ? (
-                  <p className="watch-event-detail__subtitle">{event.description}</p>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="watch-event-detail__meta" aria-label={watchText("eventEssentials")}>
-              <div className="watch-event-detail__meta-item watch-event-detail__meta-item--date">
-                <CalendarIcon />
-                <span>
-                  <strong>{watchDate}</strong>
-                  <small>{watchTime}</small>
-                </span>
-              </div>
-              <div className="watch-event-detail__meta-item watch-event-detail__meta-item--place">
-                <PinIcon />
-                <span>
-                  <strong>{location}</strong>
-                </span>
-              </div>
-              <div className="watch-event-detail__meta-item watch-event-detail__meta-item--going">
-                <UsersIcon />
-                <span>
-                  <strong>
-                    <bdi dir="ltr">
-                      {event._count.rsvps}
-                      {event.capacity ? ` / ${event.capacity}` : ""}
-                    </bdi>{" "}
-                    {watchText("going")}
-                  </strong>
-                </span>
-              </div>
-            </div>
-
-            <div className="watch-event-detail__venue">
-              {event.place?.imageUrl ? (
-                <img
-                  className="watch-event-detail__venue-image"
-                  src={event.place.imageUrl}
-                  alt={event.place.name}
-                />
-              ) : (
-                <span className="watch-event-detail__venue-placeholder" aria-hidden="true">
-                  <PinIcon />
-                </span>
-              )}
-              <div className="watch-event-detail__venue-copy">
-                <span className="watch-event-detail__venue-label">{watchText("venue")}</span>
-                <strong>{event.place?.name || location}</strong>
-                {watchArea ? <small>{watchArea}</small> : null}
-              </div>
-              <span className="watch-event-detail__authority">{watchAuthority}</span>
-            </div>
-
-            <div className="watch-event-detail__actions" aria-label={watchText("eventActions")}>
-              {canJoin ? (
-                <button
-                  className="watch-event-detail__action watch-event-detail__action--primary"
-                  type="button"
-                  disabled={actionPending || participationLoading}
-                  onClick={() => void join()}
-                >
-                  <UsersIcon />
-                  {actionPending ? watchText("joining") : watchText("join")}
-                </button>
-              ) : null}
-              {event.place ? (
-                <Link
-                  className="watch-event-detail__action watch-event-detail__action--place"
-                  to={`/places/${event.place.id}?eventId=${encodeURIComponent(event.id)}`}
-                >
-                  <PinIcon />
-                  {watchText("viewPlace")}
-                </Link>
-              ) : null}
-              {canManage ? (
-                <a
-                  className="watch-event-detail__action watch-event-detail__action--edit"
-                  href={`/events/${event.id}/edit`}
-                >
-                  {watchText("editEvent")}
-                </a>
+          <div className="watch-event-detail__title-row">
+            <div className="watch-event-detail__title-copy">
+              <h1>{event.title}</h1>
+              {event.description ? (
+                <p className="watch-event-detail__subtitle">{event.description}</p>
               ) : null}
             </div>
+          </div>
 
-            {rsvpLabel ? (
-              <div className="watch-event-detail__participation">
-                <span className="watch-event-detail__rsvp-state">{rsvpLabel}</span>
-                {actions?.canCancelRsvp ? (
-                  <button
-                    className="watch-event-detail__cancel"
-                    type="button"
-                    disabled={actionPending}
-                    onClick={() => void leave()}
-                  >
-                    {actionPending
-                      ? watchText("updating")
-                      : rsvp === "WAITLISTED"
-                        ? watchText("leaveWaitlist")
-                        : watchText("cancelRsvp")}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
+          <div className="watch-event-detail__meta" aria-label={watchText("eventEssentials")}>
+            <div className="watch-event-detail__meta-item watch-event-detail__meta-item--date">
+              <CalendarIcon />
+              <span>
+                <strong>{watchDate}</strong>
+                <small>{watchTime}</small>
+              </span>
+            </div>
+            <div className="watch-event-detail__meta-item watch-event-detail__meta-item--place">
+              <PinIcon />
+              <span>
+                <strong>{location}</strong>
+              </span>
+            </div>
+            <div className="watch-event-detail__meta-item watch-event-detail__meta-item--going">
+              <UsersIcon />
+              <span>
+                <strong>
+                  <bdi dir="ltr">
+                    {event._count.rsvps}
+                    {event.capacity ? ` / ${event.capacity}` : ""}
+                  </bdi>{" "}
+                  {watchText("going")}
+                </strong>
+              </span>
+            </div>
+          </div>
 
-            {watchStatus ? <p className="success">{watchText(watchStatus)}</p> : null}
-            {error ? <p className="error">{error}</p> : null}
-          </section>
-        ) : (
-          <section className="play-event-card play-event-card--matchday">
-            <header className="play-event-matchday">
-              <div className="play-event-card__kicker-row">
-                <div className="play-event-card__kicker">{t("pickupMatch")}</div>
-                <span className="play-event-card__ticket-mark">{t("matchday")}</span>
-              </div>
-              <div
-                className={
-                  creator
-                    ? "play-event-matchday__body play-event-matchday__body--organizer"
-                    : "play-event-matchday__body"
-                }
-              >
-                <div>
-                  <div className="play-event-card__title-row">
-                    <span className="play-event-card__ball">
-                      <img
-                        src="/brand/hooma-play-more.png"
-                        width="510"
-                        height="512"
-                        alt="HOOMA Play More"
-                      />
-                    </span>
-                    <div>
-                      <h1>{event.title}</h1>
-                      {event.description ? <p>{event.description}</p> : null}
-                    </div>
-                  </div>
-                  <div className="play-event-card__meta" aria-label={t("matchEssentials")}>
-                    <span>
-                      <CalendarIcon />
-                      {new Date(event.startsAt).toLocaleString(language)}
-                    </span>
-                    <span>
-                      <PinIcon />
-                      {location}
-                    </span>
-                    <span>
-                      <UsersIcon />
-                      {event._count.rsvps}
-                      {event.capacity ? ` / ${event.capacity}` : ""} {t("going")}
-                    </span>
-                  </div>
-                </div>
-                {creator ? (
-                  <aside className="play-event-card__creator" aria-label={t("matchOrganizer")}>
-                    <span className="play-event-card__organizer-badge">{t("matchOrganizer")}</span>
-                    <div className="play-event-card__organizer-photo">
-                      <UserAvatar
-                        src={resolveCanonicalUserPhotoUrl(creator.photoUrl, transport.baseUrl)}
-                        displayName={creator.displayName}
-                      />
-                    </div>
-                    <strong>
-                      <bdi>{creator.displayName}</bdi>
-                    </strong>
-                    {CreatorCard ? (
-                      <button
-                        type="button"
-                        aria-haspopup="dialog"
-                        aria-label={t("openUserCard", { name: creator.displayName })}
-                        onClick={(click) => {
-                          click.currentTarget.focus();
-                          setOpenCreator({
-                            eventId,
-                            username: creator.username,
-                            openWhistle: false,
-                          });
-                        }}
-                      >
-                        <bdi>@{creator.username}</bdi>
-                      </button>
-                    ) : (
-                      <bdi>@{creator.username}</bdi>
-                    )}
-                    {creator.playGamesOrganized != null ? (
-                      <small>
-                        {commonText("playGamesOrganized")}:{" "}
-                        <bdi>
-                          {new Intl.NumberFormat(language).format(creator.playGamesOrganized)}
-                        </bdi>
-                      </small>
-                    ) : null}
-                    {CreatorCard && whistleViewer && whistleViewer !== creator.username ? (
-                      <button
-                        type="button"
-                        className="play-event-card__organizer-whistle"
-                        aria-haspopup="dialog"
-                        onClick={(click) => {
-                          click.currentTarget.focus();
-                          setOpenCreator({
-                            eventId,
-                            username: creator.username,
-                            openWhistle: true,
-                          });
-                        }}
-                      >
-                        {t("matchOrganizerWhistle")}
-                      </button>
-                    ) : null}
-                  </aside>
-                ) : null}
-              </div>
-            </header>
-            {CreatorCard &&
-            creator &&
-            openCreator?.eventId === eventId &&
-            openCreator.username === creator.username ? (
-              <CreatorCard
-                creator={creator}
-                openWhistle={openCreator.openWhistle}
-                onClose={() => setOpenCreator(null)}
+          <div className="watch-event-detail__venue">
+            {event.place?.imageUrl ? (
+              <img
+                className="watch-event-detail__venue-image"
+                src={event.place.imageUrl}
+                alt={event.place.name}
               />
-            ) : null}
-
-            {event.place ? (
-              <div className="play-event-card__tagged-pitch">
-                <span
-                  className="play-event-card__tagged-pitch-icon"
-                  aria-hidden="true"
-                  style={{
-                    width: "auto",
-                    height: "auto",
-                    borderRadius: 0,
-                    background: "transparent",
-                    color: playYellow,
-                  }}
-                >
-                  <PinIcon color={playYellow} />
-                </span>
-                <div>
-                  <small>HOOMA Pitch</small>
-                  <strong>{event.place.name}</strong>
-                  <span>{[event.place.city, event.place.houma].filter(Boolean).join(" · ")}</span>
-                </div>
-                <a href={`/pitch/${event.place.id}`}>{t("viewPitch")}</a>
-              </div>
-            ) : null}
-
-            {event.status === "CANCELLED" ? (
-              <p className="play-reconfirm play-event-card__cancelled" role="status">
-                {t("cancelledGame")}
-              </p>
-            ) : null}
-
-            <div className="play-event-card__facts" aria-label={t("matchFacts")}>
-              <div>
-                <span>{t("format")}</span>
-                <strong>{pretty(play?.format)}</strong>
-              </div>
-              {play?.pitchSurface ? (
-                <div>
-                  <span>{t("pitchSurface")}</span>
-                  <strong>{t(`pitchSurface_${play.pitchSurface}`)}</strong>
-                </div>
-              ) : (
-                <div>
-                  <span>{t("pitchType")}</span>
-                  <strong>{pretty(play?.pitchType)}</strong>
-                </div>
-              )}
-              <div>
-                <span>{t("level")}</span>
-                <strong>{pretty(play?.skillLevel)}</strong>
-              </div>
-              <div>
-                <span>{t("community")}</span>
-                <strong>{event.community?.name || "—"}</strong>
-              </div>
+            ) : (
+              <span className="watch-event-detail__venue-placeholder" aria-hidden="true">
+                <PinIcon />
+              </span>
+            )}
+            <div className="watch-event-detail__venue-copy">
+              <span className="watch-event-detail__venue-label">{watchText("venue")}</span>
+              <strong>{event.place?.name || location}</strong>
+              {watchArea ? <small>{watchArea}</small> : null}
             </div>
+            <span className="watch-event-detail__authority">{watchAuthority}</span>
+          </div>
 
-            {play?.displayFrequency ? (
-              <p className="muted">
-                {t("playMatchFrequency")}: {t(`playFrequency_${play.displayFrequency}`)}
-              </p>
-            ) : null}
-
-            {play?.pitchContribution ? (
-              <p className="muted">
-                {t("pitchContribution")}:{" "}
-                {play.pitchContribution.kind === "FREE"
-                  ? t("pitchContributionFree")
-                  : play.pitchContribution.amountMinor && play.pitchContribution.currency
-                    ? t("pitchContributionPerPlayer", {
-                        amount: new Intl.NumberFormat(language, {
-                          style: "currency",
-                          currency: play.pitchContribution.currency,
-                        }).format(
-                          play.pitchContribution.amountMinor /
-                            10 ** currencyMinorUnitExponent[play.pitchContribution.currency],
-                        ),
-                      })
-                    : t("pitchContributionTbd")}
-              </p>
-            ) : null}
-
-            {rsvpLabel ? (
-              <div className="play-event-rsvp-state" data-rsvp={rsvp}>
-                {rsvp === "CONFIRMED" ? "✓ " : ""}
-                {rsvp === "WAITLISTED"
-                  ? t("waitlisted")
-                  : rsvp === "CONFIRMED"
-                    ? t("confirmed")
-                    : t("checkedIn")}
-              </div>
-            ) : null}
-            {actions?.reconfirmation.canReconfirm ? (
-              <div className="play-reconfirm">
-                <p>{t("stillComing")}</p>
-                <button
-                  className="play-event-primary-action"
-                  type="button"
-                  disabled={actionPending}
-                  onClick={() => void reconfirm()}
-                >
-                  {actionPending ? t("updating") : t("confirmComing")}
-                </button>
-              </div>
-            ) : actions?.reconfirmation.reconfirmedAt && rsvp === "CONFIRMED" ? (
-              <p className="play-reconfirm">{t("spotReconfirmed")}</p>
-            ) : null}
-            {rsvp === "ATTENDED" ? (
-              <div className="play-event-primary-action play-event-primary-action--static">
-                {t("checkedIn")}
-              </div>
-            ) : actions?.canCancelRsvp ? (
+          <div className="watch-event-detail__actions" aria-label={watchText("eventActions")}>
+            {canJoin ? (
               <button
-                className="play-event-primary-action"
-                type="button"
-                disabled={actionPending}
-                onClick={() => void leave()}
-                style={
-                  rsvp === "CONFIRMED"
-                    ? {
-                        borderColor: "rgba(190, 92, 23, 0.45)",
-                        background: "rgba(255, 145, 61, 0.11)",
-                        color: "var(--app-warning)",
-                        fontSize: "14px",
-                        boxShadow: "none",
-                      }
-                    : undefined
-                }
-              >
-                {actionPending
-                  ? t("updating")
-                  : rsvp === "WAITLISTED"
-                    ? t("leaveWaitlist")
-                    : t("cancelRsvp")}
-              </button>
-            ) : canJoin ? (
-              <button
-                className="play-event-primary-action"
+                className="watch-event-detail__action watch-event-detail__action--primary"
                 type="button"
                 disabled={actionPending || participationLoading}
                 onClick={() => void join()}
               >
-                {actionPending ? t("joining") : t("joinOneTap")}
+                <UsersIcon />
+                {actionPending ? watchText("joining") : watchText("join")}
               </button>
             ) : null}
-            {status ? <p className="success">{status}</p> : null}
-            {error ? <p className="error">{error}</p> : null}
-          </section>
-        )}
+            {event.place ? (
+              <Link
+                className="watch-event-detail__action watch-event-detail__action--place"
+                to={`/places/${event.place.id}?eventId=${encodeURIComponent(event.id)}`}
+              >
+                <PinIcon />
+                {watchText("viewPlace")}
+              </Link>
+            ) : null}
+            {canManage ? (
+              <a
+                className="watch-event-detail__action watch-event-detail__action--edit"
+                href={`/events/${event.id}/edit`}
+              >
+                {watchText("editEvent")}
+              </a>
+            ) : null}
+          </div>
 
-        {/* Loaded only around match time: a referee may start a little early. */}
-        {!isWatch && Date.parse(event.startsAt) - 3_600_000 <= Date.now() ? (
-          <Suspense fallback={null}>
-            <PlayLiveScore eventId={eventId} />
-          </Suspense>
-        ) : null}
+          {rsvpLabel ? (
+            <div className="watch-event-detail__participation">
+              <span className="watch-event-detail__rsvp-state">{rsvpLabel}</span>
+              {actions?.canCancelRsvp ? (
+                <button
+                  className="watch-event-detail__cancel"
+                  type="button"
+                  disabled={actionPending}
+                  onClick={() => void leave()}
+                >
+                  {actionPending
+                    ? watchText("updating")
+                    : rsvp === "WAITLISTED"
+                      ? watchText("leaveWaitlist")
+                      : watchText("cancelRsvp")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {watchStatus ? <p className="success">{watchText(watchStatus)}</p> : null}
+          {error ? <p className="error">{error}</p> : null}
+        </section>
 
         {(event.place || event.venuePin) && event.status === "PUBLISHED" ? (
           <EventVenueDirections
@@ -756,82 +475,7 @@ export function EventDetailPage({
           />
         ) : null}
 
-        {!isWatch ? <PlayRoster players={lineupPlayers} PlayerCard={PlayerCard} /> : null}
-
         <EventWhistleBoard eventId={eventId} />
-
-        {!isWatch ? (
-          <section className="play-matchday-hub" aria-labelledby="play-matchday-title">
-            <div>
-              <p className="eyebrow">{t("matchdayHub")}</p>
-              <h2 id="play-matchday-title">{t("actions")}</h2>
-            </div>
-            <div className="play-matchday-actions">
-              <a href={`/events/${eventId}/formation`}>
-                <strong>{t("formationBuilder")}</strong>
-                <span>
-                  {pretty(play?.format)} · {t("buildPositions")}
-                </span>
-              </a>
-              <a href={`/events/${eventId}/chat`}>
-                <strong>{t("eventChat")}</strong>
-                <span>{t("chatAccess")}</span>
-              </a>
-              {actions?.canCheckIn ? (
-                <a href={`/events/${eventId}/check-in`}>
-                  <strong>{t("checkIn")}</strong>
-                  <span>{t("checkInHelp")}</span>
-                </a>
-              ) : actions?.checkInUnavailableReason === "TOO_EARLY" ? (
-                <div>
-                  <strong>{t("checkIn")}</strong>
-                  <span>
-                    {t("checkInOpens", {
-                      date: new Date(actions.checkInOpensAt).toLocaleString(language),
-                    })}
-                  </span>
-                </div>
-              ) : null}
-            </div>
-            {event.status === "PUBLISHED" && (canManage || rsvp === "CONFIRMED") ? (
-              <EventShareControl
-                eventId={eventId}
-                canShareToHomeNow={
-                  !!actions?.isCreator &&
-                  event.type === "PLAY" &&
-                  event.playDetails?.visibility === "OPEN" &&
-                  Date.parse(event.startsAt) > Date.now()
-                }
-                canPlaceInCommunity={
-                  canManage &&
-                  event.type === "PLAY" &&
-                  event.playDetails?.visibility === "OPEN" &&
-                  Date.parse(event.startsAt) > Date.now()
-                }
-              />
-            ) : null}
-            {event.type === "PLAY" && (canManage || rsvp === "CONFIRMED" || rsvp === "ATTENDED") ? (
-              <Link
-                className="play-again-link"
-                to={`/events/${encodeURIComponent(eventId)}/referee`}
-              >
-                Referee Board
-              </Link>
-            ) : null}
-            {canManage && event.type === "PLAY" && event.status === "PUBLISHED" ? (
-              <RefereeInviteCopy eventId={eventId} />
-            ) : null}
-            {canManage && event.type === "PLAY" && event.status === "PUBLISHED" ? (
-              <EventPreviousPlayersPanel eventId={eventId} />
-            ) : null}
-            {canManage ? <EventAttendancePanel eventId={eventId} /> : null}
-            {canManage && canReplayPlayMatch(event) ? (
-              <a className="play-again-link" href={playAgainHref(event.id)}>
-                {t("playAgain")}
-              </a>
-            ) : null}
-          </section>
-        ) : null}
       </div>
     </div>
   );

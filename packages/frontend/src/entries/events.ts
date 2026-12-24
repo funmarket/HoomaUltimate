@@ -12,7 +12,6 @@ export * from "../events/EditEventPage";
 export * from "../events/EventDetailPage";
 export * from "../events/EventSharedGamePage";
 export * from "../events/FormationBuilderPage";
-export * from "../events/EventChatPage";
 export * from "../events/CheckInPage";
 export { PlayRefereePage } from "../officiating/PlayRefereePage";
 export * from "../watch/WatchPage";

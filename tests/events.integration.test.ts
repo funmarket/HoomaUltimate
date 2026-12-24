@@ -210,8 +210,23 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
       headers: { cookie: waitlisted.cookie },
     });
     assert.equal(chat.status, 200);
-    const chatRows = (await chat.json()) as { body: string }[];
-    assert.equal(chatRows.at(-1)?.body, "See you on the pitch.");
+    type ChatRow = {
+      body: string;
+      isMine: boolean;
+      user: { presentation: { displayName: string; username: string } | null };
+    };
+    const chatRow = ((await chat.json()) as ChatRow[]).at(-1);
+    assert.equal(chatRow?.body, "See you on the pitch.");
+    assert.equal(chatRow?.isMine, true);
+    const author = await db.userPresentation.findUniqueOrThrow({
+      where: { userId: waitlisted.userId },
+      select: { displayName: true, username: true, photoUrl: true },
+    });
+    assert.deepEqual(chatRow?.user, { presentation: author }, "only the public identity is shared");
+    const founderChat = await fetch(`${base}/api/v1/events/${event.id}/chat`, {
+      headers: { cookie: founder.cookie },
+    });
+    assert.equal(((await founderChat.json()) as ChatRow[]).at(-1)?.isMine, false);
 
     const paidEvent = await fetch(`${base}/api/v1/events`, {
       method: "POST",

@@ -227,7 +227,7 @@ test("current router presentation graph owns normal and alternate top-level stat
   assert.ok(owners.has("media"));
   assert.ok(owners.has("nav"));
   assert.ok(owners.has("content"));
-  assert.ok(!owners.has("bleed"), "No shipped top-level BLEED region has been established");
+  assert.ok(owners.has("bleed"), "The Play match page owns the one top-level BLEED region");
 });
 
 test("the Control Room keeps one content lane and a fluid root width", () => {
