@@ -7,6 +7,7 @@ import {
   publicRideRequestSelect,
   requestCompensationData,
   rideRequestDestinationSummary,
+  rideTeamsData,
   serializeCommunityRideRequest,
   serializeOwnerRideRequest,
   serializePublicRideRequest,
@@ -263,6 +264,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
             context: input.context ?? "MATCHDAY",
             matchDayLeg: input.matchDayLeg ?? null,
             endpointPolicy: input.endpointPolicy ?? null,
+            ...rideTeamsData(input.teams ?? null),
             ...rideDestinationData(input.destination),
             pickupAreaLabel: input.pickupAreaLabel,
             pickupLocationLabel: input.pickupLocation?.label ?? null,
@@ -370,6 +372,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
         where: { id: rideRequestId },
         data: {
           ...(input.destination ? rideDestinationData(input.destination) : {}),
+          ...(input.teams !== undefined ? rideTeamsData(input.teams) : {}),
           ...(input.pickupAreaLabel !== undefined
             ? { pickupAreaLabel: input.pickupAreaLabel }
             : {}),

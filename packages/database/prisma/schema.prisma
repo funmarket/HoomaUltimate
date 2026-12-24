@@ -1661,6 +1661,9 @@ model RideRequest {
   pickupLocationLabel    String?
   pickupLatitude         Decimal? @db.Decimal(10, 7)
   pickupLongitude        Decimal? @db.Decimal(10, 7)
+  /// The two teams of a Match Day stadium Request: both or neither, null on every other ride.
+  teamAName              String?           @db.VarChar(60)
+  teamBName              String?           @db.VarChar(60)
   desiredDepartureAt     DateTime
   passengerCount         Int
   compensationType       RideCompensationType @default(FREE)

@@ -17,13 +17,15 @@ import type {
   RideRequestForOwnerList,
   RideRequestStatus,
   RideRequestUpdateInput,
+  RideTeams,
 } from "@hooma/contracts/rides";
 
 /** Create input after the service has resolved the pickup to its private location. */
 export type RideRequestCreateRecord = Omit<
   RideRequestCreateInput,
-  "pickupLocation" | "matchDayLeg" | "endpointPolicy" | "idempotencyKey"
+  "pickupLocation" | "matchDayLeg" | "endpointPolicy" | "idempotencyKey" | "teams"
 > & {
+  readonly teams?: RideTeams | null | undefined;
   readonly creation?: RideCreation | null;
   readonly pickupLocation?: RidePrivateLocation | null | undefined;
   readonly matchDayLeg?: RideMatchDayLeg | null | undefined;
@@ -32,7 +34,9 @@ export type RideRequestCreateRecord = Omit<
   readonly pickupEventId?: string | null | undefined;
 };
 
-export type RideRequestUpdateRecord = Omit<RideRequestUpdateInput, "pickupLocation"> & {
+export type RideRequestUpdateRecord = Omit<RideRequestUpdateInput, "pickupLocation" | "teams"> & {
+  /** Undefined keeps the stored teams; null clears them. */
+  readonly teams?: RideTeams | null | undefined;
   readonly pickupLocation?: RidePrivateLocation | null | undefined;
   readonly pickupPlaceId?: string | null | undefined;
   readonly pickupEventId?: string | null | undefined;
