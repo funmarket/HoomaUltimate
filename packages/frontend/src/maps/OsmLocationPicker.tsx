@@ -14,6 +14,7 @@ import {
   type DeviceLocationSession,
 } from "./device/device-location-session";
 import { observeOsmMapFailure } from "./observe-osm-map-failure";
+import { OsmCredit } from "./OsmCredit";
 import { osmMapOptions, osmRasterStyle, tileFreeRouteStyle } from "./osm-raster-style";
 
 /** The server paces provider requests about one second apart; typing faster than that must not queue. */
@@ -534,6 +535,7 @@ export function OsmLocationPicker({
     </>
   );
 
+  const credit = mapOpen && !mapError && !localOnly ? <OsmCredit /> : null;
   const mapView = (
     <>
       {mapOpen ? (
@@ -569,6 +571,7 @@ export function OsmLocationPicker({
       <div className="osm-address">
         <div className="osm-address__map">{mapView}</div>
         <div className="osm-address__sheet">
+          {credit}
           <label className="osm-address__query">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="11" cy="11" r="6.5" />
@@ -665,6 +668,7 @@ export function OsmLocationPicker({
         </button>
       ) : null}
       {mapView}
+      {credit}
       {pending ? (
         <p role="status">
           {pending === "search"
