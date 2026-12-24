@@ -152,7 +152,7 @@ test("Tournament uses one broadcast projection for inline and focused scoreboard
   assert.match(fixture, /consoleScoreboardSupplement=\{<TournamentBroadcastStats/);
   assert.equal(fixture.match(/<TournamentTeamTotals\s/g)?.length, 1);
   assert.equal(totals.match(/useVisibleSportingRead\(load,/g)?.length, 1);
-  assert.match(totals, /useVisibleSportingRead\(load, oncePerRevision, refreshKey\)/);
+  assert.match(totals, /useVisibleSportingRead\(load, oncePerRevision, refreshKey, true\)/);
 });
 
 test("An authorized standalone spectator gets only the hero, not referee actions", () => {
