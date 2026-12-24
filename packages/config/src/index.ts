@@ -41,6 +41,7 @@ const apiEnvironmentSchema = z
     API_RATE_LIMIT_WHISTLE_READ_MAX_REQUESTS: z.coerce.number().int().positive().default(600),
     API_RATE_LIMIT_WHISTLE_WRITE_MAX_REQUESTS: z.coerce.number().int().positive().default(120),
     API_RATE_LIMIT_DISCOVERY_MAX_REQUESTS: z.coerce.number().int().positive().default(600),
+    API_RATE_LIMIT_LOCATION_MAX_REQUESTS: z.coerce.number().int().positive().default(30),
     API_TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
     WEB_ORIGIN: z.string().url().default("http://localhost:5173"),
     TELEGRAM_ORIGIN: z.string().url().default("http://localhost:5174"),

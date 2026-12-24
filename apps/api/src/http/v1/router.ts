@@ -285,6 +285,16 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/fundraising",
     createFundraisingMemberRouter(container.fundraisingService, container.fundraisingMediaService),
   );
+  // Address lookups from every surface wait in one provider queue, so each member has one shared allowance.
+  router.use(
+    ["/geolocation", "/rides/locations"],
+    createApiRateLimitMiddleware(container.apiRateLimiter, {
+      bucket: "location-lookup",
+      identity: "authenticated-user",
+      methods: ["POST"],
+      limit: config.API_RATE_LIMIT_LOCATION_MAX_REQUESTS,
+    }),
+  );
   router.use("/geolocation", createLocationMemberRouter(container.locationProvider));
   router.use(
     "/rides",
