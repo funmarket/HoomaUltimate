@@ -133,7 +133,10 @@ async function withOfferCreatePage(
 
 test("an On My Way offer asks no ride-type question and shows its guidance", async () => {
   await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
-    assert.ok(view.getByRole("button", { name: "Back", hidden: true }), "the step screen has its own way out");
+    assert.ok(
+      view.getByRole("button", { name: "Back", hidden: true }),
+      "the step screen has its own way out",
+    );
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.ok(view.getByText(/You are already planning a journey/));
     assert.equal(view.queryByText(/visible on the public map/) !== null, true);
@@ -142,7 +145,10 @@ test("an On My Way offer asks no ride-type question and shows its guidance", asy
 
 test("a plain Offer entry is an ordinary GENERAL offer with no Matchday/Anywhere choice", async () => {
   await withOfferCreatePage("", async (view) => {
-    assert.ok(view.getByRole("button", { name: "Back", hidden: true }), "the step screen has its own way out");
+    assert.ok(
+      view.getByRole("button", { name: "Back", hidden: true }),
+      "the step screen has its own way out",
+    );
     assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
     assert.equal(view.queryByText("TRIP"), null, "the ordinary offer has no generic TRIP heading");
     assert.ok(view.getByLabelText("Where are you leaving from?"));
@@ -183,7 +189,8 @@ async function publishOffer(view: ReturnType<Rtl["render"]>, writes: OfferWrite[
 
 test("Share a Seat offers Free, Split Gas and Cash Offer; On My Way keeps Free ride and Charge cash", async () => {
   await withOfferCreatePage("", async (view) => {
-    for (const name of ["Free", "Split Gas", "Cash Offer"]) view.getByRole("button", { name, hidden: true });
+    for (const name of ["Free", "Split Gas", "Cash Offer"])
+      view.getByRole("button", { name, hidden: true });
     assert.equal(view.queryByRole("button", { name: "Free ride", hidden: true }), null);
   });
   await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
@@ -300,7 +307,9 @@ test("a saved offer reopens with its exact cash terms, and an unrelated edit kee
         // The field shows the same amount without trailing zeros; the edit below sends the exact minor units.
         assert.equal(Number((view.getByLabelText("Amount") as HTMLInputElement).value), 10.5);
         assert.equal(
-          view.getByRole("button", { name: "Charge cash", hidden: true }).getAttribute("aria-pressed"),
+          view
+            .getByRole("button", { name: "Charge cash", hidden: true })
+            .getAttribute("aria-pressed"),
           "true",
         );
         assert.equal(view.queryByRole("button", { name: "Split Gas", hidden: true }), null);
