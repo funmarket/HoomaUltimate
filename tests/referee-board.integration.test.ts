@@ -9,6 +9,7 @@ import {
   type OfficiatingStoppage,
 } from "@hooma/contracts/officiating";
 import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
+import { createFixtureSportingRecords } from "../apps/api/src/bootstrap/fixture-sporting-records.js";
 import { createTournamentBoardStore } from "../apps/api/src/bootstrap/tournament-board-store.js";
 import { expireRefereeBoards } from "../apps/api/src/bootstrap/referee-expiration.js";
 import { RefereeBoardService } from "../apps/api/src/modules/officiating/application/referee-board.service.js";
@@ -2306,17 +2307,27 @@ test("standard extra time extends the deadline once and preserves the match scor
   }
 });
 
-test("voiding a golden goal reopens the same period and preserves report history through canonical seal", async () => {
+test("voiding a golden goal reopens the same period and preserves report history through canonical seal", async (context) => {
   const f = await setup("KNOCKOUT", { halfDurationMinutes: 5, mode: "GOLDEN_GOAL" });
   try {
     const t = f.tournament.id;
     const m = f.match.id;
     const pending = await reachFullTime(f, { level: true });
+    const store = createTournamentBoardStore(
+      db,
+      new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
+    );
+    // Both arguments are Board stores; these players have no TeamGame.
+    const readRecords = createFixtureSportingRecords(db, store, store);
+    const goals = async (userId: string) => {
+      // The live read compares deadlines with the real date; this fixture runs on its own clock.
+      context.mock.timers.enable({ apis: ["Date"], now: f.clock.now() });
+      const { final, live } = await readRecords(userId).finally(() => context.mock.timers.reset());
+      assert.equal(final.length + live.length, 1);
+      return [...final, ...live][0]!.goals;
+    };
     const service = new RefereeBoardService(
-      createTournamentBoardStore(
-        db,
-        new PrismaTournamentRepository(db, new PrismaFixtureOfficiationGuard()),
-      ),
+      store,
       tournamentRefereeFixturePort(f.tournaments),
       f.clock.now,
     );
@@ -2325,6 +2336,7 @@ test("voiding a golden goal reopens the same period and preserves report history
       expectedRevision: pending.revision,
     });
     f.clock.advance(17);
+    const before = await goals(f.players.home1.id);
     const goal = {
       kind: "GOAL",
       commandKey: "test-golden-goal",
@@ -2335,6 +2347,7 @@ test("voiding a golden goal reopens the same period and preserves report history
     const stopped = await service.recordEvent(f.official.id, t, m, goal);
     assert.equal(stopped.phase, "FULL_TIME");
     assert.equal(stopped.clockRunning, false);
+    assert.equal(await goals(f.players.home1.id), before + 1);
     assert.deepEqual(stopped.score, { home: 2, away: 1 });
     assert.equal((await service.recordEvent(f.official.id, t, m, goal)).revision, stopped.revision);
     const voided = {
@@ -2351,6 +2364,7 @@ test("voiding a golden goal reopens the same period and preserves report history
     f.clock.advance(12);
     const resumed = await service.recordEvent(f.official.id, t, m, voided);
     assert.equal(resumed.phase, "ET_FIRST_HALF");
+    assert.equal(await goals(f.players.home1.id), before, "a voided goal is withdrawn");
     assert.equal(resumed.clockSeconds, stopped.clockSeconds);
     assert.deepEqual(resumed.score, { home: 1, away: 1 });
     assert.equal(resumed.report?.status, "RETURNED");
@@ -2377,6 +2391,7 @@ test("voiding a golden goal reopens the same period and preserves report history
     assert.equal(result.winnerEntryId, f.match.awayEntryId);
     assert.equal(result.homeScore, 1);
     assert.equal(result.awayScore, 2);
+    assert.equal(await goals(f.players.home1.id), before);
     await assert.rejects(
       service.recordEvent(f.official.id, t, m, {
         ...voided,

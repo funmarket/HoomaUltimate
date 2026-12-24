@@ -14,6 +14,7 @@ import { getDatabaseClient } from "@hooma/database";
 import { devicePayloadDigest } from "../apps/api/src/modules/officiating/domain/device-sync.js";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { playerScoreReader } from "./helpers/player-score.js";
 import { createTournamentsApi } from "../packages/frontend/src/tournaments/api.js";
 
 async function hashCanonical(value: unknown): Promise<string> {
@@ -95,6 +96,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("server did not bind");
   const origin = `http://127.0.0.1:${address.port}`;
+  const playerScore = playerScoreReader(db, container, origin);
   const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
   const session = async (name: string) => {
@@ -574,6 +576,32 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(livePlayer.json.goals, 1);
     assert.equal(livePlayer.json.liveMatches, 1);
     assert.equal(livePlayer.json.playedMatches, 0);
+    // Columns: score, goals, yellow, red, live matches.
+    assert.deepEqual(await playerScore(home1.userId), [75, 1, 0, 0, 1], "counts before Full Time");
+    const event = async (payload: Record<string, unknown>) => {
+      const recorded = await replay({
+        kind: "EVENT",
+        payload: {
+          commandKey: `http-event-${suffix}-${randomUUID()}`,
+          side: "HOME",
+          ...payload,
+          expectedRevision: state.revision,
+        },
+      });
+      assert.equal(recorded.status, 200, recorded.text);
+      state = recorded.json;
+    };
+    const card = { kind: "CARD", foulEventId: null };
+    await event({ ...card, playerUserId: null, cardKind: "RED" });
+    await event({ ...card, playerUserId: home1.userId, cardKind: "YELLOW" });
+    assert.deepEqual(await playerScore(home1.userId), [62, 1, 1, 0, 1]);
+    await event({ ...card, side: "AWAY", playerUserId: away1.userId, cardKind: "RED" });
+    assert.deepEqual(await playerScore(away1.userId), [33, 0, 0, 1, 1]);
+    const goalId = state.timeline.find((entry: { kind: string }) => entry.kind === "GOAL").id;
+    await event({ kind: "GOAL", playerUserId: null, correctsEventId: goalId });
+    assert.deepEqual(await playerScore(home1.userId), [43, 0, 1, 0, 1], "attribution withdrawn");
+    await event({ kind: "GOAL", playerUserId: home1.userId, correctsEventId: goalId });
+    assert.deepEqual(await playerScore(home1.userId), [62, 1, 1, 0, 1]);
     const liveTeam = await call(
       "GET",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/team-facts`,
@@ -671,6 +699,7 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(provisional.json.goals, 1);
     assert.equal(provisional.json.liveMatches, 1);
     assert.equal(provisional.json.playedMatches, 0);
+    assert.deepEqual(await playerScore(home1.userId), [62, 1, 1, 0, 1]);
     const reviewTeam = await call(
       "GET",
       `/api/v1/tournaments/${tournamentId}/matches/${m}/team-facts`,
@@ -836,6 +865,8 @@ test("The Tournament whistle opens review and sealing projects official facts ex
     assert.equal(finalPlayer.json.goals, 1);
     assert.equal(finalPlayer.json.playedMatches, 1);
     assert.equal(finalPlayer.json.liveMatches, 0);
+    assert.deepEqual(await playerScore(home1.userId), [62, 1, 1, 0, 0], "sealing replaces live");
+    assert.deepEqual(await playerScore(away1.userId), [33, 0, 0, 1, 0]);
     const officialFacts = await call(
       "GET",
       "/api/v1/tournaments/confirmed-facts/me",
