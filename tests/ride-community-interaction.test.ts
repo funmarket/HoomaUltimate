@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { RideCommunityInteractionService } from "../apps/api/src/modules/rides/application/ride-community-interaction.service.js";
-import type { RideCommunityInteractionRepository } from "../apps/api/src/modules/rides/application/ride-community-interaction.repository.js";
-import type { RideCommunityMembershipReader } from "../apps/api/src/modules/rides/application/ride-community-membership.reader.js";
+import { RideCommunityInteractionService } from "../apps/api/src/modules/rides/requests/application/ride-community-interaction.service.js";
+import type { RideCommunityInteractionRepository } from "../apps/api/src/modules/rides/requests/application/ride-community-interaction.repository.js";
+import type { RideCommunityMembershipReader } from "../apps/api/src/modules/rides/shared/application/ride-community-membership.reader.js";
 import type { UserPresentationReader } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
 
 function serviceFor(input: {

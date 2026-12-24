@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 function source(path) {
@@ -30,22 +30,12 @@ test("Ride map rendering and location lookup use MapLibre/OpenStreetMap without 
     `${config}\n${container}\n${envExample}`,
     /GOOGLE_MAPS_API_KEY|RIDE_STATIC_MAP_PROVIDER/,
   );
-  assert.equal(
-    existsSync(
-      new URL(
-        "../apps/api/src/modules/rides/infrastructure/google-ride-static-map-provider.ts",
-        import.meta.url,
-      ),
-    ),
-    false,
-  );
-  assert.equal(
-    existsSync(
-      new URL(
-        "../apps/api/src/modules/rides/infrastructure/stadia-ride-static-map-provider.ts",
-        import.meta.url,
-      ),
-    ),
-    false,
+  const rideFiles = readdirSync(new URL("../apps/api/src/modules/rides/", import.meta.url), {
+    recursive: true,
+  });
+  assert.ok(rideFiles.length > 0);
+  assert.deepEqual(
+    rideFiles.filter((name) => /google|stadia|static-map-provider/i.test(name)),
+    [],
   );
 });

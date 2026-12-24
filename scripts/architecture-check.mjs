@@ -47,16 +47,46 @@ const hardenedApplicationImports = new Map(
         "../../events/application/event.service.js",
         "../../gamers/application/gamer.service.js",
         "../../notifications/application/user-notification.service.js",
-        "../../rides/application/ride-location.service.js",
-        "../../rides/application/ride-mine.service.js",
-        "../../rides/application/ride-offer.service.js",
-        "../../rides/application/ride-participation.service.js",
-        "../../rides/application/ride-request.service.js",
-        "../../rides/application/ride-vehicle-photo.service.js",
+        "../../rides/trip/application/ride-location.service.js",
+        "../../rides/trip/application/ride-mine.service.js",
+        "../../rides/offers/application/ride-offer.service.js",
+        "../../rides/trip/application/ride-meeting-point.service.js",
+        "../../rides/matching/application/ride-participation.service.js",
+        "../../rides/requests/application/ride-request.service.js",
+        "../../rides/offers/application/ride-vehicle-photo.service.js",
       ],
     ],
   ].map(([file, specifiers]) => [`apps/api/src/modules/${file}`, new Set(specifiers)]),
 );
+// The Ride module's areas, each with the other areas it may import. The order is one-way, so none can form a cycle.
+const rideAreaImports = new Map([
+  ["shared", new Set()],
+  ["offers", new Set(["shared"])],
+  ["requests", new Set(["shared"])],
+  ["matching", new Set(["shared", "offers", "requests"])],
+  ["trip", new Set(["shared", "offers", "requests", "matching"])],
+  ["drivers", new Set(["shared"])],
+]);
+// The one area that may write each Ride table; the others ask it through its own functions.
+const rideTableOwners = new Map([
+  ["rideOffer", "offers"],
+  ["rideOfferWaypoint", "offers"],
+  ["rideOfferVehiclePhoto", "offers"],
+  ["rideOfferCommunityAudience", "offers"],
+  ["rideOfferAthletesAudience", "offers"],
+  ["rideRequest", "requests"],
+  ["rideRequestCommunityAudience", "requests"],
+  ["rideRequestAthletesAudience", "requests"],
+  ["rideParticipation", "matching"],
+  ["rideParticipationAttempt", "matching"],
+  ["rideRequestDriverResponse", "matching"],
+  ["rideMeetingPoint", "trip"],
+  ["rideDriverProfile", "drivers"],
+  ["rideDriverDisplayPhoto", "drivers"],
+  ["rideDriverRegistrationPhoto", "drivers"],
+  ["rideDriverReport", "drivers"],
+]);
+const rideTableWritePattern = /\.\s*(ride[A-Z]\w*)\s*\.\s*(?:create|update|upsert|delete)\w*\s*\(/g;
 const importSpecifierPattern = /\bimport\b(?:[\s\S]*?\bfrom\s*)?["']([^"']+)["']/g;
 
 const auditOwnerPaths = new Set([
@@ -118,10 +148,12 @@ function resolveRepositoryImport(file, specifier) {
   return null;
 }
 function isForeignInfrastructureImport(rel, file, specifier) {
-  const source = rel.match(/^apps\/api\/src\/modules\/([^/]+)\/(?:application|domain)\//);
+  const source = rel.match(
+    /^apps\/api\/src\/modules\/([^/]+)\/(?:[^/]+\/)?(?:application|domain)\//,
+  );
   if (!source) return false;
   const resolved = resolveRepositoryImport(file, specifier);
-  const target = resolved?.match(/^apps\/api\/src\/modules\/([^/]+)\/infrastructure\//);
+  const target = resolved?.match(/^apps\/api\/src\/modules\/([^/]+)\/(?:[^/]+\/)?infrastructure\//);
   return Boolean(target && target[1] !== source[1]);
 }
 
@@ -226,7 +258,7 @@ for (const file of await walk(root)) {
     );
   }
 
-  if (/^apps\/api\/src\/modules\/[^/]+\/domain\//.test(rel)) {
+  if (/^apps\/api\/src\/modules\/[^/]+\/(?:[^/]+\/)?domain\//.test(rel)) {
     forbid(
       file,
       source,
@@ -234,10 +266,10 @@ for (const file of await walk(root)) {
       "domain layer must be transport and persistence independent",
     );
   }
-  if (/^apps\/api\/src\/modules\/[^/]+\/application\//.test(rel)) {
+  if (/^apps\/api\/src\/modules\/[^/]+\/(?:[^/]+\/)?application\//.test(rel)) {
     forbid(file, source, /from ["']express["']/, "application layer must not depend on Express");
   }
-  if (/^apps\/api\/src\/modules\/[^/]+\/(application|domain)\//.test(rel)) {
+  if (/^apps\/api\/src\/modules\/[^/]+\/(?:[^/]+\/)?(application|domain)\//.test(rel)) {
     const importSpecifiers = getImportSpecifiers(source);
     const allowedLegacyImports = legacyApplicationHttpImports.get(rel);
     const forbiddenHttpImports = importSpecifiers.filter(
@@ -255,13 +287,36 @@ for (const file of await walk(root)) {
       );
     }
   }
-  if (/^apps\/api\/src\/modules\/[^/]+\/http\//.test(rel)) {
+  if (/^apps\/api\/src\/modules\/[^/]+\/(?:[^/]+\/)?http\//.test(rel)) {
     forbid(
       file,
       source,
       /@hooma\/database|@prisma\/client/,
       "HTTP layer must not access persistence directly",
     );
+  }
+
+  const rideArea = rel.match(/^apps\/api\/src\/modules\/rides\/([^/]+)\/[^/]+\//)?.[1];
+  if (rideArea) {
+    const allowed = rideAreaImports.get(rideArea);
+    if (!allowed) violations.push(`${rel}: "${rideArea}" is not an area of the Ride module`);
+    for (const specifier of getImportSpecifiers(source)) {
+      const target = resolveRepositoryImport(file, specifier)?.match(
+        /^apps\/api\/src\/modules\/rides\/(.+)$/,
+      )?.[1];
+      if (!target) continue;
+      const targetArea = target.includes("/") ? target.split("/")[0] : null;
+      if (targetArea === rideArea || (targetArea && allowed?.has(targetArea))) continue;
+      violations.push(`${rel}: Ride ${rideArea} must not import ${target}`);
+    }
+    for (const [, table] of maskNonCode(source).matchAll(rideTableWritePattern)) {
+      const owner = rideTableOwners.get(table);
+      if (owner !== rideArea) {
+        violations.push(
+          `${rel}: ${table} is written only by Ride ${owner ?? "(no owner listed)"}, not ${rideArea}`,
+        );
+      }
+    }
   }
 
   if (rel.startsWith("apps/api/src/modules/places/")) {

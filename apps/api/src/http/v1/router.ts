@@ -1,9 +1,7 @@
+import { createRideMemberRouter } from "../../modules/rides/ride-routers.js";
 import { createDiscoveryMemberRouter } from "../../modules/discovery/http/discovery.routes.js";
 import { createPhoneMemberRouter } from "../../modules/identity/http/phone.routes.js";
-import {
-  createRideContactRouter,
-  createRideDriverPhoneGate,
-} from "../../modules/rides/http/ride-contact.routes.js";
+import { createRideDriverPhoneGate } from "../../modules/rides/trip/http/ride-contact.routes.js";
 import { asyncHandler } from "../middleware/async-handler.js";
 import {
   createRefereeInviteClaimRouter,
@@ -11,10 +9,6 @@ import {
 } from "../../modules/officiating/http/referee-invite.routes.js";
 import { getAuth } from "../../modules/identity/http/auth-request.js";
 import { createTeamGameOfficiatingRouter } from "../../modules/teams/http/team-game-officiating.routes.js";
-import { createRideMeetingPointDirectionsRouter } from "../../modules/rides/http/ride-meeting-point-directions.routes.js";
-import { createRidePlannedRouteRouter } from "../../modules/rides/http/ride-planned-route.routes.js";
-import { createRidePickupDirectionsRouter } from "../../modules/rides/http/ride-pickup-directions.routes.js";
-import { createRideDirectionsMemberRouter } from "../../modules/rides/http/ride-directions.routes.js";
 import { createPitchOwnerProfileMemberRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
 import { createNotificationDeliveryRouter } from "../../modules/notifications/http/notification-delivery.routes.js";
 import { Router } from "express";
@@ -51,15 +45,8 @@ import { createGamerMemberRouter } from "../../modules/gamers/http/gamer.routes.
 import { createArenaEnrollmentRouter } from "../../modules/arena/http/arena-enrollment.routes.js";
 import { createPlayMemberRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestMemberRouter } from "../../modules/requests/http/request.routes.js";
-import { createRideCommunityInteractionRouter } from "../../modules/rides/http/ride-community-interaction.routes.js";
 import { createLocationMemberRouter } from "../../modules/geolocation/http/location.routes.js";
-import { createRideMemberRouter } from "../../modules/rides/http/ride.routes.js";
-import { createRideDriverProfileMemberRouter } from "../../modules/rides/http/ride-driver-profile.routes.js";
-import {
-  createRideDriverCardMemberRouter,
-  createRideDriverCardAdminRouter,
-} from "../../modules/rides/http/ride-driver-card.routes.js";
-import { createRideRequestResponseRouter } from "../../modules/rides/http/ride-request-response.routes.js";
+import { createRideDriverCardAdminRouter } from "../../modules/rides/drivers/http/ride-driver-card.routes.js";
 import { createWhistleRouter } from "../../modules/whistle/http/whistle.routes.js";
 import { createUserNotificationRouter } from "../../modules/notifications/http/user-notification.routes.js";
 import { createGearUpMemberRouter } from "../../modules/gear-up/http/gear-up.routes.js";
@@ -308,32 +295,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   );
   router.post("/rides/offers", driverPhoneGate);
   router.post("/rides/requests/:requestId/responses", driverPhoneGate);
-  router.use("/rides", createRideContactRouter(container.rideContactService));
-  router.use(
-    "/rides",
-    createRideMemberRouter({
-      offers: container.rideOfferService,
-      requests: container.rideRequestService,
-      vehiclePhotos: container.rideVehiclePhotoService,
-      locations: container.rideLocationService,
-      participations: container.rideParticipationService,
-      mine: container.rideMineService,
-    }),
-  );
-  router.use("/rides", createRideDirectionsMemberRouter(container.rideDirectionsService));
-  router.use("/rides", createRidePickupDirectionsRouter(container.ridePickupDirectionsService));
-  router.use(
-    "/rides",
-    createRideMeetingPointDirectionsRouter(container.rideMeetingPointDirectionsService),
-  );
-  router.use("/rides", createRidePlannedRouteRouter(container.ridePlannedRouteService));
-  router.use("/rides", createRideDriverProfileMemberRouter(container.rideDriverProfileService));
-  router.use("/rides", createRideDriverCardMemberRouter(container.rideDriverCardService));
-  router.use("/rides", createRideRequestResponseRouter(container.rideRequestResponseService));
-  router.use(
-    "/rides",
-    createRideCommunityInteractionRouter(container.rideCommunityInteractionService),
-  );
+  router.use("/rides", createRideMemberRouter(container));
   router.use(
     "/admin/notification-delivery",
     createNotificationDeliveryRouter(

@@ -1,9 +1,8 @@
+import { createRideRepositories } from "../apps/api/src/modules/rides/ride-repositories.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient, PrismaClient } from "@hooma/database";
-import { PrismaRideOfferRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
-import { PrismaRideRequestRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request.repository.js";
-import { PrismaRideReferenceReader } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-reference.readers.js";
+import { PrismaRideReferenceReader } from "../apps/api/src/modules/rides/shared/infrastructure/prisma-ride-reference.readers.js";
 
 test("Ride map snapshot preserves canonical Place/Event geography and clears custom points on switching", async () => {
   const db = getDatabaseClient();
@@ -30,7 +29,7 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
     },
   });
   const extraEventIds: string[] = [];
-  const offers = new PrismaRideOfferRepository(db);
+  const offers = createRideRepositories(db).offers;
   const reader = new PrismaRideReferenceReader(db);
   const offer = await offers.create(user.id, {
     destination: { type: "CUSTOM", customDestinationLabel: "Custom", latitude: 0, longitude: 0 },
@@ -115,7 +114,7 @@ test("Ride map snapshot preserves canonical Place/Event geography and clears cus
 test("Request reads project only the authorized public destination point and never a private pickup", async () => {
   const db = getDatabaseClient();
   const owner = await db.user.create({ data: {} });
-  const requests = new PrismaRideRequestRepository(db);
+  const requests = createRideRepositories(db).requests;
   const place = await db.place.create({
     data: {
       slug: `ride-req-map-${owner.id}`,
@@ -256,7 +255,7 @@ test("Request reads project only the authorized public destination point and nev
       (q) => statements.push(q.query),
     );
     try {
-      const countedRepo = new PrismaRideRequestRepository(counted);
+      const countedRepo = createRideRepositories(counted).requests;
       const freshEventId = await make({ eventId: event.id });
       await db.event.update({ where: { id: event.id }, data: { status: "PUBLISHED" } });
       await db.place.update({ where: { id: place.id }, data: { archivedAt: null } });

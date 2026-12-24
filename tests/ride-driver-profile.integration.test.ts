@@ -19,13 +19,13 @@ import { errorHandler } from "../apps/api/src/http/errors/error-handler.js";
 import {
   createRideDriverCardAdminRouter,
   createRideDriverCardMemberRouter,
-} from "../apps/api/src/modules/rides/http/ride-driver-card.routes.js";
-import { PrismaRideDriverProfileRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-driver-profile.repository.js";
+} from "../apps/api/src/modules/rides/drivers/http/ride-driver-card.routes.js";
+import { PrismaRideDriverProfileRepository } from "../apps/api/src/modules/rides/drivers/infrastructure/prisma-ride-driver-profile.repository.js";
 import { createRideDriverProfilePhotoCleanupHandler } from "../apps/worker/src/rides/ride-driver-profile-photo-cleanup.js";
 import {
   createRideDriverProfileMemberRouter,
   createRideDriverProfilePublicRouter,
-} from "../apps/api/src/modules/rides/http/ride-driver-profile.routes.js";
+} from "../apps/api/src/modules/rides/drivers/http/ride-driver-profile.routes.js";
 import type { AuthenticatedRequest } from "../apps/api/src/modules/identity/http/auth-request.js";
 
 const databaseUrl = process.env.DATABASE_URL;

@@ -3,15 +3,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";
-import { RideError } from "../apps/api/src/modules/rides/domain/ride-error.js";
+import { RideError } from "../apps/api/src/modules/rides/shared/domain/ride-error.js";
 import {
   RideDirectionsService,
   type RideDestinationReader,
-} from "../apps/api/src/modules/rides/application/ride-directions.service.js";
+} from "../apps/api/src/modules/rides/trip/application/ride-directions.service.js";
 import {
   createRideDirectionsMemberRouter,
   createRideDirectionsPublicRouter,
-} from "../apps/api/src/modules/rides/http/ride-directions.routes.js";
+} from "../apps/api/src/modules/rides/trip/http/ride-directions.routes.js";
 import type { RoutingProvider } from "../apps/api/src/modules/routing/application/routing-provider.js";
 
 type Destination = { label: string; latitude: number; longitude: number } | null;

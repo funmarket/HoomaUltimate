@@ -74,7 +74,7 @@ test("only scoped Ride detail checks fresh community interaction permission", as
   );
   assert.match(roomApi, /\/interaction\$\{kind \? "\?kind=ATHLETES" : ""\}/);
   assert.match(
-    await read("apps/api/src/modules/rides/http/ride-community-interaction.routes.ts"),
+    await read("apps/api/src/modules/rides/requests/http/ride-community-interaction.routes.ts"),
     /service\.getRequestInteraction\(\s*getAuth\(request\)\.userId,\s*String\(request\.params\.communityId\),\s*String\(request\.params\.requestId\),\s*rideCommunityKindSchema\.optional\(\)\.parse\(request\.query\.kind\)/,
   );
 });

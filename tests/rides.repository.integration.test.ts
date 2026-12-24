@@ -1,20 +1,18 @@
+import { createRideRepositories } from "../apps/api/src/modules/rides/ride-repositories.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { expireDueRides } from "../apps/worker/src/rides/ride-expiry.js";
-import { PrismaRideOfferRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride.repository.js";
-import { PrismaRideRequestRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request.repository.js";
-import { PrismaRideParticipationRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-participation.repository.js";
-import { PrismaRideRequestResponseRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request-response.repository.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride repository integration tests");
 
 const db = getDatabaseClient();
-const offerRepository = new PrismaRideOfferRepository(db);
-const participationRepository = new PrismaRideParticipationRepository(db);
-const requestRepository = new PrismaRideRequestRepository(db);
-const responseRepository = new PrismaRideRequestResponseRepository(db);
+const offerRepository = createRideRepositories(db).offers;
+const participationRepository = createRideRepositories(db).participations;
+const meetingPointRepository = createRideRepositories(db).meetingPoints;
+const requestRepository = createRideRepositories(db).requests;
+const responseRepository = createRideRepositories(db).responses;
 
 test("Ride owner can save and reload a confirmed custom destination without exposing it in the public DTO", async () => {
   const fixture = await createRideFixture({ totalSeats: 1, passengerCount: 0 });
@@ -764,7 +762,7 @@ test("Ride meeting points stay private to the driver and accepted passenger", as
     });
     assert.equal(accepted?.status, "ACCEPTED");
 
-    const meetingPoint = await participationRepository.upsertForParticipation({
+    const meetingPoint = await meetingPointRepository.upsertForParticipation({
       rideOfferId: fixture.offer.id,
       participationId: request.id,
       driverUserId: fixture.driver.id,
@@ -784,15 +782,15 @@ test("Ride meeting points stay private to the driver and accepted passenger", as
     assert.equal("meetingPoint" in publicRecord, false);
     assert.equal(JSON.stringify(publicRecord).includes("Gate 3 beside the blue kiosk"), false);
 
-    const driverView = await participationRepository.getForAuthorizedViewer({
+    const driverView = await meetingPointRepository.getForAuthorizedViewer({
       participationId: request.id,
       viewerUserId: fixture.driver.id,
     });
-    const passengerView = await participationRepository.getForAuthorizedViewer({
+    const passengerView = await meetingPointRepository.getForAuthorizedViewer({
       participationId: request.id,
       viewerUserId: fixture.passengers[0]!.id,
     });
-    const outsiderView = await participationRepository.getForAuthorizedViewer({
+    const outsiderView = await meetingPointRepository.getForAuthorizedViewer({
       participationId: request.id,
       viewerUserId: fixture.passengers[1]!.id,
     });
@@ -810,7 +808,7 @@ test("Ride meeting points stay private to the driver and accepted passenger", as
       },
     });
     const canUse = (participationId: string, viewerUserId: string) =>
-      participationRepository.canUseParticipationCoordination({ participationId, viewerUserId });
+      meetingPointRepository.canUseParticipationCoordination({ participationId, viewerUserId });
     assert.equal(await canUse(request.id, fixture.driver.id), true);
     assert.equal(await canUse(request.id, fixture.passengers[0]!.id), true);
     assert.equal(await canUse(request.id, fixture.passengers[1]!.id), false);
@@ -823,7 +821,7 @@ test("Ride meeting points stay private to the driver and accepted passenger", as
     assert.equal(await canUse(request.id, fixture.passengers[0]!.id), false);
     for (const viewerUserId of [fixture.driver.id, fixture.passengers[0]!.id]) {
       assert.equal(
-        await participationRepository.getForAuthorizedViewer({
+        await meetingPointRepository.getForAuthorizedViewer({
           participationId: request.id,
           viewerUserId,
         }),
@@ -838,7 +836,7 @@ test("Ride meeting points stay private to the driver and accepted passenger", as
 test("A meeting point is not readable once its participation is cancelled or its Offer is completed", async () => {
   const fixture = await createRideFixture({ totalSeats: 2, passengerCount: 2 });
   const read = (participationId: string, viewerUserId: string) =>
-    participationRepository.getForAuthorizedViewer({ participationId, viewerUserId });
+    meetingPointRepository.getForAuthorizedViewer({ participationId, viewerUserId });
 
   try {
     const seats: string[] = [];
@@ -864,7 +862,7 @@ test("A meeting point is not readable once its participation is cancelled or its
         "ACCEPTED",
       );
       assert.ok(
-        await participationRepository.upsertForParticipation({
+        await meetingPointRepository.upsertForParticipation({
           rideOfferId: fixture.offer.id,
           participationId: requested.id,
           driverUserId: fixture.driver.id,
@@ -909,7 +907,7 @@ test("Accepted seats keep private coordination past pickup until completion or c
   const crowdPassenger = await db.user.create({ data: {} });
   const crowdOfferIds: string[] = [];
   const canUse = (participationId: string, viewerUserId: string) =>
-    participationRepository.canUseParticipationCoordination({ participationId, viewerUserId });
+    meetingPointRepository.canUseParticipationCoordination({ participationId, viewerUserId });
   const request = async (fixture: RideFixture, passenger: number) => {
     const requested = await participationRepository.requestParticipation(
       fixture.offer.id,

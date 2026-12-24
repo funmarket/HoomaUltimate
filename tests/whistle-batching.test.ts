@@ -7,7 +7,7 @@ import type { CommunityMemberAuthorizer } from "../apps/api/src/modules/communit
 import type { EventMemberContentAuthorizer } from "../apps/api/src/modules/events/application/event-member-content.authorizer.js";
 import type { GamerDirectWhistleContextResolver } from "../apps/api/src/modules/gamers/application/gamer-direct-whistle-context.resolver.js";
 import type { CanonicalUserReader } from "../apps/api/src/modules/identity/application/canonical-user.reader.js";
-import type { RideWhistleAccessAuthorizer } from "../apps/api/src/modules/rides/application/ride-whistle-access.authorizer.js";
+import type { RideWhistleAccessAuthorizer } from "../apps/api/src/modules/rides/trip/application/ride-whistle-access.authorizer.js";
 import type {
   WhistleMetadataRecord,
   WhistleRepository,
