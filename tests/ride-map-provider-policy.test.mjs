@@ -13,13 +13,18 @@ test("Ride map rendering and location lookup use MapLibre/OpenStreetMap without 
   const rasterStyle = source("packages/frontend/src/maps/osm-raster-style.ts");
   const picker = source("packages/frontend/src/maps/OsmLocationPicker.tsx");
   const rideBackend = source(
-    "apps/api/src/modules/rides/infrastructure/openstreetmap-ride-location.provider.ts",
+    "apps/api/src/modules/geolocation/infrastructure/openstreetmap-location.provider.ts",
   );
 
   assert.match(config, /RIDE_NOMINATIM_BASE_URL/);
-  assert.match(container, /OpenStreetMapRideLocationProvider/);
+  assert.match(container, /OpenStreetMapLocationProvider/);
   assert.match(rasterStyle, /https:\/\/tile\.openstreetmap\.org/);
-  assert.match(picker, /navigator\.geolocation\.getCurrentPosition/);
+  assert.match(picker, /createDeviceLocationSession\(createDeviceLocation\(\)\)/);
+  assert.doesNotMatch(picker, /navigator\.geolocation/);
+  assert.doesNotMatch(
+    source("packages/frontend/src/gear-up/GearUpShopDetailPage.tsx"),
+    /google\.com\/maps|maps\.google/,
+  );
   assert.match(rideBackend, /provider: "openstreetmap"/);
   assert.doesNotMatch(
     `${config}\n${container}\n${envExample}`,

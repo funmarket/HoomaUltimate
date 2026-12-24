@@ -1,5 +1,7 @@
+import { labeledGeographicPointSchema } from "./geolocation.js";
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
+import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
 export const ATHLETES_IDENTITY_MEDIA_RECONCILE_TOPIC = "athletes.identity-media.reconcile-object";
 export const athletesIdentityMediaCleanupPayloadSchema = z
@@ -53,15 +55,6 @@ const optionalIdentityUrl = z
   .optional();
 const optionalId = z.string().trim().min(1).max(100).nullable().optional();
 const ATHLETES_CALENDAR_MAX_RANGE_MS = 45 * 24 * 60 * 60 * 1000;
-
-function validIanaTimezone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date());
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export const athletesCommunityCreateSchema = z
   .object({
@@ -232,7 +225,7 @@ const athletesCalendarTimezoneSchema = z
   .trim()
   .min(1)
   .max(100)
-  .refine(validIanaTimezone, "Timezone must be a valid IANA timezone");
+  .refine(isIanaTimeZone, "Timezone must be a valid IANA timezone");
 
 function requireSingleCalendarPhotoSource(
   input: { photoUrl?: string | null | undefined; photoMediaId?: string | null | undefined },
@@ -252,6 +245,7 @@ export const athletesCalendarCreateSchema = z
     title: z.string().trim().min(1).max(100),
     description: optionalText(600),
     location: optionalText(200),
+    meetingPoint: labeledGeographicPointSchema.nullable().optional(),
     photoUrl: optionalUrl,
     photoMediaId: optionalId,
     startsAt: z.string().datetime(),
@@ -275,6 +269,7 @@ export const athletesCalendarUpdateSchema = z
     title: z.string().trim().min(1).max(100).optional(),
     description: optionalText(600),
     location: optionalText(200),
+    meetingPoint: labeledGeographicPointSchema.nullable().optional(),
     photoUrl: optionalUrl,
     photoMediaId: optionalId,
     startsAt: z.string().datetime().optional(),
@@ -301,6 +296,7 @@ export const athletesCalendarEntrySchema = z
     title: z.string().min(1),
     description: z.string().nullable(),
     location: z.string().nullable(),
+    meetingPoint: labeledGeographicPointSchema.nullable().optional(),
     photoUrl: z.string().url().nullable(),
     photoMediaId: z.string().min(1).nullable(),
     startsAt: z.string().datetime(),

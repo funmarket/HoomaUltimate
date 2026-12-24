@@ -1,23 +1,26 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PitchManagementState } from "@hooma/contracts/pitch";
-import { isCashCurrency } from "@hooma/contracts/money";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
+import { PitchManageDashboard } from "./PitchManageDashboard";
 import { PitchPhotoManager } from "./PitchPhotoManager";
-import { PitchOperationalProfileEditor } from "./PitchOperationalProfileEditor";
 import { PitchResourceManager } from "./PitchResourceManager";
-import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
+import { PitchSetupChecklist } from "./PitchSetupChecklist";
+import {
+  PitchVenueLocationEditor,
+  PitchVenueLocationInitializer,
+} from "./PitchVenueLocationEditor";
+import {
+  pitchManageHref,
+  usePitchManageSection,
+  type PitchManageSection,
+} from "./pitch-manage-sections";
+import { usePitchAwaitingCount } from "./usePitchAwaitingCount";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
-import { formatPitchHourlyRate } from "./pricing";
 import { PitchBookingManagement } from "./PitchBookingManagement";
-
-function priceLabel(hourlyRateMinor: number | null, currency: string | null) {
-  if (hourlyRateMinor === null || !isCashCurrency(currency)) {
-    return "Pricing unavailable in this historical submission";
-  }
-  return `${formatPitchHourlyRate(hourlyRateMinor, currency)} ${currency} / hour`;
-}
+import { usePitchOwnerOperations } from "./usePitchOwnerOperations";
 
 export function PitchManagePage() {
   const { transport, protectedError } = useHoomaFrontend();
@@ -26,6 +29,26 @@ export function PitchManagePage() {
   const [management, setManagement] = useState<PitchManagementState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { section, open: openSection } = usePitchManageSection(placeId ?? "");
+  const operations = usePitchOwnerOperations(
+    api,
+    placeId ?? "",
+    Boolean(placeId && management?.place.id === placeId && management.approvedPitch),
+    protectedError,
+  );
+
+  const awaiting = usePitchAwaitingCount(
+    api,
+    placeId ?? "",
+    Boolean(
+      placeId &&
+      management?.place.id === placeId &&
+      management.approvedPitch &&
+      management.verifiedOwnership,
+    ),
+    operations.bookingsEpoch,
+    protectedError,
+  );
 
   const loadManagement = useCallback(async () => {
     if (!placeId) {
@@ -57,104 +80,151 @@ export function PitchManagePage() {
   const approved = management?.approvedPitch ?? null;
   const pending = management?.pendingApplication ?? null;
   const rejected = management?.latestRejectedApplication ?? null;
+  const activeFieldCount = operations.resources
+    ? operations.resources.filter((resource) => !resource.archivedAt).length
+    : null;
+  const owner = Boolean(management?.verifiedOwnership);
+  // A section opens only when its component is permitted for this venue and viewer.
+  const visibleSection: PitchManageSection | null =
+    !section || !management
+      ? null
+      : section === "gallery"
+        ? section
+        : section === "location" || section === "calendar" || section === "reservations"
+          ? approved || section === "location"
+            ? owner
+              ? section
+              : null
+            : null
+          : approved
+            ? section
+            : null;
+  const readOnly = !owner;
 
   return (
     <div className="hooma-lane--content">
       <section className="pitch-manage-page">
-        <a className="pitch-back-link" href={placeId ? `/pitch/${placeId}` : "/pitch"}>
-          ← Pitch
-        </a>
+        {visibleSection ? (
+          <a
+            className="hooma-back-link"
+            href={pitchManageHref(management!.place.id)}
+            onClick={(event) => {
+              event.preventDefault();
+              openSection(null);
+            }}
+          >
+            <HoomaBackIcon /> Manage Pitch
+          </a>
+        ) : (
+          <a className="hooma-back-link" href={placeId ? `/pitch/${placeId}` : "/pitch"}>
+            <HoomaBackIcon /> Manage Pitch
+          </a>
+        )}
         {error ? <p className="error">{error}</p> : null}
         {management ? (
           <>
-            <section className="panel pitch-owner-state">
-              <p className="eyebrow">CURRENTLY PUBLIC</p>
-              <h2>{management.place.name}</h2>
-              {approved ? (
-                <>
-                  <strong>{priceLabel(approved.hourlyRateMinor, approved.currency)}</strong>
-                  {approved.summary ? <p>{approved.summary}</p> : null}
-                </>
-              ) : (
-                <p className="muted">No approved Pitch rental profile is currently public.</p>
-              )}
-            </section>
-
-            {pending ? (
-              <section className="panel pitch-owner-state">
-                <p className="eyebrow">PENDING REVIEW</p>
-                <strong>{priceLabel(pending.hourlyRateMinor, pending.currency)}</strong>
-                <p>{pending.summary}</p>
-                <p className="muted">
-                  Current public Pitch details remain unchanged until approval.
-                </p>
-              </section>
+            {owner ? (
+              <PitchVenueLocationInitializer place={management.place} onSaved={loadManagement} />
             ) : null}
-
-            {!pending && rejected ? (
-              <section className="panel pitch-owner-state">
-                <p className="eyebrow">LATEST UPDATE REJECTED</p>
-                <strong>{priceLabel(rejected.hourlyRateMinor, rejected.currency)}</strong>
-                <p>{rejected.summary}</p>
-                {rejected.reviewNote ? (
-                  <p className="muted">App review note: {rejected.reviewNote}</p>
-                ) : null}
-              </section>
-            ) : null}
-
-            <PitchPhotoManager
-              place={management.place}
-              maxImages={management.verifiedOwnership ? 3 : 6}
-              onChanged={loadManagement}
-            />
-
-            {management.verifiedOwnership ? (
-              <PitchVenueLocationEditor place={management.place} onSaved={loadManagement} />
-            ) : (
-              <p className="muted">
-                Venue country and time zone: {management.place.countryCode ?? "not set"} ·{" "}
-                {management.place.timezone ?? "not set"}
-              </p>
-            )}
-
-            {approved ? (
-              management.verifiedOwnership ? (
-                <PitchOperationalProfileEditor
-                  key={approved.id}
-                  placeId={management.place.id}
-                  profile={approved}
-                  reviewPending={Boolean(pending)}
-                  onSaved={loadManagement}
+            {!visibleSection ? (
+              <>
+                <PitchManageDashboard
+                  management={management}
+                  activeFieldCount={activeFieldCount}
+                  awaiting={awaiting}
+                  onOpen={openSection}
                 />
-              ) : (
-                <p className="muted">
-                  Platform admin access is view-only for verified-owner Pitch operations.
-                </p>
-              )
-            ) : (
-              <PitchCapabilityOnboarding
-                key={pending?.id ?? "initial-pitch-capability"}
-                management={management}
-                onSubmitted={loadManagement}
+
+                {pending ? (
+                  <section className="panel pitch-owner-state">
+                    <p className="eyebrow">PENDING REVIEW</p>
+                    <p>{pending.summary}</p>
+                    <p className="muted">
+                      Current public Pitch details remain unchanged until approval.
+                    </p>
+                  </section>
+                ) : null}
+
+                {!pending && rejected ? (
+                  <section className="panel pitch-owner-state">
+                    <p className="eyebrow">LATEST UPDATE REJECTED</p>
+                    <p>{rejected.summary}</p>
+                    {rejected.reviewNote ? (
+                      <p className="muted">App review note: {rejected.reviewNote}</p>
+                    ) : null}
+                  </section>
+                ) : null}
+
+                {approved && !owner ? (
+                  <p className="muted">
+                    Platform admin access is view-only for verified-owner Pitch operations.
+                  </p>
+                ) : null}
+                {!approved ? (
+                  <PitchCapabilityOnboarding
+                    key={pending?.id ?? "initial-pitch-capability"}
+                    management={management}
+                    onSubmitted={loadManagement}
+                  />
+                ) : null}
+              </>
+            ) : null}
+
+            {visibleSection === "gallery" ? (
+              <PitchPhotoManager
+                place={management.place}
+                maxImages={management.verifiedOwnership ? 3 : 6}
+                onChanged={loadManagement}
               />
-            )}
-            {approved ? (
-              <PitchResourceManager
+            ) : null}
+            {visibleSection === "location" ? (
+              <PitchVenueLocationEditor place={management.place} onSaved={loadManagement} />
+            ) : null}
+            {visibleSection === "setup" ? (
+              <PitchSetupChecklist
+                key={management.place.id}
+                scheduleVersion={operations.scheduleVersion}
                 placeId={management.place.id}
-                readOnly={!management.verifiedOwnership}
+                countryCode={management.place.countryCode}
+                timeZone={management.place.timezone}
+                resources={operations.resources}
+                onOpenSection={openSection}
+              />
+            ) : null}
+            {visibleSection === "fields" ||
+            visibleSection === "pricing" ||
+            visibleSection === "hours" ? (
+              <PitchResourceManager
+                view={visibleSection}
+                placeId={management.place.id}
+                resources={operations.resources}
+                loadError={operations.resourcesError}
+                onFieldsChanged={operations.fieldsChanged}
+                onHoursChanged={operations.hoursChanged}
+                readOnly={readOnly}
                 venueTimeZoneReady={Boolean(
                   management.place.countryCode && management.place.timezone,
                 )}
               />
             ) : null}
-            {approved && management.verifiedOwnership ? (
-              <>
-                <PitchBookingManagement placeId={management.place.id} />
-                <PitchOwnerCalendar
-                  placeId={management.place.id}
-                  venueTimeZone={management.place.timezone}
-                />
-              </>
+            {visibleSection === "reservations" ? (
+              <PitchBookingManagement
+                api={api}
+                placeId={management.place.id}
+                refreshEpoch={operations.bookingsEpoch}
+                onChanged={operations.paymentConfirmed}
+              />
+            ) : null}
+            {visibleSection === "calendar" ? (
+              <PitchOwnerCalendar
+                placeId={management.place.id}
+                venueTimeZone={management.place.timezone}
+                resources={operations.resources}
+                resourcesError={operations.resourcesError}
+                refreshEpoch={operations.calendarEpoch}
+                onBlocksChanged={operations.blocksChanged}
+                onPaymentConfirmed={operations.paymentConfirmed}
+              />
             ) : null}
           </>
         ) : null}

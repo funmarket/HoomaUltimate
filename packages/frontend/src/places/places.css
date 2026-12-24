@@ -47,9 +47,24 @@
   text-decoration: none;
 }
 
+.place-directory-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  min-width: 0;
+}
+
 .place-card.place-card--directory {
+  grid-column: 1;
+  grid-row: 1 / 4;
   grid-template-columns: 1fr;
-  grid-template-rows: auto auto;
+  grid-template-rows: subgrid;
+}
+
+.place-directory-entry > .place-card__heading {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 12px 18px 0;
 }
 
 .place-card__media {
@@ -63,6 +78,7 @@
 }
 
 .place-card.place-card--directory .place-card__media {
+  grid-row: 3;
   width: 100%;
   min-height: 0;
   max-height: min(70vh, 640px);
@@ -92,8 +108,10 @@
 }
 
 .place-card.place-card--directory .place-card__copy {
+  grid-row: 2;
   align-content: start;
-  min-height: 148px;
+  min-height: 100px;
+  padding-top: 4px;
 }
 
 .place-card h2,
@@ -152,7 +170,6 @@
   gap: 14px;
 }
 
-.place-back-link,
 .place-owner-edit {
   display: inline-flex;
   align-items: center;

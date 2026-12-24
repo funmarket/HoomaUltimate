@@ -77,7 +77,7 @@ function mine(label: string) {
   };
 }
 
-async function renderWithDeferredInitial(kind: string) {
+async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   const globals = {
     window: dom.window,
@@ -117,10 +117,21 @@ async function renderWithDeferredInitial(kind: string) {
   globalThis.fetch = async (input) => {
     const url = String(input);
     if (url.includes("/api/public/v1/banners/")) return json({ error: { message: "off" } }, 404);
+    // The Active Ride entry point reads the same endpoints with selection=active; it is not the page read.
+    if (url.includes("/api/v1/rides/mine?") && url.includes("selection=active"))
+      return json({
+        offers: { items: [], nextCursor: null },
+        requests: { items: [], nextCursor: null },
+        participations: { items: [], nextCursor: null },
+      });
+    if (url.includes("/api/v1/rides/mine/responses?"))
+      return responseStatus === 200
+        ? json({ items: [], nextCursor: null })
+        : json({ error: { message: "Driver response history unavailable" } }, responseStatus);
     if (matchingRideReads(url)) {
       const count = (calls.get(url) ?? 0) + 1;
       calls.set(url, count);
-      if (count === 1) return initial.promise;
+      if (count === 1) return (await initial.promise).clone();
       if (failNextRead) {
         failNextRead = false;
         return json({ error: { message: "Ride refresh failed" } }, 500);
@@ -234,3 +245,96 @@ for (const kind of ["gateway", "offers", "requests", "mine", "request-create"] a
     }
   });
 }
+
+for (const kind of ["gateway", "offers", "requests"] as const) {
+  test(`${kind} removes an elapsed advertisement even when the refresh fails`, async (t) => {
+    let now = Date.parse("2029-01-01T10:00:00.000Z");
+    t.mock.method(Date, "now", () => now);
+    const cutoff = new Date(now + 10_000).toISOString();
+    const context = await renderWithDeferredInitial(kind);
+    try {
+      const item = (label: string) => ({ ...offer(label), ...rideRequest(label) });
+      context.initial.resolve(
+        json({
+          items: [
+            { ...item("Elapsed Airport"), departureAt: cutoff, expiresAt: cutoff },
+            item("Later Airport"),
+          ],
+          nextCursor: null,
+        }),
+      );
+      await context.waitFor(() => assert.ok(context.view.getAllByText("Elapsed Airport").length));
+      context.failNextRefresh();
+      now = Date.parse(cutoff);
+      context.refresh();
+      await context.waitFor(() =>
+        assert.ok(context.view.getAllByText(/Ride refresh failed|unavailable/).length),
+      );
+      assert.equal(context.view.queryAllByText("Elapsed Airport").length, 0);
+      assert.ok(context.view.getAllByText("Later Airport").length);
+    } finally {
+      context.close();
+    }
+  });
+}
+
+test("My Rides keeps existing history visible when driver responses fail on load and refresh", async () => {
+  const context = await renderWithDeferredInitial("mine", 503);
+  try {
+    context.initial.resolve(json(mine("Initial Airport")));
+    await context.waitFor(() => assert.ok(context.view.getAllByText("Initial Airport").length));
+    // The driver-response failure belongs to its own category and never hides the other history.
+    context.view.getByRole("tab", { name: /My Driver Responses/ }).click();
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("Driver response history unavailable")),
+    );
+    context.refresh();
+    context.view.getByRole("tab", { name: /My Offers/ }).click();
+    await context.waitFor(() => assert.ok(context.view.getAllByText("Fresh Airport").length));
+    context.view.getByRole("tab", { name: /My Driver Responses/ }).click();
+    await context.waitFor(() =>
+      assert.ok(context.view.getByText("Driver response history unavailable")),
+    );
+    assert.equal(
+      Boolean(context.view.queryByText(/My Rides could not be (loaded|refreshed)/)),
+      false,
+    );
+  } finally {
+    context.close();
+  }
+});
+
+test("Ride discovery switches live to Arabic without refetching rides or changing scoped links", async () => {
+  const context = await renderWithDeferredInitial("gateway");
+  const { changeInterfaceLanguage, setInterfaceProduct } = await import("@hooma/ui");
+  try {
+    context.initial.resolve(
+      json({ items: [{ ...offer("La Marsa"), ...rideRequest("La Marsa") }], nextCursor: null }),
+    );
+    await context.waitFor(() => assert.equal(context.view.getAllByText("La Marsa").length, 2));
+    const reads = context.readCount;
+    assert.ok(context.view.getByRole("heading", { name: "Share a Ride" }));
+    await setInterfaceProduct("ride");
+    await changeInterfaceLanguage("ar", { explicit: false });
+    await context.waitFor(() =>
+      assert.ok(context.view.getByRole("heading", { name: "نمشيوا مع بعضنا" })),
+    );
+    assert.equal(context.readCount, reads);
+    assert.equal(context.view.getAllByText("La Marsa").length, 2);
+    assert.ok(context.view.getByText("من Tunis"));
+    assert.ok(context.view.getByText("الركوب من: Tunis"));
+    assert.equal(context.view.getAllByText("بلاش").length, 2);
+    assert.equal(
+      context.view.getByRole("link", { name: /Match Day Ride/ }).getAttribute("href"),
+      "/rides/request?context=MATCHDAY&shortcut=match-day",
+    );
+    assert.equal(
+      context.view.getByRole("link", { name: "شوف العروض" }).getAttribute("href"),
+      "/rides/offers",
+    );
+  } finally {
+    context.close();
+    await changeInterfaceLanguage("en", { explicit: false });
+    await setInterfaceProduct("home");
+  }
+});

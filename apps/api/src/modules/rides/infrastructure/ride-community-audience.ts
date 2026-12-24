@@ -1,0 +1,55 @@
+import { activeCommunityMemberWhere } from "@hooma/database";
+import type { Prisma, PrismaClient } from "@hooma/database";
+import type { RideCommunitySummary } from "../application/ride-community-membership.reader.js";
+
+type Db = Prisma.TransactionClient | PrismaClient;
+
+/** The Communities a User currently belongs to: active membership in an ACTIVE Community. */
+export async function activeMembershipCommunities(
+  db: Db,
+  userId: string,
+): Promise<RideCommunitySummary[]> {
+  const rows = await db.communityMembership.findMany({
+    where: { userId, leftAt: null, community: { status: "ACTIVE" } },
+    orderBy: [{ joinedAt: "asc" }, { communityId: "asc" }],
+    select: { community: { select: { id: true, name: true, slug: true } } },
+  });
+  return rows.map((row) => row.community);
+}
+
+export async function isActiveCommunityMember(
+  db: Db,
+  userId: string,
+  communityId: string,
+): Promise<boolean> {
+  const membership = await db.communityMembership.findFirst({
+    where: { userId, communityId, leftAt: null, community: { status: "ACTIVE" } },
+    select: { communityId: true },
+  });
+  return membership !== null;
+}
+
+/** A Community both Users currently belong to: active, with an active membership for each. */
+export function activeSharedCommunityWhere(input: {
+  readonly viewerUserId: string;
+  readonly requesterUserId: string;
+}): Prisma.CommunityWhereInput {
+  return {
+    status: "ACTIVE",
+    AND: [
+      activeCommunityMemberWhere(input.viewerUserId),
+      activeCommunityMemberWhere(input.requesterUserId),
+    ],
+  };
+}
+
+export { communityRequestAudienceWhere } from "@hooma/database";
+
+export async function activeAthletesCommunities(db: Db, userId: string) {
+  const rows = await db.athletesMembership.findMany({
+    where: { userId, leftAt: null, athletesCommunity: { status: "ACTIVE" } },
+    orderBy: [{ joinedAt: "asc" }, { athletesCommunityId: "asc" }],
+    select: { athletesCommunity: { select: { id: true, name: true, slug: true } } },
+  });
+  return rows.map(({ athletesCommunity }) => ({ ...athletesCommunity, kind: "ATHLETES" as const }));
+}

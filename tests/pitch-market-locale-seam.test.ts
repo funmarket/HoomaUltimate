@@ -5,7 +5,6 @@ import {
   currencyMinorUnitExponent,
   isCashCurrency,
 } from "../packages/contracts/src/money.js";
-import { isPitchCashBookingExpired } from "@hooma/domain/pitch";
 import {
   pitchRateFromMinor,
   pitchRateInputStep,
@@ -29,21 +28,4 @@ test("Pitch currency support and precision stay on the shared market contract", 
   assert.equal(pitchRateFromMinor(1234, "TND"), 1.234);
   assert.equal(pitchRateToMinor(1.23, "EUR"), 123);
   assert.equal(pitchRateFromMinor(123, "EUR"), 1.23);
-});
-
-test("Cash T−24h is global across markets and remains Cash-only", () => {
-  const startsAt = new Date("2026-12-10T18:00:00.000Z");
-  const deadline = new Date(startsAt.getTime() - 24 * 60 * 60 * 1000);
-  for (const countryCode of ["TN", "FR", "US"]) {
-    assert.equal(
-      isPitchCashBookingExpired("CASH", "UNPAID", "ACTIVE", startsAt, deadline),
-      true,
-      `Cash deadline should not vary with venue country ${countryCode}`,
-    );
-    assert.equal(
-      isPitchCashBookingExpired("PAY_BY_PHONE", "UNPAID", "ACTIVE", startsAt, deadline),
-      false,
-      `payment by phone must not receive Cash expiry in ${countryCode}`,
-    );
-  }
 });

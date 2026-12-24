@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
@@ -18,6 +18,11 @@ export function CreateTeamPage() {
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
+  // Once the Team exists it is never created again; only the remaining image uploads are retried.
+  const [createdTeamId, setCreatedTeamId] = useState<string | null>(null);
+  const createdTeam = useRef<string | null>(null);
+  const uploaded = useRef(new Set<"badge" | "banner">());
+  const inFlight = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -50,22 +55,46 @@ export function CreateTeamPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     setCreating(true);
     setError("");
     try {
-      const created = await api.teams.create({
-        communityId: communityId || null,
-        name,
-        city: city.trim() || null,
-        badgeUrl: badgeUrl.trim() || null,
-        bannerUrl: bannerUrl.trim() || null,
-      });
-      if (badgeFile) await api.teams.uploadIdentity(created.id, "badge", badgeFile);
-      if (bannerFile) await api.teams.uploadIdentity(created.id, "banner", bannerFile);
+      if (!createdTeam.current) {
+        try {
+          const created = await api.teams.create({
+            communityId: communityId || null,
+            name,
+            city: city.trim() || null,
+            badgeUrl: badgeUrl.trim() || null,
+            bannerUrl: bannerUrl.trim() || null,
+          });
+          createdTeam.current = created.id;
+          setCreatedTeamId(created.id);
+        } catch (reason) {
+          setError(protectedError(reason, "Could not create Team"));
+          return;
+        }
+      }
+      const teamId = createdTeam.current;
+      for (const [slot, file] of [
+        ["badge", badgeFile],
+        ["banner", bannerFile],
+      ] as const) {
+        if (!file || uploaded.current.has(slot)) continue;
+        try {
+          await api.teams.uploadIdentity(teamId, slot, file);
+          uploaded.current.add(slot);
+        } catch (reason) {
+          setError(
+            `Team created, but the ${slot} image could not be uploaded. ${protectedError(reason, "Try again.")}`,
+          );
+          return;
+        }
+      }
       navigate("/teams", { state: successNavigationState("Team created.") });
-    } catch (reason) {
-      setError(protectedError(reason, "Could not create Team"));
     } finally {
+      inFlight.current = false;
       setCreating(false);
     }
   }
@@ -110,6 +139,7 @@ export function CreateTeamPage() {
     );
   }
 
+  const locked = createdTeamId !== null;
   const eligibleCommunities = me.communities.filter(
     (community) => community.role === "FOUNDER" || community.role === "COACH",
   );
@@ -128,7 +158,11 @@ export function CreateTeamPage() {
         <form className="inline-form panel" onSubmit={submit}>
           <label className="field">
             <span>HOOMA community (optional)</span>
-            <select value={communityId} onChange={(event) => setCommunityId(event.target.value)}>
+            <select
+              disabled={locked}
+              value={communityId}
+              onChange={(event) => setCommunityId(event.target.value)}
+            >
               <option value="">No HOOMA community — Independent Team</option>
               {eligibleCommunities.map((community) => (
                 <option key={community.id} value={community.id}>
@@ -144,6 +178,7 @@ export function CreateTeamPage() {
           <label className="field">
             <span>Team name</span>
             <input
+              disabled={locked}
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Team name"
@@ -153,6 +188,7 @@ export function CreateTeamPage() {
           <label className="field">
             <span>City</span>
             <input
+              disabled={locked}
               value={city}
               onChange={(event) => setCity(event.target.value)}
               placeholder="City"
@@ -163,6 +199,7 @@ export function CreateTeamPage() {
             <input
               type="url"
               maxLength={2000}
+              disabled={locked}
               value={badgeUrl}
               onChange={(event) => setBadgeUrl(event.target.value)}
               placeholder="https://…/team-logo.png"
@@ -181,6 +218,7 @@ export function CreateTeamPage() {
             <input
               type="url"
               maxLength={2000}
+              disabled={locked}
               value={bannerUrl}
               onChange={(event) => setBannerUrl(event.target.value)}
               placeholder="https://…/team-banner.jpg"
@@ -194,13 +232,23 @@ export function CreateTeamPage() {
               onChange={(event) => setBannerFile(event.target.files?.[0] ?? null)}
             />
           </label>{" "}
-          {error ? <div className="error-box">{error}</div> : null}
+          {error ? (
+            <div className="error-box" role="alert">
+              {error}
+            </div>
+          ) : null}
           <div>
             <a className="button secondary" href="/teams">
-              Cancel
+              {locked ? "Continue without image" : "Cancel"}
             </a>{" "}
             <button className="button" disabled={creating || !name.trim()} aria-busy={creating}>
-              {creating ? "Creating…" : "Create Team"}
+              {creating
+                ? locked
+                  ? "Uploading…"
+                  : "Creating…"
+                : locked
+                  ? "Retry image upload"
+                  : "Create Team"}
             </button>
           </div>
           <div>

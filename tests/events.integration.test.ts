@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { eventCreateSchema } from "@hooma/contracts";
 import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { startGm52RoutingGateway } from "./helpers/gm52-routing-gateway.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for Events integration tests");
@@ -103,8 +105,9 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
         type: "PLAY",
         title: "Friday Five-a-side",
         startsAt: startsAt.toISOString(),
+        timezone: "Africa/Tunis",
         endsAt: endsAt.toISOString(),
-        capacity: 1,
+        capacity: 2, // the organizer holds one seat
         waitlistEnabled: true,
         entryFeeMinor: 0,
         play: { pitchType: "FIVE_A_SIDE", skillLevel: "MIXED", format: "FIVE_V_FIVE" },
@@ -186,7 +189,12 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
       headers: headers(waitlisted.cookie),
       body: JSON.stringify({}),
     });
-    assert.equal(checkIn.status, 200);
+    assert.equal(checkIn.status, 409, "Play players cannot self check-in");
+    const organizerMark = await fetch(
+      `${base}/api/v1/events/${event.id}/attendance/${waitlisted.userId}/attended`,
+      { method: "PUT", headers: headers(founder.cookie) },
+    );
+    assert.equal(organizerMark.status, 204);
     const attended = await db.eventRsvp.findUniqueOrThrow({
       where: { eventId_userId: { eventId: event.id, userId: waitlisted.userId } },
     });
@@ -213,6 +221,7 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
         type: "PLAY",
         title: "Paid event not wired yet",
         startsAt: startsAt.toISOString(),
+        timezone: "Africa/Tunis",
         entryFeeMinor: 1000,
         play: { pitchType: "FIVE_A_SIDE", skillLevel: "MIXED", format: "FIVE_V_FIVE" },
       }),
@@ -325,5 +334,115 @@ test("public Watch listing filters by Place before applying cursor pagination", 
       server.close((error) => (error ? reject(error) : resolve())),
     );
     await resetDatabase();
+  }
+});
+
+test("eligible Event directions reopen the canonical venue and honor visibility and cancellation", async () => {
+  const gateway = await startGm52RoutingGateway();
+  const routingConfig = loadApiConfig({
+    ...process.env,
+    NODE_ENV: "test",
+    DATABASE_URL: databaseUrl,
+    WEB_ORIGIN: config.WEB_ORIGIN,
+    TELEGRAM_ORIGIN: config.TELEGRAM_ORIGIN,
+    TELEGRAM_BOT_TOKEN: config.TELEGRAM_BOT_TOKEN,
+    HOOMA_OSRM_GATEWAY_URL: gateway.url,
+    HOOMA_OSRM_TOKEN: gateway.token,
+  });
+  const { eventService } = createContainer(routingConfig);
+  const creator = await db.user.create({ data: {} });
+  const outsider = await db.user.create({ data: {} });
+  const community = await db.community.create({
+    data: {
+      slug: `directions-community-${creator.id}`,
+      name: "Directions Community",
+      createdByUserId: creator.id,
+      memberships: { create: { userId: creator.id, role: "FOUNDER" } },
+    },
+  });
+  const point = { latitude: 36.8123456, longitude: 10.1787654 };
+  const place = await db.place.create({
+    data: {
+      slug: `directions-venue-${creator.id}`,
+      name: "Directions Venue",
+      address: "12 Venue Road",
+      ...point,
+      capabilities: {
+        create: {
+          kind: "PITCH",
+          status: "APPROVED",
+          summary: "Directions Pitch fixture",
+          hourlyRateMinor: 6000,
+          currency: "TND",
+        },
+      },
+      moderationStatus: "APPROVED",
+      suggestedByUserId: creator.id,
+    },
+  });
+  try {
+    const event = await eventService.create(
+      creator.id,
+      eventCreateSchema.parse({
+        type: "WATCH",
+        placeId: place.id,
+        title: "Venue directions",
+        startsAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+        timezone: "Africa/Tunis",
+        watch: { teamOneName: "Home Team", teamTwoName: "Away Team" },
+      }),
+    );
+    assert.equal((await eventService.getVisible(event.id, creator.id)).placeId, place.id);
+    const venue = await eventService.getDirectionsVenue(creator.id, event.id);
+    assert.equal(venue?.address, place.address);
+    assert.deepEqual(venue?.coordinates, point);
+    assert.equal(venue?.routingAvailable, true);
+    const origin = { latitude: 36.8, longitude: 10.17 };
+    const route = await eventService.getDrivingDirections(
+      creator.id,
+      event.id,
+      origin,
+      new AbortController().signal,
+    );
+    assert.equal(route.ok, true);
+    assert.equal(gateway.requests.length, 1);
+    assert.deepEqual(gateway.requests[0], {
+      profile: "DRIVING",
+      points: [origin, point],
+    });
+    const play = await eventService.create(
+      creator.id,
+      eventCreateSchema.parse({
+        type: "PLAY",
+        communityId: community.id,
+        placeId: place.id,
+        title: "Private game",
+        startsAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+        timezone: "Africa/Tunis",
+        play: { pitchType: "FIVE_A_SIDE", format: "FIVE_V_FIVE", visibility: "PRIVATE" },
+      }),
+    );
+    assert.deepEqual(
+      (await eventService.getDirectionsVenue(creator.id, play.id))?.coordinates,
+      point,
+    );
+    await assert.rejects(eventService.getDirectionsVenue(outsider.id, play.id), {
+      code: "EVENT_NOT_FOUND",
+    });
+    await assert.rejects(
+      eventService.getDrivingDirections(outsider.id, play.id, origin, new AbortController().signal),
+      { code: "EVENT_NOT_FOUND" },
+    );
+    assert.equal(gateway.requests.length, 1, "unauthorized events never reach the routing gateway");
+    await eventService.cancel(creator.id, event.id);
+    await assert.rejects(eventService.getDirectionsVenue(creator.id, event.id), {
+      code: "EVENT_NOT_FOUND",
+    });
+  } finally {
+    await db.event.deleteMany({ where: { placeId: place.id } });
+    await db.place.delete({ where: { id: place.id } });
+    await db.community.delete({ where: { id: community.id } });
+    await db.user.deleteMany({ where: { id: { in: [creator.id, outsider.id] } } });
+    await gateway.close();
   }
 });

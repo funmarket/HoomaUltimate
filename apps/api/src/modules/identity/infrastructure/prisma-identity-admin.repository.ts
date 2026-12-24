@@ -9,6 +9,8 @@ import type {
 } from "@hooma/contracts/platform-admin";
 import type { PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
+import { MODERATION_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/moderation-notification";
+import type { ModerationNotificationType } from "@hooma/contracts/moderation-notification";
 import type { IdentityAdminRepository } from "../application/identity-admin.service.js";
 
 function iso(value: Date | null): string | null {
@@ -294,6 +296,7 @@ export class PrismaIdentityAdminRepository implements IdentityAdminRepository {
     actorUserId: string;
     targetUserId: string;
     actionType: AdminUserSanctionType;
+    notificationType: ModerationNotificationType;
     reason: string;
     expiresAt: Date | null;
     createdAt: Date;
@@ -323,6 +326,21 @@ export class PrismaIdentityAdminRepository implements IdentityAdminRepository {
         },
         tx,
       );
+      await tx.outboxEvent.create({
+        data: {
+          topic: MODERATION_NOTIFICATION_REQUESTED_TOPIC,
+          aggregateType: "UserSanction",
+          aggregateId: input.sanctionId,
+          payload: {
+            recipientUserId: input.targetUserId,
+            actorUserId: input.actorUserId,
+            type: input.notificationType,
+            sanctionId: input.sanctionId,
+            expiresAt: input.expiresAt?.toISOString() ?? null,
+            createdAt: input.createdAt.toISOString(),
+          },
+        },
+      });
     });
   }
 
@@ -331,6 +349,7 @@ export class PrismaIdentityAdminRepository implements IdentityAdminRepository {
     targetUserId: string;
     sanctionId: string;
     reason: string;
+    notificationType: "MODERATION_SANCTION_CLEARED";
   }): Promise<Date | null> {
     const now = new Date();
     return this.db.$transaction(async (tx) => {
@@ -357,7 +376,22 @@ export class PrismaIdentityAdminRepository implements IdentityAdminRepository {
         },
         tx,
       );
-      // Returned so the caller can notify the moderated user with the exact cleared time.
+      await tx.outboxEvent.create({
+        data: {
+          topic: MODERATION_NOTIFICATION_REQUESTED_TOPIC,
+          aggregateType: "UserSanction",
+          aggregateId: input.sanctionId,
+          payload: {
+            recipientUserId: input.targetUserId,
+            actorUserId: input.actorUserId,
+            type: input.notificationType,
+            sanctionId: input.sanctionId,
+            expiresAt: null,
+            createdAt: now.toISOString(),
+          },
+        },
+      });
+      // Return the committed clear time as the existing success signal for the caller.
       return now;
     });
   }

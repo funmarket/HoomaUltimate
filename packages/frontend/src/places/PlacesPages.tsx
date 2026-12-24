@@ -1,3 +1,4 @@
+import { BadgeDisclosureScope, BadgeHeading, venueBadge } from "@hooma/ui/badges";
 import { useEffect, useMemo, useState } from "react";
 import type {
   PlaceSubmissionOrigin,
@@ -10,8 +11,12 @@ import type { PublicEvent } from "../events/api";
 import { useEventApi } from "../events/useEventApi";
 import { createPitchApi } from "../pitch/api";
 import { WatchSectionNavigation } from "../watch/WatchSectionNavigation";
+import { NearbyLocationControl, NEARBY_RADIUS_KM } from "../maps/device/NearbyLocationControl";
+import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition";
+import { matchesPlaceQuery } from "./place-discovery";
 import { createPlacesApi } from "./api";
 import { PlaceForm } from "./PlaceForm";
+import { usePlacesText, type PlacesText } from "./use-places-text";
 
 export { PlaceDetailPage } from "./PlaceDetailPage";
 
@@ -21,17 +26,17 @@ function locationLabel(place: PublicPlaceSummary): string {
   return [place.houma, place.city].filter(Boolean).join(" · ") || place.address;
 }
 
-function nextEventTime(event: PublicEvent): string {
+function nextEventTime(event: PublicEvent, locale?: string): string {
   const startsAt = new Date(event.startsAt);
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(locale, {
       weekday: "short",
       hour: "2-digit",
       minute: "2-digit",
       timeZone: event.timezone,
     }).format(startsAt);
   } catch {
-    return startsAt.toLocaleString(undefined, {
+    return startsAt.toLocaleString(locale, {
       weekday: "short",
       hour: "2-digit",
       minute: "2-digit",
@@ -42,28 +47,44 @@ function nextEventTime(event: PublicEvent): string {
 function PlaceDirectoryCard({
   place,
   nextEvent,
+  t,
+  locale,
 }: {
   readonly place: PublicPlaceSummary;
   readonly nextEvent?: PublicEvent | undefined;
+  readonly t: PlacesText;
+  readonly locale: string | undefined;
 }) {
   return (
-    <a className="place-card place-card--directory" href={`/places/${place.id}`}>
-      <div className="place-card__copy">
-        {place.category ? <span className="eyebrow">{place.category}</span> : null}
-        <h2>{place.name}</h2>
-        <p>{locationLabel(place)}</p>
-        <small>{place.address}</small>
-        {nextEvent ? (
-          <div>
-            <p className="eyebrow">NEXT · {nextEventTime(nextEvent)}</p>
-            <strong>{nextEvent.title}</strong>
-          </div>
+    <article className="place-directory-entry">
+      <BadgeHeading className="place-card__heading" id={venueBadge(place)}>
+        {place.category ? (
+          <span className="eyebrow" dir="auto">
+            {place.category}
+          </span>
         ) : null}
-      </div>
-      <div className="place-card__media">
-        {place.imageUrl ? <img src={place.imageUrl} alt="" /> : <span>HOOMA</span>}
-      </div>
-    </a>
+      </BadgeHeading>
+      <a className="place-card place-card--directory" href={`/places/${place.id}`}>
+        <div className="place-card__copy">
+          <h2>{place.name}</h2>
+          <p>{locationLabel(place)}</p>
+          <small>{place.address}</small>
+          {nextEvent ? (
+            <div>
+              <p className="eyebrow">
+                {t("next", {
+                  time: nextEventTime(nextEvent, locale),
+                })}
+              </p>
+              <strong>{nextEvent.title}</strong>
+            </div>
+          ) : null}
+        </div>
+        <div className="place-card__media">
+          {place.imageUrl ? <img src={place.imageUrl} alt="" /> : <span>HOOMA</span>}
+        </div>
+      </a>
+    </article>
   );
 }
 
@@ -82,37 +103,55 @@ function duplicateMatchLabel(result: PlaceSuggestionResult): string {
 }
 
 export function PlacesPage() {
+  const { t, language } = usePlacesText();
+  const locale = language === "en" ? undefined : language;
   const { transport } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const eventApi = useEventApi();
   const [places, setPlaces] = useState<PublicPlaceSummary[]>([]);
   const [watchEvents, setWatchEvents] = useState<PublicEvent[]>([]);
-  const [spotOrigin, setSpotOrigin] = useState<PlaceSubmissionOrigin>("OWNER");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [query, setQuery] = useState("");
+  const nearby = useNearbyDevicePosition("You can still search Spots.");
+  const nearbyPoint = nearby.point;
+
   useEffect(() => {
-    void Promise.all([placesApi.list(), pitchApi.list()])
+    let active = true;
+    setLoading(true);
+    setError("");
+    void Promise.all([
+      nearbyPoint ? placesApi.nearby(nearbyPoint, NEARBY_RADIUS_KM) : placesApi.list(),
+      pitchApi.list(),
+    ])
       .then(([allPlaces, pitches]) => {
+        if (!active) return;
         const pitchPlaceIds = new Set(pitches.map((pitch) => pitch.place.id));
         setPlaces(allPlaces.filter((place) => !pitchPlaceIds.has(place.id)));
       })
-      .catch((reason) =>
-        setError(reason instanceof Error ? reason.message : "Unable to load Spots"),
-      );
+      .catch((reason) => {
+        if (active) setError(reason instanceof Error ? reason.message : "Unable to load Spots");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [placesApi, pitchApi, nearbyPoint]);
+
+  useEffect(() => {
     void eventApi
       .publicWatch()
       .then((page) => setWatchEvents(page.items))
       .catch(() => setWatchEvents([]));
-  }, [placesApi, pitchApi, eventApi]);
+  }, [eventApi]);
 
-  const visiblePlaces = useMemo(
-    () => places.filter((place) => place.submissionOrigin === spotOrigin),
-    [places, spotOrigin],
-  );
-  const unclassifiedPlaces = useMemo(
-    () => places.filter((place) => place.submissionOrigin === null),
-    [places],
+  const matchingPlaces = useMemo(
+    () => places.filter((place) => matchesPlaceQuery(place, query)),
+    [places, query],
   );
 
   const nextEventByPlace = useMemo(() => {
@@ -140,79 +179,57 @@ export function PlacesPage() {
       <PageBanner placementId="PLACES_TOP" className="page-banner--places" />
 
       <div className="hooma-lane--nav">
-        <WatchSectionNavigation active="spots" />
+        <WatchSectionNavigation active="spots" translateLabel={t} />
       </div>
 
-      <div className="hooma-lane--nav">
-        <div className="place-source-tabs" role="tablist" aria-label="Spot source">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={spotOrigin === "OWNER"}
-            className={spotOrigin === "OWNER" ? "place-source-tab is-active" : "place-source-tab"}
-            onClick={() => setSpotOrigin("OWNER")}
-          >
-            By Owner
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={spotOrigin === "FANHUB"}
-            className={spotOrigin === "FANHUB" ? "place-source-tab is-active" : "place-source-tab"}
-            onClick={() => setSpotOrigin("FANHUB")}
-          >
-            FanHub
-          </button>
-        </div>
+      <div className="hooma-lane--content">
+        <label className="hooma-field">
+          <span>{t("search")}</span>
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <NearbyLocationControl
+          nearby={nearby}
+          noun="Spots"
+          labels={{
+            finding: t("findingLocation"),
+            clear: t("clearNearby"),
+            locate: t("useLocation"),
+            showing: t("nearby", { radius: NEARBY_RADIUS_KM }),
+            error: t("locationError"),
+          }}
+        />
       </div>
 
       {error ? (
         <div className="hooma-lane--content">
-          <p className="error">{error}</p>
+          <p className="error">{language === "en" ? error : t("loadSpots")}</p>
         </div>
       ) : null}
       <div className="hooma-lane--content">
-        <div className="place-directory">
-          {visiblePlaces.map((place) => (
-            <PlaceDirectoryCard
-              key={place.id}
-              place={place}
-              nextEvent={nextEventByPlace.get(place.id)}
-            />
-          ))}
-          {!visiblePlaces.length && !error ? (
-            <p className="muted">
-              {spotOrigin === "OWNER" ? "No owner-submitted Spots yet." : "No FanHub Spots yet."}
-            </p>
-          ) : null}
-        </div>
+        {loading ? <p role="status">{t("loading")}</p> : null}
+        <BadgeDisclosureScope>
+          <div className="place-directory">
+            {matchingPlaces.map((place) => (
+              <PlaceDirectoryCard
+                key={place.id}
+                place={place}
+                t={t}
+                locale={locale}
+                nextEvent={nextEventByPlace.get(place.id)}
+              />
+            ))}
+            {!loading && !matchingPlaces.length && !error ? (
+              <p className="muted">{t("noMatches")}</p>
+            ) : null}
+          </div>
+        </BadgeDisclosureScope>
       </div>
-
-      {unclassifiedPlaces.length ? (
-        <div className="hooma-lane--content">
-          <section className="panel">
-            <p className="eyebrow">SOURCE PENDING VERIFICATION</p>
-            <p className="muted">
-              These existing Places predate durable source tracking. HOOMA keeps them visible
-              without inventing whether they were added by an owner or FanHub.
-            </p>
-            <div className="place-directory">
-              {unclassifiedPlaces.map((place) => (
-                <PlaceDirectoryCard
-                  key={place.id}
-                  place={place}
-                  nextEvent={nextEventByPlace.get(place.id)}
-                />
-              ))}
-            </div>
-          </section>
-        </div>
-      ) : null}
     </section>
   );
 }
 
 export function AddPlacePage() {
+  const { t } = usePlacesText();
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [submissionOrigin, setSubmissionOrigin] = useState<PlaceSubmissionOrigin>("FANHUB");
@@ -283,7 +300,7 @@ export function AddPlacePage() {
             <p>
               {submissionOrigin === "OWNER"
                 ? "The App Admin will review this Spot first. Your ownership claim stays separate and can be verified after the Place itself is approved."
-                : "The App Admin will review this Spot. Community suggestions appear in FanHub. If the real owner claims it later, the same canonical Place is kept and the FanHub source remains unchanged."}
+                : t("fanSubmissionConfirmation")}
             </p>
             <div className="place-detail-actions">
               <a className="place-primary-link" href={`/places/${placeId}/edit`}>

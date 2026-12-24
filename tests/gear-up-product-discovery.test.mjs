@@ -50,7 +50,6 @@ test("public product discovery is a direct server-side query with cursor paginat
 test("Products mode is live and uses a cross-store product pane", () => {
   for (const path of [
     "packages/frontend/src/gear-up/GearUpProductsPane.tsx",
-    "packages/frontend/src/gear-up/GearUpProductFilters.tsx",
     "packages/frontend/src/gear-up/GearUpProductDetailPage.tsx",
   ]) {
     assert.equal(existsSync(new URL("../" + path, import.meta.url)), true, path + " must exist");
@@ -69,13 +68,23 @@ test("cross-store product cards retain originating shop identity and both naviga
   const card = source("packages/frontend/src/gear-up/GearUpProductPreviewCard.tsx");
 
   assert.match(pane, /listProducts/);
-  assert.match(pane, /No products match these filters yet\./);
+  assert.match(pane, /t\("noProducts"\)/);
+  assert.match(
+    source("packages/ui/src/i18n/catalogs/en/athletes.ts"),
+    /noProducts: "No products match these filters yet\."/,
+  );
   assert.match(card, /shop/);
-  assert.match(card, /View Product/);
-  assert.match(card, /View Shop/);
+  // The product tile opens the product through one stretched link; the store is its own link.
+  assert.match(card, /productHref/);
+  assert.match(card, /shopHref/);
+  assert.doesNotMatch(card, /View Product|View Shop/);
   assert.match(pane, /\/athletes\/gear-up\/products\//);
   assert.match(pane, /\/athletes\/gear-up\/shops\//);
-  assert.match(card, /Ask shop for current price/);
+  assert.match(card, /priceLabel\(product\)/);
+  assert.match(
+    source("packages/frontend/src/gear-up/presentation.ts"),
+    /Ask shop for current price/,
+  );
   assert.doesNotMatch(card, /Buy Now|Add to Cart|stock|shipping/i);
 });
 
@@ -88,8 +97,9 @@ test("Product Detail uses the existing canonical product shop and image APIs", (
   assert.match(page, /getShop/);
   assert.match(page, /listProductImages/);
   assert.match(page, /productImageDelivery/);
-  assert.match(page, /View Shop/);
-  assert.match(page, /Ask shop for current price/);
+  assert.match(page, /t\("viewShop"\)/);
+  assert.match(source("packages/ui/src/i18n/catalogs/en/athletes.ts"), /viewShop: "View Shop"/);
+  assert.match(page, /priceLabel\(product\)/);
   assert.match(api, /listProducts/);
   assert.match(api, /getProduct/);
   assert.match(api, /listProductImages/);

@@ -23,9 +23,20 @@
 }
 
 .hooma-bottom-nav--hidden {
-  transform: translateY(calc(100% + env(safe-area-inset-bottom, 0px) + 12px));
-  opacity: 0.12;
+  --hooma-nav-hide-inset: max(
+    env(safe-area-inset-bottom, 0px),
+    var(--hooma-safe-area-inset-bottom, 0px),
+    var(--hooma-content-safe-area-inset-bottom, 0px)
+  );
+  transform: translateY(calc(100% + var(--hooma-nav-hide-inset) + 12px));
+  opacity: 0;
   pointer-events: none;
+}
+
+.hooma-bottom-nav--hidden:has(:focus-visible) {
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .hooma-bottom-nav__item {

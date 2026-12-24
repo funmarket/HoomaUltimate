@@ -1,11 +1,16 @@
+import { acceptedLanguages } from "../../geolocation/http/accept-language.js";
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
+  rideCommunityBoardQuerySchema,
+  rideCommunityTargetsSchema,
+  rideCommunityKindSchema,
   rideMeetingPointInputSchema,
   rideLocationReverseInputSchema,
   rideLocationSearchInputSchema,
   rideContextSchema,
   rideMineQuerySchema,
+  rideOfferCompleteSchema,
   rideOfferCreateSchema,
   rideOfferUpdateSchema,
   rideParticipationRequestSchema,
@@ -137,7 +142,12 @@ export function createRideMemberRouter(service: RideService): Router {
       const { query } = rideLocationSearchInputSchema.parse(request.body);
       response
         .set("cache-control", "private, no-store")
-        .json(await service.searchRideLocations(query));
+        .json(
+          await service.searchRideLocations(
+            query,
+            acceptedLanguages(request.header("accept-language")),
+          ),
+        );
     }),
   );
   router.post(
@@ -146,7 +156,13 @@ export function createRideMemberRouter(service: RideService): Router {
       const { latitude, longitude } = rideLocationReverseInputSchema.parse(request.body);
       response
         .set("cache-control", "private, no-store")
-        .json(await service.reverseRideLocation(latitude, longitude));
+        .json(
+          await service.reverseRideLocation(
+            latitude,
+            longitude,
+            acceptedLanguages(request.header("accept-language")),
+          ),
+        );
     }),
   );
 
@@ -171,6 +187,33 @@ export function createRideMemberRouter(service: RideService): Router {
             rideOfferCreateSchema.parse(request.body),
           ),
         );
+    }),
+  );
+
+  router.get(
+    "/offers/:offerId/communities",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(
+        await service.getOfferCommunityTargets(
+          getAuth(request).userId,
+          String(request.params.offerId),
+        ),
+      );
+    }),
+  );
+
+  router.put(
+    "/offers/:offerId/communities",
+    asyncHandler(async (request, response) => {
+      const targets = rideCommunityTargetsSchema.parse(request.body);
+      response.json(
+        await service.setOfferCommunityTargets(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          targets,
+        ),
+      );
     }),
   );
 
@@ -262,7 +305,11 @@ export function createRideMemberRouter(service: RideService): Router {
     "/offers/:offerId/complete",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.completeOffer(getAuth(request).userId, String(request.params.offerId)),
+        await service.completeOffer(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          rideOfferCompleteSchema.parse(request.body ?? {}).early === true,
+        ),
       );
     }),
   );
@@ -312,6 +359,15 @@ export function createRideMemberRouter(service: RideService): Router {
   );
 
   router.get(
+    "/offers/:offerId/stops",
+    asyncHandler(async (request, response) => {
+      response
+        .set("cache-control", "private, no-store")
+        .json(await service.getOfferStops(getAuth(request).userId, String(request.params.offerId)));
+    }),
+  );
+
+  router.get(
     "/offers/:offerId/participations/me",
     asyncHandler(async (request, response) => {
       response.json(
@@ -351,6 +407,45 @@ export function createRideMemberRouter(service: RideService): Router {
     asyncHandler(async (request, response) => {
       response.json(
         await service.cancelParticipation(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          String(request.params.participationId),
+        ),
+      );
+    }),
+  );
+
+  router.post(
+    "/offers/:offerId/participations/:participationId/complete",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.completeJourney(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          String(request.params.participationId),
+        ),
+      );
+    }),
+  );
+
+  router.post(
+    "/offers/:offerId/participations/:participationId/pickup",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.confirmPickup(
+          getAuth(request).userId,
+          String(request.params.offerId),
+          String(request.params.participationId),
+        ),
+      );
+    }),
+  );
+
+  router.delete(
+    "/offers/:offerId/participations/:participationId/pickup",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.clearPickupConfirmation(
           getAuth(request).userId,
           String(request.params.offerId),
           String(request.params.participationId),
@@ -417,12 +512,16 @@ export function createRideMemberRouter(service: RideService): Router {
   router.get(
     "/communities/:communityId/requests",
     asyncHandler(async (request, response) => {
+      const { userId } = getAuth(request);
+      const communityId = String(request.params.communityId);
+      if (request.query.view !== undefined) {
+        response.set("cache-control", "private, no-store");
+        const { limit, kind } = rideCommunityBoardQuerySchema.parse(request.query);
+        response.json(await service.listCommunityBoardRequests(userId, communityId, limit, kind));
+        return;
+      }
       response.json(
-        await service.listCommunityRequests(
-          getAuth(request).userId,
-          String(request.params.communityId),
-          listQuery(request.query),
-        ),
+        await service.listCommunityRequests(userId, communityId, listQuery(request.query)),
       );
     }),
   );
@@ -430,11 +529,13 @@ export function createRideMemberRouter(service: RideService): Router {
   router.get(
     "/communities/:communityId/requests/:requestId",
     asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
       response.json(
         await service.getCommunityRequest(
           getAuth(request).userId,
           String(request.params.communityId),
           String(request.params.requestId),
+          rideCommunityKindSchema.optional().parse(request.query.kind),
         ),
       );
     }),

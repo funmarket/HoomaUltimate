@@ -1,5 +1,7 @@
 import type {
   GearUpListQueryInput,
+  GearUpLocationQueryInput,
+  GearUpNearbyQueryInput,
   GearUpShopSuggestionInput,
   GearUpShopUpdateInput,
 } from "@hooma/contracts/gear-up";
@@ -24,6 +26,17 @@ export class GearUpService {
     return this.repository.listPublic(input);
   }
 
+  /** Bounded city and Houma names of approved shops, independent of any result page size. */
+  locationOptions(input: GearUpLocationQueryInput) {
+    return this.repository.locationOptions(input);
+  }
+
+  /** Approved shops ordered by distance from an explicit device position, across the whole set. */
+  listPublicNearby(input: GearUpNearbyQueryInput) {
+    const { lat, lng, ...filters } = input;
+    return this.repository.listPublic(filters, { lat, lng });
+  }
+
   async getPublic(placeId: string) {
     const shop = await this.repository.getPublic(placeId);
     if (!shop) throw new GearUpError("GEAR_UP_SHOP_NOT_FOUND", "Gear Up shop not found");
@@ -33,6 +46,11 @@ export class GearUpService {
   async suggest(userId: string, input: GearUpShopSuggestionInput) {
     const place = await resolvePlaceImageFields(input.place, this.imageResolver);
     return this.repository.suggest(userId, { ...input, place });
+  }
+
+  /** The applicant's own submissions with their moderation outcome (Place submitter only). */
+  async listSubmitted(userId: string) {
+    return this.repository.listSubmitted(userId);
   }
 
   async getManaged(userId: string, placeId: string) {

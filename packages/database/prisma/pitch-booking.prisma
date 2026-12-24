@@ -129,14 +129,39 @@ model PitchBooking {
   cancelReason       String?            @db.VarChar(100)
   cancelledAt        DateTime?
   completedAt        DateTime?
+  callbackPhone      String?            @db.VarChar(20)
+  confirmedAt        DateTime?
+  confirmedByUserId  String?
+  cancelledByUserId  String?
+  noShowAt           DateTime?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
   resource           PitchResource      @relation(fields: [resourceId], references: [id], onDelete: Restrict)
   bookedByUser       User               @relation("PitchBookingBooker", fields: [bookedByUserId], references: [id], onDelete: Restrict)
+  noShowWarning      PitchNoShowWarning?
+  shares             PitchBookingShare[]
+  shareTargets       PitchBookingShareTarget[]
 
   @@unique([bookedByUserId, idempotencyKey], map: "PitchBooking_user_idempotency_key")
   @@index([resourceId, status, startsAt, endsAt])
   @@index([bookedByUserId, createdAt, id])
+  @@index([status, confirmedAt, endsAt])
+}
+
+/// Pitch-owned customer no-show warning shown in the reservation form. Deliberately separate from
+/// the platform moderation yellow/red-card sanctions (Platform Admin owned).
+model PitchNoShowWarning {
+  id               String       @id @default(cuid())
+  userId           String
+  bookingId        String       @unique
+  issuedByUserId   String
+  issuedAt         DateTime     @default(now())
+  expiresAt        DateTime
+  withdrawnAt      DateTime?
+  user             User         @relation("PitchNoShowWarningUser", fields: [userId], references: [id], onDelete: Cascade)
+  booking          PitchBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([userId, expiresAt])
 }
 
 model PitchAvailabilityWatch {
@@ -157,4 +182,67 @@ model PitchAvailabilityWatch {
   @@index([resourceId, cancelledAt, notifiedAt, expiresAt, startsAt])
   @@index([expiresAt, expiredAt, cancelledAt, notifiedAt])
   @@index([userId, cancelledAt, expiresAt, createdAt])
+}
+
+/// Pitch-owned revocable share link for a reservation. Only the SHA-256 of the token is stored.
+model PitchBookingShare {
+  id              String       @id @default(cuid())
+  bookingId       String
+  createdByUserId String
+  tokenHash       String       @db.VarChar(64)
+  createdAt       DateTime     @default(now())
+  revokedAt       DateTime?
+  booking         PitchBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  createdBy       User         @relation("PitchBookingShareCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([tokenHash], map: "PitchBookingShare_tokenHash_key")
+  @@index([bookingId, revokedAt])
+}
+
+enum PitchShareTargetType {
+  COMMUNITY
+  TEAM
+  ATHLETES
+}
+
+/// Pitch-owned record that the booker shared a live reservation with a group they belong to.
+/// The group is referenced by id only; its membership is answered by the owning domain.
+model PitchBookingShareTarget {
+  id              String               @id @default(cuid())
+  bookingId       String
+  targetType      PitchShareTargetType
+  targetId        String
+  createdByUserId String
+  createdAt       DateTime             @default(now())
+  /// Set when a Team coach pins the card to the top of that Team page (at most three live pins).
+  pinnedAt        DateTime?
+  /// Athletes Calendar entry id created when an Athletes Founder promoted this proposal (id only).
+  promotedEntryId String?
+  rsvps           PitchShareTargetRsvp[]
+  booking         PitchBooking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  createdBy       User                 @relation("PitchBookingShareTargetCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([bookingId, targetType, targetId], map: "PitchBookingShareTarget_booking_target_key")
+  @@index([targetType, targetId, createdAt])
+}
+
+enum PitchProposalRsvpStatus {
+  GOING
+  MAYBE
+  NOT_GOING
+}
+
+/// A member's answer to an Athletes proposal card, before the Founder promotes it to the Calendar.
+model PitchShareTargetRsvp {
+  id            String                  @id @default(cuid())
+  shareTargetId String
+  userId        String
+  status        PitchProposalRsvpStatus
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  shareTarget   PitchBookingShareTarget @relation(fields: [shareTargetId], references: [id], onDelete: Cascade)
+  user          User                    @relation("PitchShareTargetRsvpUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([shareTargetId, userId], map: "PitchShareTargetRsvp_target_user_key")
+  @@index([userId])
 }

@@ -41,9 +41,14 @@ async function resolveFile(urlPath) {
     const info = await stat(candidate);
     if (info.isFile()) return candidate;
   } catch {
-    // SPA fallback below.
+    // Not a file: fall through.
   }
 
+  // A hashed build asset that no longer exists belongs to a previous deploy. Answering it with
+  // index.html (HTML served as a module script) hides that from the client; report it as missing.
+  if (decoded.startsWith("/assets/")) return null;
+
+  // SPA fallback.
   return path.join(root, "index.html");
 }
 
@@ -100,6 +105,12 @@ createServer(async (request, response) => {
 
   try {
     const file = await resolveFile(request.url ?? "/");
+    if (!file) {
+      response.statusCode = 404;
+      response.setHeader("Cache-Control", "no-store");
+      response.end("Not Found");
+      return;
+    }
     const info = await stat(file);
     const extension = path.extname(file).toLowerCase();
     const etag = `W/\"${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}\"`;

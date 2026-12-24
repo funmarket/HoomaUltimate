@@ -38,13 +38,6 @@ export class PitchModerationService {
         );
       }
     } catch (error) {
-      if (error instanceof Error && error.message === "PITCH_PRICING_REQUIRED") {
-        throw new AppError(
-          409,
-          "PITCH_PRICING_REQUIRED",
-          "This Pitch cannot be approved without hourly rental price and currency",
-        );
-      }
       if (error instanceof Error && error.message === "PITCH_INITIAL_PLACE_STATE_CHANGED") {
         throw new AppError(
           409,

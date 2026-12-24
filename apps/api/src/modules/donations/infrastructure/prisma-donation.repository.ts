@@ -17,6 +17,8 @@ import type {
   DonationVisibilityReader,
 } from "../application/donation.repository.js";
 
+const consumedClaimStatuses = ["ACCEPTED", "FULFILLED"] as const;
+
 const offerSelect = Prisma.validator<Prisma.DonationOfferSelect>()({
   id: true,
   createdByUserId: true,
@@ -61,7 +63,7 @@ const offerSelect = Prisma.validator<Prisma.DonationOfferSelect>()({
       updatedAt: true,
     },
   },
-  claims: { where: { status: { in: ["ACCEPTED", "FULFILLED"] } }, select: { quantity: true } },
+  claims: { where: { status: { in: [...consumedClaimStatuses] } }, select: { quantity: true } },
 });
 type OfferRow = Prisma.DonationOfferGetPayload<{ select: typeof offerSelect }>;
 const claimSelect = Prisma.validator<Prisma.DonationClaimSelect>()({
@@ -124,23 +126,54 @@ function filters(input: DonationListQuery): Prisma.DonationOfferWhereInput {
       : {}),
   };
 }
+function memberAudienceTargets(userId: string, context: DonationVisibilityContext) {
+  return [
+    { field: "createdByUserId", ids: [userId] },
+    { field: "audienceCommunityId", ids: context.communityIds, scope: "HOOMA_COMMUNITY" },
+    {
+      field: "audienceAthletesCommunityId",
+      ids: context.athletesCommunityIds,
+      scope: "ATHLETES_COMMUNITY",
+    },
+    { field: "publisherCommunityId", ids: context.communityIds },
+    { field: "publisherTeamId", ids: context.teamIds },
+    { field: "publisherAthletesCommunityId", ids: context.athletesCommunityIds },
+  ] as const;
+}
 const visibleAudience = (
   userId: string,
   context: DonationVisibilityContext,
 ): Prisma.DonationOfferWhereInput => ({
   OR: [
-    { createdByUserId: userId },
     { audienceScope: "PUBLIC" },
-    { audienceScope: "HOOMA_COMMUNITY", audienceCommunityId: { in: [...context.communityIds] } },
-    {
-      audienceScope: "ATHLETES_COMMUNITY",
-      audienceAthletesCommunityId: { in: [...context.athletesCommunityIds] },
-    },
-    { publisherCommunityId: { in: [...context.communityIds] } },
-    { publisherTeamId: { in: [...context.teamIds] } },
-    { publisherAthletesCommunityId: { in: [...context.athletesCommunityIds] } },
+    ...memberAudienceTargets(userId, context).map((target) => ({
+      [target.field]: { in: [...target.ids] },
+      ...("scope" in target ? { audienceScope: target.scope } : {}),
+    })),
   ],
 });
+
+/** Same audience rules as the owning list. Only code-defined fields are emitted as SQL identifiers. */
+function discoveryAudience(member?: {
+  readonly userId: string;
+  readonly context: DonationVisibilityContext;
+}) {
+  const targets = member ? memberAudienceTargets(member.userId, member.context) : [];
+  const rules = [
+    Prisma.sql`offer."audienceScope" = 'PUBLIC'`,
+    ...targets
+      .filter(({ ids }) => ids.length > 0)
+      .map((target) => {
+        const field = Prisma.raw(`"${target.field}"`);
+        const scope =
+          "scope" in target
+            ? Prisma.sql`AND offer."audienceScope" = CAST(${target.scope} AS "HelpAudienceScope")`
+            : Prisma.empty;
+        return Prisma.sql`(offer.${field} IN (${Prisma.join(target.ids)}) ${scope})`;
+      }),
+  ];
+  return Prisma.join(rules, " OR ");
+}
 function isUnique(error: unknown) {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
@@ -183,7 +216,10 @@ export class PrismaDonationRepository
   }
   async listPublic(input: DonationListQuery) {
     const rows = await this.db.donationOffer.findMany({
-      where: { ...filters(input), audienceScope: "PUBLIC" },
+      where: {
+        ...filters(input),
+        audienceScope: "PUBLIC",
+      },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: input.limit + 1,
       ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
@@ -197,13 +233,53 @@ export class PrismaDonationRepository
     input: DonationListQuery,
   ) {
     const rows = await this.db.donationOffer.findMany({
-      where: { ...filters(input), AND: [visibleAudience(userId, context)] },
+      where: {
+        ...filters(input),
+        AND: [visibleAudience(userId, context)],
+      },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: input.limit + 1,
       ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
       select: offerSelect,
     });
     return page(rows, input.limit);
+  }
+  async listDiscoverable(
+    now: Date,
+    limit: number,
+    member?: { readonly userId: string; readonly context: DonationVisibilityContext },
+  ) {
+    return this.db.$transaction(
+      async (tx) => {
+        const ids = await tx.$queryRaw<{ id: string }[]>`
+        SELECT offer.id
+        FROM "DonationOffer" offer
+        WHERE offer.status = 'OPEN'
+          AND (offer."expiresAt" IS NULL OR offer."expiresAt" > CAST(${now.toISOString()} AS timestamp))
+          AND (${discoveryAudience(member)})
+          AND offer."quantityOffered" > (
+            SELECT COALESCE(SUM(claim.quantity), 0)
+            FROM "DonationClaim" claim
+            WHERE claim."donationOfferId" = offer.id
+              AND claim.status IN (${Prisma.join(
+                consumedClaimStatuses.map(
+                  (status) => Prisma.sql`CAST(${status} AS "DonationClaimStatus")`,
+                ),
+              )})
+          )
+        ORDER BY offer."createdAt" DESC, offer.id DESC
+        LIMIT ${limit + 1}
+      `;
+        if (!ids.length) return page([], limit);
+        const rows = await tx.donationOffer.findMany({
+          where: { id: { in: ids.map(({ id }) => id) } },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: offerSelect,
+        });
+        return page(rows, limit);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
   async getPublic(id: string) {
     const row = await this.db.donationOffer.findFirst({
@@ -288,7 +364,7 @@ export class PrismaDonationRepository
           expiresAt: true,
           quantityOffered: true,
           claims: {
-            where: { status: { in: ["ACCEPTED", "FULFILLED"] } },
+            where: { status: { in: [...consumedClaimStatuses] } },
             select: { quantity: true },
           },
         },

@@ -1,19 +1,35 @@
+import { useProfileText } from "./use-profile-text";
+import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
 import { useEffect, useMemo, useState } from "react";
-import type { ProfileIdentity } from "@hooma/contracts/profile";
 import {
   createProfileApi,
-  resolveCanonicalUserPhotoUrl,
+  createRideApi,
+  resolveApiPathUrl,
+  refereeHireHref,
   useHoomaFrontend,
   type CanonicalPublicProfile,
-} from "@hooma/frontend";
+} from "@hooma/frontend/profile";
+import type { RideDriverPublicProfile } from "@hooma/contracts/rides";
+import { useAccount } from "../account/AccountProvider";
+import { PassportHeader } from "./PassportHeader";
 import { UserWhistlePanel } from "./UserWhistlePanel";
+import "./profile.css";
+import "./ride-driver-profile.css";
 
 export function PublicProfilePage({ username }: { username: string }) {
+  return <PublicProfile key={username} username={username} />;
+}
+
+function PublicProfile({ username }: { username: string }) {
+  const { t, language } = useProfileText();
+  const { me, loading: accountLoading } = useAccount();
   const { transport } = useHoomaFrontend();
   const profileApi = useMemo(() => createProfileApi(transport), [transport]);
+  const rideApi = useMemo(() => createRideApi(transport), [transport]);
   const [profile, setProfile] = useState<CanonicalPublicProfile | null>(null);
+  const [rideProfile, setRideProfile] = useState<RideDriverPublicProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | true>("");
   const normalizedUsername = useMemo(() => username.trim().toLowerCase(), [username]);
 
   useEffect(() => {
@@ -28,7 +44,7 @@ export function PublicProfilePage({ username }: { username: string }) {
       .catch((reason) => {
         if (active) {
           setProfile(null);
-          setError(reason instanceof Error ? reason.message : "Unable to load HOOMA profile");
+          setError(reason instanceof Error ? reason.message : true);
         }
       })
       .finally(() => {
@@ -39,84 +55,105 @@ export function PublicProfilePage({ username }: { username: string }) {
     };
   }, [normalizedUsername, profileApi]);
 
+  useEffect(() => {
+    let active = true;
+    void rideApi.getPublicDriverProfile(normalizedUsername).then(
+      (value) => {
+        if (active) setRideProfile(value);
+      },
+      () => {
+        if (active) setRideProfile(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [normalizedUsername, rideApi]);
+
   if (loading)
     return (
       <div className="hooma-lane--content">
-        <p className="status">Loading HOOMA profile…</p>
+        <p className="status">{t("loadingHoomaProfile")}</p>
       </div>
     );
   if (!profile) {
     return (
       <div className="hooma-lane--content">
         <section className="panel public-profile-state">
-          <strong>HOOMA profile unavailable.</strong>
-          <span>{error || "This HOOMA profile could not be found."}</span>
-          <a href="/">Back to HOOMA</a>
+          <strong>{t("hoomaProfileUnavailable")}</strong>
+          <span>
+            {error === true
+              ? t("unableToLoadHoomaProfile")
+              : error || t("thisHoomaProfileCouldNotBeFound")}
+          </span>
+          <a href="/">{t("backToHooma")}</a>
         </section>
       </div>
     );
   }
 
   const { presentation } = profile;
-  const primaryPosition = profile.player?.preferredPositions[0] ?? null;
-  const openTeam = profile.teams[0]?.name ?? null;
 
   return (
     <div className="hooma-lane--content">
       <section className="public-profile-page">
-        <header className="hooma-passport-card">
-          <div className="hooma-passport-card__copy">
-            <p className="hooma-passport-card__kicker">HOOMA PASSPORT</p>
-            <h1>{presentation.displayName}</h1>
-            <p className="hooma-passport-card__handle">@{presentation.username}</p>
-            {profile.player ? (
-              <>
-                <p className="hooma-passport-card__ovr">{profile.player.overallRating}</p>
-                <p className="hooma-passport-card__pos">{primaryPosition || "PLAYER"}</p>
-              </>
-            ) : null}
-            <PublicIdentityBadges identities={profile.identities} />
-          </div>
-          <div className="hooma-passport-card__photo" aria-hidden={!presentation.photoUrl}>
-            {presentation.photoUrl ? (
-              <img
-                src={
-                  resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ??
-                  undefined
-                }
-                alt=""
-              />
-            ) : (
-              <span>{presentation.displayName.slice(0, 1).toUpperCase()}</span>
-            )}
-          </div>
-        </header>
+        <PassportHeader
+          presentation={presentation}
+          identities={profile.identities}
+          player={profile.player}
+          hoomaScore={profile.player?.overallRating ?? null}
+        />
 
-        {profile.player ? (
-          <div className="hooma-passport-stats" aria-label="Football profile">
-            <div>
-              <span>PLAY STYLE</span>
-              <strong className="is-yellow">{formatEnumLabel(profile.player.skillLevel)}</strong>
-            </div>
-            <div>
-              <span>POSITION</span>
-              <strong className="is-orange">{primaryPosition || "—"}</strong>
-            </div>
-            <div>
-              <span>TEAM STATUS</span>
-              <strong className="is-green">{openTeam ? "OPEN TEAM" : "FREE AGENT"}</strong>
-            </div>
-          </div>
+        {profile.refereeHireAvailable &&
+        !accountLoading &&
+        me?.presentation?.username !== presentation.username ? (
+          <a
+            className="profile-context-link"
+            dir="auto"
+            href={refereeHireHref(presentation.username)}
+          >
+            {language === "ar" ? "اطلب حكم" : "Hire"}
+          </a>
         ) : null}
 
         {presentation.bio ? <p className="public-profile-bio">{presentation.bio}</p> : null}
 
+        {rideProfile && (rideProfile.driverStatus || rideProfile.vehicle) ? (
+          <section className="panel public-profile-ride" aria-label={t("rideProfile")}>
+            <h2>{t("driveWithHooma")}</h2>
+            {rideProfile.driverStatus ? (
+              <p>
+                {t("rideDriver")} <span className="muted">{t("basedOnPastRideActivity")}</span>
+              </p>
+            ) : null}
+            {rideProfile.vehicle ? (
+              <div className="public-profile-ride__vehicle">
+                {rideProfile.vehicle.photoUrl ? (
+                  <img
+                    src={
+                      resolveApiPathUrl(rideProfile.vehicle.photoUrl, transport.baseUrl) ??
+                      undefined
+                    }
+                    alt={t("vehicle")}
+                    loading="lazy"
+                  />
+                ) : null}
+                <p>
+                  <strong>
+                    {[rideProfile.vehicle.year, rideProfile.vehicle.make, rideProfile.vehicle.model]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </strong>
+                  {rideProfile.vehicle.color ? <span> · {rideProfile.vehicle.color}</span> : null}
+                </p>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
         {profile.teams.length ? (
           <section className="panel public-profile-teams">
-            <div>
-              <p className="eyebrow">TEAMS</p>
-              <h2>Current Team memberships</h2>
-            </div>
+            <h2>{t("teamMemberships")}</h2>
             <div className="public-profile-team-list">
               {profile.teams.map((team) => (
                 <a href={`/teams/${encodeURIComponent(team.id)}`} key={team.id}>
@@ -124,15 +161,15 @@ export function PublicProfilePage({ username }: { username: string }) {
                     {team.badgeUrl ? <img src={team.badgeUrl} alt="" /> : team.name.slice(0, 1)}
                   </span>
                   <strong>{team.name}</strong>
-                  <span>OPEN</span>
                 </a>
               ))}
             </div>
           </section>
         ) : null}
 
+        <PitchOwnerProfileSection key={normalizedUsername} username={normalizedUsername} />
+
         <section className="panel public-profile-contact">
-          <p className="eyebrow">CONTACT</p>
           <h2>Whistle</h2>
           <UserWhistlePanel
             username={presentation.username}
@@ -142,37 +179,4 @@ export function PublicProfilePage({ username }: { username: string }) {
       </section>
     </div>
   );
-}
-
-function PublicIdentityBadges({ identities }: { identities: readonly ProfileIdentity[] }) {
-  if (identities.length === 0) {
-    return (
-      <div className="public-profile-identities" aria-label="HOOMA identities">
-        <span>Ghost Rider</span>
-      </div>
-    );
-  }
-  return (
-    <div className="public-profile-identities" aria-label="HOOMA identities">
-      {identities.map((identity) => (
-        <span key={identity} data-identity={identity}>
-          {identityLabel(identity)}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function identityLabel(identity: ProfileIdentity): string {
-  if (identity === "PLAYER") return "Player";
-  if (identity === "FAN") return "Fan";
-  return "Gamer";
-}
-
-function formatEnumLabel(value: string): string {
-  return value
-    .toLowerCase()
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
 }

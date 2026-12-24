@@ -1,12 +1,24 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
+import { requestStatusLabel } from "./request-status-label";
+import { useCommunityText, type CommunityTranslator } from "../communities/use-community-text";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { HelpRequest, HelpRequestResponse } from "@hooma/contracts/requests";
 import { useHoomaFrontend } from "../context";
+import { useIdentityScope } from "../identity-scope";
 import { HoomaApiError } from "../http";
-import { ChevronRightIcon } from "../help/HelpIcons";
 import { createRequestsApi } from "./api";
 import { RequestRequester } from "./RequestRequester";
 import { RequestResponses } from "./RequestResponses";
+
+type RequestActionErrorKey =
+  | "sendResponseError"
+  | "acceptResponseError"
+  | "declineResponseError"
+  | "withdrawResponseError"
+  | "fulfillRequestError"
+  | "cancelRequestError"
+  | "refreshResponseError";
 
 function titleCase(value: string): string {
   return value
@@ -16,14 +28,14 @@ function titleCase(value: string): string {
     .join(" ");
 }
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString();
+function formatDate(value: string, locale?: string): string {
+  return new Date(value).toLocaleDateString(locale);
 }
 
-function terminalMessage(status: HelpRequest["status"]): string | null {
-  if (status === "FULFILLED") return "This Request has been fulfilled.";
-  if (status === "CANCELLED") return "This Request was cancelled.";
-  if (status === "EXPIRED") return "This Request has expired.";
+function terminalMessage(t: CommunityTranslator, status: HelpRequest["status"]): string | null {
+  if (status === "FULFILLED") return t("fulfilledTerminal");
+  if (status === "CANCELLED") return t("cancelledTerminal");
+  if (status === "EXPIRED") return t("expiredTerminal");
   return null;
 }
 
@@ -56,6 +68,17 @@ function canManage(me: MeResponse | null, item: HelpRequest | null): boolean {
 }
 
 export function RequestDetailPage({ requestId }: { readonly requestId: string }) {
+  const identity = useIdentityScope();
+  return (
+    <RequestDetailPageContent
+      key={identity === undefined ? "unscoped" : identity === null ? "guest" : `user:${identity}`}
+      requestId={requestId}
+    />
+  );
+}
+
+function RequestDetailPageContent({ requestId }: { readonly requestId: string }) {
+  const { t, language } = useCommunityText();
   const { api, transport, protectedError, authenticationHref } = useHoomaFrontend();
   const requestsApi = useMemo(() => createRequestsApi(transport), [transport]);
   const [me, setMe] = useState<MeResponse | null>(null);
@@ -66,7 +89,10 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [actionError, setActionError] = useState("");
+  const [actionError, setActionError] = useState<{
+    message: string;
+    key: RequestActionErrorKey;
+  } | null>(null);
   const [pendingAction, setPendingAction] = useState("");
 
   useEffect(() => {
@@ -128,9 +154,13 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
     setResponses(visible.items);
   }
 
-  async function reconcileConflict(reason: unknown, fallback: string): Promise<void> {
+  async function reconcileConflict(
+    reason: unknown,
+    fallback: string,
+    key: RequestActionErrorKey,
+  ): Promise<void> {
     const originalError = protectedError(reason, fallback);
-    setActionError(originalError);
+    setActionError({ message: originalError, key });
     if (!(reason instanceof HoomaApiError && reason.status === 409)) return;
     try {
       await refreshMemberState();
@@ -151,13 +181,13 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
     event.preventDefault();
     if (!message.trim() || pendingAction) return;
     setPendingAction("respond");
-    setActionError("");
+    setActionError(null);
     try {
       const created = await requestsApi.respond(requestId, { message });
       setResponses((current) => [...current, created]);
       setMessage("");
     } catch (reason) {
-      await reconcileConflict(reason, "Unable to send response");
+      await reconcileConflict(reason, "Unable to send response", "sendResponseError");
     } finally {
       setPendingAction("");
     }
@@ -166,7 +196,7 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
   async function decide(responseId: string, decision: "accept" | "decline") {
     if (pendingAction) return;
     setPendingAction(`${decision}:${responseId}`);
-    setActionError("");
+    setActionError(null);
     try {
       const updated =
         decision === "accept"
@@ -179,13 +209,18 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
         try {
           await refreshMemberState();
         } catch (reason) {
-          setActionError(
-            protectedError(reason, "Response accepted, but unable to refresh Request"),
-          );
+          setActionError({
+            message: protectedError(reason, "Response accepted, but unable to refresh Request"),
+            key: "refreshResponseError",
+          });
         }
       }
     } catch (reason) {
-      await reconcileConflict(reason, `Unable to ${decision} response`);
+      await reconcileConflict(
+        reason,
+        `Unable to ${decision} response`,
+        decision === "accept" ? "acceptResponseError" : "declineResponseError",
+      );
     } finally {
       setPendingAction("");
     }
@@ -194,14 +229,14 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
   async function withdraw(responseId: string) {
     if (pendingAction) return;
     setPendingAction(`withdraw:${responseId}`);
-    setActionError("");
+    setActionError(null);
     try {
       const updated = await requestsApi.withdrawResponse(requestId, responseId);
       setResponses((current) =>
         current.map((response) => (response.id === responseId ? updated : response)),
       );
     } catch (reason) {
-      await reconcileConflict(reason, "Unable to withdraw response");
+      await reconcileConflict(reason, "Unable to withdraw response", "withdrawResponseError");
     } finally {
       setPendingAction("");
     }
@@ -210,7 +245,7 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
   async function transition(next: "fulfill" | "cancel") {
     if (pendingAction) return;
     setPendingAction(next);
-    setActionError("");
+    setActionError(null);
     try {
       const updated =
         next === "fulfill"
@@ -218,7 +253,11 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
           : await requestsApi.cancel(requestId);
       setItem(updated);
     } catch (reason) {
-      await reconcileConflict(reason, `Unable to ${next} Request`);
+      await reconcileConflict(
+        reason,
+        `Unable to ${next} Request`,
+        next === "fulfill" ? "fulfillRequestError" : "cancelRequestError",
+      );
     } finally {
       setPendingAction("");
     }
@@ -227,24 +266,26 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
   if (loading)
     return (
       <div className="hooma-lane--content">
-        <p className="status">Loading Request…</p>
+        <p className="status">{t("loadingRequest")}</p>
       </div>
     );
   if (error || !item)
     return (
       <div className="hooma-lane--content">
-        <p className="status request-error">{error || "Request not found"}</p>
+        <p className="status request-error">
+          {error ? (language === "en" ? error : t("loadRequestError")) : t("requestNotFound")}
+        </p>
       </div>
     );
 
   const loginHref = authenticationHref(`/requests/${requestId}`);
-  const terminal = terminalMessage(item.status);
+  const terminal = terminalMessage(t, item.status);
 
   return (
     <div className="hooma-lane--content">
       <section className="page requests-page">
-        <a className="request-back-link" href="/requests">
-          <ChevronRightIcon className="request-back-link__icon" />
+        <a className="hooma-back-link" href="/requests">
+          <HoomaBackIcon />
           <span>Requests</span>
         </a>
 
@@ -256,17 +297,17 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
               </span>
               <span className={`request-status request-status--${item.status.toLowerCase()}`}>
                 <span className="request-status__dot" aria-hidden="true" />
-                {titleCase(item.status)}
+                {requestStatusLabel(t, item.status)}
               </span>
             </div>
             <RequestRequester requester={item.requester} />
           </header>
 
           {imageUrl ? (
-            <img className="request-detail__image" src={imageUrl} alt="Request image" />
+            <img className="request-detail__image" src={imageUrl} alt={t("requestImage")} />
           ) : mediaError ? (
             <p className="request-media-feedback" role="status">
-              {mediaError}
+              {language === "en" ? mediaError : t("loadRequestImageError")}
             </p>
           ) : null}
 
@@ -276,38 +317,38 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
           </div>
 
           <section className="request-detail__section" aria-labelledby="request-detail-facts">
-            <h2 id="request-detail-facts">Request details</h2>
+            <h2 id="request-detail-facts">{t("requestDetails")}</h2>
             <dl className="request-detail__facts">
               {item.taxonomy ? (
                 <>
                   <div>
-                    <dt>Request Type</dt>
+                    <dt>{t("requestTypeHeading")}</dt>
                     <dd>{titleCase(item.taxonomy.requestType)}</dd>
                   </div>
                   {item.taxonomy.sportLabel ? (
                     <div>
-                      <dt>Sport</dt>
+                      <dt>{t("sport")}</dt>
                       <dd>{item.taxonomy.sportLabel}</dd>
                     </div>
                   ) : null}
                   <div>
-                    <dt>Category</dt>
+                    <dt>{t("category")}</dt>
                     <dd>{item.taxonomy.subcategory.label}</dd>
                   </div>
                   <div>
-                    <dt>Specific Need</dt>
+                    <dt>{t("specificNeedHeading")}</dt>
                     <dd>{item.taxonomy.need.label}</dd>
                   </div>
                 </>
               ) : (
                 <>
                   <div>
-                    <dt>Category</dt>
+                    <dt>{t("category")}</dt>
                     <dd>{titleCase(item.category)}</dd>
                   </div>
                   {item.sport ? (
                     <div>
-                      <dt>Sport</dt>
+                      <dt>{t("sport")}</dt>
                       <dd>{titleCase(item.sport)}</dd>
                     </div>
                   ) : null}
@@ -315,55 +356,55 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
               )}
               {item.customNeed ? (
                 <div className="request-detail__fact-wide">
-                  <dt>Custom Need</dt>
+                  <dt>{t("customNeed")}</dt>
                   <dd>{item.customNeed}</dd>
                 </div>
               ) : null}
               {item.houma ? (
                 <div>
-                  <dt>Houma</dt>
+                  <dt>{t("houma")}</dt>
                   <dd>{item.houma}</dd>
                 </div>
               ) : null}
               {item.city ? (
                 <div>
-                  <dt>City</dt>
+                  <dt>{t("city")}</dt>
                   <dd>{item.city}</dd>
                 </div>
               ) : null}
               {item.locationNote ? (
                 <div className="request-detail__fact-wide">
-                  <dt>Location note</dt>
+                  <dt>{t("locationNote")}</dt>
                   <dd>{item.locationNote}</dd>
                 </div>
               ) : null}
               {item.neededByAt ? (
                 <div>
-                  <dt>Needed by</dt>
-                  <dd>{formatDate(item.neededByAt)}</dd>
+                  <dt>{t("neededBy")}</dt>
+                  <dd>{formatDate(item.neededByAt, language === "en" ? undefined : language)}</dd>
                 </div>
               ) : null}
               {item.expiresAt ? (
                 <div>
-                  <dt>Expires</dt>
-                  <dd>{formatDate(item.expiresAt)}</dd>
+                  <dt>{t("expires")}</dt>
+                  <dd>{formatDate(item.expiresAt, language === "en" ? undefined : language)}</dd>
                 </div>
               ) : null}
               {item.quantityNeeded ? (
                 <div>
-                  <dt>Quantity</dt>
+                  <dt>{t("quantity")}</dt>
                   <dd>{item.quantityNeeded}</dd>
                 </div>
               ) : null}
               {item.sizeLabel ? (
                 <div>
-                  <dt>Size</dt>
+                  <dt>{t("size")}</dt>
                   <dd>{item.sizeLabel}</dd>
                 </div>
               ) : null}
               {item.conditionPreference ? (
                 <div>
-                  <dt>Condition</dt>
+                  <dt>{t("condition")}</dt>
                   <dd>{titleCase(item.conditionPreference)}</dd>
                 </div>
               ) : null}
@@ -379,8 +420,8 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
           {manager && mutable ? (
             <section className="request-detail__section request-detail__management">
               <div>
-                <h2>Manage Request</h2>
-                <p>Update the Request only when its real-world coordination changes.</p>
+                <h2>{t("manageRequest")}</h2>
+                <p>{t("manageRequestHint")}</p>
               </div>
               <div className="request-action-row">
                 <button
@@ -389,15 +430,16 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
                   disabled={Boolean(pendingAction)}
                   onClick={() => void transition("fulfill")}
                 >
-                  {pendingAction === "fulfill" ? "Marking fulfilled…" : "Mark fulfilled"}
+                  {pendingAction === "fulfill" ? t("markingFulfilled") : t("markFulfilled")}
                 </button>
                 <button
                   type="button"
                   className="help-action hooma-outline-control hooma-action hooma-outline-control--danger"
                   disabled={Boolean(pendingAction)}
+                  data-light-action="danger"
                   onClick={() => void transition("cancel")}
                 >
-                  {pendingAction === "cancel" ? "Cancelling…" : "Cancel Request"}
+                  {pendingAction === "cancel" ? t("cancelling") : t("cancelRequest")}
                 </button>
               </div>
             </section>
@@ -406,22 +448,20 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
 
         {actionError ? (
           <p className="status request-error" role="alert">
-            {actionError}
+            {language === "en" ? actionError.message : t(actionError.key)}
           </p>
         ) : null}
 
         {!me && mutable ? (
           <section className="request-response-panel panel">
-            <h2>Can you help?</h2>
-            <p className="muted">
-              Sign in to send a private coordination response to the Request manager.
-            </p>
+            <h2>{t("canHelp")}</h2>
+            <p className="muted">{t("signInRespondHint")}</p>
             {loginHref ? (
               <a
                 className="help-action hooma-outline-control hooma-action hooma-outline-control--primary"
                 href={loginHref}
               >
-                Sign in to respond
+                {t("signInToRespond")}
               </a>
             ) : null}
           </section>
@@ -429,12 +469,10 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
 
         {canRespond ? (
           <form className="request-response-panel panel" onSubmit={submitResponse}>
-            <h2>Respond privately</h2>
-            <p className="muted">
-              Visible only to you and the current Request manager. You can send one response.
-            </p>
+            <h2>{t("respondPrivately")}</h2>
+            <p className="muted">{t("responsePrivacy")}</p>
             <label className="request-field__label" htmlFor="request-response-message">
-              Your response message
+              {t("yourMessage")}
             </label>
             <textarea
               id="request-response-message"
@@ -447,7 +485,7 @@ export function RequestDetailPage({ requestId }: { readonly requestId: string })
                 type="submit"
                 disabled={pendingAction === "respond"}
               >
-                {pendingAction === "respond" ? "Sending…" : "Send response"}
+                {pendingAction === "respond" ? t("sending") : t("sendResponse")}
               </button>
             </div>
           </form>

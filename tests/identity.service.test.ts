@@ -1,3 +1,7 @@
+import {
+  interfaceLanguageUpdateSchema,
+  type InterfaceLanguage,
+} from "@hooma/contracts/interface-language";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { sign } from "@tma.js/init-data-node";
@@ -52,6 +56,7 @@ class FakeIdentityRepository implements IdentityRepository {
       photoUrl: null,
       bio: null,
     },
+    interfaceLanguage: null,
     platformRoles: [],
     managerCapabilities: [],
     communities: [],
@@ -124,6 +129,14 @@ class FakeIdentityRepository implements IdentityRepository {
     return "telegram-user";
   }
 
+  async searchActivePresentations() {
+    return [];
+  }
+
+  async listReferees() {
+    return { items: [], nextCursor: null };
+  }
+
   async findProfile(): Promise<ProfileRecord | null> {
     return this.profileRecord;
   }
@@ -139,6 +152,9 @@ class FakeIdentityRepository implements IdentityRepository {
         bio: input.bio,
       },
       identities: input.identities,
+      refereeDirectoryOptIn:
+        input.identities.includes("REFEREE") &&
+        (input.refereeDirectoryOptIn ?? this.profileRecord?.refereeDirectoryOptIn ?? false),
       player:
         input.identities.includes("PLAYER") && input.player
           ? { ...input.player, overallRating: existingRating }
@@ -151,7 +167,29 @@ class FakeIdentityRepository implements IdentityRepository {
   async findMe(): Promise<MeRecord | null> {
     return this.meRecord;
   }
+
+  async setInterfaceLanguage(userId: string, language: InterfaceLanguage): Promise<boolean> {
+    if (!this.meRecord || this.meRecord.id !== userId) return false;
+    this.meRecord = { ...this.meRecord, interfaceLanguage: language };
+    return true;
+  }
 }
+
+test("an account's interface language is saved by Identity and returned with the account", async () => {
+  const repository = new FakeIdentityRepository();
+  const service = new IdentityService(repository, config);
+  assert.equal(repository.meRecord?.interfaceLanguage, null);
+  assert.deepEqual(await service.updateInterfaceLanguage("user-1", { language: "ar" }), {
+    language: "ar",
+  });
+  assert.equal(repository.meRecord?.interfaceLanguage, "ar");
+  await assert.rejects(
+    service.updateInterfaceLanguage("missing", { language: "fr" }),
+    (error: { code?: string }) => error.code === "USER_NOT_FOUND",
+  );
+  assert.throws(() => interfaceLanguageUpdateSchema.parse({ language: "pt" }));
+  assert.throws(() => interfaceLanguageUpdateSchema.parse({ language: "fr", timezone: "UTC" }));
+});
 
 test("web registration issues an opaque session and login verifies Argon2id hash", async () => {
   const repository = new FakeIdentityRepository();

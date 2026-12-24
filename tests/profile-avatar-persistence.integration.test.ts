@@ -4,6 +4,7 @@ import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { PrismaAvatarRepository } from "../apps/api/src/modules/identity/infrastructure/prisma-avatar.repository.js";
 import { PrismaIdentityRepository } from "../apps/api/src/modules/identity/infrastructure/prisma-identity.repository.js";
+import { publicTeamWhere } from "../apps/api/src/modules/teams/infrastructure/public-team-visibility.js";
 
 const db = getDatabaseClient();
 
@@ -20,7 +21,7 @@ test("Identity atomically adopts and retires a managed avatar while preserving e
     },
   });
   const avatars = new PrismaAvatarRepository(db);
-  const identity = new PrismaIdentityRepository(db);
+  const identity = new PrismaIdentityRepository(db, publicTeamWhere());
   const mediaId = randomUUID();
   const objectKey = `staging/media/v1/profile-avatar/${user.id}/${mediaId}/master.webp`;
   try {

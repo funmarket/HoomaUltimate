@@ -28,6 +28,7 @@ async function resetDatabase() {
   await db.auditLog.deleteMany();
   await db.playerProfile.deleteMany();
   await db.userPresentation.deleteMany();
+  await db.userSanction.deleteMany();
   await db.user.deleteMany();
 }
 
@@ -52,7 +53,8 @@ async function updateProfile(
   base: string,
   cookie: string,
   input: {
-    identities: Array<"PLAYER" | "FAN" | "GAMER">;
+    identities: Array<"PLAYER" | "FAN" | "GAMER" | "ATHLETE" | "REFEREE">;
+    refereeDirectoryOptIn?: boolean;
     player: { skillLevel: string; preferredPositions: string[] } | null;
   },
 ) {
@@ -69,6 +71,7 @@ async function updateProfile(
       photoUrl: null,
       bio: "One canonical HOOMA Passport",
       identities: input.identities,
+      refereeDirectoryOptIn: input.refereeDirectoryOptIn,
       player: input.player,
     }),
   });
@@ -81,6 +84,7 @@ async function publicProfile(base: string) {
   assert.equal(response.status, 200);
   return (await response.json()) as {
     identities: string[];
+    teams: { id: string; name: string }[];
     player: {
       skillLevel: string;
       preferredPositions: string[];
@@ -113,6 +117,81 @@ test("public Passport projects canonical identities and only exposes Player deta
     assert.deepEqual(fanGamer.identities, ["FAN", "GAMER"]);
     assert.equal(fanGamer.player, null);
 
+    await updateProfile(base, cookie, { identities: ["ATHLETE"], player: null });
+    const declaredAthlete = await publicProfile(base);
+    assert.deepEqual(declaredAthlete.identities, ["ATHLETE"]);
+    assert.equal(declaredAthlete.player, null);
+    const athleteUser = await db.user.findFirstOrThrow({
+      where: { presentation: { username: "passport-owner" } },
+      select: { id: true },
+    });
+    assert.equal(
+      await db.athletesMembership.count({ where: { userId: athleteUser.id } }),
+      0,
+      "declared Athlete identity does not require an Athletes membership",
+    );
+
+    const rolesBefore = await db.platformRoleAssignment.count({
+      where: { userId: athleteUser.id },
+    });
+    await updateProfile(base, cookie, { identities: ["ATHLETE", "REFEREE"], player: null });
+    const own = await fetch(`${base}/api/v1/me/profile`, { headers: { cookie } });
+    assert.equal(own.status, 200);
+    assert.deepEqual((await own.json()).identities, ["ATHLETE", "REFEREE"]);
+    assert.deepEqual((await publicProfile(base)).identities, ["ATHLETE"]);
+    const directory = async () => {
+      const response = await fetch(`${base}/api/public/v1/profiles/directory/referees`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      return response.json();
+    };
+    assert.deepEqual(await directory(), { items: [], nextCursor: null });
+    const refused = await fetch(`${base}/api/v1/me/profile`, {
+      method: "PATCH",
+      headers: { cookie, origin: config.WEB_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({
+        username: "passport-owner",
+        displayName: "Passport Owner",
+        photoUrl: null,
+        bio: null,
+        identities: ["ATHLETE"],
+        player: null,
+        refereeDirectoryOptIn: true,
+      }),
+    });
+    assert.equal(refused.status, 400);
+    assert.deepEqual(await directory(), { items: [], nextCursor: null });
+    await updateProfile(base, cookie, {
+      identities: ["ATHLETE", "REFEREE"],
+      player: null,
+      refereeDirectoryOptIn: true,
+    });
+    const reloaded = await fetch(`${base}/api/v1/me/profile`, { headers: { cookie } });
+    assert.equal((await reloaded.json()).refereeDirectoryOptIn, true);
+    assert.deepEqual(await directory(), {
+      items: [{ username: "passport-owner", displayName: "Passport Owner", photoUrl: null }],
+      nextCursor: null,
+    });
+    assert.deepEqual((await publicProfile(base)).identities, ["ATHLETE"]);
+    await updateProfile(base, cookie, {
+      identities: ["ATHLETE", "REFEREE"],
+      player: null,
+      refereeDirectoryOptIn: false,
+    });
+    assert.deepEqual(await directory(), { items: [], nextCursor: null });
+    await updateProfile(base, cookie, {
+      identities: ["ATHLETE", "REFEREE"],
+      player: null,
+      refereeDirectoryOptIn: true,
+    });
+    await updateProfile(base, cookie, { identities: ["ATHLETE"], player: null });
+    await updateProfile(base, cookie, { identities: ["ATHLETE", "REFEREE"], player: null });
+    assert.deepEqual(await directory(), { items: [], nextCursor: null });
+    assert.equal(
+      await db.platformRoleAssignment.count({ where: { userId: athleteUser.id } }),
+      rolesBefore,
+    );
+
     await updateProfile(base, cookie, {
       identities: ["PLAYER", "FAN", "GAMER"],
       player: { skillLevel: "INTERMEDIATE", preferredPositions: ["CM", "AM"] },
@@ -137,6 +216,55 @@ test("public Passport projects canonical identities and only exposes Player deta
     assert.ok(user);
     assert.deepEqual(user.identities, []);
     assert.ok(user.playerProfile);
+
+    const userId = user.playerProfile.userId;
+    try {
+      const [publicCommunity, privateCommunity] = await db.$transaction(
+        (["PUBLIC", "PRIVATE"] as const).map((visibility) =>
+          db.community.create({
+            data: {
+              slug: `passport-fixture-${visibility.toLowerCase()}`,
+              name: `Passport ${visibility} community`,
+              visibility,
+              createdByUserId: userId,
+            },
+          }),
+        ),
+      );
+      assert.ok(publicCommunity && privateCommunity);
+      const teams = await db.$transaction(
+        [
+          { name: "Standalone", active: true },
+          { name: "Public community", active: true, communityId: publicCommunity.id },
+          { name: "Private community", active: true, communityId: privateCommunity.id },
+          { name: "Archived", active: true, status: "ARCHIVED" as const },
+          { name: "Inactive membership", active: false },
+        ].map(({ name, active, communityId, status }) =>
+          db.team.create({
+            data: {
+              slug: `passport-fixture-${name.toLowerCase().replaceAll(" ", "-")}`,
+              name,
+              communityId: communityId ?? null,
+              status: status ?? "ACTIVE",
+              createdByUserId: userId,
+              players: { create: { userId, active, positions: [] } },
+            },
+          }),
+        ),
+      );
+
+      const visible = (await publicProfile(base)).teams.map(({ id }) => id).sort();
+      assert.deepEqual(
+        visible,
+        teams
+          .slice(0, 2)
+          .map(({ id }) => id)
+          .sort(),
+      );
+    } finally {
+      await db.team.deleteMany({ where: { createdByUserId: userId } });
+      await db.community.deleteMany({ where: { createdByUserId: userId } });
+    }
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),

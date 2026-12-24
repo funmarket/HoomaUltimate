@@ -1,0 +1,87 @@
+// Arena-owned participation enrollment. Sport choices are private preferences, not public identity.
+enum ArenaChallengeRuleSet {
+  PUSH_UPS_60_SECONDS_V1
+}
+
+enum ArenaChallengeStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+  RESULT_PENDING
+  COMPLETED
+  DISPUTED
+}
+
+enum ArenaResultProposalStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  DISPUTED
+  SUPERSEDED
+}
+
+model ArenaEnrollment {
+  id          String                  @id @default(cuid())
+  userId      String                  @unique
+  nickname    String?
+  consentedAt DateTime                @default(now())
+  withdrawnAt DateTime?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  user        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sports      ArenaEnrollmentSport[]
+}
+
+model ArenaEnrollmentSport {
+  id           String          @id @default(cuid())
+  enrollmentId String
+  sport        AthletesSport
+  createdAt    DateTime        @default(now())
+  enrollment   ArenaEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, sport])
+}
+
+// An ordinary two-user sporting encounter; Gamers and Tournaments remain separate owners.
+model ArenaChallenge {
+  id                 String                  @id @default(cuid())
+  sport              AthletesSport
+  ruleSet            ArenaChallengeRuleSet
+  challengerUserId   String
+  challengedUserId   String
+  pairKey            String
+  status             ArenaChallengeStatus    @default(PENDING)
+  expiresAt          DateTime
+  respondedAt        DateTime?
+  cancelledAt        DateTime?
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  challenger         User                    @relation("ArenaChallengeChallenger", fields: [challengerUserId], references: [id], onDelete: Cascade)
+  challenged         User                    @relation("ArenaChallengeChallenged", fields: [challengedUserId], references: [id], onDelete: Cascade)
+  resultProposals    ArenaChallengeResultProposal[]
+
+  @@index([challengerUserId, status, createdAt])
+  @@index([challengedUserId, status, createdAt])
+  @@index([sport, pairKey, status])
+}
+
+// Immutable revisions preserve exactly which proposed scores a participant confirmed or disputed.
+model ArenaChallengeResultProposal {
+  id                         String                        @id @default(cuid())
+  challengeId                String
+  revision                   Int
+  submittedByUserId          String
+  challengerRepetitions      Int
+  challengedRepetitions      Int
+  status                     ArenaResultProposalStatus    @default(PENDING_CONFIRMATION)
+  respondedByUserId          String?
+  respondedAt                DateTime?
+  createdAt                  DateTime                      @default(now())
+  challenge                  ArenaChallenge                @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  submittedBy                User                          @relation("ArenaChallengeResultSubmitter", fields: [submittedByUserId], references: [id], onDelete: Cascade)
+  respondedBy                User?                         @relation("ArenaChallengeResultResponder", fields: [respondedByUserId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, revision])
+  @@index([challengeId, status, revision])
+}

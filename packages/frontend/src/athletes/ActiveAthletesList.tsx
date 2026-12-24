@@ -1,16 +1,18 @@
+import { useAthletesText, type AthletesTranslate } from "./use-athletes-text";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { AthletesMember } from "@hooma/contracts/athletes";
 
-function lastSeenLabel(value: string | null): string {
-  if (!value) return "No recent web activity";
+function lastSeenLabel(value: string | null, t: AthletesTranslate): string {
+  if (!value) return t("noActivity");
   const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return "No recent web activity";
+  if (!Number.isFinite(timestamp)) return t("noActivity");
   const elapsed = Math.max(0, Date.now() - timestamp);
-  if (elapsed < 60_000) return "Last seen just now";
-  if (elapsed < 60 * 60_000) return `Last seen ${Math.floor(elapsed / 60_000)}m ago`;
-  if (elapsed < 24 * 60 * 60_000) return `Last seen ${Math.floor(elapsed / (60 * 60_000))}h ago`;
-  return `Last seen ${Math.floor(elapsed / (24 * 60 * 60_000))}d ago`;
+  if (elapsed < 60_000) return t("lastJustNow");
+  if (elapsed < 60 * 60_000) return t("lastMinutes", { count: Math.floor(elapsed / 60_000) });
+  if (elapsed < 24 * 60 * 60_000)
+    return t("lastHours", { count: Math.floor(elapsed / (60 * 60_000)) });
+  return t("lastDays", { count: Math.floor(elapsed / (24 * 60 * 60_000)) });
 }
 
 export function ActiveAthletesList({
@@ -28,6 +30,7 @@ export function ActiveAthletesList({
   readonly onToggleRole: (member: AthletesMember) => void;
   readonly onRemove: (member: AthletesMember) => void;
 }) {
+  const { t } = useAthletesText();
   const { transport } = useHoomaFrontend();
   return (
     <div className="active-athletes-list">
@@ -60,15 +63,15 @@ export function ActiveAthletesList({
                     <span>@{presentation.username}</span>
                   </a>
                 ) : (
-                  <strong>Member</strong>
+                  <strong>{t("member")}</strong>
                 )}
                 <small className="active-athlete-last-seen">
-                  {lastSeenLabel(member.lastSeenAt)}
+                  {lastSeenLabel(member.lastSeenAt, t)}
                 </small>
               </div>
             </div>
             <div className="active-athlete-meta">
-              <span className="active-athlete-role">{member.role}</span>
+              <span className="active-athlete-role">{t(`role${member.role}`)}</span>
               {canManage && member.role !== "FOUNDER" ? (
                 <span className="athletes-request-actions">
                   {founder ? (
@@ -77,7 +80,7 @@ export function ActiveAthletesList({
                       disabled={busy}
                       onClick={() => onToggleRole(member)}
                     >
-                      {member.role === "MODERATOR" ? "Remove moderator role" : "Make moderator"}
+                      {member.role === "MODERATOR" ? t("removeModerator") : t("makeModerator")}
                     </button>
                   ) : null}
                   {founder || member.role === "MEMBER" ? (
@@ -86,7 +89,7 @@ export function ActiveAthletesList({
                       disabled={busy}
                       onClick={() => onRemove(member)}
                     >
-                      Remove member
+                      {t("removeMember")}
                     </button>
                   ) : null}
                 </span>

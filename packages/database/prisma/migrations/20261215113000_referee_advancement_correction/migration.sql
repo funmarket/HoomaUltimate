@@ -1,0 +1,1 @@
+ALTER TYPE "OfficiatingReportActionKind" ADD VALUE 'ADVANCEMENT_RESOLVED';

@@ -1,0 +1,388 @@
+/*
+ * Play form: the colors and controls shared by Create Match and the organizer's edit page.
+ * Each element is styled once. A theme changes tokens only, never a rule.
+ */
+.play-form {
+  --play-canvas: var(--hooma-palette-canvas);
+  --play-raised: var(--hooma-palette-surface);
+  --play-card: var(--hooma-palette-surface);
+  --play-line: var(--hooma-palette-outline);
+  --play-text: var(--hooma-palette-text);
+  --play-muted: var(--hooma-palette-muted);
+  --play-accent: var(--hooma-palette-accent);
+  --play-on-accent: var(--hooma-palette-canvas);
+  --play-selected: color-mix(in srgb, var(--play-accent) 16%, var(--play-card));
+  --play-selected-text: var(--play-text);
+  --play-day: var(--play-accent);
+  --play-on-day: var(--play-on-accent);
+  --play-track: var(--play-card);
+  --play-thumb: color-mix(in srgb, var(--play-accent) 26%, var(--play-card));
+  --play-thumb-shadow: none;
+  --play-venue-track: var(--play-canvas);
+  --play-venue-thumb: var(--play-thumb);
+  --play-venue-thumb-shadow: none;
+  --play-venue-shadow: none;
+  --play-band: color-mix(in srgb, var(--play-text) 10%, var(--play-card));
+  --play-note: color-mix(in srgb, var(--play-accent) 10%, var(--play-canvas));
+  --play-note-line: color-mix(in srgb, var(--play-accent) 26%, transparent);
+  --play-tint: color-mix(in srgb, var(--play-accent) 16%, var(--play-raised));
+  --play-off: var(--hooma-palette-outline);
+  --play-signal: #f0c96a;
+  --play-ball: #a3a4aa;
+  --play-ball-ink: #26272c;
+  --play-map-filter: invert(0.9) hue-rotate(180deg) saturate(0.55) contrast(0.85);
+
+  --play-gutter: 17px;
+  --play-group-gap: 28px;
+  --play-legend-gap: 11px;
+
+  color: var(--play-text);
+  font-family:
+    Inter,
+    -apple-system,
+    blinkmacsystemfont,
+    "Segoe UI",
+    roboto,
+    sans-serif;
+  font-size: 16px;
+}
+
+/* The owner's dark reference, on the default dark appearance. */
+:root[data-appearance="system"] .play-form {
+  --play-canvas: #121315;
+  --play-raised: #1a1a1f;
+  --play-card: #1a1a1f;
+  --play-line: #34353c;
+  --play-text: #f5f5f6;
+  --play-muted: #9b9ca2;
+  --play-accent: #57c79b;
+  --play-on-accent: #0b1310;
+  --play-selected: linear-gradient(135deg, #1a2a29, #17332d);
+  --play-thumb: #35484b;
+  --play-band: #282b30;
+  --play-note: #172524;
+  --play-tint: #18322f;
+  --play-off: #3a3b42;
+}
+
+/* The owner's light reference. */
+:root[data-theme="light"] .play-form {
+  --play-canvas: #fff;
+  --play-raised: #fff;
+  --play-card: #fff;
+  --play-line: #e3e4e8;
+  --play-text: #1c1e22;
+  --play-muted: #686b72;
+  --play-accent: #31b784;
+  --play-on-accent: #fff;
+  --play-selected: linear-gradient(135deg, #f2faf6, #e3f6ec);
+  --play-selected-text: #1d3f33;
+  --play-day: var(--play-selected);
+  --play-on-day: var(--play-selected-text);
+  --play-track: #eff0f3;
+  --play-thumb: #fff;
+  --play-thumb-shadow: 0 1px 4px rgb(0 0 0 / 14%);
+  --play-venue-track: #fff;
+  --play-venue-thumb: var(--play-selected);
+  --play-venue-thumb-shadow: inset 0 0 0 1px rgb(49 183 132 / 30%);
+  --play-venue-shadow: 0 2px 10px rgb(0 0 0 / 8%);
+  --play-band: #f3f4f6;
+  --play-note: #f5f6f8;
+  --play-note-line: transparent;
+  --play-tint: #e6f9f1;
+  --play-off: #d9dbe0;
+  --play-signal: #f0a04b;
+  --play-ball: #fff;
+  --play-ball-ink: #6f7177;
+  --play-map-filter: none;
+}
+
+/* On an ordinary page the form flows; Create Match lays itself out in play-steps.css. */
+.play-form--page {
+  display: grid;
+  gap: var(--play-group-gap);
+  max-inline-size: 720px;
+}
+
+/* A labelled group. */
+.play-group {
+  position: relative;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.play-group > legend,
+.play-field > :is(span, label) {
+  inline-size: 100%;
+  margin: 0 0 var(--play-legend-gap);
+  padding: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.play-group > legend small,
+.play-field > span small {
+  color: var(--play-muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.play-field {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Text entry. 16px keeps iOS from zooming the page. */
+.play-input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 46px;
+  padding: 10px 14px;
+  border: 1px solid var(--play-line);
+  border-radius: 8px;
+  background: var(--play-canvas);
+  color: var(--play-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.play-input::placeholder {
+  color: var(--play-muted);
+  opacity: 1;
+}
+
+.play-hint {
+  margin: 9px 0 0;
+  color: var(--play-muted);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+/* Kept for the browser's own validation and for screen readers. */
+.play-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  opacity: 0;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+/* Options: buttons with aria-pressed, or labels around a radio. */
+.play-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.play-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-inline-size: min-content;
+  min-block-size: 38px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--play-line);
+  border-radius: 8px;
+  background: var(--play-card);
+  color: var(--play-text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 19px;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* A 44px touch target around the 38px control. */
+.play-option::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  block-size: max(100%, 44px);
+  transform: translateY(-50%);
+}
+
+.play-option > input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.play-option > small {
+  color: var(--play-muted);
+  font-size: 13.5px;
+  line-height: 17px;
+}
+
+/* No added weight, so a component can restyle its own selected option. */
+.play-option:where([aria-pressed="true"], [data-selected="true"], :has(> input:checked)) {
+  border-color: var(--play-accent);
+  background: var(--play-selected);
+  color: var(--play-selected-text);
+}
+
+.play-option:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.play-form :is(button, input, textarea, summary):focus-visible,
+.play-option:has(> input:focus-visible) {
+  outline: 2px solid var(--play-accent);
+  outline-offset: 2px;
+}
+
+.play-icon {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+/* Equal share of the row. */
+.play-options--fit {
+  flex-wrap: nowrap;
+}
+
+.play-options--fit > .play-option {
+  flex: 1 1 auto;
+  padding: 8px;
+}
+
+/* One line each; a pill that does not fit moves down instead of growing tall. */
+.play-options--pills {
+  gap: 8px 6px;
+}
+
+.play-options--pills > .play-option {
+  flex: 1 1 auto;
+  min-block-size: 40px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+
+/* A row that scrolls off the edge of the screen. */
+.play-options--rail {
+  flex-wrap: nowrap;
+  margin-inline: calc(-1 * var(--play-gutter));
+  padding-inline: var(--play-gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.play-options--rail > .play-option {
+  flex: none;
+  min-block-size: 44px;
+}
+
+/* One bar cut into segments. */
+.play-options--joined {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.play-options--joined > .play-option {
+  flex: 1 1 auto;
+  min-block-size: 40px;
+  margin-inline-start: -1px;
+  padding-inline: 10px;
+  border-radius: 0;
+}
+
+.play-options--joined > .play-option:first-child {
+  margin-inline-start: 0;
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
+}
+
+.play-options--joined > .play-option:last-child {
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
+}
+
+.play-options--joined
+  > .play-option:is([aria-pressed="true"], :has(> input[type="radio"]:checked)) {
+  z-index: 1;
+}
+
+/* A track with the chosen side raised in it. */
+.play-options--switch {
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid var(--play-line);
+  border-radius: 8px;
+  background: var(--play-track);
+}
+
+.play-options--switch > .play-option {
+  flex: 1 1 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--play-muted);
+}
+
+/* Three sides share the row by their words alone. */
+.play-options--switch:has(> :nth-child(3)) > .play-option {
+  flex: 1 1 auto;
+  padding-inline: 5px;
+  font-size: 14.5px;
+}
+
+.play-options--switch:has(> :nth-child(3)) .play-icon {
+  display: none;
+}
+
+.play-options--switch
+  > .play-option:is([aria-pressed="true"], :has(> input[type="radio"]:checked)) {
+  border-color: transparent;
+  background: var(--play-thumb);
+  box-shadow: var(--play-thumb-shadow);
+  color: var(--play-text);
+  font-weight: 500;
+}
+
+/* Amount and currency on one row. */
+.play-cost {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(min-content, 9fr);
+  gap: 16px;
+  margin-block-start: 18px;
+}
+
+.play-cost .play-option {
+  min-block-size: 46px;
+}
+
+/* Too narrow for four across: an even two by two. */
+@media (max-width: 389px) {
+  .play-options--pills {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 359px) {
+  .play-options--fit > .play-option {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+}

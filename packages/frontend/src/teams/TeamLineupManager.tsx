@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  FOOTBALL_FORMAT_PLAYER_COUNTS,
-  TEAM_POSITION_ROLES,
-  type TeamLineupInput,
-} from "@hooma/contracts";
+import { TEAM_POSITION_ROLES, type TeamLineupInput } from "@hooma/contracts";
 import type { TeamControlDetail, TeamLineupView, TeamRosterPlayer } from "../api";
+import {
+  FORMATIONS,
+  defaultFormation,
+  formationFitsFormat,
+  matchSize,
+  presetSlots as presetFormationSlots,
+} from "./team-formation-presets";
 import { TeamLineupPitch } from "./TeamLineupPitch";
 import "./TeamLineupPitch.css";
 
@@ -20,6 +23,10 @@ type DraftSlot = {
   sortOrder: number;
 };
 
+function presetDraftSlots(formation: string, format: FootballFormat): DraftSlot[] {
+  return presetFormationSlots(formation, format).map((slot) => ({ ...slot, teamPlayerId: null }));
+}
+
 const MATCH_FORMATS: Array<{ value: FootballFormat; label: string }> = [
   { value: "FIVE_V_FIVE", label: "5v5" },
   { value: "SIX_V_SIX", label: "6v6" },
@@ -29,81 +36,6 @@ const MATCH_FORMATS: Array<{ value: FootballFormat; label: string }> = [
   { value: "TEN_V_TEN", label: "10v10" },
   { value: "ELEVEN_V_ELEVEN", label: "11v11" },
 ];
-
-const FORMATIONS: Record<FootballFormat, string[]> = {
-  FIVE_V_FIVE: ["1-2-1", "2-1-1", "2-2", "CUSTOM"],
-  SIX_V_SIX: ["2-2-1", "1-3-1", "2-1-2", "CUSTOM"],
-  SEVEN_V_SEVEN: ["2-3-1", "3-2-1", "2-2-2", "CUSTOM"],
-  EIGHT_V_EIGHT: ["3-3-1", "2-3-2", "3-2-2", "CUSTOM"],
-  NINE_V_NINE: ["3-3-2", "4-3-1", "3-4-1", "CUSTOM"],
-  TEN_V_TEN: ["3-4-2", "4-3-2", "3-3-3", "CUSTOM"],
-  ELEVEN_V_ELEVEN: ["4-3-3", "4-4-2", "4-2-3-1", "3-5-2", "3-4-3", "CUSTOM"],
-};
-
-function matchSize(format: FootballFormat): number {
-  return FOOTBALL_FORMAT_PLAYER_COUNTS[format];
-}
-
-function defaultFormation(format: FootballFormat): string {
-  return FORMATIONS[format][0] ?? "CUSTOM";
-}
-
-function formationFitsFormat(formation: string, format: FootballFormat): boolean {
-  if (!/^\d+(?:-\d+){1,4}$/.test(formation)) return false;
-  const outfield = formation
-    .split("-")
-    .map(Number)
-    .reduce((total, count) => total + count, 0);
-  return outfield === matchSize(format) - 1;
-}
-
-function lineRole(index: number, totalLines: number): PositionRole {
-  if (index === 0) return "CB";
-  if (index === totalLines - 1) return "ST";
-  if (totalLines >= 4 && index === 1) return "DM";
-  if (totalLines >= 4 && index === totalLines - 2) return "AM";
-  return "CM";
-}
-
-function presetSlots(formation: string, format: FootballFormat): DraftSlot[] {
-  const size = matchSize(format);
-  if (formation === "CUSTOM") {
-    return Array.from({ length: size }, (_, index) => ({
-      teamPlayerId: null,
-      position: index === 0 ? "GK" : "ANY",
-      x: index === 0 ? 50 : 15 + ((index - 1) % 4) * 23,
-      y: index === 0 ? 90 : 68 - Math.floor((index - 1) / 4) * 22,
-      isStarter: true,
-      sortOrder: index,
-    }));
-  }
-
-  const lines = formation
-    .split("-")
-    .map(Number)
-    .filter((count) => Number.isFinite(count) && count > 0);
-  const slots: DraftSlot[] = [
-    { teamPlayerId: null, position: "GK", x: 50, y: 90, isStarter: true, sortOrder: 0 },
-  ];
-  const top = 68;
-  const bottom = 18;
-  lines.forEach((count, lineIndex) => {
-    const y =
-      lines.length === 1 ? 45 : top - ((top - bottom) * lineIndex) / Math.max(lines.length - 1, 1);
-    const role = lineRole(lineIndex, lines.length);
-    for (let playerIndex = 0; playerIndex < count; playerIndex += 1) {
-      slots.push({
-        teamPlayerId: null,
-        position: role,
-        x: ((playerIndex + 1) * 100) / (count + 1),
-        y,
-        isStarter: true,
-        sortOrder: slots.length,
-      });
-    }
-  });
-  return slots.slice(0, size);
-}
 
 type TeamApi = {
   currentLineup: (teamId: string) => Promise<TeamLineupView | null>;
@@ -128,10 +60,11 @@ export function TeamLineupManager({ api, team, onRun }: TeamLineupManagerProps) 
   const [formation, setFormation] = useState(initialFormation);
   const [customFormation, setCustomFormation] = useState("4-1-4-1");
   const [slots, setSlots] = useState<DraftSlot[]>(() =>
-    presetSlots(initialFormation, initialFormat),
+    presetDraftSlots(initialFormation, initialFormat),
   );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const roster: TeamRosterPlayer[] = team.players;
   const selectedIds = useMemo(
@@ -155,7 +88,7 @@ export function TeamLineupManager({ api, team, onRun }: TeamLineupManagerProps) 
           setFormat(nextFormat);
           setFormation(nextFormation);
           setCustomFormation("4-1-4-1");
-          setSlots(presetSlots(nextFormation, nextFormat));
+          setSlots(presetDraftSlots(nextFormation, nextFormat));
           return;
         }
 
@@ -187,7 +120,7 @@ export function TeamLineupManager({ api, team, onRun }: TeamLineupManagerProps) 
     return () => {
       active = false;
     };
-  }, [api, team.id, team.name]);
+  }, [api, team.id, team.name, loadAttempt]);
 
   const effectiveFormation = formation === "CUSTOM" ? customFormation.trim() : formation;
   const assignedCount = slots.filter((slot) => slot.teamPlayerId).length;
@@ -220,16 +153,16 @@ export function TeamLineupManager({ api, team, onRun }: TeamLineupManagerProps) 
     setFormat(next);
     setFormation(nextFormation);
     setCustomFormation(nextFormation);
-    setSlots(presetSlots(nextFormation, next));
+    setSlots(presetDraftSlots(nextFormation, next));
   }
 
   function chooseFormation(next: string) {
     setFormation(next);
     if (next !== "CUSTOM") {
-      setSlots(presetSlots(next, format));
+      setSlots(presetDraftSlots(next, format));
     } else {
       setCustomFormation(defaultFormation(format));
-      setSlots(presetSlots("CUSTOM", format));
+      setSlots(presetDraftSlots("CUSTOM", format));
     }
   }
 
@@ -263,6 +196,20 @@ export function TeamLineupManager({ api, team, onRun }: TeamLineupManagerProps) 
     );
   }
 
+  // A failed read is not "no lineup": never offer a writable board that could overwrite the saved one.
+  if (loadError) {
+    return (
+      <section className="panel team-lineup-manager">
+        <p className="error" role="alert">
+          {loadError}
+        </p>
+        <button type="button" onClick={() => setLoadAttempt((value) => value + 1)}>
+          Try again
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section className="panel team-lineup-manager">
       <div
@@ -276,8 +223,6 @@ export function TeamLineupManager({ api, team, onRun }: TeamLineupManagerProps) 
           {assignedCount}/{requiredCount}
         </span>
       </div>
-
-      {loadError ? <p className="error">{loadError}</p> : null}
 
       <label>
         Lineup name

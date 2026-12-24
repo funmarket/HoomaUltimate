@@ -14,11 +14,16 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
   const offerUpdates: unknown[] = [];
   const participationUpdates: unknown[] = [];
   const requestUpdates: unknown[] = [];
+  const outboxWrites: unknown[] = [];
   const tx = {
     rideOffer: {
       findMany: async (args: unknown) => {
         assert.deepEqual(args, {
-          where: { status: { in: ["OPEN", "FULL"] }, departureAt: { lte: now } },
+          where: {
+            status: { in: ["OPEN", "FULL"] },
+            departureAt: { lte: now },
+            participations: { none: { status: "ACCEPTED" } },
+          },
           orderBy: [{ departureAt: "asc" }, { id: "asc" }],
           take: 100,
           select: { id: true },
@@ -36,15 +41,32 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
       return offer ? [{ id, status: offer.status, departureAt: offer.departureAt }] : [];
     },
     rideParticipation: {
-      updateMany: async (args: unknown) => {
+      updateManyAndReturn: async (args: unknown) => {
         participationUpdates.push(args);
-        return { count: 2 };
+        const index = participationUpdates.length;
+        const count = index === 3 ? 1 : 2;
+        return Array.from({ length: count }, (_, seat) => ({
+          id: `seat-${index}-${seat + 1}`,
+          attemptNumber: 1,
+          passengerUserId: `passenger-${index}-${seat + 1}`,
+          rideOfferId: index === 3 ? "accepted-seat-offer" : index === 1 ? "due-open" : "due-full",
+        }));
       },
     },
     rideRequest: {
-      updateMany: async (args: unknown) => {
+      updateManyAndReturn: async (args: unknown) => {
         requestUpdates.push(args);
-        return { count: 3 };
+        const count = requestUpdates.length === 1 ? 1 : 2;
+        return Array.from({ length: count }, (_, request) => ({
+          id: `request-${requestUpdates.length}-${request + 1}`,
+          requesterUserId: `requester-${requestUpdates.length}-${request + 1}`,
+        }));
+      },
+    },
+    outboxEvent: {
+      createMany: async (args: unknown) => {
+        outboxWrites.push(args);
+        return { count: 1 };
       },
     },
   };
@@ -54,13 +76,49 @@ test("Ride expiry Worker expires only due mutable Offers and Requests and reconc
 
   assert.deepEqual(await expireDueRides(database, now), { expiredOffers: 2, expiredRequests: 3 });
   assert.equal(offerUpdates.length, 2);
-  assert.equal(participationUpdates.length, 2);
+  // Every expiry update is guarded so an Offer that gained an accepted seat is never expired.
+  assert.deepEqual((offerUpdates[0] as { where: unknown }).where, {
+    id: "due-open",
+    status: "OPEN",
+    departureAt: { lte: now },
+    participations: { none: { status: "ACCEPTED" } },
+  });
+  assert.equal(participationUpdates.length, 3);
   assert.deepEqual(participationUpdates[0], {
     where: { rideOfferId: "due-open", status: { in: ["REQUESTED", "ACCEPTED"] } },
-    data: { status: "CANCELLED", cancelledAt: now },
+    data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
+    select: { id: true, attemptNumber: true, passengerUserId: true, rideOfferId: true },
   });
+  // Pending requests on Offers kept open by an accepted seat are closed, accepted seats are not touched.
+  assert.deepEqual(participationUpdates[2], {
+    where: {
+      status: "REQUESTED",
+      rideOffer: {
+        status: { in: ["OPEN", "FULL"] },
+        departureAt: { lte: now },
+        participations: { some: { status: "ACCEPTED" } },
+      },
+    },
+    data: { status: "CANCELLED", cancelledAt: now, cancelReason: "EXPIRED" },
+    select: { id: true, attemptNumber: true, passengerUserId: true, rideOfferId: true },
+  });
+  // OPEN Requests expire on their own status, so a response accepted at that moment (which makes the
+  // Request MATCHED) is never expired under the owner. A MATCHED Request expires too, except one whose
+  // selected driver is still ACCEPTED: that selection stays live until the owner fulfils or cancels.
+  assert.equal(requestUpdates.length, 2);
+  assert.equal(outboxWrites.length, 1);
   assert.deepEqual(requestUpdates[0], {
-    where: { status: { in: ["OPEN", "MATCHED"] }, expiresAt: { lte: now } },
+    where: { status: "OPEN", expiresAt: { lte: now } },
     data: { status: "EXPIRED", updatedAt: now },
+    select: { id: true, requesterUserId: true },
+  });
+  assert.deepEqual(requestUpdates[1], {
+    where: {
+      status: "MATCHED",
+      expiresAt: { lte: now },
+      driverResponses: { none: { status: "ACCEPTED" } },
+    },
+    data: { status: "EXPIRED", updatedAt: now },
+    select: { id: true, requesterUserId: true },
   });
 });

@@ -1,3 +1,5 @@
+import type { CommunityTranslator } from "../communities/use-community-text";
+import { useId, useState } from "react";
 import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
 import { FilterIcon, SearchIcon } from "../help/HelpIcons";
 import type { RequestsListQuery } from "./api";
@@ -9,12 +11,18 @@ export function RequestTaxonomyFilters({
   value,
   onChange,
   sportOnly = false,
+  collapsible = false,
+  translate,
 }: {
+  readonly translate?: CommunityTranslator | undefined;
   readonly taxonomy: HelpTaxonomyResponse;
   readonly value: RequestsListQuery;
   readonly onChange: (next: RequestsListQuery) => void;
   readonly sportOnly?: boolean;
+  readonly collapsible?: boolean;
 }) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanelId = useId();
   const root = sportOnly ? "SPORT" : value.requestType;
   const selectedSport =
     root === "SPORT" ? taxonomy.sports.find((entry) => entry.sport === value.sport) : undefined;
@@ -56,45 +64,70 @@ export function RequestTaxonomyFilters({
       : taxonomy.community.subcategories.map((entry) => ({ id: entry.id, label: entry.label }))
     : [];
   const quickValue = root === "SPORT" ? value.sport : value.subcategoryId;
+  const advancedCount = [value.subcategoryId, value.needId, value.city, value.houma].filter(
+    Boolean,
+  ).length;
 
   return (
-    <section className="request-discovery" aria-label="Request discovery">
+    <section
+      className="request-discovery"
+      aria-label={translate?.("requestDiscovery") ?? "Request discovery"}
+    >
       {sportOnly ? null : (
-        <div className="request-root-switch" aria-label="Request type">
+        <div
+          className="request-root-switch"
+          aria-label={translate?.("requestType") ?? "Request type"}
+        >
           <button type="button" aria-pressed={!root} onClick={() => selectRoot()}>
-            All Requests
+            {translate?.("allRequests") ?? "All Requests"}
           </button>
           <button type="button" aria-pressed={root === "SPORT"} onClick={() => selectRoot("SPORT")}>
-            Sport
+            {translate?.("sport") ?? "Sport"}
           </button>
           <button
             type="button"
             aria-pressed={root === "COMMUNITY"}
             onClick={() => selectRoot("COMMUNITY")}
           >
-            Community
+            {translate?.("community") ?? "Community"}
           </button>
         </div>
       )}
 
       <div className="request-search-row">
         <label className="request-search">
-          <span className="sr-only">Search Requests</span>
+          <span className="sr-only">{translate?.("searchRequests") ?? "Search Requests"}</span>
           <SearchIcon className="request-search__icon" />
           <input
             className={FIELD_CLASS}
             type="search"
             value={value.q ?? ""}
-            placeholder="Search requests…"
+            placeholder={translate?.("searchPlaceholder") ?? "Search requests…"}
             onChange={(event) => patch({ q: event.target.value || undefined })}
           />
         </label>
+        {collapsible ? (
+          <button
+            type="button"
+            className="request-filter-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls={filterPanelId}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <FilterIcon /> {translate?.("filters") ?? "Filters"}
+            {advancedCount ? ` (${advancedCount})` : ""}
+          </button>
+        ) : null}
       </div>
 
       {root ? (
         <div
           className="request-quick-rail"
-          aria-label={`${root === "SPORT" ? "Sport" : "Community"} categories`}
+          aria-label={
+            root === "SPORT"
+              ? (translate?.("sportCategories") ?? "Sport categories")
+              : (translate?.("communityCategories") ?? "Community categories")
+          }
         >
           <button
             type="button"
@@ -102,7 +135,7 @@ export function RequestTaxonomyFilters({
             aria-pressed={!quickValue}
             onClick={() => selectQuick()}
           >
-            All
+            {translate?.("all") ?? "All"}
           </button>
           {quickOptions.map((entry) => (
             <button
@@ -118,15 +151,22 @@ export function RequestTaxonomyFilters({
         </div>
       ) : null}
 
-      <div className="request-filters panel" aria-label="Request filters">
-        <div className="request-filters__heading">
-          <FilterIcon />
-          <h2>Find a need</h2>
-        </div>
+      <div
+        id={filterPanelId}
+        className={`request-filters${collapsible ? " request-filters--collapsible" : " panel"}`}
+        aria-label={translate?.("requestFilters") ?? "Request filters"}
+        hidden={collapsible && !filtersOpen}
+      >
+        {!collapsible ? (
+          <div className="request-filters__heading">
+            <FilterIcon />
+            <h2>{translate?.("findNeed") ?? "Find a need"}</h2>
+          </div>
+        ) : null}
         <div className="request-filters__fields">
           <div className="request-field">
             <label className="request-field__label" htmlFor="request-filter-subcategory">
-              Category
+              {translate?.("category") ?? "Category"}
             </label>
             <select
               id="request-filter-subcategory"
@@ -137,7 +177,7 @@ export function RequestTaxonomyFilters({
                 patch({ subcategoryId: event.target.value || undefined, needId: undefined })
               }
             >
-              <option value="">All categories</option>
+              <option value="">{translate?.("allCategories") ?? "All categories"}</option>
               {subcategories.map((entry) => (
                 <option key={entry.id} value={entry.id}>
                   {entry.label}
@@ -147,7 +187,7 @@ export function RequestTaxonomyFilters({
           </div>
           <div className="request-field">
             <label className="request-field__label" htmlFor="request-filter-need">
-              Specific need
+              {translate?.("specificNeed") ?? "Specific need"}
             </label>
             <select
               id="request-filter-need"
@@ -156,7 +196,7 @@ export function RequestTaxonomyFilters({
               disabled={!selectedSubcategory}
               onChange={(event) => patch({ needId: event.target.value || undefined })}
             >
-              <option value="">All needs</option>
+              <option value="">{translate?.("allNeeds") ?? "All needs"}</option>
               {(selectedSubcategory?.needs ?? []).map((entry) => (
                 <option key={entry.id} value={entry.id}>
                   {entry.label}
@@ -166,7 +206,7 @@ export function RequestTaxonomyFilters({
           </div>
           <div className="request-field">
             <label className="request-field__label" htmlFor="request-filter-city">
-              City
+              {translate?.("city") ?? "City"}
             </label>
             <input
               id="request-filter-city"
@@ -177,7 +217,7 @@ export function RequestTaxonomyFilters({
           </div>
           <div className="request-field">
             <label className="request-field__label" htmlFor="request-filter-houma">
-              Houma
+              {translate?.("houma") ?? "Houma"}
             </label>
             <input
               id="request-filter-houma"

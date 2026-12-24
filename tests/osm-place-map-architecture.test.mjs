@@ -6,24 +6,46 @@ const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "u
 
 test("Places-owned OSM map renders after Watch events and before management", () => {
   const page = source("packages/frontend/src/places/PlaceDetailPage.tsx");
-  assert.match(page, /<PlaceLocationMap place=\{place\} \/>/);
+  assert.match(
+    page,
+    /<PlaceLocationMap place=\{place\} markerSrc="\/brand\/map-pin-places\.svg" \/>/,
+  );
   assert.ok(
     page.indexOf('<section className="place-events-section"') < page.indexOf("<PlaceLocationMap"),
   );
   assert.ok(
     page.indexOf("<PlaceLocationMap") < page.indexOf('<details className="place-owner-tools">'),
   );
-  assert.match(page, /function mapHref[\s\S]*?google\.com\/maps\/search/);
+  assert.match(page, /href=\{openStreetMapHref\(place\)\}/);
+  assert.doesNotMatch(page, /google\.com\/maps/);
 });
 
-test("Pitch uses the canonical Place map below Contact venue and before claim workflow", () => {
+test("Pitch uses the shared on-demand directions below the contact card and before claim workflow", () => {
   const page = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
-  assert.match(page, /<PlaceLocationMap place=\{place\} \/>/);
-  assert.ok(page.indexOf("Contact venue") < page.indexOf("<PlaceLocationMap"));
-  assert.ok(
-    page.indexOf("<PlaceLocationMap") < page.indexOf("{claimOpen && !hasActiveVerifiedOwnership"),
+  assert.match(page, /<PitchVenueDirections placeId=\{place\.id\} \/>/);
+  assert.match(
+    page,
+    /<PlaceLocationMap place=\{place\} markerSrc="\/brand\/map-pin-registered-pitch\.svg" \/>/,
   );
-  assert.match(page, /function mapHref[\s\S]*?google\.com\/maps\/search/);
+  assert.ok(page.indexOf('className="pitch-contact-card"') < page.indexOf("<PitchVenueDirections"));
+  assert.ok(
+    page.indexOf("<PitchVenueDirections") <
+      page.indexOf("{claimOpen && !hasActiveVerifiedOwnership"),
+  );
+  assert.match(page, /href=\{openStreetMapHref\(place\)\}/);
+  assert.doesNotMatch(page, /google\.com\/maps/);
+  const directions = source("packages/frontend/src/pitch/PitchVenueDirections.tsx");
+  assert.match(directions, /<SignedInVenueDirections/);
+  assert.doesNotMatch(directions, /google/i);
+  const shared = source("packages/frontend/src/maps/SignedInVenueDirections.tsx");
+  assert.match(shared, /<VenueDirections/);
+  assert.doesNotMatch(shared, /google/i);
+});
+
+test("Team match details reuse the approved Pitch directions for the game's own Pitch", () => {
+  const page = source("packages/frontend/src/teams/TeamGamePage.tsx");
+  assert.match(page, /game\.place \? <PitchVenueDirections placeId=\{game\.place\.id\} \/> : null/);
+  assert.ok(page.indexOf("<PitchVenueDirections") < page.indexOf("<TeamGameTacticsPanel"));
 });
 
 test("OSM maps share one renderer across Places, Pitch and Ride", () => {
@@ -47,13 +69,31 @@ test("OSM maps share one renderer across Places, Pitch and Ride", () => {
   assert.match(style, /attribution:/);
   assert.match(mapCss, /\.osm-map-canvas\s*\{[^}]*height:\s*clamp\(280px,\s*42vw,\s*440px\)/s);
   assert.doesNotMatch(mapCss, /\.osm-map-canvas-wrap \.maplibregl-map\s*\{[^}]*height:\s*100%/s);
-  assert.match(renderer, /setWorkerUrl\(workerUrl\)/);
+  assert.match(style, /setWorkerUrl\(workerUrl\)/);
+  assert.doesNotMatch(renderer, /setWorkerUrl/);
   assert.match(renderer, /scrollZoom:\s*false/);
-  assert.match(renderer, /if \("tile" in event\)/);
-  assert.match(renderer, /failedTileCount > 0 && !loadedRasterTile/);
+  const picker = source("packages/frontend/src/maps/OsmLocationPicker.tsx");
+  assert.match(renderer, /observeOsmMapFailure\(map, failMap\)/);
+  assert.match(picker, /observeOsmMapFailure\(activeMap,/);
   assert.match(renderer, /keyboard\.disableRotation\(\)/);
   assert.match(renderer, /touchZoomRotate\.disableRotation\(\)/);
   assert.match(renderer, /map\.remove\(\)/);
   assert.match(deferred, /rootMargin:\s*"300px"/);
   assert.match(deferred, /Interactive map unavailable\. Use View on map for directions\./);
+});
+
+test("shared OSM renderer keeps one map instance for coordinate and route updates", () => {
+  const renderer = source("packages/frontend/src/maps/OsmRasterMap.tsx");
+  assert.match(renderer, /const routeMode = Boolean\(routeGeometry\)/);
+  // Any route (the lite expanded view and the full view alike) is drawn without background tiles.
+  assert.match(renderer, /const tileFree = routeMode \|\| props\.tileFree === true/);
+  assert.match(
+    source("packages/frontend/src/maps/DrivingJourney.tsx"),
+    /routeGeometry=\{route\.geometry\}/,
+  );
+  assert.match(renderer, /\}, \[routeMode, tileFree, retryKey, props\.markerSrc\]\)/);
+  assert.match(renderer, /Retry map/);
+  assert.match(renderer, /marker\.setLngLat\(\[longitude, latitude\]\)/);
+  assert.match(renderer, /GeoJSONSource\)\.setData\(/);
+  assert.match(renderer, /activeMap\.fitBounds\(/);
 });

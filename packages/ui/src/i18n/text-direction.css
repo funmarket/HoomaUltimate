@@ -1,0 +1,41 @@
+/*
+ * Arabic interface text reads right to left without mirroring HOOMA's layout.
+ *
+ * The root keeps dir="ltr", so the top bar, bottom bar, cards and banners keep their positions,
+ * order and behaviour. Each text paragraph takes its direction from its own first strong letter:
+ * Arabic lines read right to left, Latin names inside them stay intact, and words other people
+ * posted keep their own direction.
+ */
+html[data-hooma-text-direction="rtl"]
+  :where(
+    p,
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    strong,
+    small,
+    span,
+    label,
+    a,
+    button,
+    li,
+    dt,
+    dd,
+    figcaption,
+    legend,
+    summary,
+    th,
+    td,
+    input,
+    textarea
+  ) {
+  unicode-bidi: plaintext;
+}
+
+/* The top menu keeps its existing alignment in every language (its rows are already left-aligned). */
+html[data-hooma-text-direction="rtl"] .hooma-account-menu :where(h3, p) {
+  text-align: left;
+}

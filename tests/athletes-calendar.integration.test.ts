@@ -4,6 +4,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { startGm52RoutingGateway } from "./helpers/gm52-routing-gateway.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl)
@@ -435,5 +436,117 @@ test("Athletes Calendar pages tied rows and only aggregates returned entries", a
     await db.athletesCommunity.deleteMany({ where: { id: { in: communityIds } } });
     await db.user.deleteMany({ where: { id: { in: userIds } } });
     server.close();
+  }
+});
+
+test("AT01 persists an optional meeting point and scopes Founder writes and member directions", async () => {
+  const gateway = await startGm52RoutingGateway();
+  const routingConfig = loadApiConfig({
+    ...process.env,
+    NODE_ENV: "test",
+    DATABASE_URL: databaseUrl,
+    WEB_ORIGIN: config.WEB_ORIGIN,
+    TELEGRAM_ORIGIN: config.TELEGRAM_ORIGIN,
+    TELEGRAM_BOT_TOKEN: config.TELEGRAM_BOT_TOKEN,
+    HOOMA_OSRM_GATEWAY_URL: gateway.url,
+    HOOMA_OSRM_TOKEN: gateway.token,
+  });
+  const [founder, member, outsider] = await Promise.all([
+    db.user.create({ data: {} }),
+    db.user.create({ data: {} }),
+    db.user.create({ data: {} }),
+  ]);
+  const community = await db.athletesCommunity.create({
+    data: {
+      slug: `at01-${founder.id}`,
+      name: "Private training group",
+      sport: "RUNNING",
+      visibility: "PRIVATE",
+      createdByUserId: founder.id,
+      memberships: {
+        create: [
+          { userId: founder.id, role: "FOUNDER" },
+          { userId: member.id, role: "MEMBER" },
+        ],
+      },
+    },
+  });
+  const { athletesCalendarService: calendar } = createContainer(routingConfig);
+  const from = "2026-09-01T00:00:00.000Z";
+  const to = "2026-10-01T00:00:00.000Z";
+  const point = { latitude: 36.8123456, longitude: 10.1787654, label: "North entrance" };
+  try {
+    const entry = await calendar.create(founder.id, community.id, {
+      title: "Training",
+      location: "Existing address",
+      startsAt: "2026-09-20T17:00:00.000Z",
+      endsAt: "2026-09-20T18:00:00.000Z",
+      timezone: "Africa/Tunis",
+      meetingPoint: point,
+    });
+    const entries = () => calendar.list(member.id, community.id, { from, to });
+    const { items } = await entries();
+    assert.deepEqual(items[0]?.meetingPoint, point);
+    assert.equal(items[0]?.location, "Existing address");
+    await assert.rejects(calendar.list(outsider.id, community.id, { from, to }));
+    await assert.rejects(calendar.getDirectionsVenue(outsider.id, community.id, entry.id));
+    await assert.rejects(
+      calendar.update(member.id, community.id, entry.id, { meetingPoint: null }),
+    );
+    assert.deepEqual(await calendar.getDirectionsVenue(member.id, community.id, entry.id), {
+      coordinates: { latitude: point.latitude, longitude: point.longitude },
+      label: point.label,
+      address: point.label,
+      routingAvailable: true,
+    });
+    const origin = { latitude: 36.8, longitude: 10.17 };
+    const route = await calendar.getDrivingDirections(
+      member.id,
+      community.id,
+      entry.id,
+      origin,
+      new AbortController().signal,
+    );
+    assert.equal(route.ok, true);
+    assert.equal(gateway.requests.length, 1);
+    assert.deepEqual(gateway.requests[0], {
+      profile: "DRIVING",
+      points: [origin, { latitude: point.latitude, longitude: point.longitude }],
+    });
+    await assert.rejects(
+      calendar.getDrivingDirections(
+        outsider.id,
+        community.id,
+        entry.id,
+        origin,
+        new AbortController().signal,
+      ),
+    );
+    assert.equal(gateway.requests.length, 1, "non-members never reach the routing gateway");
+    await assert.rejects(
+      db.athletesCalendarEntry.update({
+        where: { id: entry.id },
+        data: { meetingLongitude: null },
+      }),
+      /AthletesCalendarEntry_meeting_point_check/,
+    );
+    await calendar.update(founder.id, community.id, entry.id, { title: "Updated training" });
+    assert.deepEqual((await entries()).items[0]?.meetingPoint, point);
+    await db.athletesMembership.updateMany({
+      where: { athletesCommunityId: community.id, userId: member.id },
+      data: { leftAt: new Date() },
+    });
+    await assert.rejects(calendar.getDirectionsVenue(member.id, community.id, entry.id));
+    const cleared = await calendar.update(founder.id, community.id, entry.id, {
+      meetingPoint: null,
+    });
+    assert.equal(cleared.meetingPoint, null);
+    assert.equal(cleared.location, "Existing address");
+    assert.equal(await calendar.getDirectionsVenue(founder.id, community.id, entry.id), null);
+  } finally {
+    await db.athletesCalendarEntry.deleteMany({ where: { athletesCommunityId: community.id } });
+    await db.athletesCommunity.delete({ where: { id: community.id } });
+    await db.user.deleteMany({ where: { id: { in: [founder.id, member.id, outsider.id] } } });
+    await gateway.close();
   }
 });

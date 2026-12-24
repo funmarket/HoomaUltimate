@@ -1,0 +1,21 @@
+.public-profile-ride h2 {
+  margin-top: 0;
+}
+
+.public-profile-ride__vehicle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.public-profile-ride__vehicle img {
+  width: 84px;
+  height: 64px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.public-profile-ride__vehicle p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

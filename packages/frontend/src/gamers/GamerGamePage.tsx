@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { ProfileResponse } from "@hooma/contracts/profile";
@@ -295,8 +296,9 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
     <div className="page gamers-page gamer-game-page">
       <div className="hooma-lane--media">
         <header className="gamer-game-hero panel">
-          <a className="gamer-back-link" href="/gamers">
-            ← Gamers
+          <a className="hooma-back-link" href="/gamers?view=gaming">
+            <HoomaBackIcon />
+            Gamers
           </a>
           <span className="eyebrow">GAME HUB</span>
           <h1>{game.name}</h1>
@@ -368,7 +370,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                   <span className="muted">
                     Join once on your canonical HOOMA identity, then add game-specific handles here.
                   </span>
-                  <a className="button secondary" href="/gamers">
+                  <a className="button secondary" href="/gamers?view=gaming">
                     Go to Gamers
                   </a>
                 </div>
@@ -496,6 +498,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                           className="button"
                           type="button"
                           disabled={actionId === challenge.id}
+                          data-light-action="positive"
                           onClick={() => void updateChallenge(challenge, "accept")}
                         >
                           {isGamer ? "Accept" : "Rejoin & Accept"}
@@ -504,6 +507,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                           className="button secondary"
                           type="button"
                           disabled={actionId === challenge.id}
+                          data-light-action="danger"
                           onClick={() => void updateChallenge(challenge, "decline")}
                         >
                           Reject
@@ -514,6 +518,7 @@ export function GamerGamePage({ gameSlug }: { readonly gameSlug: string }) {
                         className="button secondary"
                         type="button"
                         disabled={actionId === challenge.id}
+                        data-light-action="danger"
                         onClick={() => void updateChallenge(challenge, "cancel")}
                       >
                         Cancel challenge

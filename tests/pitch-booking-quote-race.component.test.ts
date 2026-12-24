@@ -87,7 +87,7 @@ test("a delayed Pitch quote cannot restore a reservation after browser URL navig
       }),
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(view.queryByRole("heading", { name: "Confirm this field reservation" }), null);
+    assert.equal(view.queryByRole("dialog"), null);
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;
@@ -116,6 +116,7 @@ test("retrying reservation recovery invalidates an in-flight quote response", as
           startsAt: availableSlot.startsAt,
           durationMinutes: 60,
           paymentMethod: null,
+          callbackPhone: "+21620123456",
         },
         idempotencyKey: "b4493e8f-b809-4fca-9648-8f571a150f39",
       },
@@ -226,9 +227,7 @@ test("retrying reservation recovery invalidates an in-flight quote response", as
       }),
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
-    staleQuoteVisible = Boolean(
-      view.queryByRole("heading", { name: "Confirm this field reservation" }),
-    );
+    staleQuoteVisible = Boolean(view.queryByRole("dialog"));
     releaseBooking(Response.json({ id: "booking-recovered" }));
     await new Promise((resolve) => setTimeout(resolve, 0));
     cleanup();

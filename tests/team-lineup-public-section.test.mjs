@@ -11,6 +11,6 @@ test("Published Team lineup keeps the canonical public source and avoids nested 
   assert.match(source, /className="team-profile-lineup-section"/);
   assert.match(
     source,
-    /<TeamLineupPitch teamName=\{team\.name\} lineup=\{publishedLineup\} roster=\{team\.players\} \/>/,
+    /<TeamLineupPitch\s+teamName=\{team\.name\}\s+lineup=\{publishedLineup\}\s+roster=\{team\.players\}\s+t=\{t\}\s+\/>/,
   );
 });

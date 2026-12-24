@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import type { MeResponse } from "@hooma/contracts";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -147,7 +148,7 @@ export function HoomaEditPage({ communityId }: { readonly communityId: string })
     setError("");
     try {
       await api.communities.archive(community.id);
-      navigate(me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin" : "/hooma", {
+      navigate(me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin/communities" : "/hooma", {
         replace: true,
       });
     } catch (reason) {
@@ -169,10 +170,15 @@ export function HoomaEditPage({ communityId }: { readonly communityId: string })
     <div className="hooma-lane--content">
       <div className="page hooma-create-page hooma-edit-page">
         <a
-          className="team-management-back"
-          href={me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin" : `/hooma/${communityId}`}
+          className="hooma-back-link"
+          href={
+            me?.platformRoles.includes("PLATFORM_ADMIN")
+              ? "/admin/communities"
+              : `/hooma/${communityId}`
+          }
         >
-          ← {me?.platformRoles.includes("PLATFORM_ADMIN") ? "App Admin" : "HOOMA HQ"}
+          <HoomaBackIcon />
+          {me?.platformRoles.includes("PLATFORM_ADMIN") ? "App Admin" : "HOOMA HQ"}
         </a>
         <section className="panel">
           <span className="eyebrow">HOOMA SETTINGS</span>
@@ -273,7 +279,7 @@ export function HoomaEditPage({ communityId }: { readonly communityId: string })
                   className="button secondary"
                   href={
                     me?.platformRoles.includes("PLATFORM_ADMIN")
-                      ? "/admin"
+                      ? "/admin/communities"
                       : `/hooma/${community.id}`
                   }
                 >
@@ -295,6 +301,7 @@ export function HoomaEditPage({ communityId }: { readonly communityId: string })
                 className="entity-delete-action"
                 type="button"
                 disabled={deleting || saving}
+                data-light-action="danger"
                 onClick={() => void deleteHooma()}
               >
                 {deleting ? "Deleting…" : "Delete HOOMA"}

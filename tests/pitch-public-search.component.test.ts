@@ -37,6 +37,18 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     if (url.pathname.endsWith("/pitch/search")) {
       return Response.json({ items: [availableSlot()], nextCursor: null });
     }
+    if (url.pathname.endsWith("/api/public/v1/pitch/place-1")) {
+      return Response.json({
+        id: "pitch-1",
+        place: {
+          id: "place-1",
+          name: "Venue",
+          phone: "+216 71 000 000",
+          imageUrl: null,
+          images: [],
+        },
+      });
+    }
     if (url.pathname.endsWith("/resources/field-1/quote")) {
       return Response.json({
         placeId: "place-1",
@@ -109,6 +121,9 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Continue booking" })));
     fireEvent.click(view.getByRole("button", { name: "Continue booking" }));
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Confirm free reservation" })));
+    fireEvent.change(view.getByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(view.getByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.ok(signInHref));
     const returnTo = new URLSearchParams(signInHref.split("?")[1]).get("returnTo");
@@ -117,6 +132,10 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     assert.ok(returnTo?.includes("bookResource=field-1"));
     assert.ok(returnTo?.includes("bookStartsAt="));
 
+    fireEvent.change(view.getByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
+
     fireEvent.click(view.getByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.equal(bookingBodies.length, 2));
     assert.equal(bookingBodies[0]?.idempotencyKey, bookingBodies[1]?.idempotencyKey);
@@ -124,9 +143,13 @@ test("public Pitch search restores its URL filters and preserves booking intent 
     fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
     quoteAmountMinor = 5000;
     fireEvent.click(view.getByRole("button", { name: "Continue booking" }));
-    await waitFor(() => assert.ok(view.getByLabelText("Payment arrangement")));
-    fireEvent.change(view.getByLabelText("Payment arrangement"), {
-      target: { value: "PAY_BY_PHONE" },
+    await waitFor(() => assert.ok(view.getByRole("radio", { name: /Payment by phone/ })));
+    assert.equal(view.queryByRole("link", { name: /Call now/ }), null);
+    fireEvent.click(view.getByRole("radio", { name: /Payment by phone/ }));
+    const call = await view.findByRole("link", { name: /Call now/ });
+    assert.equal(call.getAttribute("href"), "tel:+21671000000");
+    fireEvent.change(view.getByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
     });
     fireEvent.click(view.getByRole("button", { name: "Reserve with payment by phone" }));
     await waitFor(() => assert.equal(bookingBodies.length, 3));
@@ -239,13 +262,16 @@ test("changed server quote is displayed without automatically creating a second 
     );
 
     fireEvent.click(await view.findByRole("button", { name: "Reserve this time" }));
+    fireEvent.change(await view.findByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.equal(quoteCount, 2));
     assert.equal(bookingCount, 1, "the refreshed quote must not be submitted automatically");
     assert.equal(bookingInput?.expectedAmountMinor, 0);
     assert.equal(bookingInput?.expectedCurrency, "TND");
-    assert.match(view.getByText(/Total for 60 minutes:/).textContent ?? "", /3.*TND/);
-    assert.ok(view.getByLabelText("Payment arrangement"));
+    assert.match(view.getByText(/Total for 60 minutes/).parentElement?.textContent ?? "", /3.*TND/);
+    assert.ok(view.getByRole("group", { name: "Payment arrangement" }));
     assert.ok(view.getByRole("button", { name: "Reserve with Cash" }));
     cleanup();
   } finally {
@@ -355,12 +381,10 @@ test("rebooking carries place, field, and venue-local defaults into fresh availa
     assert.ok(search?.search.includes("fromTime=10%3A00"));
     assert.ok(search?.search.includes("toTime=11%3A00"));
     fireEvent.click(view.getByRole("button", { name: "Reserve this time" }));
-    await waitFor(() =>
-      assert.ok(view.getByRole("heading", { name: "Confirm this field reservation" })),
-    );
+    await waitFor(() => assert.ok(view.getByRole("dialog")));
     const quote = requests.find((request) => request.path.endsWith("/resources/field-1/quote"));
     assert.equal(quote?.method, "POST");
-    assert.match(view.getByText(/Total for 60 minutes/).textContent ?? "", /15 TND/);
+    assert.match(view.getByText(/Total for 60 minutes/).parentElement?.textContent ?? "", /15 TND/);
     assert.equal(
       requests.some((request) => request.method === "POST" && request.path.endsWith("/bookings")),
       false,
@@ -452,3 +476,206 @@ function completedBooking() {
     customer: null,
   };
 }
+
+test("Pitch nearby search uses one explicit GPS fix without putting coordinates in the URL", async () => {
+  const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
+    url: "http://localhost/pitch",
+  });
+  const keys = [
+    "window",
+    "document",
+    "navigator",
+    "HTMLElement",
+    "Element",
+    "Node",
+    "Event",
+    "FormData",
+  ];
+  const previous = new Map(
+    keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
+  const originalFetch = globalThis.fetch;
+  const requests: { url: string; method: string; body?: string }[] = [];
+  Object.defineProperty(dom.window.navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition(success: PositionCallback) {
+        success({
+          coords: {
+            latitude: 36.8,
+            longitude: 10.18,
+            accuracy: 12,
+            altitude: null,
+            altitudeAccuracy: null,
+            heading: null,
+            speed: null,
+            toJSON: () => ({}),
+          },
+          timestamp: Date.now(),
+          toJSON: () => ({}),
+        } as GeolocationPosition);
+      },
+    },
+  });
+  for (const key of keys) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      writable: true,
+      value: (dom.window as unknown as Record<string, unknown>)[key],
+    });
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push({
+      url: String(input),
+      method: init?.method ?? "GET",
+      ...(typeof init?.body === "string" ? { body: init.body } : {}),
+    });
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/pitch/search"))
+      return Response.json({ items: [], nextCursor: null });
+    if (url.pathname.endsWith("/pitch")) return Response.json([]);
+    return Response.json({ slides: [] });
+  }) as typeof fetch;
+
+  try {
+    const React = await import("react");
+    Object.defineProperty(globalThis, "React", {
+      value: React,
+      configurable: true,
+      writable: true,
+    });
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const { BrowserRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchPage } = await import("../packages/frontend/src/pitch/PitchPage.tsx");
+    const view = render(
+      React.createElement(
+        BrowserRouter,
+        null,
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(PitchPage),
+        ),
+      ),
+    );
+    fireEvent.click(await view.findByRole("button", { name: "Use my current location" }));
+    await waitFor(() =>
+      assert.ok(view.getByText("Searching within 25 km of your current location.")),
+    );
+    await waitFor(() => assert.ok(requests.some((request) => request.method === "POST")));
+    const nearby = requests.find((request) => request.method === "POST");
+    assert.equal(nearby?.url, "http://localhost/api/public/v1/pitch/search");
+    const payload = JSON.parse(nearby?.body ?? "{}") as Record<string, unknown>;
+    assert.match(String(payload.date), /^\d{4}-\d{2}-\d{2}$/);
+    assert.deepEqual(payload, {
+      date: payload.date,
+      lat: 36.8,
+      lng: 10.18,
+      radiusKm: 25,
+      limit: 50,
+    });
+    assert.equal(new URL(nearby?.url ?? "http://localhost").search, "");
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
+    else Reflect.deleteProperty(globalThis, "React");
+    dom.window.close();
+  }
+});
+
+test("the phone search panel collapses by default, keeps its filters and collapses after a search", async () => {
+  const dom = new (await import("jsdom")).JSDOM("<!doctype html><html><body></body></html>", {
+    url: "http://localhost/pitch?date=2030-06-12&format=FIVE_V_FIVE",
+  });
+  const keys = [
+    "window",
+    "document",
+    "navigator",
+    "HTMLElement",
+    "Element",
+    "Node",
+    "Event",
+    "FormData",
+  ];
+  const previous = new Map(
+    keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
+  const originalFetch = globalThis.fetch;
+  for (const key of keys) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      writable: true,
+      value: (dom.window as unknown as Record<string, unknown>)[key],
+    });
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/pitch/search"))
+      return Response.json({ items: [], nextCursor: null });
+    if (url.pathname.endsWith("/pitch")) return Response.json([]);
+    return Response.json({ slides: [] });
+  }) as typeof fetch;
+  try {
+    const React = await import("react");
+    Object.defineProperty(globalThis, "React", {
+      value: React,
+      configurable: true,
+      writable: true,
+    });
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const { BrowserRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchPage } = await import("../packages/frontend/src/pitch/PitchPage.tsx");
+    const view = render(
+      React.createElement(
+        BrowserRouter,
+        null,
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(PitchPage),
+        ),
+      ),
+    );
+    const toggle = await view.findByRole("button", { name: /Search & filters/ });
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    // Active filters are summarised while collapsed; Near me and My bookings stay reachable.
+    assert.match(toggle.textContent ?? "", /2030-06-12 · 5v5/);
+    assert.ok(view.getByRole("button", { name: "Use my current location" }));
+    assert.ok(view.getByRole("link", { name: "My bookings" }));
+
+    fireEvent.click(toggle);
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    fireEvent.change(view.getByLabelText("Location or Houma"), { target: { value: "Sfax" } });
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    // The single canonical form stays mounted, so edits survive collapsing and reopening.
+    assert.equal((view.getByLabelText("Location or Houma") as HTMLInputElement).value, "Sfax");
+
+    fireEvent.click(view.getByRole("button", { name: "Find available fields" }));
+    // A search remounts the form from the URL filters, so read the control afresh.
+    await waitFor(() => {
+      const current = view.getByRole("button", { name: /Search & filters/ });
+      assert.equal(current.getAttribute("aria-expanded"), "false");
+      assert.match(current.textContent ?? "", /Sfax/);
+    });
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
+    else Reflect.deleteProperty(globalThis, "React");
+    dom.window.close();
+  }
+});

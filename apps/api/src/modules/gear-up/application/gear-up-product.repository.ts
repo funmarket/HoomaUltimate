@@ -1,3 +1,4 @@
+import type { GeographicOrigin } from "@hooma/contracts/geolocation/nearby";
 import type {
   GearUpProduct,
   GearUpProductCreateInput,
@@ -6,8 +7,15 @@ import type {
   GearUpProductUpdateInput,
 } from "@hooma/contracts/gear-up";
 
+export type GearUpPublicProductQuery = GearUpProductDiscoveryQueryInput & {
+  order?: "newest";
+};
+
 export interface GearUpProductRepository {
-  listPublic(input: GearUpProductDiscoveryQueryInput): Promise<GearUpProductDiscoveryPage>;
+  listPublic(
+    input: GearUpPublicProductQuery,
+    origin?: GeographicOrigin,
+  ): Promise<GearUpProductDiscoveryPage>;
   listPublicByShop(placeId: string): Promise<readonly GearUpProduct[]>;
   getPublic(productId: string): Promise<GearUpProduct | null>;
   listManagedByShop(placeId: string): Promise<readonly GearUpProduct[]>;

@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
-import type { TeamCapabilityInput, TeamChallengeCreateInput } from "@hooma/contracts";
+import { TeamDisciplinePanel } from "./TeamDisciplinePanel";
+import { lazyWithReload } from "@hooma/ui/lazy";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import type { TeamCapabilityInput } from "@hooma/contracts";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import type { ManagedTeam, TeamChallengeSummary, TeamControlDetail, createHoomaApi } from "../api";
 import { useHoomaFrontend } from "../context";
-import { GameLocationPicker } from "../game-location/GameLocationPicker";
+import { canPopAppHistory } from "../navigation/back-history";
 import { createPitchApi } from "../pitch/api";
+import { TeamManagementHeader } from "@hooma/ui/team";
+import { TeamJoinRequestsPanel } from "./TeamJoinRequestsPanel";
+import { useTeamsText } from "./use-teams-text";
+
+const TeamChallengeComposer = lazyWithReload(() =>
+  import("./TeamChallengeComposer").then((module) => ({ default: module.TeamChallengeComposer })),
+);
 
 const CAPABILITIES: readonly TeamCapabilityInput[] = [
   "EDIT_TEAM",
@@ -20,8 +29,11 @@ export function CoachControlRoomPage() {
   const { api, transport, protectedError } = useHoomaFrontend();
   const [searchParams] = useSearchParams();
   const challengedTeamId = searchParams.get("challengedTeamId")?.trim() || "";
+  const text = useTeamsText();
+  const navigate = useNavigate();
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const [teams, setTeams] = useState<ManagedTeam[]>([]);
+  const [managedLoading, setManagedLoading] = useState(true);
   const [opponents, setOpponents] = useState<Array<{ id: string; name: string }>>([]);
   const [pitches, setPitches] = useState<PublicPitch[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState("");
@@ -30,6 +42,10 @@ export function CoachControlRoomPage() {
   const [outgoing, setOutgoing] = useState<TeamChallengeSummary[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // A closed challenge keeps its draft; a sent one is gone.
+  const [challenge, setChallenge] = useState<"none" | "open" | "closed">(
+    challengedTeamId ? "open" : "none",
+  );
   const selected = useMemo(
     () => teams.find((candidate) => candidate.id === selectedTeamId) ?? null,
     [teams, selectedTeamId],
@@ -46,19 +62,38 @@ export function CoachControlRoomPage() {
   }, [api, challengedTeamId, pitchApi]);
 
   useEffect(() => {
-    if (!selectedTeamId) {
+    // The challenge setup page shows no managed Team details.
+    if (!selectedTeamId || challengedTeamId) {
       setTeam(null);
       return;
     }
-    void api.teams.publicDetail(selectedTeamId).then(setTeam).catch(reportError);
-  }, [api, selectedTeamId]);
+    let active = true;
+    setTeam(null);
+    void api.teams
+      .controlDetail(selectedTeamId)
+      .then((detail) => {
+        if (active) setTeam(detail);
+      })
+      .catch((reason) => {
+        if (active) reportError(reason);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, challengedTeamId, selectedTeamId]);
 
   async function reloadManagedTeams() {
     try {
       const rows = await api.teams.managed();
       setTeams(rows);
       setSelectedTeamId((current) => {
-        if (current && current !== challengedTeamId) return current;
+        if (
+          current &&
+          current !== challengedTeamId &&
+          rows.some((candidate) => candidate.id === current)
+        ) {
+          return current;
+        }
         if (challengedTeamId) {
           return rows.find((candidate) => candidate.id !== challengedTeamId)?.id || "";
         }
@@ -66,6 +101,8 @@ export function CoachControlRoomPage() {
       });
     } catch (reason) {
       reportError(reason);
+    } finally {
+      setManagedLoading(false);
     }
   }
 
@@ -84,7 +121,7 @@ export function CoachControlRoomPage() {
   }
 
   async function reloadSelectedTeam() {
-    if (selectedTeamId) setTeam(await api.teams.publicDetail(selectedTeamId));
+    if (selectedTeamId && !challengedTeamId) setTeam(await api.teams.controlDetail(selectedTeamId));
   }
 
   async function reloadChallenges() {
@@ -118,70 +155,158 @@ export function CoachControlRoomPage() {
     }
   }
 
-  if (!teams.length && !error)
+  if (managedLoading && !error)
     return (
       <div className="hooma-lane--content">
         <p className="status">Loading your managed Teams…</p>
       </div>
     );
 
+  const challengers = teams.filter((candidate) => candidate.id !== challengedTeamId);
+  const opponent = opponents.find((candidate) => candidate.id === challengedTeamId);
+  const canChallenge = Boolean(selected) && (!challengedTeamId || Boolean(opponent));
+  const closeChallenge = () => setChallenge("closed");
+  const challengeFlow =
+    challenge !== "none" && canChallenge ? (
+      <Suspense fallback={null}>
+        <TeamChallengeComposer
+          key={selectedTeamId}
+          api={api.teams}
+          open={challenge === "open"}
+          onClose={closeChallenge}
+          onExit={() => {
+            // Opened from a Team's Challenge button, Back returns there.
+            if (challengedTeamId && canPopAppHistory(window.history.state?.idx)) navigate(-1);
+            else closeChallenge();
+          }}
+          onSent={() => {
+            setChallenge("none");
+            setError("");
+            setNotice(text("challengeSent"));
+            void reloadChallenges();
+          }}
+          initialTeamId={selectedTeamId}
+          managedTeams={challengers}
+          opponents={opponents}
+          initialOpponentTeamId={challengedTeamId}
+          pitches={pitches}
+        />
+      </Suspense>
+    ) : null;
+  const challengeButton = (
+    <button
+      type="button"
+      className="coach-primary-action"
+      data-light-action="challenge"
+      aria-haspopup="dialog"
+      disabled={!canChallenge}
+      onClick={() => setChallenge("open")}
+    >
+      {text("challengeCreate")}
+    </button>
+  );
+
+  // An opponent-card handoff is a challenge setup, not the managed Team overview.
+  if (challengedTeamId) {
+    return (
+      <div className="hooma-lane--content">
+        <section className="control-room">
+          <header className="control-room__header">
+            <div>
+              <h2>Challenge {opponent ? <bdi>{opponent.name}</bdi> : "a Team"}</h2>
+              <a href="/teams/control">Back to Coach Control Room</a>
+            </div>
+          </header>
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {notice ? (
+            <p className="success" role="status">
+              {notice}
+            </p>
+          ) : null}
+          {challengers.length ? (
+            canChallenge ? (
+              challengeButton
+            ) : error ? null : (
+              <p role="status">Loading challenge setup…</p>
+            )
+          ) : (
+            <p className="status">You do not currently manage another Team.</p>
+          )}
+          <ChallengeBoard
+            api={api.teams}
+            incoming={incoming}
+            outgoing={outgoing}
+            onRun={runAction}
+          />
+        </section>
+        {challengeFlow}
+      </div>
+    );
+  }
+
   return (
     <div className="hooma-lane--content">
       <section className="control-room">
-        <header className="control-room__header">
-          <div>
-            <p className="eyebrow control-room__section-title">TEAM MANAGEMENT</p>
-            <h2>Coach Control Room</h2>
-            <p>Coach and delegated Assistant actions use the same protected Team API.</p>
-          </div>
-          <label>
-            Managed Team
-            <select
-              value={selectedTeamId}
-              onChange={(event) => setSelectedTeamId(event.target.value)}
-            >
-              {teams.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>
-                  {candidate.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </header>
+        {selected && team ? (
+          <TeamManagementHeader
+            eyebrow="TEAM MANAGEMENT"
+            title="Coach Control Room"
+            name={team.name}
+            badgeUrl={team.badgeUrl}
+            bannerUrl={team.bannerUrl}
+            city={team.city}
+            houma={team.houma}
+            profileHref={`/teams/${team.id}`}
+          >
+            <label>
+              Managed Team
+              <select
+                value={selectedTeamId}
+                onChange={(event) => setSelectedTeamId(event.target.value)}
+              >
+                {teams.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </TeamManagementHeader>
+        ) : (
+          <header className="control-room__header">
+            <div>
+              <p className="eyebrow control-room__section-title">TEAM MANAGEMENT</p>
+              <h2>Coach Control Room</h2>
+            </div>
+          </header>
+        )}
         {error ? <p className="error">{error}</p> : null}
         {notice ? <p className="success">{notice}</p> : null}
         {!selected ? <p className="status">You do not currently manage a Team.</p> : null}
         {selected && team ? (
           <>
-            <section className="panel control-room__summary">
-              <div>
-                <span>Team</span>
-                <strong>{team.name}</strong>
-              </div>
-              <div>
-                <span>Houma</span>
-                <strong>{team.houma || team.city || "—"}</strong>
-              </div>
-              <a href={`/teams/${team.id}`}>Open public Team profile</a>
-            </section>
-
             <div className="control-room__priority-stack">
               <TeamSettingsCard team={team} />
               <LineupControlCard team={team} />
+              <section className="panel control-room__priority-card">
+                <div>
+                  <p className="eyebrow">MATCHDAY</p>
+                  <h3>{text("challengeCreate")}</h3>
+                  <p>{text("challengeCreateHint")}</p>
+                </div>
+                {challengeButton}
+              </section>
             </div>
 
             <div className="control-room__grid">
+              <TeamJoinRequestsPanel teamId={team.id} onAccepted={reloadSelectedTeam} />
               <RosterCard api={api.teams} team={team} onRun={runAction} />
+              <TeamDisciplinePanel teamId={team.id} players={team.players} />
               <AssistantCard api={api.teams} team={team} onRun={runAction} />
-              <CreateChallengeCard
-                api={api.teams}
-                team={team}
-                managedTeams={teams}
-                opponents={opponents}
-                initialOpponentTeamId={challengedTeamId}
-                pitches={pitches}
-                onRun={runAction}
-              />
             </div>
             <ChallengeBoard
               api={api.teams}
@@ -192,6 +317,7 @@ export function CoachControlRoomPage() {
           </>
         ) : null}
       </section>
+      {challengeFlow}
     </div>
   );
 }
@@ -240,6 +366,7 @@ function LineupControlCard({ team }: { team: TeamControlDetail }) {
 function RosterCard({ api, team, onRun }: CardProps) {
   return (
     <section className="panel">
+      <p className="eyebrow">SQUAD</p>
       <h3>Roster</h3>
       <div className="control-list">
         {team.players.map((player) => (
@@ -280,6 +407,7 @@ function RosterCard({ api, team, onRun }: CardProps) {
 function AssistantCard({ api, team, onRun }: CardProps) {
   return (
     <section className="panel">
+      <p className="eyebrow">STAFF</p>
       <h3>Assistant</h3>
       <div className="control-list">
         {team.responsibilities
@@ -334,118 +462,6 @@ function AssistantCard({ api, team, onRun }: CardProps) {
   );
 }
 
-function CreateChallengeCard({
-  api,
-  team,
-  managedTeams,
-  opponents,
-  initialOpponentTeamId,
-  pitches,
-  onRun,
-}: CardProps & {
-  managedTeams: ManagedTeam[];
-  opponents: Array<{ id: string; name: string }>;
-  initialOpponentTeamId: string;
-  pitches: PublicPitch[];
-}) {
-  const eligibleOpponents = useMemo(
-    () => opponents.filter((candidate) => candidate.id !== team.id),
-    [opponents, team.id],
-  );
-  const [opponentTeamId, setOpponentTeamId] = useState("");
-
-  useEffect(() => {
-    setOpponentTeamId((current) => {
-      if (
-        initialOpponentTeamId &&
-        eligibleOpponents.some((candidate) => candidate.id === initialOpponentTeamId)
-      ) {
-        return initialOpponentTeamId;
-      }
-      if (current && eligibleOpponents.some((candidate) => candidate.id === current))
-        return current;
-      return "";
-    });
-  }, [eligibleOpponents, initialOpponentTeamId]);
-
-  return (
-    <section className="panel">
-      <h3>Create Challenge</h3>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          const data = new FormData(form);
-          const proposedAt = localDateTimeToIso(data.get("proposedAt"));
-          const proposedEndsAt = localDateTimeToIso(data.get("proposedEndsAt"));
-          const placeId = String(data.get("placeId") || "").trim() || null;
-          const venueName = placeId ? null : String(data.get("venueName") || "").trim() || null;
-          const address = placeId ? null : String(data.get("address") || "").trim() || null;
-          void onRun(
-            () =>
-              api.createChallenge({
-                challengerTeamId: team.id,
-                challengedTeamId: String(data.get("challengedTeamId")),
-                format: String(data.get("format")) as TeamChallengeCreateInput["format"],
-                message: String(data.get("message")) || null,
-                proposedAt,
-                proposedEndsAt,
-                placeId,
-                venueName,
-                address,
-              }),
-            "Challenge sent.",
-            false,
-          ).then(() => form.reset());
-        }}
-      >
-        <label>
-          Opponent Team
-          <select
-            name="challengedTeamId"
-            required
-            value={opponentTeamId}
-            onChange={(event) => setOpponentTeamId(event.target.value)}
-          >
-            <option value="">Choose a Team</option>
-            {eligibleOpponents.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Format
-          <select name="format" defaultValue="FIVE_V_FIVE">
-            <option value="FIVE_V_FIVE">5 v 5</option>
-            <option value="SEVEN_V_SEVEN">7 v 7</option>
-            <option value="ELEVEN_V_ELEVEN">11 v 11</option>
-          </select>
-        </label>
-        <label>
-          Kickoff (optional)
-          <input name="proposedAt" type="datetime-local" />
-        </label>
-        <label>
-          End time (required with kickoff)
-          <input name="proposedEndsAt" type="datetime-local" />
-        </label>
-        <small>Leave both times empty to send an unscheduled challenge.</small>
-        <GameLocationPicker pitches={pitches} />
-        <label>
-          Message
-          <textarea name="message" rows={3} />
-        </label>
-        <button type="submit">Send challenge</button>
-      </form>
-      {managedTeams.length > 1 ? (
-        <small>Managed Teams cannot challenge themselves; the server enforces that rule.</small>
-      ) : null}
-    </section>
-  );
-}
-
 function ChallengeBoard({
   api,
   incoming,
@@ -459,6 +475,7 @@ function ChallengeBoard({
 }) {
   return (
     <section className="panel challenge-board">
+      <p className="eyebrow">REQUESTS</p>
       <h3>Challenges</h3>
       <div className="challenge-columns">
         <div>
@@ -471,6 +488,7 @@ function ChallengeBoard({
                 challenge.status === "PENDING" ? (
                   <>
                     <button
+                      data-light-action="positive"
                       type="button"
                       onClick={() =>
                         void onRun(
@@ -483,6 +501,7 @@ function ChallengeBoard({
                       Accept
                     </button>
                     <button
+                      data-light-action="danger"
                       type="button"
                       onClick={() =>
                         void onRun(
@@ -509,6 +528,7 @@ function ChallengeBoard({
               actions={
                 challenge.status === "PENDING" ? (
                   <button
+                    data-light-action="danger"
                     type="button"
                     onClick={() =>
                       void onRun(
@@ -554,11 +574,6 @@ function ChallengeRow({
       </div>
     </article>
   );
-}
-
-function localDateTimeToIso(value: FormDataEntryValue | null): string | null {
-  const text = String(value ?? "").trim();
-  return text ? new Date(text).toISOString() : null;
 }
 
 function humanize(value: string) {

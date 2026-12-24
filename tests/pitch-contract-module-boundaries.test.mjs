@@ -17,8 +17,11 @@ test("Pitch contract families have one modular definition and a compatibility ba
     "availability.ts",
     "bookings.ts",
     "calendar.ts",
+    "setup.ts",
     "watches.ts",
     "events.ts",
+    "shares.ts",
+    "share-targets.ts",
   ];
   const files = await readdir(pitchRoot);
   assert.deepEqual(files.sort(), expectedModules.sort());

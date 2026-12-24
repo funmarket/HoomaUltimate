@@ -155,6 +155,7 @@ type StubOptions = {
   readonly publicItems?: readonly unknown[];
   readonly publicNextCursor?: string | null;
   readonly publicPageTwoItems?: readonly unknown[];
+  readonly delayedPage?: Promise<Response>;
   readonly memberItems?: readonly unknown[];
 };
 
@@ -169,6 +170,7 @@ function installApiStub(options: StubOptions) {
     if (url.pathname === "/api/public/v1/help/taxonomy") return json(requestsTaxonomy);
     if (url.pathname === "/api/public/v1/requests") {
       if (url.searchParams.get("cursor")) {
+        if (options.delayedPage) return options.delayedPage;
         return json({ items: options.publicPageTwoItems ?? [], nextCursor: null });
       }
       const projectionChanged = [
@@ -457,6 +459,33 @@ test("Load more appends the next cursor page without replacing existing Requests
   }
 });
 
+test("late pagination cannot append to a newer Request query", async () => {
+  let release!: (response: Response) => void;
+  const delayedPage = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  const page = await renderRequestsPage({
+    me: null,
+    publicItems: [publicRequest],
+    publicNextCursor: "cursor-2",
+    delayedPage,
+  });
+  try {
+    await page.waitFor(() => assert.ok(page.view.getByRole("button", { name: /Load more/i })));
+    page.fireEvent.click(page.view.getByRole("button", { name: /Load more/i }));
+    page.fireEvent.click(page.view.getByRole("button", { name: "Community" }));
+    await page.waitFor(() =>
+      assert.ok(page.calls.some((call) => call.includes("requestType=COMMUNITY"))),
+    );
+    release(json({ items: [secondPublicRequest], nextCursor: "old-cursor" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(page.view.queryByText("Need training cones"), null);
+    assert.equal(page.view.queryByRole("button", { name: /Load more/i }), null);
+  } finally {
+    page.close();
+  }
+});
+
 test("changing the Request projection invalidates the previous cursor", async () => {
   const page = await renderRequestsPage({
     me: null,
@@ -589,7 +618,7 @@ test("filters call the existing list query model", async () => {
   }
 });
 
-test("foundation filters stay live without the VR4 advanced workflow", async () => {
+test("advanced filters are available through disclosure", async () => {
   const page = await renderRequestsPage({ me: null, publicItems: [] });
   try {
     await page.waitFor(() => assert.ok(page.view.getByText("No Requests are listed yet.")));
@@ -598,12 +627,56 @@ test("foundation filters stay live without the VR4 advanced workflow", async () 
     assert.ok(page.view.getByLabelText("Specific need"));
     assert.ok(page.view.getByLabelText("City"));
     assert.ok(page.view.getByLabelText("Houma"));
-    assert.equal(page.view.queryByText("Filters"), null);
+    const filterButton = page.view.getByRole("button", { name: "Filters" });
+    assert.equal(filterButton.getAttribute("aria-expanded"), "false");
+    page.fireEvent.click(filterButton);
+    assert.equal(filterButton.getAttribute("aria-expanded"), "true");
     assert.equal(page.view.queryByLabelText("Status"), null);
-    assert.equal(page.view.queryByRole("button", { name: "Filters" }), null);
+    assert.ok(page.view.getByRole("button", { name: "Filters" }));
     assert.equal(page.view.queryByRole("button", { name: "Apply" }), null);
     assert.equal(page.view.queryByRole("button", { name: "Reset" }), null);
   } finally {
+    page.close();
+  }
+});
+
+test("switching Requests to Arabic retains the expanded post and public read scope", async () => {
+  const page = await renderRequestsPage({ me: null, publicItems: [publicRequest] });
+  // Use the same workspace package instance as RequestsPage, not a second source-only runtime.
+  const { changeInterfaceLanguage, setInterfaceProduct } = await import("@hooma/ui");
+  const { act } = await import("@testing-library/react");
+  try {
+    await page.waitFor(() => assert.ok(page.view.getByText(publicRequest.title)));
+    const card = page.view.getByRole("button", { name: /Need size 43 running shoes/i });
+    page.fireEvent.click(card);
+    const before = page.calls.filter((call) => call.includes("/requests"));
+
+    await act(async () => {
+      await setInterfaceProduct("community");
+      await changeInterfaceLanguage("ar", { explicit: false });
+    });
+
+    assert.equal(card.getAttribute("aria-expanded"), "true");
+    assert.ok(page.view.getByText(publicRequest.title));
+    assert.equal(
+      page.view.getByRole("link", { name: "طلب جديد" }).getAttribute("href"),
+      "/requests/new",
+    );
+    assert.equal(
+      page.view.getByRole("link", { name: "افتح الطلب كامل" }).getAttribute("href"),
+      "/requests/request-1",
+    );
+    assert.equal(page.view.queryByText("12 Private Street"), null);
+    assert.equal(document.documentElement.dataset.hoomaTextDirection, "rtl");
+    assert.deepEqual(
+      page.calls.filter((call) => call.includes("/requests")),
+      before,
+    );
+  } finally {
+    await act(async () => {
+      await setInterfaceProduct("home");
+      await changeInterfaceLanguage("en", { explicit: false });
+    });
     page.close();
   }
 });

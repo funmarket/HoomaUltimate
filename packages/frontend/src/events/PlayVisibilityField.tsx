@@ -1,41 +1,42 @@
+import "./play-form.css";
+import { useHoomaTranslation } from "@hooma/ui";
 import type { PlayEventVisibility } from "@hooma/contracts";
+import { GlobeIcon, LockIcon } from "./PlayIcons";
 import "./play-visibility.css";
 
 export function PlayVisibilityField({
   defaultValue = "OPEN",
   disabled = false,
+  onVisibilityChange,
 }: {
   readonly defaultValue?: PlayEventVisibility;
   readonly disabled?: boolean;
+  readonly onVisibilityChange?: (visibility: PlayEventVisibility) => void;
 }) {
+  const { t } = useHoomaTranslation("play");
   return (
-    <fieldset className="play-visibility" disabled={disabled}>
-      <legend>Match visibility</legend>
-      <div className="play-visibility__options">
-        <label className="play-visibility__option play-visibility__option--public">
-          <input
-            type="radio"
-            name="visibility"
-            value="OPEN"
-            defaultChecked={defaultValue === "OPEN"}
-          />
-          <span className="play-visibility__card">
-            <strong>Public</strong>
-            <small>Visible in Open Matches to signed-in HOOMA users.</small>
-          </span>
-        </label>
-        <label className="play-visibility__option play-visibility__option--private">
-          <input
-            type="radio"
-            name="visibility"
-            value="PRIVATE"
-            defaultChecked={defaultValue === "PRIVATE"}
-          />
-          <span className="play-visibility__card">
-            <strong>Private</strong>
-            <small>Limited to managers, participants, and invited players.</small>
-          </span>
-        </label>
+    <fieldset className="play-group" disabled={disabled}>
+      <legend>{t("matchVisibility")}</legend>
+      <div className="play-options play-visibility">
+        {(
+          [
+            ["OPEN", <GlobeIcon />, "public"],
+            ["PRIVATE", <LockIcon />, "private"],
+          ] as const
+        ).map(([value, icon, key]) => (
+          <label key={value} className="play-option">
+            <input
+              type="radio"
+              name="visibility"
+              value={value}
+              defaultChecked={defaultValue === value}
+              onChange={() => onVisibilityChange?.(value)}
+            />
+            {icon}
+            <span>{t(key)}</span>
+            <small>{t(`${key}Short`)}</small>
+          </label>
+        ))}
       </div>
     </fieldset>
   );

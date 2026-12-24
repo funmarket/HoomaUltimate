@@ -1,3 +1,4 @@
+import type { GeographicNearbyQuery } from "@hooma/contracts/geolocation/nearby";
 import type {
   ManagedPlaceSummary,
   PlaceOwnershipClaimInput,
@@ -6,6 +7,7 @@ import type {
   PlaceSuggestionInput,
   PlaceSuggestionResult,
   PlaceUpdateInput,
+  PlaceVenueLocation,
   PlaceVenueLocationUpdateInput,
   PublicPlaceImage,
   PublicPlaceSummary,
@@ -21,7 +23,8 @@ export interface PlaceModerationDecision {
 }
 
 export interface PlaceRepository {
-  listPublic(): Promise<readonly PublicPlaceSummary[]>;
+  listHomePlaces(limit: number): Promise<readonly { place: PublicPlaceSummary; listedAt: Date }[]>;
+  listPublic(nearby?: GeographicNearbyQuery): Promise<readonly PublicPlaceSummary[]>;
   suggest(userId: string, input: PlaceSuggestionInput): Promise<PlaceSuggestionResult>;
   getApproved(placeId: string): Promise<PublicPlaceSummary | null>;
   getManaged(placeId: string): Promise<ManagedPlaceSummary | null>;
@@ -37,7 +40,7 @@ export interface PlaceRepository {
     userId: string,
     placeId: string,
     input: PlaceVenueLocationUpdateInput,
-  ): Promise<PlaceVenueLocationUpdateInput | null>;
+  ): Promise<PlaceVenueLocation | null>;
   archive(placeId: string): Promise<void>;
   hasVerifiedOwnership(placeId: string, userId: string): Promise<boolean>;
   canManageOwnerMedia(placeId: string, userId: string): Promise<boolean>;

@@ -10,6 +10,9 @@ export const footballFormatSchema = z.enum([
   "ELEVEN_V_ELEVEN",
 ]);
 
+/** Every supported format, in display order. The one list for pickers and presets. */
+export const FOOTBALL_FORMATS = footballFormatSchema.options;
+
 export type FootballFormatInput = z.infer<typeof footballFormatSchema>;
 
 export const FOOTBALL_FORMAT_PLAYER_COUNTS: Readonly<Record<FootballFormatInput, number>> = {
@@ -21,3 +24,9 @@ export const FOOTBALL_FORMAT_PLAYER_COUNTS: Readonly<Record<FootballFormatInput,
   TEN_V_TEN: 10,
   ELEVEN_V_ELEVEN: 11,
 };
+
+/** Player-facing label, e.g. "7 v 7". */
+export function footballFormatLabel(format: FootballFormatInput): string {
+  const players = FOOTBALL_FORMAT_PLAYER_COUNTS[format];
+  return `${players} v ${players}`;
+}

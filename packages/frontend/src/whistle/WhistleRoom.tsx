@@ -1,15 +1,26 @@
+import { hoomaGPresetSchema } from "@hooma/contracts/whistle";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { hoomaGBallSizing, hoomaGCaption, hoomaGImage } from "./hooma-g";
+import { UserAvatar } from "@hooma/ui/media";
 import { useHoomaFrontend } from "../context";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { WhistleListItem } from "../api";
 
 type WhistleRoomProps = {
+  readonly animatedWhistleId?: string | undefined;
   readonly items: readonly WhistleListItem[];
   readonly loading?: boolean;
   readonly emptyText: string;
   readonly hasOlder?: boolean;
   readonly loadingOlder?: boolean;
   readonly onLoadOlder?: () => void;
+  readonly text?: {
+    readonly loadingOlder: string;
+    readonly loadOlder: string;
+    readonly loading: string;
+    readonly latest: string;
+  };
 };
 
 function authorName(whistle: WhistleListItem): string {
@@ -17,17 +28,6 @@ function authorName(whistle: WhistleListItem): string {
     whistle.author?.presentation?.displayName ||
     whistle.author?.presentation?.username ||
     "HOOMA member"
-  );
-}
-
-function authorInitials(whistle: WhistleListItem): string {
-  return (
-    authorName(whistle)
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "H"
   );
 }
 
@@ -41,13 +41,16 @@ function relativeTime(value: string): string {
 }
 
 export function WhistleRoom({
+  animatedWhistleId,
   items,
   loading = false,
   emptyText,
   hasOlder = false,
   loadingOlder = false,
   onLoadOlder,
+  text,
 }: WhistleRoomProps) {
+  const { language } = useHoomaTranslation();
   const { transport } = useHoomaFrontend();
   const roomRef = useRef<HTMLDivElement>(null);
   const wasPinnedRef = useRef(true);
@@ -134,30 +137,28 @@ export function WhistleRoom({
             disabled={loadingOlder}
             onClick={onLoadOlder}
           >
-            {loadingOlder ? "Loading older…" : "↑ Load older"}
+            {loadingOlder
+              ? (text?.loadingOlder ?? "Loading older…")
+              : (text?.loadOlder ?? "↑ Load older")}
           </button>
         ) : null}
-        {loading ? <div className="whistle-room-state">Listening for Whistles…</div> : null}
+        {loading ? (
+          <div className="whistle-room-state">{text?.loading ?? "Listening for Whistles…"}</div>
+        ) : null}
         {!loading && !chronologicalItems.length ? (
           <div className="whistle-room-state">{emptyText}</div>
         ) : null}
         {chronologicalItems.map((whistle) => {
           const presentation = whistle.author?.presentation;
+          const preset = hoomaGPresetSchema.safeParse(whistle.hoomaG).data;
           const author = authorName(whistle);
           return (
             <article className="whistle-message" key={whistle.id}>
               <div className="whistle-message__avatar" aria-hidden="true">
-                {presentation?.photoUrl ? (
-                  <img
-                    src={
-                      resolveCanonicalUserPhotoUrl(presentation.photoUrl, transport.baseUrl) ??
-                      undefined
-                    }
-                    alt=""
-                  />
-                ) : (
-                  <span>{authorInitials(whistle)}</span>
-                )}
+                <UserAvatar
+                  src={resolveCanonicalUserPhotoUrl(presentation?.photoUrl, transport.baseUrl)}
+                  displayName={author}
+                />
               </div>
               <div className="whistle-message__content">
                 <div className="whistle-message__meta">
@@ -173,7 +174,33 @@ export function WhistleRoom({
                   )}
                   <time dateTime={whistle.createdAt}>{relativeTime(whistle.createdAt)}</time>
                 </div>
-                <p className="whistle-message__body">{whistle.body}</p>
+                <p
+                  className={
+                    preset
+                      ? "whistle-message__body whistle-message__body--hooma-g"
+                      : "whistle-message__body"
+                  }
+                  dir="auto"
+                >
+                  {preset ? (
+                    <>
+                      <img
+                        className={
+                          whistle.id === animatedWhistleId
+                            ? "whistle-hooma-g-ball is-confirmed"
+                            : "whistle-hooma-g-ball"
+                        }
+                        src={hoomaGImage(preset)}
+                        alt=""
+                        style={hoomaGBallSizing(preset)}
+                        loading="lazy"
+                      />
+                      <span>{hoomaGCaption(preset, language)}</span>
+                    </>
+                  ) : (
+                    whistle.body
+                  )}
+                </p>
               </div>
             </article>
           );
@@ -181,7 +208,7 @@ export function WhistleRoom({
       </div>
       {showLatest ? (
         <button className="whistle-room__latest" type="button" onClick={() => scrollToLatest()}>
-          ↓ Latest
+          {text?.latest ?? "↓ Latest"}
         </button>
       ) : null}
     </div>

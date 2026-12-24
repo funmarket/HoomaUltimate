@@ -17,12 +17,48 @@ import type {
   PlatformAuditPage,
   UserSessionRevocationInput,
 } from "@hooma/contracts/platform-admin";
-import { request, requestBinary, type HoomaTransport } from "../http";
+import type {
+  GearUpReviewQueueItem,
+  GearUpSettings,
+  GearUpSettingsUpdateInput,
+} from "@hooma/contracts/gear-up";
+import { request, requestBinary, requestBlob, type HoomaTransport } from "../http";
 import type {
   PageBannerDestination,
+  PageBannerLocale,
   PageBannerPlacementId,
   PageBannerSlideDeleteInput,
 } from "@hooma/contracts/page-banner";
+
+/** A Gear Up review shown in the shared Control Room queue list; the decision is keyed by Place id. */
+export interface AdminGearUpReviewQueueItem extends AdminPlaceReviewQueueItem {
+  readonly summary: string;
+  /** False when the registrant was not recorded; `applicant` is then the original Place submitter. */
+  readonly applicantRecorded: boolean;
+}
+
+function gearUpQueueItem(item: GearUpReviewQueueItem): AdminGearUpReviewQueueItem {
+  const { shop } = item;
+  const details = [
+    shop.offerTypes.join(" + "),
+    shop.sports.length ? `${shop.sports.length} sports` : "",
+    shop.categories.length ? `${shop.categories.length} categories` : "",
+    shop.paymentMethods.length ? shop.paymentMethods.join(", ") : "",
+    shop.place.phone ?? "",
+    shop.place.websiteUrl ?? "",
+  ].filter(Boolean);
+  return {
+    id: item.placeId,
+    status: item.status,
+    createdAt: item.createdAt,
+    reviewedAt: item.reviewedAt,
+    reviewNote: item.reviewNote,
+    applicant: item.applicant ?? item.placeSubmitter,
+    applicantRecorded: item.applicant !== null,
+    place: shop.place,
+    summary: details.join(" · "),
+  };
+}
 
 export interface PageBannerAdminVariant {
   readonly variant: string;
@@ -37,6 +73,8 @@ export interface PageBannerAdminSlide {
   readonly id: string;
   readonly placementId: PageBannerPlacementId;
   readonly mediaId: string;
+  /** null is the current (non-localized) artwork; a locale marks a language set. */
+  readonly locale: PageBannerLocale | null;
   readonly sortOrder: number;
   readonly enabled: boolean;
   readonly isDecorative: boolean;
@@ -57,6 +95,8 @@ export interface PageBannerSlideMetadataInput {
   readonly isDecorative: boolean;
   readonly altText: string | null;
   readonly destination: PageBannerDestination | null;
+  /** Only for a new upload: targets a language set. Localized uploads always start private. */
+  readonly locale?: PageBannerLocale | null;
 }
 
 function pageBannerUploadQuery(input: PageBannerSlideMetadataInput): string {
@@ -64,6 +104,7 @@ function pageBannerUploadQuery(input: PageBannerSlideMetadataInput): string {
     enabled: String(input.enabled ?? true),
     isDecorative: String(input.isDecorative),
   });
+  if (input.locale) params.set("locale", input.locale);
   if (input.altText !== null) params.set("altText", input.altText);
   if (input.destination) {
     params.set("destinationKind", input.destination.kind);
@@ -176,6 +217,22 @@ export function createPlatformAdminApi(
         "/api/v1/admin/queues/place-ownership",
       ),
     pitchQueue: () => request<AdminPitchReviewQueueItem[]>(transport, "/api/v1/admin/queues/pitch"),
+    gearUpQueue: async () =>
+      (await request<GearUpReviewQueueItem[]>(transport, "/api/v1/admin/queues/gear-up")).map(
+        gearUpQueueItem,
+      ),
+    gearUpSettings: () => request<GearUpSettings>(transport, "/api/v1/admin/gear-up/settings"),
+    updateGearUpSettings: (input: GearUpSettingsUpdateInput) =>
+      request<GearUpSettings>(transport, "/api/v1/admin/gear-up/settings", {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    decideGearUp: (placeId: string, input: ModerationDecisionInput) =>
+      request<{ ok: true }>(
+        transport,
+        `/api/v1/admin/queues/gear-up/${encodeURIComponent(placeId)}/decision`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
     decidePlace: (placeId: string, input: ModerationDecisionInput) =>
       request<{ ok: true }>(
         transport,
@@ -238,14 +295,37 @@ export function createPlatformAdminApi(
             { method: "PATCH", body: JSON.stringify(input) },
           ),
         ),
-      reorder: (placementId: PageBannerPlacementId, slideIds: readonly string[]) =>
+      reorder: (
+        placementId: PageBannerPlacementId,
+        slideIds: readonly string[],
+        locale: PageBannerLocale | null = null,
+      ) =>
         mutatePageBanner(
           placementId,
           request<PageBannerAdminSlide[]>(
             transport,
             `/api/v1/admin/banners/${encodeURIComponent(placementId)}/slides/reorder`,
-            { method: "POST", body: JSON.stringify({ slideIds }) },
+            { method: "POST", body: JSON.stringify(locale ? { slideIds, locale } : { slideIds }) },
           ),
+        ),
+      publishSet: (
+        placementId: PageBannerPlacementId,
+        locale: PageBannerLocale,
+        published: boolean,
+      ) =>
+        mutatePageBanner(
+          placementId,
+          request<PageBannerAdminPlacement>(
+            transport,
+            `/api/v1/admin/banners/${encodeURIComponent(placementId)}/sets/publish`,
+            { method: "POST", body: JSON.stringify({ locale, published }) },
+          ),
+        ),
+      /** Private preview: authenticated bytes, never a shareable or public URL. */
+      previewImage: (placementId: PageBannerPlacementId, mediaId: string, variant: string) =>
+        requestBlob(
+          transport,
+          `/api/v1/admin/banners/${encodeURIComponent(placementId)}/preview/${encodeURIComponent(mediaId)}/${encodeURIComponent(variant)}.webp`,
         ),
       deleteSlide: (
         placementId: PageBannerPlacementId,

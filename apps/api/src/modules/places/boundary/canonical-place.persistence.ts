@@ -4,6 +4,7 @@ import type {
   PlaceSubmissionOrigin,
   PlaceSuggestionInput,
   PlaceSuggestionResult,
+  PlaceVenueLocationPairInput,
   PublicPlaceImage,
   PublicPlaceSummary,
 } from "@hooma/contracts/places";
@@ -270,6 +271,7 @@ export async function suggestCanonicalPlace(
   input: PlaceCreateInput,
   submissionOrigin: PlaceSubmissionOrigin,
   discoveryKind: PlaceDiscoveryKind | null,
+  venueLocation: PlaceVenueLocationPairInput | null = null,
 ): Promise<PlaceSuggestionResult> {
   await lockCanonicalPlaceIdentity(tx, input);
   const duplicate = await findCanonicalPlaceDuplicate(tx, input);
@@ -315,6 +317,10 @@ export async function suggestCanonicalPlace(
       email: input.email ?? null,
       submissionOrigin,
       suggestedByUserId: userId,
+      // Only a genuinely new Place takes these; a matched EXISTING Place returned above is untouched.
+      ...(venueLocation
+        ? { countryCode: venueLocation.countryCode, timezone: venueLocation.timezone }
+        : {}),
       menuItems: { create: menuCreate(input.menuItems) },
       ...(submissionOrigin === "OWNER"
         ? {

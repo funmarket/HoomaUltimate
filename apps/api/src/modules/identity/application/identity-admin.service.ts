@@ -8,6 +8,7 @@ import type {
   AdminUserSearchItem,
 } from "@hooma/contracts/platform-admin";
 import type { PlatformAdminAuthorizer } from "../../platform-admin/application/platform-admin.authorizer.js";
+import { moderationNotificationType } from "@hooma/contracts/moderation-notification";
 import { IdentityAdminError } from "../domain/identity-admin-error.js";
 
 export interface IdentityAdminRepository {
@@ -23,6 +24,7 @@ export interface IdentityAdminRepository {
     actorUserId: string;
     targetUserId: string;
     actionType: AdminUserSanctionActionInput | "RED_CARD_BAN";
+    notificationType: ReturnType<typeof moderationNotificationType>;
     reason: string;
     expiresAt: Date | null;
     createdAt: Date;
@@ -32,25 +34,8 @@ export interface IdentityAdminRepository {
     targetUserId: string;
     sanctionId: string;
     reason: string;
+    notificationType: "MODERATION_SANCTION_CLEARED";
   }): Promise<Date | null>;
-}
-
-export interface UserModerationNotifier {
-  notifyModerationSanction(input: {
-    recipientUserId: string;
-    actorUserId: string;
-    sanctionId: string;
-    actionType: AdminUserSanctionActionInput | "RED_CARD_BAN";
-    strikeNumber: number | null;
-    expiresAt: Date | null;
-    createdAt: Date;
-  }): Promise<void>;
-  notifyModerationClear(input: {
-    recipientUserId: string;
-    actorUserId: string;
-    sanctionId: string;
-    clearedAt: Date;
-  }): Promise<void>;
 }
 
 const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -59,7 +44,6 @@ export class IdentityAdminService {
   constructor(
     private readonly repository: IdentityAdminRepository,
     private readonly authorizer: PlatformAdminAuthorizer,
-    private readonly notifier?: UserModerationNotifier,
   ) {}
 
   async searchUsers(
@@ -131,20 +115,11 @@ export class IdentityAdminService {
       actorUserId,
       targetUserId,
       actionType,
+      notificationType: moderationNotificationType(actionType, nextStrike),
       reason,
       expiresAt,
       createdAt,
     });
-    await this.notifier?.notifyModerationSanction({
-      recipientUserId: targetUserId,
-      actorUserId,
-      sanctionId,
-      actionType,
-      strikeNumber: nextStrike,
-      expiresAt,
-      createdAt,
-    });
-
     const finalDetail = await this.userDetail(actorUserId, targetUserId);
     return { ok: true, moderation: finalDetail.moderation };
   }
@@ -162,15 +137,10 @@ export class IdentityAdminService {
       targetUserId,
       sanctionId,
       reason,
+      notificationType: "MODERATION_SANCTION_CLEARED",
     });
     if (!clearedAt)
       throw new IdentityAdminError("USER_SANCTION_NOT_FOUND", "Active sanction not found");
-    await this.notifier?.notifyModerationClear({
-      recipientUserId: targetUserId,
-      actorUserId,
-      sanctionId,
-      clearedAt,
-    });
     const detail = await this.userDetail(actorUserId, targetUserId);
     return { ok: true, moderation: detail.moderation };
   }

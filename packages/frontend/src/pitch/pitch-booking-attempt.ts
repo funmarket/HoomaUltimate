@@ -1,4 +1,8 @@
-import type { PitchBookingPaymentMethod, PitchRentalCurrency } from "@hooma/contracts/pitch";
+import {
+  pitchCallbackPhoneSchema,
+  type PitchBookingPaymentMethod,
+  type PitchRentalCurrency,
+} from "@hooma/contracts/pitch";
 
 export interface PitchBookingAttemptInput {
   readonly userId: string | null;
@@ -7,6 +11,8 @@ export interface PitchBookingAttemptInput {
   readonly startsAt: string;
   readonly durationMinutes: number;
   readonly paymentMethod: PitchBookingPaymentMethod | null;
+  /** Callback number the venue uses to reach the customer; part of the reservation request. */
+  readonly callbackPhone: string;
   readonly expectedAmountMinor?: number;
   readonly expectedCurrency?: PitchRentalCurrency;
 }
@@ -60,6 +66,8 @@ function isRecoveryAttempt(value: unknown, userId: string): value is PitchBookin
     Number.isFinite(Date.parse(input.startsAt)) &&
     Number.isInteger(input.durationMinutes) &&
     input.durationMinutes > 0 &&
+    typeof input.callbackPhone === "string" &&
+    pitchCallbackPhoneSchema.safeParse(input.callbackPhone).success &&
     ((input.expectedAmountMinor === undefined && input.expectedCurrency === undefined) ||
       (Number.isInteger(input.expectedAmountMinor) &&
         input.expectedAmountMinor! >= 0 &&

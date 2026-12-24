@@ -88,8 +88,8 @@ export function destinationLabel(destination: RideDestinationSummary): string {
   }
 }
 
-export function formatRideTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+export function formatRideTime(value: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -109,4 +109,33 @@ export function passengerLabel(participation: {
   const presentation = participation.passenger;
   if (presentation) return `${presentation.displayName} (@${presentation.username})`;
   return `Passenger ${participation.passengerUserId.slice(0, 8)}`;
+}
+
+/**
+ * Match Day, HOOMA Places and Pick Me Up Requests are matched by selecting a responding driver, read
+ * from the stored journey identity. The server enforces the same rule; this only hides the manual action.
+ */
+export function isDriverSelectionRequest(request: {
+  readonly matchDayLeg?: unknown;
+  readonly endpointPolicy?: unknown;
+}): boolean {
+  return request.matchDayLeg != null || request.endpointPolicy != null;
+}
+
+/**
+ * The saved journey direction in words, from the stored enums only. A driver learns whether the trip
+ * goes to or from the venue without the passenger's private pickup. Ordinary Requests have none.
+ */
+export function rideDirectionLabel(request: {
+  readonly matchDayLeg?: "TO_GAME" | "OFF_GAME" | null | undefined;
+  readonly endpointPolicy?:
+    "HOOMA_PLACE_DESTINATION" | "HOOMA_PLACE_PICKUP" | "CURRENT_LOCATION_PICKUP" | null | undefined;
+}): string | null {
+  if (request.matchDayLeg === "TO_GAME") return "Match Day · Ride to the game";
+  if (request.matchDayLeg === "OFF_GAME") return "Match Day · Ride from the game";
+  if (request.endpointPolicy === "HOOMA_PLACE_DESTINATION") return "HOOMA Places · Ride to a place";
+  if (request.endpointPolicy === "HOOMA_PLACE_PICKUP") return "HOOMA Places · Pick up from a place";
+  if (request.endpointPolicy === "CURRENT_LOCATION_PICKUP")
+    return "Pick Me Up · From the passenger";
+  return null;
 }

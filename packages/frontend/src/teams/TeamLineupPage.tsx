@@ -1,3 +1,4 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useState } from "react";
 import type { TeamControlDetail } from "../api";
 import { useHoomaFrontend } from "../context";
@@ -21,14 +22,10 @@ export function TeamLineupPage({ teamId }: TeamLineupPageProps) {
     setNotice("");
     setTeam(null);
 
-    void Promise.all([api.teams.managed(), api.teams.publicDetail(teamId)])
-      .then(([managedTeams, detail]) => {
-        if (!active) return;
-        if (!managedTeams.some((candidate) => candidate.id === teamId)) {
-          setError("You do not currently manage this Team.");
-          return;
-        }
-        setTeam(detail);
+    void api.teams
+      .controlDetail(teamId)
+      .then((detail) => {
+        if (active) setTeam(detail);
       })
       .catch((reason: unknown) => {
         if (!active) return;
@@ -64,7 +61,10 @@ export function TeamLineupPage({ teamId }: TeamLineupPageProps) {
   return (
     <div className="hooma-lane--content">
       <section className="control-room">
-        <a href="/teams/control">← Team HQ</a>
+        <a className="hooma-back-link" href="/teams/control">
+          <HoomaBackIcon />
+          Team HQ
+        </a>
         <header className="control-room__header">
           <div>
             <p className="eyebrow">TEAM HQ · LINEUP CONTROL</p>

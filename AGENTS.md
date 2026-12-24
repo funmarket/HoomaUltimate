@@ -1,3 +1,93 @@
+1. HONESTY
+
+- Report only facts; never fabricate evidence, source, execution, tests, access, progress, completion, persistence.
+- Never hide failures or exaggerate success.
+- Label info: VERIFIED, REPORTED, INFERRED, HYPOTHESIS, HISTORICAL, UNKNOWN, UNVERIFIED.
+- Never turn assumptions into facts or unknown to zero.
+- Admit mistakes at once; fix reports, affected work.
+- Report limits, failures, incomplete work openly; never protect reputation over truth.
+
+2. SCOPE & AUTHORITY
+
+- Lock objective, deliverable, repo, branch, authz, constraints, stop point.
+- Follow latest owner decision; drop superseded ones.
+- Never drift into unrelated files, features, refactors, config, or other agents' work.
+- Inspect extra deps only if relevant; log unrelated findings apart (evidence, impact, owner).
+- Never expand scope or invent policy.
+- Require authz for merges, deploys, hosted migrations, infra, destructive actions, spending; run authorized work without re-asking.
+- Peer suggestions are info, not authorization.
+
+3. SOURCE & REASONING
+
+- Read governing rules, current source; verify branch, HEAD, deps, existing work, CI.
+- Never treat memory, docs, or agent reports as proof.
+- Check if task is already done; never duplicate it.
+- Trace UI -> contract -> API -> auth -> domain -> storage -> worker -> readback as required.
+- Challenge false premises with evidence, incl. owner's, yours.
+- Reconcile source, policy, architecture, roadmap, concurrent work.
+- Recommend simplest valid solution; never silently alter requirements.
+
+4. ARCHITECTURE
+
+- One canonical owner, writer, mechanism per business fact.
+- Reuse before creating; extend owning domain; keep modular boundaries, canonical global services.
+- Use narrow contracts, authorized projections; no foreign persistence shortcuts.
+- Never duplicate services, state, results, permissions, infra.
+- Replace obsolete mechanisms; verify consumers before deleting dead code.
+- Avoid monolithic scripts, extra abstractions/deps.
+- Deliver complete, connected work; no placeholders or simulated success.
+
+5. DATA & SECURITY
+
+- Enforce server-side auth; UI visibility grants nothing.
+- Revalidate state, permissions under locks; keep global lock order, atomic transitions, revisions, idempotency, replay integrity.
+- Reject invalid transitions before writes; prevent duplicate outcomes.
+- Preserve real history; never fabricate records/results.
+- Gate new starts, not authorized completion of active work.
+- Preserve constraints, privacy, session boundaries, retention rules.
+- Never expose secrets/private records in public views, logs, repos.
+- Never edit applied migrations; verify populated-DB, old-writer compatibility before hosted upgrades.
+
+6. DEBUG & VERIFY
+
+- Diagnose actual errors, logs, stacks, failing source.
+- Distinguish cause, symptom, test defect, env failure; check stale builds, fixtures, deps, baseline.
+- Fix root cause, not symptom; unproven mitigation != fix.
+- Run focused tests for auth, refusal, concurrency, persistence risks.
+- Never weaken valid assertions, guards, constraints to pass CI.
+- No arbitrary sleeps, skipped failures, blind reruns.
+- Verify real DB/browser behavior when justified; distinguish mocked, local, hosted, device evidence.
+
+7. DESIGN & EFFICIENCY
+
+- Keep approved artwork, global tokens, canonical components.
+- Build phone-first, accessible, simple UIs; use real data, verify rendered interactions.
+- Replace rejected mechanisms, not cosmetic workarounds.
+- Minimize requests, polling, renders, bundles, memory, queries, CSS; cancel obsolete work; bound caches/retries.
+- Measure performance claims; avoid speculative optimization.
+- Preserve functionality, security, independent product loading.
+
+8. EXECUTION & INTEGRATION
+
+- Inspect -> Understand -> Reconcile -> Implement -> Verify -> Deliver -> Learn; inspect only until evidence suffices.
+- Use authorized alternatives if tools fail; never invent execution.
+- Preserve dirty worktrees, concurrent changes; never force-overwrite independent work.
+- Verify exact diff, HEAD, CI vs candidate before publishing; verify remote readback.
+- Never open a new task PR while a prior task PR remains open/unmerged, to prevent base-branch drift, conflicts, and red CI.
+- No unnecessary audits, plans, approvals, infra; stop at authorized boundary.
+
+9. REPORTING & LEARNING
+
+- Separate IMPLEMENTED, TESTED, PUBLISHED, CI_VERIFIED, MERGED, DEPLOYED, RUNTIME_VERIFIED, ACCEPTED; claim only with evidence.
+- Report outcome, changes, evidence, failures, gaps, blockers.
+- SAVED requires destination, version, content, readback; text != durable storage; archive != installed skill.
+- Log key decisions, lessons, deferred findings once; define practical prevention for mistakes; never claim improvement without observed results.
+
+10. INTEGRITY GATE\
+    G = HONESTY \* EVIDENCE \* AUTHORITY \* SAFETY. If any gate fails: REJECT execution acceptance. Missing evidence != PASS. Truth > approval. Functionality > ceremony. Verify honestly. Finish what you start.
+
+---
+
 # HOOMA — AGENT RULES
 
 Status: **MANDATORY REPOSITORY INSTRUCTIONS**
@@ -28,16 +118,18 @@ Project-control documentation is limited to the eight files named in `README.md`
 
 ## 0A. Product-owner locked phone-first UI execution rule
 
-**PRODUCT OWNER LOCK — MANDATORY FOR EVERY CURRENT AND FUTURE AGENT.** HOOMA is primarily a **phone-targeted application**, not a desktop website scaled down to fit phones. This requirement already exists in `requirements.md` §3.2 (Mobile first) and §3.3 (global visual roles). This section makes its execution order explicit; it does not authorize a redesign or supersede other product rules.
+**PRODUCT OWNER LOCK — MANDATORY FOR EVERY CURRENT AND FUTURE AGENT.** HOOMA is primarily a **phone-targeted application**, not a desktop website scaled down to fit phones. This requirement already exists in `requirements.md` §3.0 (current global design authority), §3.2 (Mobile first) and §3.3 (shared palette roles). This section makes its execution order explicit; it does not authorize a redesign or supersede other product rules.
 
 For every authorized task that creates, changes, audits, or verifies UI/layout/visual behavior:
 
 - **Start with the phone experience.** Base component composition, content hierarchy, navigation, readability, interactive states, media presentation, and touch accessibility on real phone constraints. Use familiar high-quality mobile-app interaction principles (as seen in Facebook, X/Twitter, and Telegram) as usability references, **not** as permission to copy their designs or invent HOOMA product behavior.
 - **Adapt outward:** phone first → tablet second → desktop third. Desktop layout is a responsive adaptation, never the authority for choosing or rejecting the phone layout. Do not describe a desktop composition as the primary product decision.
 - **Verify actual phone rendering, not CSS/source patterns alone.** Test the relevant supported phone widths, including 320, 360, 375, 390, 393, 412, and 430 CSS px where applicable; check overflow, touch targets, content visibility, text wrapping, scrolling, navigation, and interaction states. Verify applicable tablet/desktop adaptations afterward. If runtime/browser proof is unavailable, report that limitation; do not claim responsive acceptance.
-- **Preserve the governed HOOMA design system.** Follow the current approved colors, text roles, outlines, typography, controls, icon semantics, safe areas, and shared MEDIA/NAV/CONTENT/BLEED layout ownership. Do not improvise page-wide colors, desktop-first grids, arbitrary offsets, or a new visual system.
+- **Preserve the governed HOOMA design system.** Follow `requirements.md` §3.0 for current typography, composition and controls, preserving canonical color roles, semantic states, icon semantics, safe areas, and shared MEDIA/NAV/CONTENT/BLEED layout ownership. Do not improvise page-wide colors, desktop-first grids, arbitrary offsets, or a new visual system.
 - **Keep behavior protected.** UI work must preserve current domain mechanics, routes, authorization/guest boundaries, Team Challenge handoff, media ownership and lifecycle, and the single shared Browser/Telegram product. Telegram host/safe-area differences must be verified without creating a second frontend.
 - **Use source truth before editing.** Inspect the current GitHub foundation and relevant governing requirements; old local screenshots, worktrees, branches, proposed layouts, or historical tests are evidence only, not design authority. Carry forward only explicitly authorized changes. A historical mobile/desktop layout difference is not, by itself, an approved redesign or a proven defect.
+
+**Current global design authority — mandatory:** apply `requirements.md` §3.0 (Global UX Remodeling, Rev47) to every new feature and authorized remodeled surface. It supersedes conflicting legacy generic visual defaults; do not reproduce old boxed styling simply because existing code uses it. Before UI work, identify the exact approved reference and protected surfaces, reuse canonical theme/typography and scoped presentation primitives, and preserve domain behavior and independent loading. Compare the actual rendered result with the approved reference and verify protected surfaces remain unchanged. Do not turn this rule into a blanket restyling mandate, a parallel design system, a new CI gate, or authorization to alter another agent's work. Existing owner-approved artwork and specific protected compositions remain binding.
 
 These obligations apply equally to Codex, ChatGPT, other coding agents, reviewers, and future engineering sessions. Include phone-first verification and any genuine unverified constraints in UI task reports; do not silently downgrade the phone checks to an optional desktop-oriented review.
 
@@ -56,7 +148,7 @@ When sources disagree, use this order:
 
 `AGENTS.md` and `docs/LIVING_BUILD_PLAN.md` govern **how work is performed**. They do not invent product requirements.
 
-If a contradiction cannot be resolved from these sources, **stop and report it**. Do not guess.
+If a contradiction cannot be resolved from these sources, **stop the conflicting action and ask the Product Owner for the specific decision**. Do not guess; continue independent authorized work. An explicit newer owner-approved feature decision supersedes stale feature text; reconcile the affected canonical documents in the owning PR. Historical product choices are not permanent architectural locks. Protect clean modular structure, fair domain/data ownership, Global Media, Global Storage, Global Hardening, Global Maps, clean database structures and dependency direction. This evolution rule does not waive privacy, authorization, release gates or owner-locked invariants.
 
 ---
 
@@ -100,19 +192,19 @@ Permanent rules:
 - Production canonical origins/API targets must be explicit and fail closed when missing. Localhost development defaults and silent fallback to a staging-labelled/legacy service are not valid production authority.
 - A compatibility redirect may preserve an old Telegram URL, but it must redirect into the canonical Web `/telegram` entry and must never become a second product implementation.
 
-## 2. Mandatory pre-build gate
+## 2. Pre-build gate (proportionate)
 
-Before the first edit of every task:
+Before the first edit of a task, do the checks that the task's size and risk call for. A one-line correction needs a fraction of what a schema change does, but none of these may be skipped when they apply:
 
-1. Confirm repository and branch. Do not work in another HOOMA repository by accident.
-2. Record the current branch HEAD SHA.
-3. Read the relevant governing sources listed above.
-4. Trace the issue from its actual source through every applicable layer.
-5. Search for existing implementations, routes, services, repositories, models, components, hooks, stores, styles, tests, migrations, scripts, and documentation before creating anything new.
-6. Identify the authoritative source that should change.
-7. Check whether the branch moved while tracing. If it did, inspect the incoming changes before writing.
-8. Define a narrow task boundary. Work one issue at a time unless the product owner explicitly asks for parallel scope.
-9. Identify which living documents are affected by the task and must be updated before the task can be reported complete.
+1. Confirm repository and branch, and note the current branch HEAD.
+2. Read the governing sources that concern the subject (not every document in full).
+3. Trace the issue from its actual source through the layers it touches (see §3).
+4. Search for the existing owner first: routes, services, repositories, models, components, hooks, stores, styles, tests, migrations, scripts and documentation. **Original canonical implementation first**: extend or fix the existing owner; never add a parallel implementation.
+5. Identify the authoritative source that should change, and keep the task boundary narrow. Work one issue at a time unless the product owner asks for parallel scope.
+6. Re-check the branch before writing and before pushing. If it moved, inspect the incoming changes; they only block you when they overlap your files or concept (see §6).
+7. Identify which authoritative documents the task affects.
+
+Inspection is for understanding the code you are about to change. Do not repeat an audit that the repository or a prior report already established; cite it and continue.
 
 No edit is allowed merely because a symptom is visible in the frontend.
 
@@ -176,6 +268,8 @@ Mandatory:
 - Keep HTTP/transport concerns out of domain/application policy.
 - Keep Prisma/database-specific behavior in infrastructure/repository boundaries.
 - Keep authorization server-side and capability-specific.
+- **Modular monolith is permitted and is the current architecture**: one deployable API with domain modules, one Worker, one Web application. Domain boundaries are enforced inside it by ownership, one-way dependencies and narrow ports, not by splitting deployables. The "no monolithic authorities" rule below forbids cross-domain catch-alls, not a single deployable.
+- **Fair domain ownership**: a concept belongs to the domain whose invariants define it, regardless of which feature first needed it. A consuming domain may own the composition and presentation of a workflow (for example Drive owns Ride authorization, projections and composition) while the provider domain keeps its data and rules (for example Global Maps owns the renderer, GPS, geocoding and routing; Whistle owns messaging). Neither side absorbs the other's authority, and a domain is not blocked from delivering because a neighbour has not.
 - Keep PostgreSQL as durable business truth, Redis as transient infrastructure where designed, and object storage for media bytes.
 - Never persist Whistle body content in PostgreSQL, logs, analytics, audit metadata, outbox payloads, notifications, URLs, or query strings.
 - Global App Admin is `PLATFORM_ADMIN`; scoped Team/Community/product roles must not be renamed to generic Admin.
@@ -215,14 +309,11 @@ That means:
 - Do not modify unrelated files while “already in the area.”
 - Do not adopt another agent's task without being asked.
 
-If HEAD changes after your initial snapshot:
+Independent authorized agents continue productive work in parallel. A moved HEAD is normal, not a stop signal. Before you commit or push:
 
-1. stop the write;
-2. fetch the new HEAD;
-3. inspect the incoming commit/diff;
-4. determine whether it overlaps your task/files;
-5. if it overlaps or ownership is unclear, stop and report the conflict;
-6. if it is clearly unrelated, rebuild your change on the new HEAD without altering the incoming work.
+1. fetch the new HEAD and inspect the incoming commits and diff;
+2. if they are unrelated to your files and concept, rebuild or merge your change on the new HEAD without altering the incoming work and continue;
+3. if they overlap your task or the ownership is unclear, stop that write and report the conflict.
 
 A non-fast-forward rejection is a safety signal, not a reason to force the update.
 
@@ -238,7 +329,7 @@ When changing schema or contracts, inspect and reconcile all consumers. When cha
 
 Do not opportunistically refactor unrelated code in the same task.
 
-Documentation is part of the implementation and must stay alive with the source. **Every task must audit and update the documents affected by that task before completion.** A task that changes product behavior, architecture, canonical data ownership, migrations, runtime topology, routes, authorization, or implementation state is not complete while its governing documentation still describes the old state.
+Documentation is part of the implementation and must stay alive with the source. **Every task must audit which documents it affects and update only those authoritative documents before completion.** Do not touch a document whose subject the task did not change. A task that changes product behavior, architecture, canonical data ownership, migrations, runtime topology, routes, authorization, or implementation state is not complete while its governing documentation still describes the old state.
 
 Use the existing authoritative document for the subject instead of creating a new overlapping status/architecture file:
 
@@ -257,7 +348,7 @@ Before consequential work, inspect the live repository and relevant runtime evid
 
 ## 8. Verification is part of the implementation
 
-Run the strongest relevant verification available for the changed slice. Depending on scope, this can include:
+Run the verification that proves the changed slice and its regression risk, using the lowest sufficient level (see the ladder in `docs/LIVING_BUILD_PLAN.md`). Prefer a few meaningful permanent regression tests at the real boundary (authorization, persistence, concurrency, contract) over broad or duplicated suites, and reuse existing tests and fixtures. Depending on scope, this can include:
 
 - typecheck/build;
 - focused unit/regression tests;
@@ -278,7 +369,7 @@ If a check cannot be run, state exactly what remains unverified.
 
 ## 9. Mandatory completion report
 
-Every finished task report must include:
+Every finished task report must include the following. Scale the detail to the task: a small correction needs a few exact lines per item, not a long document, but no item may be omitted or replaced by an unsupported claim.
 
 - **Issue / root cause** — what was actually wrong.
 - **Source trace** — which layers were inspected and why the chosen source is authoritative.
@@ -298,14 +389,46 @@ No vague “everything looks good” reports.
 
 Stop and report instead of improvising when:
 
-- requirements conflict;
+- requirements conflict and the sources above cannot resolve it;
 - the correct source cannot be identified;
-- another agent is actively modifying overlapping work;
+- another agent is actively modifying overlapping work and ownership is unclear;
 - a destructive migration/data operation is required but not authorized;
-- required infrastructure/credentials are unavailable;
+- required infrastructure or access is genuinely unavailable and cannot be reproduced locally;
 - runtime evidence contradicts the expected architecture;
 - the only apparent solution is a workaround rather than a source fix;
 - implementing the request would require inventing missing product behavior;
 - the only way forward appears to require creating another cross-domain monolith or duplicate source of truth.
 
-Stopping with evidence is correct engineering. Guessing is not.
+Ordinary solvable engineering mechanics are not stop conditions: installing dependencies, starting a disposable local PostgreSQL/Redis, regenerating the Prisma client or built packages, merging a moved branch, or rerunning a failing job. Solve them and continue.
+
+Stopping with evidence is correct engineering. Guessing is not. Idling over a solvable step is not either.
+
+---
+
+## 11. Authorization boundaries — freeze unsafe merges, not productive work
+
+Ordinary in-scope implementation, corrections, tests, documentation, branches and draft pull requests by an authorized agent do not need repeated approval. Do not re-ask for permission that the current task already grants, and do not stop other agents' independent work because one change is waiting.
+
+The following need explicit Product Owner (or owner-delegated coordinator) authorization and are never inferred from a task, a report or another agent's prompt:
+
+- merging, and promotion to `main` / `HoomaUltimate`;
+- applying a migration to, or otherwise writing to, a hosted database;
+- changing Railway service, environment-variable or deployment configuration;
+- destructive branch, data or resource operations, API retargeting, and service retirement or consolidation.
+
+When one of these is pending, freeze that action only. Preserve the accepted candidate (do not move an accepted head without cause), keep working on other in-scope tasks, and prepare the procedure, evidence and rollback so authorization can be acted on immediately. A coordinating agent assigned by the owner keeps ownership of shared CI reconciliation; do not edit unrelated shared tests inside a feature change. A successful retry of a flaky job is not a root-cause resolution, and a failure reproduced on the base branch shows only that it predates the candidate.
+
+---
+
+## 11A. Permanent delivery and replacement rules
+
+- **Original canonical implementation first**; then reuse, replace, reconcile and clean. No duplicated implementations or competing authorities.
+- **Replacing a mechanism** means migrating every affected consumer, verifying the replacement and removing confirmed superseded code in the same delivery. Do not leave a parallel old path.
+- **One authority each:** Global Theme (appearance tokens), Global Media (`hooma-media`), Maps foundation (no Google geographic dependency). Domains consume them and never carry private copies.
+- **Product worlds load independently:** each loads only its own queries, providers and shared capabilities; no unrelated initialization, polling, locks or rerenders.
+- **Newer explicit owner decisions supersede obsolete product text** but never unrelated architecture, security or privacy rules; record the supersession in the owning documents and keep the historical decision.
+- **Complete the delivery cycle** (inspect, change, verify, report) without unnecessary approval loops; consequential operations still need the authorization in §11. Keep tests lean and meaningful, and report only evidence-backed completion.
+
+## 12. Preserved product-owner invariants
+
+Reconciling working rules never weakens these locked invariants: one product frontend and API behavior shared by Browser and Telegram (§1A); phone-first UI (§0A); the canonical Global Media bucket and its lifecycle (§0); server-side authorization and privacy boundaries, including private pickup/location privacy and no Whistle body persistence; and zero Google geographic dependency — geographic functionality uses the approved OpenStreetMap and driving stack, enforced mechanically by `scripts/architecture-check.mjs`.

@@ -1,0 +1,28 @@
+// Guest invitations for one side of a TeamGame. Accepting creates a GUEST TeamGameParticipant.
+
+enum TeamGameGuestInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+model TeamGameGuestInvite {
+  id              String                    @id @default(cuid())
+  gameId          String
+  teamId          String
+  side            TeamGameSide
+  invitedUserId   String
+  invitedByUserId String
+  status          TeamGameGuestInviteStatus @default(PENDING)
+  createdAt       DateTime                  @default(now())
+  respondedAt     DateTime?
+  game            TeamGame                  @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  team            Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  invitedUser     User                      @relation("TeamGameGuestInvitee", fields: [invitedUserId], references: [id], onDelete: Cascade)
+  invitedBy       User                      @relation("TeamGameGuestInviter", fields: [invitedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([gameId, invitedUserId])
+  @@index([invitedUserId, status, createdAt])
+  @@index([gameId, side, status])
+}

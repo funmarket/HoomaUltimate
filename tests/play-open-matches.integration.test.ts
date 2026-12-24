@@ -49,6 +49,7 @@ async function resetDatabase() {
   await db.platformRoleAssignment.deleteMany();
   await db.auditLog.deleteMany();
   await db.userPresentation.deleteMany();
+  await db.userSanction.deleteMany();
   await db.user.deleteMany();
 }
 
@@ -133,6 +134,7 @@ test("Open Matches are account-only and independent from Community privacy", asy
         type: "PLAY",
         title: "Need players tonight",
         startsAt,
+        timezone: "Africa/Tunis",
         capacity: 10,
         waitlistEnabled: true,
         entryFeeMinor: 0,
@@ -163,6 +165,7 @@ test("Open Matches are account-only and independent from Community privacy", asy
         type: "PLAY",
         title: "Public community pickup",
         startsAt: new Date(Date.now() + 90 * 60_000).toISOString(),
+        timezone: "Africa/Tunis",
         capacity: 10,
         waitlistEnabled: true,
         entryFeeMinor: 0,
@@ -186,6 +189,7 @@ test("Open Matches are account-only and independent from Community privacy", asy
         type: "WATCH",
         title: "Public derby watch",
         startsAt: new Date(Date.now() + 120 * 60_000).toISOString(),
+        timezone: "Africa/Tunis",
         capacity: 20,
         waitlistEnabled: true,
         entryFeeMinor: 0,

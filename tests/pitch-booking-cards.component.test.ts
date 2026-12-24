@@ -6,6 +6,7 @@ function booking(
   status = "ACTIVE",
   paymentStatus = "UNPAID",
   additionalActions: string[] = [],
+  playEventId: string | null = null,
 ) {
   const common = {
     id: "booking-1",
@@ -18,6 +19,7 @@ function booking(
     paymentMethod: "PAY_BY_PHONE",
     paymentStatus,
     createdAt: "2030-03-01T09:00:00.000Z",
+    playEventId,
     resource: {
       id: "field-1",
       name: "North field",
@@ -132,12 +134,12 @@ test("My Bookings opens private booking detail without customer self-confirmatio
     await waitFor(() => assert.ok(view.getByText("North field")));
     fireEvent.click(view.getByRole("link", { name: /view booking details/i }));
     await waitFor(() => assert.ok(view.getByRole("heading", { name: "North Pitch" })));
-    assert.ok(view.getByText("Reserved · unpaid"));
+    assert.ok(view.getByText("Confirmed · unpaid"));
     assert.ok(view.getByText("Payment by phone"));
     assert.equal(view.queryByText("Customer One"), null);
     assert.equal(view.queryByRole("button", { name: /confirm payment received/i }), null);
     assert.equal(view.queryByRole("link", { name: "Book this field again" }), null);
-    assert.equal(view.queryByRole("link", { name: "Find players" }), null);
+    assert.equal(view.queryByRole("link", { name: "Open for players" }), null);
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;
@@ -171,7 +173,7 @@ test("customer receives a Find players link only when the server advertises the 
         ),
       ),
     );
-    const link = await view.findByRole("link", { name: "Find players" });
+    const link = await view.findByRole("link", { name: "Open for players" });
     const url = new URL(link.getAttribute("href")!, "http://localhost");
     assert.equal(url.pathname, "/events/new");
     assert.equal(url.searchParams.get("type"), "PLAY");
@@ -179,8 +181,149 @@ test("customer receives a Find players link only when the server advertises the 
     assert.equal(url.searchParams.get("startsAt"), "2030-03-04T09:00:00.000Z");
     assert.equal(url.searchParams.get("endsAt"), "2030-03-04T10:00:00.000Z");
     assert.equal(url.searchParams.get("timezone"), "Africa/Tunis");
-    assert.equal(url.searchParams.has("bookingId"), false);
+    assert.equal(url.searchParams.get("bookingId"), "booking-1");
+    const directions = view.getByRole("link", { name: /Directions to North Pitch/ });
+    assert.match(directions.getAttribute("href") ?? "", /^https:\/\/www\.openstreetmap\.org\//);
+    assert.equal(directions.getAttribute("rel"), "noopener noreferrer");
     cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});
+
+test("a reservation with an open game links to it instead of offering to open another", async () => {
+  const environment = await installDom("http://localhost/pitch/bookings/booking-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify(booking("CUSTOMER", "ACTIVE", "PAID", ["FIND_PLAYERS"], "event-9")),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )) as typeof fetch;
+  try {
+    const { cleanup, render } = await import("@testing-library/react");
+    const React = environment.React;
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+        ),
+      ),
+    );
+    const link = await view.findByRole("link", { name: "View game" });
+    assert.equal(link.getAttribute("href"), "/events/event-9");
+    assert.equal(view.queryByRole("link", { name: "Open for players" }), null);
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});
+
+test("a just-created reservation shows an honest SPOT Secured banner and a Pitch back link", async () => {
+  const environment = await installDom("http://localhost/pitch/bookings/booking-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(booking("CUSTOMER", "ACTIVE", "UNPAID")), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+  try {
+    const { cleanup, render } = await import("@testing-library/react");
+    const React = environment.React;
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const renderDetail = (entry: unknown) =>
+      render(
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: [entry as string] },
+            React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+          ),
+        ),
+      );
+    let view = renderDetail({
+      pathname: "/pitch/bookings/booking-1",
+      state: { pitchBooked: true, bookingId: "booking-1" },
+    });
+    await view.findByText("SPOT Secured");
+    assert.match(view.getByRole("status").textContent ?? "", /venue will call you/);
+    assert.doesNotMatch(view.container.textContent ?? "", /paid by|payment received/i);
+    assert.equal(view.getByRole("link", { name: "Pitch" }).getAttribute("href"), "/pitch");
+    cleanup();
+
+    view = renderDetail("/pitch/bookings/booking-1");
+    await view.findByRole("heading", { name: "North Pitch" });
+    assert.equal(view.queryByText("SPOT Secured"), null);
+    assert.ok(view.getByRole("link", { name: "My bookings" }));
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});
+
+test("a created reservation stays acknowledged when its detail read fails, and never invites a second attempt", async () => {
+  const environment = await installDom("http://localhost/pitch/bookings/booking-1");
+  const originalFetch = globalThis.fetch;
+  let reads = 0;
+  globalThis.fetch = (async () => {
+    reads += 1;
+    if (reads === 1) return Response.json({ error: { message: "Server error" } }, { status: 500 });
+    return Response.json(booking("CUSTOMER", "ACTIVE", "UNPAID"));
+  }) as typeof fetch;
+  try {
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const React = environment.React;
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const renderDetail = (state: unknown) =>
+      render(
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: [{ pathname: "/pitch/bookings/booking-1", state }] },
+            React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+          ),
+        ),
+      );
+    const view = renderDetail({ pitchBooked: true, bookingId: "booking-1" });
+    const status = await view.findByText(/Your reservation was saved/);
+    assert.match(status.parentElement?.textContent ?? "", /SPOT Secured/);
+    assert.equal(view.queryByText("Booking unavailable"), null);
+    assert.equal(view.queryByRole("alert"), null);
+    assert.doesNotMatch(view.container.textContent ?? "", /paid|confirmed/i);
+    fireEvent.click(view.getByRole("button", { name: "Load reservation details" }));
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "North Pitch" })));
+    assert.match(view.getByRole("status").textContent ?? "", /venue will call you/);
+    cleanup();
+
+    // Navigation state for another booking, or none, is never trusted as acknowledgement.
+    reads = 0;
+    for (const state of [{ pitchBooked: true, bookingId: "someone-else" }, undefined]) {
+      reads = 0;
+      const other = renderDetail(state);
+      await other.findByText("Booking unavailable");
+      assert.equal(other.queryByText(/Your reservation was saved/), null);
+      cleanup();
+    }
   } finally {
     globalThis.fetch = originalFetch;
     environment.restore();
@@ -232,21 +375,16 @@ test("booking detail exposes receipt confirmation only when the owner projection
   }
 });
 
-test("completed customer booking can rebook and shares only its canonical detail URL", async () => {
+test("completed customer booking can rebook and cannot be shared", async () => {
   const environment = await installDom("http://localhost/pitch/bookings/booking-1");
   const originalFetch = globalThis.fetch;
-  const shareCalls: ShareData[] = [];
-  Object.defineProperty(environment.dom.window.navigator, "share", {
-    configurable: true,
-    value: async (payload: ShareData) => shareCalls.push(payload),
-  });
   globalThis.fetch = (async () =>
     new Response(JSON.stringify(booking("CUSTOMER", "COMPLETED")), {
       status: 200,
       headers: { "content-type": "application/json" },
     })) as typeof fetch;
   try {
-    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const { cleanup, render, waitFor } = await import("@testing-library/react");
     const React = environment.React;
     const { MemoryRouter } = await import("react-router-dom");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
@@ -270,13 +408,58 @@ test("completed customer booking can rebook and shares only its canonical detail
     assert.equal(rebookUrl.searchParams.get("placeId"), "place-1");
     assert.equal(rebookUrl.searchParams.get("rebookResourceId"), "field-1");
 
-    fireEvent.click(view.getByRole("button", { name: "Share private booking link" }));
-    await waitFor(() => assert.equal(shareCalls.length, 1));
-    assert.deepEqual(shareCalls[0], {
-      title: "HOOMA Pitch booking",
-      url: "http://localhost/pitch/bookings/booking-1",
-    });
+    assert.equal(view.queryByRole("button", { name: "Share booking" }), null);
     assert.equal(view.queryByText("Customer One"), null);
+    cleanup();
+  } finally {
+    globalThis.fetch = originalFetch;
+    environment.restore();
+  }
+});
+
+test("a live customer reservation offers in-app venue directions when the venue has coordinates", async () => {
+  const environment = await installDom("http://localhost/pitch/bookings/booking-1");
+  const originalFetch = globalThis.fetch;
+  const withCoordinates = (status: string) => {
+    const item = booking("CUSTOMER", status);
+    return { ...item, place: { ...item.place, latitude: 36.8, longitude: 10.18 } };
+  };
+  let current = withCoordinates("ACTIVE");
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(current), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+  try {
+    const { cleanup, render } = await import("@testing-library/react");
+    const React = environment.React;
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PitchBookingDetailPage } =
+      await import("../packages/frontend/src/pitch/PitchBookingDetailPage.tsx");
+    const mount = () =>
+      render(
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://localhost" } },
+          React.createElement(
+            MemoryRouter,
+            null,
+            React.createElement(PitchBookingDetailPage, { bookingId: "booking-1" }),
+          ),
+        ),
+      );
+    let view = mount();
+    await view.findByRole("heading", { name: "North Pitch" });
+    assert.ok(view.getByText("Venue map and directions"));
+    assert.equal(view.queryByRole("link", { name: /Directions to North Pitch/ }), null);
+    cleanup();
+
+    current = withCoordinates("CANCELLED");
+    view = mount();
+    await view.findByRole("heading", { name: "North Pitch" });
+    assert.equal(view.queryByText("Venue map and directions"), null);
+    assert.ok(view.getByRole("link", { name: /Directions to North Pitch/ }));
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;

@@ -1,0 +1,42 @@
+export type TournamentErrorCode =
+  | "TOURNAMENT_NOT_FOUND"
+  | "TOURNAMENT_FORBIDDEN"
+  | "TOURNAMENT_NOT_OPEN"
+  | "TOURNAMENT_NOT_IN_PROGRESS"
+  | "TOURNAMENT_NOT_CANCELLABLE"
+  | "TOURNAMENT_FULL"
+  | "TOURNAMENT_TEAM_NOT_AVAILABLE"
+  | "TOURNAMENT_VENUE_UNAVAILABLE"
+  | "TOURNAMENT_TEAM_MANAGER_REQUIRED"
+  | "TOURNAMENT_ENTRY_NOT_FOUND"
+  | "TOURNAMENT_ENTRY_EXISTS"
+  | "TOURNAMENT_ENTRY_NOT_DECIDABLE"
+  | "TOURNAMENT_ENTRY_REVISION_CONFLICT"
+  | "TOURNAMENT_PENDING_ENTRIES"
+  | "TOURNAMENT_NOT_ENOUGH_TEAMS"
+  | "TOURNAMENT_SEED_ORDER_INVALID"
+  | "TOURNAMENT_DRAW_STALE"
+  | "TOURNAMENT_MATCH_NOT_FOUND"
+  | "TOURNAMENT_MATCH_NOT_READY"
+  | "TOURNAMENT_MATCH_RESULT_RECORDED"
+  | "TOURNAMENT_MATCH_NOT_COMPLETED"
+  | "TOURNAMENT_CORRECTION_BLOCKED"
+  | "TOURNAMENT_RESULT_INVALID"
+  | "TOURNAMENT_FIXTURE_OFFICIATED"
+  | "TOURNAMENT_LINEUP_FROZEN"
+  | "TOURNAMENT_LINEUP_LOCKED"
+  | "TOURNAMENT_LINEUP_INVALID"
+  | "TOURNAMENT_LINEUP_OPPOSING_SIDE";
+
+export class TournamentError extends Error {
+  constructor(
+    public readonly code: TournamentErrorCode,
+    message: string,
+    public readonly details?:
+      | { readonly conflictingPlayerIds: readonly string[] }
+      | { readonly ineligiblePlayerIds: readonly string[] },
+  ) {
+    super(message);
+    this.name = "TournamentError";
+  }
+}

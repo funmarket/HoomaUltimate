@@ -10,6 +10,7 @@ const recoveryAttempt = {
     startsAt: "2030-06-12T18:00:00.000Z",
     durationMinutes: 60,
     paymentMethod: null,
+    callbackPhone: "+21620123456",
   },
   idempotencyKey: "b4493e8f-b809-4fca-9648-8f571a150f39",
 };
@@ -138,8 +139,9 @@ test("booking recovery checks the original idempotent request before quote chang
     assert.equal(bookingRequests[0]?.idempotencyKey, recoveryAttempt.idempotencyKey);
     assert.equal(bookingRequests[0]?.expectedAmountMinor, undefined);
     assert.equal(bookingRequests[0]?.expectedCurrency, undefined);
-    assert.ok(await page.view.findByText("Your reservation is confirmed or already recorded."));
-    assert.ok(page.view.getByRole("link", { name: "View reservation details" }));
+    await page.waitFor(() =>
+      assert.match(page.dom.window.location.pathname, /^\/pitch\/bookings\//),
+    );
   } finally {
     page.cleanup();
   }

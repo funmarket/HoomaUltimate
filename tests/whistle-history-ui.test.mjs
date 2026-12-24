@@ -6,6 +6,7 @@ const room = readFileSync("packages/frontend/src/whistle/WhistleRoom.tsx", "utf8
 const board = readFileSync("packages/frontend/src/whistle/HoomaWhistleBoard.tsx", "utf8");
 const userDirect = readFileSync("apps/web/src/profile/UserWhistlePanel.tsx", "utf8");
 const gamerDirect = readFileSync("packages/frontend/src/gamers/GamerWhistlePanel.tsx", "utf8");
+const controller = readFileSync("packages/frontend/src/whistle/useWhistleConversation.ts", "utf8");
 const history = readFileSync("packages/frontend/src/whistle/history.ts", "utf8");
 const whistleCss = readFileSync("packages/frontend/src/whistle/whistle.css", "utf8");
 
@@ -32,16 +33,34 @@ test("Community/Event/Athletes/Ride and direct Whistle surfaces expose the share
   for (const source of [board, userDirect, gamerDirect]) {
     assert.match(source, /hasOlder=\{Boolean\(feed\.nextCursor\)\}/);
     assert.match(source, /onLoadOlder=\{\(\) => void loadOlder\(\)\}/);
-    assert.match(source, /mergeOlderWhistlePage/);
+    assert.match(source, /useWhistleConversation/);
   }
+  assert.match(controller, /mergeOlderWhistlePage\(previous, next\)/);
 });
 
-test("client history drops previous-day bodies when the UTC reset changes", () => {
-  assert.match(history, /crossedUtcReset/);
-  assert.match(history, /current\.resetsAt !== incoming\.resetsAt/);
-  assert.match(
-    history,
-    /if \(!current\.items\.length \|\| crossedUtcReset\(current, incoming\)\) return incoming/,
-  );
-  assert.match(history, /if \(crossedUtcReset\(current, incoming\)\) return incoming/);
+test("client history expires individual messages independently of quota reset", () => {
+  assert.doesNotMatch(history, /crossedUtcReset/);
+  assert.match(history, /Date.parse\(item.expiresAt\) > now/);
+  assert.match(controller, /feed.items.map\(\(item\) => item.expiresAt\)/);
+});
+
+test("writable Whistle surfaces render message history before the composer", () => {
+  const surfaces = {
+    "shared context board": board,
+    "Gamers conversation": gamerDirect,
+    "direct profile conversation": userDirect,
+    "notification conversation": readFileSync(
+      "apps/web/src/notifications/NotificationWhistleRoom.tsx",
+      "utf8",
+    ),
+    "My Whistle Board conversation": readFileSync(
+      "apps/web/src/whistle/MyWhistleBoardPage.tsx",
+      "utf8",
+    ),
+  };
+  for (const [name, source] of Object.entries(surfaces)) {
+    const roomIndex = source.indexOf("<WhistleRoom");
+    const composerIndex = source.indexOf("<WhistleComposer");
+    assert.ok(roomIndex >= 0 && composerIndex > roomIndex, name);
+  }
 });

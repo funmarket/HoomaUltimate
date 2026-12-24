@@ -10,14 +10,19 @@ import {
   AccountMenuSettingsIcon,
   AccountMenuShieldIcon,
   AccountMenuWhistleIcon,
+  translate,
   type HoomaAccountMenuSection,
-} from "@hooma/ui";
+} from "@hooma/ui/shell";
+
+/** Menu copy is translated; destination names (Coach Control Room, …) stay as BOSS named them. */
+const label = (key: string): string => translate("common", key);
 
 export interface AccountMenuModelInput {
   readonly hasManagedTeams: boolean;
   readonly hasPlatformControlAccess: boolean;
   readonly onCoachControlRoom: () => void;
   readonly onSettings: () => void;
+  readonly onWhistleBoard?: () => void;
   readonly onPlatformControlRoom: () => void;
 }
 
@@ -29,12 +34,12 @@ export function buildAccountMenuSections(
   if (input.hasManagedTeams) {
     sections.push({
       id: "control-centers",
-      label: "Control centers",
+      label: label("account.sections.controlCenters"),
       items: [
         {
           id: "coach-control-room",
           title: "Coach Control Room",
-          subtitle: "Manage your Teams",
+          subtitle: label("account.items.coachControlRoom"),
           icon: <AccountMenuWhistleIcon />,
           onSelect: input.onCoachControlRoom,
         },
@@ -44,12 +49,23 @@ export function buildAccountMenuSections(
 
   sections.push({
     id: "account",
-    label: "Account",
+    label: label("account.sections.account"),
     items: [
+      ...(input.onWhistleBoard
+        ? [
+            {
+              id: "my-whistle-board",
+              title: "My Whistle Board",
+              subtitle: label("account.items.whistleBoard"),
+              icon: <AccountMenuWhistleIcon />,
+              onSelect: input.onWhistleBoard,
+            },
+          ]
+        : []),
       {
         id: "settings-security",
-        title: "Settings & Security",
-        subtitle: "Account, login & appearance",
+        title: label("account.items.settingsTitle"),
+        subtitle: label("account.items.settings"),
         icon: <AccountMenuSettingsIcon />,
         onSelect: input.onSettings,
       },
@@ -59,12 +75,12 @@ export function buildAccountMenuSections(
   if (input.hasPlatformControlAccess) {
     sections.push({
       id: "platform",
-      label: "Platform",
+      label: label("account.sections.platform"),
       items: [
         {
           id: "platform-control-room",
           title: "Platform Control Room",
-          subtitle: "Operations, safety & administration",
+          subtitle: label("account.items.platformControlRoom"),
           icon: <AccountMenuShieldIcon />,
           onSelect: input.onPlatformControlRoom,
         },

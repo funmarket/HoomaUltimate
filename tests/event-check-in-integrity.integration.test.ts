@@ -90,28 +90,21 @@ async function createCommunity(base: string, cookie: string) {
   return (await response.json()) as { id: string };
 }
 
-async function createPlayEvent(base: string, cookie: string, communityId: string) {
-  const startsAt = new Date(Date.now() + 2 * 60 * 60_000);
-  const response = await fetch(`${base}/api/v1/events`, {
-    method: "POST",
-    headers: headers(cookie),
-    body: JSON.stringify({
+async function createPlayEvent(_base: string, creatorUserId: string, communityId: string) {
+  // Self check-in applies to WATCH events; Play attendance is recorded by the organizer.
+  return db.event.create({
+    data: {
       communityId,
-      type: "PLAY",
+      createdByUserId: creatorUserId,
+      type: "WATCH",
       title: "Check-in contract",
-      startsAt: startsAt.toISOString(),
+      startsAt: new Date(Date.now() + 2 * 60 * 60_000),
+      timezone: "Africa/Tunis",
       capacity: 20,
       waitlistEnabled: true,
       entryFeeMinor: 0,
-      play: {
-        pitchType: "FIVE_A_SIDE",
-        skillLevel: "MIXED",
-        format: "FIVE_V_FIVE",
-      },
-    }),
+    },
   });
-  assert.equal(response.status, 201);
-  return (await response.json()) as { id: string };
 }
 
 async function join(base: string, eventId: string, cookie: string) {
@@ -166,7 +159,7 @@ test("Event check-in integrity contract", async () => {
     const racing = await register(base, "checkin_race");
     const concurrent = await register(base, "checkin_concurrent");
     const community = await createCommunity(base, founder.cookie);
-    const event = await createPlayEvent(base, founder.cookie, community.id);
+    const event = await createPlayEvent(base, founder.userId, community.id);
 
     await db.communityMembership.create({
       data: {
@@ -269,6 +262,7 @@ test("Event check-in integrity contract", async () => {
         type: "WATCH",
         title: "Watch check-in",
         startsAt: new Date(Date.now() + 30 * 60_000),
+        timezone: "Africa/Tunis",
       },
     });
     await db.eventRsvp.create({
@@ -285,17 +279,10 @@ test("Event check-in integrity contract", async () => {
       data: {
         communityId: community.id,
         createdByUserId: founder.userId,
-        type: "PLAY",
+        type: "WATCH",
         title: "Race check-in",
         startsAt: new Date(Date.now() + 30 * 60_000),
-      },
-    });
-    await db.playEventDetails.create({
-      data: {
-        eventId: raceEvent.id,
-        pitchType: "FIVE_A_SIDE",
-        skillLevel: "MIXED",
-        format: "FIVE_V_FIVE",
+        timezone: "Africa/Tunis",
       },
     });
     await db.eventRsvp.create({

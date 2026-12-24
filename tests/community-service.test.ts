@@ -25,7 +25,18 @@ function repositoryStub(
 ): CommunityRepository {
   return {
     listPublic: async () => [],
-    getPublic: async () => ({ id: "community-1" }),
+    getPublic: async () => ({
+      id: "community-1",
+      slug: "community-1",
+      name: "HOOMA Community",
+      description: null,
+      city: null,
+      houma: null,
+      logoUrl: null,
+      bannerUrl: null,
+      visibility: "PUBLIC",
+      _count: { teams: 0, memberships: 0 },
+    }),
     create: async () => ({ id: "community-1" }),
     lifecycle: async () => ({
       createdByUserId: "founder",

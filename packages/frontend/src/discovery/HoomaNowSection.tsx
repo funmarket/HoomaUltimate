@@ -1,434 +1,229 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DiscoveryNowItem } from "@hooma/contracts/discovery";
-import type { RideRequestCommunityFeedItem } from "@hooma/contracts/rides";
-import type { RideRequestCommunityInteraction } from "@hooma/contracts/ride-community-interaction";
-import { HoomaNowFeed, type HoomaNowFeedItem } from "@hooma/ui";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  homeNowRailFor,
+  homeNowRailOrder,
+  type HomeNowRail,
+  type DiscoveryNowItem,
+} from "@hooma/contracts/discovery";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useHoomaFrontend } from "../context";
-import { resolveCanonicalUserPhotoUrl } from "../user-photo";
-import { createRideApi } from "../rides/api";
-import { getRideRequestCommunityInteraction } from "../rides/community-interaction-api";
-import { destinationLabel } from "../rides/ride-view-model";
-import { minorUnitsToAmountLabel } from "../rides/ride-money";
-import { RideWhistleBoard } from "../whistle/HoomaWhistleBoard";
+import { useIdentityScope } from "../identity-scope";
 import { createDiscoveryApi } from "./api";
+import { displayHomeNow, homeNowCutoff } from "./home-now-view-model";
+import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition";
+import { HomeNowCard } from "./HomeNowCard";
+import { NowRail } from "./NowRail";
+import { usePlayKickoffClock } from "../events/usePlayKickoffClock";
 
-function messageFrom(reason: unknown): string {
-  return reason instanceof Error ? reason.message : "Unable to load live activity";
+export function HoomaNowSection() {
+  const accountId = useIdentityScope();
+  return <HomeNowContent key={accountId ?? "guest"} member={!!accountId} />;
 }
 
-function filterLiveRideItems(
-  items: readonly RideRequestCommunityFeedItem[],
-  now = new Date(),
-): RideRequestCommunityFeedItem[] {
-  const nowMs = now.getTime();
-  return items.filter(
-    (item) => item.status === "OPEN" && new Date(item.expiresAt).getTime() > nowMs,
+function HomeNowContent({ member }: { readonly member: boolean }) {
+  const { transport } = useHoomaFrontend();
+  const { t: home } = useHoomaTranslation("home");
+  const nearby = useNearbyDevicePosition("", { locateWhenGranted: true });
+  const discoveryApi = useMemo(() => createDiscoveryApi(transport), [transport]);
+  const [items, setItems] = useState<DiscoveryNowItem[]>([]);
+  const cutoffs = useMemo(() => items.map((item) => ({ startsAt: homeNowCutoff(item) })), [items]);
+  const now = usePlayKickoffClock(cutoffs);
+  const visibleItems = useMemo(
+    () => displayHomeNow(items, now, nearby.point),
+    [items, now, nearby.point],
   );
-}
-
-function compensationLabel(item: RideRequestCommunityFeedItem): string {
-  if (item.compensationTerms.type === "FREE") return "FREE";
-  return `CASH ${minorUnitsToAmountLabel(
-    item.compensationTerms.amountMinor,
-    item.compensationTerms.currency,
-  )}`;
-}
-
-function rideTimeLabel(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "time to confirm";
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function rideSummary(item: RideRequestCommunityFeedItem): string {
-  return [
-    `Pickup: ${item.pickupAreaLabel}`,
-    `Depart: ${rideTimeLabel(item.desiredDepartureAt)}`,
-    `${item.passengerCount} passenger${item.passengerCount === 1 ? "" : "s"}`,
-    compensationLabel(item),
-  ].join(" · ");
-}
-
-function rideTimeRemaining(item: RideRequestCommunityFeedItem, now = new Date()): string {
-  const remainingMs = new Date(item.expiresAt).getTime() - now.getTime();
-  if (remainingMs <= 0) return "expired";
-  const minutes = Math.ceil(remainingMs / 60000);
-  if (minutes < 60) return `${minutes} min remaining`;
-  const hours = Math.ceil(minutes / 60);
-  return `${hours} hr remaining`;
-}
-
-function requesterInitials(interaction: RideRequestCommunityInteraction): string {
-  const label =
-    interaction.requester?.displayName || interaction.requester?.username || "Ride requester";
-  return (
-    label
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "R"
-  );
-}
-
-function CommunityRideRequestExpansion({
-  communityId,
-  item,
-}: {
-  readonly communityId: string;
-  readonly item: RideRequestCommunityFeedItem;
-}) {
-  const { transport, protectedError } = useHoomaFrontend();
-  const [interaction, setInteraction] = useState<RideRequestCommunityInteraction | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
+  const refreshSeconds = useRef(30);
+  const pending = useRef<AbortController | null>(null);
+
+  const load = useCallback(
+    async (showLoading = false) => {
+      if (pending.current) return;
+      const controller = new AbortController();
+      pending.current = controller;
+      if (showLoading) setLoading(true);
+      try {
+        let response;
+        try {
+          response = await discoveryApi.now(30, controller.signal, member);
+        } catch (error) {
+          if (!member || controller.signal.aborted) throw error;
+          // A failing protected read must not keep previously-authorized cards on screen.
+          setItems([]);
+          response = { ...(await discoveryApi.now(30, controller.signal)), partial: true };
+        }
+        if (controller.signal.aborted) return;
+        setItems(response.items);
+        refreshSeconds.current = response.refreshAfterSeconds;
+        setFailed(response.partial === true);
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      } finally {
+        if (pending.current === controller) pending.current = null;
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    },
+    [discoveryApi, member],
+  );
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
-    void getRideRequestCommunityInteraction(transport, communityId, item.id)
-      .then((response) => {
-        if (active) setInteraction(response);
-      })
-      .catch((reason) => {
-        if (active) setError(protectedError(reason, "Unable to open this Ride request"));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    let timer = 0;
+    const refresh = async (first = false) => {
+      if (first || document.visibilityState === "visible") await load(first);
+      if (active) timer = window.setTimeout(() => void refresh(), refreshSeconds.current * 1000);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    void refresh(true);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       active = false;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      pending.current?.abort();
+      pending.current = null;
     };
-  }, [communityId, item.id, protectedError, transport]);
+  }, [load]);
 
-  if (loading) return <p className="hooma-now-ride-detail__state">Loading requester…</p>;
-  if (error && !interaction)
-    return <p className="hooma-now-ride-detail__state is-error">{error}</p>;
+  const rails = homeNowRailOrder
+    .map((title) => ({
+      title,
+      slides: visibleItems.filter((item) => homeNowRailFor(item.activityType) === title),
+    }))
+    .filter(({ slides }) => slides.length > 0);
+  if (!rails.length) rails.push({ title: "HOOMA NOW", slides: [] });
 
-  const requester = interaction?.requester ?? null;
+  const sections = useRef<HTMLDivElement>(null);
+  const removedFocus = useRef<HomeNowRail | null>(null);
+  const onFocusedLaneRemoved = useCallback((title: HomeNowRail) => {
+    removedFocus.current = title;
+  }, []);
+
+  useLayoutEffect(() => {
+    const removed = removedFocus.current;
+    removedFocus.current = null;
+    if (!removed || document.activeElement !== document.body) return;
+    const headings = Array.from(
+      sections.current?.querySelectorAll<HTMLHeadingElement>("[data-home-now-rail]") ?? [],
+    );
+    const removedIndex = homeNowRailOrder.indexOf(removed);
+    const next = headings.find(
+      (heading) =>
+        homeNowRailOrder.indexOf(heading.dataset.homeNowRail as HomeNowRail) > removedIndex,
+    );
+    (next ?? headings.at(-1))?.focus({ preventScroll: true });
+  });
+
+  const controls = (
+    <>
+      {visibleItems.length > 1 ? (
+        <div className="community-now__notice">
+          <button
+            className="hooma-touch-action community-now__secondary"
+            type="button"
+            disabled={nearby.pending}
+            onClick={() => {
+              if (nearby.point) nearby.clear();
+              else void nearby.locate();
+            }}
+          >
+            {nearby.pending
+              ? home("now.findingLocation")
+              : nearby.point
+                ? home("now.clearLocation")
+                : home("now.useLocation")}
+          </button>
+          {nearby.error ? <p role="status">{home("now.locationUnavailable")}</p> : null}
+        </div>
+      ) : null}
+      {loading && !visibleItems.length ? <p role="status">{home("now.loading")}</p> : null}
+      {!loading && failed ? (
+        <div className="community-now__notice">
+          <p role="status">{home(visibleItems.length ? "now.partial" : "now.loadFailed")}</p>
+          <button className="hooma-touch-action" type="button" onClick={() => void load(true)}>
+            {home("now.retry")}
+          </button>
+        </div>
+      ) : null}
+      {!loading && !failed && !visibleItems.length ? <p>{home("now.empty")}</p> : null}
+    </>
+  );
 
   return (
-    <div className="hooma-now-ride-detail">
-      <div className="hooma-now-ride-detail__requester">
-        {requester?.photoUrl ? (
-          <img
-            src={resolveCanonicalUserPhotoUrl(requester.photoUrl, transport.baseUrl) ?? undefined}
-            alt=""
-          />
-        ) : (
-          <span className="hooma-now-ride-detail__avatar" aria-hidden="true">
-            {interaction ? requesterInitials(interaction) : "R"}
-          </span>
-        )}
-        <div>
-          <small>REQUESTED BY</small>
-          {requester ? (
-            <>
-              <strong>{requester.displayName}</strong>
-              <a href={`/profile/${encodeURIComponent(requester.username)}`}>
-                @{requester.username}
-              </a>
-            </>
-          ) : (
-            <strong>Requester profile unavailable</strong>
-          )}
-        </div>
-      </div>
-
-      <dl className="hooma-now-ride-detail__facts">
-        <div>
-          <dt>Pickup</dt>
-          <dd>{item.pickupAreaLabel}</dd>
-        </div>
-        <div>
-          <dt>Departure</dt>
-          <dd>{rideTimeLabel(item.desiredDepartureAt)}</dd>
-        </div>
-        <div>
-          <dt>Passengers</dt>
-          <dd>{item.passengerCount}</dd>
-        </div>
-        <div>
-          <dt>Terms</dt>
-          <dd>{compensationLabel(item)}</dd>
-        </div>
-      </dl>
-
-      {item.note ? <p className="hooma-now-ride-detail__note">{item.note}</p> : null}
-
-      <a
-        className="ride-link"
-        href={`/rides/requests/${encodeURIComponent(item.id)}?community=${encodeURIComponent(communityId)}`}
-      >
-        Open Ride request details
-      </a>
-
-      {interaction && !interaction.canWhistle ? (
-        <p className="hooma-now-ride-detail__state">This is your Ride request.</p>
-      ) : null}
-
-      {interaction ? (
-        <RideWhistleBoard rideRequestId={item.id} canCompose={interaction.canWhistle} />
-      ) : null}
-
-      {error && interaction ? (
-        <p className="hooma-now-ride-detail__state is-error">{error}</p>
-      ) : null}
+    <div className="home-now__sections" ref={sections}>
+      {rails.map(({ title, slides }, index) => (
+        <HomeNowLane
+          key={title}
+          title={title}
+          slides={slides}
+          onFocusedLaneRemoved={onFocusedLaneRemoved}
+        >
+          {index === 0 ? controls : null}
+        </HomeNowLane>
+      ))}
     </div>
   );
 }
 
-function rideToHoomaNowItem(
-  item: RideRequestCommunityFeedItem,
-  communityId: string,
-): HoomaNowFeedItem {
-  return {
-    id: `ride-request-${item.id}`,
-    title: `NEEDS A RIDE · ${destinationLabel(item.destination)}`,
-    summary: rideSummary(item),
-    sourceLabel: "Ride",
-    urgency: "ACTIVE",
-    startsAt: item.desiredDepartureAt,
-    endsAt: item.expiresAt,
-    occurredAt: item.createdAt,
-    context: {
-      communityName: null,
-      city: null,
-      houma: null,
-    },
-    detailRows: [
-      `Request ID ${item.id}`,
-      rideTimeRemaining(item),
-      item.note ? `Note: ${item.note}` : "Public pickup area only",
-    ],
-    actionLabel: "View ride request",
-    expansion: <CommunityRideRequestExpansion communityId={communityId} item={item} />,
-  };
-}
-
-function nextRideExpiryDelay(items: readonly RideRequestCommunityFeedItem[]): number | null {
-  const now = Date.now();
-  const nextExpiry = items
-    .map((item) => new Date(item.expiresAt).getTime())
-    .filter((time) => Number.isFinite(time) && time > now)
-    .sort((left, right) => left - right)[0];
-  if (!nextExpiry) return null;
-  return Math.max(1000, nextExpiry - now + 250);
-}
-
-export function HoomaNowSection() {
-  const { api, transport } = useHoomaFrontend();
-  const discoveryApi = useMemo(() => createDiscoveryApi(transport), [transport]);
-  const [items, setItems] = useState<DiscoveryNowItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [focusCommunityId, setFocusCommunityId] = useState<string | undefined>();
-  const [focusReady, setFocusReady] = useState(false);
-  const refreshSeconds = useRef(30);
-
-  useEffect(() => {
-    let active = true;
-    void api.identity
-      .meOptional()
-      .then((me) => {
-        if (active) setFocusCommunityId(me?.communities[0]?.id);
-      })
-      .catch(() => {
-        if (active) setFocusCommunityId(undefined);
-      })
-      .finally(() => {
-        if (active) setFocusReady(true);
-      });
+function HomeNowLane({
+  title,
+  slides,
+  children,
+  onFocusedLaneRemoved,
+}: {
+  readonly title: HomeNowRail;
+  readonly slides: readonly DiscoveryNowItem[];
+  readonly children: ReactNode;
+  readonly onFocusedLaneRemoved: (title: HomeNowRail) => void;
+}) {
+  const { t, language } = useHoomaTranslation();
+  const { t: home } = useHoomaTranslation("home");
+  const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const lane = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const section = lane.current;
     return () => {
-      active = false;
+      if (section?.contains(document.activeElement)) onFocusedLaneRemoved(title);
     };
-  }, [api]);
-
-  const load = useCallback(
-    async (showLoading = false) => {
-      if (showLoading) setLoading(true);
-      try {
-        const response = await discoveryApi.now(30, focusCommunityId);
-        setItems(response.items);
-        refreshSeconds.current = response.refreshAfterSeconds;
-        setError("");
-      } catch (reason) {
-        setError(messageFrom(reason));
-      } finally {
-        if (showLoading) setLoading(false);
-      }
-    },
-    [discoveryApi, focusCommunityId],
-  );
-
-  useEffect(() => {
-    if (!focusReady) return;
-    let active = true;
-    let timer = 0;
-
-    const refresh = async (showLoading = false) => {
-      if (!active) return;
-      await load(showLoading);
-      if (!active) return;
-      timer = window.setTimeout(() => {
-        if (document.visibilityState === "visible") void refresh(false);
-        else timer = window.setTimeout(() => void refresh(false), refreshSeconds.current * 1000);
-      }, refreshSeconds.current * 1000);
-    };
-
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") void load(false);
-    };
-
-    void refresh(true);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [focusReady, load]);
-
+  }, [onFocusedLaneRemoved, title]);
   return (
-    <section className="hooma-now" aria-labelledby="hooma-now-title">
-      <header className="hooma-now__header">
-        <div>
-          <p className="hooma-now__eyebrow">LIVE AROUND YOU</p>
-          <h2 id="hooma-now-title" className="hooma-now__title">
-            HOOMA NOW
-          </h2>
-          <p className="hooma-now__intro">
-            {focusCommunityId
-              ? "Your HOOMA first, then what’s happening across HOOMA right now."
-              : "What’s happening across HOOMA right now."}
-          </p>
-        </div>
-        <span className="hooma-now__live" aria-label="Live activity feed">
-          <span aria-hidden="true" /> LIVE
-        </span>
+    <section className="community-now" aria-labelledby={headingId} ref={lane}>
+      <header className="home-now__heading">
+        <h2 id={headingId} ref={heading} data-home-now-rail={title} tabIndex={-1}>
+          {title}
+        </h2>
+        {title === "HOOMA NOW" ? (
+          <span className="hooma-now__live" role="img" aria-label={home("now.liveLabel")}>
+            <span aria-hidden="true" /> {home("now.live")}
+          </span>
+        ) : null}
       </header>
-
-      {loading ? <p className="hooma-now__state">Finding what’s happening now…</p> : null}
-      {!loading && error && items.length === 0 ? (
-        <div className="hooma-now__state hooma-now__state--error" role="status">
-          <p>{error}</p>
-          <button type="button" onClick={() => void load(true)}>
-            Try again
-          </button>
-        </div>
-      ) : null}
-      {!loading && !error && items.length === 0 ? (
-        <p className="hooma-now__state">Nothing urgent is happening right now. Check back soon.</p>
-      ) : null}
-      {items.length > 0 ? <HoomaNowFeed items={items} /> : null}
-      {error && items.length > 0 ? (
-        <p className="hooma-now__refresh-warning" role="status">
-          Live refresh paused. Showing the latest activity we have.
-        </p>
-      ) : null}
-    </section>
-  );
-}
-
-export function CommunityHoomaNowSection({ communityId }: { readonly communityId: string }) {
-  const { transport, protectedError } = useHoomaFrontend();
-  const rideApi = useMemo(() => createRideApi(transport), [transport]);
-  const [rideItems, setRideItems] = useState<RideRequestCommunityFeedItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const visibleRideItems = useMemo(() => filterLiveRideItems(rideItems), [rideItems]);
-  const feedItems = useMemo(
-    () => visibleRideItems.map((item) => rideToHoomaNowItem(item, communityId)),
-    [communityId, visibleRideItems],
-  );
-
-  const load = useCallback(
-    async (showLoading = false) => {
-      if (showLoading) setLoading(true);
-      try {
-        const response = await rideApi.listCommunityRequests(communityId, { limit: 30 });
-        setRideItems(filterLiveRideItems(response.items));
-        setError("");
-      } catch (reason) {
-        setError(protectedError(reason, "Unable to load HOOMA NOW"));
-      } finally {
-        if (showLoading) setLoading(false);
-      }
-    },
-    [communityId, protectedError, rideApi],
-  );
-
-  useEffect(() => {
-    let active = true;
-    let timer = 0;
-    const refresh = async (showLoading = false) => {
-      if (!active) return;
-      await load(showLoading);
-      if (!active) return;
-      timer = window.setTimeout(() => void refresh(false), 30000);
-    };
-    void refresh(true);
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") void load(false);
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [load]);
-
-  useEffect(() => {
-    const delay = nextRideExpiryDelay(visibleRideItems);
-    if (!delay) return;
-    const timer = window.setTimeout(() => {
-      setRideItems((current) => filterLiveRideItems(current));
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [visibleRideItems]);
-
-  return (
-    <section className="hooma-now hooma-now--community" aria-labelledby="community-hooma-now-title">
-      <header className="hooma-now__header">
-        <div>
-          <p className="hooma-now__eyebrow">MEMBERS LIVE FEED</p>
-          <h2 id="community-hooma-now-title" className="hooma-now__title">
-            HOOMA NOW
-          </h2>
-          <p className="hooma-now__intro">
-            Active Ride requests shared with this HOOMA appear here while open and unexpired.
-          </p>
-        </div>
-        <span className="hooma-now__live" aria-label="Live community activity feed">
-          <span aria-hidden="true" /> LIVE
-        </span>
-      </header>
-
-      {loading ? <p className="hooma-now__state">Finding live HOOMA activity…</p> : null}
-      {!loading && error && feedItems.length === 0 ? (
-        <div className="hooma-now__state hooma-now__state--error" role="status">
-          <p>{error}</p>
-          <button type="button" onClick={() => void load(true)}>
-            Try again
-          </button>
-        </div>
-      ) : null}
-      {!loading && !error && feedItems.length === 0 ? (
-        <p className="hooma-now__state">No live Ride requests in HOOMA NOW right now.</p>
-      ) : null}
-      {feedItems.length > 0 ? <HoomaNowFeed items={feedItems} /> : null}
-      {error && feedItems.length > 0 ? (
-        <p className="hooma-now__refresh-warning" role="status">
-          Live refresh paused. Showing the latest activity we have.
-        </p>
-      ) : null}
+      {children}
+      <NowRail
+        slides={slides}
+        language={language}
+        fallbackFocus={heading}
+        labels={{
+          activities: t("nowBoard.boardActivities"),
+          visible: t("nowBoard.boardVisible"),
+          previous: t("nowBoard.boardPrevious"),
+          next: t("nowBoard.boardNext"),
+        }}
+        renderSlide={(item, isActive) => <HomeNowCard item={item} isActive={isActive} />}
+      />
     </section>
   );
 }

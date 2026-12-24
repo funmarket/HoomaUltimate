@@ -29,6 +29,16 @@ function playAccess(overrides: Partial<EventAccessRecord> = {}): EventAccessReco
   };
 }
 
+function genericAccess(overrides: Partial<EventAccessRecord> = {}): EventAccessRecord {
+  return playAccess({
+    type: "WATCH",
+    playVisibility: null,
+    playFormat: null,
+    watchKind: "MATCH",
+    ...overrides,
+  });
+}
+
 function repositoryStub(
   accessRecord: EventAccessRecord,
   rsvp: { status: string } | null,
@@ -36,6 +46,7 @@ function repositoryStub(
   return {
     access: async () => accessRecord,
     canAccessPlay: async () => true,
+    canViewCancelledPlay: async () => true,
     getRsvp: async () => rsvp as never,
   } as unknown as EventRepository;
 }
@@ -46,7 +57,11 @@ function serviceFor(
 ): EventService {
   return new EventService(
     repositoryStub(accessRecord, rsvp),
-    {} as CommunityService,
+    {
+      requireCoach: async () => {
+        throw Object.assign(new Error("Coach required"), { code: "COMMUNITY_COACH_REQUIRED" });
+      },
+    } as unknown as CommunityService,
     {} as PlaceService,
   );
 }
@@ -80,11 +95,12 @@ test("Event check-in policy opens exactly at T-60 and has no closing cutoff", ()
 });
 
 test("Event participation state uses exact creator identity", async () => {
-  const access = playAccess({ createdByUserId: "actual-creator" });
+  const access = genericAccess({ createdByUserId: "actual-creator" });
   const manager = await participationActions("coach-who-did-not-create", access, null);
   const creator = await participationActions("actual-creator", access, null);
 
   assert.equal(manager.isCreator, false);
+  assert.equal(manager.canManage, false);
   assert.equal(manager.canJoin, true);
   assert.equal(manager.canCancelRsvp, false);
   assert.equal(manager.canCheckIn, false);
@@ -92,6 +108,7 @@ test("Event participation state uses exact creator identity", async () => {
   assert.equal(manager.checkInUnavailableReason, "NO_RSVP");
 
   assert.equal(creator.isCreator, true);
+  assert.equal(creator.canManage, true);
   assert.equal(creator.canJoin, false);
   assert.equal(creator.canCancelRsvp, false);
   assert.equal(creator.canCheckIn, false);
@@ -101,25 +118,25 @@ test("Event participation state uses exact creator identity", async () => {
 
 test("Event participation actions cover RSVP and lifecycle states", async () => {
   const confirmed = { status: "CONFIRMED" };
-  const tooEarly = await participationActions("player", playAccess(), confirmed);
+  const tooEarly = await participationActions("player", genericAccess(), confirmed);
   assert.equal(tooEarly.canCancelRsvp, true);
   assert.equal(tooEarly.canCheckIn, false);
   assert.equal(tooEarly.checkInUnavailableReason, "TOO_EARLY");
 
-  const openAccess = playAccess({ startsAt: new Date(Date.now() + 30 * 60_000) });
+  const openAccess = genericAccess({ startsAt: new Date(Date.now() + 30 * 60_000) });
   const open = await participationActions("player", openAccess, confirmed);
   assert.equal(open.canCheckIn, true);
   assert.equal(open.canCancelRsvp, true);
   assert.equal(open.checkInUnavailableReason, null);
 
-  const waitlisted = await participationActions("player", playAccess(), {
+  const waitlisted = await participationActions("player", genericAccess(), {
     status: "WAITLISTED",
   });
   assert.equal(waitlisted.canCheckIn, false);
   assert.equal(waitlisted.canCancelRsvp, true);
   assert.equal(waitlisted.checkInUnavailableReason, "WAITLISTED");
 
-  const cancelled = await participationActions("player", playAccess(), {
+  const cancelled = await participationActions("player", genericAccess(), {
     status: "CANCELLED",
   });
   assert.equal(cancelled.canJoin, true);
@@ -135,7 +152,7 @@ test("Event participation actions cover RSVP and lifecycle states", async () => 
   assert.equal(attended.canCheckIn, false);
   assert.equal(attended.checkInUnavailableReason, "ALREADY_ATTENDED");
 
-  const inactiveAccess = playAccess({
+  const inactiveAccess = genericAccess({
     status: "CANCELLED",
     startsAt: new Date(Date.now() + 30 * 60_000),
   });
@@ -164,9 +181,12 @@ test("Event frontend consumers use canonical participation actions", async () =>
 
   assert.match(checkInPage, /eventApi\s*\.myRsvp\(eventId\)/);
   assert.match(checkInPage, /setActions\(result\.actions\)/);
-  assert.match(checkInPage, /if \(!actions\?\.canCheckIn\) return/);
-  assert.match(checkInPage, /Location is optional/);
-  assert.match(checkInPage, /runCheckIn\(undefined, undefined/);
+  assert.match(checkInPage, /if \(!actions\?\.canCheckIn \|\| submission\.current\) return/);
+  assert.match(checkInPage, /t\("locationOptionalRsvp"\)/);
+  assert.match(
+    checkInPage,
+    /eventApi\.checkIn\(eventId, point\?\.latitude, point\?\.longitude, signal\)/,
+  );
 
   assert.match(placeDetail, /eventsApi\.myRsvp\(eventId\)/);
   assert.match(placeDetail, /setParticipationActions\(result\.actions\)/);
@@ -186,4 +206,11 @@ test("repository enforces T-60 without a post-start cutoff", async () => {
   assert.doesNotMatch(checkInSource, /checkedInAt > event\.startsAt/);
   assert.doesNotMatch(checkInSource, /endsAt/);
   assert.doesNotMatch(checkInSource, /type !== "PLAY"/);
+});
+
+test("Play participation never offers player self check-in; the organizer records attendance", async () => {
+  const open = playAccess({ startsAt: new Date(Date.now() + 30 * 60_000) });
+  const player = await participationActions("player", open, { status: "CONFIRMED" });
+  assert.equal(player.canCheckIn, false);
+  assert.equal(player.checkInUnavailableReason, "ORGANIZER_RECORDS");
 });

@@ -1,3 +1,4 @@
+import { useAthletesText } from "./use-athletes-text";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
 import type { HelpRequest } from "@hooma/contracts/requests";
@@ -7,6 +8,7 @@ import { RequestFeed } from "../requests/RequestFeed";
 import { RequestTaxonomyFilters } from "../requests/RequestTaxonomyFilters";
 
 export function AthletesRequestsPane() {
+  const { t, language } = useAthletesText();
   const { api, transport, protectedError } = useHoomaFrontend();
   const requestsApi = useMemo(() => createRequestsApi(transport), [transport]);
   const [taxonomy, setTaxonomy] = useState<HelpTaxonomyResponse | null>(null);
@@ -139,13 +141,13 @@ export function AthletesRequestsPane() {
       <div className="athletes-requests__heading">
         <div>
           <p className="eyebrow">Requests</p>
-          <h2 id="athletes-requests-title">What athletes need</h2>
+          <h2 id="athletes-requests-title">{t("athleteNeeds")}</h2>
         </div>
         <a
           className="button athletes-action athletes-action--primary"
           href="/requests/new?surface=ATHLETES"
         >
-          Create Request
+          {t("createRequest")}
         </a>
       </div>
 
@@ -162,7 +164,7 @@ export function AthletesRequestsPane() {
         items={items}
         loadImage={loadCardImage}
         loading={loading || !taxonomy}
-        error={error}
+        error={error && language !== "en" ? t("loadRequestsError") : error}
         nextCursor={nextCursor}
         loadingMore={loadingMore}
         filtered={Boolean(

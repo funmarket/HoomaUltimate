@@ -1,3 +1,7 @@
+import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import { calculateVenueDirections } from "../../routing/application/calculate-venue-directions.js";
+import type { RoutingProvider } from "../../routing/application/routing-provider.js";
 import { randomUUID } from "node:crypto";
 import {
   ATHLETES_PHOTO_MAX_BYTES,
@@ -48,6 +52,7 @@ function serialize(record: AthletesCalendarRecord): AthletesCalendarEntry {
     title: record.title,
     description: record.description,
     location: record.location,
+    meetingPoint: record.meetingPoint ?? null,
     photoUrl: record.photoUrl,
     photoMediaId: record.photoMediaId,
     startsAt: record.startsAt.toISOString(),
@@ -132,6 +137,14 @@ async function resolveNewMedia(
   return media;
 }
 
+/**
+ * Answered by the Pitch owner at bootstrap: is this entry the Calendar copy of a booked pitch?
+ * Such an entry keeps the reservation's time and place.
+ */
+export interface AthletesReservationEntries {
+  isReservationEntry(entryId: string): Promise<boolean>;
+}
+
 export class AthletesCalendarService {
   constructor(
     private readonly authorization: AthletesContentAuthorizer,
@@ -140,6 +153,8 @@ export class AthletesCalendarService {
     private readonly storage: ObjectStorage | null,
     private readonly mediaStorageScope: MediaStorageScope | null,
     private readonly processor: AthletesCalendarMediaProcessor,
+    private readonly drivingRoutes?: RoutingProvider,
+    private readonly reservationEntries?: AthletesReservationEntries,
   ) {}
 
   async list(
@@ -161,6 +176,38 @@ export class AthletesCalendarService {
       userId,
     );
     return { items: page.items.map(serializeView), nextCursor: page.nextCursor };
+  }
+
+  async getDirectionsVenue(
+    userId: string,
+    athletesCommunityId: string,
+    entryId: string,
+  ): Promise<DirectionsVenue | null> {
+    await this.authorization.requireMemberContent(userId, athletesCommunityId);
+    const entry = await this.repository.getForCommunity(athletesCommunityId, entryId);
+    if (!entry || entry.cancelledAt || !entry.meetingPoint) return null;
+    const { latitude, longitude, label } = entry.meetingPoint;
+    return {
+      coordinates: { latitude, longitude },
+      label,
+      address: label,
+      routingAvailable: this.drivingRoutes !== undefined,
+    };
+  }
+
+  getDrivingDirections(
+    userId: string,
+    athletesCommunityId: string,
+    entryId: string,
+    origin: GeographicCoordinates,
+    signal: AbortSignal,
+  ): Promise<DrivingDirectionsResult> {
+    return calculateVenueDirections(
+      this.drivingRoutes,
+      () => this.getDirectionsVenue(userId, athletesCommunityId, entryId),
+      origin,
+      signal,
+    );
   }
 
   async uploadMedia(
@@ -336,6 +383,7 @@ export class AthletesCalendarService {
           title: input.title,
           description: input.description ?? null,
           location: input.location ?? null,
+          meetingPoint: input.meetingPoint ?? null,
           ...mediaFields(media, input.photoUrl ?? null),
           startsAt,
           endsAt,
@@ -370,6 +418,18 @@ export class AthletesCalendarService {
           "Cancelled Athletes Calendar entries cannot be edited",
         );
       }
+      const movesReservation =
+        input.startsAt !== undefined ||
+        input.endsAt !== undefined ||
+        input.timezone !== undefined ||
+        input.location !== undefined ||
+        input.meetingPoint !== undefined;
+      if (movesReservation && (await this.reservationEntries?.isReservationEntry(entryId))) {
+        throw new AthletesError(
+          "ATHLETES_CALENDAR_ENTRY_RESERVATION_LOCKED",
+          "This entry follows a booked pitch; its time and place cannot be changed",
+        );
+      }
       const startsAt = input.startsAt ? new Date(input.startsAt) : current.startsAt;
       const endsAt = input.endsAt ? new Date(input.endsAt) : current.endsAt;
       requireValidInterval(startsAt, endsAt);
@@ -386,6 +446,7 @@ export class AthletesCalendarService {
         title: input.title ?? current.title,
         description: input.description === undefined ? current.description : input.description,
         location: input.location === undefined ? current.location : input.location,
+        meetingPoint: input.meetingPoint === undefined ? current.meetingPoint : input.meetingPoint,
         ...mediaFields(nextMedia, nextPhotoUrl),
         startsAt,
         endsAt,

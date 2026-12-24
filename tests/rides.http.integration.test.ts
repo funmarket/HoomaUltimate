@@ -4,6 +4,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { expireDueRides } from "../apps/worker/src/rides/ride-expiry.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride HTTP integration tests");
@@ -225,10 +226,26 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
       "RIDE_OFFER_MANAGE_FORBIDDEN",
     );
 
-    const join = await fetch(`${base}/api/v1/rides/offers/${offer.id}/participations`, {
+    const legacyJoin = await fetch(`${base}/api/v1/rides/offers/${offer.id}/participations`, {
       method: "POST",
       headers: headers(passenger.cookie),
       body: JSON.stringify({ seatCount: 1 }),
+    });
+    assert.equal(legacyJoin.status, 409);
+    assert.equal(
+      ((await legacyJoin.json()) as { error: { code: string } }).error.code,
+      "RIDE_OFFER_TERMS_CHANGED",
+    );
+    const missingVersionReadback = await fetch(
+      `${base}/api/v1/rides/offers/${offer.id}/participations/me`,
+      { headers: headers(passenger.cookie) },
+    );
+    assert.equal(missingVersionReadback.status, 404);
+
+    const join = await fetch(`${base}/api/v1/rides/offers/${offer.id}/participations`, {
+      method: "POST",
+      headers: headers(passenger.cookie),
+      body: JSON.stringify({ seatCount: 1, termsVersion: 1 }),
     });
     assert.equal(join.status, 201);
     const participation = (await join.json()) as {
@@ -674,7 +691,7 @@ test("Ride My Rides reconstructs authenticated actor activity without leaking pr
       const response = await fetch(`${base}/api/v1/rides/offers/${offerId}/participations`, {
         method: "POST",
         headers: headers(cookie),
-        body: JSON.stringify({ seatCount: 1 }),
+        body: JSON.stringify({ seatCount: 1, termsVersion: 1 }),
       });
       assert.equal(response.status, 201);
       return (await response.json()) as { id: string };
@@ -691,7 +708,7 @@ test("Ride My Rides reconstructs authenticated actor activity without leaking pr
       {
         method: "POST",
         headers: headers(passengerA.cookie),
-        body: JSON.stringify({ seatCount: 1 }),
+        body: JSON.stringify({ seatCount: 1, termsVersion: 1 }),
       },
     );
     assert.equal(participationResponse.status, 201);
@@ -859,6 +876,652 @@ test("Ride My Rides reconstructs authenticated actor activity without leaking pr
       await db.telegramIdentity.deleteMany({ where: { userId: { in: createdUserIds } } });
       await db.userPresentation.deleteMany({ where: { userId: { in: createdUserIds } } });
       await db.user.deleteMany({ where: { id: { in: createdUserIds } } });
+    }
+  }
+});
+
+test("Ride endpoint policy is enforced on the HTTP API and immutable on edit", async () => {
+  const container = createRideTestContainer();
+  const app = createApp(config, container);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const requester = await register(base, `policy${Date.now().toString(36)}`);
+  const pickupPoint = { label: "Ma position", latitude: 36.852, longitude: 10.191 };
+
+  const createBody = (overrides: Record<string, unknown>) => ({
+    destination: { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" },
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: futureDate(120),
+    passengerCount: 1,
+    compensationTerms: { type: "FREE" },
+    expiresAt: futureDate(60),
+    note: null,
+    ...overrides,
+  });
+
+  try {
+    // Each bypass is refused with its own code and leaves no ride behind.
+    const bypasses: ReadonlyArray<readonly [string, Record<string, unknown>, string]> = [
+      [
+        "HOOMA destination on a custom stadium",
+        { context: "GENERAL", endpointPolicy: "HOOMA_PLACE_DESTINATION" },
+        "RIDE_HOOMA_PLACE_DESTINATION_NOT_ELIGIBLE",
+      ],
+      [
+        "HOOMA pickup from a device point",
+        { context: "GENERAL", endpointPolicy: "HOOMA_PLACE_PICKUP", pickupLocation: pickupPoint },
+        "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE",
+      ],
+      [
+        "Pick Me Up without a device point",
+        { context: "GENERAL", endpointPolicy: "CURRENT_LOCATION_PICKUP" },
+        "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+      ],
+      [
+        "Pick Me Up on a Match Day context",
+        {
+          context: "MATCHDAY",
+          endpointPolicy: "CURRENT_LOCATION_PICKUP",
+          pickupLocation: pickupPoint,
+        },
+        "RIDE_ENDPOINT_POLICY_CONTEXT_REQUIRED",
+      ],
+      [
+        "Pick Me Up combined with a Match Day leg",
+        {
+          context: "MATCHDAY",
+          matchDayLeg: "TO_GAME",
+          endpointPolicy: "CURRENT_LOCATION_PICKUP",
+          pickupLocation: pickupPoint,
+        },
+        "RIDE_JOURNEY_CONFLICT",
+      ],
+    ];
+    for (const [label, overrides, code] of bypasses) {
+      const response = await fetch(`${base}/api/v1/rides/requests`, {
+        method: "POST",
+        headers: headers(requester.cookie),
+        body: JSON.stringify(createBody(overrides)),
+      });
+      const payload = (await response.json()) as { error?: { code?: string } };
+      assert.equal(response.status, 400, label);
+      assert.equal(payload.error?.code, code, label);
+    }
+    assert.equal(
+      await db.rideRequest.count({ where: { requesterUserId: requester.userId } }),
+      0,
+      "a refused bypass must not persist a ride",
+    );
+
+    const created = await fetch(`${base}/api/v1/rides/requests`, {
+      method: "POST",
+      headers: headers(requester.cookie),
+      body: JSON.stringify(
+        createBody({
+          context: "GENERAL",
+          endpointPolicy: "CURRENT_LOCATION_PICKUP",
+          pickupLocation: pickupPoint,
+        }),
+      ),
+    });
+    assert.equal(created.status, 201);
+    const ride = (await created.json()) as { id: string; endpointPolicy: string | null };
+    assert.equal(ride.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+    const stored = await db.rideRequest.findUniqueOrThrow({ where: { id: ride.id } });
+    assert.equal(stored.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+    assert.equal(stored.matchDayLeg, null);
+
+    // The policy is immutable: it cannot be sent, restated, moved to another context or removed.
+    const policyEdit = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({ endpointPolicy: null }),
+    });
+    assert.equal(policyEdit.status, 400);
+    const contextEdit = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({ context: "MATCHDAY" }),
+    });
+    assert.equal(contextEdit.status, 409);
+    assert.equal(
+      ((await contextEdit.json()) as { error?: { code?: string } }).error?.code,
+      "RIDE_ENDPOINT_POLICY_IMMUTABLE",
+    );
+
+    // An unrelated edit keeps the stored device point.
+    const noteEdit = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({ note: "Ask at the gate" }),
+    });
+    assert.equal(noteEdit.status, 200, await noteEdit.clone().text());
+    const afterNote = await db.rideRequest.findUniqueOrThrow({ where: { id: ride.id } });
+    assert.equal(afterNote.pickupLatitude?.toNumber(), pickupPoint.latitude);
+    assert.equal(afterNote.pickupLongitude?.toNumber(), pickupPoint.longitude);
+    assert.equal(afterNote.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+
+    // An explicit replacement with a fresh point is the only way to change the stored pickup.
+    const replaced = await fetch(`${base}/api/v1/rides/requests/${ride.id}`, {
+      method: "PATCH",
+      headers: headers(requester.cookie),
+      body: JSON.stringify({
+        pickupLocation: { label: "Nouvelle position", latitude: 36.861, longitude: 10.2 },
+      }),
+    });
+    assert.equal(replaced.status, 200);
+    const afterReplace = await db.rideRequest.findUniqueOrThrow({ where: { id: ride.id } });
+    assert.equal(afterReplace.pickupLatitude?.toNumber(), 36.861);
+    assert.equal(afterReplace.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+
+    await db.rideRequest.deleteMany({ where: { requesterUserId: requester.userId } });
+  } finally {
+    server.close();
+    await db.webSession.deleteMany({ where: { userId: requester.userId } });
+    await db.webCredential.deleteMany({ where: { userId: requester.userId } });
+    await db.userPresentation.deleteMany({ where: { userId: requester.userId } });
+    await db.user.deleteMany({ where: { id: requester.userId } });
+  }
+});
+
+test("shared geolocation retains member authorization, Ride compatibility and owning venue writes", async () => {
+  const container = createRideTestContainer();
+  const calls: string[] = [];
+  const point = { label: "Public venue gate", latitude: 36.8, longitude: 10.17 };
+  container.locationProvider.searchLocations = async (query) => {
+    calls.push(query);
+    if (query === "Unavailable") throw new Error("Not a public provider diagnostic");
+    return query === "Empty" ? [] : [point];
+  };
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const users: string[] = [];
+  const venueIds: string[] = [];
+  const suffix = Date.now().toString(36);
+  try {
+    const endpoint = "/api/v1/geolocation/search";
+    const send = (path: string, body: unknown, cookie = "", method = "POST") =>
+      fetch(base + path, { method, headers: headers(cookie), body: JSON.stringify(body) });
+    assert.equal((await send(endpoint, { query: "Public venue" })).status, 401);
+    const owner = await register(base, `geo-owner-${suffix}`);
+    const other = await register(base, `geo-other-${suffix}`);
+    users.push(owner.userId, other.userId);
+    const result = await send(endpoint, { query: " Public venue " }, owner.cookie);
+    assert.equal(result.status, 200);
+    assert.match(result.headers.get("cache-control") ?? "", /private, no-store/);
+    assert.deepEqual(await result.json(), [point]);
+    const legacy = await send(
+      "/api/v1/rides/locations/search",
+      { query: "Public venue" },
+      owner.cookie,
+    );
+    assert.equal(legacy.status, 200);
+    assert.deepEqual(await legacy.json(), [point]);
+    assert.deepEqual(calls, ["Public venue", "Public venue"]);
+    const invalid = await send(endpoint, { query: "", latitude: 1, longitude: 2 }, owner.cookie);
+    assert.equal(invalid.status, 400);
+    assert.deepEqual(calls, ["Public venue", "Public venue"]);
+    assert.deepEqual(await (await send(endpoint, { query: "Empty" }, owner.cookie)).json(), []);
+    const failure = await send(endpoint, { query: "Unavailable" }, owner.cookie);
+    assert.equal(failure.status, 503);
+    assert.match(failure.headers.get("cache-control") ?? "", /private, no-store/);
+    assert.equal((await failure.json()).error.code, "GEOLOCATION_UNAVAILABLE");
+
+    for (const isPitch of [false, true]) {
+      const name = (isPitch ? "Pitch fixture " : "Place fixture ") + suffix;
+      const venue = {
+        name,
+        address: point.label,
+        latitude: point.latitude,
+        longitude: point.longitude,
+      };
+      const created = await send(
+        isPitch ? "/api/v1/pitch/suggestions" : "/api/v1/places",
+        isPitch ? { place: venue } : venue,
+        owner.cookie,
+      );
+      assert.equal(created.status, 201, await created.clone().text());
+      const { place, status } = await created.json();
+      venueIds.push(place.id);
+      assert.equal(status, "PENDING");
+      assert.deepEqual(
+        [place.address, place.latitude, place.longitude],
+        [point.label, 36.8, 10.17],
+      );
+
+      // Fixture moderation only. The listing edit remains subject to real authorization.
+      await db.place.update({ where: { id: place.id }, data: { moderationStatus: "APPROVED" } });
+      if (isPitch) {
+        await db.placeCapability.updateMany({
+          where: { placeId: place.id, kind: "PITCH" },
+          data: { status: "APPROVED" },
+        });
+      } else {
+        await db.placeOwnership.create({
+          data: {
+            placeId: place.id,
+            userId: owner.userId,
+            verifiedByUserId: other.userId,
+          },
+        });
+      }
+      const path = `/api/v1/places/${place.id}${isPitch ? "/pitch-listing" : ""}`;
+      const update = { address: "Corrected venue gate", latitude: 0, longitude: 0 };
+      assert.equal((await send(path, update, other.cookie, "PATCH")).status, 403);
+      const save = await send(path, update, owner.cookie, "PATCH");
+      assert.equal(save.status, 200, await save.clone().text());
+      const row = await db.place.findUniqueOrThrow({ where: { id: place.id } });
+      assert.deepEqual(
+        [row.address, Number(row.latitude), Number(row.longitude)],
+        ["Corrected venue gate", 0, 0],
+      );
+
+      const publicRead = await fetch(
+        base + `/api/public/v1/${isPitch ? "pitch" : "places"}/${place.id}`,
+      );
+      assert.equal(publicRead.status, 200, await publicRead.clone().text());
+      const payload = await publicRead.json();
+      const publicVenue = isPitch ? payload.place : payload;
+      assert.deepEqual(
+        [publicVenue.address, publicVenue.latitude, publicVenue.longitude],
+        ["Corrected venue gate", 0, 0],
+      );
+    }
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await db.place.deleteMany({ where: { id: { in: venueIds } } });
+    await db.webSession.deleteMany({ where: { userId: { in: users } } });
+    await db.webCredential.deleteMany({ where: { userId: { in: users } } });
+    await db.userPresentation.deleteMany({ where: { userId: { in: users } } });
+    await db.user.deleteMany({ where: { id: { in: users } } });
+  }
+});
+
+test("a manual pickup's exact point stays private on public, Community and owner responses", async () => {
+  const container = createRideTestContainer();
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = Date.now().toString(36);
+  const owner = await register(base, `pickup-owner-${suffix}`);
+  const member = await register(base, `pickup-member-${suffix}`);
+  const outsider = await register(base, `pickup-outsider-${suffix}`);
+  const exact = { label: "Stade Olympique, Gate 4", latitude: 36.8065, longitude: 10.1815 };
+  const publicArea = "Rades public area";
+  const community = await db.community.create({
+    data: {
+      slug: `pickup-privacy-${suffix}`,
+      name: "Pickup privacy Community",
+      visibility: "PRIVATE",
+      status: "ACTIVE",
+      createdByUserId: owner.userId,
+      joinPolicy: "APPROVAL_REQUIRED",
+    },
+  });
+  await db.communityMembership.createMany({
+    data: [
+      { communityId: community.id, userId: owner.userId, role: "FOUNDER" },
+      { communityId: community.id, userId: member.userId, role: "MEMBER" },
+    ],
+  });
+  const created: string[] = [];
+  try {
+    const create = async (audience: Record<string, unknown>) => {
+      const response = await fetch(`${base}/api/v1/rides/requests`, {
+        method: "POST",
+        headers: headers(owner.cookie),
+        body: JSON.stringify({
+          context: "GENERAL",
+          destination: { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" },
+          pickupAreaLabel: publicArea,
+          pickupLocation: exact,
+          desiredDepartureAt: futureDate(120),
+          passengerCount: 1,
+          compensationTerms: { type: "FREE" },
+          expiresAt: futureDate(60),
+          note: null,
+          audience,
+        }),
+      });
+      assert.equal(response.status, 201, await response.clone().text());
+      const ride = (await response.json()) as { id: string };
+      created.push(ride.id);
+      return ride.id;
+    };
+    const globalId = await create({ scope: "GLOBAL" });
+    const communityId = await create({
+      scope: "COMMUNITY",
+      selection: "ONE",
+      communityId: community.id,
+    });
+
+    const exactForms = [exact.label, String(exact.latitude), String(exact.longitude)];
+    const assertNoExactPickup = (text: string, surface: string) => {
+      assert.doesNotMatch(text, /"pickupLocation"/, `${surface} exposes no private point`);
+      for (const value of exactForms)
+        assert.equal(text.includes(value), false, `${surface} exposes "${value}"`);
+    };
+
+    // Public discovery: the coarse area only.
+    const publicList = await fetch(`${base}/api/public/v1/rides/requests?limit=50`);
+    const publicText = await publicList.text();
+    assert.equal(publicList.status, 200);
+    const publicItem = (
+      JSON.parse(publicText).items as { id: string; pickupAreaLabel: string }[]
+    ).find((item) => item.id === globalId);
+    assert.equal(publicItem?.pickupAreaLabel, publicArea);
+    assertNoExactPickup(publicText, "public discovery");
+
+    // Community members: the same coarse area, and outsiders are refused the feed entirely.
+    const feed = await fetch(`${base}/api/v1/rides/communities/${community.id}/requests`, {
+      headers: headers(member.cookie),
+    });
+    const feedText = await feed.text();
+    assert.equal(feed.status, 200);
+    const feedItem = (JSON.parse(feedText).items as { id: string; pickupAreaLabel: string }[]).find(
+      (item) => item.id === communityId,
+    );
+    assert.equal(feedItem?.pickupAreaLabel, publicArea);
+    assertNoExactPickup(feedText, "Community feed");
+    const refused = await fetch(`${base}/api/v1/rides/communities/${community.id}/requests`, {
+      headers: headers(outsider.cookie),
+    });
+    assert.equal(refused.status, 403);
+
+    // The owner reads back the exact authorised point and the same coarse area.
+    const manage = await fetch(`${base}/api/v1/rides/requests/${globalId}/manage`, {
+      headers: headers(owner.cookie),
+    });
+    assert.equal(manage.status, 200);
+    const readback = (await manage.json()) as {
+      pickupAreaLabel: string;
+      pickupLocation: typeof exact;
+    };
+    assert.equal(readback.pickupAreaLabel, publicArea);
+    assert.deepEqual(readback.pickupLocation, exact);
+  } finally {
+    server.close();
+    await db.rideRequest.deleteMany({ where: { id: { in: created } } });
+    await db.rideRequestCommunityAudience.deleteMany({ where: { communityId: community.id } });
+    await db.communityMembership.deleteMany({ where: { communityId: community.id } });
+    await db.community.delete({ where: { id: community.id } });
+    for (const user of [owner, member, outsider]) {
+      await db.webSession.deleteMany({ where: { userId: user.userId } });
+      await db.webCredential.deleteMany({ where: { userId: user.userId } });
+      await db.userPresentation.deleteMany({ where: { userId: user.userId } });
+      await db.user.deleteMany({ where: { id: user.userId } });
+    }
+  }
+});
+
+test("the saved pickup reaches the selected driver only through the owner's live, revocable consent", async () => {
+  const container = createRideTestContainer();
+  const server = createApp(config, container).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const suffix = Date.now().toString(36);
+  const owner = await register(base, `share-owner-${suffix}`);
+  const driver = await register(base, `share-driver-${suffix}`);
+  const rival = await register(base, `share-rival-${suffix}`);
+  const stranger = await register(base, `share-stranger-${suffix}`);
+  const exact = { label: "Stade Olympique, Gate 9", latitude: 36.8065, longitude: 10.1815 };
+  const moved = { label: "Rades Station", latitude: 36.7701, longitude: 10.2749 };
+  const created: string[] = [];
+  const api = (cookie: string, path: string, method = "GET", body?: unknown) =>
+    fetch(`${base}/api/v1/rides${path}`, {
+      method,
+      headers: headers(cookie),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  const createRequest = async () => {
+    const response = await api(owner.cookie, "/requests", "POST", {
+      context: "GENERAL",
+      destination: { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" },
+      pickupAreaLabel: "Rades public area",
+      pickupLocation: exact,
+      desiredDepartureAt: futureDate(120),
+      passengerCount: 1,
+      compensationTerms: { type: "FREE" },
+      expiresAt: futureDate(60),
+      note: null,
+      audience: { scope: "GLOBAL" },
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    const id = ((await response.json()) as { id: string }).id;
+    created.push(id);
+    return id;
+  };
+  const respond = (rideRequestId: string, userId: string) =>
+    db.rideRequestDriverResponse.create({
+      data: { rideRequestId, driverUserId: userId },
+      select: { id: true },
+    });
+  const driverState = async (rideRequestId: string, cookie = driver.cookie) => {
+    const response = await api(cookie, `/requests/${rideRequestId}/responses/me`);
+    assert.equal(response.status, 200);
+    return (await response.json()) as {
+      selectionLive: boolean;
+      sharedPickup?: { label: string; latitude: number; longitude: number } | null;
+      response: { meetingPointShared: boolean } | null;
+    };
+  };
+  const sharePath = (rideRequestId: string, responseId: string) =>
+    `/requests/${rideRequestId}/responses/${responseId}/meeting-point-share`;
+  const accept = async (rideRequestId: string, responseId: string) => {
+    const response = await api(
+      owner.cookie,
+      `/requests/${rideRequestId}/responses/${responseId}/accept`,
+      "POST",
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+  };
+  const pickupAnywhere = (text: string) =>
+    [exact.label, String(exact.latitude), String(exact.longitude)].some((v) => text.includes(v));
+  try {
+    const requestId = await createRequest();
+    const chosen = await respond(requestId, driver.userId);
+    const rejected = await respond(requestId, rival.userId);
+
+    // Nothing is shared before acceptance, and sharing needs a live selection.
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "PUT")).status, 409);
+    await accept(requestId, chosen.id);
+    // Accepting never constitutes consent: the driver sees no pickup.
+    const afterAccept = await driverState(requestId);
+    assert.equal(afterAccept.selectionLive, true);
+    assert.equal(afterAccept.sharedPickup ?? null, null);
+    assert.equal(afterAccept.response?.meetingPointShared, false);
+    assert.equal(
+      (await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } }))
+        .meetingPointSharedAt,
+      null,
+    );
+
+    // Only the owner may share; the driver, a rejected rival and strangers are refused.
+    for (const actor of [driver, rival, stranger]) {
+      const denied = await api(actor.cookie, sharePath(requestId, chosen.id), "PUT");
+      assert.equal(denied.status, 403, "non-owner share");
+      assert.equal(pickupAnywhere(await denied.text()), false);
+    }
+    assert.equal(
+      (await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } }))
+        .meetingPointSharedAt,
+      null,
+    );
+
+    // The owner shares: concurrent shares are idempotent and keep one consent time.
+    const [first, second] = await Promise.all([
+      api(owner.cookie, sharePath(requestId, chosen.id), "PUT"),
+      api(owner.cookie, sharePath(requestId, chosen.id), "PUT"),
+    ]);
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200);
+    const consentAt = (
+      await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } })
+    ).meetingPointSharedAt;
+    assert.ok(consentAt);
+    // Sharing again later keeps the original consent time rather than renewing it.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "PUT")).status, 200);
+    assert.equal(
+      (
+        await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } })
+      ).meetingPointSharedAt?.getTime(),
+      consentAt.getTime(),
+    );
+    // Only the owner may revoke: the driver, a rejected rival and a stranger are refused and the
+    // consent stays exactly as it was.
+    for (const actor of [driver, rival, stranger]) {
+      const denied = await api(actor.cookie, sharePath(requestId, chosen.id), "DELETE");
+      assert.equal(denied.status, 403, "non-owner revoke");
+      assert.equal(pickupAnywhere(await denied.text()), false);
+    }
+    assert.equal(
+      (
+        await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } })
+      ).meetingPointSharedAt?.getTime(),
+      consentAt.getTime(),
+    );
+    assert.equal(pickupAnywhere(await first.text()), false, "share response carries no pickup");
+    const live = await driverState(requestId);
+    assert.deepEqual(live.sharedPickup, exact);
+    assert.equal(live.response?.meetingPointShared, true);
+
+    // Only the selected driver ever reads it: a rival and a stranger get no pickup.
+    for (const actor of [rival, stranger]) {
+      const state = await driverState(requestId, actor.cookie);
+      assert.equal(state.sharedPickup ?? null, null);
+    }
+    // Public, owner-list and mine-list payloads never carry the pickup.
+    const publicRead = await fetch(`${base}/api/public/v1/rides/requests/${requestId}`);
+    assert.equal(pickupAnywhere(await publicRead.text()), false, "public Request");
+    const ownerList = await api(owner.cookie, `/requests/${requestId}/responses`);
+    assert.equal(pickupAnywhere(await ownerList.text()), false, "owner response list");
+    const mine = await api(driver.cookie, "/mine/responses");
+    assert.equal(pickupAnywhere(await mine.text()), false, "driver response list");
+
+    // Revoke: the driver loses it at once; revoking twice is harmless.
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "DELETE")).status, 200);
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "DELETE")).status, 200);
+    assert.equal((await driverState(requestId)).sharedPickup ?? null, null);
+
+    // Re-share, then cancelling the Request ends access and clears consent in the same transaction.
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "PUT")).status, 200);
+    assert.deepEqual((await driverState(requestId)).sharedPickup, exact);
+    assert.equal((await api(owner.cookie, `/requests/${requestId}/cancel`, "POST")).status, 200);
+    const afterCancel = await driverState(requestId);
+    assert.equal(afterCancel.selectionLive, false);
+    assert.equal(afterCancel.sharedPickup ?? null, null);
+    assert.equal(
+      (await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: chosen.id } }))
+        .meetingPointSharedAt,
+      null,
+    );
+    assert.equal((await api(owner.cookie, sharePath(requestId, chosen.id), "PUT")).status, 409);
+    // A rejected rival can never be shared with.
+    assert.equal((await api(owner.cookie, sharePath(requestId, rejected.id), "PUT")).status, 409);
+
+    // Completion clears consent too.
+    const completedId = await createRequest();
+    const completedResponse = await respond(completedId, driver.userId);
+    await accept(completedId, completedResponse.id);
+    await api(owner.cookie, sharePath(completedId, completedResponse.id), "PUT");
+    assert.deepEqual((await driverState(completedId)).sharedPickup, exact);
+    assert.equal(
+      (await api(owner.cookie, `/requests/${completedId}/complete`, "POST")).status,
+      200,
+    );
+    assert.equal((await driverState(completedId)).sharedPickup ?? null, null);
+    assert.equal(
+      (
+        await db.rideRequestDriverResponse.findUniqueOrThrow({
+          where: { id: completedResponse.id },
+        })
+      ).meetingPointSharedAt,
+      null,
+    );
+
+    // Changing the saved pickup invalidates any earlier consent. Consent can only exist on a MATCHED
+    // Request today, so stage a stale consent on an OPEN one to prove the write path clears it.
+    const editId = await createRequest();
+    const editResponse = await respond(editId, driver.userId);
+    await db.rideRequestDriverResponse.update({
+      where: { id: editResponse.id },
+      data: { meetingPointSharedAt: new Date() },
+    });
+    const edit = await api(owner.cookie, `/requests/${editId}`, "PATCH", {
+      pickupLocation: moved,
+    });
+    assert.equal(edit.status, 200, await edit.clone().text());
+    assert.equal(
+      (await db.rideRequestDriverResponse.findUniqueOrThrow({ where: { id: editResponse.id } }))
+        .meetingPointSharedAt,
+      null,
+    );
+
+    // Expiry: the Worker leaves a MATCHED Request with an ACCEPTED driver live, so the selection and the
+    // owner's consent are unchanged (never a half-expired state); an OPEN Request that expires has no
+    // ACCEPTED response and so can hold no consent.
+    const expiryId = await createRequest();
+    const expiryResponse = await respond(expiryId, driver.userId);
+    await accept(expiryId, expiryResponse.id);
+    await api(owner.cookie, sharePath(expiryId, expiryResponse.id), "PUT");
+    const openExpiryId = await createRequest();
+    const openExpiryResponse = await respond(openExpiryId, driver.userId);
+    await db.rideRequest.updateMany({
+      where: { id: { in: [expiryId, openExpiryId] } },
+      data: { expiresAt: new Date(Date.now() - 60_000) },
+    });
+    await expireDueRides(db, new Date());
+    const matchedAfter = await db.rideRequest.findUniqueOrThrow({ where: { id: expiryId } });
+    assert.equal(matchedAfter.status, "MATCHED");
+    assert.deepEqual((await driverState(expiryId)).sharedPickup, exact);
+    const openAfter = await db.rideRequest.findUniqueOrThrow({ where: { id: openExpiryId } });
+    assert.equal(openAfter.status, "EXPIRED");
+    assert.equal(
+      (
+        await db.rideRequestDriverResponse.findUniqueOrThrow({
+          where: { id: openExpiryResponse.id },
+        })
+      ).meetingPointSharedAt,
+      null,
+    );
+    assert.equal((await driverState(openExpiryId)).sharedPickup ?? null, null);
+    // Closing the matched one afterwards still clears consent, expiry or not.
+    assert.equal((await api(owner.cookie, `/requests/${expiryId}/cancel`, "POST")).status, 200);
+    assert.equal((await driverState(expiryId)).sharedPickup ?? null, null);
+
+    // Concurrent share and cancel serialise on the Request lock: afterwards no consent outlives the
+    // selection, whichever won.
+    const raceId = await createRequest();
+    const raceResponse = await respond(raceId, driver.userId);
+    await accept(raceId, raceResponse.id);
+    await Promise.all([
+      api(owner.cookie, sharePath(raceId, raceResponse.id), "PUT"),
+      api(owner.cookie, `/requests/${raceId}/cancel`, "POST"),
+    ]);
+    const raced = await db.rideRequestDriverResponse.findUniqueOrThrow({
+      where: { id: raceResponse.id },
+    });
+    assert.equal(raced.meetingPointSharedAt, null, "no consent survives a cancelled Request");
+    assert.equal((await driverState(raceId)).sharedPickup ?? null, null);
+  } finally {
+    server.close();
+    await db.rideRequest.deleteMany({ where: { id: { in: created } } });
+    for (const user of [owner, driver, rival, stranger]) {
+      await db.webSession.deleteMany({ where: { userId: user.userId } });
+      await db.webCredential.deleteMany({ where: { userId: user.userId } });
+      await db.userPresentation.deleteMany({ where: { userId: user.userId } });
+      await db.user.deleteMany({ where: { id: user.userId } });
     }
   }
 });

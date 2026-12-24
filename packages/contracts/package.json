@@ -32,6 +32,10 @@
       "types": "./src/athletes.ts",
       "default": "./dist/athletes.js"
     },
+    "./arena": {
+      "types": "./src/arena.ts",
+      "default": "./dist/arena.js"
+    },
     "./communities": {
       "types": "./src/communities.ts",
       "default": "./dist/communities.js"
@@ -51,6 +55,10 @@
     "./help": {
       "types": "./src/help.ts",
       "default": "./dist/help.js"
+    },
+    "./time/iana-time-zone": {
+      "types": "./src/time/iana-time-zone.ts",
+      "default": "./dist/time/iana-time-zone.js"
     },
     "./money": {
       "types": "./src/money.ts",
@@ -96,6 +104,30 @@
       "types": "./src/ride-community-interaction.ts",
       "default": "./dist/ride-community-interaction.js"
     },
+    "./geolocation": {
+      "types": "./src/geolocation.ts",
+      "default": "./dist/geolocation.js"
+    },
+    "./geolocation/coordinates": {
+      "types": "./src/geolocation/coordinates.ts",
+      "default": "./dist/geolocation/coordinates.js"
+    },
+    "./geolocation/nearby": {
+      "types": "./src/geolocation/nearby.ts",
+      "default": "./dist/geolocation/nearby.js"
+    },
+    "./ride-request-responses": {
+      "types": "./src/ride-request-responses.ts",
+      "default": "./dist/ride-request-responses.js"
+    },
+    "./tournaments": {
+      "types": "./src/tournaments.ts",
+      "default": "./dist/tournaments.js"
+    },
+    "./officiating": {
+      "types": "./src/officiating.ts",
+      "default": "./dist/officiating.js"
+    },
     "./rides": {
       "types": "./src/rides.ts",
       "default": "./dist/rides.js"
@@ -108,6 +140,10 @@
       "types": "./src/team-offers.ts",
       "default": "./dist/team-offers.js"
     },
+    "./team-join-requests": {
+      "types": "./src/team-join-requests.ts",
+      "default": "./dist/team-join-requests.js"
+    },
     "./help-taxonomy": {
       "types": "./src/help-taxonomy.ts",
       "default": "./dist/help-taxonomy.js"
@@ -115,6 +151,26 @@
     "./gear-up": {
       "types": "./src/gear-up.ts",
       "default": "./dist/gear-up.js"
+    },
+    "./whistle": {
+      "types": "./src/whistle.ts",
+      "default": "./dist/whistle.js"
+    },
+    "./notifications": {
+      "types": "./src/notifications.ts",
+      "default": "./dist/notifications.js"
+    },
+    "./moderation-notification": {
+      "types": "./src/moderation-notification.ts",
+      "default": "./dist/moderation-notification.js"
+    },
+    "./team-games": {
+      "types": "./src/team-games.ts",
+      "default": "./dist/team-games.js"
+    },
+    "./interface-language": {
+      "types": "./src/interface-language.ts",
+      "default": "./dist/interface-language.js"
     }
   }
 }

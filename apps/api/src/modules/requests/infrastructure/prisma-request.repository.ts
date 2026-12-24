@@ -113,7 +113,9 @@ function searchFilter(q: string): Prisma.HelpRequestWhereInput {
   };
 }
 
-function filters(input: HelpRequestListQuery): Prisma.HelpRequestWhereInput {
+function filters(
+  input: HelpRequestListQuery & { readonly discoveryAt?: Date },
+): Prisma.HelpRequestWhereInput {
   return {
     ...(input.category ? { category: input.category } : {}),
     ...(input.requestType ? { requestType: input.requestType } : {}),
@@ -125,7 +127,17 @@ function filters(input: HelpRequestListQuery): Prisma.HelpRequestWhereInput {
     ...(input.surface === "ATHLETES" ? { requestType: "SPORT", NOT: { sport: "FOOTBALL" } } : {}),
     ...(input.city ? { city: input.city } : {}),
     ...(input.houma ? { houma: input.houma } : {}),
-    ...(input.q ? { AND: [searchFilter(input.q)] } : {}),
+    AND: [
+      ...(input.q ? [searchFilter(input.q)] : []),
+      ...(input.discoveryAt
+        ? [
+            {
+              status: { in: ["OPEN" as const, "IN_PROGRESS" as const] },
+              OR: [{ expiresAt: null }, { expiresAt: { gt: input.discoveryAt } }],
+            },
+          ]
+        : []),
+    ],
   };
 }
 
@@ -193,7 +205,9 @@ export class PrismaRequestRepository implements RequestRepository, RequestVisibi
     );
   }
 
-  async listPublic(input: HelpRequestListQuery): Promise<HelpRequestPage> {
+  async listPublic(
+    input: HelpRequestListQuery & { readonly discoveryAt?: Date },
+  ): Promise<HelpRequestPage> {
     const allowedStatuses = input.status
       ? publicStatuses.includes(input.status)
         ? [input.status]
@@ -221,7 +235,10 @@ export class PrismaRequestRepository implements RequestRepository, RequestVisibi
     return row ? record(row) : null;
   }
 
-  async listVisibleToMember(userId: string, input: HelpRequestListQuery): Promise<HelpRequestPage> {
+  async listVisibleToMember(
+    userId: string,
+    input: HelpRequestListQuery & { readonly discoveryAt?: Date },
+  ): Promise<HelpRequestPage> {
     const [communityIds, athletesCommunityIds] = await Promise.all([
       this.activeCommunityIds(userId),
       this.activeAthletesCommunityIds(userId),

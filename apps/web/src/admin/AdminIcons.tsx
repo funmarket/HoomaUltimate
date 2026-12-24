@@ -3,6 +3,7 @@ import type { SVGProps } from "react";
 export type AdminIconName =
   | "access"
   | "archive"
+  | "back"
   | "car"
   | "check"
   | "chevron"
@@ -12,6 +13,8 @@ export type AdminIconName =
   | "disable"
   | "filter"
   | "gamepad"
+  | "image"
+  | "inbox"
   | "key"
   | "loadMore"
   | "moderation"
@@ -19,6 +22,7 @@ export type AdminIconName =
   | "people"
   | "redCard"
   | "retry"
+  | "review"
   | "search"
   | "teams"
   | "warning"
@@ -31,6 +35,7 @@ const paths: Record<AdminIconName, readonly string[]> = {
     "M12 15v2",
   ],
   archive: ["M4 7h16", "M6 7v12h12V7", "M8 4h8l2 3H6l2-3Z", "M10 11h4"],
+  back: ["M15 6l-6 6 6 6"],
   car: ["M5 14l2-5h10l2 5", "M6 14h12v4H6v-4Z", "M8 18h.01", "M16 18h.01", "M8 11h8"],
   check: ["M5 12l4 4L19 6"],
   chevron: ["M8 10l4 4 4-4"],
@@ -52,6 +57,8 @@ const paths: Record<AdminIconName, readonly string[]> = {
     "M18 15h.01",
     "M6 9h12l2 7a3 3 0 0 1-5 2l-2-2h-2l-2 2a3 3 0 0 1-5-2l2-7Z",
   ],
+  image: ["M4 6h16v12H4V6Z", "M4 15l4-4 4 4 3-3 5 5", "M15 9h.01"],
+  inbox: ["M4 13l2-8h12l2 8", "M4 13v6h16v-6", "M4 13h5l1 2h4l1-2h5"],
   key: ["M14 7a4 4 0 1 0-3.5 5.9L4 19v2h3v-2h2v-2h2l2.1-2.1A4 4 0 0 0 14 7Z", "M14 7h.01"],
   loadMore: ["M12 5v14", "M6 13l6 6 6-6"],
   moderation: ["M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z", "M9 12l2 2 4-5"],
@@ -71,6 +78,7 @@ const paths: Record<AdminIconName, readonly string[]> = {
   ],
   redCard: ["M8 3h8v18H8V3Z", "M10 6h4"],
   retry: ["M20 12a8 8 0 1 1-2.3-5.7", "M20 5v5h-5"],
+  review: ["M8 4h8v3H8V4Z", "M6 6h-1v15h14V6h-1", "M9 12l2 2 4-4", "M9 17h6"],
   search: ["M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z", "M20 20l-4-4"],
   teams: [
     "M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",

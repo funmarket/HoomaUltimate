@@ -1,80 +1,6 @@
-.pitch-detail-card {
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--color-accent, #d8e95b) 42%, transparent);
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--color-surface, #11120d) 94%, #d8e95b 6%);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.22);
-}
-
-.pitch-detail-card__header h1 {
-  margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(2rem, 9vw, 3.4rem);
-  line-height: 0.95;
-  letter-spacing: -0.035em;
-}
-
-.pitch-detail-card__price {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.pitch-detail-card__price strong {
-  font-size: clamp(1.8rem, 8vw, 2.8rem);
-  line-height: 1;
-}
-
-.pitch-detail-card__price span {
-  color: var(--color-accent, #d8e95b);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-}
-
-.pitch-detail-card__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 18px;
-  border-top: 1px dashed color-mix(in srgb, var(--color-accent, #d8e95b) 35%, transparent);
-}
-
-.pitch-detail-card__footer > span {
-  color: var(--color-muted, #bdbdad);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.11em;
-}
-
-.pitch-detail-card__actions > a:first-child {
+.pitch-owner-link {
   display: inline-flex;
-  min-height: 42px;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 15px;
-  border-radius: 999px;
-  background: var(--color-accent, #d8e95b);
-  color: #11120d;
-  font-size: 0.78rem;
-  font-weight: 900;
-  text-decoration: none;
-  text-transform: uppercase;
-}
-
-.pitch-detail-card__actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-
-.pitch-owner-link,
-.pitch-claim-link {
-  display: inline-flex;
-  min-height: 40px;
+  min-height: 48px;
   align-items: center;
   justify-content: center;
   padding: 6px 4px;
@@ -90,6 +16,82 @@
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
   text-underline-offset: 3px;
 }
-.pitch-manage-page {
-  align-content: start;
+.pitch-field-cards {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pitch-field-cards h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.pitch-field-cards ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pitch-field-card {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 14px;
+  background: var(--app-surface);
+  color: var(--app-text-strong);
+  text-align: left;
+}
+
+.pitch-field-card[aria-pressed="true"] {
+  border: 3px solid var(--app-positive);
+  padding: 10px;
+}
+
+.pitch-field-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pitch-field-card__head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pitch-field-card__selected {
+  flex: none;
+  color: var(--app-positive);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.pitch-field-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pitch-field-card__chips span {
+  padding: 2px 8px;
+  border: 1px solid var(--app-line);
+  border-radius: 999px;
+  color: var(--app-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.pitch-field-card__price {
+  font-weight: 800;
+}
+
+.pitch-field-card:focus-visible {
+  outline: 3px solid var(--app-focus, var(--app-positive));
+  outline-offset: 2px;
 }

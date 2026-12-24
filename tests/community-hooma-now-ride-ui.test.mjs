@@ -2,62 +2,89 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const hoomaPage = await readFile("packages/frontend/src/communities/HoomaPage.tsx", "utf8");
-const hoomaNowSection = await readFile(
-  "packages/frontend/src/discovery/HoomaNowSection.tsx",
-  "utf8",
-);
-const hoomaNowFeed = await readFile("packages/ui/src/home/HoomaNowFeed.tsx", "utf8");
-const hoomaNowCss = await readFile("packages/frontend/src/discovery/hooma-now.css", "utf8");
-const interactionApi = await readFile(
-  "packages/frontend/src/rides/community-interaction-api.ts",
-  "utf8",
-);
-const sharedWhistleBoard = await readFile(
-  "packages/frontend/src/whistle/HoomaWhistleBoard.tsx",
-  "utf8",
-);
-const frontendApi = await readFile("packages/frontend/src/api.ts", "utf8");
+const read = (file) => readFile(file, "utf8");
+const frontend = (file) => read(`packages/frontend/src/${file}`);
+const hooma = await frontend("communities/HoomaPage.tsx");
+const athletes = await frontend("athletes/AthletesPages.tsx");
+const model = await frontend("discovery/community-now-model.ts");
+const sources = await frontend("discovery/useCommunityNowSources.ts");
+const cards = await frontend("discovery/CommunityNowCard.tsx");
+const detail = await frontend("rides/RideRequestDetailPage.tsx");
+const roomApi = await frontend("rides/community-interaction-api.ts");
+const room = await frontend("whistle/HoomaWhistleBoard.tsx");
+const frontendApi = await frontend("api.ts");
 
-test("Community detail composes Ride requests into the canonical HOOMA NOW surface", () => {
-  assert.match(hoomaPage, /CommunityHoomaNowSection/);
-  assert.match(hoomaNowSection, /export function CommunityHoomaNowSection/);
-  assert.match(hoomaNowSection, /createRideApi\(transport\)/);
-  assert.match(hoomaNowSection, /listCommunityRequests\(communityId/);
-  assert.match(hoomaNowSection, /HoomaNowFeed/);
-  assert.doesNotMatch(hoomaPage, /Community Ride Requests/);
-  assert.doesNotMatch(hoomaPage, /HoomaNowCommunityCopy|CommunityRideFeed|SecondHoomaNowFeed/);
-});
-
-test("Community HOOMA NOW Ride cards expand the exact request instead of routing to Ride home", () => {
-  assert.match(hoomaNowSection, /ride-request-\$\{item\.id\}/);
-  assert.match(hoomaNowSection, /actionLabel:\s*"View ride request"/);
-  assert.match(hoomaNowSection, /CommunityRideRequestExpansion/);
-  assert.doesNotMatch(hoomaNowSection, /href:\s*item\.href/);
-  assert.match(hoomaNowFeed, /expandedItemId/);
-  assert.match(hoomaNowFeed, /item\.expansion/);
-  assert.match(hoomaNowFeed, /aria-expanded/);
-});
-
-test("Community Ride expansion loads requester identity through an authorized Ride endpoint", () => {
-  assert.match(hoomaNowSection, /getRideRequestCommunityInteraction/);
+test("each community entry has an independent board below its header", async () => {
+  for (const [page, kind, whistle, entry] of [
+    [hooma, "HOOMA", "HoomaWhistleBoard", "communities"],
+    [athletes, "ATHLETES", "AthletesWhistleBoard", "athletes"],
+  ]) {
+    assert.equal([...page.matchAll(/<CommunityNowBoard\b/g)].length, 1);
+    assert.match(page, new RegExp(`<CommunityNowBoard[\\s\\S]*?kind: "${kind}"`));
+    assert.match(page, new RegExp(`<div className="hooma-lane--content">\\s*<${whistle}\\b`));
+    assert.doesNotMatch(page, /community-now-pair/);
+    assert.doesNotMatch(
+      page,
+      /<GroupPlayMatchLinks|<PitchGroupBookingCards|<CommunityHoomaNowSection/,
+    );
+    assert.match(
+      await frontend(`entries/${entry}.ts`),
+      /import "\.\.\/discovery\/community-now\.css"/,
+    );
+  }
+  assert.match(hooma, /<CommunityNowBoard[\s\S]*?t\("neighborhoodHq"\)[\s\S]*?<HoomaWhistleBoard/);
   assert.match(
-    interactionApi,
+    athletes,
+    /<CommunityNowBoard[\s\S]*?<AthletesCalendar[\s\S]*?<AthletesPhotoBoard[\s\S]*?<AthletesWhistleBoard/,
+  );
+});
+
+test("community routes do not mount or fetch account-wide Ride activity", () => {
+  for (const page of [hooma, athletes]) {
+    assert.doesNotMatch(
+      page,
+      /CommunityActiveRides|useActiveRides|getMyRides|getMyRequestResponses/,
+    );
+  }
+});
+
+test("Open Ride links to the exact request with the selected community", () => {
+  assert.match(
+    model,
+    /\/rides\/requests\/\$\{encodeURIComponent\(item\.id\)\}\?community=\$\{encodeURIComponent\(item\.communityId\)\}/,
+  );
+  assert.match(cards, /href=\{card\.openRideHref\}/);
+  assert.doesNotMatch(cards, /RideRequestResponsePanel|RideWhistleBoard|exactPickup/);
+});
+
+test("only scoped Ride detail checks fresh community interaction permission", async () => {
+  assert.match(detail, /query\.get\("community"\)/);
+  assert.match(
+    detail,
+    /const kind = query\.get\("kind"\) === "ATHLETES" \? "ATHLETES" : undefined/,
+  );
+  assert.match(detail, /kind=\{kind\}/);
+  assert.match(
+    detail,
+    /if \(\s*signedIn &&\s*communityId !== null &&\s*publicResult\.status === "fulfilled" &&\s*publicResult\.value\.status === "OPEN"\s*\) \{\s*const \{ expiresAt \} = publicResult\.value;\s*void getRideRequestCommunityInteraction\(transport, communityId, requestId, signal, kind\)/,
+  );
+  assert.match(
+    roomApi,
     /\/api\/v1\/rides\/communities\/\$\{encodeURIComponent\(communityId\)\}\/requests/,
   );
-  assert.match(interactionApi, /interaction/);
-  assert.match(hoomaNowSection, /REQUESTED BY/);
-  assert.match(hoomaNowSection, /requester\.displayName/);
-  assert.match(hoomaNowSection, /\/profile\//);
+  assert.match(roomApi, /\/interaction\$\{kind \? "\?kind=ATHLETES" : ""\}/);
+  assert.match(
+    await read("apps/api/src/modules/rides/http/ride-community-interaction.routes.ts"),
+    /service\.getRequestInteraction\(\s*getAuth\(request\)\.userId,\s*String\(request\.params\.communityId\),\s*String\(request\.params\.requestId\),\s*rideCommunityKindSchema\.optional\(\)\.parse\(request\.query\.kind\)/,
+  );
 });
 
-test("Community Ride expansion uses the canonical exact Ride Whistle context", () => {
-  assert.match(hoomaNowSection, /RideWhistleBoard/);
-  assert.match(hoomaNowSection, /rideRequestId=\{item\.id\}/);
-  assert.doesNotMatch(hoomaNowSection, /sendDirectUserWhistle/);
-  assert.match(sharedWhistleBoard, /contextType="RIDE"/);
-  assert.match(sharedWhistleBoard, /api\.whistles\.ride\(contextId\)/);
-  assert.match(sharedWhistleBoard, /api\.whistles\.sendToRide\(contextId, body\)/);
+test("scoped Ride detail uses the canonical request Whistle context", () => {
+  assert.match(detail, /rideRequestId=\{requestId\}/);
+  assert.match(detail, /canCompose=\{communityRoom\.interaction\.canWhistle\}/);
+  assert.match(room, /contextType="RIDE"/);
+  assert.match(room, /api\.whistles\.ride\(contextId\)/);
+  assert.match(room, /api\.whistles\.sendToRide\(contextId, body\)/);
   assert.match(
     frontendApi,
     /\/api\/v1\/whistles\/contexts\/RIDE\/\$\{encodeURIComponent\(rideRequestId\)\}/,
@@ -65,25 +92,24 @@ test("Community Ride expansion uses the canonical exact Ride Whistle context", (
   assert.doesNotMatch(frontendApi, /sendToRide[\s\S]*\/api\/v1\/whistles\/users\//);
 });
 
-test("Community HOOMA NOW Ride cards preserve canonical request IDs and live expiry filtering", () => {
-  assert.match(hoomaNowSection, /ride-request-\$\{item\.id\}/);
-  assert.match(hoomaNowSection, /Request ID \$\{item\.id\}/);
-  assert.match(hoomaNowSection, /filterLiveRideItems/);
-  assert.match(hoomaNowSection, /expiresAt/);
-  assert.match(hoomaNowSection, /window\.setTimeout/);
+test("the community board uses scoped Ride reads and live expiry filtering", () => {
+  assert.match(sources, /listCommunityBoardRequests/);
+  assert.match(sources, /startRideDiscoveryRefresh/);
+  assert.match(sources, /updateCutoffs/);
+  assert.doesNotMatch(sources, /listCommunityRequests\(/);
 });
 
-test("shared HOOMA NOW feed does not infer Ride-only expiry UI from generic endsAt", () => {
-  assert.doesNotMatch(hoomaNowFeed, /Live until expiry/);
-  assert.doesNotMatch(hoomaNowFeed, /hooma-now-card__ride-expiry/);
-  assert.match(hoomaNowFeed, /detailRows/);
-  assert.match(hoomaNowSection, /rideTimeRemaining\(item\)/);
+test("the protected Home feed does not infer Ride-only expiry UI from generic endsAt", async () => {
+  const feed = await read("packages/ui/src/home/HoomaNowFeed.tsx");
+  assert.doesNotMatch(feed, /Live until expiry|hooma-now-card__ride-expiry/);
+  assert.match(feed, /detailRows/);
 });
 
-test("Community HOOMA NOW interaction stays phone-safe", () => {
-  assert.match(hoomaNowCss, /\.hooma-now-card__expansion/);
-  assert.match(hoomaNowCss, /\.hooma-now-ride-detail__whistle-row/);
-  assert.match(hoomaNowCss, /@media \(max-width: 520px\)/);
-  assert.match(hoomaNowCss, /grid-template-columns:\s*1fr/);
-  assert.doesNotMatch(hoomaNowCss, /!important/);
+test("the community carousel uses scoped, native, phone-width scrolling", async () => {
+  const style = await frontend("discovery/community-now.css");
+  assert.match(style, /grid-auto-columns:\s*100%/);
+  assert.match(style, /scroll-snap-type:\s*inline mandatory/);
+  assert.match(style, /\.community-now__rail\s*\{[^}]*padding:\s*0;/);
+  assert.doesNotMatch(style, /scroll-padding-inline/);
+  assert.doesNotMatch(style, /!important|touch-action:\s*none/);
 });

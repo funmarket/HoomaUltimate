@@ -12,6 +12,8 @@ import { EventService } from "../apps/api/src/modules/events/application/event.s
 import { EventError } from "../apps/api/src/modules/events/domain/event-error.js";
 import type { ApprovedPitchReader } from "../apps/api/src/modules/pitch/application/approved-pitch.reader.js";
 
+const weeklyBatches: number[] = [];
+
 function repositoryStub(onCreate: () => void): EventRepository {
   return {
     listPublic: async () => ({ items: [], nextCursor: null }),
@@ -19,10 +21,19 @@ function repositoryStub(onCreate: () => void): EventRepository {
     getPublic: async () => null,
     access: async () => null,
     canAccessPlay: async () => false,
+    canViewCancelledPlay: async () => false,
     getRsvp: async () => null,
+    manualVenuePin: async () => null,
     formationRoster: async () => [],
+    attendanceRoster: async () => [],
+    markNoShow: async () => "MARKED",
+    clearNoShow: async () => "CLEARED",
     create: async () => {
       onCreate();
+      return { id: "event-1" } as never;
+    },
+    createWeekly: async (_userId, _input, later) => {
+      weeklyBatches.push(later.length);
       return { id: "event-1" } as never;
     },
     update: async () => ({}) as never,
@@ -50,6 +61,7 @@ const watchInput: EventCreateInput = {
   communityId: null,
   placeId: "place-1",
   type: "WATCH",
+  repeatWeeks: 0,
   title: "Esperance vs Club Africain",
   startsAt: "2026-08-22T18:00:00.000Z",
   timezone: "Africa/Tunis",
@@ -69,8 +81,9 @@ const playInput: EventCreateInput = {
   communityId: "community-1",
   placeId: null,
   type: "PLAY",
+  repeatWeeks: 0,
   title: "Friday football",
-  startsAt: "2026-08-22T18:00:00.000Z",
+  startsAt: "2030-08-22T18:00:00.000Z",
   timezone: "Africa/Tunis",
   waitlistEnabled: true,
   entryFeeMinor: 0,
@@ -132,6 +145,7 @@ function playAccess(overrides: Partial<EventAccessRecord> = {}): EventAccessReco
     type: "PLAY",
     playVisibility: "OPEN",
     playFormat: "FIVE_V_FIVE",
+    playReconfirmation: false,
     watchKind: null,
     createdByUserId: "founder",
     status: "PUBLISHED",
@@ -212,6 +226,7 @@ test("EventService authorizes cultural poster management only for an active cult
     type: "WATCH",
     playVisibility: null,
     playFormat: null,
+    playReconfirmation: false,
     watchKind: "CULTURAL",
     createdByUserId: "creator-1",
     status: "PUBLISHED",
@@ -273,6 +288,7 @@ test("EventService restricts Match logo mutation to the creator of an active Wat
     type: "WATCH",
     playVisibility: null,
     playFormat: null,
+    playReconfirmation: false,
     watchKind: "MATCH",
     createdByUserId: "creator-1",
     status: "PUBLISHED",
@@ -290,6 +306,7 @@ test("EventService restricts Match logo mutation to the creator of an active Wat
     type: "WATCH",
     playVisibility: null,
     playFormat: null,
+    playReconfirmation: false,
     watchKind: "CULTURAL",
     createdByUserId: "creator-1",
     status: "PUBLISHED",
@@ -392,6 +409,7 @@ test("EventService checks persisted Cultural subtype on partial updates", async 
     type: "WATCH",
     playVisibility: null,
     playFormat: null,
+    playReconfirmation: false,
     watchKind: "CULTURAL",
     createdByUserId: "user-1",
     status: "PUBLISHED",
@@ -420,6 +438,12 @@ test("EventService checks persisted Cultural subtype on partial updates", async 
   assert.equal(updateCalled, false);
 });
 
+const notCoach = {
+  requireCoach: async () => {
+    throw new EventError("COMMUNITY_COACH_REQUIRED", "Coach required");
+  },
+} as CommunityCoachAuthorizer;
+
 test("EventService returns only the authenticated user's RSVP state", async () => {
   const repository = repositoryStub(() => {});
   repository.access = async () => playAccess();
@@ -429,19 +453,36 @@ test("EventService returns only the authenticated user's RSVP state", async () =
     assert.equal(userId, "user-1");
     return { status: "WAITLISTED" };
   };
-  const service = new EventService(repository, {} as CommunityCoachAuthorizer, approvedPlaces());
+  const service = new EventService(repository, notCoach, approvedPlaces());
   assert.deepEqual(await service.getMyRsvp("user-1", "event-1"), {
     rsvp: { status: "WAITLISTED" },
     actions: {
       isCreator: false,
+      canManage: false,
       canJoin: false,
       canCancelRsvp: true,
       canCheckIn: false,
       checkInOpensAt: "2026-12-01T17:00:00.000Z",
       attended: false,
-      checkInUnavailableReason: "WAITLISTED",
+      checkInUnavailableReason: "ORGANIZER_RECORDS",
+      reconfirmation: {
+        enabled: false,
+        opensAt: "2026-11-30T18:00:00.000Z",
+        reconfirmedAt: null,
+        canReconfirm: false,
+      },
     },
   });
+});
+
+test("EventService reports canManage for a community coach on a PLAY event", async () => {
+  const repository = repositoryStub(() => {});
+  repository.access = async () => playAccess();
+  repository.canAccessPlay = async () => true;
+  repository.getRsvp = async () => null;
+  const coach = { requireCoach: async () => {} } as CommunityCoachAuthorizer;
+  const service = new EventService(repository, coach, approvedPlaces());
+  assert.equal((await service.getMyRsvp("coach-1", "event-1")).actions.canManage, true);
 });
 
 test("EventService hides a private PLAY event from an unauthorized viewer and joiner", async () => {
@@ -531,4 +572,194 @@ test("EventService rejects formation players outside the confirmed event roster"
     (error: unknown) =>
       error instanceof Error && error.message.includes("confirmed or attended RSVP"),
   );
+});
+
+test("Event directions check visibility before Place lookup and keep disabled routing unavailable", async () => {
+  let canAccess = false;
+  let placeReads = 0;
+  const service = new EventService(
+    {
+      ...repositoryStub(() => {}),
+      access: async () => playAccess({ playVisibility: "PRIVATE", placeId: "place-1" }),
+      canAccessPlay: async () => canAccess,
+      getPublic: async () => ({ placeId: "place-1", status: "PUBLISHED" }) as never,
+    },
+    {} as CommunityCoachAuthorizer,
+    {
+      ...approvedPlaces(),
+      getPublic: async (id) => {
+        placeReads++;
+        return { ...publicPlace(id), latitude: 0, longitude: 0 };
+      },
+    },
+  );
+  const signal = new AbortController().signal;
+  await assert.rejects(
+    service.getDrivingDirections("viewer", "match", { latitude: 37, longitude: 10 }, signal),
+    {
+      code: "EVENT_NOT_FOUND",
+    },
+  );
+  assert.equal(placeReads, 0);
+
+  canAccess = true;
+  assert.deepEqual(await service.getDirectionsVenue("viewer", "match"), {
+    coordinates: { latitude: 0, longitude: 0 },
+    address: "1 Test Street",
+    label: "Test Place",
+    routingAvailable: false,
+  });
+  assert.deepEqual(
+    await service.getDrivingDirections("viewer", "match", { latitude: 37, longitude: 10 }, signal),
+    {
+      ok: false,
+      reason: "UNAVAILABLE",
+    },
+  );
+});
+
+test("Event directions route to the authorized canonical Place and recheck access before returning geometry", async () => {
+  let canAccess = true;
+  let revokeAfterDispatch = false;
+  const routingCalls: unknown[] = [];
+  const service = new EventService(
+    {
+      ...repositoryStub(() => {}),
+      access: async () => playAccess({ playVisibility: "PRIVATE", placeId: "place-1" }),
+      canAccessPlay: async () => canAccess,
+      getPublic: async () => ({ placeId: "place-1", status: "PUBLISHED" }) as never,
+    },
+    {} as CommunityCoachAuthorizer,
+    {
+      ...approvedPlaces(),
+      getPublic: async (id) => ({ ...publicPlace(id), latitude: 36.8, longitude: 10.18 }),
+    },
+    undefined,
+    {
+      calculate: async (request) => {
+        routingCalls.push(request);
+        if (revokeAfterDispatch) canAccess = false;
+        return {
+          ok: true,
+          payload: {
+            distanceMeters: 1200,
+            durationSeconds: 180,
+            geometry: {
+              type: "LineString",
+              coordinates: [
+                [10, 37],
+                [10.18, 36.8],
+              ],
+            },
+          },
+        };
+      },
+    },
+  );
+
+  const origin = { latitude: 37, longitude: 10 };
+  const signal = new AbortController().signal;
+  const result = await service.getDrivingDirections("viewer", "match", origin, signal);
+  assert.deepEqual(routingCalls[0], {
+    profile: "DRIVING",
+    points: [origin, { latitude: 36.8, longitude: 10.18 }],
+  });
+  assert.ok(result.ok);
+  assert.equal(result.route.distanceMeters, 1200);
+  assert.equal(result.route.durationSeconds, 180);
+  assert.deepEqual(result.route.geometry.coordinates, [
+    [10, 37],
+    [10.18, 36.8],
+  ]);
+
+  revokeAfterDispatch = true;
+  await assert.rejects(service.getDrivingDirections("viewer", "match", origin, signal), {
+    code: "EVENT_NOT_FOUND",
+  });
+});
+
+test("EventService offers reconfirmation only inside the 24-hour window and once", async () => {
+  const startsAt = (hours: number) => new Date(Date.now() + hours * 60 * 60_000);
+  const stateFor = async (
+    hours: number,
+    options: { enabled?: boolean; reconfirmedAt?: Date | null } = {},
+  ) => {
+    const repository = repositoryStub(() => {});
+    repository.access = async () =>
+      playAccess({ startsAt: startsAt(hours), playReconfirmation: options.enabled ?? true });
+    repository.canAccessPlay = async () => true;
+    repository.getRsvp = async () => ({
+      status: "CONFIRMED",
+      reconfirmedAt: options.reconfirmedAt ?? null,
+    });
+    const service = new EventService(repository, notCoach, approvedPlaces());
+    return (await service.getMyRsvp("user-1", "event-1")).actions.reconfirmation.canReconfirm;
+  };
+
+  assert.equal(await stateFor(30), false);
+  assert.equal(await stateFor(12), true);
+  assert.equal(await stateFor(12, { enabled: false }), false);
+  assert.equal(await stateFor(12, { reconfirmedAt: new Date() }), false);
+  assert.equal(await stateFor(-1), false);
+});
+
+test("EventService authorizes a weekly Play series once, before any game is created", async () => {
+  weeklyBatches.length = 0;
+  let created = false;
+  const denied = new EventService(
+    repositoryStub(() => {
+      created = true;
+    }),
+    {
+      requireCoach: async () => {
+        throw new EventError("COMMUNITY_COACH_REQUIRED", "Coach required");
+      },
+    } as CommunityCoachAuthorizer,
+    approvedPlaces(),
+  );
+  await assert.rejects(() => denied.create("user-1", { ...playInput, repeatWeeks: 3 }));
+  assert.deepEqual(weeklyBatches, []);
+  assert.equal(created, false);
+
+  const allowed = new EventService(
+    repositoryStub(() => {}),
+    { requireCoach: async () => {} } as CommunityCoachAuthorizer,
+    approvedPlaces(),
+  );
+  await allowed.create("user-1", { ...playInput, repeatWeeks: 3 });
+  assert.deepEqual(weeklyBatches, [3]);
+  await assert.rejects(
+    () => allowed.create("user-1", { ...playInput, repeatWeeks: 3, entryFeeMinor: 500 }),
+    (error: unknown) => error instanceof EventError && error.code === "EVENT_PAYMENTS_NOT_ENABLED",
+  );
+  assert.deepEqual(weeklyBatches, [3]);
+});
+
+test("Play referee search accepts the owner's confirmed pitch booking without a community", async () => {
+  const lookup = "pitch-1";
+  const service = new EventService(
+    repositoryStub(() => assert.fail("Referee search must not create an event")),
+    notCoach,
+    approvedPlaces(),
+    undefined,
+    undefined,
+    {
+      getPlayableBooking: async (bookingId, actor) =>
+        bookingId === lookup && actor === "owner"
+          ? {
+              placeId: "approved-pitch",
+              startsAt: new Date("2030-04-03T12:30:00Z"),
+              endsAt: new Date("2030-04-03T13:30:00Z"),
+            }
+          : null,
+    },
+  );
+  await service.requirePlayRefereeSearchAccess("owner", { pitchBookingId: lookup });
+  await assert.rejects(
+    service.requirePlayRefereeSearchAccess("non-owner", { pitchBookingId: lookup }),
+    { code: "PITCH_BOOKING_NOT_PLAYABLE" },
+  );
+  await assert.rejects(service.requirePlayRefereeSearchAccess("owner", {}), {
+    code: "COMMUNITY_REQUIRED",
+  });
 });

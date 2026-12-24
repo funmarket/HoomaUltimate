@@ -1,25 +1,22 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
+import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import type { PublicPitch } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { PlaceGallery } from "../places/PlaceGallery";
 import { PlaceLocationMap } from "../places/PlaceLocationMap";
+import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
 import { createPlacesApi } from "../places/api";
 import { InfoIcon, PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
+import { PitchVenueDirections } from "./PitchVenueDirections";
+import { PitchFieldCards } from "./PitchFieldCards";
 import { PitchPlaceAvailability } from "./PitchPlaceAvailability";
 import { formatPitchHourlyRate } from "./pricing";
 
-function mapHref(place: PublicPlaceSummary): string {
-  const query =
-    place.latitude != null && place.longitude != null
-      ? `${place.latitude},${place.longitude}`
-      : [place.address, place.houma, place.city].filter(Boolean).join(", ");
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-}
-
 export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
@@ -29,9 +26,10 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   const [canEditListing, setCanEditListing] = useState(false);
   const claimRequested = new URLSearchParams(window.location.search).get("claim") === "1";
   const [claimOpen, setClaimOpen] = useState(false);
+  const [selectedResourceId, setSelectedResourceId] = useState("");
   const [claimPending, setClaimPending] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | null>("");
   const [errorPlaceId, setErrorPlaceId] = useState<string | null>(null);
   const requestSequence = useRef(0);
   const currentPlaceId = useRef(placeId);
@@ -59,7 +57,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       })
       .catch((reason) => {
         if (!isCurrentRequest()) return;
-        setError(reason instanceof Error ? reason.message : "Unable to load Pitch");
+        setError(reason instanceof Error ? reason.message : null);
         setErrorPlaceId(placeId);
       })
       .finally(() => {
@@ -119,12 +117,12 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   }
 
   const currentItem = item?.place.id === placeId ? item : null;
-  const currentError = errorPlaceId === placeId ? error : "";
+  const currentError = errorPlaceId === placeId ? (error ?? t("pitchLoadError")) : "";
 
   if (loading || (!currentItem && !currentError))
     return (
       <div className="hooma-lane--content">
-        <p className="status">Loading pitch…</p>
+        <p className="status">{t("loadingPitch")}</p>
       </div>
     );
   if (currentError && !currentItem)
@@ -138,10 +136,11 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       <section className="pitch-detail-page">
         <div className="hooma-lane--content">
           <div className="panel pitch-empty">
-            <h1>Pitch unavailable</h1>
-            <p className="muted">This pitch is not currently approved or publicly available.</p>
-            <a className="pitch-back-link" href="/pitch">
-              Back to Pitch
+            <h1>{t("pitchUnavailable")}</h1>
+            <p className="muted">{t("notPublic")}</p>
+            <a className="hooma-back-link" href="/pitch">
+              <HoomaBackIcon />
+              {t("back")}
             </a>
           </div>
         </div>
@@ -150,37 +149,36 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   }
 
   const place = currentItem.place;
-  const hasResources = (currentItem.resourcePricing?.activeResourceCount ?? 0) > 0;
   const hasActiveVerifiedOwnership = currentItem.hasActiveVerifiedOwnership;
+  // The only public price is derived from field pricing: that is what quotes and bookings charge.
   const startingRate = currentItem.resourcePricing?.startingRate;
-  const rate = hasResources
-    ? startingRate
-      ? formatPitchHourlyRate(startingRate.amountMinor, startingRate.currency)
-      : currentItem.resourcePricing?.rates.length
-        ? "See field rates"
-        : "Rates being set"
-    : formatPitchHourlyRate(currentItem.hourlyRateMinor, currentItem.currency);
-  const description =
-    currentItem.summary ?? place.description ?? "Rent this football pitch through HOOMA.";
-  const hasContact = Boolean(place.phone || place.email || place.websiteUrl);
+  const fieldRates = currentItem.resourcePricing?.rates ?? [];
+  const hasFieldRates = fieldRates.length > 0;
+  const rate = startingRate
+    ? formatPitchHourlyRate(startingRate.amountMinor, startingRate.currency)
+    : hasFieldRates
+      ? t("fieldRates")
+      : t("ratesPending");
+  const description = currentItem.summary ?? place.description ?? t("rentThroughHooma");
 
   return (
     <section className="pitch-detail-page">
       <div className="hooma-lane--nav">
-        <nav className="pitch-actions" aria-label="Pitch sections">
+        <nav className="pitch-actions" aria-label={t("sections")}>
           <a className="pitch-action pitch-action--active" href="/pitch">
-            Pitches
+            {t("pitches")}
           </a>
           <a className="pitch-action pitch-action--primary" href="/pitch/new">
-            Add a Pitch
+            {t("addPitch")}
           </a>
         </nav>
       </div>
 
       <div className="hooma-lane--content">
         <div className="pitch-detail-toolbar">
-          <a className="pitch-back-link" href="/pitch" aria-label="Back to Pitch">
-            ← Pitch
+          <a className="hooma-back-link" href="/pitch" aria-label={t("back")}>
+            <HoomaBackIcon />
+            Pitch
           </a>
           {verifiedOwner ? (
             <a
@@ -203,92 +201,65 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
 
       <div className="hooma-lane--content">
         <header className="pitch-detail-hero">
-          <p className="pitch-detail-hero__eyebrow">PITCH RENTAL</p>
+          <p className="pitch-detail-hero__eyebrow">{t("rental")}</p>
           <h1>{place.name}</h1>
           <p className="pitch-detail-hero__description">{description}</p>
-          <div className="pitch-detail-rate" aria-label="Hourly rental price">
+          <div className="pitch-detail-rate" aria-label={t("hourlyPrice")}>
             <strong>{rate}</strong>
             <span>
-              {hasResources
-                ? startingRate
-                  ? `${startingRate.currency} / hour, starting from`
-                  : ""
-                : `${currentItem.currency} / hour`}
+              {startingRate ? t("startingHourly", { currency: startingRate.currency }) : ""}
             </span>
           </div>
-          {hasResources && currentItem.resourcePricing?.rates.length ? (
-            <ul className="pitch-detail-resource-rates" aria-label="Hourly rates by field">
-              {currentItem.resourcePricing.rates.map((resourceRate) => (
-                <li key={resourceRate.resourceId}>
-                  <span>{resourceRate.name}</span>
-                  <strong>
-                    From {formatPitchHourlyRate(resourceRate.amountMinor, resourceRate.currency)}{" "}
-                    {resourceRate.currency} / hour
-                  </strong>
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </header>
       </div>
 
       <div className="hooma-lane--content">
-        <div className="place-info-grid pitch-info-grid">
-          <article>
-            <div className="place-info-card__heading">
-              <PinIcon />
-              <span>Address</span>
-            </div>
-            <strong>{place.address}</strong>
-            {place.city ? <span className="place-info-card__secondary">{place.city}</span> : null}
-          </article>
-          <article>
-            <div className="place-info-card__heading">
-              <PinIcon />
-              <span>Houma</span>
-            </div>
-            <strong>{place.houma || "—"}</strong>
+        <section className="pitch-contact-card" aria-labelledby="pitch-address-heading">
+          <h2 id="pitch-address-heading">
+            <PinIcon size={24} /> {t("address")}
+          </h2>
+          <p className="pitch-contact-card__address" dir="auto">
+            {place.address}
+          </p>
+          {place.city ? (
+            <p className="pitch-contact-card__city" dir="auto">
+              {place.city}
+            </p>
+          ) : null}
+          <div className="pitch-contact-card__houma">
+            <strong>HOOMA:</strong>
             <a
-              className="place-info-card__action"
-              href={mapHref(place)}
+              href={openStreetMapHref(place)}
               target="_blank"
               rel="noreferrer"
+              aria-label={place.houma ? t("viewArea", { area: place.houma }) : t("viewMap")}
             >
-              View on map
+              <PinIcon size={19} /> <bdi>{place.houma || t("viewMap")}</bdi>
             </a>
-          </article>
-          <article>
-            <div className="place-info-card__heading">
-              <PhoneIcon />
-              <span>Contact</span>
+          </div>
+          {place.phone || place.email || place.websiteUrl ? (
+            <div className="pitch-contact-card__links">
+              {place.phone ? (
+                <a
+                  className="pitch-contact-card__phone"
+                  href={`tel:${place.phone}`}
+                  aria-label={t("call", { phone: place.phone })}
+                >
+                  <span>
+                    <PhoneIcon size={25} />
+                  </span>
+                  <bdi dir="ltr">{place.phone}</bdi>
+                </a>
+              ) : null}
+              {place.email ? <a href={`mailto:${place.email}`}>{place.email}</a> : null}
+              {place.websiteUrl ? (
+                <a href={place.websiteUrl} target="_blank" rel="noreferrer">
+                  {t("website")}
+                </a>
+              ) : null}
             </div>
-            {hasContact ? (
-              <div className="place-info-values">
-                {place.phone ? <a href={`tel:${place.phone}`}>{place.phone}</a> : null}
-                {place.email ? <a href={`mailto:${place.email}`}>{place.email}</a> : null}
-                {place.websiteUrl ? (
-                  <a href={place.websiteUrl} target="_blank" rel="noreferrer">
-                    Website
-                  </a>
-                ) : null}
-              </div>
-            ) : (
-              <strong>—</strong>
-            )}
-            {place.phone ? (
-              <a className="place-info-card__action" href={`tel:${place.phone}`}>
-                <PhoneIcon size={16} /> Call
-              </a>
-            ) : null}
-          </article>
-          <article>
-            <div className="place-info-card__heading">
-              <InfoIcon />
-              <span>About</span>
-            </div>
-            <strong>{place.description || currentItem.summary || "—"}</strong>
-          </article>
-        </div>
+          ) : null}
+        </section>
       </div>
 
       {place.images.length || place.imageUrl ? (
@@ -298,16 +269,16 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       ) : null}
 
       <div className="hooma-lane--content">
+        <section className="pitch-detail-about" aria-labelledby="pitch-about-heading">
+          <h2 id="pitch-about-heading">
+            <InfoIcon /> {t("about")}
+          </h2>
+          <p dir="auto">{place.description || currentItem.summary || "—"}</p>
+        </section>
+      </div>
+
+      <div className="hooma-lane--content">
         <div className="pitch-detail-actions">
-          {place.phone ? (
-            <a
-              className="pitch-detail-action pitch-detail-action--primary"
-              href={`tel:${place.phone}`}
-            >
-              <PhoneIcon size={18} />
-              Contact venue
-            </a>
-          ) : null}
           {!hasActiveVerifiedOwnership ? (
             <button
               className="pitch-detail-action pitch-detail-action--secondary"
@@ -321,7 +292,11 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       </div>
 
       <div className="hooma-lane--content">
-        <PlaceLocationMap place={place} />
+        {hasMapCoordinates(place) ? (
+          <PitchVenueDirections placeId={place.id} />
+        ) : (
+          <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
+        )}
       </div>
 
       {claimOpen && !hasActiveVerifiedOwnership ? (
@@ -354,9 +329,26 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         </div>
       ) : null}
 
+      {hasFieldRates ? (
+        <div className="hooma-lane--content">
+          <PitchFieldCards
+            fields={fieldRates}
+            selectedResourceId={selectedResourceId}
+            onSelect={(resourceId) => {
+              setSelectedResourceId(resourceId);
+              document.getElementById("pitch-book")?.scrollIntoView({ block: "start" });
+            }}
+          />
+        </div>
+      ) : null}
+
       <div className="hooma-lane--content">
         <PitchPlaceAvailability
+          requestedResourceId={selectedResourceId}
+          onResourceChange={setSelectedResourceId}
           placeId={place.id}
+          placeName={place.name}
+          placePhone={place.phone ?? null}
           timeZone={place.timezone}
           resources={
             currentItem.resourcePricing?.rates.map(({ resourceId, name }) => ({

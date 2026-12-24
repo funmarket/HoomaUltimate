@@ -1,3 +1,4 @@
+import { drivingDirectionsInputSchema } from "@hooma/contracts/geolocation";
 import { Buffer } from "node:buffer";
 import {
   athletesCalendarCreateSchema,
@@ -169,6 +170,7 @@ export function createAthletesMemberRouter(
   router.post(
     "/:athletesCommunityId/calendar",
     asyncHandler(async (req, res) => {
+      res.setHeader("cache-control", "private, no-store");
       res
         .status(201)
         .json(
@@ -183,6 +185,7 @@ export function createAthletesMemberRouter(
   router.patch(
     "/:athletesCommunityId/calendar/:entryId",
     asyncHandler(async (req, res) => {
+      res.setHeader("cache-control", "private, no-store");
       res.json(
         await calendarService.update(
           getAuth(req).userId,
@@ -193,9 +196,45 @@ export function createAthletesMemberRouter(
       );
     }),
   );
+  router.get(
+    "/:athletesCommunityId/calendar/:entryId/directions",
+    asyncHandler(async (req, res) => {
+      res.setHeader("cache-control", "private, no-store");
+      res.json(
+        await calendarService.getDirectionsVenue(
+          getAuth(req).userId,
+          String(req.params.athletesCommunityId),
+          String(req.params.entryId),
+        ),
+      );
+    }),
+  );
+  router.post(
+    "/:athletesCommunityId/calendar/:entryId/directions",
+    asyncHandler(async (req, res) => {
+      res.setHeader("cache-control", "private, no-store");
+      const { origin } = drivingDirectionsInputSchema.parse(req.body);
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      res.once("close", cancel);
+      try {
+        const result = await calendarService.getDrivingDirections(
+          getAuth(req).userId,
+          String(req.params.athletesCommunityId),
+          String(req.params.entryId),
+          origin,
+          controller.signal,
+        );
+        if (!controller.signal.aborted) res.json(result);
+      } finally {
+        res.off("close", cancel);
+      }
+    }),
+  );
   router.post(
     "/:athletesCommunityId/calendar/:entryId/cancel",
     asyncHandler(async (req, res) => {
+      res.setHeader("cache-control", "private, no-store");
       res.json(
         await calendarService.cancel(
           getAuth(req).userId,

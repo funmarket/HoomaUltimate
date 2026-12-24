@@ -1,44 +1,4 @@
-@container (max-width: 360px) {
-  .pitch-ticket__paper {
-    grid-template-columns: minmax(0, 1fr) 66px;
-  }
-
-  .pitch-ticket__main {
-    grid-template-columns: minmax(0, 1fr) 96px;
-  }
-
-  .pitch-ticket__identity {
-    padding: 14px 11px 12px;
-  }
-
-  .pitch-ticket__rate {
-    padding: 11px 8px;
-  }
-
-  .pitch-ticket__facts div {
-    padding: 9px 8px 10px;
-  }
-
-  .pitch-ticket__facts dd {
-    font-size: 0.61rem;
-  }
-}
 @media (max-width: 520px) {
-  .pitch-ticket__photo,
-  .pitch-ticket__photo-empty {
-    min-height: 190px;
-  }
-
-  .pitch-detail-card__footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .pitch-detail-card__actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
   .place-business-rate-row {
     grid-template-columns: minmax(0, 1fr) 96px;
   }
@@ -47,15 +7,6 @@
 @media (min-width: 720px) {
   .pitch-directory {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .pitch-detail-card__header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-
-  .pitch-detail-gallery {
-    grid-auto-columns: minmax(54%, 1fr);
   }
 }
 .page-banner__eyebrow {
@@ -70,13 +21,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 0 16px;
+  gap: 6px;
+  padding: 0 8px;
   border: 1px solid #aef02f;
   border-radius: 14px;
   background: #0b0c0a;
   color: #aef02f;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 800;
   text-decoration: none;
 }
@@ -87,66 +38,16 @@
   line-height: 1;
 }
 
-.pitch-source-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+@media (max-width: 359px) {
+  .pitch-add-action {
+    font-size: 13px;
+  }
+
+  .pitch-add-action > span {
+    display: none;
+  }
 }
 
-.pitch-source-tab {
-  min-width: 0;
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 14px;
-  border: 1px solid rgba(190, 180, 145, 0.22);
-  border-radius: 14px;
-  background: #0b0c0a;
-  color: #f5f4ef;
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 750;
-}
-
-.pitch-source-tab small {
-  min-width: 24px;
-  min-height: 24px;
-  display: inline-grid;
-  place-items: center;
-  padding-inline: 6px;
-  border-radius: 999px;
-  background: #0e0f0d;
-  color: #b8b5ad;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.pitch-source-tab.is-active {
-  border-color: #aef02f;
-  color: #aef02f;
-}
-
-.pitch-source-tab.is-active small {
-  color: #aef02f;
-}
-
-.pitch-directory-heading {
-  min-height: 24px;
-  display: flex;
-  align-items: center;
-  color: #f5f4ef;
-  font-size: 16px;
-}
-
-.pitch-ticket__resource-strip {
-  min-height: 52px;
-  border-top: 1px solid rgba(190, 180, 145, 0.22);
-  border-bottom: 1px solid rgba(190, 180, 145, 0.22);
-  background: #050605;
-}
 .pitch-form-page .pitch-source-choice,
 .pitch-form-page .hooma-form__section {
   border: 1px solid rgba(190, 180, 145, 0.22);
@@ -213,14 +114,6 @@
   color: #f5f4ef;
 }
 @media (max-width: 719px) {
-  .pitch-add-action {
-    width: fit-content;
-  }
-
-  .pitch-source-tabs {
-    grid-template-columns: 1fr;
-  }
-
   .pitch-directory {
     grid-template-columns: minmax(0, 1fr);
   }

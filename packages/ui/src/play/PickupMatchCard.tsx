@@ -2,11 +2,18 @@ type PickupMatchCardProps = {
   readonly title: string;
   readonly dateLabel: string;
   readonly venueName?: string | null;
-  readonly communityName: string;
-  readonly goingCount: number;
+  readonly communityName?: string | null;
+  readonly description?: string | null;
+  readonly goingCount?: number | null;
   readonly capacity?: number | null;
   readonly format?: string | null;
   readonly href: string;
+  readonly labels?: {
+    readonly pickup: string;
+    readonly essentials: string;
+    readonly going: string;
+    readonly open: string;
+  };
 };
 
 type IconProps = { readonly color?: string };
@@ -73,8 +80,6 @@ function UsersIcon({ color }: IconProps = {}) {
 }
 
 const playYellow = "#f2c94c";
-const goingCurrent = "#d7ff8a";
-const goingCapacity = "#22e35a";
 
 export function PickupMatchCard(props: PickupMatchCardProps) {
   return (
@@ -82,15 +87,17 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
       <span className="pickup-match-card-pro__pitch-mark" aria-hidden="true" />
       <div className="pickup-match-card-top">
         <span className="pickup-match-card-format">
-          {props.format?.replaceAll("_", " ") || "Pickup"}
+          {props.format?.replaceAll("_", " ") || props.labels?.pickup || "Pickup"}
         </span>
         <strong>{props.title}</strong>
-        <small>{props.communityName}</small>
+        {props.communityName ? <small>{props.communityName}</small> : null}
       </div>
+      {props.description ? (
+        <p className="pickup-match-card-description">{props.description}</p>
+      ) : null}
       <div
         className="pickup-match-card-meta"
-        aria-label="Match essentials"
-        style={{ fontSize: "16px" }}
+        aria-label={props.labels?.essentials ?? "Match essentials"}
       >
         <span className="pickup-match-card-meta__date">
           <CalendarIcon color={playYellow} />
@@ -102,20 +109,19 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
             {props.venueName}
           </span>
         ) : null}
-        <span
-          className="pickup-match-card-meta__going"
-          style={{ color: "rgba(246, 243, 232, 0.84)" }}
-        >
-          <UsersIcon color={playYellow} />
-          <strong style={{ color: goingCurrent }}>{props.goingCount}</strong>
-          {props.capacity ? (
-            <strong style={{ color: goingCapacity }}> / {props.capacity}</strong>
-          ) : null}
-          {" going"}
-        </span>
+        {props.goingCount == null ? null : (
+          <span className="pickup-match-card-meta__going">
+            <UsersIcon color={playYellow} />
+            <strong className="pickup-match-card-meta__count">{props.goingCount}</strong>
+            {props.capacity ? (
+              <strong className="pickup-match-card-meta__capacity"> / {props.capacity}</strong>
+            ) : null}{" "}
+            {props.labels?.going ?? "going"}
+          </span>
+        )}
       </div>
       <div className="pickup-match-card-cta">
-        <span>Match page</span>
+        <span data-light-action="view">{props.labels?.open ?? "Match page"}</span>
       </div>
     </a>
   );

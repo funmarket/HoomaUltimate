@@ -3,7 +3,6 @@ import type {
   RidePrivateLocation,
   RideOfferCreateInput,
   RideOfferForOwner,
-  RideOfferUpdateInput,
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
@@ -14,11 +13,17 @@ import {
   compensationFormStateFromTerms,
   defaultRideCompensationState,
 } from "./RideCompensationFields";
-import { RideContextSelector, contextQuery, initialRideContext } from "./RideContextSelector";
+import { contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { RideVehiclePhotoPanel } from "./RideVehiclePhotoPanel";
 import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
+import {
+  RideStopsEditor,
+  stopDraftsFromStops,
+  waypointInputsFromDrafts,
+  type RideStopDraft,
+} from "./RideStopsEditor";
 import {
   dateTimeInputValue,
   dateTimeInputValueFromIso,
@@ -29,21 +34,69 @@ import {
   toIsoDateTime,
 } from "./ride-view-model";
 
+/**
+ * Presentation-only copy from a Drive shortcut marker: each shortcut's title, eyebrow and purpose on
+ * a new offer. It never changes the form rules or the server contract.
+ */
+const OFFER_SHORTCUT_COPY = new Map<
+  string,
+  { readonly title: string; readonly eyebrow: string; readonly purpose: string }
+>([
+  [
+    "on-my-way",
+    {
+      title: "On My Way",
+      eyebrow: "ALREADY-PLANNED JOURNEY",
+      purpose: "You are already planning a journey. Share the seats you have available for it.",
+    },
+  ],
+]);
+/** The ordinary driver offer (Share a Seat). */
+const ORDINARY_OFFER_COPY = {
+  title: "Share a Seat",
+  eyebrow: "DRIVER OFFER",
+  purpose:
+    "Share available seats in your vehicle. Use the existing driver journey without adding a separate service.",
+} as const;
+
+/** Only a shortcut this form still names is honoured. A retired or unknown value opens the ordinary offer. */
+function shortcutFromQuery(): string {
+  const requested = new URLSearchParams(window.location.search).get("shortcut") ?? "";
+  return OFFER_SHORTCUT_COPY.has(requested) ? requested : "";
+}
+
 export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(offerId);
   const [rideContext, setRideContext] = useState(initialRideContext());
+  const [shortcut] = useState(shortcutFromQuery);
+  // Each shortcut names its own journey: its own copy and origin and destination prompts.
+  const offerCopy = OFFER_SHORTCUT_COPY.get(shortcut) ?? ORDINARY_OFFER_COPY;
+  const destinationPrompt = shortcut === "" ? "Address or approved place" : "Where are you going?";
+  // A fresh form for the same shortcut or scoped context, so "Create another" keeps the entry it came from.
+  const createAnotherHref = `/rides/offers/new?${new URLSearchParams({
+    ...(rideContext ? { context: rideContext } : {}),
+    ...(shortcut ? { shortcut } : {}),
+  }).toString()}`;
   const [destination, setDestination] = useState(emptyDestination);
   const [originAreaLabel, setOriginAreaLabel] = useState("");
   const [originLocation, setOriginLocation] = useState<RidePrivateLocation | null>(null);
+  // Only an origin the user changes is sent on edit; an unchanged canonical origin keeps its reference.
+  const [originLocationEdited, setOriginLocationEdited] = useState(false);
   const [departureAt, setDepartureAt] = useState(dateTimeInputValue(90));
   const [totalSeats, setTotalSeats] = useState("2");
   const [compensation, setCompensation] = useState(defaultRideCompensationState);
   const [vehicleMake, setVehicleMake] = useState("");
   const [vehicleModel, setVehicleModel] = useState("");
+  const [vehicleYear, setVehicleYear] = useState("");
   const [vehicleColor, setVehicleColor] = useState("");
+  const [registeredVehicleReviewedAt, setRegisteredVehicleReviewedAt] = useState<string>();
+  const [copyDefaultVehiclePhoto, setCopyDefaultVehiclePhoto] = useState(false);
+  const [defaultVehicleAvailable, setDefaultVehicleAvailable] = useState(false);
+  const [loadingDefaultVehicle, setLoadingDefaultVehicle] = useState(false);
   const [note, setNote] = useState("");
+  const [stops, setStops] = useState<RideStopDraft[]>([]);
   const [vehiclePhotoFile, setVehiclePhotoFile] = useState<File | null>(null);
   const vehiclePhotoInput = useRef<HTMLInputElement>(null);
   const vehiclePhotoPreview = useMemo(
@@ -72,8 +125,11 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     setError("");
     void api
       .manageOffer(offerId)
-      .then((offer) => {
+      .then(async (offer) => {
+        // The owner's own stops carry their exact points, which the public offer does not.
+        const ownStops = offer.waypoints.length > 0 ? (await api.offerStops(offerId)).items : [];
         if (!active) return;
+        setStops(stopDraftsFromStops(ownStops));
         setExistingOffer(offer);
         setRideContext(offer.context);
         setDestination(destinationFormState(offer.destination, offer.customDestinationLocation));
@@ -84,6 +140,7 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
         setCompensation(compensationFormStateFromTerms(offer.compensationTerms));
         setVehicleMake(offer.vehicleMake ?? "");
         setVehicleModel(offer.vehicleModel ?? "");
+        setVehicleYear(offer.vehicleYear === null ? "" : String(offer.vehicleYear));
         setVehicleColor(offer.vehicleColor ?? "");
         setNote(offer.note ?? "");
       })
@@ -98,6 +155,30 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     };
   }, [api, offerId, protectedError]);
 
+  async function useDefaultVehicle() {
+    setLoadingDefaultVehicle(true);
+    setError("");
+    try {
+      const saved = await api.getDriverProfile();
+      if (!saved.profile) {
+        setDefaultVehicleAvailable(false);
+        setError("Save a default vehicle in Profile before reusing it here.");
+        return;
+      }
+      setDefaultVehicleAvailable(true);
+      setRegisteredVehicleReviewedAt(saved.profile.updatedAt);
+      setVehicleMake(saved.profile.make);
+      setVehicleModel(saved.profile.model);
+      setVehicleYear(saved.profile.year === null ? "" : String(saved.profile.year));
+      setVehicleColor(saved.profile.color ?? "");
+      setCopyDefaultVehiclePhoto(Boolean(saved.profile.photoMediaId));
+    } catch (reason) {
+      setError(protectedError(reason, "Unable to load your default vehicle"));
+    } finally {
+      setLoadingDefaultVehicle(false);
+    }
+  }
+
   const readOnly = Boolean(
     existingOffer &&
     (!["OPEN", "FULL"].includes(existingOffer.status) ||
@@ -111,41 +192,43 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     setSaving(true);
     setError("");
     try {
-      const baseInput: RideOfferCreateInput = {
+      // Offers never choose a Match Day leg here, so the payload omits matchDayLeg (immutable once set).
+      const sharedInput: Omit<RideOfferCreateInput, "matchDayLeg" | "originLocation"> = {
         context: rideContext,
         destination: destinationInput(destination),
         originAreaLabel: originAreaLabel.trim(),
-        originLocation,
         departureAt: toIsoDateTime(departureAt),
         totalSeats: Number(totalSeats),
         compensationTerms: buildRideOfferCompensationTerms(compensation),
         vehicleMake: vehicleMake.trim() || null,
         vehicleModel: vehicleModel.trim() || null,
+        vehicleYear: vehicleYear ? Number(vehicleYear) : null,
         vehicleColor: vehicleColor.trim() || null,
         note: note.trim() || null,
-        waypoints:
-          existingOffer?.waypoints.map((waypoint) => ({
-            sequence: waypoint.sequence,
-            placeId: waypoint.placeId,
-            areaLabel: waypoint.areaLabel,
-          })) ?? [],
+        waypoints: waypointInputsFromDrafts(stops),
       };
 
-      const updateInput: RideOfferUpdateInput = baseInput;
+      // An unchanged origin is not sent on edit, so a canonical Place or Event origin keeps its
+      // reference. Only an explicit change replaces the origin, and the server then clears the reference.
       const saved = offerId
-        ? await api.updateOffer(offerId, updateInput)
-        : await api.createOffer(baseInput);
-      if (!offerId && vehiclePhotoFile) setInitialPhotoUpload(true);
+        ? await api.updateOffer(
+            offerId,
+            originLocationEdited ? { ...sharedInput, originLocation } : sharedInput,
+          )
+        : await api.createOffer({ ...sharedInput, originLocation, registeredVehicleReviewedAt });
+      const shouldCopyPhoto = copyDefaultVehiclePhoto && !vehiclePhotoFile;
+      if (shouldCopyPhoto || (!offerId && vehiclePhotoFile)) setInitialPhotoUpload(true);
       setExistingOffer(saved);
       setSavedOffer(saved);
-      if (!offerId && vehiclePhotoFile) {
+      if (shouldCopyPhoto || (!offerId && vehiclePhotoFile)) {
         try {
-          await api.replaceOfferVehiclePhoto(saved.id, vehiclePhotoFile);
+          if (shouldCopyPhoto) await api.copyDefaultVehiclePhotoToOffer(saved.id);
+          else if (vehiclePhotoFile) await api.replaceOfferVehiclePhoto(saved.id, vehiclePhotoFile);
           setSavedOffer({ ...saved, hasVehiclePhoto: true });
           setVehiclePhotoFile(null);
         } catch (photoReason) {
           setError(
-            `${protectedError(photoReason, "Vehicle photo upload failed")} The Ride offer was created; retry the photo below.`,
+            `${protectedError(photoReason, "Vehicle photo save failed")} The Ride offer was saved; retry the photo below.`,
           );
         } finally {
           setInitialPhotoUpload(false);
@@ -212,12 +295,13 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
     <div className="hooma-lane--content">
       <section className="ride-page ride-form-page">
         <RideSectionHeader
-          eyebrow={editing ? "MY OFFERS" : "OFFER A RIDE"}
-          title={editing ? "Edit Ride offer" : "Create a Ride offer"}
+          showDriveBackLink={!editing}
+          eyebrow={editing ? "MY OFFERS" : offerCopy.eyebrow}
+          title={editing ? "Edit Ride offer" : offerCopy.title}
           body={
             editing
-              ? "Update the same canonical RideOffer. Existing passenger activity and accepted-seat safety rules remain authoritative."
-              : "Choose an optional vehicle photo before publishing the Ride offer."
+              ? "Update your Ride offer. Passengers who have already joined stay attached to it."
+              : offerCopy.purpose
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "View offers"}
@@ -264,26 +348,16 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
               >
                 Manage offer
               </a>
-              <a
-                className="ride-button"
-                href={editing ? "/rides/mine" : `/rides/offers/new${contextQuery(rideContext)}`}
-              >
+              <a className="ride-button" href={editing ? "/rides/mine" : createAnotherHref}>
                 {editing ? "Back to My Rides" : "Create another"}
               </a>
             </div>
           </section>
         ) : (
-          <form className="ride-form panel" onSubmit={submit}>
+          <form className="ride-form ride-form--sectioned panel" onSubmit={submit}>
             <section className="ride-form-section">
-              <p className="eyebrow">TRIP</p>
-              <RideContextSelector value={rideContext} onChange={setRideContext} />
-              <RideDestinationFields
-                context={rideContext}
-                destination={destination}
-                onChange={setDestination}
-              />
               <label className="ride-field">
-                <span>Origin area</span>
+                <span>Where are you leaving from?</span>
                 <input
                   value={originAreaLabel}
                   onChange={(event) => setOriginAreaLabel(event.target.value)}
@@ -292,16 +366,26 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 />
               </label>
               <small>
-                Only a coarse area appears in public Ride discovery. Keep exact addresses in the
+                Only a general area appears in public Ride discovery. Keep exact addresses in the
                 private selector below.
               </small>
               <RidePrivateLocationSelector
                 title="Exact driver origin"
                 value={originLocation}
-                onChange={setOriginLocation}
+                onChange={(location) => {
+                  setOriginLocationEdited(true);
+                  setOriginLocation(location);
+                }}
+              />
+              <RideDestinationFields
+                destination={destination}
+                onChange={setDestination}
+                footballScoped={rideContext === "MATCHDAY"}
+                publicMapNotice
+                destinationLabel={destinationPrompt}
               />
               <label className="ride-field">
-                <span>Departure time</span>
+                <span>Departure</span>
                 <input
                   type="datetime-local"
                   value={departureAt}
@@ -310,10 +394,11 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 />
               </label>
             </section>
+            <RideStopsEditor stops={stops} onChange={setStops} />
             <section className="ride-form-section">
               <p className="eyebrow">SEATS</p>
               <label className="ride-field">
-                <span>Total seats</span>
+                <span>Available seats</span>
                 <input
                   type="number"
                   min="1"
@@ -324,29 +409,75 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                 />
               </label>
             </section>
-            <RideCompensationFields mode="offer" value={compensation} onChange={setCompensation} />
+            <RideCompensationFields
+              mode="offer"
+              value={compensation}
+              onChange={setCompensation}
+              splitTotal={!editing && shortcut === ""}
+            />
             <section className="ride-form-section">
               <p className="eyebrow">VEHICLE</p>
+              <button
+                className="ride-button"
+                type="button"
+                disabled={saving || loadingDefaultVehicle}
+                onClick={() => void useDefaultVehicle()}
+              >
+                {loadingDefaultVehicle ? "Loading saved vehicle…" : "Use my saved vehicle"}
+              </button>
+              {defaultVehicleAvailable ? (
+                <label className="ride-field">
+                  <input
+                    type="checkbox"
+                    checked={copyDefaultVehiclePhoto}
+                    onChange={(event) => setCopyDefaultVehiclePhoto(event.target.checked)}
+                  />
+                  Copy the saved vehicle photo into this offer
+                </label>
+              ) : null}
               <div className="ride-form__grid">
                 <label className="ride-field">
                   <span>Vehicle make</span>
                   <input
                     value={vehicleMake}
-                    onChange={(event) => setVehicleMake(event.target.value)}
+                    onChange={(event) => {
+                      setRegisteredVehicleReviewedAt(undefined);
+                      setVehicleMake(event.target.value);
+                    }}
                   />
                 </label>
                 <label className="ride-field">
                   <span>Vehicle model</span>
                   <input
                     value={vehicleModel}
-                    onChange={(event) => setVehicleModel(event.target.value)}
+                    onChange={(event) => {
+                      setRegisteredVehicleReviewedAt(undefined);
+                      setVehicleModel(event.target.value);
+                    }}
+                  />
+                </label>
+                <label className="ride-field">
+                  <span>Vehicle year</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1886"
+                    max={new Date().getFullYear() + 1}
+                    value={vehicleYear}
+                    onChange={(event) => {
+                      setRegisteredVehicleReviewedAt(undefined);
+                      setVehicleYear(event.target.value);
+                    }}
                   />
                 </label>
                 <label className="ride-field">
                   <span>Vehicle color</span>
                   <input
                     value={vehicleColor}
-                    onChange={(event) => setVehicleColor(event.target.value)}
+                    onChange={(event) => {
+                      setRegisteredVehicleReviewedAt(undefined);
+                      setVehicleColor(event.target.value);
+                    }}
                   />
                 </label>
               </div>
@@ -358,7 +489,10 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     capture="environment"
-                    onChange={(event) => setVehiclePhotoFile(event.target.files?.[0] ?? null)}
+                    onChange={(event) => {
+                      setCopyDefaultVehiclePhoto(false);
+                      setVehiclePhotoFile(event.target.files?.[0] ?? null);
+                    }}
                   />
                   {vehiclePhotoFile ? <span>{vehiclePhotoFile.name} selected</span> : null}
                   {vehiclePhotoPreview ? (
@@ -392,14 +526,19 @@ export function RideOfferCreatePage({ offerId }: { readonly offerId?: string }) 
               </label>
             </section>
             {error ? <p className="error">{error}</p> : null}
-            <button className="ride-button ride-button--primary" type="submit" disabled={saving}>
+            <button
+              className="ride-button ride-button--primary"
+              data-light-action="positive"
+              type="submit"
+              disabled={saving}
+            >
               {saving
                 ? editing
                   ? "Saving..."
                   : "Creating..."
                 : editing
                   ? "Save Ride offer"
-                  : "Create Ride offer"}
+                  : "Publish offer"}
             </button>
           </form>
         )}

@@ -1,8 +1,15 @@
+import { detectDeviceTimezone } from "./time/device-timezone";
+
 export class HoomaApiError extends Error {
   readonly code?: string;
   readonly status: number;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    readonly details?: unknown,
+  ) {
     super(message);
     this.name = "HoomaApiError";
     this.status = status;
@@ -23,26 +30,49 @@ export async function request<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
+  const zone = detectDeviceTimezone();
   const response = await fetch(`${transport.baseUrl}${path}`, {
     ...init,
     ...(transport.credentials ? { credentials: transport.credentials } : {}),
     headers: {
       "content-type": "application/json",
+      ...(zone.kind === "detected" ? { "X-Hooma-Time-Zone": zone.timezone } : {}),
       ...(transport.getHeaders?.() ?? {}),
       ...init?.headers,
     },
   });
   const body = (await response.json().catch(() => ({}))) as T & {
-    error?: { code?: string; message?: string };
+    error?: { code?: string; message?: string; details?: unknown };
   };
   if (!response.ok) {
     throw new HoomaApiError(
       body.error?.message ?? `Request failed (${response.status})`,
       response.status,
       body.error?.code,
+      body.error?.details,
     );
   }
   return body;
+}
+
+/** True when a request was refused only because nobody is signed in. */
+export function isSignedOut(reason: unknown): boolean {
+  return reason instanceof HoomaApiError && reason.code === "AUTH_REQUIRED";
+}
+
+/** A browsing read: the member route, or its public twin when nobody is signed in. */
+export async function requestOrGuest<T>(
+  transport: HoomaTransport,
+  memberPath: string,
+  guestPath: string,
+  init?: RequestInit,
+): Promise<T> {
+  try {
+    return await request<T>(transport, memberPath, init);
+  } catch (reason) {
+    if (!isSignedOut(reason)) throw reason;
+    return request<T>(transport, guestPath, init);
+  }
 }
 
 export async function requestBinary<T>(

@@ -53,11 +53,35 @@ export function createPitchRebookSearchUrl(booking: RebookSource, now = new Date
   return `/pitch?${params.toString()}`;
 }
 
-export function createPitchBookingShareUrl(bookingId: string, origin: string): string {
-  return new URL(`/pitch/bookings/${encodeURIComponent(bookingId)}`, origin).toString();
+export function pitchBookingDetailPath(bookingId: string): string {
+  return `/pitch/bookings/${encodeURIComponent(bookingId)}`;
+}
+
+/**
+ * Router state set only when this visit created the reservation. It is display-only: it never
+ * grants access or supplies booking data (the authorized detail read stays authoritative), and
+ * it is honoured only for the booking it names.
+ */
+export function pitchBookedNavigationState(bookingId: string) {
+  return { pitchBooked: true, bookingId } as const;
+}
+
+export function isPitchBookedNavigationState(state: unknown, bookingId: string): boolean {
+  return (
+    typeof state === "object" &&
+    state !== null &&
+    (state as { readonly pitchBooked?: unknown }).pitchBooked === true &&
+    (state as { readonly bookingId?: unknown }).bookingId === bookingId
+  );
+}
+
+/** The recipient-facing link for a share token; it never contains the booking id. */
+export function createPitchSharedBookingUrl(token: string, origin: string): string {
+  return new URL(`/pitch/shared/${encodeURIComponent(token)}`, origin).toString();
 }
 
 export function createPitchPlayContextUrl(booking: {
+  readonly bookingId: string;
   readonly placeId: string;
   readonly startsAt: string;
   readonly endsAt: string;
@@ -65,6 +89,7 @@ export function createPitchPlayContextUrl(booking: {
 }): string {
   const params = new URLSearchParams({
     type: "PLAY",
+    bookingId: booking.bookingId,
     placeId: booking.placeId,
     startsAt: booking.startsAt,
     endsAt: booking.endsAt,

@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { Router } from "express";
 import type { ApiConfig } from "@hooma/config";
 import { loginSchema, registerSchema } from "@hooma/contracts";
+import { refereeDirectoryQuerySchema } from "@hooma/contracts/profile";
 import { telegramLinkClaimSchema } from "@hooma/contracts/auth-linking";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import type { IdentityService } from "../application/identity.service.js";
@@ -87,6 +88,14 @@ export function createIdentityProfilePublicRouter(
       response.setHeader("cross-origin-resource-policy", "cross-origin");
       response.setHeader("x-content-type-options", "nosniff");
       response.type("image/webp").send(Buffer.from(body));
+    }),
+  );
+  router.get(
+    "/directory/referees",
+    asyncHandler(async (request, response) => {
+      const { cursor } = refereeDirectoryQuerySchema.parse(request.query);
+      response.setHeader("cache-control", "no-store");
+      response.json(await service.refereeDirectory(cursor));
     }),
   );
   router.get(

@@ -78,13 +78,20 @@ test("a changed quote is shown for explicit confirmation before a new booking re
     );
 
     fireEvent.click(await view.findByRole("button", { name: "Reserve this time" }));
+    fireEvent.change(await view.findByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(await view.findByRole("button", { name: "Reserve with Cash" }));
     await waitFor(() => assert.equal(quoteCount, 2));
     assert.equal(bookingRequests.length, 1, "the changed quote must not submit automatically");
     assert.equal(bookingRequests[0]?.expectedAmountMinor, 5000);
     assert.equal(bookingRequests[0]?.expectedCurrency, "TND");
-    assert.match(view.getByText(/Total for 60 minutes:/).textContent ?? "", /7.*TND/);
+    assert.match(view.getByText(/Total for 60 minutes/).parentElement?.textContent ?? "", /7.*TND/);
     assert.ok(view.getByText(/the price changed/i));
+
+    fireEvent.change(view.getByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
 
     fireEvent.click(view.getByRole("button", { name: "Reserve with Cash" }));
     await waitFor(() => assert.equal(bookingRequests.length, 2));

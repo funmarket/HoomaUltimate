@@ -1,0 +1,80 @@
+import type { AthletesSport } from "@hooma/contracts/athletes";
+import type {
+  ArenaChallengeRuleSet,
+  ArenaChallengeStatus,
+  ArenaResultProposalStatus,
+  ArenaRivalrySummary,
+} from "@hooma/contracts/arena";
+
+export type ArenaChallengeProposalRecord = {
+  id: string;
+  revision: number;
+  submittedByUserId: string;
+  challengerRepetitions: number;
+  challengedRepetitions: number;
+  status: ArenaResultProposalStatus;
+  respondedByUserId: string | null;
+  createdAt: Date;
+  respondedAt: Date | null;
+};
+
+export type ArenaChallengeRecord = {
+  id: string;
+  sport: AthletesSport;
+  ruleSet: ArenaChallengeRuleSet;
+  challengerUserId: string;
+  challengedUserId: string;
+  status: ArenaChallengeStatus;
+  challengerNickname: string | null;
+  challengedNickname: string | null;
+  challengerEnrolled: boolean;
+  challengedEnrolled: boolean;
+  expiresAt: Date;
+  respondedAt: Date | null;
+  cancelledAt: Date | null;
+  createdAt: Date;
+  resultProposals: ArenaChallengeProposalRecord[];
+};
+
+export type ArenaChallengePageRecord = {
+  items: ArenaChallengeRecord[];
+  nextCursor: string | null;
+};
+
+export interface ArenaChallengeRepository {
+  createPending(input: {
+    challengerUserId: string;
+    challengedUserId: string;
+    sport: AthletesSport;
+    now: Date;
+    expiresAt: Date;
+  }): Promise<ArenaChallengeRecord | null>;
+  listForUser(
+    userId: string,
+    cursor: string | undefined,
+    now: Date,
+  ): Promise<ArenaChallengePageRecord>;
+  listHomeChallenges(userId: string, now: Date): Promise<ArenaChallengeRecord[]>;
+  getForUser(challengeId: string, userId: string, now: Date): Promise<ArenaChallengeRecord | null>;
+  getRivalrySummary(challengeId: string, userId: string): Promise<ArenaRivalrySummary | null>;
+  transitionPending(input: {
+    challengeId: string;
+    actorUserId: string;
+    action: "ACCEPT" | "DECLINE" | "CANCEL";
+    now: Date;
+  }): Promise<ArenaChallengeRecord | null>;
+  submitResult(input: {
+    challengeId: string;
+    actorUserId: string;
+    challengerRepetitions: number;
+    challengedRepetitions: number;
+    now: Date;
+  }): Promise<ArenaChallengeRecord | null>;
+  respondToResult(input: {
+    challengeId: string;
+    actorUserId: string;
+    revision: number;
+    action: "CONFIRM" | "DISPUTE";
+    now: Date;
+  }): Promise<ArenaChallengeRecord | null>;
+}

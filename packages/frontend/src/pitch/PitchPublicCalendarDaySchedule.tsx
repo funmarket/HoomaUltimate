@@ -1,53 +1,107 @@
+import { usePitchText } from "./use-pitch-text";
+import { useState } from "react";
 import type {
   PitchPublicCalendarSchedule,
   PitchPublicCalendarTimedSlot,
 } from "@hooma/contracts/pitch";
 import { formatPitchHourlyRate } from "./pricing";
-import { pitchCalendarBookingPath } from "./pitch-calendar-booking-path";
 
-function statusLabel(slot: PitchPublicCalendarTimedSlot): string {
+function statusKey(slot: PitchPublicCalendarTimedSlot) {
   switch (slot.status) {
     case "AVAILABLE":
-      return "Available";
+      return "available" as const;
     case "OCCUPIED":
-      return "Reserved";
+      return "reserved" as const;
     case "BLOCKED":
-      return "Blocked";
+      return "blocked" as const;
     case "ELAPSED":
-      return "Past time";
+      return "pastTime" as const;
     case "UNAVAILABLE":
-      return "Unavailable";
+      return "unavailable" as const;
     case "CLOSED":
-      return "Closed";
+      return "closed" as const;
   }
 }
 
+type SlotCategory = "AVAILABLE" | "RESERVED" | "UNAVAILABLE";
+
+const CATEGORIES: readonly {
+  readonly id: SlotCategory;
+  readonly label: "available" | "reserved" | "unavailable";
+}[] = [
+  { id: "AVAILABLE", label: "available" },
+  { id: "RESERVED", label: "reserved" },
+  { id: "UNAVAILABLE", label: "unavailable" },
+];
+
+/**
+ * The public projection exposes one taken-slot status (OCCUPIED); paid/unpaid is private.
+ * Reserved = OCCUPIED; Unavailable = every slot that is neither bookable nor occupied
+ * (past, closed, blocked, unavailable) and is never presented as a booking.
+ */
+function slotCategory(slot: PitchPublicCalendarTimedSlot): SlotCategory {
+  if (slot.status === "AVAILABLE") return "AVAILABLE";
+  return slot.status === "OCCUPIED" ? "RESERVED" : "UNAVAILABLE";
+}
+
 export function PitchPublicCalendarDaySchedule({
-  placeId,
   schedule,
   loading,
+  onReserve,
 }: {
-  readonly placeId: string;
   readonly schedule: PitchPublicCalendarSchedule | null;
   readonly loading: boolean;
+  readonly onReserve: (
+    slot: Extract<PitchPublicCalendarTimedSlot, { readonly status: "AVAILABLE" }>,
+  ) => void;
 }) {
+  const { t } = usePitchText();
+  const [category, setCategory] = useState<SlotCategory>("AVAILABLE");
   if (loading) {
     return (
       <p className="muted" role="status">
-        Loading the field schedule…
+        {t("loadingSchedule")}
       </p>
     );
   }
-  if (!schedule) return <p className="muted">No field schedule is available for this date.</p>;
+  if (!schedule) return <p className="muted">{t("noSchedule")}</p>;
   if (!schedule.slots.length) {
-    return <p className="muted">No scheduled times for this field on this date.</p>;
+    return <p className="muted">{t("noScheduledTimes")}</p>;
   }
+  const visibleSlots = schedule.slots.filter((slot) => slotCategory(slot) === category);
   return (
-    <div className="pitch-public-day-schedule" aria-label={`${schedule.resourceName} schedule`}>
+    <div
+      className="pitch-public-day-schedule"
+      aria-label={t("fieldSchedule", { field: schedule.resourceName })}
+    >
       {schedule.timeZone ? (
-        <p className="muted">Times shown in venue time · {schedule.timeZone}</p>
+        <p className="muted">{t("venueTime", { zone: schedule.timeZone })}</p>
       ) : null}
-      {schedule.slots.map((slot, index) => {
+      <div className="pitch-public-day-categories" role="tablist" aria-label={t("slotCategory")}>
+        {CATEGORIES.map((item) => (
+          <button
+            type="button"
+            key={item.id}
+            role="tab"
+            aria-selected={category === item.id}
+            onClick={() => setCategory(item.id)}
+          >
+            {t(item.label)}
+          </button>
+        ))}
+      </div>
+      {visibleSlots.length === 0 ? (
+        <p className="muted pitch-public-day-empty">
+          {t(
+            category === "AVAILABLE"
+              ? "noAvailable"
+              : category === "RESERVED"
+                ? "noReserved"
+                : "noUnavailable",
+          )}
+        </p>
+      ) : null}
+      {visibleSlots.map((slot, index) => {
         const hasTime = "localStart" in slot;
         const key =
           "startsAt" in slot ? `${slot.startsAt}:${slot.status}` : `${slot.status}:${index}`;
@@ -58,27 +112,32 @@ export function PitchPublicCalendarDaySchedule({
           >
             <div className="pitch-public-day-slot__heading">
               <strong>{hasTime ? `${slot.localStart}–${slot.localEnd}` : ""}</strong>
-              <span>{statusLabel(slot)}</span>
+              <span>{t(statusKey(slot))}</span>
             </div>
             {slot.status === "AVAILABLE" ? (
               <div className="pitch-public-day-slot__pricing">
                 <span>
-                  Hourly rate: {formatPitchHourlyRate(slot.hourlyRateMinor, slot.currency)}{" "}
-                  {slot.currency} / hour
+                  {t("hourlyRate", {
+                    amount: formatPitchHourlyRate(slot.hourlyRateMinor, slot.currency),
+                    currency: slot.currency,
+                  })}
                 </span>
                 <strong>
-                  Slot total: {formatPitchHourlyRate(slot.slotPriceMinor, slot.currency)}{" "}
-                  {slot.currency}
+                  {t("slotTotal", {
+                    amount: formatPitchHourlyRate(slot.slotPriceMinor, slot.currency),
+                    currency: slot.currency,
+                  })}
                 </strong>
               </div>
             ) : null}
             {slot.status === "AVAILABLE" ? (
-              <a
+              <button
+                type="button"
                 className="pitch-public-day-slot__reserve"
-                href={pitchCalendarBookingPath(placeId, schedule.date, schedule.resourceId, slot)}
+                onClick={() => onReserve(slot)}
               >
-                Reserve this time
-              </a>
+                {t("scoreSpot")} →
+              </button>
             ) : null}
           </article>
         );

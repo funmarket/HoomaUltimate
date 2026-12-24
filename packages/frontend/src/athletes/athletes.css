@@ -361,15 +361,6 @@
   transform: translateY(1px);
 }
 
-.athletes-back {
-  width: fit-content;
-  min-height: 2.75rem;
-  display: inline-flex;
-  align-items: center;
-  color: var(--hooma-palette-accent);
-  text-decoration: none;
-}
-
 .athletes-hero--create,
 .athletes-hero--detail {
   min-height: 13rem;
@@ -1037,6 +1028,12 @@
 }
 
 @media (max-width: 430px) {
+  /* Same phone tab typography as the Play view tabs. */
+  .athletes-view-tab {
+    padding-inline: 2px;
+    font-size: 0.82rem;
+  }
+
   .athletes-requests__heading {
     flex-direction: column;
   }

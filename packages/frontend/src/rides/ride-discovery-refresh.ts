@@ -50,6 +50,16 @@ export function startRideLifecycleRefresh(refresh: () => void | Promise<void>): 
   };
 }
 
+/** Cached discovery ads end at their cutoff even if the next network read fails. */
+export function keepUnexpiredRideDiscoveryItems<T>(
+  items: readonly T[],
+  cutoffOf: (item: T) => string,
+  now = Date.now(),
+): readonly T[] {
+  const live = items.filter((item) => Date.parse(cutoffOf(item)) > now);
+  return live.length === items.length ? items : live;
+}
+
 export function nextRideDiscoveryRefreshDelay(
   timestamps: readonly string[],
   now = Date.now(),
@@ -86,4 +96,78 @@ export async function loadRideDiscoveryPages<T extends { readonly id: string }>(
     cursor = nextCursor;
   }
   return { items, nextCursor };
+}
+
+/** One foreground timer for polling and lifecycle cutoffs on each discovery surface. */
+export function startRideDiscoveryRefresh(
+  refresh: (signal: AbortSignal) => Promise<void>,
+  onHidden: () => void,
+  isBusy?: () => boolean,
+) {
+  let active = true;
+  let timer: number | undefined;
+  let request: AbortController | undefined;
+  let lastStarted = -Infinity;
+  let pollAt = Date.now() + RIDE_REFRESH_INTERVAL_MS;
+  let timestamps: readonly string[] = [];
+
+  function schedule() {
+    window.clearTimeout(timer);
+    if (!active || document.visibilityState === "hidden" || request || isBusy?.()) return;
+    const now = Date.now();
+    const cutoff = nextRideDiscoveryRefreshDelay(
+      timestamps.filter((value) => Date.parse(value) > lastStarted),
+      now,
+    );
+    timer = window.setTimeout(
+      () => {
+        if (!isBusy?.()) void run();
+      },
+      Math.min(Math.max(0, pollAt - now), cutoff ?? Infinity),
+    );
+  }
+
+  async function run() {
+    if (!active || document.visibilityState === "hidden" || request) return;
+    window.clearTimeout(timer);
+    const current = new AbortController();
+    request = current;
+    lastStarted = Date.now();
+    try {
+      await refresh(current.signal);
+    } finally {
+      if (request === current) {
+        request = undefined;
+        pollAt = Date.now() + RIDE_REFRESH_INTERVAL_MS;
+        schedule();
+      }
+    }
+  }
+
+  function visibilityChanged() {
+    if (document.visibilityState !== "hidden") {
+      void run();
+    } else {
+      window.clearTimeout(timer);
+      request?.abort();
+      request = undefined;
+      onHidden();
+    }
+  }
+
+  document.addEventListener("visibilitychange", visibilityChanged);
+  schedule();
+  return {
+    updateCutoffs(next: readonly string[]) {
+      timestamps = next;
+      schedule();
+    },
+    reschedule: schedule,
+    dispose() {
+      active = false;
+      window.clearTimeout(timer);
+      request?.abort();
+      document.removeEventListener("visibilitychange", visibilityChanged);
+    },
+  };
 }

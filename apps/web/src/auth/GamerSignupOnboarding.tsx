@@ -1,6 +1,7 @@
+import { useProfileText, type ProfileTranslate } from "../profile/use-profile-text";
 import { useEffect, useMemo, useState } from "react";
 import type { GamerGame } from "@hooma/contracts/gamers";
-import { useHoomaFrontend, type HoomaTransport } from "@hooma/frontend";
+import { useHoomaFrontend, type HoomaTransport } from "@hooma/frontend/shell";
 import { createGamerOnboardingApi } from "@hooma/frontend/gamer-onboarding";
 
 export type GamerSignupSelection = {
@@ -72,17 +73,20 @@ export function useGamerSignupSelection() {
   };
 }
 
-export function validateGamerSignupSelection(selection: GamerSignupSelection): string | null {
+export function validateGamerSignupSelection(
+  selection: GamerSignupSelection,
+  t: ProfileTranslate,
+): string | null {
   if (!selection.enabled) return null;
-  if (selection.gamesError) return "Gamer games could not be loaded. Try again before continuing.";
+  if (selection.gamesError) return t("gamerSetupGamesUnavailable");
   const selectedGames = selection.games.filter((game) =>
     selection.selectedGameIds.includes(game.id),
   );
   if (selectedGames.length === 0) {
-    return "Choose at least one game to finish Gamer setup during signup.";
+    return t("gamerSetupGameRequired");
   }
   const missingHandle = selectedGames.find((game) => !selection.handles[game.id]?.trim());
-  return missingHandle ? `Enter your ${missingHandle.name} handle.` : null;
+  return missingHandle ? t("gamerSetupHandleRequired", { game: missingHandle.name }) : null;
 }
 
 export async function completeGamerSignupOnboarding(
@@ -110,6 +114,7 @@ export function GamerSignupFields({
 }: {
   readonly onboarding: ReturnType<typeof useGamerSignupSelection>;
 }) {
+  const { t } = useProfileText();
   const { selection } = onboarding;
   return (
     <div className="gamer-signup-onboarding">
@@ -119,19 +124,16 @@ export function GamerSignupFields({
           checked={selection.enabled}
           onChange={(event) => onboarding.setEnabled(event.target.checked)}
         />
-        I’m a Gamer
+        {t("imAGamer")}
       </label>
       {selection.enabled ? (
         <fieldset>
-          <legend>Games I play</legend>
-          <p>
-            Choose at least one game and enter the handle you actually use there. HOOMA will create
-            those game profiles now so you do not have to repeat setup in Gamers.
-          </p>
-          {selection.gamesLoading ? <p className="status">Loading games…</p> : null}
+          <legend>{t("gamesIPlay")}</legend>
+          <p>{t("gamerSetupHelp")}</p>
+          {selection.gamesLoading ? <p className="status">{t("loadingGames")}</p> : null}
           {selection.gamesError ? <p className="error">{selection.gamesError}</p> : null}
           {!selection.gamesLoading && !selection.gamesError && selection.games.length === 0 ? (
-            <p>No Gamer games are available yet.</p>
+            <p>{t("noGamerGamesAreAvailableYet")}</p>
           ) : null}
           {selection.games.map((game) => {
             const selected = selection.selectedGameIds.includes(game.id);
@@ -147,7 +149,7 @@ export function GamerSignupFields({
                 </label>
                 {selected ? (
                   <label>
-                    {game.name} handle
+                    {t("gamerHandle", { game: game.name })}
                     <input
                       value={selection.handles[game.id] ?? ""}
                       onChange={(event) => onboarding.setHandle(game.id, event.target.value)}
@@ -165,7 +167,7 @@ export function GamerSignupFields({
               checked={selection.openToChallenge}
               onChange={(event) => onboarding.setOpenToChallenge(event.target.checked)}
             />
-            Show my selected game profiles in Challengers
+            {t("showMySelectedGameProfilesInChallengers")}
           </label>
         </fieldset>
       ) : null}

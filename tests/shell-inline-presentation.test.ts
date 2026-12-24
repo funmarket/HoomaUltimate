@@ -42,7 +42,7 @@ test("base shell is horizontally neutral and retains its composition and bottom 
     margin: "0 auto",
     padding: "0 0 48px",
     display: "grid",
-    "align-content": "space-between",
+    "align-content": "start",
     gap: "32px",
   });
 });

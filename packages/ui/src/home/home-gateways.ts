@@ -7,7 +7,6 @@ export interface HomeGatewayItem {
   readonly label: string;
   readonly subtitle: string;
   readonly href: string | null;
-  readonly artwork: string;
   readonly availability: HomeGatewayAvailability;
 }
 
@@ -17,7 +16,6 @@ export const HOME_GATEWAYS: readonly HomeGatewayItem[] = [
     label: "HOOMA",
     subtitle: "Community",
     href: "/hooma",
-    artwork: "/home-gateways/hooma.png",
     availability: "available",
   },
   {
@@ -25,7 +23,6 @@ export const HOME_GATEWAYS: readonly HomeGatewayItem[] = [
     label: "Teams",
     subtitle: "Manage squads",
     href: "/teams",
-    artwork: "/home-gateways/teams.png",
     availability: "available",
   },
   {
@@ -33,7 +30,6 @@ export const HOME_GATEWAYS: readonly HomeGatewayItem[] = [
     label: "Pitch",
     subtitle: "Find a pitch",
     href: "/pitch",
-    artwork: "/home-gateways/pitch.webp",
     availability: "available",
   },
   {
@@ -41,7 +37,6 @@ export const HOME_GATEWAYS: readonly HomeGatewayItem[] = [
     label: "Places",
     subtitle: "Cafés & lounges",
     href: "/places",
-    artwork: "/home-gateways/places.png",
     availability: "available",
   },
   {
@@ -49,7 +44,6 @@ export const HOME_GATEWAYS: readonly HomeGatewayItem[] = [
     label: "Ride",
     subtitle: "To the match",
     href: "/rides",
-    artwork: "/home-gateways/ride.png",
     availability: "available",
   },
   {
@@ -57,7 +51,6 @@ export const HOME_GATEWAYS: readonly HomeGatewayItem[] = [
     label: "Requests",
     subtitle: "Gear and support",
     href: "/requests",
-    artwork: "/home-gateways/requests.png",
     availability: "available",
   },
 ] as const;

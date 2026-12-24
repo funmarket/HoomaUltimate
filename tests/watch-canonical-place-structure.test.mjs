@@ -23,7 +23,7 @@ test("Watch separates primary destinations from secondary creation actions", () 
   const actionsCss = source("packages/frontend/src/watch/watch-section-actions.css");
 
   for (const label of ["Events", "Spots", "Create Event", "Add a Place"]) {
-    assert.match(navigation, new RegExp(`>\\s*${label}\\s*<`));
+    assert.match(navigation, new RegExp(`\\?\\? "${label}"`));
   }
 
   assert.match(watch, /<WatchSectionNavigation[\s\S]*?active="events"/);
@@ -65,9 +65,9 @@ test("Watch Spots reuse canonical Places and exclude canonical Pitch capabilitie
   assert.match(places, /pitchApi\.list\(\)/);
   assert.match(places, /pitchPlaceIds/);
   assert.match(places, /!pitchPlaceIds\.has\(place\.id\)/);
-  assert.match(places, /<WatchSectionNavigation active="spots" \/>/);
-  assert.match(navigation, />\s*Events\s*</);
-  assert.match(navigation, />\s*Spots\s*</);
+  assert.match(places, /<WatchSectionNavigation active="spots" translateLabel=\{t\} \/>/);
+  assert.match(navigation, /translateLabel\?\.\("events"\) \?\? "Events"/);
+  assert.match(navigation, /translateLabel\?\.\("spots"\) \?\? "Spots"/);
   assert.match(navigation, /\/events\/new\?type=WATCH&kind=MATCH/);
   assert.match(navigation, /href="\/places\/new"/);
   assert.doesNotMatch(places, /SpotService|SpotRepository|SpotVenue/);
@@ -130,9 +130,11 @@ test("Place Add and Edit share one branded form and management stays on canonica
   assert.match(places, /<PlaceForm/);
   assert.match(edit, /<PlaceForm/);
   assert.match(form, /Menu preview/);
-  assert.match(form, /Use current location/);
-  assert.match(form, /Latitude <em>optional<\/em>/);
-  assert.match(form, /Longitude <em>optional<\/em>/);
+  assert.match(form, /<PlaceLocationFields/);
+  const fields = source("packages/frontend/src/places/PlaceLocationFields.tsx");
+  assert.match(fields, /<OsmLocationPicker/);
+  assert.match(fields, /Latitude <em>optional<\/em>/);
+  assert.match(fields, /Longitude <em>optional<\/em>/);
   assert.match(routes, /\/:placeId\/manage/);
   assert.match(routes, /router\.patch\(\s*["']\/:placeId["']/);
   assert.match(routes, /router\.delete\(\s*["']\/:placeId["']/);
@@ -142,7 +144,7 @@ test("Place Add and Edit share one branded form and management stays on canonica
 
 test("Watch Create and Edit share structured two-team matchup fields", () => {
   const contracts = source("packages/contracts/src/index.ts");
-  const create = source("packages/frontend/src/events/CreateEventPage.tsx");
+  const create = source("packages/frontend/src/events/CreateWatchEvent.tsx");
   const edit = source("packages/frontend/src/events/EditEventPage.tsx");
   const form = source("packages/frontend/src/events/WatchEventForm.tsx");
   const repository = source(
@@ -191,8 +193,14 @@ test("Watch collector ticket is shared, information-first and adaptively readabl
   assert.match(ticket, /PinIcon/);
   assert.doesNotMatch(ticket, /CalendarIcon/);
   assert.match(ticket, /UsersIcon/);
-  assert.match(ticket, /TeamMark name=\{matchup\.teamOneName\}/);
-  assert.match(ticket, /TeamMark name=\{matchup\.teamTwoName\}/);
+  assert.match(
+    ticket,
+    /<TeamMark\s+name=\{matchup\.teamOneName\}\s+logoUrl=\{matchup\.teamOneLogoUrl\}/,
+  );
+  assert.match(
+    ticket,
+    /<TeamMark\s+name=\{matchup\.teamTwoName\}\s+logoUrl=\{matchup\.teamTwoLogoUrl\}/,
+  );
   assert.match(ticket, /FitSingleLineText/);
   assert.match(fitter, /ResizeObserver/);
   assert.match(ticket, /\/brand\/hooma-watch-stub\.webp/);
@@ -287,7 +295,7 @@ test("PlaceImage is the only runtime Place image authority", () => {
   assert.match(pitchRepository, /groupCanonicalPlaceImages/);
 });
 
-test("Pitch rental pricing is canonical from contract through Prisma and repository", () => {
+test("Pitch venue-wide rate is retained history only: no contract input, no repository write", () => {
   const contracts = source("packages/contracts/src/pitch/profile.ts");
   const schema = source("packages/database/prisma/schema.prisma");
   const repository = source("apps/api/src/modules/pitch/infrastructure/prisma-pitch.repository.ts");
@@ -295,13 +303,12 @@ test("Pitch rental pricing is canonical from contract through Prisma and reposit
     "packages/database/prisma/migrations/20260827112000_pitch_hourly_rental_pricing/migration.sql",
   );
 
-  assert.match(contracts, /hourlyRateMinor: z\.number\(\)\.int\(\)\.min\(0\)/);
+  assert.doesNotMatch(contracts, /hourlyRateMinor: z\.number\(\)\.int\(\)\.min\(0\)/);
   assert.match(schema, /model PlaceCapabilityApplication \{[\s\S]*?hourlyRateMinor\s+Int\?/);
   assert.match(schema, /model PlaceCapabilityApplication \{[\s\S]*?currency\s+String\?/);
   assert.match(migration, /ADD COLUMN "hourlyRateMinor" INTEGER/);
   assert.match(migration, /ADD COLUMN "currency" VARCHAR\(3\)/);
-  assert.match(repository, /hourlyRateMinor: input\.hourlyRateMinor/);
-  assert.match(repository, /currency: input\.currency/);
+  assert.doesNotMatch(repository, /hourlyRateMinor: input\.hourlyRateMinor/);
   assert.doesNotMatch(repository, /\$executeRaw/);
 });
 
@@ -318,7 +325,8 @@ test("Pitch owns its discovery page and does not live inside generic PlacesPages
   assert.match(pitch, /import \{ PitchTicket \} from "\.\/PitchTicket"/);
   assert.match(pitch, /<PitchTicket item=\{item\} key=\{item\.id\} \/>/);
   assert.doesNotMatch(pitch, /pitch-rental-card/);
-  assert.match(ticket, /hourlyRateMinor/);
+  assert.match(ticket, /resourcePricing\?\.startingRate/);
+  assert.doesNotMatch(ticket, /item\.hourlyRateMinor/);
   assert.match(ticket, /item\.place\.images\.map/);
   assert.match(pitchCss, /\.pitch-ticket__photo > img/);
   assert.doesNotMatch(pitchCss, /\.pitch-rental-card/);

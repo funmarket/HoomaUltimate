@@ -1,391 +1,472 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { TEAM_POSITION_ROLES, skillLevelSchema, type MeResponse } from "@hooma/contracts";
+import { HoomaBackIcon } from "@hooma/ui/shell";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { useProfileText } from "./use-profile-text";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import type { MeResponse } from "@hooma/contracts";
+import { UserAvatar } from "@hooma/ui/media";
+import type { PlayerMatchRecords } from "@hooma/contracts/officiating";
+import { PROFILE_IDENTITIES, type ProfileResponse } from "@hooma/contracts/profile";
 import {
-  PROFILE_IDENTITIES,
-  type ProfileIdentity,
-  type ProfileResponse,
-} from "@hooma/contracts/profile";
-import {
+  PitchStandingNotice,
+  CarIcon,
+  EditIcon,
+  UsersIcon,
+  ChevronRightIcon,
   TeamOffersPanel,
   createProfileApi,
   resolveCanonicalUserPhotoUrl,
   useHoomaFrontend,
-} from "@hooma/frontend";
+  useVisibleSportingRead,
+} from "@hooma/frontend/profile";
 import { useAccount } from "../account/AccountProvider";
+import { formatPassportLabel, PassportHeader } from "./PassportHeader";
+import { AthleteIdentityCard } from "./AthleteIdentityCard";
+import { ProfileEditor } from "./ProfileEditor";
+import "./profile.css";
+import { ProfileDrivePanel } from "./ProfileDrivePanel";
+import "@fontsource/saira-semi-condensed/latin-700.css";
+import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
+import {
+  ProfileIdentityLabel,
+  ProfileInterests,
+  ProfileIcon,
+  ProfilePortrait,
+  ProfileStadiumHeading,
+} from "./ProfileArtwork";
 
-const SKILL_LEVELS = skillLevelSchema.options;
-type SkillLevel = NonNullable<ProfileResponse["player"]>["skillLevel"];
-type TeamPosition = (typeof TEAM_POSITION_ROLES)[number];
+const keepRecordsCurrent = () => true;
+
+function FootballRecords({
+  load,
+}: {
+  readonly load: (signal: AbortSignal) => Promise<PlayerMatchRecords>;
+}) {
+  const { t } = useHoomaTranslation("common");
+  const records = useVisibleSportingRead(load, keepRecordsCurrent);
+  if (!records) return null;
+  return (
+    <section aria-label="Football records">
+      <h2>Football records</h2>
+      {records.hoomaScore !== undefined ? (
+        <p>
+          {t("playerCardStats.score")} <strong>{records.hoomaScore}</strong>
+        </p>
+      ) : null}
+      {records.liveMatches > 0 ? (
+        <p role="status">
+          {records.provisionalPlay ? "Includes provisional Play facts" : "Includes live matches"}
+        </p>
+      ) : null}
+      {records.trackedMatches > 0 ? (
+        <dl className="hooma-passport-stats">
+          <div>
+            <dt>Matches played</dt>
+            <dd>{records.playedMatches}</dd>
+          </div>
+          <div>
+            <dt>Goals</dt>
+            <dd>{records.goals}</dd>
+          </div>
+          <div>
+            <dt>Assists</dt>
+            <dd>{records.assists}</dd>
+          </div>
+          <div>
+            <dt>Fouls</dt>
+            <dd>{records.fouls}</dd>
+          </div>
+          <div>
+            <dt>Yellow cards</dt>
+            <dd>{records.yellowCards}</dd>
+          </div>
+          <div>
+            <dt>Red cards</dt>
+            <dd>{records.redCards}</dd>
+          </div>
+          {records.playingSeconds === null ? null : (
+            <div>
+              <dt>Minutes recorded</dt>
+              <dd>{Math.floor(records.playingSeconds / 60)}</dd>
+            </div>
+          )}
+        </dl>
+      ) : null}
+    </section>
+  );
+}
 
 export function ProfilePage() {
-  const { authenticationHref, transport } = useHoomaFrontend();
-  const profileApi = useMemo(() => createProfileApi(transport), [transport]);
-  const { me, loading, error: accountError, refresh } = useAccount();
-  const [profile, setProfile] = useState<ProfileResponse | null>(null);
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [profileLoadError, setProfileLoadError] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [username, setUsername] = useState("");
-  const [photoUrl, setPhotoUrl] = useState("");
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [bio, setBio] = useState("");
-  const [identities, setIdentities] = useState<ProfileIdentity[]>([]);
-  const [skillLevel, setSkillLevel] = useState<SkillLevel | "">("");
-  const [preferredPositions, setPreferredPositions] = useState<TeamPosition[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
+  const { t } = useProfileText();
+  const { authenticationHref } = useHoomaFrontend();
+  const { me, loading, error, refresh } = useAccount();
+  const location = useLocation();
+  if (new URLSearchParams(location.search).get("refereeCenter") === "1")
+    return <Navigate replace to="/referee/center/desk" />;
 
-  useEffect(() => {
-    if (!me) {
-      setProfile(null);
-      return;
-    }
-    let active = true;
-    setProfileLoading(true);
-    setProfileLoadError("");
-    void profileApi
-      .mine()
-      .then((value) => {
-        if (!active) return;
-        setProfile(value);
-        hydrateEditor(value);
-      })
-      .catch((reason) => {
-        if (!active) return;
-        setProfile(null);
-        setProfileLoadError(
-          reason instanceof Error ? reason.message : "Unable to load canonical profile details",
-        );
-      })
-      .finally(() => {
-        if (active) setProfileLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [me, profileApi]);
-
-  function hydrateEditor(value: ProfileResponse) {
-    setDisplayName(value.presentation.displayName);
-    setUsername(value.presentation.username);
-    setPhotoUrl(value.presentation.photoUrl ?? "");
-    setBio(value.presentation.bio ?? "");
-    setIdentities([...value.identities]);
-    setSkillLevel(value.player?.skillLevel ?? "");
-    setPreferredPositions(value.player ? [...value.player.preferredPositions] : []);
-  }
-
-  function toggleIdentity(identity: ProfileIdentity, selected: boolean) {
-    setIdentities((current) =>
-      selected
-        ? [...new Set([...current, identity])]
-        : current.filter((value) => value !== identity),
-    );
-  }
-
-  function togglePosition(position: TeamPosition, selected: boolean) {
-    setPreferredPositions((current) => {
-      if (!selected) return current.filter((value) => value !== position);
-      if (current.includes(position) || current.length >= 5) return current;
-      return [...current, position];
-    });
-  }
-
-  async function uploadAvatar() {
-    if (!avatarFile || uploadingAvatar || saving) return;
-    setUploadingAvatar(true);
-    setError("");
-    setStatus("");
-    try {
-      await profileApi.uploadAvatar(avatarFile);
-      const updated = await profileApi.mine();
-      setProfile(updated);
-      setPhotoUrl(updated.presentation.photoUrl ?? "");
-      setAvatarFile(null);
-      await refresh();
-      setStatus("Profile photo uploaded.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to upload profile photo");
-    } finally {
-      setUploadingAvatar(false);
-    }
-  }
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!profile || uploadingAvatar) return;
-    const isPlayer = identities.includes("PLAYER");
-    if (isPlayer && !skillLevel) {
-      setError("Choose a football skill level before saving the Player identity.");
-      return;
-    }
-
-    setSaving(true);
-    setError("");
-    setStatus("");
-    try {
-      const updated = await profileApi.updateMine({
-        displayName: displayName.trim(),
-        username: username.trim(),
-        photoUrl: photoUrl.trim() || null,
-        bio: bio.trim() || null,
-        identities,
-        player:
-          isPlayer && skillLevel
-            ? {
-                skillLevel,
-                preferredPositions,
-              }
-            : null,
-      });
-      setProfile(updated);
-      hydrateEditor(updated);
-      await refresh();
-      setStatus("HOOMA Passport updated.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to update profile");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (loading && !me)
+  if (loading && !me) {
     return (
       <div className="hooma-lane--content">
-        <p className="status">Loading profile…</p>
-      </div>
-    );
-  if (!me && accountError) {
-    return (
-      <div className="hooma-lane--content">
-        <section className="panel">
-          <p className="error">Unable to load your HOOMA profile.</p>
-          <p className="muted">{accountError}</p>
-          <button type="button" onClick={() => void refresh()}>
-            Try again
-          </button>
-        </section>
+        <p className="status">{t("loadingProfile")}</p>
       </div>
     );
   }
+
   if (!me) {
     const signInHref = authenticationHref("/profile");
     return (
       <div className="hooma-lane--content">
         <section className="panel">
-          <p className="error">Authentication is required to edit your HOOMA profile.</p>
-          {signInHref ? <a href={signInHref}>Sign in</a> : null}
+          <p className="error">
+            {error ? t("unableToLoadYourHoomaProfile") : t("signInToViewYourHoomaProfile")}
+          </p>
+          {error ? (
+            <>
+              <p className="muted">{error}</p>
+              <button type="button" onClick={() => void refresh()}>
+                {t("tryAgain")}
+              </button>
+            </>
+          ) : signInHref ? (
+            <a href={signInHref}>{t("signIn")}</a>
+          ) : null}
         </section>
       </div>
     );
   }
 
+  return <ProfileWorkspace key={me.id} me={me} />;
+}
+
+function ProfileWorkspace({ me }: { me: MeResponse }) {
+  const { t, language } = useProfileText();
+  const refereeCenterLabel = language === "ar" ? "مركز الحكّام" : "Referee Center";
+  const { transport } = useHoomaFrontend();
+  const { refresh } = useAccount();
+  const profileApi = useMemo(() => createProfileApi(transport), [transport]);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const query = new URLSearchParams(location.search);
+  const editing = query.get("edit") === "1";
+  const passport = !editing && query.get("view") === "passport";
+  const [profile, setProfile] = useState<ProfileResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | true>("");
+  const [revision, setRevision] = useState(0);
+  const [avatarSyncNeeded, setAvatarSyncNeeded] = useState(false);
+  const editLink = useRef<HTMLAnchorElement>(null);
+  const wasEditing = useRef(editing);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError("");
+    void profileApi.mine().then(
+      (value) => {
+        if (!active) return;
+        setProfile(value);
+        setLoading(false);
+      },
+      (reason: unknown) => {
+        if (!active) return;
+        setLoadError(reason instanceof Error ? reason.message : true);
+        setLoading(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [profileApi, revision]);
+
+  useEffect(() => {
+    if (!editing && wasEditing.current) {
+      editLink.current?.focus();
+    }
+    wasEditing.current = editing;
+  }, [editing]);
+
+  useEffect(() => {
+    if (!editing && avatarSyncNeeded) {
+      setAvatarSyncNeeded(false);
+      setRevision((value) => value + 1);
+      void refresh();
+    }
+  }, [editing, avatarSyncNeeded, refresh]);
+
+  function closeEditor() {
+    if (location.state?.fromProfile === true) {
+      navigate(-1);
+    } else {
+      navigate("/profile", { replace: true });
+    }
+  }
+
+  const profileStatus = loading ? (
+    <p className="status">{t("loadingPassportDetails")}</p>
+  ) : loadError ? (
+    <div className="panel profile-inline-state">
+      <p className="error">
+        {loadError === true ? t("unableToLoadCanonicalProfileDetails") : loadError}
+      </p>
+      <button
+        className="hooma-outline-control"
+        type="button"
+        onClick={() => setRevision((value) => value + 1)}
+      >
+        {t("tryAgain")}
+      </button>
+    </div>
+  ) : null;
+  const savedPresentation = profile?.presentation ?? me.presentation;
+
   return (
     <div className="hooma-lane--content">
-      <section className="profile-page">
-        <ProfileContent me={me} profile={profile} />
-        <TeamOffersPanel
-          onAccepted={async () => {
-            await refresh();
-          }}
-        />
-        <form className="panel profile-edit-form" onSubmit={save}>
-          <div>
-            <p className="eyebrow">EDIT PROFILE</p>
-            <h3>Your HOOMA Passport</h3>
-            <p className="muted">
-              One account, one profile. Choose the identities that describe how you participate in
-              HOOMA. Your Web login and Telegram identity remain login methods, not separate
-              profiles.
-            </p>
-          </div>
-
-          {profileLoading ? <p className="status">Loading Passport details…</p> : null}
-          {profileLoadError ? (
-            <div className="profile-inline-state">
-              <p className="error">{profileLoadError}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileLoadError("");
-                  setProfileLoading(true);
-                  void profileApi
-                    .mine()
-                    .then((value) => {
-                      setProfile(value);
-                      hydrateEditor(value);
-                    })
-                    .catch((reason) =>
-                      setProfileLoadError(
-                        reason instanceof Error
-                          ? reason.message
-                          : "Unable to load canonical profile details",
-                      ),
-                    )
-                    .finally(() => setProfileLoading(false));
-                }}
-              >
-                Try again
-              </button>
-            </div>
-          ) : null}
-
-          {profile ? (
+      <section
+        className={`profile-page${!editing && !passport ? " profile-page--home" : ""}`}
+        aria-label={editing ? t("editProfile") : passport ? t("myPassport") : t("myProfile")}
+      >
+        {editing ? (
+          profile ? (
+            <ProfileEditor
+              profile={profile}
+              profileApi={profileApi}
+              onCommit={async (updated) => {
+                setAvatarSyncNeeded(false);
+                setProfile(updated);
+                await refresh();
+              }}
+              onCancel={closeEditor}
+              onAvatarSyncNeeded={() => setAvatarSyncNeeded(true)}
+            />
+          ) : (
             <>
-              <fieldset className="profile-identity-fieldset">
-                <legend>HOOMA identities</legend>
-                <p className="muted">
-                  Select any combination. With nothing selected, your Passport displays Ghost Rider;
-                  Ghost Rider is never stored as an identity.
-                </p>
-                <div className="profile-identity-options">
-                  {PROFILE_IDENTITIES.map((identity) => (
-                    <label key={identity}>
-                      <input
-                        type="checkbox"
-                        checked={identities.includes(identity)}
-                        onChange={(event) => toggleIdentity(identity, event.target.checked)}
-                      />
-                      {identityLabel(identity)}
-                    </label>
-                  ))}
-                </div>
-                <IdentityBadges identities={identities} />
-              </fieldset>
-
-              {identities.includes("PLAYER") ? (
-                <fieldset className="profile-player-fields">
-                  <legend>Player details</legend>
-                  <label>
-                    Skill level
-                    <select
-                      value={skillLevel}
-                      onChange={(event) => setSkillLevel(event.target.value as SkillLevel | "")}
-                      required
-                    >
-                      <option value="">Choose skill level</option>
-                      {SKILL_LEVELS.map((level) => (
-                        <option value={level} key={level}>
-                          {formatEnumLabel(level)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div>
-                    <strong>Preferred positions</strong>
-                    <p className="muted">Choose up to five.</p>
-                    <div className="profile-position-options">
-                      {TEAM_POSITION_ROLES.map((position) => (
-                        <label key={position}>
-                          <input
-                            type="checkbox"
-                            checked={preferredPositions.includes(position)}
-                            disabled={
-                              !preferredPositions.includes(position) &&
-                              preferredPositions.length >= 5
-                            }
-                            onChange={(event) => togglePosition(position, event.target.checked)}
-                          />
-                          {position}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  {profile.player ? (
-                    <p className="muted">Current overall rating: {profile.player.overallRating}</p>
-                  ) : (
-                    <p className="muted">
-                      Complete these canonical Player details to activate the Player identity.
-                    </p>
-                  )}
-                </fieldset>
-              ) : null}
-
-              {identities.includes("GAMER") ? (
-                <div className="profile-gamer-note">
-                  <strong>Gamer enabled</strong>
-                  <span>
-                    Game handles and challenge visibility stay in Gamers, where each game keeps its
-                    existing GamerProfile.
-                  </span>
-                  <a href="/gamers">Manage game profiles</a>
-                </div>
-              ) : null}
-
-              <label>
-                Display name
-                <input
-                  value={displayName}
-                  onChange={(event) => setDisplayName(event.target.value)}
-                  minLength={2}
-                  maxLength={120}
-                  required
-                />
-              </label>
-              <label>
-                HOOMA username
-                <input
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                  minLength={3}
-                  maxLength={64}
-                  pattern="[A-Za-z0-9_.-]+"
-                  required
-                  autoCapitalize="none"
-                />
-              </label>
-              {photoUrl.startsWith("/") ? (
-                <div>
-                  <p>Uploaded profile photo</p>
-                  <button type="button" onClick={() => setPhotoUrl("")}>
-                    Remove photo
-                  </button>
-                </div>
-              ) : (
-                <label>
-                  Profile photo URL
-                  <input
-                    type="url"
-                    value={photoUrl}
-                    onChange={(event) => setPhotoUrl(event.target.value)}
-                    placeholder="https://…"
-                  />
-                </label>
-              )}
-              <label>
-                Upload profile photo (JPEG, PNG or WebP; max 5 MiB)
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
-                />
-              </label>
-              <button
-                type="button"
-                disabled={!avatarFile || uploadingAvatar || saving}
-                onClick={() => void uploadAvatar()}
-              >
-                {uploadingAvatar ? "Uploading…" : "Upload photo"}
-              </button>
-              <label>
-                Bio
-                <textarea
-                  value={bio}
-                  onChange={(event) => setBio(event.target.value)}
-                  rows={4}
-                  maxLength={280}
-                />
-              </label>
-              <button type="submit" disabled={saving || uploadingAvatar}>
-                {saving ? "Saving…" : "Save Passport"}
+              <h1>{t("editProfile")}</h1>
+              {profileStatus}
+              <button className="hooma-outline-control" type="button" onClick={closeEditor}>
+                {t("cancel")}
               </button>
             </>
-          ) : null}
-          {status ? <p className="success">{status}</p> : null}
-          {error ? <p className="error">{error}</p> : null}
-        </form>
+          )
+        ) : (
+          <>
+            {passport ? (
+              <>
+                <header className="profile-passport-intro profile-field-stage">
+                  <Link
+                    className="hooma-back-control"
+                    to="/profile"
+                    aria-label={t("backToMyProfile")}
+                  >
+                    <HoomaBackIcon />
+                  </Link>
+                  <div>
+                    <h2>{t("myPassport")}</h2>
+                    <p>{t("yourIdentitiesFootballAndAffiliations")}</p>
+                  </div>
+                </header>
+                <PassportHeader
+                  presentation={savedPresentation}
+                  identities={profile?.identities}
+                  player={profile?.player}
+                />
+              </>
+            ) : (
+              <>
+                <div className="profile-home-identity">
+                  <ProfileStadiumHeading title={<h1>{t("myProfile")}</h1>}>
+                    {t("yourGameYourRideYourCommunity")}
+                  </ProfileStadiumHeading>
+                  <ProfilePortrait
+                    avatar={
+                      <>
+                        <div className="profile-home-identity__portrait">
+                          <UserAvatar
+                            displayName={savedPresentation.displayName}
+                            src={resolveCanonicalUserPhotoUrl(
+                              savedPresentation.photoUrl,
+                              transport.baseUrl,
+                            )}
+                          />
+                        </div>
+                        <Link
+                          className="profile-portrait-camera"
+                          to="?edit=1#profile-photo"
+                          state={{ fromProfile: true }}
+                          aria-label={t("changeProfilePhoto")}
+                        >
+                          <ProfileIcon name="camera" />
+                        </Link>
+                      </>
+                    }
+                  >
+                    <div className="profile-portrait__name">
+                      <h2>{savedPresentation.displayName}</h2>
+                      <Link
+                        to="?edit=1#profile-name"
+                        state={{ fromProfile: true }}
+                        aria-label={t("editDisplayName")}
+                      >
+                        <EditIcon aria-hidden="true" />
+                      </Link>
+                    </div>
+                    <p className="profile-portrait__handle">@{savedPresentation.username}</p>
+                    <ProfileInterests identities={profile?.identities ?? []} />
+                  </ProfilePortrait>
+                </div>
+                {profile ? (
+                  <section className="profile-identities-panel" aria-label={t("hoomaIdentities")}>
+                    <header className="profile-panel-heading">
+                      <ProfileIcon name="identity" />
+                      <div>
+                        <h2>{t("hoomaIdentities")}</h2>
+                        <p>{t("yourRolesAndPassionsOnHooma")}</p>
+                      </div>
+                    </header>
+                    <ul className="profile-identity-chips">
+                      {PROFILE_IDENTITIES.map((identity) => {
+                        const selected = profile.identities.includes(identity);
+                        return (
+                          <li key={identity} data-selected={selected}>
+                            <ProfileIdentityLabel identity={identity} selected={selected} />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ) : null}
+                <dl className="profile-home-stats" aria-label={t("profileStatistics")}>
+                  <div>
+                    <ProfileIcon name="PLAYER" />
+                    <dt>{t("matches")}</dt>
+                    <dd aria-label={t("unavailable")}>—</dd>
+                  </div>
+                  <div>
+                    <UsersIcon aria-hidden="true" />
+                    <dt>Teams</dt>
+                    <dd>{me.teams.length}</dd>
+                  </div>
+                  <div>
+                    <ProfileIcon name="rating" />
+                    <dt>{t("rideRating")}</dt>
+                    <dd aria-label={t("unavailable")}>—</dd>
+                  </div>
+                  <div>
+                    <UsersIcon aria-hidden="true" />
+                    <dt>{t("communityScore")}</dt>
+                    <dd aria-label={t("unavailable")}>—</dd>
+                  </div>
+                </dl>
+              </>
+            )}
+            <nav
+              className={`profile-command-rail${passport ? " profile-command-rail--passport" : ""}`}
+              aria-label={t("profileShortcuts")}
+            >
+              <Link ref={editLink} to="?edit=1" state={{ fromProfile: true }}>
+                <EditIcon aria-hidden="true" />
+                <span>{t("editProfile")}</span>
+                <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
+              </Link>
+              <Link to={passport ? "/profile" : "?view=passport"}>
+                {passport ? (
+                  <ChevronRightIcon className="profile-shortcut-back" aria-hidden="true" />
+                ) : (
+                  <ProfileIcon name="passport" />
+                )}
+                <span>{passport ? t("myProfile") : t("passport")}</span>
+                <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
+              </Link>
+              <Link to={DRIVER_REGISTRATION_PATH}>
+                <ProfileIcon name="card" />
+                <span>{t("driverCard")}</span>
+                <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
+              </Link>
+              {passport ? (
+                <Link to={`/profile/${encodeURIComponent(savedPresentation.username)}`}>
+                  <UsersIcon aria-hidden="true" />
+                  <span>{t("publicPreview")}</span>
+                </Link>
+              ) : (
+                <>
+                  <Link to={`${DRIVER_REGISTRATION_PATH}#vehicle-details`}>
+                    <CarIcon aria-hidden="true" />
+                    <span>{t("myVehicle")}</span>
+                    <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
+                  </Link>
+                  <Link to="?edit=1#profile-privacy" state={{ fromProfile: true }}>
+                    <ProfileIcon name="shield" />
+                    <span>{t("privacy")}</span>
+                    <ChevronRightIcon className="profile-command-rail__arrow" aria-hidden="true" />
+                  </Link>
+                </>
+              )}
+            </nav>
+            {profileStatus}
+            {passport && <FootballRecords load={profileApi.playerMatchRecords} />}
+            {passport && profile?.identities.includes("ATHLETE") ? (
+              <AthleteIdentityCard presentation={savedPresentation} />
+            ) : null}
+            {profile?.identities.includes("REFEREE") ? (
+              <section
+                className="profile-identities-panel referee-profile-card"
+                aria-label={t("refereeCard")}
+              >
+                <header className="profile-panel-heading">
+                  <ProfileIcon name="REFEREE" />
+                  <div>
+                    <h2>{t("refereeCard")}</h2>
+                    <p>{t("refereeSelfDeclared")}</p>
+                  </div>
+                </header>
+                <div className="referee-profile-card__identity">
+                  <UserAvatar
+                    src={resolveCanonicalUserPhotoUrl(
+                      savedPresentation.photoUrl,
+                      transport.baseUrl,
+                    )}
+                    displayName={savedPresentation.displayName}
+                  />
+                  <div>
+                    <strong dir="auto">{savedPresentation.displayName}</strong>
+                    <p dir="auto">@{savedPresentation.username}</p>
+                  </div>
+                </div>
+                <Link className="profile-context-link" to="/referee/center/desk">
+                  {refereeCenterLabel} <span aria-hidden="true">›</span>
+                </Link>
+                <Link className="profile-context-link" to="?edit=1" state={{ fromProfile: true }}>
+                  {t("editRefereeIdentity")} <span aria-hidden="true">›</span>
+                </Link>
+              </section>
+            ) : profile ? (
+              <Link className="profile-context-link" to="/referee/center/desk">
+                {refereeCenterLabel}
+              </Link>
+            ) : null}
+            <ProfileDrivePanel />
+            {!passport ? (
+              <Link
+                className="profile-text-link"
+                to={`/profile/${encodeURIComponent(savedPresentation.username)}`}
+              >
+                {t("publicPreview")}
+              </Link>
+            ) : null}
+            <ProfileContent me={me} profile={profile} featured={!passport} />
+            {!passport && profile?.identities.includes("ATHLETE") ? (
+              <AthleteIdentityCard presentation={savedPresentation} />
+            ) : null}
+            {!passport && savedPresentation.bio ? (
+              <p className="public-profile-bio">{savedPresentation.bio}</p>
+            ) : null}
+            <PitchStandingNotice />
+            <TeamOffersPanel
+              onAccepted={async () => {
+                await refresh();
+              }}
+            />
+          </>
+        )}
       </section>
     </div>
   );
@@ -394,79 +475,43 @@ export function ProfilePage() {
 export function ProfileContent({
   me,
   profile,
+  featured,
 }: {
   me: MeResponse;
   profile?: ProfileResponse | null;
+  featured: boolean;
 }) {
-  const { transport } = useHoomaFrontend();
-  const primaryPosition = profile?.player?.preferredPositions[0] ?? null;
-  const openTeam = me.teams[0]?.name ?? null;
+  const { t } = useProfileText();
+  const presentation = profile?.presentation ?? me.presentation;
   const canEnterPlatformControlRoom =
     me.platformRoles.includes("PLATFORM_ADMIN") || me.managerCapabilities.length > 0;
 
+  const affiliationClass = featured
+    ? "profile-affiliation profile-affiliation--featured"
+    : "profile-affiliation";
+  const memberClass = featured ? "profile-member-list" : "profile-links";
+
   return (
     <>
-      <header className="hooma-passport-card">
-        <div className="hooma-passport-card__copy">
-          <p className="hooma-passport-card__kicker">HOOMA PASSPORT</p>
-          <h1>{me.presentation.displayName}</h1>
-          <p className="hooma-passport-card__handle">@{me.presentation.username}</p>
-          {profile?.player ? (
-            <>
-              <p className="hooma-passport-card__ovr">{profile.player.overallRating}</p>
-              <p className="hooma-passport-card__pos">{primaryPosition || "PLAYER"}</p>
-            </>
-          ) : null}
-          {profile ? <IdentityBadges identities={profile.identities} /> : null}
-        </div>
-        {me.presentation.photoUrl ? (
-          <div className="hooma-passport-card__photo">
-            <img
-              src={
-                resolveCanonicalUserPhotoUrl(me.presentation.photoUrl, transport.baseUrl) ??
-                undefined
-              }
-              alt=""
-            />
-          </div>
-        ) : (
-          <div className="hooma-passport-card__photo" aria-hidden="true">
-            <span>{me.presentation.displayName.slice(0, 1).toUpperCase()}</span>
-          </div>
-        )}
-      </header>
-
-      {profile?.player ? (
-        <div className="hooma-passport-stats" aria-label="Football profile">
-          <div>
-            <span>PLAY STYLE</span>
-            <strong className="is-yellow">{formatEnumLabel(profile.player.skillLevel)}</strong>
-          </div>
-          <div>
-            <span>POSITION</span>
-            <strong className="is-orange">{primaryPosition || "—"}</strong>
-          </div>
-          <div>
-            <span>TEAM STATUS</span>
-            <strong className="is-green">{openTeam ? "OPEN TEAM" : "FREE AGENT"}</strong>
-          </div>
-        </div>
+      {!featured && presentation.bio ? (
+        <p className="public-profile-bio">{presentation.bio}</p>
       ) : null}
 
-      {me.presentation.bio ? <p className="public-profile-bio">{me.presentation.bio}</p> : null}
-
-      <section className="panel">
-        <h3>My Teams</h3>
+      <section className={affiliationClass}>
+        <h3>
+          {featured ? <UsersIcon aria-hidden="true" /> : null}
+          {t("myTeams")}
+        </h3>
         {me.teams.length ? (
-          <div className="profile-links">
+          <div className={memberClass}>
             {me.teams.map((team) => (
               <a href={`/teams/${team.id}`} key={team.id}>
                 <strong>{team.name}</strong>
                 <span>
                   {[
-                    team.isPlayer ? "Player" : null,
+                    team.isPlayer ? t("player") : null,
                     ...team.responsibilities.map((role) =>
-                      role === "COACH" ? "Coach" : "Assistant",
+                      role === "COACH" ? t("coach") : t("assistant"),
                     ),
                   ]
                     .filter(Boolean)
@@ -476,72 +521,77 @@ export function ProfileContent({
             ))}
           </div>
         ) : (
-          <p>No Team memberships yet.</p>
+          <p>{t("noTeamMembershipsYet")}</p>
         )}
       </section>
-      <section className="panel">
-        <h3>My HOOMA</h3>
+      <section className={affiliationClass}>
+        <h3>
+          {featured ? <UsersIcon aria-hidden="true" /> : null}
+          {t("myHooma")}
+        </h3>
         {me.communities.length ? (
-          <div className="profile-links">
+          <div className={memberClass}>
             {me.communities.map((community) => (
               <div className="profile-responsibility-row" key={community.id}>
                 <a href={`/hooma/${community.id}`}>
                   <strong>{community.name}</strong>
                   <span>
                     {community.role === "FOUNDER"
-                      ? "Founder"
+                      ? t("founder")
                       : community.role === "COACH"
-                        ? "Coach"
-                        : "Member"}
+                        ? t("coach")
+                        : t("member")}
                   </span>
                 </a>
                 {community.role === "FOUNDER" ? (
-                  <a className="profile-manage-link" href={`/hooma/${community.id}/edit`}>
-                    Edit / Delete
+                  <a
+                    className={featured ? "profile-text-link" : "hooma-outline-control"}
+                    href={`/hooma/${community.id}/edit`}
+                    aria-label={t("manageName", { name: community.name })}
+                  >
+                    {t("manage")}
                   </a>
                 ) : null}
               </div>
             ))}
           </div>
         ) : (
-          <p>No community memberships yet.</p>
+          <p>{t("noCommunityMembershipsYet")}</p>
         )}
       </section>
-      {canEnterPlatformControlRoom ? (
-        <a className="admin-link" href="/admin">
-          Open Platform Control Room
-        </a>
+      {me.athletesCommunities?.length ? (
+        <section className={affiliationClass}>
+          <h3>
+            {featured ? <UsersIcon aria-hidden="true" /> : null}
+            {t("athletesCommunities")}
+          </h3>
+          <div className={memberClass}>
+            {me.athletesCommunities.map((community) => (
+              <div key={community.id} className="profile-responsibility-row">
+                <strong>{community.name}</strong>
+                <span>{formatPassportLabel(community.role)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
       ) : null}
+      <div className="profile-utility-actions">
+        {profile?.identities.includes("GAMER") ? (
+          <Link
+            className={
+              featured ? "profile-text-link" : "hooma-outline-control profile-utility-link"
+            }
+            to="/gamers?view=gaming"
+          >
+            {t("manageGameProfiles")}
+          </Link>
+        ) : null}
+        {canEnterPlatformControlRoom ? (
+          <a className={featured ? "profile-text-link" : "admin-link"} href="/admin">
+            {t("openPlatformControlRoom")}
+          </a>
+        ) : null}
+      </div>
     </>
   );
-}
-
-function IdentityBadges({ identities }: { identities: readonly ProfileIdentity[] }) {
-  const values = identities.length ? identities : (["GHOST_RIDER"] as const);
-  return (
-    <div
-      className="profile-identity-badges public-profile-identities"
-      aria-label="HOOMA identities"
-    >
-      {values.map((identity) => (
-        <span key={identity} data-identity={identity}>
-          {identity === "GHOST_RIDER" ? "Ghost Rider" : identityLabel(identity)}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function identityLabel(identity: ProfileIdentity): string {
-  if (identity === "PLAYER") return "Player";
-  if (identity === "FAN") return "Fan";
-  return "Gamer";
-}
-
-function formatEnumLabel(value: string): string {
-  return value
-    .toLowerCase()
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
 }

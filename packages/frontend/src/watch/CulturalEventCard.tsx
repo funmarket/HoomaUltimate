@@ -2,18 +2,18 @@ import type { PublicEvent } from "../events/api";
 import { PinIcon, UsersIcon } from "../ui/HoomaIcons";
 import "./cultural.css";
 
-function eventDate(event: PublicEvent): { date: string; time: string } {
+function eventDate(event: PublicEvent, locale?: string): { date: string; time: string } {
   const startsAt = new Date(event.startsAt);
   const options = { timeZone: event.timezone } as const;
   try {
     return {
-      date: new Intl.DateTimeFormat(undefined, {
+      date: new Intl.DateTimeFormat(locale, {
         weekday: "short",
         month: "short",
         day: "numeric",
         ...options,
       }).format(startsAt),
-      time: new Intl.DateTimeFormat(undefined, {
+      time: new Intl.DateTimeFormat(locale, {
         hour: "2-digit",
         minute: "2-digit",
         ...options,
@@ -21,38 +21,37 @@ function eventDate(event: PublicEvent): { date: string; time: string } {
     };
   } catch {
     return {
-      date: startsAt.toLocaleDateString(undefined, {
+      date: startsAt.toLocaleDateString(locale, {
         weekday: "short",
         month: "short",
         day: "numeric",
       }),
-      time: startsAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
+      time: startsAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }),
     };
   }
 }
 
-function categoryLabel(value: string): string {
-  return value.charAt(0) + value.slice(1).toLowerCase();
-}
-
-export function CulturalEventCard({ event }: { readonly event: PublicEvent }) {
+export function CulturalEventCard({
+  event,
+  copy,
+}: {
+  readonly event: PublicEvent;
+  readonly copy?: { readonly category: string; readonly going: string; readonly locale: string };
+}) {
   const details = event.watchDetails?.kind === "CULTURAL" ? event.watchDetails : null;
   const place = event.place;
   if (!details || !place) return null;
-  const { date, time } = eventDate(event);
+  const { date, time } = eventDate(event, copy?.locale);
+  const category =
+    copy?.category ??
+    details.culturalCategory.charAt(0) + details.culturalCategory.slice(1).toLowerCase();
   const location = [place.houma, place.city].filter(Boolean).join(" · ") || place.address;
 
   return (
     <article className="watch-cultural-card">
       <a className="watch-cultural-card__media" href={`/events/${event.id}`}>
-        {details.imageUrl ? (
-          <img src={details.imageUrl} alt="" />
-        ) : (
-          <span>{categoryLabel(details.culturalCategory)}</span>
-        )}
-        <span className="watch-cultural-card__category">
-          {categoryLabel(details.culturalCategory)}
-        </span>
+        {details.imageUrl ? <img src={details.imageUrl} alt="" /> : <span>{category}</span>}
+        <span className="watch-cultural-card__category">{category}</span>
       </a>
       <div className="watch-cultural-card__body">
         <div className="watch-cultural-card__time">
@@ -72,7 +71,7 @@ export function CulturalEventCard({ event }: { readonly event: PublicEvent }) {
             </span>
           </a>
           <span>
-            <UsersIcon /> {event._count.rsvps} going
+            <UsersIcon /> {event._count.rsvps} {copy?.going ?? "going"}
           </span>
         </div>
       </div>

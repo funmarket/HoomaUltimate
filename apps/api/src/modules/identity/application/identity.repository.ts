@@ -3,8 +3,11 @@ import type {
   PlayerProfileInput,
   ProfileIdentity,
   ProfileUpdateInput,
+  RefereeAppointmentCandidate,
+  RefereeDirectoryPage,
 } from "@hooma/contracts/profile";
 import type { UserModerationStatus } from "@hooma/contracts";
+import type { InterfaceLanguage } from "@hooma/contracts/interface-language";
 import type { PlatformManagerCapability } from "@hooma/contracts/platform-admin";
 
 export interface WebCredentialRecord {
@@ -34,6 +37,12 @@ export type TelegramLinkResult =
   | { readonly kind: "account_conflict" };
 
 export interface PublicProfileRecord {
+  readonly scoreHasOutcomes?: boolean;
+  readonly goalsScored?: number | null;
+  readonly cardTotals?: { readonly yellowCards: number; readonly redCards: number };
+  readonly playGamesOrganized?: number;
+  readonly playAttendance?: { readonly attended: number; readonly noShows: number };
+  readonly refereeHireAvailable?: true;
   readonly presentation: {
     readonly username: string;
     readonly displayName: string;
@@ -56,6 +65,7 @@ export interface PublicProfileRecord {
 
 export interface ProfileRecord {
   readonly id: string;
+  readonly refereeDirectoryOptIn?: boolean;
   readonly presentation: {
     readonly username: string;
     readonly displayName: string;
@@ -76,6 +86,7 @@ export interface ProfileWriteInput {
   readonly photoUrl: string | null;
   readonly bio: string | null;
   readonly identities: ProfileUpdateInput["identities"];
+  readonly refereeDirectoryOptIn?: boolean | undefined;
   readonly player: ProfileUpdateInput["player"];
 }
 
@@ -87,6 +98,7 @@ export interface MeRecord {
     readonly photoUrl: string | null;
     readonly bio: string | null;
   };
+  readonly interfaceLanguage: InterfaceLanguage | null;
   readonly platformRoles: readonly "PLATFORM_ADMIN"[];
   readonly managerCapabilities: readonly PlatformManagerCapability[];
   readonly moderation: UserModerationStatus;
@@ -152,6 +164,8 @@ export interface IdentityRepository {
     identity: TelegramIdentityInput,
   ): Promise<TelegramLinkResult>;
   findPublicProfile(username: string): Promise<PublicProfileRecord | null>;
+  searchActivePresentations(query: string): Promise<RefereeAppointmentCandidate[]>;
+  listReferees(cursor?: string): Promise<RefereeDirectoryPage>;
   findProfile(userId: string): Promise<ProfileRecord | null>;
   addProfileIdentity(userId: string, identity: ProfileIdentity): Promise<void>;
   updateProfile(userId: string, input: ProfileWriteInput): Promise<void>;
@@ -164,6 +178,21 @@ export interface IdentityRepository {
       bio: string | null;
     },
   ): Promise<void>;
+  getProfileVisibility(userId: string): Promise<{
+    showDriverStatusOnPublicProfile: boolean;
+    showDriverVehicleOnPublicProfile: boolean;
+    showPitchOwnershipOnPublicProfile: boolean;
+  } | null>;
+  updateProfileVisibility(
+    userId: string,
+    input: {
+      showDriverStatusOnPublicProfile?: boolean | undefined;
+      showDriverVehicleOnPublicProfile?: boolean | undefined;
+      showPitchOwnershipOnPublicProfile?: boolean | undefined;
+    },
+  ): Promise<boolean>;
   findMe(userId: string): Promise<MeRecord | null>;
+  /** Saves the explicit interface-language choice. False when the User does not exist. */
+  setInterfaceLanguage(userId: string, language: InterfaceLanguage): Promise<boolean>;
   findModerationStatus(userId: string): Promise<UserModerationStatus>;
 }

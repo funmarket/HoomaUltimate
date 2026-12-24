@@ -2,19 +2,23 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+const english = readFileSync("packages/ui/src/i18n/catalogs/en/athletes.ts", "utf8");
 const pages = readFileSync("packages/frontend/src/athletes/AthletesPages.tsx", "utf8");
 const css = readFileSync("packages/frontend/src/athletes/athletes-member-management.css", "utf8");
 const index = readFileSync("packages/frontend/src/index.ts", "utf8");
 
 test("Athletes membership management keeps direct add secondary", () => {
-  const joinRequests = pages.indexOf("<h2>Join requests</h2>");
-  const directAdd = pages.indexOf("<summary>Add member directly</summary>");
+  const joinRequests = pages.indexOf('<h2>{t("joinRequests")}</h2>');
+  const directAdd = pages.indexOf('<summary>{t("addMemberDirect")}</summary>');
 
   assert.ok(joinRequests >= 0, "join requests heading should exist");
   assert.ok(directAdd > joinRequests, "direct add should follow join requests");
   assert.doesNotMatch(pages, /<h2>Manage members<\/h2>/);
   assert.match(pages, /<details className="athletes-direct-add">/);
-  assert.match(pages, /Add an existing HOOMA user by username\./);
+  assert.match(pages, /t\("addUserByName"\)/);
+  assert.match(english, /joinRequests: "Join requests"/);
+  assert.match(english, /addMemberDirect: "Add member directly"/);
+  assert.match(english, /addUserByName: "Add an existing HOOMA user by username\."/);
   assert.match(pages, /api\.athletes\.addMember\(id, username\)/);
   assert.match(pages, /api\.athletes\.approveJoinRequest\(id, request\.userId\)/);
   assert.match(pages, /api\.athletes\.declineJoinRequest\(id, request\.userId\)/);

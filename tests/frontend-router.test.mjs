@@ -13,7 +13,7 @@ test("Web routing is owned by the shared HoomaRouter instead of pathname switche
   assert.match(main, /<HoomaRouter \/>/);
   assert.match(router, /BrowserRouter/);
   assert.match(router, /Navigate/);
-  assert.match(router, /lazy\(/);
+  assert.match(router, /lazyWithReload\(/);
   assert.match(router, /path="\/requests"/);
   assert.match(router, /path="\/requests\/fundme"/);
   assert.match(router, /path="\/fundme" element=\{<Navigate to="\/requests\/fundme" replace \/>}/);
@@ -66,6 +66,7 @@ test("Telegram facade serves the shared HOOMA frontend while the shared runtime 
   assert.match(backButton, /button\.show\(\)/);
   assert.match(backButton, /button\.hide\(\)/);
   assert.match(backButton, /button\.onClick\(goBack\)/);
+  assert.match(backButton, /dismissTopDismissibleLayer\(\)/);
   assert.match(backButton, /button\.offClick\(goBack\)/);
   assert.match(shell, /useEffect\(\(\) => runtime\.connect\(\), \[runtime\]\)/);
   assert.match(shell, /useTelegramBackButton\(runtime\)/);

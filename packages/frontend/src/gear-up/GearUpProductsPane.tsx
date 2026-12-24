@@ -1,58 +1,51 @@
-import { useEffect, useMemo, useState } from "react";
+import { useAthletesText } from "../athletes/use-athletes-text";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicGearUpProductListing } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
 import { createGearUpApi } from "./api";
-import { GearUpProductFilters, type GearUpProductDiscoveryFilters } from "./GearUpProductFilters";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import { filterByCategory, filterBySport, type GearUpDiscoveryFilters } from "./GearUpFilters";
 import { GearUpProductPreviewCard } from "./GearUpProductPreviewCard";
-
-const INITIAL_FILTERS: GearUpProductDiscoveryFilters = {
-  query: "",
-  offer: null,
-  sport: null,
-  category: null,
-  city: "",
-  houma: "",
-  featured: false,
-};
+import { nearbyPositionKey } from "./presentation";
+import { useGearUpCoverUrls } from "./useGearUpCoverUrls";
 
 const PAGE_SIZE = 24;
+/** Hard bound on one browsing session's list (ten pages); narrower filters reveal the rest. */
+const MAX_LISTED = PAGE_SIZE * 10;
 
 export function GearUpProductsPane({
-  cities,
-  houmas,
+  filters,
+  origin,
+  onFiltersChange,
+  onClearFilters,
 }: {
-  readonly cities: readonly string[];
-  readonly houmas: readonly string[];
+  readonly filters: GearUpDiscoveryFilters;
+  /** When set, products are ordered by their shop's distance from this device position. */
+  readonly origin: GeographicCoordinates | null;
+  readonly onFiltersChange: (
+    update: (current: GearUpDiscoveryFilters) => GearUpDiscoveryFilters,
+  ) => void;
+  readonly onClearFilters: () => void;
 }) {
+  const { t, language } = useAthletesText();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createGearUpApi(transport), [transport]);
-  const [filters, setFilters] = useState<GearUpProductDiscoveryFilters>(INITIAL_FILTERS);
   const [items, setItems] = useState<PublicGearUpProductListing[]>([]);
-  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  // A cursor is only valid for the query, and the device position, that produced it.
+  const [page, setPage] = useState<{
+    cursor: string | null;
+    queryKey: string;
+    origin: GeographicCoordinates | null;
+  }>({ cursor: null, queryKey: "", origin: null });
+  const [reloads, setReloads] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
 
-  const visibleHoumas = useMemo(() => houmas, [houmas]);
-
-  async function hydrateImages(products: readonly PublicGearUpProductListing[]) {
-    const entries = await Promise.all(
-      products.map(async (product) => {
-        if (!product.coverImageId) return [product.id, ""] as const;
-        try {
-          const image = await api.productImageDelivery(product.id, product.coverImageId);
-          return [product.id, image.contentUrl] as const;
-        } catch {
-          return [product.id, ""] as const;
-        }
-      }),
-    );
-    setImageUrls((current) => ({
-      ...current,
-      ...Object.fromEntries(entries.filter((entry) => Boolean(entry[1]))),
-    }));
-  }
+  const covers = useGearUpCoverUrls(api);
+  // Bumped on every new query so a late "load more" page of an older query is discarded.
+  const generation = useRef(0);
+  const moreRequest = useRef<AbortController | null>(null);
 
   function query(cursor?: string) {
     return {
@@ -68,91 +61,129 @@ export function GearUpProductsPane({
     };
   }
 
+  // Identifies the query a cursor belongs to: the filters and the distance-ordering position.
+  const queryKey = JSON.stringify([query(), nearbyPositionKey(origin)]);
+
+  function listPage(
+    cursor: string | undefined,
+    position: GeographicCoordinates | null,
+    signal: AbortSignal,
+  ) {
+    return position
+      ? api.nearbyProducts(query(cursor), position, signal)
+      : api.listProducts(query(cursor), signal);
+  }
+
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    generation.current += 1;
+    moreRequest.current?.abort();
+    setLoadingMore(false);
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError("");
-      void api
-        .listProducts(query())
-        .then((page) => {
-          if (!active) return;
-          setItems([...page.items]);
-          setNextCursor(page.nextCursor);
-          setImageUrls({});
-          void hydrateImages(page.items);
+      void listPage(undefined, origin, controller.signal)
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          setItems([...result.items]);
+          setPage({ cursor: result.nextCursor, queryKey, origin });
         })
         .catch((reason) => {
-          if (!active) return;
-          setItems([]);
-          setNextCursor(null);
+          if (controller.signal.aborted) return;
+          // Previous results stay visible so a failed refresh does not collapse the page.
           setError(reason instanceof Error ? reason.message : "Unable to load Gear Up products");
         })
         .finally(() => {
-          if (active) setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
         });
     }, 180);
 
     return () => {
-      active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [api, filters]);
+  }, [api, queryKey, reloads]);
 
   async function loadMore() {
-    if (!nextCursor || loadingMore) return;
+    if (!page.cursor || page.queryKey !== queryKey || loadingMore) return;
+    const issued = generation.current;
+    const controller = new AbortController();
+    moreRequest.current = controller;
     setLoadingMore(true);
     setError("");
     try {
-      const page = await api.listProducts(query(nextCursor));
-      setItems((current) => [...current, ...page.items]);
-      setNextCursor(page.nextCursor);
-      await hydrateImages(page.items);
+      // The cursor continues the ordering of the position that produced it.
+      const result = await listPage(page.cursor, page.origin, controller.signal);
+      if (issued !== generation.current) return;
+      setItems((current) => [...current, ...result.items].slice(0, MAX_LISTED));
+      setPage({ cursor: result.nextCursor, queryKey, origin: page.origin });
     } catch (reason) {
+      if (issued !== generation.current) return;
       setError(reason instanceof Error ? reason.message : "Unable to load more products");
     } finally {
-      setLoadingMore(false);
+      if (issued === generation.current) setLoadingMore(false);
     }
   }
 
+  // Cover URLs, failure marks and pending cover requests follow the products actually listed.
+  useEffect(() => {
+    covers.retainOnly(items);
+  }, [items, covers.retainOnly]);
+
+  const hasMore = page.cursor !== null && page.queryKey === queryKey && !loading;
+  const canLoadMore = hasMore && items.length < MAX_LISTED;
+
   return (
     <section className="gear-up-products-pane">
-      <GearUpProductFilters
-        value={filters}
-        cities={cities}
-        houmas={visibleHoumas}
-        onChange={setFilters}
-      />
+      {error ? (
+        <p className="error" role="alert">
+          {language === "en" ? error : t("loadProductsError")}
+          {items.length ? ` ${t("previousResults")} ` : " "}
+          <button type="button" className="gear-up-retry" onClick={() => setReloads((n) => n + 1)}>
+            {t("retry")}
+          </button>
+        </p>
+      ) : null}
+      {loading && !items.length ? <p className="status">{t("loadingProducts")}</p> : null}
 
-      {error ? <p className="error">{error}</p> : null}
-      {loading ? <p className="status">Loading products…</p> : null}
-
-      {!loading && !error && items.length ? (
-        <section className="gear-up-results" aria-label="Gear Up products">
+      {items.length ? (
+        <section className="gear-up-results" aria-label={t("gearProducts")} aria-busy={loading}>
           <div className="gear-up-results__heading">
-            <h2>Products</h2>
-            <span>{items.length} shown</span>
+            <h2>{t("discoverProducts")}</h2>
+            <span>{origin ? t("closest") : t("shownCount", { count: items.length })}</span>
           </div>
           <div className="gear-up-product-grid">
             {items.map((product) => (
               <GearUpProductPreviewCard
                 key={product.id}
                 product={product}
-                imageUrl={imageUrls[product.id] ?? null}
+                imageUrl={covers.urlFor(product)}
+                onNearViewport={() => covers.resolve(product)}
+                onImageError={() => covers.imageFailed(product)}
                 shop={product.shop}
                 productHref={`/athletes/gear-up/products/${product.id}`}
+                from={origin}
+                onSelectSport={(sport) =>
+                  onFiltersChange((current) => filterBySport(current, sport))
+                }
+                onSelectCategory={(category) =>
+                  onFiltersChange((current) => filterByCategory(current, category))
+                }
                 shopHref={`/athletes/gear-up/shops/${product.shop.placeId}`}
               />
             ))}
           </div>
-          {nextCursor ? (
+          {hasMore && !canLoadMore ? (
+            <p className="gear-up-results__limit">{t("productLimit", { count: MAX_LISTED })}</p>
+          ) : null}
+          {canLoadMore ? (
             <button
               type="button"
-              className="gear-up-products-pane__load-more"
+              className="gear-up-text-action"
               disabled={loadingMore}
               onClick={() => void loadMore()}
             >
-              {loadingMore ? "Loading…" : "Load more products"}
+              {loadingMore ? t("loading") : t("loadProducts")}
             </button>
           ) : null}
         </section>
@@ -163,11 +194,11 @@ export function GearUpProductsPane({
           <div className="gear-up-empty-state__mark" aria-hidden="true">
             GU
           </div>
-          <h2>No products match these filters yet.</h2>
-          <p>Try adjusting your search, sport, category or location filters.</p>
+          <h2>{t("noProducts")}</h2>
+          <p>{t("adjustProducts")}</p>
           <div className="gear-up-empty-state__actions">
-            <button type="button" onClick={() => setFilters(INITIAL_FILTERS)}>
-              Clear filters
+            <button type="button" onClick={onClearFilters}>
+              {t("clearFilters")}
             </button>
           </div>
         </section>

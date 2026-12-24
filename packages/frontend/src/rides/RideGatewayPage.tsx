@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRideText } from "./use-ride-text";
+import { useEffect, useMemo, useState } from "react";
 import type { PublicRideOffer, PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
@@ -6,98 +7,96 @@ import { createRideApi } from "./api";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { contextQuery } from "./RideContextSelector";
 import { RideFeatureGrid } from "./RideFeatureGrid";
-import { RideBrowseIcon, RideCarPlusIcon, RideHistoryIcon, RideMapPinIcon } from "./RideIcons";
+import { RideCarPlusIcon, RideHistoryIcon } from "./RideIcons";
 import { destinationLabel, errorMessage, formatRideTime } from "./ride-view-model";
-import { nextRideDiscoveryRefreshDelay, startRideLifecycleRefresh } from "./ride-discovery-refresh";
+import {
+  keepUnexpiredRideDiscoveryItems,
+  startRideDiscoveryRefresh,
+} from "./ride-discovery-refresh";
+
+const offerCutoff = (offer: PublicRideOffer) => offer.departureAt;
+const requestCutoff = (request: PublicRideRequest) => request.expiresAt;
 
 export function RidesPage({ context }: { readonly context?: "MATCHDAY" | "GENERAL" }) {
   return context ? <RideGatewayPage context={context} /> : <RideGatewayPage />;
 }
 
 export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "GENERAL" }) {
+  const { t } = useRideText();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
-  const [offers, setOffers] = useState<PublicRideOffer[]>([]);
-  const [requests, setRequests] = useState<PublicRideRequest[]>([]);
+  const [offers, setOffers] = useState<readonly PublicRideOffer[]>([]);
+  const [requests, setRequests] = useState<readonly PublicRideRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const refreshGeneration = useRef(0);
   const copy = heroCopy(context);
 
   useEffect(() => {
-    let active = true;
-    const generation = ++refreshGeneration.current;
+    const initial = new AbortController();
+    let initialPending = false;
+    const query = { limit: 3, ...(context ? { context } : {}) };
+    setOffers([]);
+    setRequests([]);
     setLoading(true);
     setError("");
-    const query = { limit: 3, ...(context ? { context } : {}) };
-    void Promise.all([api.listOffers(query), api.listRequests(query)])
-      .then(([offerPage, requestPage]) => {
-        if (!active || generation !== refreshGeneration.current) return;
-        setOffers(offerPage.items);
-        setRequests(requestPage.items);
-      })
-      .catch((reason) => {
-        if (active && generation === refreshGeneration.current)
-          setError(errorMessage(reason, "Ride home could not be loaded"));
-      })
-      .finally(() => {
-        if (active && generation === refreshGeneration.current) setLoading(false);
+
+    async function load(signal: AbortSignal, initialRead: boolean) {
+      try {
+        const [offerPage, requestPage] = await Promise.all([
+          api.listOffers(query, signal),
+          api.listRequests(query, signal),
+        ]);
+        if (signal.aborted) return;
+        const now = Date.now();
+        const liveOffers = keepUnexpiredRideDiscoveryItems(offerPage.items, offerCutoff, now);
+        const liveRequests = keepUnexpiredRideDiscoveryItems(requestPage.items, requestCutoff, now);
+        setOffers(liveOffers);
+        setRequests(liveRequests);
+        setError("");
+        refresh.updateCutoffs([...liveOffers.map(offerCutoff), ...liveRequests.map(requestCutoff)]);
+      } catch (reason) {
+        if (!signal.aborted)
+          setError(
+            errorMessage(
+              reason,
+              initialRead
+                ? "Ride home could not be loaded"
+                : "Ride activity could not be refreshed",
+            ),
+          );
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+
+    const refresh = startRideDiscoveryRefresh(
+      (signal) => {
+        const now = Date.now();
+        setOffers((current) => keepUnexpiredRideDiscoveryItems(current, offerCutoff, now));
+        setRequests((current) => keepUnexpiredRideDiscoveryItems(current, requestCutoff, now));
+        initial.abort();
+        initialPending = false;
+        return load(signal, false);
+      },
+      () => {
+        initial.abort();
+        initialPending = false;
+      },
+      () => initialPending,
+    );
+    if (document.visibilityState !== "hidden") {
+      initialPending = true;
+      refresh.reschedule();
+      void load(initial.signal, true).finally(() => {
+        initialPending = false;
+        refresh.reschedule();
       });
+    }
     return () => {
-      active = false;
+      initial.abort();
+      refresh.dispose();
     };
   }, [api, context]);
-
-  useEffect(
-    () =>
-      startRideLifecycleRefresh(async () => {
-        const generation = ++refreshGeneration.current;
-        const query = { limit: 3, ...(context ? { context } : {}) };
-        try {
-          const [offerPage, requestPage] = await Promise.all([
-            api.listOffers(query),
-            api.listRequests(query),
-          ]);
-          if (generation !== refreshGeneration.current) return;
-          setOffers(offerPage.items);
-          setRequests(requestPage.items);
-          setError("");
-          setLoading(false);
-        } catch (reason) {
-          if (generation === refreshGeneration.current) {
-            setError(errorMessage(reason, "Ride activity could not be refreshed"));
-            setLoading(false);
-          }
-        }
-      }),
-    [api, context],
-  );
-
-  useEffect(() => {
-    const delay = nextRideDiscoveryRefreshDelay([
-      ...offers.map((offer) => offer.departureAt),
-      ...requests.map((request) => request.expiresAt),
-    ]);
-    if (delay === null) return;
-    const timer = window.setTimeout(() => {
-      const generation = ++refreshGeneration.current;
-      const query = { limit: 3, ...(context ? { context } : {}) };
-      void Promise.all([api.listOffers(query), api.listRequests(query)])
-        .then(([offerPage, requestPage]) => {
-          if (generation !== refreshGeneration.current) return;
-          setOffers(offerPage.items);
-          setRequests(requestPage.items);
-          setLoading(false);
-        })
-        .catch((reason) => {
-          if (generation === refreshGeneration.current) {
-            setError(errorMessage(reason, "Ride activity could not be refreshed"));
-            setLoading(false);
-          }
-        });
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [api, context, offers, requests]);
 
   return (
     <section className="ride-page ride-gateway">
@@ -106,17 +105,17 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
         <RidePageBannerActions copy={copy} />
       </div>
       <div className="hooma-lane--nav">
-        <RideFeatureGrid />
+        <RideFeatureGrid {...(context ? { context } : {})} />
       </div>
 
       {loading ? (
         <div className="hooma-lane--content">
-          <p className="ride-state panel">Loading Ride activity...</p>
+          <p className="ride-state panel">{t("loadingActivity")}</p>
         </div>
       ) : null}
       {error ? (
         <div className="hooma-lane--content">
-          <p className="ride-state panel error">Ride activity unavailable. Try again shortly.</p>
+          <p className="ride-state panel error">{t("activityUnavailable")}</p>
         </div>
       ) : null}
 
@@ -136,26 +135,15 @@ export function RideGatewayPage({ context }: { readonly context?: "MATCHDAY" | "
 }
 
 function RidePageBannerActions({ copy }: { readonly copy: ReturnType<typeof heroCopy> }) {
+  const { t } = useRideText();
   const scopedQuery = contextQuery(copy.context);
   return (
-    <nav className="page-banner__actions page-banner__actions--ride" aria-label="Ride actions">
-      <a
-        className="hooma-outline-control ride-banner-action ride-banner-action--wide"
-        href={`/rides/request${scopedQuery}`}
-      >
-        <RideMapPinIcon />
-        <span>Request a Ride</span>
-      </a>
+    <nav className="page-banner__actions page-banner__actions--ride" aria-label={t("actions")}>
       <a className="hooma-outline-control ride-banner-action" href={`/rides/offers${scopedQuery}`}>
-        <RideBrowseIcon />
-        <span>Browse Offers</span>
+        {t("browseOffers")}
       </a>
-      <a
-        className="hooma-outline-control ride-banner-action"
-        href={`/rides/offers/new${scopedQuery}`}
-      >
-        <RideCarPlusIcon />
-        <span>Offer Seats</span>
+      <a className="hooma-outline-control ride-banner-action" href="/rides/mine">
+        {t("myRides")}
       </a>
     </nav>
   );
@@ -172,39 +160,42 @@ function RideRecentOffers({
   readonly loading: boolean;
   readonly photoUrl: (offerId: string) => string;
 }) {
+  const { t, language } = useRideText();
   const scopedQuery = contextQuery(context);
   return (
     <section className="ride-home-panel panel">
       <RidePanelHeading
-        eyebrow="RIDE OFFERS"
+        eyebrow={t("offers")}
         actionHref={`/rides/offers${scopedQuery}`}
-        actionLabel="View all"
+        actionLabel={t("viewAll")}
       />
       <div className="ride-recent-list">
         {offers.map((offer) => (
           <a className="ride-recent-card" href={`/rides/offers/${offer.id}`} key={offer.id}>
-            <span className="ride-recent-card__media" aria-label="Vehicle photo">
+            <span className="ride-recent-card__media" aria-label={t("vehiclePhoto")}>
               {offer.hasVehiclePhoto ? (
-                <img src={photoUrl(offer.id)} alt="Ride vehicle" />
+                <img src={photoUrl(offer.id)} alt={t("vehicle")} />
               ) : (
                 <RideCarPlusIcon />
               )}
             </span>
             <span className="ride-recent-card__body">
               <strong>{destinationLabel(offer.destination)}</strong>
-              <span>From {offer.originAreaLabel}</span>
-              <span>{formatRideTime(offer.departureAt)}</span>
+              <span dir="auto">{t("from", { area: offer.originAreaLabel })}</span>
+              <span>{formatRideTime(offer.departureAt, language)}</span>
               <span className="ride-recent-card__meta">
-                <span>{offer.availableSeats} seats</span>
-                <RideCompensationBadge terms={offer.compensationTerms} />
+                <span>
+                  {t(offer.availableSeats === 1 ? "seatOne" : "seats", {
+                    count: offer.availableSeats,
+                  })}
+                </span>
+                <RideCompensationBadge terms={offer.compensationTerms} translate={t} />
               </span>
             </span>
           </a>
         ))}
       </div>
-      {!loading && !offers.length ? (
-        <p className="ride-empty-state">No public Ride offers are available yet.</p>
-      ) : null}
+      {!loading && !offers.length ? <p className="ride-empty-state">{t("noOffers")}</p> : null}
     </section>
   );
 }
@@ -218,13 +209,14 @@ function RideRecentRequests({
   readonly requests: readonly PublicRideRequest[];
   readonly loading: boolean;
 }) {
+  const { t, language } = useRideText();
   const scopedQuery = contextQuery(context);
   return (
     <section className="ride-home-panel panel">
       <RidePanelHeading
-        eyebrow="RIDE REQUESTS"
+        eyebrow={t("requests")}
         actionHref={`/rides/requests${scopedQuery}`}
-        actionLabel="View all"
+        actionLabel={t("viewAll")}
       />
       <div className="ride-recent-list">
         {requests.map((requestItem) => (
@@ -238,22 +230,25 @@ function RideRecentRequests({
             </span>
             <span className="ride-recent-card__body">
               <strong>{destinationLabel(requestItem.destination)}</strong>
-              <span>Pickup: {requestItem.pickupAreaLabel}</span>
-              <span>{formatRideTime(requestItem.desiredDepartureAt)}</span>
+              <span dir="auto">{t("pickup", { area: requestItem.pickupAreaLabel })}</span>
+              <span>{formatRideTime(requestItem.desiredDepartureAt, language)}</span>
               <span className="ride-recent-card__meta">
                 <span>
-                  {requestItem.passengerCount} passenger
-                  {requestItem.passengerCount === 1 ? "" : "s"}
+                  {t(requestItem.passengerCount === 1 ? "passengerOne" : "passengers", {
+                    count: requestItem.passengerCount,
+                  })}
                 </span>
-                <RideCompensationBadge terms={requestItem.compensationTerms} mode="request" />
+                <RideCompensationBadge
+                  terms={requestItem.compensationTerms}
+                  mode="request"
+                  translate={t}
+                />
               </span>
             </span>
           </a>
         ))}
       </div>
-      {!loading && !requests.length ? (
-        <p className="ride-empty-state">No public Ride requests yet.</p>
-      ) : null}
+      {!loading && !requests.length ? <p className="ride-empty-state">{t("noRequests")}</p> : null}
     </section>
   );
 }

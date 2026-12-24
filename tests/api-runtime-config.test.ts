@@ -75,3 +75,45 @@ test("Ride location configuration defaults to the OpenStreetMap geocoder and can
     "https://nominatim.openstreetmap.org",
   );
 });
+
+test("local OSRM gateway is opt-in, paired, loopback-only and rejected in production", () => {
+  const token = "local_test_credential_for_public_fixtures";
+  const disabled = loadApiConfig({ DATABASE_URL: "postgresql://local" });
+  assert.equal(disabled.HOOMA_OSRM_GATEWAY_URL, undefined);
+  assert.equal(disabled.HOOMA_OSRM_TOKEN, undefined);
+
+  const local = loadApiConfig({
+    DATABASE_URL: "postgresql://local",
+    HOOMA_OSRM_GATEWAY_URL: "http://127.0.0.1:18952",
+    HOOMA_OSRM_TOKEN: token,
+  });
+  assert.equal(local.HOOMA_OSRM_GATEWAY_URL, "http://127.0.0.1:18952");
+
+  assert.throws(
+    () =>
+      loadApiConfig({
+        DATABASE_URL: "postgresql://local",
+        HOOMA_OSRM_GATEWAY_URL: "http://127.0.0.1:18952",
+      }),
+    /must be configured together/,
+  );
+  assert.throws(
+    () =>
+      loadApiConfig({
+        DATABASE_URL: "postgresql://local",
+        HOOMA_OSRM_GATEWAY_URL: "http://routing.internal:18952",
+        HOOMA_OSRM_TOKEN: token,
+      }),
+    /local loopback endpoint/,
+  );
+  assert.throws(
+    () =>
+      loadApiConfig(
+        productionEnvironment({
+          HOOMA_OSRM_GATEWAY_URL: "http://127.0.0.1:18952",
+          HOOMA_OSRM_TOKEN: token,
+        }),
+      ),
+    /local-only/,
+  );
+});

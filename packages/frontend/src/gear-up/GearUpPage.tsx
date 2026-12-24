@@ -1,141 +1,127 @@
+import { useAthletesText } from "../athletes/use-athletes-text";
 import { useEffect, useMemo, useState } from "react";
-import type { PublicGearUpShop } from "@hooma/contracts/gear-up";
+import type { GearUpLocationOptions, PublicGearUpShop } from "@hooma/contracts/gear-up";
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
 import { AthletesHubTabs } from "../athletes/AthletesHubTabs";
+import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition";
 import { createGearUpApi } from "./api";
-import { GearUpFilters, type GearUpDiscoveryFilters } from "./GearUpFilters";
+import {
+  GearUpFilters,
+  NO_GEAR_UP_FILTERS,
+  filterByCategory,
+  filterBySport,
+  type GearUpDiscoveryFilters,
+} from "./GearUpFilters";
 import { GearUpProductsPane } from "./GearUpProductsPane";
+import { nearbyPositionKey } from "./presentation";
 import { GearUpShopCard } from "./GearUpShopCard";
 
-const INITIAL_FILTERS: GearUpDiscoveryFilters = {
-  query: "",
-  source: "OWNER",
-  offer: "SPORTSWEAR",
-  sport: null,
-  category: null,
-  city: "",
-  houma: "",
-};
-
-const CLEARED_FILTERS: GearUpDiscoveryFilters = {
-  query: "",
-  source: null,
-  offer: null,
-  sport: null,
-  category: null,
-  city: "",
-  houma: "",
-};
-
 export function GearUpPage() {
+  const { t, language } = useAthletesText();
   const { transport } = useHoomaFrontend();
   const [mode, setMode] = useState<"stores" | "products">("stores");
   const api = useMemo(() => createGearUpApi(transport), [transport]);
-  const [filters, setFilters] = useState<GearUpDiscoveryFilters>(INITIAL_FILTERS);
-  const [optionSeed, setOptionSeed] = useState<PublicGearUpShop[]>([]);
+  const [filters, setFilters] = useState<GearUpDiscoveryFilters>(NO_GEAR_UP_FILTERS);
+  const [locations, setLocations] = useState<GearUpLocationOptions>({
+    cities: [],
+    houmas: [],
+    truncated: false,
+  });
+  const [locationsFailed, setLocationsFailed] = useState(false);
+  const [locationReloads, setLocationReloads] = useState(0);
   const [shops, setShops] = useState<PublicGearUpShop[]>([]);
+  const nearby = useNearbyDevicePosition("You can still search by city or area.", {
+    locateWhenGranted: true,
+  });
+  const nearbyPoint = nearby.point;
+  // A meaningful new accepted position starts a new query; jitter inside ~110 m does not.
+  const nearbyKey = nearbyPositionKey(nearbyPoint);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     void api
-      .listShops({ limit: 100 })
-      .then((items) => {
-        if (active) setOptionSeed(items);
+      .locationOptions(filters.city, controller.signal)
+      .then((options) => {
+        if (controller.signal.aborted) return;
+        setLocations(options);
+        setLocationsFailed(false);
       })
       .catch(() => {
-        if (active) setOptionSeed([]);
+        if (!controller.signal.aborted) setLocationsFailed(true);
       });
-    return () => {
-      active = false;
-    };
-  }, [api]);
+    return () => controller.abort();
+  }, [api, filters.city, locationReloads]);
 
   useEffect(() => {
-    let active = true;
+    // Products have their own query; the store list is not requested while it is hidden.
+    if (mode !== "stores") return;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError("");
-      void api
-        .listShops({
-          ...(filters.query.trim() ? { q: filters.query.trim() } : {}),
-          ...(filters.source ? { source: filters.source } : {}),
-          ...(filters.offer ? { offer: filters.offer } : {}),
-          ...(filters.sport ? { sport: filters.sport } : {}),
-          ...(filters.category ? { category: filters.category } : {}),
-          ...(filters.city ? { city: filters.city } : {}),
-          ...(filters.houma ? { houma: filters.houma } : {}),
-          limit: 100,
-        })
+      const query = {
+        ...(filters.query.trim() ? { q: filters.query.trim() } : {}),
+        ...(filters.source ? { source: filters.source } : {}),
+        ...(filters.offer ? { offer: filters.offer } : {}),
+        ...(filters.sport ? { sport: filters.sport } : {}),
+        ...(filters.category ? { category: filters.category } : {}),
+        ...(filters.city ? { city: filters.city } : {}),
+        ...(filters.houma ? { houma: filters.houma } : {}),
+        limit: 100,
+      };
+      void (
+        nearbyPoint
+          ? api.nearbyShops(query, nearbyPoint, controller.signal)
+          : api.listShops(query, controller.signal)
+      )
         .then((items) => {
-          if (active) setShops(items);
+          if (controller.signal.aborted) return;
+          setShops(items);
         })
         .catch((reason) => {
-          if (!active) return;
-          setShops([]);
+          if (controller.signal.aborted) return;
+          // Previous results stay visible so a failed refresh does not collapse the page.
           setError(reason instanceof Error ? reason.message : "Unable to load Gear Up shops");
         })
         .finally(() => {
-          if (active) setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
         });
     }, 180);
 
     return () => {
-      active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [api, filters]);
-
-  const cities = useMemo(
-    () =>
-      [
-        ...new Set(
-          optionSeed
-            .map((shop) => shop.place.city)
-            .filter((value): value is string => Boolean(value)),
-        ),
-      ].sort(),
-    [optionSeed],
-  );
-
-  const houmas = useMemo(
-    () =>
-      [
-        ...new Set(
-          optionSeed
-            .filter((shop) => !filters.city || shop.place.city === filters.city)
-            .map((shop) => shop.place.houma)
-            .filter((value): value is string => Boolean(value)),
-        ),
-      ].sort(),
-    [filters.city, optionSeed],
-  );
+  }, [api, filters, nearbyKey, mode, reloads]);
 
   return (
     <section className="gear-up-page">
       <PageBanner placementId="GEAR_UP_TOP" className="page-banner--gear-up" />
       <div className="hooma-lane--content">
-        <div className="page-banner__actions page-banner__actions--gear-up">
+        <header className="gear-up-header">
+          <h1 className="gear-up-page__title">Gear Up</h1>
           <a className="gear-up-add-store-link" href="/athletes/gear-up/add-store">
-            Add Store
+            {t("addStoreAction")}
           </a>
-        </div>
+        </header>
       </div>
       <div className="hooma-lane--nav">
         <AthletesHubTabs active="gear-up" />
       </div>
 
       <div className="hooma-lane--nav">
-        <div className="gear-up-discovery-mode" role="group" aria-label="Gear Up discovery mode">
+        <div className="gear-up-discovery-mode" role="group" aria-label={t("discoveryMode")}>
           <button
             type="button"
             className={`gear-up-discovery-mode__option${mode === "stores" ? " is-active" : ""}`}
             aria-pressed={mode === "stores"}
             onClick={() => setMode("stores")}
           >
-            Stores
+            {t("stores")}
           </button>
           <button
             type="button"
@@ -143,40 +129,91 @@ export function GearUpPage() {
             aria-pressed={mode === "products"}
             onClick={() => setMode("products")}
           >
-            Products
+            {t("products")}
           </button>
         </div>
       </div>
 
-      {mode === "stores" ? (
-        <div className="hooma-lane--content">
-          <GearUpFilters value={filters} cities={cities} houmas={houmas} onChange={setFilters} />
-        </div>
-      ) : null}
+      <div className="hooma-lane--content">
+        <GearUpFilters
+          value={filters}
+          mode={mode}
+          cities={locations.cities}
+          houmas={locations.houmas}
+          nearbyActive={Boolean(nearbyPoint)}
+          nearbyPending={nearby.pending}
+          onNearbyToggle={() => {
+            if (nearbyPoint) nearby.clear();
+            else void nearby.locate();
+          }}
+          onChange={setFilters}
+        />
+        {locationsFailed ? (
+          <p role="alert" className="gear-up-nearby-note">
+            {t("locationsFailed")}{" "}
+            <button
+              type="button"
+              className="gear-up-text-action"
+              onClick={() => setLocationReloads((n) => n + 1)}
+            >
+              {t("retry")}
+            </button>
+          </p>
+        ) : locations.truncated ? (
+          <p className="gear-up-nearby-note">{t("locationsLimited")}</p>
+        ) : null}
+        {nearby.error ? (
+          <p role="alert" className="gear-up-nearby-note">
+            {nearby.error}
+          </p>
+        ) : null}
+      </div>
 
       {mode === "stores" ? (
         <>
           {error ? (
             <div className="hooma-lane--content">
-              <p className="error">{error}</p>
+              <p className="error" role="alert">
+                {language === "en" ? error : t("loadShopsError")}
+                {shops.length ? ` ${t("previousResults")} ` : " "}
+                <button
+                  type="button"
+                  className="gear-up-retry"
+                  onClick={() => setReloads((n) => n + 1)}
+                >
+                  {t("retry")}
+                </button>
+              </p>
             </div>
           ) : null}
-          {loading ? (
+          {loading && !shops.length ? (
             <div className="hooma-lane--content">
-              <p className="status">Loading Gear Up shops…</p>
+              <p className="status">{t("loadingStores")}</p>
             </div>
           ) : null}
 
-          {!loading && !error && shops.length ? (
+          {shops.length ? (
             <div className="hooma-lane--content">
-              <section className="gear-up-results" aria-label="Gear Up shops">
+              <section className="gear-up-results" aria-label={t("shops")} aria-busy={loading}>
                 <div className="gear-up-results__heading">
-                  <h2>Shops</h2>
-                  <span>{shops.length} found</span>
+                  <h2>{t("discoverStores")}</h2>
+                  <span>
+                    {nearbyPoint ? t("closest") : t("foundCount", { count: shops.length })}
+                  </span>
                 </div>
                 <div className="gear-up-shop-list">
                   {shops.map((shop) => (
-                    <GearUpShopCard key={shop.place.id} shop={shop} />
+                    <GearUpShopCard
+                      key={shop.place.id}
+                      shop={shop}
+                      from={nearbyPoint}
+                      onSelectSport={(sport) =>
+                        setFilters((current) => filterBySport(current, sport))
+                      }
+                      onSelectCategory={(category) =>
+                        setFilters((current) => filterByCategory(current, category))
+                      }
+                    />
                   ))}
                 </div>
               </section>
@@ -189,15 +226,13 @@ export function GearUpPage() {
                 <div className="gear-up-empty-state__mark" aria-hidden="true">
                   GU
                 </div>
-                <h2>No shops match these filters yet.</h2>
-                <p>
-                  Try adjusting your search or filters, or help the community by adding a Store.
-                </p>
+                <h2>{t("noShops")}</h2>
+                <p>{t("adjustStores")}</p>
                 <div className="gear-up-empty-state__actions">
-                  <button type="button" onClick={() => setFilters(CLEARED_FILTERS)}>
-                    Clear filters
+                  <button type="button" onClick={() => setFilters(NO_GEAR_UP_FILTERS)}>
+                    {t("clearFilters")}
                   </button>
-                  <a href="/athletes/gear-up/add-store">Add Store</a>
+                  <a href="/athletes/gear-up/add-store">{t("addStore")}</a>
                 </div>
               </section>
             </div>
@@ -206,14 +241,10 @@ export function GearUpPage() {
       ) : (
         <div className="hooma-lane--content">
           <GearUpProductsPane
-            cities={cities}
-            houmas={[
-              ...new Set(
-                optionSeed
-                  .map((shop) => shop.place.houma)
-                  .filter((value): value is string => Boolean(value)),
-              ),
-            ].sort()}
+            filters={filters}
+            origin={nearbyPoint}
+            onFiltersChange={setFilters}
+            onClearFilters={() => setFilters(NO_GEAR_UP_FILTERS)}
           />
         </div>
       )}

@@ -16,7 +16,7 @@
         label: "Light",
         description: "Use clean white surfaces and high-contrast text.",
         scheme: "light",
-        canvas: "#ffffff",
+        canvas: "#f0f4f9",
       },
       {
         value: "evolve-green",

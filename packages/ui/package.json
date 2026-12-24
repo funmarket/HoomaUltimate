@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "i18next": "27.2.12",
     "react": "19.1.1"
   },
   "devDependencies": {
@@ -21,8 +22,86 @@
       "types": "./src/index.tsx",
       "default": "./dist/index.js"
     },
+    "./shell": {
+      "types": "./src/shell.tsx",
+      "default": "./dist/shell.js"
+    },
+    "./home": {
+      "types": "./src/home.tsx",
+      "default": "./dist/home.js"
+    },
+    "./settings": {
+      "types": "./src/settings/AppearanceSettings.tsx",
+      "default": "./dist/settings/AppearanceSettings.js"
+    },
+    "./badges": {
+      "types": "./src/badges/index.ts",
+      "default": "./dist/badges/index.js"
+    },
+    "./badges.css": "./src/badges/badges.css",
+    "./cards": {
+      "types": "./src/cards/YellowCardIcon.tsx",
+      "default": "./dist/cards/YellowCardIcon.js"
+    },
+    "./media": {
+      "types": "./src/media.tsx",
+      "default": "./dist/media.js"
+    },
+    "./team": {
+      "types": "./src/team.tsx",
+      "default": "./dist/team.js"
+    },
+    "./play": {
+      "types": "./src/play.tsx",
+      "default": "./dist/play.js"
+    },
+    "./i18n": {
+      "types": "./src/i18n-entry.ts",
+      "default": "./dist/i18n-entry.js"
+    },
+    "./lazy": {
+      "types": "./src/lazy/lazy-with-reload.ts",
+      "default": "./dist/lazy/lazy-with-reload.js"
+    },
     "./bottom-nav.css": "./src/navigation/bottom-nav.css",
     "./palettes.css": "./src/appearance/palettes.css",
-    "./controls.css": "./src/appearance/controls.css"
+    "./controls.css": "./src/appearance/controls.css",
+    "./teams-english": {
+      "types": "./src/i18n/catalogs/en/teams.ts",
+      "default": "./dist/i18n/catalogs/en/teams.js"
+    },
+    "./pitch-english": {
+      "types": "./src/i18n/catalogs/en/pitch.ts",
+      "default": "./dist/i18n/catalogs/en/pitch.js"
+    },
+    "./text-direction.css": "./src/i18n/text-direction.css",
+    "./ride-english": {
+      "types": "./src/i18n/catalogs/en/ride.ts",
+      "default": "./dist/i18n/catalogs/en/ride.js"
+    },
+    "./watch-english": {
+      "types": "./src/i18n/catalogs/en/watch.ts",
+      "default": "./dist/i18n/catalogs/en/watch.js"
+    },
+    "./places-english": {
+      "types": "./src/i18n/catalogs/en/places.ts",
+      "default": "./dist/i18n/catalogs/en/places.js"
+    },
+    "./community-english": {
+      "types": "./src/i18n/catalogs/en/community.ts",
+      "default": "./dist/i18n/catalogs/en/community.js"
+    },
+    "./athletes-english": {
+      "types": "./src/i18n/catalogs/en/athletes.ts",
+      "default": "./dist/i18n/catalogs/en/athletes.js"
+    },
+    "./profile-english": {
+      "types": "./src/i18n/catalogs/en/profile.ts",
+      "default": "./dist/i18n/catalogs/en/profile.js"
+    },
+    "./inbox-english": {
+      "types": "./src/i18n/catalogs/en/inbox.ts",
+      "default": "./dist/i18n/catalogs/en/inbox.js"
+    }
   }
 }

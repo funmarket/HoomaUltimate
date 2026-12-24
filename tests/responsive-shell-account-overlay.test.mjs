@@ -62,8 +62,14 @@ test("the notification panel shares the one anchored-overlay geometry implementa
   assert.doesNotMatch(bell, /notificationMenuGeometry|getBoundingClientRect/);
   assert.match(bell, /page\.unreadCount/);
 
-  assert.match(account, /\.hooma-notification-popover\s*\{[\s\S]*position:\s*fixed/);
-  assert.doesNotMatch(account, /\.hooma-notification-popover\s*\{[\s\S]*z-index/);
-  assert.doesNotMatch(account, /\.hooma-notification-popover\s*\{[\s\S]*right:\s*0;/);
-  assert.doesNotMatch(account, /\.hooma-notification-popover\s*\{[\s\S]*inset-block-start/);
+  const notificationPopoverRule =
+    account.match(/\.hooma-notification-popover\s*\{([^{}]*)\}/)?.[1] ?? "";
+  assert.match(notificationPopoverRule, /position:\s*fixed/);
+  assert.doesNotMatch(notificationPopoverRule, /display:\s*flex/);
+  assert.match(account, /\.hooma-notification-popover:popover-open\s*\{\s*display:\s*flex/);
+  assert.doesNotMatch(notificationPopoverRule, /z-index|right:\s*0;|inset-block-start/);
+
+  const notificationListRule = account.match(/\.hooma-notification-list\s*\{([^{}]*)\}/)?.[1] ?? "";
+  assert.match(notificationListRule, /block-size:\s*clamp\(144px,\s*30dvh,\s*320px\)/);
+  assert.match(notificationListRule, /overflow-y:\s*auto/);
 });

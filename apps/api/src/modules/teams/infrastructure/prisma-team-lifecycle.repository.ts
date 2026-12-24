@@ -1,4 +1,8 @@
 import type { Prisma, PrismaClient } from "@hooma/database";
+import {
+  TEAM_OFFER_NOTIFICATION_TOPIC,
+  type TeamOfferNotification,
+} from "@hooma/contracts/notifications";
 import type { TeamLifecycleRepository } from "../application/team-lifecycle.repository.js";
 
 const offerSelect = {
@@ -11,6 +15,22 @@ const offerSelect = {
   createdAt: true,
   respondedAt: true,
 } satisfies Prisma.TeamPlayerOfferSelect;
+
+const offerWithTeam = {
+  team: { select: { id: true, name: true, slug: true, badgeUrl: true } },
+} satisfies Prisma.TeamPlayerOfferInclude;
+
+async function enqueueOfferNotice(tx: Prisma.TransactionClient, notice: TeamOfferNotification) {
+  if (notice.recipientUserId === notice.actorUserId) return;
+  await tx.outboxEvent.create({
+    data: {
+      topic: TEAM_OFFER_NOTIFICATION_TOPIC,
+      aggregateType: "TeamPlayerOffer",
+      aggregateId: notice.offerId,
+      payload: notice,
+    },
+  });
+}
 
 export class PrismaTeamLifecycleRepository implements TeamLifecycleRepository {
   constructor(private readonly db: PrismaClient) {}
@@ -78,19 +98,39 @@ export class PrismaTeamLifecycleRepository implements TeamLifecycleRepository {
     offeredByUserId: string,
     message: string | null,
   ) {
-    return this.db.teamPlayerOffer.upsert({
-      where: { teamId_targetUserId: { teamId, targetUserId } },
-      create: { teamId, targetUserId, offeredByUserId, message },
-      update: {
-        offeredByUserId,
-        message,
-        status: "PENDING",
-        respondedAt: null,
-        createdAt: new Date(),
-      },
-      include: {
-        team: { select: { id: true, name: true, slug: true, badgeUrl: true } },
-      },
+    return this.db.$transaction(async (tx) => {
+      const pair = JSON.stringify(["team-offer", teamId, targetUserId]);
+      // Serialize two first sends for the same unique pair. Lock an existing row
+      // as well, so accept/decline cannot race the decision to announce a new offer.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${pair}, 0))`;
+      const [current] = await tx.$queryRaw<Array<{ status: string }>>`
+        SELECT "status"::text FROM "TeamPlayerOffer"
+        WHERE "teamId" = ${teamId} AND "targetUserId" = ${targetUserId}
+        FOR UPDATE
+      `;
+      const isNewInvitation = current?.status !== "PENDING";
+      const offer = await tx.teamPlayerOffer.upsert({
+        where: { teamId_targetUserId: { teamId, targetUserId } },
+        create: { teamId, targetUserId, offeredByUserId, message },
+        update: {
+          offeredByUserId,
+          message,
+          status: "PENDING",
+          respondedAt: null,
+          ...(isNewInvitation ? { createdAt: new Date() } : {}),
+        },
+        include: offerWithTeam,
+      });
+      if (isNewInvitation) {
+        await enqueueOfferNotice(tx, {
+          type: "TEAM_OFFER_RECEIVED",
+          offerId: offer.id,
+          recipientUserId: targetUserId,
+          actorUserId: offeredByUserId,
+          occurredAt: offer.createdAt.toISOString(),
+        });
+      }
+      return offer;
     });
   }
 
@@ -113,15 +153,16 @@ export class PrismaTeamLifecycleRepository implements TeamLifecycleRepository {
 
   async acceptPlayerOffer(offerId: string, targetUserId: string) {
     return this.db.$transaction(async (tx) => {
+      const respondedAt = new Date();
       const changed = await tx.teamPlayerOffer.updateMany({
         where: { id: offerId, targetUserId, status: "PENDING", team: { status: "ACTIVE" } },
-        data: { status: "ACCEPTED", respondedAt: new Date() },
+        data: { status: "ACCEPTED", respondedAt },
       });
       if (changed.count !== 1) return null;
 
       const offer = await tx.teamPlayerOffer.findUniqueOrThrow({
         where: { id: offerId },
-        select: { teamId: true },
+        include: offerWithTeam,
       });
       await tx.teamPlayer.upsert({
         where: { teamId_userId: { teamId: offer.teamId, userId: targetUserId } },
@@ -129,28 +170,25 @@ export class PrismaTeamLifecycleRepository implements TeamLifecycleRepository {
         update: { leftAt: null, active: true, joinedAt: new Date() },
       });
 
-      return tx.teamPlayerOffer.findUnique({
-        where: { id: offerId },
-        include: {
-          team: { select: { id: true, name: true, slug: true, badgeUrl: true } },
-        },
-      });
+      await this.enqueueOfferResponse(tx, offer, "TEAM_OFFER_ACCEPTED", respondedAt);
+      return offer;
     });
   }
 
   async declinePlayerOffer(offerId: string, targetUserId: string) {
     return this.db.$transaction(async (tx) => {
+      const respondedAt = new Date();
       const changed = await tx.teamPlayerOffer.updateMany({
         where: { id: offerId, targetUserId, status: "PENDING" },
-        data: { status: "DECLINED", respondedAt: new Date() },
+        data: { status: "DECLINED", respondedAt },
       });
       if (changed.count !== 1) return null;
-      return tx.teamPlayerOffer.findUnique({
+      const result = await tx.teamPlayerOffer.findUniqueOrThrow({
         where: { id: offerId },
-        include: {
-          team: { select: { id: true, name: true, slug: true, badgeUrl: true } },
-        },
+        include: offerWithTeam,
       });
+      await this.enqueueOfferResponse(tx, result, "TEAM_OFFER_DECLINED", respondedAt);
+      return result;
     });
   }
 
@@ -192,6 +230,31 @@ export class PrismaTeamLifecycleRepository implements TeamLifecycleRepository {
         },
         data: { status: "CANCELLED" },
       });
+    });
+  }
+
+  private async enqueueOfferResponse(
+    tx: Prisma.TransactionClient,
+    offer: { id: string; teamId: string; offeredByUserId: string; targetUserId: string },
+    type: "TEAM_OFFER_ACCEPTED" | "TEAM_OFFER_DECLINED",
+    respondedAt: Date,
+  ) {
+    if (offer.offeredByUserId === offer.targetUserId) return;
+    const authorizedManager = await tx.team.findFirst({
+      where: {
+        id: offer.teamId,
+        status: "ACTIVE",
+        OR: this.capabilityTeamFilters(offer.offeredByUserId, "MANAGE_ROSTER"),
+      },
+      select: { id: true },
+    });
+    if (!authorizedManager) return;
+    await enqueueOfferNotice(tx, {
+      type,
+      offerId: offer.id,
+      recipientUserId: offer.offeredByUserId,
+      actorUserId: offer.targetUserId,
+      occurredAt: respondedAt.toISOString(),
     });
   }
 

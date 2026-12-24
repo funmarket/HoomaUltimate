@@ -12,6 +12,9 @@ model AthletesCalendarEntry {
   description          String?
   /// Founder-entered event address / meeting place.
   location             String?
+  meetingLatitude      Float?
+  meetingLongitude     Float?
+  meetingLabel         String?
   /// External event-photo URL. Mutually exclusive with uploaded media fields.
   photoUrl              String?
   /// Opaque identifier for a Calendar-owned uploaded event photo.

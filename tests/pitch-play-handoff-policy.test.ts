@@ -6,6 +6,7 @@ const future = new Date("2030-05-01T10:00:00.000Z");
 const activePaid = {
   status: "ACTIVE" as const,
   startsAt: future,
+  confirmedAt: new Date("2030-04-01T10:00:00.000Z"),
   quotedPriceMinor: 10000,
   paymentStatus: "PAID" as const,
 };
@@ -53,6 +54,13 @@ test("cancelled, completed, started, and inconsistent payment states never adver
   );
   assert.equal(
     canFindPlayersFromPitchBooking({ ...activePaid, quotedPriceMinor: 0 }, "CUSTOMER", new Date()),
+    false,
+  );
+});
+
+test("an unconfirmed reservation cannot open a game yet", () => {
+  assert.equal(
+    canFindPlayersFromPitchBooking({ ...activePaid, confirmedAt: null }, "CUSTOMER", new Date()),
     false,
   );
 });

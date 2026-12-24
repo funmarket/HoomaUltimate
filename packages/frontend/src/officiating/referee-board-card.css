@@ -1,0 +1,473 @@
+/* The portrait Referee Board. Phone first (320–430 CSS px); wider screens only widen the same single column. */
+.referee-board-card {
+  --rb-accent: var(--hooma-palette-accent);
+  --rb-amber: var(--hooma-paper-warning, var(--app-warning));
+  --rb-line: color-mix(in srgb, currentColor 22%, transparent);
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  padding: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--rb-line);
+  border-radius: 18px;
+  background: var(--hooma-palette-surface, transparent);
+  color: var(--hooma-palette-text, inherit);
+}
+
+.referee-board-card * {
+  box-sizing: border-box;
+}
+
+.referee-board-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.referee-board-card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.referee-board-card__title h2 {
+  margin: 0;
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.referee-board-card__title span {
+  color: var(--rb-accent);
+}
+
+.referee-board-card__exit {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.referee-board-card__whistle {
+  color: var(--rb-amber);
+  flex: 0 0 auto;
+}
+
+.referee-board-card__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--rb-accent);
+  border-radius: 999px;
+  color: var(--rb-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.referee-board-card__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rb-accent);
+}
+
+.referee-board-card__hero {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 16px 8px 14px;
+  border-radius: 14px;
+  --rb-accent: var(--hooma-accent-on-artwork);
+  --rb-amber: #f5c518;
+  /* Reuse the approved football artwork with its readable on-artwork ink in both themes. */
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 65%), rgb(0 0 0 / 35%)),
+    url("/teams/lineup-stadium.webp") center / cover no-repeat;
+  color: var(--hooma-on-artwork);
+  overflow: hidden;
+}
+
+.referee-board-card__phase {
+  color: var(--rb-accent);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.referee-board-card__scoreline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.referee-board-card__team {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.referee-board-card__badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+.referee-board-card__badge--empty {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  font-weight: 800;
+  font-size: 1.4rem;
+}
+
+.referee-board-card__team-name {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.referee-board-card__score {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: clamp(36px, 10vw, 42px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.referee-board-card__clock {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  min-width: 128px;
+  padding: 6px 16px;
+  border: 2px solid var(--rb-accent);
+  border-radius: 999px;
+  color: var(--rb-accent);
+  font-size: clamp(24px, 6vw, 28px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.referee-board-card__stoppage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--rb-line);
+  border-radius: 14px;
+}
+
+.referee-board-card__stoppage-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.referee-board-card__stoppage-copy span {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  opacity: 0.75;
+}
+
+.referee-board-card__stoppage-time {
+  color: var(--rb-amber);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.referee-board-card__stoppage-reason {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: -0.35rem 0 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--rb-line);
+  border-radius: 0.7rem;
+  font-size: 14px;
+}
+
+.referee-board-card__stoppage-reason label {
+  display: grid;
+  gap: 0.2rem;
+  flex: 1 1 10rem;
+}
+
+.referee-board-card__stoppage-reason select {
+  min-height: 48px;
+  color: inherit;
+  background: var(--hooma-palette-background, Canvas);
+  border: 1px solid var(--rb-line);
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.55rem;
+  font: inherit;
+}
+
+.referee-board-card__stoppage-history {
+  flex: 1 1 100%;
+  color: color-mix(in srgb, currentColor 76%, transparent);
+}
+
+.referee-board-card__pill {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 2px solid var(--rb-accent);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--rb-accent);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.referee-board-card__events-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.referee-board-card__events-grid:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.referee-board-card__event {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 84px;
+  padding: 8px 4px;
+  border: 1px solid var(--rb-line);
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.referee-board-card__event--goal {
+  border-color: var(--rb-accent);
+  box-shadow: inset 0 0 0 1px var(--rb-accent);
+}
+
+.referee-board-card__event:disabled,
+.referee-board-card__controls button:disabled,
+.referee-board-card__pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.referee-board-card__timeline {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--rb-line);
+  border-radius: 14px;
+}
+
+.referee-board-card__timeline h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.referee-board-card__timeline > ol {
+  max-block-size: 12rem;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.referee-board-card__timeline li {
+  display: grid;
+  grid-template-columns: 44px 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rb-line);
+}
+
+.referee-board-card__timeline li:first-child {
+  border-top: 0;
+}
+
+.referee-board-card__minute {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.referee-board-card__event-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.referee-board-card__event-copy span,
+.referee-board-card__empty {
+  font-size: 14px;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+
+.referee-board-card__controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.referee-board-card__controls button {
+  min-height: 56px;
+  padding: 0 14px;
+  border: 1px solid var(--rb-line);
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+}
+
+.referee-board-card__footer {
+  padding-top: 6px;
+  text-align: center;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  opacity: 0.6;
+}
+
+@media (max-width: 359px) {
+  .referee-board-card__event {
+    min-height: 76px;
+    padding: 6px 2px;
+    font-size: 0.85rem;
+  }
+  .referee-board-card__stoppage {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .referee-board-card__stoppage .referee-board-card__pill {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A paused clock and status use the existing caution color, not the live accent. */
+.referee-board-card[data-paused] :is(.referee-board-card__live, .referee-board-card__clock) {
+  color: var(--rb-amber);
+  border-color: var(--rb-amber);
+}
+.referee-board-card[data-paused] .referee-board-card__dot {
+  background: var(--rb-amber);
+}
+
+.referee-board-card__timing {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+}
+.referee-board-card__timing div {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.referee-board-card__timing dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.referee-board-card__minimum {
+  display: inline-block;
+  margin-inline-start: 0.5ch;
+  font-size: 0.65em;
+  font-weight: 700;
+  color: var(--rb-amber);
+}
+.referee-board-card__controls
+  > :is(
+    .referee-board-card__added,
+    .referee-board-card__period-toggle,
+    .referee-board-card__period-actions
+  ) {
+  grid-column: 1 / -1;
+}
+.referee-board-card__controls > .referee-board-card__emergency {
+  color: var(--rb-amber);
+  border-color: var(--rb-amber);
+}
+.referee-board-card__added,
+.referee-board-card__interval {
+  display: grid;
+  gap: 8px;
+  text-align: start;
+}
+.referee-board-card__added p,
+.referee-board-card__interval p {
+  margin: 0;
+}
+.referee-board-card__stepper {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.referee-board-card__stepper button {
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  padding-inline: 8px;
+}
+.referee-board-card__stepper output,
+.referee-board-card__interval bdi {
+  min-inline-size: 3ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.referee-board-card__period-actions > button {
+  inline-size: 100%;
+}
+
+.referee-board-card__events-grid > button {
+  min-inline-size: 48px;
+  overflow-wrap: anywhere;
+}
+
+.referee-board-card__header > *,
+.referee-board-card__team-name {
+  min-inline-size: 0;
+}
+
+.referee-board-card__on-field {
+  color: #e4ece7;
+  font-size: 0.75rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

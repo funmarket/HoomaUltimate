@@ -1,31 +1,31 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import pitchEnglish from "../packages/ui/src/i18n/catalogs/en/pitch.ts";
 import { readPitchCss } from "./helpers/read-pitch-css.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 }
 
-test("Pitch discovery exposes current ownership-derived source states with honest status labels", () => {
+test("Pitch renders one approved list and passes historical origin and verification separately", () => {
   const page = source("packages/frontend/src/pitch/PitchPage.tsx");
   const ticket = source("packages/frontend/src/pitch/PitchTicket.tsx");
-
-  assert.match(page, /By Owner/);
-  assert.match(page, /FanHub/);
-  assert.match(page, /Source pending/);
-  assert.match(page, /directorySource === "OWNER"/);
-  assert.match(page, /directorySource === "FANHUB"/);
-  assert.match(page, /directorySource == null/);
-  assert.match(ticket, /Owner submission · not verified/);
-  assert.match(ticket, /Verified owner/);
-  assert.match(page, /setActiveSource/);
+  assert.equal(page.match(/items\.map\(\(item\)/g)?.length, 1);
+  assert.doesNotMatch(page, /activeSource|SOURCE_TABS|sourceSummary/);
+  assert.match(ticket, /submissionOrigin: item\.place\.submissionOrigin/);
+  assert.match(ticket, /hasActiveVerifiedOwnership: item\.hasActiveVerifiedOwnership/);
+  assert.doesNotMatch(ticket, /directorySource/);
 });
 
 test("Pitch discovery uses Add a Pitch wording and keeps navigation ownership outside the page", () => {
   const page = source("packages/frontend/src/pitch/PitchPage.tsx");
 
-  assert.match(page, /Add a Pitch/);
+  assert.match(
+    page,
+    /href="\/pitch\/new">\s*<span aria-hidden="true">\+<\/span>\s*\{t\("addPitch"\)\}\s*<\/a>/,
+  );
+  assert.equal(pitchEnglish.addPitch, "Add a Pitch");
   assert.doesNotMatch(page, /Suggest a Pitch/);
   assert.doesNotMatch(page, /Home|Play|Events|Teams|Requests|More/);
 });
@@ -40,7 +40,7 @@ test("Pitch discovery body uses the approved HOOMA body shell without fake futur
   assert.doesNotMatch(page, /Find your pitch|Book football pitches near you/);
   assert.doesNotMatch(page, /Field format|Surface|Date & time/);
   assert.equal(css.includes(".page-banner--pitch"), false);
-  assert.match(css, /\.pitch-source-tabs/);
+  assert.doesNotMatch(css, /\.pitch-source-tabs/);
 });
 
 test("Pitch add flow exposes provenance choice and the required owner-review notice", () => {

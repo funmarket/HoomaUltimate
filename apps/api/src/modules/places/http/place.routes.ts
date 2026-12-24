@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
+import { geographicNearbySchema } from "@hooma/contracts/geolocation/nearby";
 import {
   placeExternalImageInputSchema,
   placeImageOrderSchema,
@@ -32,6 +33,13 @@ export function createPlacesPublicRouter(service: PlaceService, media: PlaceMedi
   router.get(
     "/",
     asyncHandler(async (_request, response) => response.json(await service.listPublic())),
+  );
+  router.post(
+    "/nearby",
+    asyncHandler(async (request, response) => {
+      response.set("Cache-Control", "private, no-store");
+      response.json(await service.listPublicNearby(geographicNearbySchema.parse(request.body)));
+    }),
   );
   router.get(
     "/:placeId",

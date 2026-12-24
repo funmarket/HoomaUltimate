@@ -1,0 +1,48 @@
+// Teams-owned official result of a TeamGame: the score and the sporting facts an official report confirmed. Teams owns
+// the result; Officiating computes the report and writes through Teams' writer. One result per game, append-only: a
+// replay with the same report reference is a no-op, and a different report cannot replace a recorded result.
+// Restrict on the game keeps a played game's history from being removed through the game.
+
+enum TeamGameFactRole {
+  PLAYER
+  REFEREE
+}
+
+model TeamGameOfficialResult {
+  id               String                 @id @default(cuid())
+  gameId           String
+  // Append-only: a correction, once authorized, inserts the next revision; a recorded revision is never rewritten.
+  revision         Int                    @default(1)
+  reportRef        String                 @unique
+  homeScore        Int
+  awayScore        Int
+  recordedByUserId String
+  recordedAt       DateTime               @default(now())
+  game             TeamGame               @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  recordedBy       User                   @relation("TeamGameOfficialResultRecorder", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  facts            TeamGameOfficialFact[]
+
+  @@unique([gameId, revision])
+}
+
+// A player's appearance and discipline, or the referee's refereeing fact, for one confirmed game. A player fact
+// carries the side the player featured for; the referee fact carries no side and no sporting counts.
+model TeamGameOfficialFact {
+  id          String                 @id @default(cuid())
+  resultId    String
+  userId      String
+  role        TeamGameFactRole
+  side        TeamGameSide?
+  appearance  Boolean                @default(false)
+  goals       Int                    @default(0)
+  assists Int @default(0)
+  playingSeconds Int?
+  yellowCards Int                    @default(0)
+  redCards    Int                    @default(0)
+  fouls       Int                    @default(0)
+  createdAt   DateTime               @default(now())
+  result      TeamGameOfficialResult @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  user        User                   @relation("TeamGameOfficialFact", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([resultId, userId, role])
+}

@@ -1,5 +1,9 @@
 import type { Prisma } from "@hooma/database";
-import type { PageBannerPlacementId, PageBannerSlideMetadata } from "@hooma/contracts/page-banner";
+import type {
+  PageBannerLocale,
+  PageBannerPlacementId,
+  PageBannerSlideMetadata,
+} from "@hooma/contracts/page-banner";
 
 export interface PageBannerVariantRecord {
   readonly variant: string;
@@ -14,6 +18,8 @@ export interface PageBannerSlideRecord {
   readonly id: string;
   readonly placementId: PageBannerPlacementId;
   readonly mediaId: string;
+  /** Null for the placement's current artwork; otherwise the localized set it belongs to. */
+  readonly locale: PageBannerLocale | null;
   readonly sortOrder: number;
   readonly enabled: boolean;
   readonly isDecorative: boolean;
@@ -48,6 +54,7 @@ export interface PageBannerRepository {
     readonly actorUserId: string;
     readonly placementId: PageBannerPlacementId;
     readonly mediaId: string;
+    readonly locale: PageBannerLocale | null;
     readonly variants: readonly PageBannerVariantRecord[];
     readonly metadata: PageBannerSlideMetadata;
   }): Promise<PageBannerSlideRecord>;
@@ -68,6 +75,7 @@ export interface PageBannerRepository {
   reorder(
     actorUserId: string,
     placementId: PageBannerPlacementId,
+    locale: PageBannerLocale | null,
     slideIds: readonly string[],
   ): Promise<readonly PageBannerSlideRecord[] | null>;
   deleteSlide(
@@ -76,7 +84,26 @@ export interface PageBannerRepository {
     slideId: string,
     reason: string,
   ): Promise<boolean>;
+  /**
+   * Publish swaps a language's private staged set in as its live set in one transaction, retiring
+   * the previous live slides through cleanup. Unpublish turns the live set back into a draft.
+   */
+  publishSet(
+    actorUserId: string,
+    placementId: PageBannerPlacementId,
+    locale: PageBannerLocale,
+    published: boolean,
+  ): Promise<PageBannerPlacementRecord | null>;
 }
+
+/** Domain refusals raised inside repository transactions and mapped by the service. */
+export type PageBannerRepositoryRefusal =
+  | "PAGE_BANNER_LIMIT_REACHED"
+  | "PAGE_BANNER_UPLOAD_EXPIRED"
+  | "PAGE_BANNER_ORDER_INVALID"
+  | "PAGE_BANNER_SET_PUBLISHED"
+  | "PAGE_BANNER_SET_EMPTY"
+  | "PAGE_BANNER_DRAFT_PENDING";
 
 export interface PageBannerCleanupEvent {
   readonly id: string;

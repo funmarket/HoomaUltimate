@@ -5,6 +5,7 @@ import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/
 import { PitchBookingError } from "../apps/api/src/modules/pitch/application/pitch-booking.error.js";
 import { PitchBookingService } from "../apps/api/src/modules/pitch/application/pitch-booking.service.js";
 import { PrismaPitchBookingRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-booking.repository.js";
+import { PrismaEventPitchLinkReader } from "../apps/api/src/modules/events/infrastructure/prisma-event-pitch-link.reader.js";
 
 const db = getDatabaseClient();
 
@@ -50,7 +51,11 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
     },
   });
   const service = new PitchBookingService(
-    new PrismaPitchBookingRepository(db, new PrismaAuditWriter(db)),
+    new PrismaPitchBookingRepository(
+      db,
+      new PrismaAuditWriter(db),
+      new PrismaEventPitchLinkReader(db),
+    ),
     () => new Date("2030-03-01T00:00:00.000Z"),
   );
   const at = (hour: number) => `2030-03-04T${String(hour).padStart(2, "0")}:00:00.000Z`;
@@ -75,6 +80,12 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
     readonly expectedAmountMinor?: number;
     readonly expectedCurrency?: "TND" | "EUR" | "USD";
   }) {
+    // Earlier accepted bookings are still awaiting the venue; settle them so the unconfirmed-hold
+    // limit does not mask the price-change rejection this helper proves.
+    await db.pitchBooking.updateMany({
+      where: { bookedByUserId: customer.id, status: "ACTIVE", confirmedAt: null },
+      data: { confirmedAt: new Date() },
+    });
     const before = {
       bookings: await db.pitchBooking.count({ where: { resourceId: resource.id } }),
       audits: await db.auditLog.count({
@@ -115,6 +126,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
       startsAt: at(9),
       durationMinutes: 60,
       idempotencyKey: keys[0]!,
+      callbackPhone: "+21620123456",
       paymentMethod: "CASH",
       expectedAmountMinor: unchangedQuote.amountMinor,
       expectedCurrency: unchangedQuote.currency,
@@ -131,6 +143,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
       startsAt: at(10),
       durationMinutes: 60,
       idempotencyKey: keys[1]!,
+      callbackPhone: "+21620123456",
       paymentMethod: "CASH",
       expectedAmountMinor: increaseQuote.amountMinor,
       expectedCurrency: increaseQuote.currency,
@@ -144,6 +157,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
       startsAt: at(10),
       durationMinutes: 60,
       idempotencyKey: keys[2]!,
+      callbackPhone: "+21620123456",
       paymentMethod: "CASH",
       expectedAmountMinor: increasedQuote.amountMinor,
       expectedCurrency: increasedQuote.currency,
@@ -161,6 +175,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
       startsAt: at(11),
       durationMinutes: 60,
       idempotencyKey: keys[3]!,
+      callbackPhone: "+21620123456",
       paymentMethod: "PAY_BY_PHONE",
       expectedAmountMinor: decreaseQuote.amountMinor,
       expectedCurrency: decreaseQuote.currency,
@@ -176,6 +191,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
       startsAt: at(12),
       durationMinutes: 60,
       idempotencyKey: keys[4]!,
+      callbackPhone: "+21620123456",
       expectedAmountMinor: freeQuote.amountMinor,
       expectedCurrency: freeQuote.currency,
     });
@@ -187,6 +203,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
       startsAt: at(12),
       durationMinutes: 60,
       idempotencyKey: keys[5]!,
+      callbackPhone: "+21620123456",
       paymentMethod: "PAY_BY_PHONE",
       expectedAmountMinor: paidQuote.amountMinor,
       expectedCurrency: paidQuote.currency,
@@ -204,6 +221,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
       startsAt: at(13),
       durationMinutes: 60,
       idempotencyKey: keys[6]!,
+      callbackPhone: "+21620123456",
       paymentMethod: "CASH",
       expectedAmountMinor: paidQuoteForFreeChange.amountMinor,
       expectedCurrency: paidQuoteForFreeChange.currency,
@@ -222,6 +240,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
       startsAt: at(14),
       durationMinutes: 60,
       idempotencyKey: "6cdbefdc-e419-42ca-921a-8601b504a928",
+      callbackPhone: "+21620123456",
       paymentMethod: "CASH",
       expectedAmountMinor: currencyQuote.amountMinor,
       expectedCurrency: currencyQuote.currency,
@@ -235,6 +254,7 @@ test("Pitch booking requires explicit acceptance of the current server quote", a
       startsAt: at(9),
       durationMinutes: 60,
       idempotencyKey: keys[0]!,
+      callbackPhone: "+21620123456",
       paymentMethod: "CASH",
       expectedAmountMinor: unchangedQuote.amountMinor,
       expectedCurrency: unchangedQuote.currency,

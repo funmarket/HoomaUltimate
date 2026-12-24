@@ -95,6 +95,7 @@ async function renderControlRoom({ usersResponse }) {
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("@hooma/frontend");
   const { AdminApp } = await import("../apps/web/src/admin/AdminApp");
+  const { MemoryRouter, Route, Routes } = await import("react-router-dom");
   const originalFetch = globalThis.fetch;
   const requests: { method: string; path: string; body: string }[] = [];
 
@@ -117,7 +118,15 @@ async function renderControlRoom({ usersResponse }) {
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(AdminApp),
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ["/admin/people"] },
+        React.createElement(
+          Routes,
+          null,
+          React.createElement(Route, { path: "/admin/*", element: React.createElement(AdminApp) }),
+        ),
+      ),
     ),
   );
 

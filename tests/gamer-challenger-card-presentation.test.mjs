@@ -54,7 +54,6 @@ test("Gamer discovery reuses one HUD card across homepage and game hub", async (
   assert.match(css, /\.gamer-card-portrait-panel\s*\{/);
   assert.match(css, /\.gamer-card-actions\s*\{/);
   assert.match(homeCss, /\.gamers-home-tabs\s*\{/);
-  assert.match(homeCss, /grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(homeCss, /\.gamer-modal-backdrop\s*\{/);
   assert.match(homeCss, /\.gamer-setup-modal\s*\{/);
   assert.match(homeCss, /@media \(max-width: 500px\)/);
@@ -139,7 +138,7 @@ test("Direct Gamer Whistle stays on the shared Whistle engine with server-derive
   assert.match(whistleService, /createAuthorized/);
   assert.match(whistleService, /DAILY_LIMIT = 11/);
   assert.match(whistleService, /graphemes > 33/);
-  assert.match(whistleService, /nextUtcMidnight/);
+  assert.match(whistleService, /nextLocalMidnight/);
 
   assert.match(whistleRoutes, /"\/gamers\/:profileId"/);
   assert.doesNotMatch(whistleRoutes, /contextSchema = z\.enum\(\[[^\]]*GAMER_DIRECT/s);

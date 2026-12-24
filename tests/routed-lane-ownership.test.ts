@@ -13,6 +13,7 @@ const program = ts.createProgram([routerPath], {
   baseUrl: process.cwd(),
   paths: {
     "@hooma/frontend": ["packages/frontend/src/index.ts"],
+    "@hooma/frontend/*": ["packages/frontend/src/*"],
     "@hooma/ui": ["packages/ui/src/index.tsx"],
   },
 });
@@ -27,10 +28,13 @@ function attribute(open: ts.JsxOpeningLikeElement, name: string): ts.JsxAttribut
   );
 }
 
-function resolveDeclaration(node: ts.Node): ts.Declaration | undefined {
-  let symbol = checker.getSymbolAtLocation(node);
+function declarationOf(symbol: ts.Symbol | undefined): ts.Declaration | undefined {
   if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
   return symbol?.valueDeclaration ?? symbol?.declarations?.[0];
+}
+
+function resolveDeclaration(node: ts.Node): ts.Declaration | undefined {
+  return declarationOf(checker.getSymbolAtLocation(node));
 }
 
 function inspectDeclaration(declaration: ts.Declaration): void {
@@ -56,39 +60,45 @@ function inspectDeclaration(declaration: ts.Declaration): void {
   }
   if (ts.isVariableDeclaration(declaration) && declaration.initializer) {
     // Lazy route entries resolve the actual imported source rather than a stale route list.
-    const imports: string[] = [];
-    const exportNames: string[] = [];
+    const imports: ts.StringLiteral[] = [];
+    const renderedExports: ts.PropertyAccessExpression[] = [];
     function discover(node: ts.Node): void {
       if (
         ts.isPropertyAssignment(node) &&
         node.name.getText() === "default" &&
         ts.isPropertyAccessExpression(node.initializer)
       ) {
-        exportNames.push(node.initializer.name.text);
+        renderedExports.push(node.initializer);
       }
       if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
         const argument = node.arguments[0];
-        if (argument && ts.isStringLiteral(argument)) imports.push(argument.text);
+        if (argument && ts.isStringLiteral(argument)) imports.push(argument);
       }
       ts.forEachChild(node, discover);
     }
     discover(declaration.initializer);
     if (imports.length) {
       for (const specifier of imports) {
-        const file = resolve(declaration.getSourceFile().fileName, "..", `${specifier}.tsx`);
-        const source = program.getSourceFile(file);
-        assert.ok(source, `Missing lazy source ${file}`);
-        const exported = source.statements.filter(
-          (node): node is ts.FunctionDeclaration =>
-            ts.isFunctionDeclaration(node) &&
-            Boolean(node.name && exportNames.includes(node.name.text)) &&
-            Boolean(
-              node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword),
-            ),
+        // Ask the same checker that resolves ordinary imports. This follows workspace
+        // package exports' source/type condition as well as normal relative imports.
+        const module = checker.getSymbolAtLocation(specifier);
+        const source = module?.declarations?.find(ts.isSourceFile);
+        assert.ok(
+          module && source && !source.isDeclarationFile,
+          `Missing lazy implementation ${specifier.text}`,
         );
-        assert.equal(exported.length, 1, `Lazy entry must identify its rendered export: ${file}`);
-        inspectDeclaration(exported[0]);
       }
+      // Resolve the actual selected re-export, not the first matching name in a
+      // companion module that may only be loaded for its styles.
+      // Resolve the actual selected re-export, not the first matching name in
+      // a companion module that may only be loaded for its styles.
+      assert.equal(renderedExports.length, 1, "Lazy entry must identify one rendered export");
+      const exported = resolveDeclaration(renderedExports[0].name);
+      assert.ok(
+        exported && ts.isFunctionDeclaration(exported) && exported.body,
+        `Lazy entry must resolve to a render function: ${renderedExports[0].getText()}`,
+      );
+      inspectDeclaration(exported);
     } else inspectExpression(declaration.initializer);
     return;
   }
@@ -140,6 +150,16 @@ function inspectExpression(node: ts.Node): void {
       return;
     }
     if (tag === "Navigate" || tag === "style") return;
+    // Suspense is a transparent React boundary. Trace its rendered children so lazy
+    // routed panels still participate in lane ownership without treating React's
+    // built-in wrapper as an app-owned presentation component.
+    if (tag === "Suspense") {
+      assert.ok(ts.isJsxElement(node), "Suspense must contain a traced presentation");
+      for (const child of node.children) {
+        if (!ts.isJsxText(child) || child.text.trim()) inspectExpression(child);
+      }
+      return;
+    }
     if (/^[A-Z]/.test(tag)) {
       const declaration = resolveDeclaration(open.tagName);
       assert.ok(declaration, `Unresolved top-level component ${tag}`);
@@ -210,14 +230,12 @@ test("current router presentation graph owns normal and alternate top-level stat
   assert.ok(!owners.has("bleed"), "No shipped top-level BLEED region has been established");
 });
 
-test("a lane wrapper preserves sticky navigation travel and fluid root width", () => {
+test("the Control Room keeps one content lane and a fluid root width", () => {
   const css = readFileSync("apps/web/src/admin/admin.css", "utf8");
   const shell = readFileSync("apps/web/src/admin/ControlRoomShell.tsx", "utf8");
-  assert.match(shell, /className="hooma-lane--nav admin-navigation-lane"/);
-  assert.match(
-    css,
-    /\.admin-navigation-lane\s*\{[^}]*position:\s*sticky;[^}]*top:\s*8px;[^}]*z-index:\s*4;/,
-  );
+  // Tools open as routed workspaces; there is no second, sticky in-page navigation bar.
+  assert.match(shell, /className="hooma-lane--content admin-control-room-lane"/);
+  assert.doesNotMatch(shell, /hooma-lane--nav/);
   assert.doesNotMatch(css, /width:\s*calc\(100vw - 64px\)/);
 });
 
@@ -227,5 +245,5 @@ test("lane ownership preserves constrained hero layout and centered pagination",
   assert.match(page, /className="hooma-lane--content teams-load-more-lane"/);
   assert.match(css, /\.teams-load-more-lane\s*\{\s*display:\s*grid;/);
   assert.equal(css.includes(".page-banner__body--teams"), false);
-  assert.match(css, /\.teams-tabs\s*\{/);
+  assert.match(css, /\.teams-menu\s*\{/);
 });

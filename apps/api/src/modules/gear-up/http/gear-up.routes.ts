@@ -2,8 +2,11 @@ import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
   gearUpListQuerySchema,
+  gearUpLocationQuerySchema,
+  gearUpNearbyQuerySchema,
   gearUpProductCreateSchema,
   gearUpProductDiscoveryQuerySchema,
+  gearUpProductNearbyQuerySchema,
   gearUpProductExternalImageInputSchema,
   gearUpProductImageOrderSchema,
   gearUpProductUpdateSchema,
@@ -28,6 +31,31 @@ export function createGearUpPublicRouter(
     "/",
     asyncHandler(async (request, response) => {
       response.json(await shops.listPublic(gearUpListQuerySchema.parse(request.query)));
+    }),
+  );
+
+  router.get(
+    "/locations",
+    asyncHandler(async (request, response) => {
+      response.json(await shops.locationOptions(gearUpLocationQuerySchema.parse(request.query)));
+    }),
+  );
+
+  router.post(
+    "/nearby",
+    asyncHandler(async (request, response) => {
+      response.set("Cache-Control", "private, no-store");
+      response.json(await shops.listPublicNearby(gearUpNearbyQuerySchema.parse(request.body)));
+    }),
+  );
+
+  router.post(
+    "/products/nearby",
+    asyncHandler(async (request, response) => {
+      response.set("Cache-Control", "private, no-store");
+      response.json(
+        await products.listPublicNearby(gearUpProductNearbyQuerySchema.parse(request.body)),
+      );
     }),
   );
 
@@ -91,6 +119,14 @@ export function createGearUpMemberRouter(
   settings: GearUpSettingsService,
 ): Router {
   const router = Router();
+
+  router.get(
+    "/shops/submitted",
+    asyncHandler(async (request, response) => {
+      response.set("Cache-Control", "private, no-store");
+      response.json(await shops.listSubmitted(getAuth(request).userId));
+    }),
+  );
 
   router.get(
     "/settings",

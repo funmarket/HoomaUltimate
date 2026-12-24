@@ -38,7 +38,12 @@ test("Athletes owns Gear Up presentation navigation while Watch remains Events a
   const watch = source("packages/frontend/src/watch/WatchPage.tsx");
   const places = source("packages/frontend/src/places/PlacesPages.tsx");
 
-  for (const label of ["Communities", "Gear Up", "Requests"]) {
+  assert.match(athletesTabs, /t\("communities"\)/);
+  assert.match(
+    source("packages/ui/src/i18n/catalogs/en/athletes.ts"),
+    /communities: "Communities"/,
+  );
+  for (const label of ["Gear Up", "Requests"]) {
     assert.match(athletesTabs, new RegExp(`>\\s*${label}\\s*<`));
   }
   assert.match(athletesTabs, /to="\/athletes"/);
@@ -47,8 +52,13 @@ test("Athletes owns Gear Up presentation navigation while Watch remains Events a
   assert.match(athletes, /<AthletesHubTabs active=\{activeView\} \/>/);
   assert.match(gearUp, /<AthletesHubTabs active="gear-up" \/>/);
 
-  for (const label of ["Events", "Spots", "Create Event", "Add a Place"]) {
-    assert.match(watchNav, new RegExp(`>\\s*${label}\\s*<`));
+  for (const [key, fallback] of [
+    ["events", "Events"],
+    ["spots", "Spots"],
+    ["createEvent", "Create Event"],
+    ["addPlace", "Add a Place"],
+  ]) {
+    assert.ok(watchNav.includes(`translateLabel?.("${key}") ?? "${fallback}"`));
   }
   assert.doesNotMatch(watchNav, />\\s*Gear Up\\s*</);
   assert.doesNotMatch(watchNav, /href="\/gear-up"/);
@@ -60,8 +70,10 @@ test("Athletes owns Gear Up presentation navigation while Watch remains Events a
 
   assert.match(watch, /watch-kind-tabs/);
   assert.match(watch, /publicWatch\(\)/);
-  assert.match(watch, /Search matches, teams or venues/);
-  assert.match(watch, /Search cultural events or venues/);
+  assert.match(watch, /kind === "MATCH" \? t\("searchMatches"\) : t\("searchCultural"\)/);
+  const english = source("packages/ui/src/i18n/catalogs/en/watch.ts");
+  assert.match(english, /searchMatches: "Find matches, teams or venues"/);
+  assert.match(english, /searchCultural: "Find cultural events or venues"/);
 });
 
 test("Gear Up API maps canonical public filter fields to the real public HTTP surface", () => {
@@ -78,23 +90,53 @@ test("Gear Up discovery presents the approved filters and truthful canonical sho
   const page = source("packages/frontend/src/gear-up/GearUpPage.tsx");
   const filters = source("packages/frontend/src/gear-up/GearUpFilters.tsx");
   const card = source("packages/frontend/src/gear-up/GearUpShopCard.tsx");
+  const english = source("packages/ui/src/i18n/catalogs/en/athletes.ts");
 
   assert.match(page, /placementId="GEAR_UP_TOP"/);
   assert.doesNotMatch(page, /Discover shops offering gear and sportswear\./);
   assert.match(page, /gear-up-discovery-mode/);
-  assert.match(page, />\s*Stores\s*</);
-  assert.match(page, />\s*Products\s*</);
+  assert.match(page, /onClick=\{\(\) => setMode\("stores"\)\}[\s\S]*?t\("stores"\)/);
+  assert.match(page, /onClick=\{\(\) => setMode\("products"\)\}[\s\S]*?t\("products"\)/);
   assert.doesNotMatch(page, /aria-disabled="true"/);
-  assert.match(page, /No shops match these filters yet\./);
-  assert.match(page, /Clear filters/);
+  assert.match(page, /t\("noShops"\)/);
+  assert.match(english, /noShops: "No shops match these filters yet\."/);
+  assert.match(page, /t\("clearFilters"\)/);
+  assert.match(english, /clearFilters: "Clear filters"/);
   assert.match(page, /href="\/athletes\/gear-up\/add-store"/);
   assert.doesNotMatch(page, /href="\/places\/new"/);
 
-  for (const label of ["Sportswear", "Gear", "By Owner", "FanHub", "City", "Houma"]) {
-    assert.match(filters, new RegExp(label));
+  for (const [key, label] of [
+    ["stores", "Stores"],
+    ["products", "Products"],
+    ["sportswear", "Sportswear"],
+    ["gear", "Gear"],
+    ["byOwner", "By Owner"],
+    ["city", "City"],
+    ["houma", "Houma"],
+  ]) {
+    assert.ok(english.includes(`${key}: "${label}"`));
+    if (key !== "stores" && key !== "products") assert.ok(filters.includes(`t("${key}")`));
   }
-  assert.match(filters, /GEAR_UP_PRODUCT_CATEGORY_LABELS/);
+  assert.match(filters, /"FanHub"/);
+  assert.match(filters, /t\(`category\$\{category\}`\)/);
   assert.match(filters, /ATHLETES_SPORTS/);
+  assert.match(filters, /aria-expanded=\{open\}/);
+  assert.match(filters, /t\("allGear"\)/);
+  assert.match(english, /allGear: "All gear"/);
+  assert.match(filters, /t\("allSports"\)/);
+  assert.match(english, /allSports: "All sports"/);
+  assert.match(filters, /t\("nearby"\)/);
+  assert.match(english, /nearby: "Nearby"/);
+  assert.match(page, /t\("addStoreAction"\)/);
+  assert.match(english, /addStoreAction: "\+ Add store"/);
+  assert.match(page, /NO_GEAR_UP_FILTERS/);
+  assert.doesNotMatch(page, /source: "OWNER"|offer: "SPORTSWEAR"/);
+  assert.equal(
+    existsSync(
+      new URL("../packages/frontend/src/gear-up/GearUpProductFilters.tsx", import.meta.url),
+    ),
+    false,
+  );
 
   assert.match(card, /shop\.place\.imageUrl/);
   assert.match(card, /shop\.place\.name/);
@@ -103,9 +145,12 @@ test("Gear Up discovery presents the approved filters and truthful canonical sho
   assert.match(card, /shop\.sports/);
   assert.match(card, /shop\.categories/);
   assert.match(card, /shop\.offerTypes/);
-  assert.match(card, /View Shop/);
+  // The store card opens the shop through a stretched link on its name, not an outlined button.
+  assert.doesNotMatch(card, /View Shop/);
   assert.match(card, /\/athletes\/gear-up\/shops\/\$\{shop\.place\.id\}/);
-  assert.doesNotMatch(card, /distance|km away|nearest/i);
+  assert.match(card, /gear-up-shop-card__title/);
+  assert.match(card, /distanceLabel\(from, shop\.place\)/);
+  assert.doesNotMatch(card, /km away|nearest/i);
   assert.doesNotMatch(
     card,
     /verifiedOwner\s*=\s*.*submissionOrigin|submissionOrigin\s*===.*verified/i,
@@ -139,4 +184,54 @@ test("Gear Up discovery uses the canonical HOOMA structural tokens instead of a 
   assert.match(navCss, /#a9b0b4/i);
   assert.doesNotMatch(css, /border:\s*[2-9]px/);
   assert.doesNotMatch(css, /background:\s*var\(--hooma-ui-accent\)/);
+});
+
+test("Gear Up filter changes keep the previous results mounted while the next ones load", () => {
+  const page = source("packages/frontend/src/gear-up/GearUpPage.tsx");
+  const pane = source("packages/frontend/src/gear-up/GearUpProductsPane.tsx");
+  const covers = source("packages/frontend/src/gear-up/useGearUpCoverUrls.ts");
+
+  // Unmounting the list for a one-line status collapsed the document height, clamped the scroll
+  // position and toggled the shell chrome (page flicker). Only the first load may show a status,
+  // and a failed refresh keeps the previous results visible next to a Retry.
+  assert.match(page, /loading && !shops\.length/);
+  assert.match(page, /aria-busy=\{loading\}/);
+  assert.doesNotMatch(page, /!loading && !error && shops\.length/);
+  assert.doesNotMatch(page, /setShops\(\[\]\)/);
+  assert.match(pane, /loading && !items\.length/);
+  assert.match(pane, /aria-busy=\{loading\}/);
+  assert.doesNotMatch(pane, /!loading && !error && items\.length/);
+  assert.doesNotMatch(pane, /setItems\(\[\]\)/);
+
+  // Superseded requests are aborted; hidden Stores are not refetched while Products is active;
+  // a pagination cursor is only used for the query that produced it.
+  assert.match(page, /AbortController/);
+  assert.match(page, /mode !== "stores"\) return/);
+  assert.match(pane, /page\.queryKey !== queryKey/);
+
+  // Cover URLs are keyed by cover image identity, bounded, and refreshed on expiry or failure.
+  assert.match(covers, /product\.coverImageId/);
+  assert.match(covers, /expiresAt/);
+  // Covers are fetched only when a tile nears the viewport and are dropped with their product.
+  assert.match(covers, /retainOnly/);
+  assert.match(covers, /failures/);
+  assert.match(pane, /onNearViewport/);
+  assert.match(pane, /covers\.retainOnly\(items\)/);
+  assert.match(pane, /MAX_LISTED/);
+  assert.doesNotMatch(covers, /Promise\.all/);
+  // Distance-ordered pages are bound to the accepted position, not just to "has a position".
+  assert.match(pane, /nearbyPositionKey\(origin\)/);
+  assert.doesNotMatch(pane, /origin !== null\]/);
+  assert.doesNotMatch(pane, /setImageUrls/);
+
+  // Sport and category text on cards applies the page's own discovery filter; no second filter state.
+  const card = source("packages/frontend/src/gear-up/GearUpProductPreviewCard.tsx");
+  assert.match(card, /onSelectSport/);
+  assert.match(pane, /filterByCategory\(current, category\)/);
+  assert.match(page, /filterBySport\(current, sport\)/);
+  assert.doesNotMatch(card, /useState/);
+
+  // City/Houma choices come from the dedicated locations read, not from a result page.
+  assert.match(page, /api\s*\.locationOptions/);
+  assert.doesNotMatch(page, /optionSeed/);
 });

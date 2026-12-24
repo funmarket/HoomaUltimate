@@ -11,6 +11,10 @@ import {
 } from "@hooma/auth";
 import type { ApiConfig } from "@hooma/config";
 import type {
+  InterfaceLanguageResponse,
+  InterfaceLanguageUpdateInput,
+} from "@hooma/contracts/interface-language";
+import type {
   LoginInput,
   MeResponse,
   ProfilePresentationUpdateInput,
@@ -23,7 +27,11 @@ import type {
   WebCredentialAttachInput,
 } from "@hooma/contracts/auth-linking";
 import {
+  profileVisibilitySchema,
+  profileVisibilityUpdateSchema,
   profileResponseSchema,
+  refereeAppointmentSearchResultSchema,
+  refereeDirectoryPageSchema,
   type ProfileIdentity,
   type ProfileResponse,
   type ProfileUpdateInput,
@@ -272,6 +280,16 @@ export class IdentityService {
     return profile;
   }
 
+  async searchRefereeAppointmentUsers(query: string) {
+    return refereeAppointmentSearchResultSchema.parse({
+      items: await this.repository.searchActivePresentations(query),
+    });
+  }
+
+  async refereeDirectory(cursor?: string) {
+    return refereeDirectoryPageSchema.parse(await this.repository.listReferees(cursor));
+  }
+
   async profile(userId: string): Promise<ProfileResponse> {
     const profile = await this.repository.findProfile(userId);
     if (!profile) throw new AppError(404, "USER_NOT_FOUND", "User not found");
@@ -279,6 +297,7 @@ export class IdentityService {
       id: profile.id,
       presentation: profile.presentation,
       identities: [...profile.identities],
+      refereeDirectoryOptIn: profile.refereeDirectoryOptIn ?? false,
       player: profile.player
         ? {
             skillLevel: profile.player.skillLevel,
@@ -305,6 +324,7 @@ export class IdentityService {
         photoUrl: input.photoUrl?.trim() || null,
         bio: input.bio?.trim() || null,
         identities: [...input.identities],
+        refereeDirectoryOptIn: input.refereeDirectoryOptIn,
         player: input.player
           ? {
               skillLevel: input.player.skillLevel,
@@ -332,6 +352,7 @@ export class IdentityService {
       id: user.id,
       presentation: user.presentation,
       transports: [...transports],
+      interfaceLanguage: user.interfaceLanguage,
       platformRoles: [...user.platformRoles],
       managerCapabilities: [...user.managerCapabilities],
       moderation: user.moderation,
@@ -345,8 +366,33 @@ export class IdentityService {
     };
   }
 
+  /** Language is presentation only: it never touches location, time zones or anyone's posts. */
+  async updateInterfaceLanguage(
+    userId: string,
+    input: InterfaceLanguageUpdateInput,
+  ): Promise<InterfaceLanguageResponse> {
+    if (!(await this.repository.setInterfaceLanguage(userId, input.language))) {
+      throw new AppError(404, "USER_NOT_FOUND", "User not found");
+    }
+    return { language: input.language };
+  }
+
   async moderationStatus(userId: string) {
     return this.repository.findModerationStatus(userId);
+  }
+
+  async profileVisibility(userId: string) {
+    const current = await this.repository.getProfileVisibility(userId);
+    if (!current) throw new AppError(404, "USER_NOT_FOUND", "Profile not found");
+    return profileVisibilitySchema.parse(current);
+  }
+
+  async updateProfileVisibility(userId: string, input: unknown) {
+    const visibility = profileVisibilityUpdateSchema.parse(input);
+    if (!(await this.repository.updateProfileVisibility(userId, visibility))) {
+      throw new AppError(404, "USER_NOT_FOUND", "Profile not found");
+    }
+    return this.profileVisibility(userId);
   }
 
   async updatePresentation(

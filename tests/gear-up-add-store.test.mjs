@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import athletesEnglish from "../packages/ui/src/i18n/catalogs/en/athletes.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -76,7 +77,8 @@ test("Gear Up discovery exposes the real Add Store path and removes the generic 
   const page = source("packages/frontend/src/gear-up/GearUpPage.tsx");
 
   assert.match(page, /href="\/athletes\/gear-up\/add-store"/);
-  assert.match(page, />\s*Add Store\s*</);
+  assert.match(page, /href="\/athletes\/gear-up\/add-store">\{t\("addStore"\)\}/);
+  assert.equal(athletesEnglish.addStore, "Add Store");
   assert.doesNotMatch(page, /href="\/places\/new"/);
 });
 
@@ -84,8 +86,11 @@ test("Gear Up Add Store handles canonical new and existing Place outcomes", () =
   const page = source("packages/frontend/src/gear-up/AddGearUpShopPage.tsx");
 
   assert.match(page, /outcome === "EXISTING"/);
-  assert.match(page, /status === "APPROVED"/);
-  assert.match(page, /status === "PENDING"/);
+  // The confirmation reports the shop's own moderation state, not only the Place's.
+  assert.match(page, /shopModerationStatus/);
+  assert.match(page, /shopStatus === "APPROVED"/);
+  assert.match(page, /shopStatus === "PENDING"/);
+  assert.match(page, /GearUpSubmissions/);
   assert.match(page, /No duplicate created/);
   assert.match(page, /App Admin/);
   assert.match(page, /href="\/athletes\/gear-up"/);

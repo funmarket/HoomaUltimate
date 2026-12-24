@@ -1,3 +1,5 @@
+import { WhistleSendExpiredError } from "../apps/api/src/modules/whistle/domain/whistle-send-error.js";
+import { nextLocalMidnight } from "@hooma/domain/time";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { AthletesService } from "../apps/api/src/modules/athletes/application/athletes.service.js";
@@ -6,7 +8,6 @@ import type { EventMemberContentAuthorizer } from "../apps/api/src/modules/event
 import type { GamerDirectWhistleContextResolver } from "../apps/api/src/modules/gamers/application/gamer-direct-whistle-context.resolver.js";
 import type { CanonicalUserReader } from "../apps/api/src/modules/identity/application/canonical-user.reader.js";
 import type { RideWhistleAccessAuthorizer } from "../apps/api/src/modules/rides/application/ride-whistle-access.authorizer.js";
-import type { WhistleNotificationNotifier } from "../apps/api/src/modules/notifications/application/whistle-notification.notifier.js";
 import type {
   WhistleMetadataRecord,
   WhistleRepository,
@@ -30,8 +31,15 @@ function repositoryStub(overrides: Partial<WhistleRepository> = {}): WhistleRepo
     async createWithDailyQuota() {
       throw new Error("not used");
     },
-    async quotaUsed() {
-      return 3;
+    async createMatchMessage() {
+      throw new Error("not used");
+    },
+    async extendMatchMessages() {},
+    async findActiveById() {
+      return null;
+    },
+    async quota(_userId, now) {
+      return { used: 3, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
     },
     async listActive() {
       return [];
@@ -45,6 +53,9 @@ function storeStub(overrides: Partial<WhistleTransientStore> = {}): WhistleTrans
     async putBody() {},
     async getBodies() {
       return new Map();
+    },
+    async extendBodies() {
+      return [];
     },
     async deleteBody() {},
     ...overrides,
@@ -60,10 +71,18 @@ function serviceWith(options: {
   users?: Partial<CanonicalUserReader>;
   athletes?: Partial<AthletesService>;
   rides?: Partial<RideWhistleAccessAuthorizer>;
-  notifications?: Partial<WhistleNotificationNotifier>;
+  notificationIntents?: Array<Record<string, unknown>>;
 }) {
+  const repository = repositoryStub(options.repository);
   return new WhistleService(
-    repositoryStub(options.repository),
+    {
+      ...repository,
+      async createWithDailyQuota(input) {
+        if (input.notificationRecipientUserId || input.notifyPublicParticipants)
+          options.notificationIntents?.push(input);
+        return repository.createWithDailyQuota(input);
+      },
+    },
     storeStub(options.store),
     {
       requireMember: async () => undefined,
@@ -85,10 +104,6 @@ function serviceWith(options: {
       requireWhistleRead: async () => ({ ownerUserId: "ride-owner-1" }),
       requireWhistlePost: async () => ({ ownerUserId: "ride-owner-1" }),
       ...options.rides,
-    },
-    {
-      notifyWhistle: async () => undefined,
-      ...options.notifications,
     },
   );
 }
@@ -149,10 +164,12 @@ test("Athletes Whistle authorizes through active Athletes membership and uses sh
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
   });
@@ -171,7 +188,7 @@ test("Athletes Whistle authorizes through active Athletes membership and uses sh
   assert.equal(result.remainingToday, 10);
 });
 
-test("Ride Whistle authorizes through Ride domain and notifies owner without body", async () => {
+test("Ride Whistle authorizes through Ride domain and commits owner notification intent without body", async () => {
   const rideCalls: Array<["read" | "post", string, string]> = [];
   const created: Array<{ contextType: string; contextId: string; dailyLimit: number }> = [];
   const notifications: Array<Record<string, unknown>> = [];
@@ -200,17 +217,15 @@ test("Ride Whistle authorizes through Ride domain and notifies owner without bod
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
-    notifications: {
-      async notifyWhistle(input: Record<string, unknown>) {
-        notifications.push(input);
-      },
-    },
+    notificationIntents: notifications,
   });
 
   await service.list("reader-1", "RIDE", "ride-request-read");
@@ -222,14 +237,91 @@ test("Ride Whistle authorizes through Ride domain and notifies owner without bod
   ]);
   assert.deepEqual(created, [{ contextType: "RIDE", contextId: "ride-request-1", dailyLimit: 11 }]);
   assert.equal(notifications.length, 1);
-  assert.equal(notifications[0]?.recipientUserId, "ride-owner-1");
-  assert.equal(notifications[0]?.actorUserId, "rider-1");
+  assert.equal(notifications[0]?.notificationRecipientUserId, "ride-owner-1");
+  assert.equal(notifications[0]?.authorUserId, "rider-1");
   assert.equal(notifications[0]?.contextType, "RIDE");
   assert.equal(notifications[0]?.contextId, "ride-request-1");
   assert.equal(Object.hasOwn(notifications[0] ?? {}, "body"), false);
 });
 
-test("direct User Whistle remains USER_DIRECT and notifies only recipient without body", async () => {
+test("the Request owner posting on their own public board creates no self-notification", async () => {
+  const notifications: Array<Record<string, unknown>> = [];
+  const service = serviceWith({
+    rides: {
+      async requireWhistlePost() {
+        return { ownerUserId: "ride-owner-1" };
+      },
+    },
+    repository: {
+      async createWithDailyQuota(input) {
+        return {
+          id: input.id,
+          authorUserId: input.authorUserId,
+          contextType: input.contextType,
+          contextId: input.contextId,
+          createdAt: input.createdAt,
+          expiresAt: input.expiresAt,
+          quotaUsed: 1,
+          resetsAt: input.expiresAt,
+        };
+      },
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
+      },
+    },
+    notificationIntents: notifications,
+  });
+
+  await service.create("ride-owner-1", "RIDE", "ride-request-1", "Still looking for a driver");
+
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0]?.notificationRecipientUserId, undefined);
+  assert.equal(notifications[0]?.notifyPublicParticipants, true);
+});
+
+test("a participation Whistle authorizes through Ride, keeps its own context, and sends no notification", async () => {
+  const calls: Array<[string, string]> = [];
+  const created: Array<{ contextType: string; contextId: string }> = [];
+  const notifications: Array<Record<string, unknown>> = [];
+  const service = serviceWith({
+    rides: {
+      async requireParticipationWhistle(userId: string, participationId: string) {
+        calls.push([userId, participationId]);
+      },
+    },
+    repository: {
+      async createWithDailyQuota(input) {
+        created.push({ contextType: input.contextType, contextId: input.contextId });
+        return {
+          id: input.id,
+          authorUserId: input.authorUserId,
+          contextType: input.contextType,
+          contextId: input.contextId,
+          createdAt: input.createdAt,
+          expiresAt: input.expiresAt,
+          quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
+        };
+      },
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
+      },
+    },
+    notificationIntents: notifications,
+  });
+
+  await service.list("driver-1", "RIDE_PARTICIPATION", "participation-1");
+  await service.create("passenger-1", "RIDE_PARTICIPATION", "participation-1", "On my way");
+
+  assert.deepEqual(calls, [
+    ["driver-1", "participation-1"],
+    ["passenger-1", "participation-1"],
+  ]);
+  assert.deepEqual(created, [{ contextType: "RIDE_PARTICIPATION", contextId: "participation-1" }]);
+  assert.equal(notifications.length, 0);
+});
+
+test("direct User Whistle remains USER_DIRECT and commits only recipient notification intent without body", async () => {
   const created: Array<{ contextType: string; contextId: string; dailyLimit: number }> = [];
   const notifications: Array<Record<string, unknown>> = [];
   const service = serviceWith({
@@ -253,17 +345,15 @@ test("direct User Whistle remains USER_DIRECT and notifies only recipient withou
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
-    notifications: {
-      async notifyWhistle(input: Record<string, unknown>) {
-        notifications.push(input);
-      },
-    },
+    notificationIntents: notifications,
   });
 
   await service.createDirectUser("sender-user-id", "target-user", "hello");
@@ -272,8 +362,8 @@ test("direct User Whistle remains USER_DIRECT and notifies only recipient withou
     { contextType: "USER_DIRECT", contextId: "sender-user-id:target-user-id", dailyLimit: 11 },
   ]);
   assert.equal(notifications.length, 1);
-  assert.equal(notifications[0]?.recipientUserId, "target-user-id");
-  assert.equal(notifications[0]?.actorUserId, "sender-user-id");
+  assert.equal(notifications[0]?.notificationRecipientUserId, "target-user-id");
+  assert.equal(notifications[0]?.authorUserId, "sender-user-id");
   assert.equal(notifications[0]?.contextType, "USER_DIRECT");
   assert.equal(notifications[0]?.contextId, "sender-user-id:target-user-id");
   assert.equal(Object.hasOwn(notifications[0] ?? {}, "body"), false);
@@ -296,10 +386,12 @@ test("Community Whistle read and post delegate membership authorization through 
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
   });
@@ -330,10 +422,12 @@ test("Event Whistle read and post delegate member-content authorization through 
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
-      async quotaUsed() {
-        return 1;
+      async quota(_userId, now) {
+        return { used: 1, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
       },
     },
   });
@@ -376,6 +470,8 @@ test("direct Gamer Whistle read and post use the Gamers-resolved context", async
           contextId: input.contextId,
           createdAt: input.createdAt,
           expiresAt: input.expiresAt,
+          quotaUsed: 1,
+          resetsAt: nextLocalMidnight(new Date(), "UTC"),
         };
       },
     },
@@ -390,4 +486,98 @@ test("direct Gamer Whistle read and post use the Gamers-resolved context", async
   ]);
   assert.deepEqual(listed, [["GAMER_DIRECT", resolvedContexts["target-profile-read"]]]);
   assert.deepEqual(created, [["GAMER_DIRECT", resolvedContexts["target-profile-post"]]]);
+});
+
+test("Whistle returns its committed quota without fallible post-commit I/O", async () => {
+  let deleted = 0;
+  let committed = false;
+  const service = serviceWith({
+    repository: {
+      async createWithDailyQuota(input) {
+        committed = true;
+        return { ...input, quotaUsed: 11, resetsAt: input.expiresAt };
+      },
+      async quota(_userId, now) {
+        if (committed) throw new Error("post-commit quota read unavailable");
+        return { used: 10, resetsAt: nextLocalMidnight(now, "UTC"), timeZone: "UTC" };
+      },
+    },
+    store: {
+      async deleteBody() {
+        deleted += 1;
+      },
+    },
+  });
+  const result = await service.create("sender", "COMMUNITY", "community", "committed");
+  assert.equal(result.remainingToday, 0);
+  assert.equal(result.whistle.body, "committed");
+  assert.equal(deleted, 0);
+});
+
+test("an uncertain database outcome never deletes the transient body", async () => {
+  let deleted = 0;
+  const service = serviceWith({
+    repository: {
+      async createWithDailyQuota() {
+        throw new Error("commit acknowledgement lost");
+      },
+    },
+    store: {
+      async deleteBody() {
+        deleted += 1;
+      },
+    },
+  });
+  await assert.rejects(
+    service.create("sender", "COMMUNITY", "community", "uncertain"),
+    /acknowledgement/,
+  );
+  assert.equal(deleted, 0);
+});
+
+test("confirmed quota refusal may clean its uncommitted body without masking the quota result", async () => {
+  const service = serviceWith({
+    repository: {
+      async createWithDailyQuota() {
+        return null;
+      },
+    },
+    store: {
+      async deleteBody() {
+        throw new Error("Redis cleanup unavailable");
+      },
+    },
+  });
+  await assert.rejects(
+    service.create("sender", "COMMUNITY", "community", "over quota"),
+    /Daily Whistle limit/,
+  );
+});
+
+test("confirmed expired-send refusal cleans only its uncommitted body and reports a retryable conflict", async () => {
+  let prepared = "";
+  let cleaned = "";
+  const service = serviceWith({
+    repository: {
+      async createWithDailyQuota() {
+        throw new WhistleSendExpiredError();
+      },
+    },
+    store: {
+      async putBody(id) {
+        prepared = id;
+      },
+      async deleteBody(id) {
+        cleaned = id;
+        throw new Error("cleanup unavailable");
+      },
+    },
+  });
+  await assert.rejects(service.create("sender", "COMMUNITY", "community", "retry this"), {
+    statusCode: 409,
+    code: "WHISTLE_SEND_EXPIRED",
+    message: "Whistle expired before it could be sent. Please try again.",
+  });
+  assert.ok(prepared);
+  assert.equal(cleaned, prepared);
 });

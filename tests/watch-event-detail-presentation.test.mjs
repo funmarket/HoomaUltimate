@@ -12,8 +12,11 @@ test("Watch event detail is an informative card instead of form-like fact boxes"
   assert.match(page, /event\.place\.imageUrl/);
   assert.match(page, /watchAuthority/);
   assert.match(page, /event\.publisherAuthority === "VERIFIED_PLACE_OWNER"/);
-  assert.match(page, /Published by venue/);
-  assert.match(page, /Community-published/);
+  assert.match(page, /watchText\("venuePublisher"\)/);
+  assert.match(page, /watchText\("communityPublisher"\)/);
+  const catalog = source("packages/ui/src/i18n/catalogs/en/watch.ts");
+  assert.match(catalog, /venuePublisher: "Published by venue"/);
+  assert.match(catalog, /communityPublisher: "Community-published"/);
   assert.doesNotMatch(page, /Official venue|Suggested by community/);
   assert.doesNotMatch(
     page,
@@ -42,11 +45,18 @@ test("Watch venue photo stays fully visible and centered", () => {
 test("Creator-only Event edit authority remains capability-driven", () => {
   const page = source("packages/frontend/src/events/EventDetailPage.tsx");
 
-  assert.match(page, /eventApi\s*\.manage\(eventId\)/);
-  assert.match(page, /setCanManage\(true\)/);
+  // Authority is computed server-side by the RSVP read; the page issues no separate /manage probe.
+  assert.doesNotMatch(page, /eventApi\s*\.manage\(/);
+  assert.match(page, /setCanManage\(result\.actions\.canManage\)/);
+  // Fail closed: reset on event change and on any failed or superseded participation read.
+  assert.match(page, /setCanManage\(false\);\s*setActions\(null\);\s*void reloadEvent\(\)/);
+  assert.match(
+    page,
+    /catch \(reason\) \{\s*if \(request !== participationRequest\.current\) return;\s*\/\/[^\n]*\n\s*setCanManage\(false\)/,
+  );
   assert.match(page, /\{canManage \? \(/);
   assert.match(page, /href=\{`\/events\/\$\{event\.id\}\/edit`\}/);
-  assert.match(page, />\s*Edit event\s*<\/a>/);
+  assert.match(page, /\{watchText\("editEvent"\)\}/);
 });
 
 test("Watch detail remains compact and responsive on phone-width layouts", () => {
@@ -72,11 +82,70 @@ test("Play event detail keeps its existing domain presentation", () => {
   const page = source("packages/frontend/src/events/EventDetailPage.tsx");
 
   assert.match(page, /className="play-event-card__ball"/);
-  assert.match(page, /<span>Format<\/span>/);
-  assert.match(page, /<span>Pitch<\/span>/);
-  assert.match(page, /<span>Level<\/span>/);
-  assert.match(page, /<span>Community<\/span>/);
-  assert.match(page, /Formation builder/);
-  assert.match(page, /Temporary event chat/);
-  assert.match(page, /Check in/);
+  assert.match(page, /<span>\{t\("format"\)\}<\/span>/);
+  assert.match(page, /<span>\{t\("pitchSurface"\)\}<\/span>/);
+  assert.match(page, /play\?\.pitchSurface/);
+  assert.match(page, /<span>\{t\("level"\)\}<\/span>/);
+  assert.match(page, /<span>\{t\("community"\)\}<\/span>/);
+  assert.match(page, /t\("formationBuilder"\)/);
+  assert.match(page, /t\("eventChat"\)/);
+  assert.match(page, /t\("checkIn"\)/);
+});
+
+test("the Event venue opens on demand and never asks for GPS while routing is disabled", async () => {
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
+  const globals = new Map();
+  for (const key of ["window", "document", "navigator", "HTMLElement", "Node", "React", "fetch"]) {
+    globals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    if (key in dom.window && key !== "fetch")
+      Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true });
+  }
+  const paths = [];
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: async (url) => {
+      paths.push(String(url));
+      return Response.json({
+        coordinates: { latitude: 36.8, longitude: 10.18 },
+        label: "Test Pitch",
+        address: "Test Street",
+        routingAvailable: false,
+      });
+    },
+  });
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: { getCurrentPosition: () => assert.fail("disabled directions must not request GPS") },
+  });
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, configurable: true });
+  const { render, fireEvent, cleanup } = await import("@testing-library/react");
+  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+  const { EventVenueDirections } =
+    await import("../packages/frontend/src/events/EventVenueDirections.tsx");
+  try {
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(EventVenueDirections, { eventId: "event-1" }),
+      ),
+    );
+    assert.deepEqual(paths, []);
+    const details = view.container.querySelector("details");
+    details.open = true;
+    fireEvent(details, new dom.window.Event("toggle"));
+    await view.findByText("Driving directions are currently unavailable.");
+    assert.deepEqual(paths, ["http://localhost/api/v1/events/event-1/directions"]);
+    assert.ok(view.getByRole("link", { name: "Open venue in OpenStreetMap" }));
+    assert.equal(view.queryByText("Use my location for driving directions"), null);
+  } finally {
+    cleanup();
+    for (const [key, descriptor] of globals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    dom.window.close();
+  }
 });

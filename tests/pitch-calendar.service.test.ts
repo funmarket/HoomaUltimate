@@ -137,3 +137,70 @@ test("Pitch owner calendar fails closed when its resource is not in the owner's 
       error instanceof Error && "code" in error && error.code === "PITCH_CALENDAR_NOT_FOUND",
   );
 });
+
+async function ownerSource(overrides: Record<string, unknown>) {
+  const base = await repository().findOwnerCalendarSource("owner", "place-1", "field-1");
+  assert.ok(base);
+  return { ...base, ...overrides };
+}
+
+test("Pitch owner calendar reports every missing setup item without changing bookability reasons", async () => {
+  const service = new PitchCalendarService(
+    repository({
+      findOwnerCalendarSource: async () =>
+        ownerSource({
+          countryCode: null,
+          timeZone: null,
+          baseRateMinor: null,
+          currency: null,
+          schedules: [],
+        }),
+    }),
+    () => new Date("2026-03-08T00:00:00.000Z"),
+  );
+  const month = await service.getMonth("owner", "place-1", "field-1", { month: "2026-03" });
+  assert.equal(month.bookable, false);
+  assert.equal(month.unavailableReason, "SETUP_INCOMPLETE");
+  assert.deepEqual(month.setupMissing, [
+    "COUNTRY",
+    "TIMEZONE",
+    "BASE_RATE",
+    "CURRENCY",
+    "SCHEDULE",
+  ]);
+});
+
+test("Pitch owner calendar treats missing opening hours as guidance that never gates bookability", async () => {
+  const service = new PitchCalendarService(
+    repository({ findOwnerCalendarSource: async () => ownerSource({ schedules: [] }) }),
+    () => new Date("2026-03-08T00:00:00.000Z"),
+  );
+  const month = await service.getMonth("owner", "place-1", "field-1", { month: "2026-03" });
+  assert.equal(month.bookable, true);
+  assert.equal(month.unavailableReason, null);
+  assert.deepEqual(month.setupMissing, ["SCHEDULE"]);
+  const day = await service.getDay("owner", "place-1", "field-1", { date: "2026-03-08" });
+  assert.deepEqual(day.setupMissing, ["SCHEDULE"]);
+});
+
+test("Pitch owner calendar reports an empty setup list for a fully configured field", async () => {
+  const service = new PitchCalendarService(
+    repository(),
+    () => new Date("2026-03-08T00:00:00.000Z"),
+  );
+  const month = await service.getMonth("owner", "place-1", "field-1", { month: "2026-03" });
+  assert.deepEqual(month.setupMissing, []);
+});
+
+test("Pitch owner calendar keeps approval and archive reasons ahead of setup guidance", async () => {
+  const service = new PitchCalendarService(
+    repository({
+      findOwnerCalendarSource: async () =>
+        ownerSource({ pitchApproved: false, baseRateMinor: null }),
+    }),
+    () => new Date("2026-03-08T00:00:00.000Z"),
+  );
+  const month = await service.getMonth("owner", "place-1", "field-1", { month: "2026-03" });
+  assert.equal(month.unavailableReason, "PITCH_NOT_APPROVED");
+  assert.deepEqual(month.setupMissing, ["BASE_RATE"]);
+});

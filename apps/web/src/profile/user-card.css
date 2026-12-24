@@ -1,0 +1,589 @@
+/* HOOMA User Card: a dark artwork surface that keeps its own ink in every appearance. It is
+   independent of the Gamers card; nothing here reads Gamers classes, scope or tokens. */
+.user-card {
+  --uc-text: #f2f5ef;
+  --uc-muted: #aab4ad;
+  --uc-lime: #b7e63d;
+  --uc-cyan: #31d7ff;
+  --uc-violet: #b251ff;
+  --uc-amber: #ffbf00;
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  box-sizing: border-box;
+  width: min(calc(100% - 16px), 26rem);
+  max-width: 100%;
+  max-height: min(
+    840px,
+    calc(
+      min(100dvh, var(--hooma-viewport-height, 100dvh)) -
+        max(16px, var(--hooma-safe-area-inset-top), var(--hooma-content-safe-area-inset-top)) -
+        max(16px, var(--hooma-safe-area-inset-bottom), var(--hooma-content-safe-area-inset-bottom))
+    )
+  );
+  margin: auto;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border: 0;
+  background: transparent;
+  color: var(--uc-text);
+}
+
+.user-card::-webkit-scrollbar {
+  display: none;
+}
+
+.user-card::backdrop {
+  background: color-mix(in srgb, var(--hooma-ui-bg) 76%, transparent);
+}
+
+.user-card__panel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 3px 10px 12px;
+  border: 1px solid rgba(49, 215, 255, 0.48);
+  border-radius: 8px 22px 8px 22px;
+  background: #030605;
+  box-shadow:
+    0 0 0 1px rgba(178, 81, 255, 0.22),
+    0 0 24px rgba(49, 215, 255, 0.08),
+    0 24px 56px rgba(0, 0, 0, 0.38);
+}
+
+.user-card__panel::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  z-index: -1;
+  border: 1px solid rgba(183, 230, 61, 0.24);
+  border-radius: 5px 17px 5px 17px;
+  background: #050807;
+  pointer-events: none;
+}
+
+.user-card__rail {
+  display: grid;
+  grid-template-columns: auto minmax(24px, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 4px;
+  border-bottom: 1px solid rgba(49, 215, 255, 0.34);
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: 0.13em;
+}
+
+.user-card__rail span::before {
+  content: "// ";
+  color: var(--uc-lime);
+}
+
+.user-card__rail i {
+  height: 1px;
+  background: var(--uc-cyan);
+  box-shadow: 0 0 8px rgba(49, 215, 255, 0.4);
+}
+
+.user-card__portrait {
+  position: relative;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid rgba(178, 81, 255, 0.7);
+  border-radius: 5px 18px 5px 18px;
+  background: #060908;
+  box-shadow: inset 0 0 18px rgba(49, 215, 255, 0.08);
+}
+
+.user-card__avatar {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  max-height: 42dvh;
+  overflow: hidden;
+  border-radius: 2px 14px 2px 14px;
+  background: #030605;
+  color: var(--uc-lime);
+  font-size: 72px;
+  font-weight: 950;
+}
+
+.user-card__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-card__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(247, 247, 247, 0.4);
+  border-radius: 12px;
+  background: rgba(3, 6, 5, 0.7);
+  color: var(--uc-text);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.user-card__body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.user-card__name {
+  margin: 0;
+  font-family: inherit;
+  color: var(--uc-text);
+  font-size: clamp(24px, 8vw, 32px);
+  font-weight: 950;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.user-card__username {
+  margin: 0;
+  color: var(--uc-cyan);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.user-card .passport-badges span {
+  border-color: rgba(247, 247, 247, 0.4);
+  color: var(--uc-text);
+}
+
+.user-card__bio {
+  margin: 0;
+  color: var(--uc-muted);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.user-card__stats {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+}
+.user-card__stat {
+  display: grid;
+  grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+  grid-template-areas: "value label";
+  align-items: stretch;
+  min-width: 0;
+  color: var(--uc-text);
+}
+.user-card__stat[data-stat="positions"] {
+  --uc-ribbon: #8f3226;
+}
+.user-card__stat[data-stat="skill"] {
+  --uc-ribbon: #936006;
+}
+.user-card__stat[data-stat="organized"] {
+  --uc-ribbon: #094b5f;
+}
+.user-card__stat[data-stat="attended"] {
+  --uc-ribbon: #213b76;
+}
+.user-card__stat[data-stat="goals"] {
+  --uc-ribbon: #13633b;
+}
+.user-card__stat[data-stat="no-shows"] {
+  --uc-ribbon: #85294c;
+}
+.user-card__stat dt {
+  grid-area: label;
+  min-width: 0;
+  overflow: clip;
+  font-size: clamp(15px, 4.15vw, 20px);
+  font-weight: 850;
+  font-style: italic;
+  line-height: 1.03;
+  text-transform: uppercase;
+}
+.user-card__stat dt span {
+  --uc-ribbon-tail: clamp(24px, 9vw, 56px);
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 100%;
+  padding: 3px 9px;
+  overflow-wrap: anywhere;
+}
+.user-card__stat dt span::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0 calc(0px - var(--uc-ribbon-tail));
+  z-index: -1;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    var(--uc-ribbon) calc(100% - var(--uc-ribbon-tail) - 9px),
+    transparent
+  );
+}
+.user-card__stat dd {
+  position: relative;
+  grid-area: value;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 5px 3px;
+  font-size: clamp(16px, 4.4vw, 23px);
+  line-height: 1;
+  font-weight: 900;
+  text-align: center;
+  overflow-wrap: anywhere;
+  z-index: 1;
+}
+.user-card__stat dd::after {
+  position: absolute;
+  right: -13px;
+  bottom: 0;
+  left: 11px;
+  height: 6px;
+  content: "";
+  border-radius: 0 0 28% 0 / 0 0 90% 0;
+  border-bottom: 2px solid #999078;
+  transform: skewX(-35deg);
+  mask-image: linear-gradient(90deg, transparent, #000 18% 70%, transparent);
+  pointer-events: none;
+}
+.user-card__cards {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 22px;
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 850;
+}
+.user-card__cards span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.user-card__cards [data-card] {
+  width: 10px;
+  height: 15px;
+  border-radius: 2px;
+  background: #ffdc0a;
+}
+.user-card__cards [data-card="red"] {
+  background: #ff232b;
+}
+.user-card__card-divider {
+  width: 1px;
+  height: 13px;
+  background: #a1a1a3;
+}
+.user-card__teams {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-card__teams > li {
+  flex: none;
+  max-inline-size: 100%;
+}
+
+.user-card__team {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0 12px 0 6px;
+  border: 1px solid rgba(178, 81, 255, 0.5);
+  border-radius: 999px;
+  color: var(--uc-text);
+  font-size: 13px;
+  font-weight: 850;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.user-card__crest {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #060908;
+  color: var(--uc-lime);
+  font-weight: 950;
+}
+
+.user-card__crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-card__scoreboard {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 4px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 21px;
+  background:
+    radial-gradient(ellipse at 20% 69%, #0058a7 1%, transparent 51%) padding-box,
+    radial-gradient(ellipse at 79% 69%, #097417 1%, transparent 51%) padding-box,
+    linear-gradient(105deg, #010a1d 3%, #04234b 36%, #052312 63%, #021004 98%) padding-box,
+    linear-gradient(105deg, #00adff 4%, #8cceff 36%, #7cd6a4 62%, #07d839 97%) border-box;
+  box-shadow: inset 0 0 13px #03090ecc;
+}
+
+/* Tiny inline SVG creates the two-color cloud texture without flattening the UI. */
+.user-card__scoreboard::before {
+  position: absolute;
+  inset: 17% 0 0;
+  z-index: -1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.075 .12' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.7'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cpath fill='white' d='M0 0h180v80H0z' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 52% 100%;
+  opacity: 0.5;
+  mix-blend-mode: overlay;
+  content: "";
+  pointer-events: none;
+}
+
+.user-card__score {
+  --uc-score: #05caff;
+  --uc-score-edge: #7de0ff;
+  --uc-score-cap: #0074c9;
+  --uc-deep-score: #00305b;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 2;
+  min-width: 0;
+}
+
+.user-card__score--attendance {
+  --uc-score: #28ff39;
+  --uc-score-edge: #84ff8c;
+  --uc-score-cap: #078a28;
+  --uc-deep-score: #023a12;
+}
+
+.user-card__score dt {
+  display: grid;
+  place-items: center;
+  min-height: 27px;
+  padding: 2px 5px;
+  border: 1px solid var(--uc-score-edge);
+  border-radius: 19px 19px 12px 12px;
+  background: linear-gradient(
+    180deg,
+    var(--uc-score-cap),
+    var(--uc-deep-score) 63%,
+    var(--uc-score-cap)
+  );
+  box-shadow:
+    inset 0 1px 1px #ffffffb0,
+    inset 0 -2px 3px color-mix(in srgb, var(--uc-score) 38%, transparent),
+    0 2px 7px #000a;
+  color: #f6f8fb;
+  font-size: clamp(13px, 4vw, 17px);
+  font-weight: 700;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+  text-align: center;
+  text-shadow: 0 1px 2px #000a;
+}
+
+.user-card__score dd {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 4px 5px;
+  color: #f5ffff;
+  font-size: clamp(48px, 20vw, 82px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@supports (-webkit-text-stroke: 1px white) {
+  .user-card__score dd bdi {
+    color: transparent;
+    -webkit-text-stroke: 2px #f5ffff;
+    filter: drop-shadow(0 0 2px var(--uc-score)) drop-shadow(0 0 6px var(--uc-score))
+      drop-shadow(0 0 8px var(--uc-score));
+  }
+}
+
+@media (forced-colors: active) {
+  .user-card__score dd bdi {
+    color: CanvasText;
+    -webkit-text-stroke: 0;
+    filter: none;
+  }
+}
+
+.user-card__note {
+  margin: 0;
+  color: var(--uc-muted);
+  font-size: 12px;
+}
+
+.user-card__warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 4px;
+  color: var(--uc-text);
+  font-size: 13px;
+}
+
+.user-card__more-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.user-card__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 0.5fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.user-card__actions > .profile-whistle--sheet {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(49, 215, 255, 0.32);
+  border-radius: 3px 12px 3px 12px;
+  background: #050807;
+  color: var(--uc-text);
+}
+
+.user-card__actions .profile-whistle__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(49, 215, 255, 0.22);
+}
+
+.user-card__actions .profile-whistle__heading h3 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--uc-text);
+  font-size: 14px;
+}
+
+.user-card__actions .profile-whistle__heading button {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(178, 81, 255, 0.34);
+  border-radius: 8px;
+  background: #09070c;
+  color: var(--uc-violet);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.user-card__actions .whistle-room {
+  height: clamp(150px, 30dvh, 240px);
+}
+
+.user-card__whistle,
+.user-card__primary {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: 3px 12px 3px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 950;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.user-card__whistle {
+  border: 1px solid rgba(49, 215, 255, 0.56);
+  background: #060908;
+  color: var(--uc-cyan);
+}
+
+.user-card__primary {
+  border: 1px solid var(--uc-lime);
+  background: #060908;
+  color: var(--uc-text);
+}
+
+.user-card__whistle:focus-visible,
+.user-card__primary:focus-visible,
+.user-card__close:focus-visible,
+.user-card__team:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.user-card__profile-link {
+  margin: 0;
+  text-align: right;
+}
+
+.user-card__profile-link a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--uc-cyan);
+  font-size: 11px;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  text-transform: uppercase;
+}

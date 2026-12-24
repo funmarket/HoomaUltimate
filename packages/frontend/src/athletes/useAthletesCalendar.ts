@@ -1,5 +1,6 @@
 import type { AthletesCalendarEntryView } from "@hooma/contracts/athletes";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { HoomaApiError } from "../http";
 import { useHoomaFrontend } from "../context";
 import { monthFetchRange } from "./athletes-calendar-time";
 
@@ -24,6 +25,10 @@ export function useAthletesCalendar(athletesCommunityId: string, monthKey: strin
       setNextCursor(page.nextCursor);
     } catch (reason) {
       if (version === generation.current) {
+        if (reason instanceof HoomaApiError && [401, 403, 404].includes(reason.status)) {
+          setEntries([]);
+          setNextCursor(null);
+        }
         setError(protectedError(reason, "Unable to load Athletes Calendar"));
       }
     } finally {

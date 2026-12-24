@@ -12,6 +12,7 @@
   "dependencies": {
     "@hooma/contracts": "0.1.0",
     "@hooma/ui": "0.1.0",
+    "lucide-react": "^0.468.0",
     "maplibre-gl": "^6.20.0",
     "react": "19.1.1",
     "react-router-dom": "7.18.7"
@@ -29,6 +30,90 @@
       "types": "./src/gamers/onboarding.ts",
       "default": "./dist/gamers/onboarding.js"
     },
+    "./arena-enrollment": {
+      "types": "./src/arena/ArenaEnrollmentPanel.tsx",
+      "default": "./dist/arena/ArenaEnrollmentPanel.js"
+    },
+    "./shell": {
+      "types": "./src/shell.ts",
+      "default": "./dist/shell.js"
+    },
+    "./home": {
+      "types": "./src/home.ts",
+      "default": "./dist/home.js"
+    },
+    "./profile": {
+      "types": "./src/profile.ts",
+      "default": "./dist/profile.js"
+    },
+    "./maps": {
+      "types": "./src/maps.ts",
+      "default": "./dist/maps.js"
+    },
+    "./platform-admin": {
+      "types": "./src/platform-admin-entry.ts",
+      "default": "./dist/platform-admin-entry.js"
+    },
+    "./admin": {
+      "types": "./src/admin-entry.ts",
+      "default": "./dist/admin-entry.js"
+    },
+    "./whistle": {
+      "types": "./src/entries/whistle.ts",
+      "default": "./dist/entries/whistle.js"
+    },
+    "./entries/communities": {
+      "types": "./src/entries/communities.ts",
+      "default": "./dist/entries/communities.js"
+    },
+    "./entries/teams": {
+      "types": "./src/entries/teams.ts",
+      "default": "./dist/entries/teams.js"
+    },
+    "./entries/tournaments": {
+      "types": "./src/entries/tournaments.ts",
+      "default": "./dist/entries/tournaments.js"
+    },
+    "./entries/rides": {
+      "types": "./src/entries/rides.ts",
+      "default": "./dist/entries/rides.js"
+    },
+    "./entries/pitch": {
+      "types": "./src/entries/pitch.ts",
+      "default": "./dist/entries/pitch.js"
+    },
+    "./entries/requests": {
+      "types": "./src/entries/requests.ts",
+      "default": "./dist/entries/requests.js"
+    },
+    "./entries/places": {
+      "types": "./src/entries/places.ts",
+      "default": "./dist/entries/places.js"
+    },
+    "./entries/athletes": {
+      "types": "./src/entries/athletes.ts",
+      "default": "./dist/entries/athletes.js"
+    },
+    "./entries/gear-up": {
+      "types": "./src/entries/gear-up.ts",
+      "default": "./dist/entries/gear-up.js"
+    },
+    "./entries/events": {
+      "types": "./src/entries/events.ts",
+      "default": "./dist/entries/events.js"
+    },
+    "./entries/gamers": {
+      "types": "./src/entries/gamers.ts",
+      "default": "./dist/entries/gamers.js"
+    },
+    "./entries/whistle": {
+      "types": "./src/entries/whistle.ts",
+      "default": "./dist/entries/whistle.js"
+    },
+    "./watch": {
+      "types": "./src/watch/WatchPage.tsx",
+      "default": "./dist/watch/WatchPage.js"
+    },
     "./communities.css": "./src/communities/communities.css",
     "./teams.css": "./src/teams/teams.css",
     "./play.css": "./src/events/play.css",
@@ -36,6 +121,18 @@
     "./whistle.css": "./src/whistle/whistle.css",
     "./gamers.css": "./src/gamers/gamers.css",
     "./gamers-home.css": "./src/gamers/gamers-home.css",
-    "./hooma-now.css": "./src/discovery/hooma-now.css"
+    "./hooma-now.css": "./src/discovery/hooma-now.css",
+    "./team-game-referee": {
+      "types": "./src/officiating/TeamGameRefereePage.tsx",
+      "default": "./dist/officiating/TeamGameRefereePage.js"
+    },
+    "./referee-center": {
+      "types": "./src/officiating/RefereeCenterPage.tsx",
+      "default": "./dist/officiating/RefereeCenterPage.js"
+    },
+    "./private-referee": {
+      "types": "./src/officiating/PrivateRefereePage.tsx",
+      "default": "./dist/officiating/PrivateRefereePage.js"
+    }
   }
 }

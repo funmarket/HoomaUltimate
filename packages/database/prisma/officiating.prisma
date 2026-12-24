@@ -1,0 +1,419 @@
+// Referee Board: officiating state for a fixture. The owning match keeps the fixture identity and result
+// authority (TournamentMatch); this file stores only officiating facts: the assignment, the authoritative
+// clock anchor, the stoppage stopwatch and the append-only sporting event log.
+
+enum OfficiatingPhase {
+  READY
+  FIRST_HALF
+  HALF_TIME
+  SECOND_HALF
+  ET_FIRST_HALF
+  ET_HALF_TIME
+  ET_SECOND_HALF
+  FULL_TIME
+}
+
+enum OfficiatingAssignmentStatus {
+  PENDING
+  ACTIVE
+  DECLINED
+  REVOKED
+}
+
+enum OfficiatingSide {
+  HOME
+  AWAY
+}
+
+enum OfficiatingEventKind {
+  GOAL
+  FOUL
+  CARD
+  SUB
+}
+
+enum OfficiatingDeviceState {
+  DIRTY_UNCONFIRMED
+  SYNCED
+  CLOSED
+  OVERRIDDEN
+}
+
+enum OfficiatingCardKind {
+  WARNING
+  YELLOW
+  RED
+}
+
+enum OfficiatingStoppageReason {
+  INJURY
+  SUBSTITUTION
+  DISCIPLINE
+  TIME_WASTING
+  OTHER
+}
+
+model OfficiatingMatch {
+  id                         String                  @id @default(cuid())
+  // Exactly one owning context, enforced by OfficiatingMatch_context_check.
+  tournamentMatchId          String?                 @unique
+  teamGameId                 String?                 @unique
+  privateFixtureId           String?                 @unique
+  playEventId                String?                 @unique
+  playFrozenLineup           Json?
+  enabled                    Boolean                 @default(false)
+  phase                      OfficiatingPhase        @default(READY)
+  // Server anchor: while a period runs, the clock is elapsedBeforePeriodSeconds + (now - periodStartedAt).
+  periodStartedAt            DateTime?
+  elapsedBeforePeriodSeconds Int                     @default(0)
+  kickedOffAt                DateTime?
+  operationalDeadlineAt      DateTime?
+  pausedAt                   DateTime?
+  remainingOperationalMs     Int?
+  timedOutAt                 DateTime?
+  knockoutDecisionDeadlineAt DateTime?
+  reviewDeadlineAt           DateTime?
+  // Rules frozen at kickoff (both null until kickoff). See RulesSnapshot in the officiating domain.
+  preparation                Json?
+  regulationRules            Json?
+  halfTimeEndsAt             DateTime?
+  regulationSecondHalfOffsetSeconds Int?
+  rulesRevision              Int?
+  periodSeconds              Int?
+  shootoutLedger             Json?
+  lastShootoutActivityAt     DateTime?
+  shootoutInterruptedAt      DateTime?
+  extraTimeRules             Json?
+  extraTimeStartedAt         DateTime?
+  extraTimePeriodStartSeconds Int?
+  extraTimeFirstHalfStoppageSeconds Int @default(0)
+  extraTimeSecondHalfStoppageSeconds Int @default(0)
+  extraTimeHalfTimeEndsAt    DateTime?
+  goldenGoalEventId          String?
+  goldenGoalRemainingMs      Int?
+  // The stoppage stopwatch runs beside the match clock; it never pauses the clock. At most one is active.
+  stoppageStartedAt          DateTime?
+  activeStoppageId           String?
+  activeStoppageReason       OfficiatingStoppageReason?
+  // Stoppage totals kept per period, so a half's added-time record is never mixed with the other half.
+  firstHalfStoppageSeconds   Int                     @default(0)
+  secondHalfStoppageSeconds  Int                     @default(0)
+  // Minimum added time the official announced for the current half, in whole minutes.
+  announcedAddedMinutes      Int                     @default(0)
+  // Retained minimum per period; null preserves unknown historical announcements.
+  firstHalfAnnouncedAddedMinutes          Int?
+  secondHalfAnnouncedAddedMinutes         Int?
+  extraTimeFirstHalfAnnouncedAddedMinutes Int?
+  extraTimeSecondHalfAnnouncedAddedMinutes Int?
+  // Incremented by every accepted command; commands carry the revision they were based on.
+  revision                   Int                     @default(0)
+  createdAt                  DateTime                @default(now())
+  updatedAt                  DateTime                @updatedAt
+  match                      TournamentMatch?        @relation(fields: [tournamentMatchId], references: [id], onDelete: Cascade)
+  // Restrict: a TeamGame with a Referee Board history is never deleted with its board.
+  teamGame                   TeamGame?               @relation(fields: [teamGameId], references: [id], onDelete: Restrict)
+  privateFixture             OfficiatingPrivateFixture? @relation(fields: [privateFixtureId], references: [id], onDelete: Restrict)
+  refereeInvites             OfficiatingRefereeInvite[]
+  playEvent                  Event?                   @relation(fields: [playEventId], references: [id], onDelete: Restrict)
+  assignments                OfficiatingAssignment[]
+  events                     OfficiatingEvent[]
+  report                     OfficiatingReport?
+  deviceRecordings           OfficiatingDeviceRecording[]
+  stoppages                  OfficiatingStoppage[]
+
+  @@index([operationalDeadlineAt])
+  @@index([reviewDeadlineAt])
+}
+
+// One canonical record for each stoppage interval. OfficiatingMatch remains the sole running-clock anchor;
+// this row binds optional reason metadata and replay identities to that interval and preserves its closure facts.
+model OfficiatingStoppage {
+  id                  String                     @id @default(uuid())
+  officiatingMatchId  String
+  periodNumber        Int
+  reason              OfficiatingStoppageReason?
+  startedAt           DateTime
+  endedAt             DateTime?
+  elapsedSeconds      Int?
+  commandReceipts     Json                       @default("[]")
+  officiatingMatch    OfficiatingMatch           @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+
+  @@index([officiatingMatchId, startedAt])
+}
+
+// One row per original-device recording epoch. Credentials are stored only as a digest; command receipts are
+// append-only and committed in the same owner-first transaction as their sporting command.
+model OfficiatingDeviceRecording {
+  id                         String                      @id
+  officiatingMatchId         String
+  officialUserId             String
+  deviceId                   String?
+  recoveryPublicKeyDigest    String?
+  recoveryTokenCiphertext    String?
+  tokenDigest                String                      @unique
+  state                      OfficiatingDeviceState      @default(DIRTY_UNCONFIRMED)
+  clientClockAnchor          DateTime
+  serverClockAnchor          DateTime
+  lastDeviceRecordedAt       DateTime?
+  lastAcceptedSequence       Int                         @default(0)
+  lastAcknowledgedSequence   Int                         @default(0)
+  lastCommandBoardRevision   Int                         @default(0)
+  closedAt                   DateTime?
+  closureSequence            Int?
+  closureBoardRevision       Int?
+  overrideAt                 DateTime?
+  overrideByUserId           String?
+  overrideReason             String?
+  lastShootoutActivityAt     DateTime?
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
+  officiatingMatch           OfficiatingMatch            @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  official                   User                        @relation("OfficiatingDeviceOfficial", fields: [officialUserId], references: [id], onDelete: Restrict)
+  overrideBy                 User?                       @relation("OfficiatingDeviceOverride", fields: [overrideByUserId], references: [id], onDelete: Restrict)
+  receipts                   OfficiatingDeviceCommandReceipt[]
+
+  @@unique([officiatingMatchId, deviceId])
+  @@index([officiatingMatchId, state, createdAt])
+}
+
+model OfficiatingDeviceCommandReceipt {
+  id                 String                       @id @default(cuid())
+  recordingId        String
+  sequence           Int
+  idempotencyKey     String
+  payloadDigest      String
+  commandKind        String
+  recordedAt         DateTime
+  boardRevision      Int
+  createdAt          DateTime                     @default(now())
+  recording          OfficiatingDeviceRecording  @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+
+  @@unique([recordingId, sequence])
+  @@unique([recordingId, idempotencyKey])
+  @@index([recordingId, boardRevision])
+}
+
+// The official report: one submitted record per fixture, taken at full time from the Board's own event log. It stores
+// the facts it was taken from (the board revision, the scores, the per-half stoppage totals, the event count) and a
+// digest of the event log, so readback can prove the log was not changed. It never writes the Tournament result; result
+// application waits for the confirmation policy.
+enum OfficiatingReportStatus {
+  SUBMITTED
+  RETURNED
+  CONFIRMING
+  CONFIRMED
+}
+
+enum OfficiatingAdvancementMethod {
+  ADVANCEMENT_BETTER_STATS
+  ADVANCEMENT_COIN_TOSS
+  ADVANCEMENT_REFEREE_DECISION
+}
+
+enum OfficiatingReportActionKind {
+  SUBMITTED
+  ADVANCEMENT_RESOLVED
+  RETURNED
+  RESUBMITTED
+  CONFIRMING
+  CONFIRMED
+}
+
+model OfficiatingReport {
+  id                        String                    @id @default(cuid())
+  officiatingMatchId        String                    @unique
+  status                    OfficiatingReportStatus   @default(SUBMITTED)
+  submittedByUserId         String
+  submittedAt               DateTime                  @default(now())
+  boardRevision             Int
+  homeScore                 Int
+  awayScore                 Int
+  homePenalties             Int?
+  awayPenalties             Int?
+  firstHalfStoppageSeconds  Int
+  secondHalfStoppageSeconds Int
+  eventCount                Int
+  factsDigest               String
+  advancementWinnerSide     OfficiatingSide?
+  advancementMethod         OfficiatingAdvancementMethod?
+  advancementEvidence       Json?
+  // The latest return reason (set while RETURNED) and the organizer confirmation. Null until those steps happen.
+  returnReason              String?
+  returnedByUserId          String?
+  returnedAt                DateTime?
+  confirmedByUserId         String?
+  confirmedAt               DateTime?
+  officiatingMatch          OfficiatingMatch          @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  submittedBy               User                      @relation("OfficiatingReportSubmitter", fields: [submittedByUserId], references: [id], onDelete: Restrict)
+  returnedBy                User?                     @relation("OfficiatingReportReturner", fields: [returnedByUserId], references: [id], onDelete: Restrict)
+  confirmedBy               User?                     @relation("OfficiatingReportConfirmer", fields: [confirmedByUserId], references: [id], onDelete: Restrict)
+  playOfficialResult        PlayOfficialResult?
+  actions                   OfficiatingReportAction[]
+}
+
+// Append-only history of the report: every submission, return, resubmission and confirmation step, with its actor.
+model OfficiatingReportAction {
+  id            String                      @id @default(cuid())
+  reportId      String
+  action        OfficiatingReportActionKind
+  actorUserId   String?
+  reason        String?
+  boardRevision Int
+  factsDigest   String
+  createdAt     DateTime                    @default(now())
+  report        OfficiatingReport           @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  actor         User?                       @relation("OfficiatingReportActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([reportId, createdAt])
+}
+
+// Only one assignment per fixture may be PENDING or ACTIVE (enforced by a partial unique index in the migration).
+model OfficiatingAssignment {
+  id                 String                      @id @default(cuid())
+  officiatingMatchId String
+  officialUserId     String
+  appointedByUserId  String
+  status             OfficiatingAssignmentStatus @default(PENDING)
+  respondedAt        DateTime?
+  endedAt            DateTime?
+  createdAt          DateTime                    @default(now())
+  officiatingMatch   OfficiatingMatch            @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  official           User                        @relation("OfficiatingOfficial", fields: [officialUserId], references: [id], onDelete: Restrict)
+  appointedBy        User                        @relation("OfficiatingAppointer", fields: [appointedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([officiatingMatchId, status])
+  @@index([officialUserId])
+}
+
+// A Play referee invitation for a handle that has no account yet. Only SHA-256 hashes of issued links are stored.
+// One unclaimed, unrevoked invite per board (partial unique index in the migration).
+model OfficiatingRefereeInvite {
+  id                 String           @id @default(cuid())
+  officiatingMatchId String
+  handle             String           @db.VarChar(64)
+  tokenHashes        String[]         @default([])
+  createdByUserId    String
+  createdAt          DateTime         @default(now())
+  claimedByUserId    String?
+  claimedAt          DateTime?
+  revokedAt          DateTime?
+  officiatingMatch   OfficiatingMatch @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  createdBy          User             @relation("OfficiatingInviter", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  claimedBy          User?            @relation("OfficiatingInviteClaimant", fields: [claimedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([officiatingMatchId])
+}
+
+// Append-only sporting event log. commandKey makes a retried command return the stored event instead of a duplicate.
+model OfficiatingEvent {
+  id                 String               @id @default(cuid())
+  officiatingMatchId String
+  commandKey         String
+  kind               OfficiatingEventKind
+  side               OfficiatingSide?
+  playerUserId       String?
+  // SUB only: the incoming player.
+  incomingUserId     String?
+  ownGoal            Boolean              @default(false)
+  assistUserId       String?
+  externalPlayerId   String?
+  externalIncomingId String?
+  externalAssistId   String?
+  correctsEventId    String?
+  voidGoal           Boolean @default(false)
+  cardKind           OfficiatingCardKind?
+  // CARD only: the FOUL this card belongs to, so one foul is counted once.
+  foulEventId        String?
+  periodNumber       Int
+  clockSeconds       Int
+  revision           Int
+  recordedByUserId   String
+  recordedAt         DateTime             @default(now())
+  officiatingMatch   OfficiatingMatch     @relation(fields: [officiatingMatchId], references: [id], onDelete: Cascade)
+  recordedBy         User                 @relation("OfficiatingRecorder", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  player             User?                @relation("OfficiatingEventPlayer", fields: [playerUserId], references: [id], onDelete: SetNull)
+  incoming           User?                @relation("OfficiatingEventIncoming", fields: [incomingUserId], references: [id], onDelete: SetNull)
+  foul               OfficiatingEvent?    @relation("OfficiatingCardFoul", fields: [foulEventId], references: [id], onDelete: Restrict)
+  cardsForFoul       OfficiatingEvent[]   @relation("OfficiatingCardFoul")
+  assist             User?                @relation("OfficiatingAssist", fields: [assistUserId], references: [id], onDelete: SetNull)
+  corrects           OfficiatingEvent?    @relation("OfficiatingGoalCorrection", fields: [correctsEventId], references: [id], onDelete: NoAction)
+  corrections        OfficiatingEvent[]   @relation("OfficiatingGoalCorrection")
+  externalPlayer     OfficiatingPrivateParticipant? @relation("PrivateEventPlayer", fields: [externalPlayerId], references: [id], onDelete: Restrict)
+  externalIncoming   OfficiatingPrivateParticipant? @relation("PrivateEventIncoming", fields: [externalIncomingId], references: [id], onDelete: Restrict)
+  externalAssist     OfficiatingPrivateParticipant? @relation("PrivateEventAssist", fields: [externalAssistId], references: [id], onDelete: Restrict)
+
+  @@unique([officiatingMatchId, commandKey])
+  @@index([officiatingMatchId, revision])
+}
+
+// Officiating-owned private fixture; no Team/Event/Tournament or registered player projection.
+enum OfficiatingPrivateParticipantRole {
+  STARTER
+  BENCH
+}
+
+model OfficiatingPrivateFixture {
+  shareToken    String                          @unique @default(dbgenerated("(gen_random_uuid())::text"))
+  id            String                          @id @default(cuid())
+  ownerUserId   String
+  homeName      String
+  awayName      String
+  homeBadgeUrl  String?
+  awayBadgeUrl  String?
+  scheduledAt   DateTime?
+  consentedAt   DateTime
+  completedAt   DateTime?
+  createdAt     DateTime                        @default(now())
+  owner         User                            @relation("OfficiatingPrivateOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  board         OfficiatingMatch?
+  participants  OfficiatingPrivateParticipant[]
+  hireRequest   OfficiatingHireRequest?
+
+  @@index([ownerUserId, createdAt])
+}
+
+model OfficiatingPrivateParticipant {
+  id          String                            @id
+  fixtureId   String
+  side        OfficiatingSide
+  role        OfficiatingPrivateParticipantRole
+  number      Int
+  nickname    String?
+  registeredUserId String?
+  registeredUser   User? @relation("OfficiatingPrivateRegisteredParticipant", fields: [registeredUserId], references: [id], onDelete: SetNull)
+  fixture     OfficiatingPrivateFixture         @relation(fields: [fixtureId], references: [id], onDelete: Restrict)
+  events      OfficiatingEvent[]                @relation("PrivateEventPlayer")
+  incoming    OfficiatingEvent[]                @relation("PrivateEventIncoming")
+  assists     OfficiatingEvent[]                @relation("PrivateEventAssist")
+
+  @@unique([fixtureId, side, number])
+  @@unique([fixtureId, registeredUserId])
+  @@index([registeredUserId])
+}
+
+// Private pre-fixture consent. Fixture-bound assignments continue to use OfficiatingAssignment.
+enum OfficiatingHireStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+model OfficiatingHireRequest {
+  id          String                     @id @default(cuid())
+  requesterId String
+  refereeId   String
+  commandKey  String
+  note        String?
+  status      OfficiatingHireStatus      @default(PENDING)
+  fixtureId   String?                    @unique
+  createdAt   DateTime                   @default(now())
+  updatedAt   DateTime                   @updatedAt
+  requester   User                       @relation("RefereeHireRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  referee     User                       @relation("RefereeHireOfficial", fields: [refereeId], references: [id], onDelete: Cascade)
+  fixture     OfficiatingPrivateFixture? @relation(fields: [fixtureId], references: [id], onDelete: SetNull)
+
+  @@unique([requesterId, commandKey])
+  @@index([requesterId, updatedAt, id])
+  @@index([refereeId, updatedAt, id])
+}

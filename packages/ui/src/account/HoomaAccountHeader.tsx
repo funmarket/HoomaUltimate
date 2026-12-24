@@ -1,7 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { UserAvatar } from "../media/UserAvatar.js";
 import { BrandMark } from "../brand/BrandMark.js";
 import { useAnchoredPopover } from "../overlay/anchored-popover.js";
-import { AccountMenuChevronIcon, AccountMenuUserIcon } from "./account-menu-icons.js";
+import {
+  AccountMenuChevronIcon,
+  AccountMenuLanguageIcon,
+  AccountMenuUserIcon,
+} from "./account-menu-icons.js";
+import { useHoomaTranslation } from "../i18n/instance.js";
+import { INTERFACE_LANGUAGE_DETAILS, type InterfaceLanguage } from "../i18n/languages.js";
 
 export interface HoomaAccountUser {
   readonly displayName: string;
@@ -30,6 +37,14 @@ export interface HoomaAccountIdentityAction {
   readonly onSelect: () => void;
 }
 
+/** The Language row: second in the menu, directly under HOOMA Passport. */
+export interface HoomaAccountLanguageControl {
+  readonly current: InterfaceLanguage;
+  readonly onChoose: (language: InterfaceLanguage) => void;
+  /** A plain status line under the choices, such as a failed account save. */
+  readonly notice?: string;
+}
+
 export interface HoomaAccountHeaderProps {
   readonly user: HoomaAccountUser | null;
   readonly loading: boolean;
@@ -37,8 +52,10 @@ export interface HoomaAccountHeaderProps {
   readonly identityAction: HoomaAccountIdentityAction;
   readonly onHome: () => void;
   readonly onGuestProfile: () => void;
+  readonly onMenuOpen?: () => void;
   readonly onSignOut?: () => void;
   readonly notificationControl?: ReactNode;
+  readonly language?: HoomaAccountLanguageControl;
 }
 
 function MenuRow({
@@ -78,6 +95,83 @@ function MenuRow({
   );
 }
 
+function LanguageRow({
+  control,
+  onChosen,
+}: {
+  readonly control: HoomaAccountLanguageControl;
+  readonly onChosen: () => void;
+}) {
+  const { t } = useHoomaTranslation("common");
+  const [expanded, setExpanded] = useState(false);
+  const current =
+    INTERFACE_LANGUAGE_DETAILS.find((language) => language.id === control.current) ??
+    INTERFACE_LANGUAGE_DETAILS[0]!;
+
+  return (
+    <div className="hooma-account-menu__rows hooma-account-menu__language">
+      <button
+        type="button"
+        className="hooma-account-menu__row"
+        aria-expanded={expanded}
+        aria-controls="hooma-account-menu-languages"
+        onClick={() => setExpanded((value) => !value)}
+      >
+        <span className="hooma-account-menu__row-icon">
+          <AccountMenuLanguageIcon />
+        </span>
+        <span className="hooma-account-menu__row-copy">
+          <strong>{t("language.title")}</strong>
+          <span lang={current.id}>{current.nativeName}</span>
+        </span>
+        <span className="hooma-account-menu__row-trailing">
+          <span className="hooma-account-menu__chevron" data-expanded={expanded || undefined}>
+            <AccountMenuChevronIcon />
+          </span>
+        </span>
+      </button>
+      {expanded ? (
+        <div id="hooma-account-menu-languages" className="hooma-account-menu__languages">
+          <div role="radiogroup" aria-label={t("language.choose")}>
+            {INTERFACE_LANGUAGE_DETAILS.map((language) => {
+              const selected = language.id === control.current;
+              return (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className="hooma-account-menu__language-option"
+                  key={language.id}
+                  lang={language.id}
+                  data-language={language.id}
+                  onClick={() => {
+                    if (!selected) control.onChoose(language.id);
+                    setExpanded(false);
+                    onChosen();
+                  }}
+                >
+                  <span>{language.nativeName}</span>
+                  {selected ? (
+                    <span className="hooma-account-menu__language-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          <p className="hooma-account-menu__language-note">{t("language.coverage")}</p>
+        </div>
+      ) : null}
+      {control.notice ? (
+        <p className="hooma-account-menu__language-note" role="status">
+          {control.notice}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function HoomaAccountHeader({
   user,
   loading,
@@ -85,15 +179,14 @@ export function HoomaAccountHeader({
   identityAction,
   onHome,
   onGuestProfile,
+  onMenuOpen,
   onSignOut,
   notificationControl,
+  language,
 }: HoomaAccountHeaderProps) {
+  const { t } = useHoomaTranslation("common");
   const [open, setOpen] = useState(false);
-  const {
-    anchorRef,
-    popoverRef: menuRef,
-    style: menuStyle,
-  } = useAnchoredPopover({
+  const { anchorRef, popoverRef: menuRef } = useAnchoredPopover({
     open,
     revision: user,
     onClose: () => setOpen(false),
@@ -109,14 +202,19 @@ export function HoomaAccountHeader({
   }
 
   const accountLabel = loading
-    ? "Loading account"
+    ? t("account.loading")
     : user
-      ? "Profile and account"
-      : "Sign in or create account";
+      ? t("account.open")
+      : t("account.guest");
 
   return (
     <header className="hooma-topbar">
-      <button type="button" className="hooma-wordmark" onClick={onHome} aria-label="HOOMA home">
+      <button
+        type="button"
+        className="hooma-wordmark"
+        onClick={onHome}
+        aria-label={t("account.home")}
+      >
         <BrandMark className="hooma-wordmark__image" />
       </button>
       <div className="hooma-topbar__actions">
@@ -129,12 +227,17 @@ export function HoomaAccountHeader({
             aria-busy={loading || undefined}
             aria-expanded={!loading && user ? open : undefined}
             disabled={loading}
-            onClick={() => (user ? setOpen((value) => !value) : onGuestProfile())}
+            onClick={() => {
+              if (!user) return onGuestProfile();
+              const next = !open;
+              setOpen(next);
+              if (next) onMenuOpen?.();
+            }}
           >
             {loading ? (
               <span className="hooma-profile-trigger__loading" aria-hidden="true" />
-            ) : user?.photoUrl ? (
-              <img src={user.photoUrl} alt="" />
+            ) : user ? (
+              <UserAvatar src={user.photoUrl} displayName={user.displayName} />
             ) : (
               <AccountMenuUserIcon />
             )}
@@ -146,22 +249,19 @@ export function HoomaAccountHeader({
         <section
           ref={menuRef}
           className="hooma-account-menu"
-          aria-label="HOOMA account"
+          aria-label={t("account.menuLabel")}
           popover="auto"
-          style={menuStyle}
         >
           <button
             type="button"
             className="hooma-account-menu__identity"
             onClick={() => navigate(identityAction.onSelect)}
           >
-            {user.photoUrl ? (
-              <img src={user.photoUrl} alt="" />
-            ) : (
-              <span className="hooma-account-menu__avatar-fallback">
-                {user.displayName.slice(0, 1).toUpperCase()}
-              </span>
-            )}
+            <UserAvatar
+              src={user.photoUrl}
+              displayName={user.displayName}
+              fallbackClassName="hooma-account-menu__avatar-fallback"
+            />
             <span className="hooma-account-menu__identity-copy">
               <strong>{user.displayName}</strong>
               <small>@{user.username}</small>
@@ -171,6 +271,8 @@ export function HoomaAccountHeader({
               <AccountMenuChevronIcon />
             </span>
           </button>
+
+          {language ? <LanguageRow control={language} onChosen={() => setOpen(false)} /> : null}
 
           {sections.map((section) =>
             section.items.length ? (
@@ -193,7 +295,7 @@ export function HoomaAccountHeader({
               className="hooma-account-menu__signout"
               onClick={() => navigate(onSignOut)}
             >
-              Sign out
+              {t("account.signOut")}
             </button>
           ) : null}
         </section>

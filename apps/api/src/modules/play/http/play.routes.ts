@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   playEventInviteInputSchema,
+  playPlayerAvailabilityInputSchema,
   playPlayerListingInputSchema,
   playTeamOfferInputSchema,
 } from "@hooma/contracts/play";
@@ -13,8 +14,29 @@ function numberQuery(value: unknown, fallback: number) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function openMatchesHandler(service: PlayService) {
+  return asyncHandler(async (request, response) => {
+    const cursor = typeof request.query.cursor === "string" ? request.query.cursor : undefined;
+    response.json(
+      await service.openMatches(
+        numberQuery(request.query.limit, 50),
+        cursor,
+        request.query.available === "1",
+      ),
+    );
+  });
+}
+
+/** Signed-out browsing: the member reads as seen by a visitor, who may open only public games. */
 export function createPlayPublicRouter(service: PlayService): Router {
   const router = Router();
+  router.get("/open-matches", openMatchesHandler(service));
+  router.get(
+    "/matches/:eventId",
+    asyncHandler(async (request, response) => {
+      response.json(await service.matchDetail(null, String(request.params.eventId)));
+    }),
+  );
   router.get(
     "/player-listings",
     asyncHandler(async (request, response) => {
@@ -26,13 +48,7 @@ export function createPlayPublicRouter(service: PlayService): Router {
 
 export function createPlayMemberRouter(service: PlayService): Router {
   const router = Router();
-  router.get(
-    "/open-matches",
-    asyncHandler(async (request, response) => {
-      const cursor = typeof request.query.cursor === "string" ? request.query.cursor : undefined;
-      response.json(await service.openMatches(numberQuery(request.query.limit, 50), cursor));
-    }),
-  );
+  router.get("/open-matches", openMatchesHandler(service));
   router.get(
     "/matches/:eventId",
     asyncHandler(async (request, response) => {
@@ -47,11 +63,23 @@ export function createPlayMemberRouter(service: PlayService): Router {
       response.json(await service.getMine(getAuth(request).userId));
     }),
   );
+  router.patch(
+    "/player-listing",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await service.setMyAvailability(
+          getAuth(request).userId,
+          playPlayerAvailabilityInputSchema.parse(request.body),
+        ),
+      );
+    }),
+  );
+  // Adapter for older cached clients (exclusive value); retired with `lookingFor`.
   router.put(
     "/player-listing",
     asyncHandler(async (request, response) => {
       response.json(
-        await service.saveMine(
+        await service.saveMyLegacyChoice(
           getAuth(request).userId,
           playPlayerListingInputSchema.parse(request.body),
         ),
@@ -73,7 +101,30 @@ export function createPlayMemberRouter(service: PlayService): Router {
   router.get(
     "/managed-events",
     asyncHandler(async (request, response) => {
-      response.json(await service.managedPlayEvents(getAuth(request).userId));
+      const view = request.query.view;
+      if (view === "mine") {
+        response.setHeader("cache-control", "private, no-store");
+        const cursor = typeof request.query.cursor === "string" ? request.query.cursor : null;
+        const limit = Number(request.query.limit || 50);
+        response.json(
+          await service.minePlayEvents(
+            getAuth(request).userId,
+            cursor,
+            Number.isFinite(limit) ? limit : 50,
+          ),
+        );
+        return;
+      }
+      const history = view === "play-again";
+      if (history) response.setHeader("cache-control", "private, no-store");
+      response.json(await service.managedPlayEvents(getAuth(request).userId, history));
+    }),
+  );
+  router.get(
+    "/referee-candidates",
+    asyncHandler(async (request, response) => {
+      response.setHeader("cache-control", "private, no-store");
+      response.json(await service.refereeCandidates(getAuth(request).userId));
     }),
   );
   router.post(

@@ -64,11 +64,11 @@ async function setup() {
     configurable: true,
   });
   const { cleanup, fireEvent, render, waitFor, act } = await import("@testing-library/react");
-  const { HoomaAccountHeader } = await import("@hooma/ui");
+  const { HoomaAccountHeader, UserAvatar } = await import("@hooma/ui");
   const { buildAccountMenuSections } = await import(
     "../apps/web/src/app/shell/account-menu-model"
   );
-  return { dom, React, cleanup, fireEvent, render, waitFor, act, HoomaAccountHeader, buildAccountMenuSections };
+  return { dom, React, cleanup, fireEvent, render, waitFor, act, HoomaAccountHeader, UserAvatar, buildAccountMenuSections };
 }
 
 /**
@@ -316,6 +316,36 @@ test("coach and platform selections reach their own destinations", async () => {
   }
 });
 
+test("Profile is positioned before native open, including after its anchor moves", async () => {
+  const context = await setup();
+  const { window } = context.dom;
+  let right = 1240;
+  const openings = [];
+  const showPopover = window.HTMLElement.prototype.showPopover;
+  window.HTMLElement.prototype.showPopover = function () {
+    openings.push([this.style.left, this.style.top, this.style.width]);
+    showPopover.call(this);
+  };
+  try {
+    const { view } = renderMenu(context, { managedTeams: false, platformAccess: false });
+    Object.defineProperty(window, "innerWidth", { value: 1280 });
+    const trigger = view.getByRole("button", { name: "Profile and account" });
+    trigger.parentElement.getBoundingClientRect = () => ({ right, bottom: 54 });
+
+    context.fireEvent.click(trigger);
+    context.fireEvent.click(trigger);
+    right = 1180;
+    context.fireEvent.click(trigger);
+    assert.deepEqual(openings, [
+      ["880px", "62px", "360px"],
+      ["820px", "62px", "360px"],
+    ]);
+  } finally {
+    context.cleanup();
+    window.close();
+  }
+});
+
 // prettier-ignore
 test("selecting a row closes the account popover", async () => {
   const context = await setup();
@@ -358,7 +388,7 @@ test("the shell remains responsible for Telegram sign-out omission", async () =>
   );
 
   assert.match(shell, /\.\.\.\(!hasTelegramIdentity \? \{ onSignOut: \(\) => void signOut\(\) \} : \{\}\)/);
-  assert.match(shell, /const \{ me, managedTeams, hasPlatformControlAccess, loading, error, refresh \} = useAccount\(\);/);
+  assert.match(shell, /loadAccountAuthority,\s*\}\s*=\s*useAccount\(\);/);
   assert.match(shell, /hasManagedTeams: managedTeams\.length > 0/);
   assert.match(shell, /hasPlatformControlAccess,/);
 });
@@ -494,6 +524,29 @@ test("touch/coarse pointers keep the click-toggle account menu behaviour", async
 
     fireEvent.click(trigger);
     assert.equal(menuElement()?.hasAttribute("data-popover-open"), false);
+  } finally {
+    context.cleanup();
+    context.dom.window.close();
+  }
+});
+
+test("the canonical avatar falls back after image errors and retries for a changed URL", async () => {
+  const context = await setup();
+  try {
+    const { React, UserAvatar, render, fireEvent } = context;
+    const renderAvatar = (src) =>
+      React.createElement(UserAvatar, { src, displayName: "John Smith" });
+    const view = render(renderAvatar("https://example.test/first.png"));
+    const image = view.container.querySelector("img");
+    assert.ok(image);
+    fireEvent.error(image);
+    assert.equal(view.container.querySelector("img"), null);
+    assert.equal(view.container.textContent, "JS");
+    view.rerender(renderAvatar("https://example.test/replacement.png"));
+    assert.equal(
+      view.container.querySelector("img")?.getAttribute("src"),
+      "https://example.test/replacement.png",
+    );
   } finally {
     context.cleanup();
     context.dom.window.close();

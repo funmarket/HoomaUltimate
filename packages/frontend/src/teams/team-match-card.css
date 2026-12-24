@@ -1,0 +1,268 @@
+.team-match-card {
+  /* Canonical TeamMatchCard styles: loaded by Teams and Tournament entries. */
+  /* Two crests facing each other on the shared artwork, then when and where. */
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+  overflow: hidden;
+  border: 1px solid var(--teams-line, var(--hooma-palette-outline));
+  border-radius: 20px;
+  background:
+    linear-gradient(105deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.78) 100%),
+    url("/teams/lineup-stadium.webp") center / cover no-repeat,
+    #0c0d0c;
+  color: var(--hooma-on-artwork);
+  box-shadow: var(--app-elevate);
+}
+.team-match-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      115deg,
+      rgba(174, 240, 47, 0.16) 0 49.4%,
+      transparent 49.4% 50.6%,
+      transparent 50.6%
+    ),
+    linear-gradient(115deg, transparent 0 50.6%, rgba(201, 154, 72, 0.18) 50.6% 100%);
+}
+.team-match-card :is(p, strong, span, li) {
+  color: inherit;
+}
+.team-match-card__link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+.team-match-card__link:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -4px;
+}
+.team-match-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+}
+.team-match-card__eyebrow {
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.team-match-card__status {
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.team-match-card__status--accent {
+  border-color: var(--teams-accent, var(--hooma-palette-accent));
+}
+.team-match-card__status--gold {
+  border-color: var(--teams-gold, var(--app-gold));
+}
+.team-match-card__teams {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+.team-match-card__side {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: center;
+}
+.team-match-card__side strong {
+  min-height: 2.3em; /* two lines on every side, so the rows below line up */
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.team-match-card__vs {
+  margin-top: 20px; /* centres the circle on the 84px crest */
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 0 6px; /* a score such as 12-3 widens the circle into a pill */
+  white-space: nowrap;
+  height: 44px;
+  border: 2px solid var(--teams-gold, var(--app-gold));
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 14px;
+  font-weight: 950;
+  letter-spacing: 0.04em;
+}
+.team-match-card__open-crest {
+  /* An undecided side keeps the crest slot but is visibly not a team. */
+  border-style: dashed;
+  color: var(--hooma-on-artwork);
+  opacity: 0.7;
+}
+.team-match-card__meta {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  text-align: center;
+}
+.team-match-card__meta li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.team-match-card__format {
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.team-match-card__message {
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.team-match-card__actions :is(a, button) {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--hooma-on-artwork);
+  font-size: 15px;
+  font-weight: 900;
+  text-decoration: none;
+}
+.team-match-card__actions .primary {
+  border-color: var(--hooma-palette-accent);
+}
+.team-match-card__actions {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.team-match-card__actions > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.team-match-card__actions :is(a, button) {
+  cursor: pointer;
+  font-family: inherit;
+}
+.team-match-card__actions :is(a, button):disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.team-match-card__actions [data-light-action="danger"] {
+  border-color: var(--hooma-palette-danger);
+}
+@media (max-width: 380px) {
+  .team-match-card__vs {
+    margin-top: 12px;
+  }
+  .team-match-card__side strong {
+    font-size: 13px;
+  }
+}
+.team-match-card__community {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.2;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-match-card__stat {
+  padding: 2px 10px;
+  border: 1px solid var(--teams-gold, var(--app-gold));
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.team-match-card__coach {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.15;
+}
+.team-match-card__coach > span {
+  min-width: 0;
+  display: grid;
+}
+.team-match-card__coach b {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-match-card__coach small {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.team-match-card__coach img,
+.team-match-card__coach-initials {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--teams-gold, var(--app-gold));
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.team-match-card__identity-link {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+.team-match-card__identity-link:focus-visible {
+  outline: 2px solid var(--teams-accent, var(--hooma-palette-accent));
+  outline-offset: 3px;
+  border-radius: 14px;
+}
+.team-match-card__identity-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

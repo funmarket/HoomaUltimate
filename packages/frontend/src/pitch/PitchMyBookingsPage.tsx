@@ -4,6 +4,9 @@ import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { PitchBookingCard } from "./PitchBookingCard";
+import { PitchStandingNotice } from "./PitchYellowCard";
+
+type Tab = "UPCOMING" | "PAST";
 
 export function PitchMyBookingsPage() {
   const { transport, protectedError } = useHoomaFrontend();
@@ -13,6 +16,7 @@ export function PitchMyBookingsPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<Tab>("UPCOMING");
 
   useEffect(() => {
     let current = true;
@@ -53,6 +57,13 @@ export function PitchMyBookingsPage() {
     }
   }
 
+  const now = Date.now();
+  const upcoming = items.filter(
+    (booking) => booking.status === "ACTIVE" && new Date(booking.endsAt).getTime() > now,
+  );
+  const past = items.filter((booking) => !upcoming.includes(booking));
+  const shown = tab === "UPCOMING" ? upcoming : past;
+
   return (
     <div className="hooma-lane--content">
       <section className="pitch-bookings-page">
@@ -60,12 +71,28 @@ export function PitchMyBookingsPage() {
           <div>
             <p className="pitch-detail-hero__eyebrow">PITCH</p>
             <h1>My bookings</h1>
-            <p className="muted">Your reservations and their latest confirmed status.</p>
+            <p className="muted">Your reservations and what the venue has confirmed.</p>
           </div>
           <Link className="pitch-back-link" to="/pitch">
             Find a field
           </Link>
         </div>
+        <PitchStandingNotice />
+        {items.length ? (
+          <div className="pitch-bookings-tabs" role="group" aria-label="Show bookings">
+            {(["UPCOMING", "PAST"] as const).map((choice) => (
+              <button
+                key={choice}
+                type="button"
+                aria-pressed={tab === choice}
+                className={tab === choice ? "is-selected" : undefined}
+                onClick={() => setTab(choice)}
+              >
+                {choice === "UPCOMING" ? `Upcoming (${upcoming.length})` : `Past (${past.length})`}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {error ? (
           <p className="error" role="alert">
             {error}
@@ -81,9 +108,14 @@ export function PitchMyBookingsPage() {
             </Link>
           </div>
         ) : null}
-        {items.length ? (
+        {items.length && shown.length === 0 ? (
+          <p className="muted" role="status">
+            {tab === "UPCOMING" ? "No upcoming reservations." : "No past reservations yet."}
+          </p>
+        ) : null}
+        {shown.length ? (
           <div className="pitch-bookings-list">
-            {items.map((booking) => (
+            {shown.map((booking) => (
               <PitchBookingCard key={booking.id} booking={booking} />
             ))}
           </div>

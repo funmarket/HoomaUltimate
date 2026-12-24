@@ -1,79 +1,114 @@
-import { useEffect, useState } from "react";
+import { PlayCatalogPending } from "./PlayCatalogPending";
+import { playFailure, playText } from "./play-copy";
+import { useHoomaTranslation } from "@hooma/ui";
+import { useEffect, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
+import { createDeviceLocation } from "../maps/device/create-device-location";
+import { createDeviceLocationSession } from "../maps/device/device-location-session";
 import type { EventParticipationActions } from "./api";
 import { useEventApi } from "./useEventApi";
 
 export function CheckInPage({ eventId }: { readonly eventId: string }) {
+  const { t, ready, language } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { protectedError } = useHoomaFrontend();
   const [actions, setActions] = useState<EventParticipationActions | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState(false);
+  const submission = useRef<AbortController | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setPending(false);
+    setActions(null);
+    setMessage("");
+    setError("");
     void eventApi
       .myRsvp(eventId)
       .then((result) => {
         if (active) setActions(result.actions);
       })
       .catch((reason) => {
-        if (active) setError(protectedError(reason, "Unable to load check-in state"));
+        if (active) setError(playFailure(reason, "checkInLoadError", protectedError));
       })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
+      submission.current?.abort();
+      submission.current = null;
     };
   }, [eventApi, eventId, protectedError]);
 
-  function runCheckIn(latitude?: number, longitude?: number, success = "Checked in.") {
-    void eventApi
-      .checkIn(eventId, latitude, longitude)
-      .then(async () => {
-        setMessage(success);
-        const result = await eventApi.myRsvp(eventId);
-        setActions(result.actions);
-      })
-      .catch((reason) => setError(protectedError(reason, "Unable to check in")));
-  }
-
-  function checkIn() {
-    if (!actions?.canCheckIn) return;
+  async function checkIn() {
+    if (!actions?.canCheckIn || submission.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    submission.current = controller;
+    const device = createDeviceLocationSession(createDeviceLocation());
+    setPending(true);
     setError("");
     setMessage("");
-    if (!navigator.geolocation) {
-      runCheckIn();
-      return;
+    try {
+      const result = await device.acquire(
+        { freshness: "FRESH_REQUIRED", maximumAgeMs: 0, timeoutMs: 10_000, highAccuracy: false },
+        signal,
+      );
+      if (signal.aborted) return;
+      const point = result.ok ? result.location.coordinates : undefined;
+      await eventApi.checkIn(eventId, point?.latitude, point?.longitude, signal);
+      if (signal.aborted) return;
+      setMessage(point ? playText("checkInDone") : playText("checkInNoLocation"));
+      const refreshed = await eventApi.myRsvp(eventId);
+      if (!signal.aborted) setActions(refreshed.actions);
+    } catch (reason) {
+      if (!signal.aborted) setError(playFailure(reason, "checkInError", protectedError));
+    } finally {
+      device.dispose();
+      if (submission.current === controller) {
+        submission.current = null;
+        setPending(false);
+      }
     }
-    navigator.geolocation.getCurrentPosition(
-      (position) => runCheckIn(position.coords.latitude, position.coords.longitude),
-      () => runCheckIn(undefined, undefined, "Checked in without location."),
-    );
   }
 
   const unavailable =
     actions?.checkInUnavailableReason === "TOO_EARLY"
-      ? `Check-in opens ${new Date(actions.checkInOpensAt).toLocaleString()}.`
-      : actions?.checkInUnavailableReason === "CREATOR"
-        ? "Event creators do not use participant check-in."
-        : actions?.checkInUnavailableReason === "ALREADY_ATTENDED"
-          ? "You are already checked in."
-          : actions && !actions.canCheckIn
-            ? "Check-in is not available for your current Event participation state."
-            : "";
+      ? t("checkInOpens", { date: new Date(actions.checkInOpensAt).toLocaleString(language) })
+      : actions?.checkInUnavailableReason === "ORGANIZER_RECORDS"
+        ? t("organizerRecordsAttendance")
+        : actions?.checkInUnavailableReason === "CREATOR"
+          ? t("organizerNoCheckIn")
+          : actions?.checkInUnavailableReason === "ALREADY_ATTENDED"
+            ? t("checkedInAlready")
+            : actions && !actions.canCheckIn
+              ? t("checkInNotAllowed")
+              : "";
+
+  if (!ready) return <PlayCatalogPending />;
 
   return (
     <div className="hooma-lane--content">
       <section className="panel">
         <p className="eyebrow">CHECK-IN</p>
-        <h2>Confirm you arrived</h2>
-        <p>Location is optional. RSVP authority is always checked on the server.</p>
-        <button type="button" disabled={loading || !actions?.canCheckIn} onClick={checkIn}>
-          {loading ? "Checking eligibility…" : actions?.attended ? "Checked in" : "Check in"}
+        <h2>{t("arrivedTitle")}</h2>
+        <p>{t("locationOptionalRsvp")}</p>
+        <button
+          type="button"
+          disabled={loading || pending || !actions?.canCheckIn}
+          onClick={() => void checkIn()}
+        >
+          {loading
+            ? t("checkEligibility")
+            : pending
+              ? t("checkingIn")
+              : actions?.attended
+                ? t("checkedIn")
+                : t("checkIn")}
         </button>
         {unavailable ? <p className="status">{unavailable}</p> : null}
         {message ? <p className="success">{message}</p> : null}

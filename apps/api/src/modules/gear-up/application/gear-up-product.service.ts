@@ -1,6 +1,7 @@
 import type {
   GearUpProductCreateInput,
   GearUpProductDiscoveryQueryInput,
+  GearUpProductNearbyQueryInput,
   GearUpProductUpdateInput,
 } from "@hooma/contracts/gear-up";
 import type { PlatformAdminAccessPort } from "../../../application/platform-admin-access.port.js";
@@ -17,6 +18,16 @@ export class GearUpProductService {
 
   listPublic(input: GearUpProductDiscoveryQueryInput) {
     return this.repository.listPublic(input);
+  }
+
+  listHomeProducts(limit: number) {
+    return this.repository.listPublic({ limit, order: "newest" });
+  }
+
+  /** Eligible products ordered by distance of their canonical shop Place from the device position. */
+  listPublicNearby(input: GearUpProductNearbyQueryInput) {
+    const { lat, lng, ...filters } = input;
+    return this.repository.listPublic(filters, { lat, lng });
   }
 
   listPublicByShop(placeId: string) {

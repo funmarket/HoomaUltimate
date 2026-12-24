@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import placesEnglish from "../packages/ui/src/i18n/catalogs/en/places.ts";
 
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -16,8 +17,10 @@ test("Place detail uses canonical Watch event context for ticket, RSVP and share
   assert.match(detail, /eventsApi\.join\(selectedEventId\)/);
   assert.match(detail, /eventsApi\.cancelRsvp\(selectedEventId\)/);
   assert.match(detail, /navigator\.share/);
-  assert.match(detail, /Share event/);
-  assert.match(detail, /Join event/);
+  assert.match(detail, /t\("shareEvent"\)/);
+  assert.equal(placesEnglish.shareEvent, "Share event");
+  assert.match(detail, /t\("joinEvent"\)/);
+  assert.equal(placesEnglish.joinEvent, "Join event");
   assert.match(detail, /selectedEvent\.publisherAuthority === "VERIFIED_PLACE_OWNER"/);
 });
 
@@ -73,9 +76,12 @@ test("Place detail uses the shared HOOMA icon source and rich Watch presentation
   }
 
   assert.match(detail, /place-info-card__action/);
-  assert.match(detail, /View on map/);
-  assert.match(detail, /View full menu/);
-  assert.match(detail, /Upcoming Watch events at this place/);
+  assert.match(detail, /t\("viewMap"\)/);
+  assert.equal(placesEnglish.viewMap, "View on map");
+  assert.match(detail, /t\("fullMenu"\)/);
+  assert.equal(placesEnglish.fullMenu, "View full menu");
+  assert.match(detail, /t\("upcoming"\)/);
+  assert.equal(placesEnglish.upcoming, "Upcoming Watch events at this place");
   assert.match(detail, /place-event-row__date/);
 
   assert.match(css, /\.place-watch-action--primary/);
@@ -131,9 +137,11 @@ test("Place detail keeps owner management contextual instead of a dominant dange
 test("Place detail map action keeps coordinates optional", () => {
   const detail = source("packages/frontend/src/places/PlaceDetailPage.tsx");
 
-  assert.match(detail, /place\.latitude != null && place\.longitude != null/);
-  assert.match(detail, /\[place\.address, place\.houma, place\.city\]\.filter\(Boolean\)/);
-  assert.match(detail, /google\.com\/maps\/search/);
+  assert.match(detail, /href=\{openStreetMapHref\(place\)\}/);
+  const mapLink = source("packages/frontend/src/places/place-map-location.ts");
+  assert.match(mapLink, /hasMapCoordinates\(place\)/);
+  assert.match(mapLink, /openstreetmap\.org\/search/);
+  assert.doesNotMatch(detail, /google\.com\/maps/);
 });
 
 test("Place detail first paint is independent from bounded Watch event pagination", () => {
@@ -148,7 +156,10 @@ test("Place detail first paint is independent from bounded Watch event paginatio
   assert.match(api, /placeId\?: string/);
   assert.match(api, /params\.set\("placeId", query\.placeId\)/);
   assert.match(watch, /eventApi\.publicWatch\(\{ cursor: nextCursor \}\)/);
-  assert.match(watch, /Load more events/);
+  assert.match(watch, /onClick=\{\(\) => void loadMore\(\)\}/);
+  assert.match(watch, /disabled=\{loadingMore\}/);
+  assert.match(watch, /t\(loadingMore \? "loadingMore" : "loadMore"\)/);
+  assert.match(source("packages/ui/src/i18n/catalogs/en/watch.ts"), /loadMore: "More events"/);
   assert.match(detail, /const PLACE_EVENT_PAGE_SIZE = 20/);
   assert.match(detail, /placesApi\s*\.get\(placeId\)[\s\S]*?\.then\(\(row\) => setPlace\(row\)\)/);
   assert.match(
@@ -159,7 +170,8 @@ test("Place detail first paint is independent from bounded Watch event paginatio
   assert.match(detail, /row\.type === "WATCH" && row\.placeId === placeId/);
   assert.match(detail, /setEventsNextCursor\(page\.nextCursor\)/);
   assert.match(detail, /loadPlaceEvents\(eventsNextCursor\)/);
-  assert.match(detail, /Load more events/);
+  assert.match(detail, /t\(eventsLoading \? "loading" : "moreEvents"\)/);
+  assert.equal(placesEnglish.moreEvents, "Load more events");
   assert.doesNotMatch(
     detail,
     /do\s*\{[\s\S]*?eventsApi\.publicWatch[\s\S]*?\}\s*while\s*\(cursor\)/,
@@ -195,7 +207,7 @@ test("Watch and Place use BrowserRouter links for the internal place-event path"
     /<Link[\s\S]*?className="watch-event-detail__action watch-event-detail__action--place"[\s\S]*?to=\{`\/places\/\$\{event\.place\.id\}\?eventId=/,
   );
 
-  assert.match(placeDetail, /<Link className="place-back-link" to="\/watch"/);
+  assert.match(placeDetail, /<Link className="hooma-back-link" to="\/watch"/);
   assert.match(
     placeDetail,
     /<Link className="place-event-row" key=\{event\.id\} to=\{`\/events\/\$\{event\.id\}`\}/,

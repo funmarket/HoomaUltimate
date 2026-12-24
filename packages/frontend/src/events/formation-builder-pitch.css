@@ -10,7 +10,8 @@
 }
 
 .formation-builder__selectors label,
-.formation-toolbar--builder > label:first-child {
+.formation-toolbar--builder > label:first-child,
+.formation-manager {
   display: grid;
   gap: 7px;
   color: var(--hooma-palette-muted);
@@ -21,7 +22,8 @@
 }
 
 .formation-builder__selectors select,
-.formation-toolbar--builder > label:first-child input {
+.formation-toolbar--builder > label:first-child input,
+.formation-manager select {
   width: 100%;
   min-height: 48px;
   border: 1px solid var(--hooma-field-outline);
@@ -356,11 +358,15 @@
   border-radius: 50%;
   color: #fff;
   background: #06100a;
-  box-shadow:
-    0 0 0 4px color-mix(in srgb, var(--formation-accent) 15%, transparent),
-    0 8px 16px rgba(0, 0, 0, 0.54);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.54);
   font-size: 0.78rem;
   font-weight: 950;
+}
+
+/* Out of flow, so a tall photo cannot stretch the marker over the badge and name. */
+.formation-slot__marker--game img {
+  position: absolute;
+  inset: 0;
 }
 
 .formation-slot__marker--game img,
@@ -415,11 +421,13 @@
   font-weight: 750;
 }
 
-.formation-slot--game:focus-within .formation-slot__marker--game,
-.formation-slot--game:hover .formation-slot__marker--game {
-  box-shadow:
-    0 0 0 5px color-mix(in srgb, var(--formation-accent) 22%, transparent),
-    0 9px 20px rgba(0, 0, 0, 0.58);
+.formation-slot--game:has(:focus-visible) .formation-slot__marker--game {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 3px;
+}
+
+.formation-slot__tap-target:focus-visible {
+  outline: none;
 }
 
 .formation-bench {

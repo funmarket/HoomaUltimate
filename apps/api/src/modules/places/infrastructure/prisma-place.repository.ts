@@ -1,4 +1,8 @@
 import {
+  geographicBoundsFilter,
+  type GeographicNearbyQuery,
+} from "@hooma/contracts/geolocation/nearby";
+import {
   PLACE_IMAGE_RECONCILE_TOPIC,
   placeImageObjectKey,
   placeManagedImagePath,
@@ -11,6 +15,7 @@ import type {
   PlaceSuggestionInput,
   PlaceSuggestionResult,
   PlaceUpdateInput,
+  PlaceVenueLocation,
   PlaceVenueLocationUpdateInput,
   PublicPlaceImage,
   PublicPlaceSummary,
@@ -30,7 +35,9 @@ import {
   lockCanonicalPlaceIdentity,
   suggestCanonicalPlace,
 } from "../boundary/canonical-place.persistence.js";
+import { AppError } from "../../../http/errors/app-error.js";
 import { lockActiveVerifiedPlaceOwner } from "../boundary/pitch-owner-authority.persistence.js";
+import type { PlaceReservationGuard } from "../boundary/place-reservation-guard.js";
 import {
   lockApprovedPlaceOwnershipLifecycle,
   lockPitchListingEditor,
@@ -50,21 +57,43 @@ function menuCreate(input: PlaceSuggestionInput["menuItems"]) {
   }));
 }
 
+function activeReservationsError(action: string): AppError {
+  return new AppError(
+    409,
+    "PLACE_ACTIVE_RESERVATIONS",
+    `Cannot ${action} while reservations have not ended. Cancel or complete them first.`,
+  );
+}
+
+/** Bounding-box candidates read before the true-radius trim; bounds the read, not the result. */
+const PUBLIC_NEARBY_CANDIDATE_LIMIT = 300;
+
+const publicPlacesWhere = {
+  moderationStatus: "APPROVED",
+  archivedAt: null,
+  discoveries: { some: { kind: "WATCH_SPOT" } },
+} satisfies Prisma.PlaceWhereInput;
+
 export class PrismaPlaceRepository implements PlaceRepository {
   constructor(
     private readonly db: PrismaClient,
     private readonly auditWriter: AuditWriter,
+    private readonly reservations: PlaceReservationGuard,
   ) {}
 
-  async listPublic(): Promise<readonly PublicPlaceSummary[]> {
+  async listPublic(nearby?: GeographicNearbyQuery): Promise<readonly PublicPlaceSummary[]> {
+    const where: Prisma.PlaceWhereInput = {
+      ...publicPlacesWhere,
+      ...(nearby ? geographicBoundsFilter(nearby, nearby.radiusKm) : {}),
+    };
     const places = await this.db.place.findMany({
-      where: {
-        moderationStatus: "APPROVED",
-        archivedAt: null,
-        discoveries: { some: { kind: "WATCH_SPOT" } },
+      where,
+      select: {
+        ...canonicalPlaceSelect,
+        ownerships: { where: { revokedAt: null }, select: { id: true }, take: 1 },
       },
-      select: canonicalPlaceSelect,
       orderBy: [{ city: "asc" }, { name: "asc" }],
+      ...(nearby ? { take: PUBLIC_NEARBY_CANDIDATE_LIMIT } : {}),
     });
     const images = places.length
       ? await this.db.placeImage.findMany({
@@ -73,7 +102,27 @@ export class PrismaPlaceRepository implements PlaceRepository {
         })
       : [];
     const byPlace = groupCanonicalPlaceImages(images);
-    return places.map((place) => canonicalPlaceSummary(place, byPlace.get(place.id) ?? []));
+    return places.map((place) => ({
+      ...canonicalPlaceSummary(place, byPlace.get(place.id) ?? []),
+      hasActiveVerifiedOwnership: place.ownerships.length > 0,
+    }));
+  }
+
+  async listHomePlaces(limit: number) {
+    const places = await this.db.place.findMany({
+      where: publicPlacesWhere,
+      select: {
+        ...canonicalPlaceSelect,
+        createdAt: true,
+        images: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: 1 },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      take: limit,
+    });
+    return places.map((row) => ({
+      place: canonicalPlaceSummary(row, row.images),
+      listedAt: row.createdAt,
+    }));
   }
 
   async suggest(userId: string, input: PlaceSuggestionInput): Promise<PlaceSuggestionResult> {
@@ -243,7 +292,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
     userId: string,
     placeId: string,
     input: PlaceVenueLocationUpdateInput,
-  ): Promise<PlaceVenueLocationUpdateInput | null> {
+  ): Promise<PlaceVenueLocation | null> {
     return this.db.$transaction(async (tx) => {
       if (!(await lockActiveVerifiedPlaceOwner(tx, placeId, userId))) return null;
 
@@ -251,9 +300,23 @@ export class PrismaPlaceRepository implements PlaceRepository {
         where: { id: placeId },
         select: { countryCode: true, timezone: true },
       });
+      // Automatic initialization never overwrites: any existing country or time zone is returned
+      // unchanged. The Place row is locked above, so concurrent initializers serialize here.
+      if (input.onlyIfUnset && (before.countryCode !== null || before.timezone !== null)) {
+        return before;
+      }
+      // Only an actual time-zone change is guarded: an existing reservation keeps its instant, but
+      // its venue-local meaning (opening hours, calendar day) would silently shift.
+      if (
+        before.timezone !== null &&
+        before.timezone !== input.timezone &&
+        (await this.reservations.lockAndHasUnendedReservations(tx, placeId))
+      ) {
+        throw activeReservationsError("change the venue time zone");
+      }
       const after = await tx.place.update({
         where: { id: placeId },
-        data: input,
+        data: { countryCode: input.countryCode, timezone: input.timezone },
         select: { countryCode: true, timezone: true },
       });
       await this.auditWriter.writeInTransaction(
@@ -274,7 +337,15 @@ export class PrismaPlaceRepository implements PlaceRepository {
   }
 
   async archive(placeId: string): Promise<void> {
-    await this.db.place.update({ where: { id: placeId }, data: { archivedAt: new Date() } });
+    await this.db.$transaction(async (tx) => {
+      // Place first, then its fields (the owner-mutation lock order), so archive serializes with
+      // booking creation and owner operations without deadlocking.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Place" WHERE "id" = ${placeId} FOR UPDATE`);
+      if (await this.reservations.lockAndHasUnendedReservations(tx, placeId)) {
+        throw activeReservationsError("archive the venue");
+      }
+      await tx.place.update({ where: { id: placeId }, data: { archivedAt: new Date() } });
+    });
   }
 
   async hasVerifiedOwnership(placeId: string, userId: string): Promise<boolean> {

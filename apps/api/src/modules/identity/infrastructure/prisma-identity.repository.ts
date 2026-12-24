@@ -2,6 +2,10 @@ import type { TelegramIdentityInput } from "@hooma/auth";
 import type { UserModerationStatus } from "@hooma/contracts";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { replaceProfilePhoto } from "./prisma-avatar.repository.js";
+import {
+  interfaceLanguageSchema,
+  type InterfaceLanguage,
+} from "@hooma/contracts/interface-language";
 import type { ProfileIdentity } from "@hooma/contracts/profile";
 import type {
   IdentityRepository,
@@ -16,7 +20,20 @@ import type {
 } from "../application/identity.repository.js";
 
 export class PrismaIdentityRepository implements IdentityRepository {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly publicTeamFilter: Prisma.TeamWhereInput,
+    private readonly countPublicPlayGames?: (userId: string) => Promise<number>,
+    private readonly playAttendanceTotals?: (
+      userId: string,
+    ) => Promise<{ attended: number; noShows: number }>,
+    private readonly playHoomaScore?: (userId: string) => Promise<{
+      overallRating: number;
+      scoreHasOutcomes: boolean;
+      goalsScored: number | null;
+      cardTotals: NonNullable<PublicProfileRecord["cardTotals"]>;
+    }>,
+  ) {}
 
   async createWebIdentity(input: {
     loginUsername: string;
@@ -214,18 +231,25 @@ export class PrismaIdentityRepository implements IdentityRepository {
     const presentation = await this.db.userPresentation.findUnique({
       where: { username },
       select: {
+        userId: true,
         username: true,
         displayName: true,
         photoUrl: true,
         bio: true,
+        refereeDirectoryOptIn: true,
         user: {
           select: {
             identities: true,
+            sanctionsReceived: {
+              where: activeDisableSanction(new Date()),
+              take: 1,
+              select: { id: true },
+            },
             playerProfile: {
               select: { skillLevel: true, preferredPositions: true, overallRating: true },
             },
             teamPlayers: {
-              where: { leftAt: null, active: true },
+              where: { leftAt: null, active: true, team: this.publicTeamFilter },
               orderBy: { joinedAt: "asc" },
               select: {
                 team: {
@@ -238,8 +262,27 @@ export class PrismaIdentityRepository implements IdentityRepository {
       },
     });
     if (!presentation) return null;
-    const identities = presentation.user.identities;
+    // Referee discovery and public card fields require a separate affirmative choice.
+    const identities = presentation.user.identities.filter((identity) => identity !== "REFEREE");
+    const refereeHireAvailable =
+      presentation.refereeDirectoryOptIn &&
+      presentation.user.identities.includes("REFEREE") &&
+      presentation.user.sanctionsReceived.length === 0;
+    const playGamesOrganized = await this.countPublicPlayGames?.(presentation.userId);
+    const playAttendance = await this.playAttendanceTotals?.(presentation.userId);
+    const playHoomaScore =
+      identities.includes("PLAYER") && presentation.user.playerProfile
+        ? await this.playHoomaScore?.(presentation.userId)
+        : undefined;
     return {
+      ...(playGamesOrganized !== undefined && { playGamesOrganized }),
+      ...(playAttendance !== undefined && { playAttendance }),
+      ...(refereeHireAvailable && { refereeHireAvailable: true as const }),
+      ...(playHoomaScore && {
+        cardTotals: playHoomaScore.cardTotals,
+        goalsScored: playHoomaScore.goalsScored,
+        scoreHasOutcomes: playHoomaScore.scoreHasOutcomes,
+      }),
       presentation: {
         username: presentation.username,
         displayName: presentation.displayName,
@@ -247,9 +290,52 @@ export class PrismaIdentityRepository implements IdentityRepository {
         bio: presentation.bio,
       },
       identities,
-      player: identities.includes("PLAYER") ? presentation.user.playerProfile : null,
+      player:
+        identities.includes("PLAYER") && presentation.user.playerProfile
+          ? {
+              ...presentation.user.playerProfile,
+              ...(playHoomaScore && { overallRating: playHoomaScore.overallRating }),
+            }
+          : null,
       teams: presentation.user.teamPlayers.map((row) => row.team),
     };
+  }
+
+  searchActivePresentations(query: string) {
+    // Prisma's LIKE filters accept wildcard syntax; a picker query is always literal.
+    const search = query.replace(/[\\%_]/g, "\\$&");
+    return this.db.userPresentation.findMany({
+      where: {
+        OR: [
+          { username: { startsWith: search, mode: "insensitive" } },
+          { displayName: { contains: search, mode: "insensitive" } },
+        ],
+        user: {
+          sanctionsReceived: { none: activeDisableSanction(new Date()) },
+        },
+      },
+      select: { username: true, displayName: true },
+      orderBy: { username: "asc" },
+      take: 12,
+    });
+  }
+
+  async listReferees(cursor?: string) {
+    const rows = await this.db.userPresentation.findMany({
+      where: {
+        refereeDirectoryOptIn: true,
+        user: {
+          identities: { has: "REFEREE" },
+          sanctionsReceived: { none: activeDisableSanction(new Date()) },
+        },
+        ...(cursor === undefined ? {} : { username: { gt: cursor } }),
+      },
+      select: { username: true, displayName: true, photoUrl: true },
+      orderBy: { username: "asc" },
+      take: 51,
+    });
+    const items = rows.slice(0, 50);
+    return { items, nextCursor: rows.length > 50 ? (items.at(-1)?.username ?? null) : null };
   }
 
   async findProfile(userId: string): Promise<ProfileRecord | null> {
@@ -259,7 +345,13 @@ export class PrismaIdentityRepository implements IdentityRepository {
         id: true,
         identities: true,
         presentation: {
-          select: { username: true, displayName: true, photoUrl: true, bio: true },
+          select: {
+            username: true,
+            displayName: true,
+            photoUrl: true,
+            bio: true,
+            refereeDirectoryOptIn: true,
+          },
         },
         playerProfile: {
           select: { skillLevel: true, preferredPositions: true, overallRating: true },
@@ -267,9 +359,11 @@ export class PrismaIdentityRepository implements IdentityRepository {
       },
     });
     if (!user?.presentation) return null;
+    const { refereeDirectoryOptIn, ...presentation } = user.presentation;
     return {
       id: user.id,
-      presentation: user.presentation,
+      presentation,
+      refereeDirectoryOptIn: user.identities.includes("REFEREE") && refereeDirectoryOptIn,
       identities: user.identities,
       player: user.identities.includes("PLAYER") ? user.playerProfile : null,
     };
@@ -296,6 +390,11 @@ export class PrismaIdentityRepository implements IdentityRepository {
           username: input.username,
           displayName: input.displayName,
           bio: input.bio,
+          ...(!input.identities.includes("REFEREE")
+            ? { refereeDirectoryOptIn: false }
+            : input.refereeDirectoryOptIn === undefined
+              ? {}
+              : { refereeDirectoryOptIn: input.refereeDirectoryOptIn }),
         },
       });
       await tx.user.update({
@@ -337,11 +436,48 @@ export class PrismaIdentityRepository implements IdentityRepository {
     });
   }
 
+  async getProfileVisibility(userId: string) {
+    return this.db.userPresentation.findUnique({
+      where: { userId },
+      select: {
+        showDriverStatusOnPublicProfile: true,
+        showDriverVehicleOnPublicProfile: true,
+        showPitchOwnershipOnPublicProfile: true,
+      },
+    });
+  }
+
+  async updateProfileVisibility(
+    userId: string,
+    input: {
+      showDriverStatusOnPublicProfile?: boolean | undefined;
+      showDriverVehicleOnPublicProfile?: boolean | undefined;
+      showPitchOwnershipOnPublicProfile?: boolean | undefined;
+    },
+  ): Promise<boolean> {
+    const updated = await this.db.userPresentation.updateMany({
+      where: { userId },
+      data: {
+        ...(input.showDriverStatusOnPublicProfile === undefined
+          ? {}
+          : { showDriverStatusOnPublicProfile: input.showDriverStatusOnPublicProfile }),
+        ...(input.showDriverVehicleOnPublicProfile === undefined
+          ? {}
+          : { showDriverVehicleOnPublicProfile: input.showDriverVehicleOnPublicProfile }),
+        ...(input.showPitchOwnershipOnPublicProfile === undefined
+          ? {}
+          : { showPitchOwnershipOnPublicProfile: input.showPitchOwnershipOnPublicProfile }),
+      },
+    });
+    return updated.count === 1;
+  }
+
   async findMe(userId: string): Promise<MeRecord | null> {
     const user = await this.db.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
+        interfaceLanguage: true,
         presentation: {
           select: { username: true, displayName: true, photoUrl: true, bio: true },
         },
@@ -441,9 +577,11 @@ export class PrismaIdentityRepository implements IdentityRepository {
       }
     }
 
+    const interfaceLanguage = interfaceLanguageSchema.safeParse(user.interfaceLanguage);
     return {
       id: user.id,
       presentation: user.presentation,
+      interfaceLanguage: interfaceLanguage.success ? interfaceLanguage.data : null,
       platformRoles: user.platformRoles.map(() => "PLATFORM_ADMIN" as const),
       managerCapabilities: user.appManagerGrants.map((grant) => grant.capability),
       moderation: moderationStatusFromRows(user.sanctionsReceived ?? [], new Date()),
@@ -457,6 +595,14 @@ export class PrismaIdentityRepository implements IdentityRepository {
       })),
       teams: [...teamMap.values()],
     };
+  }
+
+  async setInterfaceLanguage(userId: string, language: InterfaceLanguage): Promise<boolean> {
+    const result = await this.db.user.updateMany({
+      where: { id: userId },
+      data: { interfaceLanguage: language },
+    });
+    return result.count === 1;
   }
 
   async findModerationStatus(userId: string): Promise<UserModerationStatus> {
@@ -566,4 +712,12 @@ function isUniqueConstraintError(error: unknown): boolean {
     "code" in error &&
     (error as { code?: string }).code === "P2002"
   );
+}
+
+function activeDisableSanction(now: Date): Prisma.UserSanctionWhereInput {
+  return {
+    actionType: "ACCOUNT_DISABLED",
+    clearedAt: null,
+    OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+  };
 }

@@ -1,40 +1,70 @@
 import type { MouseEvent } from "react";
-import type { HomeGatewayItem } from "./home-gateways.js";
+import type { HomeGatewayId, HomeGatewayItem } from "./home-gateways.js";
+import { useHoomaTranslation } from "../i18n/instance.js";
 
 export interface HomeGatewayCardProps {
   readonly item: HomeGatewayItem;
   readonly onNavigate?: (href: string) => void;
 }
 
-function GatewayContent({ item }: HomeGatewayCardProps) {
+/** One cacheable same-origin sprite (apps/web/public); artwork only, never links or text. */
+const GATEWAY_ARTWORK = "/home-gateways/home-gateways.svg";
+const GATEWAY_SYMBOL: Record<HomeGatewayId, string> = {
+  hooma: "hooma",
+  teams: "teams",
+  pitch: "pitch",
+  spots: "places",
+  ride: "ride",
+  requests: "requests",
+};
+
+function Artwork({ className, symbol }: { className: string; symbol: string }) {
   return (
     <>
-      <img
-        className="home-gateway-card__image"
-        src={item.artwork}
-        alt=""
-        width={500}
-        height={650}
-        loading="lazy"
-        decoding="async"
-      />
+      {(["dark", "light"] as const).map((theme) => (
+        <svg
+          className={`${className} home-gateway-art--${theme}`}
+          aria-hidden="true"
+          focusable="false"
+          key={theme}
+        >
+          <use href={`${GATEWAY_ARTWORK}#hg-${symbol}-${theme}`} />
+        </svg>
+      ))}
+    </>
+  );
+}
+
+/** The feature name (label) is a product name and stays as written; the subtitle is translated. */
+function useGatewaySubtitle(item: HomeGatewayItem): string {
+  const { t } = useHoomaTranslation("home");
+  return t(`gateways.${item.id}`, { defaultValue: item.subtitle });
+}
+
+function GatewayContent({ item, subtitle }: { item: HomeGatewayItem; subtitle: string }) {
+  return (
+    <>
+      <Artwork className="home-gateway-card__frame" symbol="frame" />
+      <Artwork className="home-gateway-card__icon" symbol={GATEWAY_SYMBOL[item.id]} />
       <span className="home-gateway-card__title">{item.label}</span>
-      <span className="home-gateway-card__subtitle">{item.subtitle}</span>
+      <Artwork className="home-gateway-card__divider" symbol="divider" />
+      <span className="home-gateway-card__subtitle">{subtitle}</span>
     </>
   );
 }
 
 export function HomeGatewayCard({ item, onNavigate }: HomeGatewayCardProps) {
+  const subtitle = useGatewaySubtitle(item);
   if (item.availability === "coming-soon" || !item.href) {
     return (
       <button
         className="home-gateway-card home-gateway-card--disabled"
         type="button"
         disabled
-        aria-label={`${item.label}: ${item.subtitle}`}
+        aria-label={`${item.label}: ${subtitle}`}
         data-gateway={item.id}
       >
-        <GatewayContent item={item} />
+        <GatewayContent item={item} subtitle={subtitle} />
       </button>
     );
   }
@@ -61,7 +91,7 @@ export function HomeGatewayCard({ item, onNavigate }: HomeGatewayCardProps) {
         onNavigate(item.href!);
       }}
     >
-      <GatewayContent item={item} />
+      <GatewayContent item={item} subtitle={subtitle} />
     </a>
   );
 }

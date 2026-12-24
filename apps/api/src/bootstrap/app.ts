@@ -1,3 +1,4 @@
+import { deviceTimeZoneMiddleware } from "../http/time/device-timezone.js";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
@@ -31,6 +32,7 @@ export function createApp(config: ApiConfig, container: AppContainer) {
     "/api/v1",
     createApiRateLimitMiddleware(container.apiRateLimiter, { bucket: "member-preauth" }),
   );
+  app.use("/api/v1", deviceTimeZoneMiddleware);
   app.use("/api/v1", createMemberV1Router(container, config));
   app.use(errorHandler);
   return app;

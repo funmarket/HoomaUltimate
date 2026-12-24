@@ -1,8 +1,26 @@
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
+import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
+import { locationReverseInputSchema } from "./geolocation.js";
+export { ISO_3166_ALPHA_2_CODES } from "./iso-3166-alpha-2.js";
+import {
+  playPitchSurfaceSchema,
+  playPitchContributionSchema,
+  playShareAudienceSchema,
+  playDisplayFrequencySchema,
+} from "./events.js";
+import { isIanaTimeZone } from "./time/iana-time-zone.js";
 import { platformManagerCapabilitySchema } from "./platform-admin.js";
+import { interfaceLanguageSchema } from "./interface-language.js";
 import { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
-export { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
+export {
+  FOOTBALL_FORMAT_PLAYER_COUNTS,
+  FOOTBALL_FORMATS,
+  footballFormatLabel,
+  footballFormatSchema,
+} from "./football-format.js";
+export { TEAM_POSITION_ROLES, teamFormationSchema, teamLineupSlotSchema } from "./teams.js";
+import { teamFormationSchema, teamLineupSlotSchema } from "./teams.js";
 export type { FootballFormatInput } from "./football-format.js";
 export * from "./page-banner.js";
 
@@ -18,6 +36,12 @@ export const usernameSchema = z
   .min(3)
   .max(64)
   .regex(/^[a-zA-Z0-9_.-]+$/);
+
+export const refereeUsernameSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/^@/, ""))
+  .pipe(usernameSchema);
 
 export const displayNameSchema = z.string().trim().min(2).max(120);
 
@@ -61,6 +85,8 @@ export const meResponseSchema = z.object({
     bio: z.string().nullable(),
   }),
   transports: z.array(z.enum(["web", "telegram"])),
+  /** The account's explicit interface-language choice; null until the person picks one. */
+  interfaceLanguage: interfaceLanguageSchema.nullable().optional().default(null),
   platformRoles: z.array(z.literal("PLATFORM_ADMIN")),
   managerCapabilities: z.array(platformManagerCapabilitySchema).optional().default([]),
   communities: z.array(
@@ -147,38 +173,6 @@ export const teamAssistantSchema = z.object({
 
 export const TEAM_STANDARD_FORMATIONS = ["4-3-3", "4-4-2", "4-2-3-1", "3-5-2", "3-4-3"] as const;
 
-export const TEAM_POSITION_ROLES = [
-  "GK",
-  "CB",
-  "FB",
-  "WB",
-  "DM",
-  "CM",
-  "AM",
-  "W",
-  "ST",
-  "ANY",
-] as const;
-
-export const teamFormationSchema = z
-  .string()
-  .trim()
-  .min(3)
-  .max(20)
-  .regex(
-    /^\d+(?:-\d+){1,4}$/,
-    "Formation must use numbers separated by hyphens, for example 4-3-3 or 4-2-3-1",
-  );
-
-export const teamLineupSlotSchema = z.object({
-  teamPlayerId: z.string().min(1).optional().nullable(),
-  position: z.enum(TEAM_POSITION_ROLES),
-  x: z.number().min(0).max(100),
-  y: z.number().min(0).max(100),
-  isStarter: z.boolean().default(true),
-  sortOrder: z.number().int().min(0).max(50).default(0),
-});
-
 export const teamLineupSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -249,13 +243,6 @@ export const teamChallengeCreateSchema = z
         message: "Choose a HOOMA Pitch or add a game location, not both",
       });
     }
-    if (!input.placeId && input.address && !input.venueName) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["venueName"],
-        message: "A location name is required when an address is provided",
-      });
-    }
   });
 export const teamChallengeMessageSchema = z.object({
   body: z.string().trim().min(1).max(1000),
@@ -319,38 +306,102 @@ export const eventCreateSchema = z
   .object({
     communityId: z.string().min(1).optional().nullable(),
     placeId: z.string().min(1).optional().nullable(),
+    pitchBookingId: z.string().min(1).optional().nullable(),
     type: eventTypeSchema.default("PLAY"),
-    title: z.string().trim().min(2).max(220),
+    title: z.string().trim().max(220).default(""),
     description: z.string().trim().max(1200).optional().nullable(),
     startsAt: z.string().datetime(),
     endsAt: z.string().datetime().optional().nullable(),
-    timezone: z.string().trim().min(1).max(80).default("Africa/Tunis"),
+    // The client sends the zone of the venue or device; no country default is assumed.
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .refine(isIanaTimeZone, "Timezone must be a valid IANA timezone"),
     venueName: z.string().trim().max(120).optional().nullable(),
     address: z.string().trim().max(240).optional().nullable(),
     capacity: z.number().int().positive().max(1000).optional().nullable(),
     waitlistEnabled: z.boolean().default(true),
     entryFeeMinor: z.number().int().min(0).max(100_000_000).default(0),
     currency: z.string().trim().length(3).default("TND"),
+    /** Extra weekly copies of a Play game, created as ordinary independent games. */
+    repeatWeeks: z.number().int().min(0).max(11).default(0),
     play: z
       .object({
-        pitchType: playPitchTypeSchema,
+        displayFrequency: playDisplayFrequencySchema.optional(),
+        pitchType: playPitchTypeSchema.optional(),
+        pitchSurface: playPitchSurfaceSchema.optional(),
+        venueCountryCode: z.string().refine(isIso3166Alpha2).optional(),
+        /** Exact point for an Other location game, placed on the map; both coordinates or none. */
+        venuePin: locationReverseInputSchema.optional().nullable(),
+        pitchContribution: playPitchContributionSchema.optional(),
+        audience: playShareAudienceSchema.optional(),
+        shareToHomeNow: z.boolean().optional(),
         skillLevel: skillLevelSchema.default("MIXED"),
         format: footballFormatSchema,
         visibility: playEventVisibilitySchema.default("OPEN"),
+        reconfirmationEnabled: z.boolean().default(false),
+        // Stored handles are lowercase, so a typed handle resolves in any case.
+        refereeUsername: refereeUsernameSchema.transform((value) => value.toLowerCase()).optional(),
+        refereeSelf: z.boolean().optional(),
+      })
+      .refine((play) => !(play.refereeSelf && play.refereeUsername), {
+        message: "Choose yourself or one HOOMA username as referee, not both",
+        path: ["refereeSelf"],
       })
       .optional()
       .nullable(),
     watch: watchEventDetailsSchema.optional().nullable(),
   })
   .superRefine((input, context) => {
+    if (input.play?.visibility === "PRIVATE" && input.play.shareToHomeNow) {
+      context.addIssue({
+        code: "custom",
+        path: ["play", "shareToHomeNow"],
+        message: "Private games cannot be shared to HOOMA NOW",
+      });
+    }
+    if (input.play?.venuePin && (input.type !== "PLAY" || input.placeId || !input.address)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["play", "venuePin"],
+        message: "A map pin needs an address, and no HOOMA Pitch",
+      });
+    }
+    if (input.play?.displayFrequency && input.repeatWeeks > 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["repeatWeeks"],
+        message: "A match frequency label cannot create extra games",
+      });
+    }
+    if (
+      input.play?.visibility === "PRIVATE" &&
+      input.play.audience?.kind !== undefined &&
+      input.play.audience.kind !== "EVERYONE"
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["play", "audience"],
+        message: "A private match cannot be shared to a community",
+      });
+    }
+    if (input.repeatWeeks > 0 && (input.type !== "PLAY" || input.pitchBookingId)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["repeatWeeks"],
+        message: "Only a Play game outside a pitch reservation can repeat weekly",
+      });
+    }
+    if ((input.title || input.type === "WATCH") && input.title.length < 2) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["title"],
+        message: "A title must have at least two characters",
+      });
+    }
     if (input.type === "PLAY") {
-      if (!input.communityId) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["communityId"],
-          message: "Community is required for PLAY events",
-        });
-      }
       if (!input.play) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
@@ -358,18 +409,36 @@ export const eventCreateSchema = z
           message: "Play details are required for PLAY events",
         });
       }
+      if (
+        input.play?.visibility === "PRIVATE" &&
+        input.play.audience &&
+        input.play.audience.kind !== "EVERYONE"
+      ) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["play", "audience"],
+          message: "Private matches cannot be shared to a community",
+        });
+      }
+      if (input.play && !input.play.pitchType && !input.play.pitchSurface) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["play", "pitchSurface"],
+          message: "Choose a pitch surface",
+        });
+      }
+      if (input.play?.pitchContribution && !input.placeId && !input.address) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["address"],
+          message: "Choose a HOOMA Pitch or set a location",
+        });
+      }
       if (input.placeId && (input.venueName || input.address)) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["placeId"],
           message: "Choose a HOOMA Pitch or add a game location, not both",
-        });
-      }
-      if (!input.placeId && input.address && !input.venueName) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["venueName"],
-          message: "A location name is required when an address is provided",
         });
       }
       if (input.watch) {
@@ -423,18 +492,33 @@ export const eventUpdateSchema = z.object({
   description: z.string().trim().max(1200).optional().nullable(),
   startsAt: z.string().datetime().optional(),
   endsAt: z.string().datetime().optional().nullable(),
-  timezone: z.string().trim().min(1).max(80).optional(),
+  timezone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .refine(isIanaTimeZone, "Timezone must be a valid IANA timezone")
+    .optional(),
   venueName: z.string().trim().max(120).optional().nullable(),
   address: z.string().trim().max(240).optional().nullable(),
   capacity: z.number().int().positive().max(1000).optional().nullable(),
   waitlistEnabled: z.boolean().optional(),
-  play: z.object({ visibility: playEventVisibilitySchema }).optional(),
+  play: z
+    .object({
+      visibility: playEventVisibilitySchema.optional(),
+      reconfirmationEnabled: z.boolean().optional(),
+      /** Re-pin an Other location game; null clears the pin; absent keeps it (cleared by an address change). */
+      venuePin: locationReverseInputSchema.nullable().optional(),
+    })
+    .optional(),
   watch: watchEventDetailsSchema.optional(),
 });
 export const eventFormationSchema = z.object({
   name: z.string().trim().min(1).max(80),
   format: footballFormatSchema,
   published: z.boolean().default(false),
+  /** The saved record the editor started from; a changed save is refused if a newer one exists. */
+  baseRecordId: z.string().min(1).optional().nullable(),
   slots: z
     .array(
       z.object({
@@ -448,6 +532,7 @@ export const eventFormationSchema = z.object({
     )
     .max(30),
 });
+export const eventLineupManagerSchema = z.object({ userId: z.string().min(1) });
 export const eventCheckInSchema = z.object({
   latitude: z.number().min(-90).max(90).optional().nullable(),
   longitude: z.number().min(-180).max(180).optional().nullable(),

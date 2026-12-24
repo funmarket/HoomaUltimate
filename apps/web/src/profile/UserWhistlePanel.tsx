@@ -1,149 +1,187 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { prepareInterfaceOverlay, useHoomaTranslation } from "@hooma/ui/i18n";
 import {
-  createProfileApi,
-  emptyWhistleList,
-  mergeNewestWhistlePage,
-  mergeOlderWhistlePage,
-  useHoomaFrontend,
+  useInboxText,
+  whistleComposerCopy,
+  whistleRoomCopy,
+} from "../notifications/use-inbox-text";
+import type { WhistleDraft, HoomaGPreset } from "@hooma/contracts/whistle";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useWhistleConversation,
   WhistleAction,
   WhistleRoom,
-  type WhistleList,
-} from "@hooma/frontend";
-
-const MAX_GRAPHEMES = 33;
-
-function graphemeCount(value: string): number {
-  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-  return Array.from(segmenter.segment(value)).length;
-}
+  WhistleComposer,
+} from "@hooma/frontend/whistle";
+import { createProfileApi } from "@hooma/frontend/profile";
+import { useHoomaFrontend } from "@hooma/frontend/shell";
+import { useAccount } from "../account/AccountProvider";
 
 export function UserWhistlePanel({
   username,
   recipientName,
+  compact = false,
+  triggerClassName,
+  initiallyOpen = false,
 }: {
   readonly username: string;
   readonly recipientName: string;
+  readonly compact?: boolean;
+  readonly initiallyOpen?: boolean;
+  readonly triggerClassName?: string | undefined;
 }) {
-  const { api, transport, protectedError } = useHoomaFrontend();
-  const profileApi = useMemo(() => createProfileApi(transport), [transport]);
-  const [isSelf, setIsSelf] = useState<boolean | null>(null);
-  const [open, setOpen] = useState(false);
-  const [feed, setFeed] = useState<WhistleList>(() => emptyWhistleList());
-  const [body, setBody] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [loadingOlder, setLoadingOlder] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  const count = graphemeCount(body);
-
+  const { me, loading } = useAccount();
+  const { t: profileText, language } = useHoomaTranslation("profile");
   useEffect(() => {
-    let active = true;
-    void api.identity
-      .meOptional()
-      .then((me) => {
-        if (active) setIsSelf(me?.presentation.username === username);
-      })
-      .catch(() => {
-        if (active) setIsSelf(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [api, username]);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const next = await profileApi.directWhistles(username);
-      setFeed((current) => mergeNewestWhistlePage(current, next));
-      setError("");
-    } catch (reason) {
-      setError(protectedError(reason, "Could not load direct Whistles"));
-    } finally {
-      setLoading(false);
+    if (compact && language === "ar") {
+      void prepareInterfaceOverlay("inbox", language).catch(() => undefined);
     }
-  }, [profileApi, protectedError, username]);
+  }, [compact, language]);
+  const { authenticationHref } = useHoomaFrontend();
 
-  async function loadOlder() {
-    const cursor = feed.nextCursor;
-    if (!cursor || loadingOlder) return;
-    setLoadingOlder(true);
-    try {
-      const older = await profileApi.directWhistles(username, cursor);
-      setFeed((current) => mergeOlderWhistlePage(current, older));
-      setError("");
-    } catch (reason) {
-      setError(protectedError(reason, "Could not load older direct Whistles"));
-    } finally {
-      setLoadingOlder(false);
-    }
+  if (me?.presentation.username === username || (!me && loading)) return null;
+  if (!me) {
+    const href = authenticationHref(`/profile/${encodeURIComponent(username)}`);
+    return href ? (
+      <a className={triggerClassName ?? "hooma-outline-control"} href={href}>
+        {compact && language === "ar" ? `${profileText("signIn")} · صفارة` : "Sign in to Whistle"}
+      </a>
+    ) : null;
   }
+  return (
+    <DirectWhistle
+      key={JSON.stringify([me.id, username])}
+      username={username}
+      recipientName={recipientName}
+      compact={compact}
+      triggerClassName={triggerClassName}
+      initiallyOpen={initiallyOpen}
+    />
+  );
+}
 
-  async function openPanel() {
-    setOpen(true);
-    await load();
-  }
+function DirectWhistle({
+  username,
+  recipientName,
+  compact,
+  triggerClassName,
+  initiallyOpen,
+}: {
+  username: string;
+  recipientName: string;
+  compact: boolean;
+  initiallyOpen: boolean;
+  triggerClassName?: string | undefined;
+}) {
+  const { transport } = useHoomaFrontend();
+  const { t, language } = useInboxText();
+  const arabicCard = compact && language === "ar";
+  const recipientLabel = arabicCard
+    ? t("playerCardWhistleRecipient", "صفر ل{{name}}", { name: recipientName })
+    : `Whistle ${recipientName}`;
+  const profileApi = useMemo(() => createProfileApi(transport), [transport]);
+  const [open, setOpen] = useState(initiallyOpen);
+  const list = useCallback(
+    (cursor?: string) => profileApi.directWhistles(username, cursor),
+    [profileApi, username],
+  );
+  const send = useCallback(
+    (body: WhistleDraft) => profileApi.sendDirectWhistle(username, body),
+    [profileApi, username],
+  );
+  const sendHoomaG = useCallback((hoomaG: HoomaGPreset) => send({ hoomaG }), [send]);
+  const {
+    feed,
+    body,
+    setBody,
+    loading,
+    loadingOlder,
+    sending,
+    error,
+    loadOlder,
+    submit,
+    sendPreset,
+    animatedWhistleId,
+  } = useWhistleConversation({ list, send, sendHoomaG, enabled: open });
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!body.trim() || count > MAX_GRAPHEMES || sending || feed.remainingToday <= 0) return;
-    setSending(true);
-    setError("");
-    try {
-      await profileApi.sendDirectWhistle(username, body);
-      setBody("");
-      await load();
-    } catch (reason) {
-      setError(protectedError(reason, "Could not send Whistle"));
-    } finally {
-      setSending(false);
-    }
-  }
-
-  if (isSelf !== false) return null;
-
-  if (!open) {
+  if (!open && !compact) {
     return (
-      <div className="profile-edit-form profile-inline-state">
-        <span className="muted">Send a short private signal that disappears at the UTC reset.</span>
-        <WhistleAction type="button" label="Open Whistle" onClick={() => void openPanel()} />
+      <div className="profile-whistle">
+        <span className="muted">
+          Send a short private signal that disappears at the sender’s daily reset.
+        </span>
+        <WhistleAction
+          className="profile-whistle-trigger"
+          type="button"
+          label="Open Whistle"
+          onClick={() => setOpen(true)}
+        />
       </div>
     );
   }
 
-  return (
-    <div className="profile-edit-form" aria-label={`Direct Whistle with ${recipientName}`}>
+  const conversation = (
+    <div
+      className={compact ? "profile-whistle profile-whistle--sheet" : "profile-whistle"}
+      aria-label={arabicCard ? recipientLabel : `Direct Whistle with ${recipientName}`}
+    >
+      {compact ? (
+        <div className="profile-whistle__heading">
+          <h3>{arabicCard ? t("playerCardWhistleTitle", "صفارة حومة") : recipientLabel}</h3>
+          <button
+            type="button"
+            aria-label={arabicCard ? t("close", "Close Whistle") : "Close Whistle"}
+            onClick={() => setOpen(false)}
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
       <WhistleRoom
+        animatedWhistleId={animatedWhistleId}
         items={feed.items}
         loading={loading}
-        emptyText="No Whistles between you today."
+        emptyText={
+          arabicCard
+            ? t("emptyBoardConversation", "No Whistles between you today.")
+            : "No Whistles between you today."
+        }
+        {...(arabicCard && { text: whistleRoomCopy(t) })}
         hasOlder={Boolean(feed.nextCursor)}
         loadingOlder={loadingOlder}
         onLoadOlder={() => void loadOlder()}
       />
 
-      <form onSubmit={submit}>
-        <label>
-          <span>Whistle {recipientName}</span>
-          <input
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-            placeholder={`Whistle ${recipientName}`}
-            aria-describedby="user-whistle-count"
-          />
-        </label>
-        <small id="user-whistle-count" className={count > MAX_GRAPHEMES ? "is-over" : ""}>
-          {count}/{MAX_GRAPHEMES} graphemes · {feed.remainingToday}/11 left today
-        </small>
-        <WhistleAction
-          type="submit"
-          label={sending ? "Sending…" : "Whistle"}
-          trailing={`${feed.remainingToday}/11`}
-          disabled={!body.trim() || count > MAX_GRAPHEMES || sending || feed.remainingToday <= 0}
-        />
-      </form>
+      <WhistleComposer
+        onSelectPreset={sendPreset}
+        pickerError={error}
+        label={recipientLabel}
+        placeholder={recipientLabel}
+        {...(arabicCard && { text: whistleComposerCopy(t) })}
+        value={body}
+        onChange={setBody}
+        onSubmit={submit}
+        sending={sending}
+        remaining={feed.remainingToday}
+        variant="direct"
+        compact={compact}
+      />
 
       {error ? <p role="alert">{error}</p> : null}
     </div>
+  );
+
+  if (!compact) return conversation;
+  return (
+    <>
+      <button
+        type="button"
+        className={triggerClassName ?? "hooma-outline-control hooma-outline-control--primary"}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {arabicCard ? t("whistle", "صفارة") : "Whistle"}
+      </button>
+      {open ? conversation : null}
+    </>
   );
 }

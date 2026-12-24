@@ -1,3 +1,8 @@
+import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import {
+  withinRadiusNearestFirst,
+  type GeographicNearbyQuery,
+} from "@hooma/contracts/geolocation/nearby";
 import {
   placePitchListingUpdateSchema,
   placeUpdateSchema,
@@ -17,6 +22,8 @@ import {
 } from "./external-place-image-resolver.js";
 import type { PlaceModerationDecision, PlaceRepository } from "./place.repository.js";
 
+const PUBLIC_NEARBY_RESULT_LIMIT = 100;
+
 export class PlaceService {
   constructor(
     private readonly repository: PlaceRepository,
@@ -24,8 +31,20 @@ export class PlaceService {
     private readonly imageResolver: ExternalPlaceImageResolver,
   ) {}
 
+  listHomePlaces(limit: number) {
+    return this.repository.listHomePlaces(limit);
+  }
+
   listPublic() {
     return this.repository.listPublic();
+  }
+
+  /** Public approved Places within the radius of an explicit device position, nearest first. */
+  async listPublicNearby(query: GeographicNearbyQuery) {
+    const candidates = await this.repository.listPublic(query);
+    return withinRadiusNearestFirst(candidates, query, query.radiusKm, (place) =>
+      isGeographicCoordinates(place) ? place : null,
+    ).slice(0, PUBLIC_NEARBY_RESULT_LIMIT);
   }
 
   async getPublic(placeId: string) {

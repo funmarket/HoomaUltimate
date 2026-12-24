@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { pitchOperationsHost } from "./helpers/pitch-operations-host.ts";
 import {
   pitchCalendarDateLabel,
   pitchCalendarToday,
@@ -76,7 +77,7 @@ test("a slower response for the previous Pitch field cannot overwrite the select
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchOwnerCalendar, {
+        await pitchOperationsHost(React, PitchOwnerCalendar, {
           placeId: "place-1",
           venueTimeZone: "Africa/Tunis",
         }),

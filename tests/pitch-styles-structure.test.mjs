@@ -21,7 +21,7 @@ function normalize(node) {
   throw new Error(`Unexpected CSS node ${node.type}`);
 }
 
-test("Pitch style segments compile in the exact pre-extraction cascade order", async () => {
+test("Pitch style segments preserve their governed imports and reviewed cascade", async () => {
   const pitchEntry = new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url);
   const detailEntry = new URL("../packages/frontend/src/pitch/pitch-detail.css", import.meta.url);
   const [pitchIndex, detailIndex, frontendIndex] = await Promise.all([
@@ -36,7 +36,7 @@ test("Pitch style segments compile in the exact pre-extraction cascade order", a
     (match) => match[1],
   );
 
-  assert.equal(pitchImports.length, 9);
+  assert.equal(pitchImports.length, 10);
   assert.equal(detailImports.length, 1);
   assert.deepEqual(pitchImports.slice(0, 6), [
     "./pitch-layout.css",
@@ -50,6 +50,7 @@ test("Pitch style segments compile in the exact pre-extraction cascade order", a
     "./pitch-calendar.css",
     "./pitch-booking-operations.css",
     "./pitch-correction-ui.css",
+    "./pitch-manage-dashboard.css",
   ]);
   assert.deepEqual(detailImports, ["./pitch-detail-bookings.css"]);
   assert.doesNotMatch(pitchIndex + detailIndex, /pitch-(?:detail-)?part-\d{2}-/);
@@ -60,14 +61,16 @@ test("Pitch style segments compile in the exact pre-extraction cascade order", a
   assert.doesNotMatch(frontendIndex, /pitch-bookings\.css/);
 
   const roots = [
-    postcss.parse(await readPitchCss(pitchEntry, ["./pitch-correction-ui.css"])),
+    postcss.parse(
+      await readPitchCss(pitchEntry, ["./pitch-correction-ui.css", "./pitch-manage-dashboard.css"]),
+    ),
     postcss.parse(await readPitchCss(detailEntry)),
   ];
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  assert.equal(cascade.length, 295);
+  assert.equal(cascade.length, 391);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "25bce8d7ea673f2ce4149ebe6fb33ebfc325d6de8f97ff4efe67337545c35465",
-    "ordered selectors, declarations, media blocks, and cascade match the pre-extraction source",
+    "fab6760f0315886726341f20585cd10c9b1dfae1c6b23066a91bad02042dee6f",
+    "ordered selectors, declarations, media blocks and cascade retain the reviewed Pitch presentation",
   );
 });

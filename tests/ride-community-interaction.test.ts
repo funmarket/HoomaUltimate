@@ -10,7 +10,9 @@ function serviceFor(input: {
   readonly requesterUserId?: string | null;
 }) {
   const repository: RideCommunityInteractionRepository = {
-    async getActiveCommunityRequest() {
+    async getActiveCommunityRequest(query) {
+      // The read itself enforces the viewer's membership, not only the service check before it.
+      assert.equal(query.viewerUserId, "viewer-1");
       return input.requesterUserId ? { requesterUserId: input.requesterUserId } : null;
     },
   };
@@ -46,12 +48,14 @@ test("community Ride interaction returns canonical requester presentation", asyn
     photoUrl: null,
   });
   assert.equal(result.canWhistle, true);
+  assert.equal(result.isRequester, false);
 });
 
-test("community Ride interaction prevents Whistling yourself", async () => {
+test("community Ride interaction lets the owner post on their own public board", async () => {
   const service = serviceFor({ requesterUserId: "viewer-1" });
   const result = await service.getRequestInteraction("viewer-1", "community-1", "request-1");
-  assert.equal(result.canWhistle, false);
+  assert.equal(result.canWhistle, true);
+  assert.equal(result.isRequester, true);
 });
 
 test("community Ride interaction requires active viewer membership", async () => {

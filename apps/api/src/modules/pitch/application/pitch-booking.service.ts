@@ -1,10 +1,14 @@
 import {
   PITCH_BOOKING_PRICE_CHANGED_CODE,
   PITCH_BOOKING_QUOTE_REQUIRED_CODE,
+  pitchBookingCancelSchema,
   pitchBookingCreateSchema,
   pitchBookingHistoryQuerySchema,
+  pitchPlaceBookingQuerySchema,
+  type PitchBookingCancelInput,
   type PitchBookingCreateInput,
   type PitchBookingHistoryQuery,
+  type PitchPlaceBookingQuery,
   type PitchBookingSummary,
   type PitchRentalQuote,
   type PitchRentalQuoteRequest,
@@ -96,6 +100,12 @@ export class PitchBookingService {
         );
       case "RESOURCE_NOT_FOUND":
         throw new PitchBookingError(404, "PITCH_RESOURCE_NOT_FOUND", "Pitch resource not found");
+      case "UNCONFIRMED_LIMIT_REACHED":
+        throw new PitchBookingError(
+          409,
+          "PITCH_UNCONFIRMED_LIMIT_REACHED",
+          "You already have the maximum number of reservations waiting for venue confirmation",
+        );
       case "IDEMPOTENCY_KEY_REUSED":
         throw new PitchBookingError(
           409,
@@ -125,8 +135,16 @@ export class PitchBookingService {
     return result.page;
   }
 
-  async listPlaceBookings(userId: string, placeId: string, input: PitchBookingHistoryQuery) {
-    const query = pitchBookingHistoryQuerySchema.parse(input);
+  async countAwaitingPlaceBookings(userId: string, placeId: string) {
+    const awaitingCount = await this.repository.countAwaitingForPlaceOwner(userId, placeId);
+    if (awaitingCount === null) {
+      throw new PitchBookingError(404, "PITCH_BOOKING_NOT_FOUND", "Pitch booking page not found");
+    }
+    return { awaitingCount };
+  }
+
+  async listPlaceBookings(userId: string, placeId: string, input: PitchPlaceBookingQuery) {
+    const query = pitchPlaceBookingQuerySchema.parse(input);
     const result = await this.repository.listForPlaceOwner(userId, placeId, query);
     if (result.kind === "INVALID_CURSOR") this.throwInvalidCursor();
     if (result.kind === "ACCESS_DENIED") {
@@ -147,14 +165,82 @@ export class PitchBookingService {
         "This booking cannot be marked paid",
       );
     }
-    if (result.kind === "CASH_DEADLINE_PASSED") {
-      throw new PitchBookingError(
-        409,
-        "PITCH_CASH_CONFIRMATION_DEADLINE_PASSED",
-        "The Cash reservation deadline has passed",
-      );
-    }
     return { kind: result.kind } as const;
+  }
+
+  async confirmBooking(userId: string, bookingId: string) {
+    const result = await this.repository.confirmBooking(userId, bookingId, this.now());
+    this.assertLifecycleDone(
+      result,
+      "PITCH_BOOKING_NOT_CONFIRMABLE",
+      "This booking cannot be confirmed",
+    );
+    return { kind: "CONFIRMED" } as const;
+  }
+
+  async cancelBooking(userId: string, bookingId: string, input: PitchBookingCancelInput) {
+    const parsed = pitchBookingCancelSchema.parse(input ?? {});
+    const result = await this.repository.cancelBooking(
+      userId,
+      bookingId,
+      this.now(),
+      parsed.reason,
+    );
+    this.assertLifecycleDone(
+      result,
+      "PITCH_BOOKING_NOT_CANCELLABLE",
+      "This booking can no longer be cancelled",
+    );
+    return { kind: "CANCELLED" } as const;
+  }
+
+  async markNoShow(userId: string, bookingId: string) {
+    const result = await this.repository.markNoShow(userId, bookingId, this.now());
+    this.assertLifecycleDone(
+      result,
+      "PITCH_BOOKING_NO_SHOW_NOT_ALLOWED",
+      "A no-show cannot be recorded for this booking",
+    );
+    return { kind: "NO_SHOW_RECORDED" } as const;
+  }
+
+  async withdrawNoShow(userId: string, bookingId: string) {
+    const result = await this.repository.withdrawNoShow(userId, bookingId, this.now());
+    this.assertLifecycleDone(
+      result,
+      "PITCH_BOOKING_NO_SHOW_NOT_ALLOWED",
+      "This no-show warning cannot be withdrawn",
+    );
+    return { kind: "NO_SHOW_WITHDRAWN" } as const;
+  }
+
+  async getCustomerStanding(userId: string) {
+    const warning = await this.repository.findActiveNoShowWarning(userId, this.now());
+    return {
+      noShowWarning: warning
+        ? {
+            reason: "PREVIOUS_NO_SHOW" as const,
+            issuedAt: warning.issuedAt.toISOString(),
+            expiresAt: warning.expiresAt.toISOString(),
+          }
+        : null,
+    };
+  }
+
+  /** Narrow reader for Play's Player Card: only whether a warning is active, never its reservation. */
+  playersWithActiveNoShowWarning(userIds: string[]) {
+    return this.repository.activeNoShowWarningUserIds(userIds, this.now());
+  }
+
+  private assertLifecycleDone(
+    result: { readonly kind: "DONE" | "NOT_FOUND" | "NOT_ALLOWED" },
+    code: string,
+    message: string,
+  ): void {
+    if (result.kind === "NOT_FOUND") {
+      throw new PitchBookingError(404, "PITCH_BOOKING_NOT_FOUND", "Pitch booking not found");
+    }
+    if (result.kind === "NOT_ALLOWED") throw new PitchBookingError(409, code, message);
   }
 
   private throwInvalidCursor(): never {

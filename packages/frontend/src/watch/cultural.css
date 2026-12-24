@@ -50,7 +50,7 @@
 
 :root[data-theme="light"] .watch-kind-tabs {
   --watch-menu-gold: var(--app-gold);
-  --watch-menu-green: var(--app-accent);
+  --watch-menu-green: var(--app-text-strong);
   --watch-menu-cream: var(--app-text-strong);
   border-color: var(--app-outline);
   background: var(--app-subtle);
@@ -58,12 +58,12 @@
 }
 
 :root[data-theme="light"] .watch-kind-tab {
-  background: transparent;
+  background: #eee6ff;
   color: var(--app-text-secondary);
 }
 
 :root[data-theme="light"] :is(.watch-kind-tab.is-active, .watch-kind-tab[aria-pressed="true"]) {
-  background: var(--app-accent);
+  background: var(--hooma-palette-violet);
   color: var(--hooma-paper-on-accent);
 }
 

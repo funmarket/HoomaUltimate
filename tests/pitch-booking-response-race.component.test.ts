@@ -79,6 +79,9 @@ test("an obsolete successful booking response cannot overwrite a newer URL searc
       ),
     );
     fireEvent.click(await view.findByRole("button", { name: "Reserve this time" }));
+    fireEvent.change(await view.findByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
     fireEvent.click(await view.findByRole("button", { name: "Confirm free reservation" }));
     await waitFor(() => assert.equal(bookingRequestCount, 1));
 
@@ -89,8 +92,7 @@ test("an obsolete successful booking response cannot overwrite a newer URL searc
     );
     releaseBooking(Response.json({ id: "committed-booking" }));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(view.queryByText("Your reservation is confirmed."), null);
-    assert.equal(view.queryByRole("link", { name: "View reservation details" }), null);
+    assert.equal(dom.window.location.pathname, "/pitch");
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;

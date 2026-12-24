@@ -1,5 +1,9 @@
 import { z } from "zod";
+import { locationSearchInputSchema, type DrivingRoute } from "./geolocation.js";
+import type { GeographicCoordinates } from "./geolocation/coordinates.js";
 import { cashCurrencySchema } from "./money.js";
+import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
+export { ISO_3166_ALPHA_2_CODES as RIDE_REGISTRATION_COUNTRY_CODES } from "./iso-3166-alpha-2.js";
 
 const idSchema = z.string().trim().min(1);
 const areaLabelSchema = z.string().trim().min(1).max(160);
@@ -14,11 +18,23 @@ const privateLocationSchema = z
   .strict();
 
 export const ridePrivateLocationInputSchema = privateLocationSchema;
+
+/**
+ * A pickup or origin supplied as a canonical reference. The server resolves it to the
+ * private coordinate fields and stores only the reference for provenance.
+ */
+export const ridePickupReferenceInputSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("PLACE"), placeId: z.string().trim().min(1) }).strict(),
+  z.object({ type: z.literal("EVENT"), eventId: z.string().trim().min(1) }).strict(),
+]);
+
+export const ridePickupInputSchema = z.union([
+  ridePrivateLocationInputSchema,
+  ridePickupReferenceInputSchema,
+]);
 export const ridePrivateLocationSchema = privateLocationSchema;
 export const rideLocationSearchResultSchema = privateLocationSchema;
-export const rideLocationSearchInputSchema = z
-  .object({ query: z.string().trim().min(1).max(200) })
-  .strict();
+export const rideLocationSearchInputSchema = locationSearchInputSchema;
 export const rideLocationReverseInputSchema = z
   .object({
     latitude: z.number().finite().min(-90).max(90),
@@ -27,6 +43,232 @@ export const rideLocationReverseInputSchema = z
   .strict();
 
 export const RIDE_VEHICLE_PHOTO_DELETE_OBJECT_TOPIC = "ride.vehicle-photo.delete-object";
+export const RIDE_DRIVER_REGISTRATION_SLOTS = [
+  "FRONT",
+  "REAR",
+  "LEFT",
+  "RIGHT",
+  "PLATE",
+  "FACE",
+] as const;
+export const rideDriverRegistrationSlotSchema = z.enum(RIDE_DRIVER_REGISTRATION_SLOTS);
+export type RideDriverRegistrationSlot = z.infer<typeof rideDriverRegistrationSlotSchema>;
+
+export const RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC = "ride.driver-profile-photo.reconcile";
+export const rideDriverProfilePhotoCleanupPayloadSchema = z
+  .object({
+    userId: idSchema,
+    mediaId: z.string().uuid(),
+    objectKey: z.string().trim().min(1),
+    slot: rideDriverRegistrationSlotSchema.optional(),
+    assetKind: z.enum(["PROFILE", "REGISTRATION", "DISPLAY"]).optional(),
+    variants: z
+      .array(z.enum(["master", "card", "thumb"]))
+      .nonempty()
+      .optional(),
+  })
+  .strict();
+
+const vehicleYearSchema = z
+  .number()
+  .int()
+  .min(1886)
+  .max(new Date().getUTCFullYear() + 1)
+  .nullable()
+  .optional();
+
+export const rideDriverVehicleInputSchema = z
+  .object({
+    make: z.string().trim().min(1).max(80),
+    model: z.string().trim().min(1).max(80),
+    year: vehicleYearSchema,
+    color: z.string().trim().min(1).max(40).nullable().optional(),
+  })
+  .strict();
+
+export const RIDE_DRIVER_SAFETY_VERSION = "driver-safety-v1";
+export const RIDE_DRIVER_DISPLAY_POLICY_VERSION = "driver-display-v1";
+
+export const RIDE_DRIVER_DISPLAY_SLOTS = ["FRONT", "REAR", "LEFT", "RIGHT", "FACE"] as const;
+export const rideDriverDisplaySlotSchema = z.enum(RIDE_DRIVER_DISPLAY_SLOTS);
+export type RideDriverDisplaySlot = z.infer<typeof rideDriverDisplaySlotSchema>;
+
+export const rideDriverDisplayPolicyConsentSchema = z
+  .object({ version: z.literal(RIDE_DRIVER_DISPLAY_POLICY_VERSION) })
+  .strict();
+
+export const rideDriverRegistrationDraftSchema = rideDriverVehicleInputSchema.extend({
+  registrationCountry: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(isIso3166Alpha2, "Use an assigned country code")
+    .nullable(),
+  registrationPlate: z
+    .string()
+    .trim()
+    .min(1)
+    .max(32)
+    .regex(/^[\p{L}\p{N}\p{M} .-]+$/u, "Use letters, numbers, spaces, dots or dashes")
+    .refine((value) => /[\p{L}\p{N}]/u.test(value), "Enter a registration plate")
+    .nullable(),
+});
+export const rideDriverRegistrationCompleteSchema = rideDriverRegistrationDraftSchema.extend({
+  safetyVersion: z.literal(RIDE_DRIVER_SAFETY_VERSION),
+});
+export type RideDriverRegistrationDraft = z.infer<typeof rideDriverRegistrationDraftSchema>;
+export type RideDriverRegistrationComplete = z.infer<typeof rideDriverRegistrationCompleteSchema>;
+
+export const rideDriverProfileResponseSchema = z.object({
+  make: z.string().min(1).max(80),
+  model: z.string().min(1).max(80),
+  year: z.number().int().min(1886).max(2200).nullable(),
+  color: z.string().max(40).nullable(),
+  photoMediaId: z.string().uuid().nullable(),
+  photoUrl: z.string().startsWith("/").nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+export const rideDriverProfileMineSchema = z.object({
+  profile: rideDriverProfileResponseSchema.nullable(),
+  driverStatus: z.boolean(),
+});
+export const rideDriverRegistrationSchema = z.object({
+  profile: rideDriverProfileResponseSchema.nullable(),
+  registrationCountry: z.string().nullable(),
+  registrationPlate: z.string().nullable(),
+  safetyVersion: z.string().nullable(),
+  safetyAcceptedAt: z.string().datetime().nullable(),
+  complete: z.boolean(),
+  photos: z.array(
+    z.object({
+      slot: rideDriverRegistrationSlotSchema,
+      mediaId: z.string().uuid(),
+      displayApproved: z.boolean().optional(),
+    }),
+  ),
+  displayPolicyVersion: z.string().nullable().optional(),
+  displayPolicyAcceptedAt: z.string().datetime().nullable().optional(),
+});
+export type RideDriverRegistration = z.infer<typeof rideDriverRegistrationSchema>;
+
+export const rideDriverCardContextSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("OFFER_PARTICIPATION"), participationId: idSchema }).strict(),
+  z.object({ kind: z.literal("REQUEST_RESPONSE"), responseId: idSchema }).strict(),
+]);
+export type RideDriverCardContext = z.infer<typeof rideDriverCardContextSchema>;
+
+export const rideDriverReportCategorySchema = z.enum([
+  "DANGEROUS_DRIVING",
+  "HARASSMENT",
+  "VEHICLE_MISMATCH",
+  "OTHER",
+]);
+export type RideDriverReportCategory = z.infer<typeof rideDriverReportCategorySchema>;
+
+export const rideDriverReportInputSchema = z
+  .object({
+    category: rideDriverReportCategorySchema,
+    description: z.string().trim().min(10).max(2000),
+  })
+  .strict();
+export type RideDriverReportInput = z.infer<typeof rideDriverReportInputSchema>;
+
+export const rideDriverCardSchema = z.object({
+  driver: z.object({ displayName: z.string(), username: z.string() }),
+  registrationComplete: z.boolean().nullable(),
+  displayPolicyAccepted: z.boolean(),
+  vehicle: z.object({
+    source: z.enum(["OFFER_SNAPSHOT", "REGISTERED", "UNAVAILABLE"]),
+    make: z.string().nullable(),
+    model: z.string().nullable(),
+    year: z.number().int().nullable(),
+    color: z.string().nullable(),
+  }),
+  registrationPlate: z.string().nullable(),
+  displayPhotos: z.array(
+    z.object({ slot: rideDriverDisplaySlotSchema, url: z.string().startsWith("/") }),
+  ),
+  canWhistle: z.boolean(),
+  statistics: z.object({
+    completedRides: z.number().int().nonnegative().nullable(),
+    confirmedReturningPassengers: z.number().int().nonnegative().nullable(),
+    completionRate: z.null(),
+    safetyConfirmedRides: z.null(),
+  }),
+  hasReported: z.boolean(),
+  canReport: z.boolean(),
+});
+export type RideDriverCard = z.infer<typeof rideDriverCardSchema>;
+
+export const rideDriverReportReceiptSchema = z.object({
+  status: z.enum(["SUBMITTED", "ALREADY_SUBMITTED"]),
+});
+export type RideDriverReportReceipt = z.infer<typeof rideDriverReportReceiptSchema>;
+
+export const rideDriverReportAdminItemSchema = z.object({
+  id: idSchema,
+  category: rideDriverReportCategorySchema,
+  description: z.string(),
+  createdAt: z.string().datetime(),
+  context: z.object({
+    type: z.enum(["OFFER_PARTICIPATION", "REQUEST_RESPONSE"]),
+    id: idSchema,
+    rideLabel: z.string(),
+  }),
+  reporter: z.object({ displayName: z.string(), username: z.string() }),
+  driver: z.object({ displayName: z.string(), username: z.string() }),
+});
+export type RideDriverReportAdminItem = z.infer<typeof rideDriverReportAdminItemSchema>;
+
+export const rideDriverReportAdminPageSchema = z.object({
+  items: z.array(rideDriverReportAdminItemSchema),
+  nextCursor: z.string().nullable(),
+});
+export type RideDriverReportAdminPage = z.infer<typeof rideDriverReportAdminPageSchema>;
+
+export const rideDriverDisplayReviewItemSchema = z.object({
+  userId: idSchema,
+  reviewRevision: z.string().regex(/^[0-9a-f]{64}$/),
+  registrationPlate: z.string(),
+  registrationCountry: z.string(),
+  vehicle: z.object({
+    make: z.string(),
+    model: z.string(),
+    year: z.number().int(),
+    color: z.string(),
+  }),
+  evidence: z.array(
+    z.object({
+      slot: rideDriverRegistrationSlotSchema,
+      approved: z.boolean(),
+    }),
+  ),
+});
+export type RideDriverDisplayReviewItem = z.infer<typeof rideDriverDisplayReviewItemSchema>;
+export const rideDriverDisplayReviewPageSchema = z.object({
+  items: z.array(rideDriverDisplayReviewItemSchema),
+  nextCursor: z.string().nullable(),
+});
+export type RideDriverDisplayReviewPage = z.infer<typeof rideDriverDisplayReviewPageSchema>;
+
+export const rideDriverPublicProfileSchema = z.object({
+  driverStatus: z.literal("DRIVER").nullable(),
+  vehicle: z
+    .object({
+      make: z.string().min(1).max(80),
+      model: z.string().min(1).max(80),
+      year: z.number().int().min(1886).max(2200).nullable(),
+      color: z.string().max(40).nullable(),
+      photoUrl: z.string().startsWith("/").nullable(),
+    })
+    .nullable(),
+});
+
+export type RideDriverVehicleInput = z.infer<typeof rideDriverVehicleInputSchema>;
+export type RideDriverProfileResponse = z.infer<typeof rideDriverProfileResponseSchema>;
+export type RideDriverProfileMine = z.infer<typeof rideDriverProfileMineSchema>;
+export type RideDriverPublicProfile = z.infer<typeof rideDriverPublicProfileSchema>;
 
 export const rideVehiclePhotoCleanupPayloadSchema = z.union([
   z
@@ -45,6 +287,21 @@ export const rideVehiclePhotoCleanupPayloadSchema = z.union([
 ]);
 
 export const rideContextSchema = z.enum(["MATCHDAY", "GENERAL"]);
+
+/** Match Day journey direction. Set at creation only; it is immutable afterwards. */
+export const rideMatchDayLegSchema = z.enum(["TO_GAME", "OFF_GAME"]);
+
+/**
+ * The endpoint restrictions matchDayLeg does not express. Set at creation only and immutable.
+ * HOOMA_PLACE_DESTINATION: a Ride To HOOMA Places destination. HOOMA_PLACE_PICKUP: a Pick Up From
+ * HOOMA Places pickup. CURRENT_LOCATION_PICKUP: a private device pickup (Pick Me Up).
+ * Rules are enforced by the Ride service (ride-journey rules), not by this shape.
+ */
+export const rideEndpointPolicySchema = z.enum([
+  "HOOMA_PLACE_DESTINATION",
+  "HOOMA_PLACE_PICKUP",
+  "CURRENT_LOCATION_PICKUP",
+]);
 
 export const rideCompensationBasisSchema = z.enum(["PER_SEAT", "TOTAL"]);
 
@@ -104,6 +361,13 @@ export const rideParticipationStatusSchema = z.enum([
   "COMPLETED",
 ]);
 
+export const rideParticipationCancelReasonSchema = z.enum([
+  "PASSENGER",
+  "DRIVER",
+  "RIDE_ENDED",
+  "EXPIRED",
+]);
+
 export const rideDestinationSchema = z
   .discriminatedUnion("type", [
     z
@@ -155,59 +419,128 @@ export const rideDestinationColumnsSchema = z
     }
   });
 
-export const rideWaypointInputSchema = z.object({
-  sequence: z.number().int().min(0).max(100),
-  placeId: idSchema.optional().nullable(),
-  areaLabel: areaLabelSchema,
-});
+/** At most this many declared stops per Offer: the product limit, below the routing gateway's technical capacity. */
+export const RIDE_MAX_WAYPOINTS = 20;
+
+export const rideWaypointInputSchema = z
+  .object({
+    sequence: z.number().int().min(0).max(100),
+    placeId: idSchema.optional().nullable(),
+    areaLabel: areaLabelSchema,
+    // A custom stop's own point, chosen with the shared picker. A Place stop takes the Place's coordinates.
+    latitude: z.number().finite().min(-90).max(90).optional().nullable(),
+    longitude: z.number().finite().min(-180).max(180).optional().nullable(),
+  })
+  .superRefine((value, context) => {
+    if ((value.latitude == null) !== (value.longitude == null)) {
+      context.addIssue({
+        code: "custom",
+        message: "Latitude and longitude must be supplied together",
+      });
+    }
+    if (value.placeId && value.latitude != null) {
+      context.addIssue({
+        code: "custom",
+        message: "A Place stop uses the Place's coordinates",
+      });
+    }
+  });
+
+export const rideOfferCompleteSchema = z.object({ early: z.boolean().optional() }).strict();
 
 export const rideOfferCreateSchema = z.object({
   context: rideContextSchema.default("MATCHDAY"),
   destination: rideDestinationSchema,
   originAreaLabel: areaLabelSchema,
-  originLocation: ridePrivateLocationInputSchema.nullable().optional(),
+  originLocation: ridePickupInputSchema.nullable().optional(),
+  matchDayLeg: rideMatchDayLegSchema.optional(),
   departureAt: z.string().datetime(),
   totalSeats: z.number().int().positive(),
   compensationTerms: rideOfferCompensationTermsSchema.default({ type: "FREE" }),
   vehicleMake: vehicleFieldSchema,
   vehicleModel: vehicleFieldSchema,
   vehicleColor: vehicleFieldSchema,
+  vehicleYear: vehicleYearSchema,
+  registeredVehicleReviewedAt: z.string().datetime().optional(),
   note: noteSchema,
-  waypoints: z.array(rideWaypointInputSchema).max(20).optional().default([]),
+  waypoints: z.array(rideWaypointInputSchema).max(RIDE_MAX_WAYPOINTS).optional().default([]),
 });
 
-export const rideOfferUpdateSchema = rideOfferCreateSchema.partial();
+// A journey leg is established at creation. Any update that sets, changes or removes it is rejected.
+// Create defaults (context, compensation) are not inherited: a partial edit must not rewrite stored values.
+export const rideOfferUpdateSchema = rideOfferCreateSchema
+  .omit({
+    matchDayLeg: true,
+    context: true,
+    compensationTerms: true,
+    waypoints: true,
+    registeredVehicleReviewedAt: true,
+  })
+  .extend({
+    context: rideContextSchema.optional(),
+    compensationTerms: rideOfferCompensationTermsSchema.optional(),
+    waypoints: z.array(rideWaypointInputSchema).max(RIDE_MAX_WAYPOINTS).optional(),
+    matchDayLeg: z.never().optional(),
+  })
+  .partial();
+
+export const rideCommunityKindSchema = z.enum(["HOOMA", "ATHLETES"]);
+export type RideCommunityKind = z.infer<typeof rideCommunityKindSchema>;
+
+export const rideCommunityTargetsSchema = z
+  .object({
+    communityIds: z.array(idSchema).max(100),
+    athletesCommunityIds: z.array(idSchema).max(100).optional(),
+  })
+  .strict();
+
+export type RideCommunityTargets = z.infer<typeof rideCommunityTargetsSchema>;
 
 export const rideRequestAudienceScopeSchema = z.enum(["GLOBAL", "COMMUNITY"]);
 
-export const rideRequestAudienceCommandSchema = z.discriminatedUnion("scope", [
-  z
-    .object({
-      scope: z.literal("GLOBAL"),
-    })
-    .strict(),
-  z.discriminatedUnion("selection", [
+export const rideRequestAudienceCommandSchema = z
+  .discriminatedUnion("scope", [
     z
       .object({
-        scope: z.literal("COMMUNITY"),
-        selection: z.literal("ONE"),
-        communityId: idSchema,
+        scope: z.literal("GLOBAL"),
       })
       .strict(),
-    z
-      .object({
+    z.discriminatedUnion("selection", [
+      z
+        .object({
+          scope: z.literal("COMMUNITY"),
+          selection: z.literal("ONE"),
+          communityId: idSchema,
+        })
+        .strict(),
+      rideCommunityTargetsSchema.extend({
         scope: z.literal("COMMUNITY"),
-        selection: z.literal("ALL_CURRENT"),
-      })
-      .strict(),
-  ]),
-]);
+        selection: z.literal("SELECTED"),
+        communityIds: z.array(idSchema).max(100),
+      }),
+      z
+        .object({
+          scope: z.literal("COMMUNITY"),
+          selection: z.literal("ALL_CURRENT"),
+        })
+        .strict(),
+    ]),
+  ])
+  .refine(
+    (value) =>
+      value.scope !== "COMMUNITY" ||
+      value.selection !== "SELECTED" ||
+      value.communityIds.length + (value.athletesCommunityIds?.length ?? 0) > 0,
+    { message: "Select at least one community" },
+  );
 
 export const rideRequestCreateSchema = z.object({
   context: rideContextSchema.default("MATCHDAY"),
   destination: rideDestinationSchema,
   pickupAreaLabel: areaLabelSchema,
-  pickupLocation: ridePrivateLocationInputSchema.nullable().optional(),
+  pickupLocation: ridePickupInputSchema.nullable().optional(),
+  matchDayLeg: rideMatchDayLegSchema.optional(),
+  endpointPolicy: rideEndpointPolicySchema.optional(),
   desiredDepartureAt: z.string().datetime(),
   passengerCount: z.number().int().positive(),
   compensationTerms: rideRequestCompensationTermsSchema.default({ type: "FREE" }),
@@ -216,10 +549,32 @@ export const rideRequestCreateSchema = z.object({
   audience: rideRequestAudienceCommandSchema.default({ scope: "GLOBAL" }),
 });
 
-export const rideRequestUpdateSchema = rideRequestCreateSchema.partial();
+// Journey identity (matchDayLeg, endpointPolicy) is established at creation. Any update that sets, changes or removes it is rejected.
+// Create defaults (context, compensation, audience) are not inherited: a partial edit must not rewrite stored values.
+export const rideRequestUpdateSchema = rideRequestCreateSchema
+  .omit({
+    matchDayLeg: true,
+    endpointPolicy: true,
+    context: true,
+    compensationTerms: true,
+    audience: true,
+  })
+  .extend({
+    context: rideContextSchema.optional(),
+    compensationTerms: rideRequestCompensationTermsSchema.optional(),
+    audience: rideRequestAudienceCommandSchema.optional(),
+    matchDayLeg: z.never().optional(),
+    endpointPolicy: z.never().optional(),
+  })
+  .partial();
 
 export const rideParticipationRequestSchema = z.object({
   seatCount: z.number().int().positive(),
+  /** The `termsVersion` of the Offer the passenger was shown; the request is refused if the terms have changed. */
+  // Optional only so clients predating M4 receive a domain conflict; the server never adopts a missing version.
+  termsVersion: z.number().int().positive().optional(),
+  /** A declared stop to be dropped at (its `sequence`); omitted means the Offer destination. */
+  dropoffSequence: z.number().int().min(0).max(100).optional(),
 });
 
 export const rideMeetingPointInputSchema = z
@@ -264,6 +619,15 @@ export const rideWaypointSchema = z.object({
   areaLabel: z.string().min(1),
 });
 
+/** A declared stop with its point: owner and accepted passengers only. Never part of a public read. */
+export const rideStopSchema = z.object({
+  sequence: z.number().int().min(0),
+  placeId: idSchema.nullable(),
+  areaLabel: z.string().min(1),
+  latitude: z.number().min(-90).max(90).nullable(),
+  longitude: z.number().min(-180).max(180).nullable(),
+});
+
 export const publicRideMapLocationSchema = z.object({
   label: z.string().min(1),
   latitude: z.number().min(-90).max(90),
@@ -283,12 +647,18 @@ export const publicRideOfferSchema = z.object({
   vehicleMake: z.string().nullable(),
   vehicleModel: z.string().nullable(),
   vehicleColor: z.string().nullable(),
+  vehicleYear: z.number().int().min(1886).max(2200).nullable(),
   note: z.string().nullable(),
   hasVehiclePhoto: z.boolean(),
   waypoints: z.array(rideWaypointSchema),
+  /** Changes whenever origin, destination, departure, stops, compensation or vehicle change. */
+  termsVersion: z.number().int().positive(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
+
+/** The agreed label is a booking snapshot; exact stop points remain on the authorized /stops read. */
+export const rideAgreedDropoffSchema = z.object({ label: z.string().min(1) });
 
 export const rideParticipationSchema = z.object({
   id: idSchema,
@@ -299,7 +669,12 @@ export const rideParticipationSchema = z.object({
   requestedAt: z.string().datetime(),
   respondedAt: z.string().datetime().nullable(),
   cancelledAt: z.string().datetime().nullable(),
+  cancelReason: rideParticipationCancelReasonSchema.nullable(),
   completedAt: z.string().datetime().nullable(),
+  driverConfirmedPickupAt: z.string().datetime().nullable(),
+  passengerConfirmedPickupAt: z.string().datetime().nullable(),
+  /** Null: the seat was booked before drop-offs were recorded, so the agreed drop-off is unknown. */
+  dropoff: rideAgreedDropoffSchema.nullable(),
 });
 
 export const ridePassengerPresentationSchema = z.object({
@@ -324,12 +699,17 @@ export const rideMeetingPointSchema = z.object({
 
 export const rideOfferForOwnerSchema = publicRideOfferSchema.extend({
   driverUserId: idSchema,
+  completedAt: z.string().datetime().nullable(),
+  endedEarlyAt: z.string().datetime().nullable(),
   participations: z.array(rideParticipationForDriverSchema),
   customDestinationLocation: publicRideMapLocationSchema
     .pick({ latitude: true, longitude: true })
     .nullable()
     .optional(),
   originLocation: ridePrivateLocationSchema.nullable().optional(),
+  matchDayLeg: rideMatchDayLegSchema.nullable(),
+  originPlaceId: idSchema.nullable(),
+  originEventId: idSchema.nullable(),
 });
 
 export const publicRideRequestSchema = z.object({
@@ -342,12 +722,21 @@ export const publicRideRequestSchema = z.object({
   passengerCount: z.number().int().positive(),
   compensationTerms: rideRequestCompensationTermsSchema,
   note: z.string().nullable(),
+  /** Saved journey direction, enums only: no pickup place, event or coordinates. */
+  matchDayLeg: rideMatchDayLegSchema.nullable().optional(),
+  endpointPolicy: rideEndpointPolicySchema.nullable().optional(),
+  /**
+   * The authorized public destination point, present only on a single Request read and only when
+   * the destination is eligible and has valid coordinates. Never a pickup or other private point.
+   */
+  destinationLocation: publicRideMapLocationSchema.nullable().optional(),
   expiresAt: z.string().datetime(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
 
 export const rideRequestAudienceCommunitySchema = z.object({
+  kind: z.literal("ATHLETES").optional(),
   id: idSchema,
   name: z.string().min(1),
   slug: z.string().min(1),
@@ -371,6 +760,10 @@ export const rideRequestForOwnerSchema = publicRideRequestSchema.extend({
     .nullable()
     .optional(),
   pickupLocation: ridePrivateLocationSchema.nullable().optional(),
+  matchDayLeg: rideMatchDayLegSchema.nullable(),
+  endpointPolicy: rideEndpointPolicySchema.nullable(),
+  pickupPlaceId: idSchema.nullable(),
+  pickupEventId: idSchema.nullable(),
 });
 
 export const publicRideOfferListSchema = z.object({
@@ -392,11 +785,63 @@ export const rideRequestCommunityFeedSchema = z.object({
   nextCursor: z.string().min(1).nullable(),
 });
 
+export const rideCommunityBoardQuerySchema = z
+  .object({
+    view: z.literal("board"),
+    kind: rideCommunityKindSchema.optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(30),
+  })
+  .strict();
+
+export const rideCommunityBoardOfferSchema = z
+  .object({
+    id: idSchema,
+    destinationLabel: z.string().min(1),
+    originAreaLabel: z.string().min(1),
+    departureAt: z.string().datetime(),
+    availableSeats: z.number().int().positive(),
+    hasVehiclePhoto: z.literal(true).optional(),
+  })
+  .strict();
+
+export type RideCommunityBoardOffer = z.infer<typeof rideCommunityBoardOfferSchema>;
+
+export const rideCommunityBoardFeedSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            id: idSchema,
+            status: z.literal("OPEN"),
+            destinationLabel: z.string().min(1),
+            pickupAreaLabel: z.string().min(1),
+            desiredDepartureAt: z.string().datetime(),
+            passengerCount: z.number().int().positive(),
+            expiresAt: z.string().datetime(),
+          })
+          .strict(),
+      )
+      .max(100),
+  })
+  .strict();
+
+export type RideCommunityBoardFeed = z.infer<typeof rideCommunityBoardFeedSchema>;
+
+export const rideCommunityBoardWithOffersSchema = rideCommunityBoardFeedSchema.extend({
+  offers: z.array(rideCommunityBoardOfferSchema).max(100).optional(),
+});
+
 export const rideMineQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   offerCursor: idSchema.optional(),
   requestCursor: idSchema.optional(),
   participationCursor: idSchema.optional(),
+  /**
+   * `active` narrows the list to live accepted Rides (a driver-selection Request that is MATCHED), so
+   * a participant's open Rides are found directly rather than by paging through history.
+   */
+  selection: z.literal("active").optional(),
 });
 
 export const rideMineOfferSchema = publicRideOfferSchema.extend({
@@ -440,6 +885,7 @@ export type RideRequestAudienceCommand = z.infer<typeof rideRequestAudienceComma
 export type RideRequestAudienceCommunity = z.infer<typeof rideRequestAudienceCommunitySchema>;
 export type RideRequestOwnerAudience = z.infer<typeof rideRequestOwnerAudienceSchema>;
 export type RideParticipationStatus = z.infer<typeof rideParticipationStatusSchema>;
+export type RideParticipationCancelReason = z.infer<typeof rideParticipationCancelReasonSchema>;
 export type RideContext = z.infer<typeof rideContextSchema>;
 export type RideCompensationBasis = z.infer<typeof rideCompensationBasisSchema>;
 export type RideOfferCompensationTerms = z.infer<typeof rideOfferCompensationTermsSchema>;
@@ -455,12 +901,18 @@ export type RideRequestUpdateInput = z.input<typeof rideRequestUpdateSchema>;
 export type RideParticipationRequestInput = z.infer<typeof rideParticipationRequestSchema>;
 export type RideMeetingPointInput = z.infer<typeof rideMeetingPointInputSchema>;
 export type RidePrivateLocation = z.infer<typeof ridePrivateLocationSchema>;
+export type RidePickupInput = z.input<typeof ridePickupInputSchema>;
+export type RideMatchDayLeg = z.infer<typeof rideMatchDayLegSchema>;
+export type RideEndpointPolicy = z.infer<typeof rideEndpointPolicySchema>;
 export type RideLocationSearchResult = z.infer<typeof rideLocationSearchResultSchema>;
 export type RideDestinationSummary = z.infer<typeof rideDestinationSummarySchema>;
 export type RideWaypoint = z.infer<typeof rideWaypointSchema>;
+export type RideStop = z.infer<typeof rideStopSchema>;
+export type RideAgreedDropoff = z.infer<typeof rideAgreedDropoffSchema>;
 export type PublicRideMapLocation = z.infer<typeof publicRideMapLocationSchema>;
 export type PublicRideOffer = z.infer<typeof publicRideOfferSchema>;
 export type RideParticipation = z.infer<typeof rideParticipationSchema>;
+export type RideOfferComplete = z.infer<typeof rideOfferCompleteSchema>;
 export type RidePassengerPresentation = z.infer<typeof ridePassengerPresentationSchema>;
 export type RideParticipationForDriver = z.infer<typeof rideParticipationForDriverSchema>;
 export type RideMeetingPoint = z.infer<typeof rideMeetingPointSchema>;
@@ -482,3 +934,22 @@ export type RideParticipationForPassengerList = z.infer<
   typeof rideParticipationForPassengerListSchema
 >;
 export type RideMine = z.infer<typeof rideMineSchema>;
+
+/**
+ * The instant a calculated route's arrival time is based on. SCHEDULED: the Ride's own future
+ * departure (UTC ISO), so a later calculation never resets it to now. IMMEDIATE: no scheduled departure
+ * applies (the Ride has no recorded actual start), so the viewer-visible basis is the calculation time.
+ */
+export type RideDepartureBasis =
+  { readonly kind: "SCHEDULED"; readonly departureAt: string } | { readonly kind: "IMMEDIATE" };
+
+/** The Offer owner's planned journey: provider geometry, distance and duration plus the ETA basis. */
+export type RidePlannedRouteResult =
+  | {
+      readonly ok: true;
+      readonly route: DrivingRoute;
+      readonly departureBasis: RideDepartureBasis;
+      /** The Offer's public destination as read in the same snapshot the route was calculated for. */
+      readonly destination: { readonly label: string } & GeographicCoordinates;
+    }
+  | { readonly ok: false; readonly reason: "UNAVAILABLE" | "NO_ROUTE" };

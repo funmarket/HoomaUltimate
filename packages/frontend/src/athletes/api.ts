@@ -1,3 +1,5 @@
+import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type {
   AthletesCalendarCreateInput,
   AthletesCalendarEntry,
@@ -187,6 +189,23 @@ export function createAthletesApi(transport: HoomaTransport) {
         transport,
         `/api/v1/athletes/${encodeURIComponent(id)}/calendar/${encodeURIComponent(entryId)}/media/delivery`,
         signal ? { signal } : undefined,
+      ),
+    calendarDirectionsVenue: (id: string, entryId: string, signal: AbortSignal) =>
+      request<DirectionsVenue | null>(
+        transport,
+        `/api/v1/athletes/${encodeURIComponent(id)}/calendar/${encodeURIComponent(entryId)}/directions`,
+        { signal },
+      ),
+    calendarDrivingDirections: (
+      id: string,
+      entryId: string,
+      origin: GeographicCoordinates,
+      signal: AbortSignal,
+    ) =>
+      request<DrivingDirectionsResult>(
+        transport,
+        `/api/v1/athletes/${encodeURIComponent(id)}/calendar/${encodeURIComponent(entryId)}/directions`,
+        { method: "POST", body: JSON.stringify({ origin }), signal },
       ),
     createCalendarEntry: (id: string, input: AthletesCalendarCreateInput) =>
       request<AthletesCalendarEntry>(

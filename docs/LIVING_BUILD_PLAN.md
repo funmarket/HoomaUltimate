@@ -6,7 +6,7 @@ Purpose: keep HOOMA development moving without drift, duplicated architecture, f
 
 This document is intentionally **not** a feature freeze and not a giant status ledger. It defines the permanent working method for building HOOMA coherently.
 
-Read `AGENTS.md` first. Then use this file during every implementation task.
+Read `AGENTS.md` first. Then use this file during every implementation task. Scale the loop below to the task: a small correction needs a short pass through each step, a schema or authorization change needs the full one. The goal is a correct, proven change, not a ceremony.
 
 ---
 
@@ -22,6 +22,8 @@ Permanent project truth remains in:
 The product owner's newest explicit instruction overrides older project documents when they conflict.
 
 This living plan controls **execution quality**, not product scope.
+
+For every new feature or authorized UI remodeling, `requirements.md` §3.0 is the current Global UX design authority, enforced by `AGENTS.md` §0A. Historical visual examples, old control defaults and existing CSS are not competing design standards. Preserve explicitly protected compositions and approved artwork, verify actual affected renders, and keep Global Theme ownership and product-world independence. This is not a new task or additional CI gate.
 
 Documentation is part of execution quality. The affected governing docs must be updated with every completed task so the repository does not accumulate stale architectural or product instructions.
 
@@ -117,7 +119,7 @@ Use evidence appropriate to the changed layer. Prefer real behavior over static 
 
 Provide proof, exact changed files, documentation updated, commit SHA, remaining uncertainty, and an evidence-based score out of 10.
 
-Do not automatically begin another issue unless told to continue.
+Do not automatically begin another issue unless told to continue. An authorized agent whose current task is done continues with other in-scope work it has been given; it does not wait idle for approval of actions the task already grants.
 
 ---
 
@@ -145,6 +147,8 @@ The following are always prohibited unless the product owner explicitly changes 
 - changing unrelated files because they look old or imperfect.
 
 When a task touches shared infrastructure or shared contracts, inspect all known consumers before changing it.
+
+HOOMA is a modular monolith by design (one API, one Worker, one Web application, owned domain modules). The rules above target cross-domain catch-alls inside it, not the single deployable. A consuming domain may own the composition of a workflow it delivers while the provider domain keeps its data and rules; fair ownership means each concept lives with the domain whose invariants define it.
 
 Scalability and user experience are part of architecture quality. A user opening one product area should not unnecessarily trigger unrelated domain queries, locks, validation, caches, or rerenders because several domains were coupled into one catch-all implementation.
 
@@ -214,6 +218,8 @@ When two tasks overlap authoritative files, choose a clear sequence and ownershi
 - Do not add speculative tables for a feature that is not actually being implemented.
 - Cross-domain atomic workflows may share an application transaction boundary without transferring persistence ownership into the wrong domain.
 - Once the product is released, migrations are forward-only. Before release, any migration-history cleanup must still be deliberate, reviewed, and proven from a clean database.
+- Schema changes that ship together with code are additive first (nullable column, new table) so the previous and the next code revisions both run against the migrated database. Destructive or tightening changes follow later, after no running revision depends on the old shape.
+- A migration is applied by the pre-deploy step of the API service(s) that own the database before the new API starts, and only by that step. Deploy ordering across independent services (API, Worker, Web) is never assumed; every revision pair that can be live at the same time must be compatible. Applying a migration to a hosted database needs owner authorization (`AGENTS.md` §11).
 - Never expose secrets or transient Whistle body content through durable persistence/logging.
 
 ---
@@ -234,21 +240,18 @@ When two tasks overlap authoritative files, choose a clear sequence and ownershi
 
 ## 7. Donor/reference rule
 
-Original/live HOOMA and any uploaded previous implementations are reference material only.
+Older HOOMA codebases and previous implementations are not active behavioral or visual donors (`AGENTS.md` §0). The current HOOMA source, these governing documents and the latest adopted owner decisions are the authority. Historical material is evidence about past behavior only; it never supplies runtime, schema, authentication or architecture.
 
 Allowed:
 
-- inspect mature behavior;
-- learn navigation/user-flow ideas;
-- reuse visual/product concepts deliberately;
-- compare edge cases and lessons learned.
+- compare edge cases or lessons learned from historical material when the owner or a task asks for it.
 
 Forbidden:
 
-- make donor runtime a dependency;
+- make older runtime a dependency;
 - copy old confused auth/Admin/profile architecture;
-- wire donor database/schema/routes into the clean rebuild;
-- assume donor behavior is correct merely because it existed.
+- wire old database/schema/routes into the current build;
+- revive discarded ideas or historical next-step instructions, or assume old behavior is correct merely because it existed.
 
 Current HOOMA architecture remains authoritative.
 
@@ -256,7 +259,7 @@ Current HOOMA architecture remains authoritative.
 
 ## 8. Verification ladder
 
-Use the strongest relevant levels. More complex/high-risk work should climb higher.
+Use the lowest levels that actually prove the change and its regression risk; higher-risk work (authorization, persistence, concurrency, migrations, deployment) climbs higher. Prefer a few meaningful permanent regression tests at the real boundary, reuse existing tests and fixtures, and do not add duplicate or exhaustive suites for coverage's sake.
 
 1. **Source proof** — changed source re-read; imports/usages traced.
 2. **Architecture/document proof** — ownership/dependency rules and governing docs match the source.
@@ -322,7 +325,7 @@ Implementation score: X/10
 Next issue started: No
 ```
 
-If no files changed, say so explicitly.
+If no files changed, say so explicitly. For a small task each field may be one or two exact lines; keep the fields and drop the padding.
 
 If another agent's concurrent commit was adopted or preserved, distinguish it from files you personally changed.
 
@@ -358,3 +361,17 @@ Do not add temporary issue lists, percentages, freeze tables, or per-feature pro
 Product behavior belongs in `requirements.md`; architecture belongs in `structure.md`; decisions belong in `docs/DECISIONS.md`; canonical model changes belong in `docs/CANONICAL_MODEL.md`; durable implementation evidence/history belongs in `progress.md`.
 
 Every task must audit those sources and update the ones its work actually changes. This keeps the documentation alive without multiplying authorities.
+
+## 13. Current approved recovery sequence and Global Maps V4
+
+This is the active work order, not a claim that every candidate is integrated. Preserve the existing canonical plans and completed milestones. General Global Maps development remains suspended. The owner has resumed only Global Device GPS: complete the existing `maps/device/` authority and eligible consumer integration in separate, bounded deliveries, preserving the shared picker readiness correction and keeping GPS implementation out of the open Notifications candidate. The V4 target and activation boundaries in ADR-079 govern other geographical work. Reconcile Maps by bounded consumer migration, privacy and physical acceptance, then retire obsolete paths only after zero-caller proof. Preserve all GM00–GM69, AT and HC-MAPS roadmap identifiers in the master plan; no unverified completion inferred.
+
+- Drive: the reverse-lookup privacy correction, Active Ride continuity and the shared Ride eligibility module are merged; hosted acceptance, the remaining Drive acceptance and the shared-CI investigation (owned by NOUR) stay open. Public feed authority, identity isolation, stale asynchronous reads, expiry timers, selected-response continuation and CF-7 consent/revocation remain acceptance conditions. D11/D14 owner approval is recorded in ADR-077; Drive owns eligibility/composer, Notifications owns delivery/resolution. Do not duplicate work.
+- Notifications: the Notifications PR is open and unmerged; its audience, resolver and Board work is not implemented behavior until merged and accepted. Implement approved D11/D14 with the merged shared Ride eligibility module and existing Whistle/Outbox; reconcile contracts and tests, exact-head CI, migration and hosted/physical acceptance separately.
+- Pitch: #575 design, customer availability categories (AVAILABLE | RESERVED | UNAVAILABLE) and owner daily operations (shared refresh authority, All-fields view) are merged. Remaining: hosted and physical-phone/Telegram acceptance, the P9 cleanup (including the Light-mode contrast pairing, owned by Global Appearance) and separately approved later packets.
+- Stabilization order: finish Notifications and integration; close Drive acceptance and the shared CI failure (the recovery candidate #585 is open and CI-green but unmerged); run the mandatory post-Drive architecture, performance and cleanup checkpoint before the next major initiative (below); then physical-phone and Telegram acceptance across Pitch, Drive, Maps and Notifications.
+- Deferred, preserved and not started: Global Maps remains suspended (D5 private tiles, OSRM activation, wider consumer migration and physical acceptance are open gates); future Lifecycle and deletion management; future private Bookmarks. Whistle quota/expiry stays UTC on the foundation; the approved local-time direction is implemented only in the open Notifications candidate and is not merged.
+- After Drive recovery, before the next major initiative: Global Architecture, Performance & Cleanup Audit, measuring actual route loading, dependencies, queries, polling, rerenders and canonical ownership. Each product world loads only what it needs; no monolithic authorities or speculative cleanup.
+- Freeze unsafe merges, not productive independent work. No unauthorized merge, deployment, migration or policy change. Keep volatile CI/deployment snapshots in operational records, not canonical requirements.
+- Replacement discipline: when a mechanism is replaced, migrate every affected consumer, verify the replacement and remove confirmed superseded code in the same delivery; do not leave competing implementations. One Global Theme authority, one Global Media authority and one Maps foundation are never duplicated per domain.
+- Delivery: complete the whole cycle (inspect, change, verify, report) without intermediate approval loops; stop only at the explicit authorization boundaries in AGENTS.md §11.

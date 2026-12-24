@@ -241,6 +241,18 @@ export class PrismaPitchScheduleRepository implements PitchScheduleRepository {
         select: { id: true },
       });
       if (bookingConflict) return { kind: "ACTIVE_BOOKING_CONFLICT" };
+      // A phone reservation or block cannot be recorded over time that is already held. The
+      // resource lock above serialises concurrent writers, so exactly one overlapping block wins.
+      const blockConflict = await tx.pitchScheduleBlock.findFirst({
+        where: {
+          resourceId,
+          cancelledAt: null,
+          startsAt: { lt: new Date(input.endsAt) },
+          endsAt: { gt: new Date(input.startsAt) },
+        },
+        select: { id: true },
+      });
+      if (blockConflict) return { kind: "BLOCK_CONFLICT" };
 
       // Owner blocks and booking writes share this resource lock and reject the other's active interval.
       const block = await tx.pitchScheduleBlock.create({

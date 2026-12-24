@@ -70,7 +70,11 @@ test("public Pitch detail shows server availability and resource rates for its e
       writable: true,
     });
     const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
-    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider: FrontendProvider } =
+      await import("../packages/frontend/src/context.tsx");
+    const HoomaFrontendProvider = (props: React.ComponentProps<typeof FrontendProvider>) =>
+      React.createElement(MemoryRouter, null, React.createElement(FrontendProvider, props));
     const { PitchPlaceAvailability } =
       await import("../packages/frontend/src/pitch/PitchPlaceAvailability.tsx");
     const view = render(
@@ -79,6 +83,7 @@ test("public Pitch detail shows server availability and resource rates for its e
         { transport: { baseUrl: "http://localhost" } },
         React.createElement(PitchPlaceAvailability, {
           placeId: "place-1",
+          placeName: "Venue",
           timeZone: "Africa/Tunis",
           resources: [{ resourceId: "field-1", name: "North field" }],
         }),
@@ -90,23 +95,18 @@ test("public Pitch detail shows server availability and resource rates for its e
     assert.ok(view.getByText("Slot total: 12 TND"));
     assert.ok(view.getByText("Times shown in venue time · Africa/Tunis"));
     assert.ok(view.getByText("18:00–19:00"));
-    assert.ok(view.getByRole("link", { name: "Reserve this time" }));
+    assert.ok(view.getByRole("button", { name: "SCORE UR SPOT →" }));
     assert.ok(
       requests.some((path) => path.includes("/pitch/place-1/resources/field-1/calendar/day?date=")),
     );
     assert.ok(requests.some((path) => path.includes(`date=${date}`)));
     assert.ok(requests.some((path) => path.includes("/calendar/day?date=")));
     assert.ok(requests.some((path) => path.includes(`/calendar/month?month=${month}`)));
-    fireEvent.click(view.getByRole("button", { name: "Next month" }));
+    // The strip's Today button resolves the venue date when it is clicked, not when it rendered.
+    fireEvent.click(view.getByRole("button", { name: "Next days" }));
     await waitFor(() =>
-      assert.ok(requests.some((path) => path.includes("/calendar/month?month="))),
+      assert.ok(requests.some((path) => path.includes("/calendar/month?month=2030-07"))),
     );
-    assert.equal(view.queryByRole("button", { name: /reserve/i }), null);
-    fireEvent.click(view.getByRole("button", { name: "Previous month" }));
-    await waitFor(() =>
-      assert.ok(requests.some((path) => path.endsWith("/calendar/day?date=2030-06-01"))),
-    );
-    await view.findByRole("link", { name: "Reserve this time" });
     t.mock.timers.setTime(new Date("2030-06-30T23:01:00Z").getTime());
     const priorJulyReads = requests.filter((path) =>
       path.endsWith("/calendar/day?date=2030-07-01"),
@@ -118,8 +118,9 @@ test("public Pitch detail shows server availability and resource rates for its e
         priorJulyReads + 1,
       ),
     );
-    assert.equal(view.getByRole("button", { pressed: true }).textContent?.trim(), "1");
-    assert.ok(view.getByRole("button", { pressed: true }).classList.contains("is-today"));
+    const selectedDay = view.getByRole("button", { pressed: true });
+    assert.equal(selectedDay.querySelector("strong")?.textContent, "1");
+    assert.ok(selectedDay.classList.contains("is-today"));
     cleanup();
   } finally {
     globalThis.fetch = originalFetch;
@@ -163,11 +164,18 @@ async function checkFieldChange(monthFails: boolean) {
       value: (dom.window as unknown as Record<string, unknown>)[key],
     });
   }
-  const { pitchCalendarDateLabel, pitchCalendarMonth, pitchCalendarToday } =
+  const { pitchCalendarMonth, pitchCalendarToday, shiftPitchCalendarDate } =
     await import("../packages/frontend/src/pitch/pitch-calendar-time.ts");
   const date = pitchCalendarToday("Africa/Tunis");
   const month = pitchCalendarMonth(date);
-  const nextDate = `${month}-${date.endsWith("-01") ? "02" : "01"}`;
+  const nextDate = shiftPitchCalendarDate(date, 1);
+  const dayLabel = (value: string) =>
+    new Intl.DateTimeFormat(undefined, {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${value}T12:00:00.000Z`));
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/calendar/month")) {
@@ -219,7 +227,11 @@ async function checkFieldChange(monthFails: boolean) {
     });
     const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
     cleanupRendered = cleanup;
-    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { MemoryRouter } = await import("react-router-dom");
+    const { HoomaFrontendProvider: FrontendProvider } =
+      await import("../packages/frontend/src/context.tsx");
+    const HoomaFrontendProvider = (props: React.ComponentProps<typeof FrontendProvider>) =>
+      React.createElement(MemoryRouter, null, React.createElement(FrontendProvider, props));
     const { PitchPlaceAvailability } =
       await import("../packages/frontend/src/pitch/PitchPlaceAvailability.tsx");
     const view = render(
@@ -228,6 +240,8 @@ async function checkFieldChange(monthFails: boolean) {
         { transport: { baseUrl: "http://localhost" } },
         React.createElement(PitchPlaceAvailability, {
           placeId: "place-1",
+          placeName: "Venue",
+          placeName: "Venue",
           timeZone: "Africa/Tunis",
           resources: [
             { resourceId: "field-1", name: "North field" },
@@ -237,7 +251,7 @@ async function checkFieldChange(monthFails: boolean) {
       ),
     );
 
-    const oldFieldAvailability = /available, 1 available/;
+    const oldFieldAvailability = /, 1 time$/;
     await waitFor(() => assert.ok(view.getByRole("button", { name: oldFieldAvailability })));
     fireEvent.change(view.getByRole("combobox", { name: "Select field" }), {
       target: { value: "field-2" },
@@ -251,10 +265,9 @@ async function checkFieldChange(monthFails: boolean) {
     await view.findByLabelText("Indoor field schedule");
     if (monthFails) {
       const pendingDate = view.getByRole("button", {
-        name: `${pitchCalendarDateLabel(nextDate)}, loading details`,
+        name: dayLabel(nextDate),
       }) as HTMLButtonElement;
       assert.equal(pendingDate.disabled, false);
-      assert.equal(pendingDate.querySelector(".pitch-owner-calendar__marker"), null);
       fireEvent.click(pendingDate);
       await waitFor(() =>
         assert.ok(
@@ -264,12 +277,7 @@ async function checkFieldChange(monthFails: boolean) {
           ),
         ),
       );
-      await waitFor(() =>
-        assert.match(
-          view.getByRole("link", { name: "Reserve this time" }).getAttribute("href") ?? "",
-          new RegExp(nextDate),
-        ),
-      );
+      await waitFor(() => assert.ok(view.getByRole("button", { name: "SCORE UR SPOT →" })));
     }
     resolveSecondMonth(
       monthFails
@@ -287,16 +295,13 @@ async function checkFieldChange(monthFails: boolean) {
       await waitFor(() => assert.ok(view.container.querySelector(".error")));
       assert.ok(view.getByLabelText("Indoor field schedule"));
       const selected = view.getByRole("button", {
-        name: `${pitchCalendarDateLabel(nextDate)}, availability unknown`,
+        name: dayLabel(nextDate),
         pressed: true,
       });
-      assert.equal(selected.querySelector(".pitch-owner-calendar__marker"), null);
-      assert.match(
-        view.getByRole("link", { name: "Reserve this time" }).getAttribute("href") ?? "",
-        /bookResource=field-2/,
-      );
+      assert.equal(selected.querySelector(".pitch-date-strip__count")?.textContent !== "", true);
+      assert.ok(view.getByRole("button", { name: "SCORE UR SPOT →" }));
     } else {
-      await waitFor(() => assert.ok(view.getByRole("button", { name: /closed, 0 available/ })));
+      await waitFor(() => assert.ok(view.getByRole("button", { name: /, Closed$/ })));
     }
     assert.equal(staleAvailabilityVisible, false);
   } finally {

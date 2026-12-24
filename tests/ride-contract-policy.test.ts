@@ -15,7 +15,9 @@ import {
   rideRequestCreateSchema,
   rideRequestForOwnerSchema,
   rideMeetingPointInputSchema,
+  rideMineQuerySchema,
 } from "../packages/contracts/src/rides.js";
+import { rideMineResponseQuerySchema } from "../packages/contracts/src/ride-request-responses.js";
 import {
   RidePolicyError,
   assertDriverCanReceivePassenger,
@@ -34,9 +36,14 @@ test("Ride owner contract preserves the custom destination location for editing"
   const owner = {
     ...validPublicOffer(),
     driverUserId: "driver-1",
+    completedAt: null,
+    endedEarlyAt: null,
     participations: [],
     customDestinationLocation: { latitude: 36.8, longitude: 10.2 },
     originLocation: { label: "North entrance", latitude: 36.8, longitude: 10.2 },
+    matchDayLeg: null,
+    originPlaceId: null,
+    originEventId: null,
   };
   assert.deepEqual(rideOfferForOwnerSchema.parse(owner).customDestinationLocation, {
     latitude: 36.8,
@@ -163,10 +170,12 @@ function validPublicOffer() {
     departureAt: now,
     totalSeats: 3,
     availableSeats: 2,
+    termsVersion: 1,
     compensationTerms: { type: "FREE" as const },
     vehicleMake: "Peugeot",
     vehicleModel: "208",
     vehicleColor: "Black",
+    vehicleYear: null,
     note: null,
     hasVehiclePhoto: false,
     waypoints: [],
@@ -457,6 +466,10 @@ test("Ride request owner and Community feed contracts expose truthful audience p
   const ownerRequest = {
     ...validPublicRequest(),
     requesterUserId: "requester-1",
+    matchDayLeg: null,
+    endpointPolicy: null,
+    pickupPlaceId: null,
+    pickupEventId: null,
     audience: {
       scope: "COMMUNITY" as const,
       communities: [{ id: "community-a", name: "La Marsa HOOMA", slug: "la-marsa" }],
@@ -625,4 +638,13 @@ test("Ride meeting point visibility is limited to driver and accepted passenger"
     }),
     false,
   );
+});
+
+test("My Rides reads accept only the existing active selection filter", () => {
+  for (const schema of [rideMineQuerySchema, rideMineResponseQuerySchema]) {
+    assert.equal(schema.parse({}).selection, undefined);
+    assert.equal(schema.parse({ selection: "active" }).selection, "active");
+    assert.equal(schema.safeParse({ selection: "all" }).success, false);
+    assert.equal(schema.safeParse({ selection: ["active"] }).success, false);
+  }
 });

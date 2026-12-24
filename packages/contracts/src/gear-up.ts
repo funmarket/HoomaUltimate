@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { athletesSportSchema, type AthletesSport } from "./athletes.js";
+import { geographicOriginSchema } from "./geolocation/nearby.js";
 import {
   placeSubmissionOriginSchema,
   placeSuggestionSchema,
   type PlaceModerationStatus,
   type PlaceReviewApplicant,
+  type PlaceSuggestionResult,
   type PublicPlaceSummary,
 } from "./places.js";
 
@@ -178,6 +180,15 @@ export const gearUpListQuerySchema = z
   })
   .strict();
 
+/** Shop discovery ordered by distance from an explicit device position (private no-store body). */
+export const gearUpNearbyQuerySchema = gearUpListQuerySchema.extend(geographicOriginSchema.shape);
+
+export const gearUpLocationQuerySchema = z
+  .object({ city: z.string().trim().max(100).optional() })
+  .strict();
+
+export type GearUpLocationQueryInput = z.infer<typeof gearUpLocationQuerySchema>;
+
 export const gearUpProductDiscoveryQuerySchema = z
   .object({
     q: z.string().trim().max(120).optional(),
@@ -194,6 +205,14 @@ export const gearUpProductDiscoveryQuerySchema = z
     limit: z.coerce.number().int().min(1).max(100).default(30),
   })
   .strict();
+
+/**
+ * Product discovery ordered by the canonical shop Place's distance from an explicit device
+ * position. `cursor` is opaque; send back the previous page's `nextCursor`.
+ */
+export const gearUpProductNearbyQuerySchema = gearUpProductDiscoveryQuerySchema.extend(
+  geographicOriginSchema.shape,
+);
 
 const gearUpShopInputSchema = z
   .object({
@@ -276,13 +295,21 @@ export interface ManagedGearUpShop extends PublicGearUpShop {
   readonly reviewNote: string | null;
 }
 
+/** A suggestion result that also reports the shop's own moderation state, not only the Place's. */
+export interface GearUpShopSuggestionResult extends PlaceSuggestionResult {
+  readonly shopModerationStatus: PlaceModerationStatus;
+}
+
 export interface GearUpReviewQueueItem {
   readonly placeId: string;
   readonly status: PlaceModerationStatus;
   readonly createdAt: string;
   readonly reviewedAt: string | null;
   readonly reviewNote: string | null;
-  readonly applicant: PlaceReviewApplicant;
+  /** The account that registered the Place for Gear Up; null for shops registered before it was recorded. */
+  readonly applicant: PlaceReviewApplicant | null;
+  /** The original canonical Place submitter, which is not necessarily the Gear Up applicant. */
+  readonly placeSubmitter: PlaceReviewApplicant;
   readonly shop: PublicGearUpShop;
 }
 
@@ -292,6 +319,9 @@ export interface GearUpProductShopContext {
   readonly address: string;
   readonly city: string | null;
   readonly houma: string | null;
+  /** Canonical shop Place location; products are as close as the shop that carries them. */
+  readonly latitude: number | null;
+  readonly longitude: number | null;
 }
 
 export interface PublicGearUpProductListing extends GearUpProduct {
@@ -325,9 +355,22 @@ export type GearUpProductImageSource = z.infer<typeof gearUpProductImageSourceSc
 export type GearUpProductExternalImageInput = z.infer<typeof gearUpProductExternalImageInputSchema>;
 export type GearUpProductImageOrderInput = z.infer<typeof gearUpProductImageOrderSchema>;
 export type GearUpProductImage = z.infer<typeof gearUpProductImageSchema>;
+/**
+ * Distinct city and Houma names of approved shops, for discovery filters. Each list is bounded;
+ * `truncated` says a bound was reached so the client can offer search instead of pretending the
+ * list is complete. `houmas` are limited to `city` when one was requested.
+ */
+export interface GearUpLocationOptions {
+  readonly cities: readonly string[];
+  readonly houmas: readonly string[];
+  readonly truncated: boolean;
+}
+
 export type GearUpProductImageDelivery = z.infer<typeof gearUpProductImageDeliverySchema>;
 export type GearUpSettings = z.infer<typeof gearUpSettingsSchema>;
 export type GearUpListQueryInput = z.infer<typeof gearUpListQuerySchema>;
+export type GearUpNearbyQueryInput = z.infer<typeof gearUpNearbyQuerySchema>;
+export type GearUpProductNearbyQueryInput = z.infer<typeof gearUpProductNearbyQuerySchema>;
 export type GearUpProductDiscoveryQueryInput = z.infer<typeof gearUpProductDiscoveryQuerySchema>;
 export type GearUpOfferType = z.infer<typeof gearUpOfferTypeSchema>;
 export type GearUpPaymentMethod = z.infer<typeof gearUpPaymentMethodSchema>;

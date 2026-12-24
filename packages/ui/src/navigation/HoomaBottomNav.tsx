@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { type CSSProperties, type MouseEvent } from "react";
 import { LiveIcon } from "./nav-icons.js";
 
 type NavVisual =
@@ -50,6 +50,7 @@ export interface HoomaBottomNavProps {
   readonly pathname: string;
   readonly onNavigate: (href: string) => void;
   readonly ariaLabel?: string;
+  readonly hidden?: boolean;
 }
 
 function isCurrent(pathname: string, href: string): boolean {
@@ -96,28 +97,8 @@ export function HoomaBottomNav({
   pathname,
   onNavigate,
   ariaLabel = "Primary",
+  hidden = false,
 }: HoomaBottomNavProps) {
-  const [hidden, setHidden] = useState(false);
-  const previousY = useRef(0);
-
-  useEffect(() => {
-    previousY.current = window.scrollY;
-
-    const onScroll = () => {
-      const nextY = window.scrollY;
-      const delta = nextY - previousY.current;
-
-      if (nextY <= 12) setHidden(false);
-      else if (delta > 5) setHidden(true);
-      else if (delta < -5) setHidden(false);
-
-      previousY.current = nextY;
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   return (
     <nav
       className={`hooma-bottom-nav${hidden ? " hooma-bottom-nav--hidden" : ""}`}

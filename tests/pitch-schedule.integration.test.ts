@@ -139,6 +139,76 @@ test("Pitch schedule replacement validates overlap atomically and isolates each 
   }
 });
 
+test("opening-hours editor payloads persist and read back exactly, including overnight splits, the window cap and clearing", async () => {
+  const fixture = await createFixture();
+  const read = async () =>
+    (
+      await fixture.service.listSchedule(fixture.owner.id, fixture.place.id, fixture.resource.id)
+    ).map(({ weekday, startMinute, endMinute }) => ({ weekday, startMinute, endMinute }));
+  const replace = (entries: Parameters<typeof fixture.service.replaceSchedule>[3]) =>
+    fixture.service.replaceSchedule(
+      fixture.owner.id,
+      fixture.place.id,
+      fixture.resource.id,
+      entries,
+    );
+  try {
+    // An overnight venue is stored as an evening window ending at 24:00 plus a morning window.
+    const overnight = [
+      { weekday: "SATURDAY", startMinute: 0, endMinute: 120 },
+      { weekday: "FRIDAY", startMinute: 1080, endMinute: 1440 },
+    ] as const;
+    await replace([...overnight]);
+    const afterOvernight = await read();
+    assert.equal(afterOvernight.length, 2);
+    for (const entry of overnight)
+      assert.ok(
+        afterOvernight.some(
+          (row) =>
+            row.weekday === entry.weekday &&
+            row.startMinute === entry.startMinute &&
+            row.endMinute === entry.endMinute,
+        ),
+      );
+
+    // The canonical cap (28) saves in full and reads back in full.
+    const weekdays = [
+      "MONDAY",
+      "TUESDAY",
+      "WEDNESDAY",
+      "THURSDAY",
+      "FRIDAY",
+      "SATURDAY",
+      "SUNDAY",
+    ] as const;
+    const full = weekdays.flatMap((weekday) =>
+      [0, 1, 2, 3].map((index) => ({
+        weekday,
+        startMinute: index * 360,
+        endMinute: index * 360 + 300,
+      })),
+    );
+    assert.equal(full.length, 28);
+    await replace(full);
+    assert.equal((await read()).length, 28);
+
+    // Replacing with fewer windows deletes the removed ones (no stale rows).
+    const reduced = [{ weekday: "MONDAY", startMinute: 480, endMinute: 1320 }] as const;
+    await replace([...reduced]);
+    assert.deepEqual(await read(), [...reduced]);
+
+    // A rejected replacement leaves the saved hours untouched.
+    await assert.rejects(replace([...full, { weekday: "MONDAY", startMinute: 1, endMinute: 2 }]));
+    assert.deepEqual(await read(), [...reduced]);
+
+    // Clearing all windows is a valid save and reads back empty.
+    await replace([]);
+    assert.deepEqual(await read(), []);
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
 test("Pitch owner blocks are real instants, auditable, half-open, and create no fake users", async () => {
   const fixture = await createFixture();
   try {

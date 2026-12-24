@@ -1,0 +1,177 @@
+/* Create Match, screen 3: format, surface, level, capacity. */
+
+/* Seven formats in the reference's two rows: three, then four. */
+.play-options--formats {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.play-options--formats > .play-option {
+  flex-direction: column;
+  grid-column: span 3;
+  gap: 0;
+  min-block-size: 104px;
+  padding: 0 2px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.play-options--formats > .play-option:nth-child(-n + 3) {
+  grid-column: span 4;
+}
+
+.play-options--formats > .play-option:nth-child(n + 4) {
+  min-block-size: 92px;
+}
+
+.play-options--formats > .play-option > small {
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.play-ball {
+  inline-size: 32px;
+  block-size: 32px;
+  margin-block-end: 7px;
+  fill: var(--play-ball-ink);
+  stroke: var(--play-ball-ink);
+}
+
+.play-ball > circle {
+  fill: var(--play-ball);
+}
+
+.play-ball__seams {
+  fill: none;
+}
+
+/* An icon over a word. */
+.play-options--rail > .play-option:has(> .play-icon),
+.play-options--levels > .play-option {
+  flex-direction: column;
+  gap: 5px;
+  min-block-size: 62px;
+  padding-inline: 10px;
+  font-size: 13.5px;
+  line-height: 17px;
+}
+
+.play-options--rail > .play-option > .play-icon {
+  inline-size: 20px;
+  block-size: 20px;
+  color: var(--play-muted);
+}
+
+.play-options--rail > .play-option:nth-child(-n + 2) > .play-icon {
+  color: var(--play-accent);
+}
+
+.play-options--levels {
+  flex-wrap: nowrap;
+}
+
+.play-options--levels > .play-option {
+  flex: 1 1 auto;
+  padding-inline: 4px;
+}
+
+.play-signal {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  block-size: 20px;
+}
+
+.play-signal > i {
+  inline-size: 6px;
+  block-size: 8px;
+  border-radius: 1px;
+  background: var(--play-off);
+}
+
+.play-signal > i:nth-child(2) {
+  block-size: 14px;
+}
+
+.play-signal > i:nth-child(3) {
+  block-size: 20px;
+}
+
+.play-signal[data-level="1"] > i:first-child,
+.play-signal[data-level="2"] > i:nth-child(-n + 2),
+.play-signal[data-level="3"] > i {
+  background: var(--play-signal);
+}
+
+:checked + .play-signal {
+  --play-signal: var(--play-accent);
+}
+
+.play-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.play-stepper > button {
+  position: relative;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border: 1px solid var(--play-line);
+  border-radius: 8px;
+  background: var(--play-card);
+  color: var(--play-text);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.play-stepper > button::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.play-stepper > input {
+  inline-size: 50px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--play-text);
+  font: inherit;
+  font-size: 25px;
+  font-weight: 600;
+  text-align: center;
+  appearance: textfield;
+}
+
+@media (max-height: 830px) {
+  .play-options--formats > .play-option:nth-child(n) {
+    min-block-size: 74px;
+  }
+
+  .play-ball {
+    inline-size: 22px;
+    block-size: 22px;
+    margin-block-end: 3px;
+  }
+
+  .play-options--rail > .play-option:has(> .play-icon),
+  .play-options--levels > .play-option {
+    min-block-size: 52px;
+    gap: 3px;
+  }
+}
+
+/* A narrow quarter card has no room for the full-size count. */
+@media (max-width: 359px) {
+  .play-options--formats > .play-option > small,
+  .play-options--levels > .play-option {
+    font-size: 11.5px;
+  }
+}

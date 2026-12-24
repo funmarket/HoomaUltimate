@@ -89,7 +89,11 @@ async function setup(fetcher: typeof fetch, url = "http://localhost/pitch/place-
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+  const { MemoryRouter } = await import("react-router-dom");
+  const { HoomaFrontendProvider: FrontendProvider } =
+    await import("../packages/frontend/src/context.tsx");
+  const HoomaFrontendProvider = (props: React.ComponentProps<typeof FrontendProvider>) =>
+    React.createElement(MemoryRouter, null, React.createElement(FrontendProvider, props));
   const { PitchDetailPage } = await import("../packages/frontend/src/pitch/PitchDetailPage.tsx");
   const transport = { baseUrl: "http://localhost" };
   function renderPage(placeId: string) {
@@ -140,7 +144,7 @@ test("public Pitch detail puts the booking calendar after the description and ga
       selector: ".pitch-detail-hero__description",
     });
     const gallery = page.view.getByRole("region", { name: "Pitch A photos" });
-    const calendar = page.view.getByRole("region", { name: "Book your pitch" });
+    const calendar = page.view.getByRole("region", { name: "Reserve a Pitch" });
     const following = page.dom.window.Node.DOCUMENT_POSITION_FOLLOWING;
     assert.ok(description.compareDocumentPosition(gallery) & following);
     assert.ok(gallery.compareDocumentPosition(calendar) & following);

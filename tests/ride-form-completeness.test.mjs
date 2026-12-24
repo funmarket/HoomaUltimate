@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+const featureGrid = await readFile("packages/frontend/src/rides/RideFeatureGrid.tsx", "utf8");
 const offerCreatePage = await readFile(
   "packages/frontend/src/rides/RideOfferCreatePage.tsx",
   "utf8",
@@ -27,9 +28,9 @@ const contextSelector = await readFile(
   "utf8",
 );
 const rideApi = await readFile("packages/frontend/src/rides/api.ts", "utf8");
-const rideMinePage = await readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8");
 const ridesCss = await readFile("packages/frontend/src/rides/rides.css", "utf8");
 const rideMobileCss = await readFile("packages/frontend/src/rides/rides-mobile.css", "utf8");
+const rideMinePage = await readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8");
 const webRouter = await readFile("apps/web/src/app/router/HoomaRouter.tsx", "utf8");
 
 test("Ride create forms build explicit context compensation and audience contract input", () => {
@@ -41,42 +42,59 @@ test("Ride create forms build explicit context compensation and audience contrac
   assert.match(requestCreatePage, /scope:\s*"GLOBAL"/);
   assert.match(requestCreatePage, /selection:\s*"ONE"/);
   assert.match(requestCreatePage, /selection:\s*"ALL_CURRENT"/);
-  assert.doesNotMatch(requestCreatePage, /communityIds/);
+  assert.match(
+    requestCreatePage,
+    /selection: "SELECTED",\s*\.\.\.rideCommunityTargets\(selectedCommunityIds\)/,
+  );
   assert.doesNotMatch(offerCreatePage, /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/);
   assert.doesNotMatch(requestCreatePage, /compensationTerms:\s*\{\s*type:\s*"FREE"\s*\}/);
 });
 
-test("Ride request Share With UI exposes exactly three audience choices and one visible question", () => {
-  assert.match(requestCreatePage, />SHARE WITH</);
-  assert.equal((requestCreatePage.match(/Who should see this Ride request\?/g) ?? []).length, 1);
-  assert.match(requestCreatePage, />Everyone</);
-  assert.match(requestCreatePage, /Visible in normal Ride request discovery\./);
-  assert.match(requestCreatePage, />One of my HOOMAs</);
-  assert.match(requestCreatePage, /Only members of the HOOMA you choose can see it\./);
-  assert.match(requestCreatePage, />All my HOOMAs</);
-  assert.match(requestCreatePage, /Share with every HOOMA where you are currently a member\./);
+test("Ride request Share with is one labelled select with four writable audience choices", () => {
+  assert.match(requestCreatePage, /rideSharing.shareWith/);
+  assert.equal((requestCreatePage.match(/Who should see this Ride request\?/g) ?? []).length, 0);
+  assert.match(requestCreatePage, /<span>{t\("rideSharing.shareWith"\)}<\/span>\s*<select/);
   assert.match(
     requestCreatePage,
-    /Join or create a HOOMA to share this Ride request with a community\./,
+    /<option value="GLOBAL"[^>]*>\s*{t\("rideSharing.everyone"\)}\s*<\/option>/,
+  );
+  assert.match(
+    requestCreatePage,
+    /<option value="ONE"[^>]*>\s*{t\("rideSharing.one"\)}\s*<\/option>/,
+  );
+  assert.match(
+    requestCreatePage,
+    /<option value="SELECTED"[^>]*>\s*{t\("rideSharing.selected"\)}\s*<\/option>/,
+  );
+  assert.match(
+    requestCreatePage,
+    /<option value="ALL_CURRENT"[^>]*>\s*{t\("rideSharing.all"\)}\s*<\/option>/,
+  );
+  assert.doesNotMatch(
+    requestCreatePage,
+    /type="radio"|ride-audience-choice|name="ride-request-audience"/,
+  );
+  // Both Ride stylesheets: the retired card rules must survive in neither the base nor the mobile sheet.
+  assert.doesNotMatch(
+    `${ridesCss}\n${rideMobileCss}`,
+    /ride-audience-choice|ride-request-audience/,
+  );
+  assert.match(requestCreatePage, /rideSharing.one/);
+  assert.doesNotMatch(
+    requestCreatePage,
+    /setSelectedCommunityId\(\(current\) =>\s*current && rows/,
   );
 });
 
-test("Ride audience selector is phone-first in authoritative Ride CSS and expands only on wider screens", () => {
-  assert.match(ridesCss, /\.ride-audience-choice\s*\{[^}]*grid-template-columns:\s*1fr/s);
-  assert.match(ridesCss, /@media \(min-width: 721px\)/);
-  assert.match(ridesCss, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
-  assert.match(ridesCss, /overflow-wrap:\s*anywhere/);
-  assert.doesNotMatch(
-    rideMobileCss,
-    /grid-template-columns:\s*repeat\(3|grid-template-columns:\s*1fr/,
-  );
-  assert.doesNotMatch(`${ridesCss}\n${rideMobileCss}`, /!important/);
+test("Ride audience choices never fall back to Everyone or another HOOMA", () => {
+  assert.doesNotMatch(requestCreatePage, /setAudienceChoice\("GLOBAL"\)/);
+  assert.doesNotMatch(requestCreatePage, /memberships\[0\]\?\.id/);
+  assert.match(requestCreatePage, /membershipsFailed/);
 });
 
 test("Ride request success copy keeps one canonical request across audience choices", () => {
-  assert.match(requestCreatePage, /Your Ride request is live/);
-  assert.match(requestCreatePage, /HOOMA NOW for/);
-  assert.match(requestCreatePage, /HOOMAs\./);
+  assert.match(requestCreatePage, /rideSharing.requestShared/);
+  assert.match(requestCreatePage, /rideSharing.requestSaved/);
   assert.doesNotMatch(requestCreatePage, /requests created/i);
 });
 
@@ -89,7 +107,7 @@ test("Ride owners can edit the same Offer and Request from My Rides", () => {
   assert.match(rideApi, /method:\s*"PATCH"/);
   assert.match(rideApi, /updateRequest:/);
   assert.match(offerCreatePage, /\.manageOffer\(offerId\)/);
-  assert.match(offerCreatePage, /api\.updateOffer\(offerId/);
+  assert.match(offerCreatePage, /api\.updateOffer\(\s*offerId,/);
   assert.match(requestCreatePage, /\.manageRequest\(requestId\)/);
   assert.match(requestCreatePage, /api\.updateRequest\(requestId/);
   assert.match(webRouter, /\/rides\/offers\/:offerId\/edit/);
@@ -116,19 +134,30 @@ test("Ride compensation fields are shared, mode-aware, and prevent stale cash su
   assert.doesNotMatch(compensationFields, /parseFloat|Math\.round\(.*\*|Number\(amount/);
 });
 
-test("Ride context journey is explicit and generic routes expose a selector", () => {
+test("Ride context journey is explicit; create forms show no Matchday/Anywhere selector", () => {
   assert.match(gatewayPage, /contextQuery\(copy\.context\)/);
-  assert.match(gatewayPage, /href=\{`\/rides\/request\$\{scopedQuery\}`\}/);
-  assert.match(gatewayPage, /href=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
+  // The banner no longer offers Request a Ride: the five-card grid is the journey-selection entry.
+  assert.doesNotMatch(gatewayPage, /ride-banner-action--wide/);
+  // Share a Seat (the ordinary offer) lives in the Share a Ride panel; it keeps the same
+  // context-scoped navigation and the gateway passes its context into the grid.
+  assert.match(featureGrid, /href=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
+  assert.match(featureGrid, /contextQuery\(context\)/);
+  assert.match(gatewayPage, /<RideFeatureGrid \{\.\.\.\(context \? \{ context \} : \{\}\)\} \/>/);
   assert.match(gatewayPage, /href=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
   assert.match(gatewayPage, /actionHref=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
-  assert.match(offerCreatePage, /RideContextSelector/);
-  assert.match(requestCreatePage, /RideContextSelector/);
+  // The Matchday/Anywhere choice is obsolete on create forms: no page renders RideContextSelector.
+  assert.doesNotMatch(offerCreatePage, /RideContextSelector\b.*\/>|<RideContextSelector/);
+  assert.doesNotMatch(requestCreatePage, /<RideContextSelector/);
+  assert.doesNotMatch(offerCreatePage, /Ride type/);
+  assert.doesNotMatch(requestCreatePage, /Ride type/);
+  assert.match(offerCreatePage, /publicMapNotice/);
+  assert.doesNotMatch(requestCreatePage, /publicMapNotice/);
   assert.match(
     contextSelector,
     /return value === "GENERAL" \|\| value === "MATCHDAY" \? value : undefined/,
   );
-  assert.match(contextSelector, /return rideContextFromQuery\(\) \?\? "MATCHDAY"/);
+  assert.match(contextSelector, /return rideContextFromQuery\(\) \?\? "GENERAL"/);
+  assert.doesNotMatch(contextSelector, /RIDE_CONTEXTS|export function RideContextSelector/);
   assert.match(offerCreatePage, /initialRideContext\(\)/);
   assert.match(requestCreatePage, /initialRideContext\(\)/);
   assert.match(offerCreatePage, /\/rides\/offers/);
@@ -138,18 +167,26 @@ test("Ride context journey is explicit and generic routes expose a selector", ()
 test("Ride offer list reads explicit context query while generic offers stay unfiltered", () => {
   assert.match(contextSelector, /rideContextFromQuery/);
   assert.match(offersPage, /const rideContext = rideContextFromQuery\(\)/);
-  assert.match(
-    offersPage,
-    /listOffers\(\{ limit: 30, \.\.\.\(rideContext \? \{ context: rideContext \} : \{\}\) \}\)/,
-  );
+  assert.match(offersPage, /listOffers\(\s*\{\s*limit: 30,/);
+  assert.match(offersPage, /\.\.\.\(rideContext \? \{ context: rideContext \} : \{\}\)/);
   assert.match(offersPage, /actionHref=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
 });
 
-test("GENERAL Ride destination hides Event while MATCHDAY can use Event Place Custom", () => {
-  assert.match(destinationFields, /context\?: RideContext/);
-  assert.match(destinationFields, /const eventDestinationEnabled = context !== "GENERAL"/);
-  assert.match(destinationFields, /eventDestinationEnabled \? \(/);
-  assert.match(destinationFields, /destination\.type === "EVENT" && !eventDestinationEnabled/);
+test("an ordinary destination is one Address or approved place field; Event choice stays policy-scoped", () => {
+  // Ordinary destinations offer no Event type choice and no type dropdown.
+  assert.match(destinationFields, /function OrdinaryDestination/);
+  assert.match(destinationFields, /destinationLabel = "Address or approved place"/);
+  assert.match(destinationFields, /export function AddressField/);
+  assert.doesNotMatch(destinationFields, /<span>Destination type<\/span>/);
+  assert.doesNotMatch(destinationFields, /eventDestinationEnabled/);
+  assert.doesNotMatch(destinationFields, /<datalist/);
+  // The suggestion panel reads the approved place list; the map picker is the existing one.
+  assert.match(destinationFields, /useApprovedPlaces\("places"\)/);
+  assert.match(destinationFields, /Search entered address/);
+  assert.match(destinationFields, /import\("\.\.\/maps\/OsmLocationPicker"\)/);
+  // Football-scoped Watch events remain a Match Day policy choice.
+  assert.match(destinationFields, /pitchOrStadium \? "Watch football event"|Watch football event/);
+  assert.match(destinationFields, /source="watch"/);
 });
 
 test("Ride compensation presentation uses deterministic currency exponents", () => {
@@ -161,4 +198,67 @@ test("Ride compensation presentation uses deterministic currency exponents", () 
   assert.doesNotMatch(moneyHelper, /CashCurrency \| string/);
   assert.doesNotMatch(moneyHelper, /: 2;/);
   assert.match(offerCard, /RideCompensationBadge/);
+});
+
+test("On My Way is the only GENERAL offer preset; retired Split Gas and Ride Services are gone", () => {
+  assert.ok(
+    featureGrid.includes('href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way"'),
+    "On My Way must link to the existing offer create page with GENERAL context",
+  );
+  // Each shortcut states its purpose once, in the page header; no in-form guidance paragraph.
+  assert.ok(offerCreatePage.includes("OFFER_SHORTCUT_COPY"));
+  assert.ok(offerCreatePage.includes('"on-my-way",'));
+  assert.doesNotMatch(offerCreatePage, /shortcutGuide/);
+  assert.doesNotMatch(offerCreatePage, /TRIP<\/p>/);
+  assert.ok(offerCreatePage.includes("createAnotherHref"));
+  assert.match(offerCreatePage, /<RideCompensationFields\s+mode="offer"/);
+  // The Split the cost preset is form-only and offered on a new Share a Seat form alone.
+  assert.match(offerCreatePage, /splitTotal=\{!editing && shortcut === ""\}/);
+  // Retired shortcuts leave no card, role switch, preset, copy or prompt behind in either form.
+  for (const source of [featureGrid, offerCreatePage, requestCreatePage]) {
+    assert.doesNotMatch(source, /split-gas|ride-services|Split Gas|SPLIT_GAS|Ride Services/);
+  }
+});
+
+test("HOOMA Places is a GENERAL request shortcut with Ride To and Pick Up From modes", async () => {
+  assert.ok(
+    featureGrid.includes('href: "/rides/request?context=GENERAL&shortcut=hooma-places"'),
+    "HOOMA Places must link to the existing request form",
+  );
+  assert.ok(requestCreatePage.includes('"Ride To HOOMA Places"'));
+  assert.ok(requestCreatePage.includes('"Pick Up From HOOMA Places"'));
+  // Ride To: destination is preset to an approved place and the type selector is hidden.
+  assert.ok(requestCreatePage.includes("destinationPolicy={destinationPolicy}"));
+  assert.ok(requestCreatePage.includes('"placeOrEvent"'));
+  assert.ok(destinationFields.includes('destinationPolicy === "placeOrEvent"'));
+  // Pick Up From: one approved-place pickup selector replaces the free pickup area and map picker.
+  assert.ok(requestCreatePage.includes("label={placeLabel}"));
+  assert.ok(requestCreatePage.includes("requireCoordinates"));
+  assert.ok(requestCreatePage.includes("pickupFromPlace(place)"));
+  // The shared selector reads the existing public place list and never a second catalogue.
+  const selector = await readFile(
+    "packages/frontend/src/rides/RideApprovedPlaceSelect.tsx",
+    "utf8",
+  );
+  assert.ok(selector.includes("createPlacesApi"));
+  assert.ok(selector.includes("createPitchApi"));
+});
+
+test("Match Day Ride offers To The Game and Off The Game with restricted place choices", () => {
+  assert.ok(
+    featureGrid.includes('href: "/rides/request?context=MATCHDAY&shortcut=match-day"'),
+    "Match Day Ride must link to the existing MATCHDAY request form with its shortcut",
+  );
+  assert.ok(requestCreatePage.includes('label="Match Day direction"'));
+  assert.ok(requestCreatePage.includes('{ id: "TO", title: "To The Game" }'));
+  assert.ok(requestCreatePage.includes('{ id: "FROM", title: "Off The Game" }'));
+  assert.ok(requestCreatePage.includes('{ id: "PLACE", title: "HOOMA Pitches" }'));
+  assert.ok(requestCreatePage.includes('{ id: "EVENT", title: "Watch football event" }'));
+  assert.ok(requestCreatePage.includes('{ id: "MANUAL", title: "Stadium" }'));
+  // To The Game restricts the destination to a venue policy; Off The Game restricts pickup.
+  assert.ok(requestCreatePage.includes('"pitchOrStadium"'));
+  assert.ok(destinationFields.includes("function PitchOrStadiumDestination"));
+  assert.ok(destinationFields.includes('source="pitches"'));
+  assert.ok(destinationFields.includes('source="watch"'));
+  assert.ok(destinationFields.includes('label="Stadium name or location"'));
 });

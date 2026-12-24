@@ -22,12 +22,12 @@ test("Pitch owner calendar uses shared light/dark colors and phone-size touch ta
   );
   assert.match(
     calendarStyles,
-    /\.pitch-owner-calendar__block-toolbar button[\s\S]*?--hooma-ui-touch-target, 44px/,
+    /\.pitch-owner-calendar__block-toolbar button[\s\S]*?--hooma-ui-touch-target, 48px/,
   );
   assert.match(calendarStyles, /@media \(max-width: 520px\)/);
   assert.match(calendarStyles, /\.pitch-calendar-button[\s\S]*?min-height: 48px/);
-  assert.match(calendarStyles, /\.pitch-owner-calendar__day,[\s\S]*?min-height: 68px/);
-  assert.match(calendarStyles, /\.pitch-owner-calendar__day,[\s\S]*?min-height: 56px/);
+  assert.match(calendarStyles, /\.pitch-owner-calendar__day,[\s\S]*?min-height: 64px/);
+  assert.match(calendarStyles, /\.pitch-calendar-month--owner[\s\S]*?--hooma-palette-info/);
   assert.doesNotMatch(calendarStyles, /#(?:000|000000|0[0-9a-f]{5}|1[0-9a-f]{5})\b/i);
   assert.match(calendarStyles, /status-paid/);
   assert.match(calendarStyles, /status-unpaid/);
@@ -39,13 +39,13 @@ test("Pitch owner calendar uses shared light/dark colors and phone-size touch ta
     /\.pitch-owner-calendar__slot--reserved-unpaid[\s\S]*?--app-warning/,
   );
   assert.match(calendarStyles, /\.pitch-owner-calendar__slot--blocked[\s\S]*?--app-text-secondary/);
-  assert.match(theme, /:root\[data-theme="light"\][\s\S]*?--app-positive:\s*#15803d/);
+  assert.match(theme, /:root\[data-theme="light"\][\s\S]*?--app-positive:\s*#008047/);
   assert.match(
     theme,
     /:root\[data-appearance="system"\]\[data-theme="dark"\][\s\S]*?--app-positive:\s*#a3e635/,
   );
   assert.match(theme, /--app-warning:\s*#c2410c/);
-  assert.match(theme, /--app-danger:\s*#dc2626/);
+  assert.match(theme, /--app-danger:\s*#c62828/);
   assert.match(theme, /--app-warning:\s*#ff913d/);
   assert.match(theme, /--app-danger:\s*#ff6b61/);
 });

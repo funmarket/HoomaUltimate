@@ -1,0 +1,56 @@
+.home-now__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.hooma-now__live {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  padding: 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--app-positive) 45%, transparent);
+  border-radius: 999px;
+  color: var(--app-positive);
+  background: color-mix(in srgb, var(--app-positive) 8%, transparent);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.11em;
+}
+
+.hooma-now__live > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 12px currentColor;
+  animation: hooma-now-live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes hooma-now-live-pulse {
+  0%,
+  100% {
+    opacity: 0.58;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@media (max-width: 520px) {
+  .hooma-now__live {
+    padding: 7px 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hooma-now__live > span {
+    animation: none;
+  }
+}

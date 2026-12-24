@@ -13,7 +13,8 @@ export type PitchScheduleMutationOutcome =
   | { readonly kind: "RESOURCE_ARCHIVED" }
   | { readonly kind: "BLOCK_NOT_FOUND" }
   | { readonly kind: "BLOCK_CANCELLED" }
-  | { readonly kind: "ACTIVE_BOOKING_CONFLICT" };
+  | { readonly kind: "ACTIVE_BOOKING_CONFLICT" }
+  | { readonly kind: "BLOCK_CONFLICT" };
 
 export interface PitchScheduleRepository {
   listResourceSchedule(

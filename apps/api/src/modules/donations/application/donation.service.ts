@@ -173,6 +173,10 @@ export class DonationService {
   async listPublic(input: DonationListQuery): Promise<DonationOfferList> {
     return this.page(await this.repository.listPublic(input));
   }
+  async listDiscoverable(now: Date, limit: number, userId?: string): Promise<DonationOfferList> {
+    const member = userId ? { userId, context: await this.memberContext(userId) } : undefined;
+    return this.page(await this.repository.listDiscoverable(now, limit, member));
+  }
   async getPublic(id: string): Promise<DonationOffer> {
     const row = await this.repository.getPublic(id);
     if (!row) throw new DonationError("DONATION_NOT_FOUND", "Donation not found");

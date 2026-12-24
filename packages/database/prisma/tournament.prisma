@@ -1,0 +1,199 @@
+// Football Tournaments: one Tournament-owned domain. Teams are referenced only by id (Teams owns the team);
+// results are authoritative here and the bracket is derived from them.
+
+/// KNOCKOUT keeps the bracket semantics; LEAGUE is a single round robin with points, shared ranks and no advancement.
+enum TournamentCompetition {
+  KNOCKOUT
+  LEAGUE
+}
+
+enum TournamentStatus {
+  REGISTRATION_OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TournamentEntryStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  INVITED
+}
+
+model Tournament {
+  id              String                @id @default(cuid())
+  organizerUserId String
+  name            String
+  description     String?
+  venue           Json?
+  format          FootballFormat
+  competition     TournamentCompetition @default(KNOCKOUT)
+  extraTimeRules  Json?
+  maxTeams        Int
+  // Venue-local scheduling zone, chosen by the organizer; there is no implicit country default.
+  timezone        String
+  status          TournamentStatus      @default(REGISTRATION_OPEN)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  championEntryId String?               @unique
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  organizer       User                  @relation("TournamentOrganizer", fields: [organizerUserId], references: [id], onDelete: Restrict)
+  entries         TournamentEntry[]     @relation("TournamentEntries")
+  champion        TournamentEntry?      @relation("TournamentChampion", fields: [championEntryId], references: [id], onDelete: SetNull)
+  matches         TournamentMatch[]
+
+  @@index([status, createdAt])
+  @@index([organizerUserId, createdAt])
+}
+
+model TournamentEntry {
+  id                 String                @id @default(cuid())
+  tournamentId       String
+  teamId             String
+  registeredByUserId String
+  status             TournamentEntryStatus @default(PENDING)
+  revision           Int                   @default(0)
+  // Bracket seed, assigned when the tournament starts (1 = top seed).
+  seed               Int?
+  createdAt          DateTime              @default(now())
+  decidedAt          DateTime?
+  tournament         Tournament            @relation("TournamentEntries", fields: [tournamentId], references: [id], onDelete: Cascade)
+  team               Team                  @relation("TournamentEntryTeam", fields: [teamId], references: [id], onDelete: Restrict)
+  registeredBy       User                  @relation("TournamentEntryRegistrant", fields: [registeredByUserId], references: [id], onDelete: Restrict)
+  championOf         Tournament?           @relation("TournamentChampion")
+  homeMatches        TournamentMatch[]     @relation("TournamentMatchHome")
+  lineupRows           TournamentMatchLineup[]
+  awayMatches        TournamentMatch[]     @relation("TournamentMatchAway")
+  wonMatches         TournamentMatch[]     @relation("TournamentMatchWinner")
+
+  @@unique([tournamentId, teamId])
+  @@index([tournamentId, status, createdAt])
+  @@index([teamId])
+}
+
+// A single-elimination slot. Round 1 is the first round; slots are filled by the start seeding and then by winners.
+model TournamentMatch {
+  id            String                          @id @default(cuid())
+  tournamentId  String
+  round         Int
+  position      Int
+  homeEntryId   String?
+  awayEntryId   String?
+  scheduledAt   DateTime?
+  venueLabel    String?
+  venue         Json?
+  homeScore     Int?
+  awayScore     Int?
+  homePenalties Int?
+  awayPenalties Int?
+  winnerEntryId String?
+  advancementMethod TournamentAdvancementMethod?
+  completedAt   DateTime?
+  tournament    Tournament                      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  home          TournamentEntry?                @relation("TournamentMatchHome", fields: [homeEntryId], references: [id], onDelete: Restrict)
+  away          TournamentEntry?                @relation("TournamentMatchAway", fields: [awayEntryId], references: [id], onDelete: Restrict)
+  winner        TournamentEntry?                @relation("TournamentMatchWinner", fields: [winnerEntryId], references: [id], onDelete: Restrict)
+  revisions     TournamentMatchResultRevision[]
+  // Referee Board state for this fixture (officiating.prisma). The fixture and result stay owned here.
+  officiating   OfficiatingMatch?
+  // Frozen fixture lineup for each side (Tournament-owned; the Referee Board reads it, never writes it).
+  lineup        TournamentMatchLineup[]
+  confirmedFacts TournamentConfirmedFact[]
+
+  @@unique([tournamentId, round, position])
+}
+
+// Append-only history of a match result: revision 1 is the original record, later revisions are authorized
+// corrections with a reason. The match row holds the current result; nothing here is ever updated or deleted.
+enum TournamentResultSource {
+  MANUAL
+  OFFICIAL
+}
+
+enum TournamentAdvancementMethod {
+  ADVANCEMENT_BETTER_STATS
+  ADVANCEMENT_COIN_TOSS
+  ADVANCEMENT_REFEREE_DECISION
+}
+
+model TournamentMatchResultRevision {
+  id               String          @id @default(cuid())
+  matchId          String
+  revision         Int
+  // MANUAL for an organizer's record; OFFICIAL for a result applied from a confirmed official report.
+  source           TournamentResultSource @default(MANUAL)
+  // Opaque reference to the confirmed official report (officiating-owned, no foreign key). Set exactly when OFFICIAL.
+  officialReportRef String?
+  homeScore        Int
+  awayScore        Int
+  homePenalties    Int?
+  awayPenalties    Int?
+  /// Null for a confirmed league draw; a knockout result always has a winner.
+  winnerEntryId    String?
+  advancementMethod TournamentAdvancementMethod?
+  // Null only for results recorded before revisions existed (no recorder was kept) or after the recorder's account was deleted.
+  recordedByUserId String?
+  // Null for the original record; required for every correction.
+  reason           String?
+  recordedAt       DateTime        @default(now())
+  match            TournamentMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  recordedBy       User?           @relation("TournamentResultRecorder", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([matchId, revision])
+  @@unique([matchId, officialReportRef])
+}
+
+enum TournamentFactRole {
+  PLAYER
+  REFEREE
+}
+
+// T08 projection: confirmed facts about a canonical person in one fixture. Written only when an official result is
+// applied, in the same transaction as the result. It is derived data: the result and the report stay the authorities.
+model TournamentConfirmedFact {
+  id                 String              @id @default(cuid())
+  tournamentMatchId  String
+  userId             String
+  role               TournamentFactRole
+  teamEntryId        String?
+  appearance         Boolean             @default(false)
+  goals              Int                 @default(0)
+  assists Int @default(0)
+  playingSeconds Int?
+  yellowCards        Int                 @default(0)
+  redCards           Int                 @default(0)
+  fouls              Int                 @default(0)
+  createdAt          DateTime            @default(now())
+  match              TournamentMatch     @relation(fields: [tournamentMatchId], references: [id], onDelete: Cascade)
+  user               User                @relation("TournamentConfirmedFact", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([tournamentMatchId, userId, role])
+  @@index([userId])
+}
+
+enum TournamentLineupRole {
+  STARTER
+  BENCH
+}
+
+// Frozen fixture lineup: the players one side froze for one TournamentMatch before kickoff. Written once by the
+// Tournament freeze command and never edited, so later Team roster changes cannot rewrite a played fixture.
+model TournamentMatchLineup {
+  id             String               @id @default(cuid())
+  matchId        String
+  entryId        String
+  userId         String
+  role           TournamentLineupRole
+  frozenAt       DateTime             @default(now())
+  frozenByUserId String
+  match          TournamentMatch      @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  entry          TournamentEntry      @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  user           User                 @relation("TournamentLineupPlayer", fields: [userId], references: [id], onDelete: Cascade)
+  frozenBy       User                 @relation("TournamentLineupFreezer", fields: [frozenByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([matchId, userId])
+  @@index([matchId, entryId])
+}

@@ -1,8 +1,15 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PitchBookingReadItem, PitchOwnerCalendarSlot } from "@hooma/contracts/pitch";
+import type {
+  PitchBookingReadItem,
+  PitchOwnerCalendarSlot,
+  PitchResourceSummary,
+} from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
+import { CalendarIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
+import { pitchOwnerUnavailableNotice } from "./pitch-owner-day-status";
+import { PitchAllFieldsDay } from "./PitchAllFieldsDay";
 import { PitchDaySchedule } from "./PitchDaySchedule";
 import {
   PitchScheduleBlockEditor,
@@ -11,6 +18,7 @@ import {
 import {
   pitchCalendarMonth,
   pitchCalendarToday,
+  shiftPitchCalendarDate,
   shiftPitchCalendarMonth,
 } from "./pitch-calendar-time";
 import {
@@ -19,12 +27,33 @@ import {
   usePitchOwnerCalendarMonth,
   usePitchOwnerCalendarResources,
 } from "./usePitchOwnerCalendarData";
+import { usePitchOwnerAllFieldsDay } from "./usePitchOwnerAllFieldsDay";
 
-type Props = { readonly placeId: string; readonly venueTimeZone: string | null };
+type Props = {
+  readonly placeId: string;
+  readonly venueTimeZone: string | null;
+  /** The venue's shared field list, owned by Manage Pitch; null while it loads. */
+  readonly resources: readonly PitchResourceSummary[] | null;
+  /** Why the shared field list failed to load, if it did. */
+  readonly resourcesError: string;
+  /** Advances when the calendar's month, day and booking-detail reads must be re-read. */
+  readonly refreshEpoch: number;
+  readonly onBlocksChanged: () => void;
+  readonly onPaymentConfirmed: () => void;
+};
+const ALL_FIELDS = "ALL_FIELDS";
 type AvailableSlot = Extract<PitchOwnerCalendarSlot, { readonly status: "AVAILABLE" }>;
 type BlockEditorPreset = { readonly startsAt?: string; readonly endsAt?: string };
 
-export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
+export function PitchOwnerCalendar({
+  placeId,
+  venueTimeZone,
+  resources: sharedResources,
+  resourcesError,
+  refreshEpoch,
+  onBlocksChanged,
+  onPaymentConfirmed,
+}: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const today = pitchCalendarToday(venueTimeZone);
@@ -36,13 +65,8 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
   const [expandedBookingId, setExpandedBookingId] = useState<string | null>(null);
   const [booking, setBooking] = useState<PitchBookingReadItem | null>(null);
   const [error, setError] = useState("");
-  const [calendarReadEpoch, setCalendarReadEpoch] = useState(0);
-  const { resources, resourceId, setResourceId, loadingResources } = usePitchOwnerCalendarResources(
-    api,
-    placeId,
-    protectedError,
-    setError,
-  );
+  const { resources, resourceId, setResourceId, allFields, setAllFields, loadingResources } =
+    usePitchOwnerCalendarResources(sharedResources, placeId);
   const viewRevision = useRef(0);
   const viewContext = useRef({
     placeId,
@@ -67,33 +91,49 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
       };
     }
   }, [expandedBookingId, placeId, resourceId, selectedDate]);
+  const activeFields = useMemo(() => resources.filter((item) => !item.archivedAt), [resources]);
+  const activeFieldIds = useMemo(() => activeFields.map((item) => item.id), [activeFields]);
+  // The all-fields view reads no single field's month or day.
+  const singleFieldId = allFields ? "" : resourceId;
+  const allFieldsDay = usePitchOwnerAllFieldsDay(
+    api,
+    placeId,
+    activeFieldIds,
+    selectedDate,
+    allFields && !loadingResources,
+    refreshEpoch,
+    protectedError,
+  );
   const { monthData, loadingMonth } = usePitchOwnerCalendarMonth(
     api,
     placeId,
-    resourceId,
+    singleFieldId,
     month,
     protectedError,
     setError,
-    calendarReadEpoch,
+    refreshEpoch,
   );
   const { dayData, loadingDay } = usePitchOwnerCalendarDay(
     api,
     placeId,
-    resourceId,
+    singleFieldId,
     selectedDate,
     protectedError,
     setError,
-    calendarReadEpoch,
+    refreshEpoch,
   );
   usePitchOwnerCalendarBooking(
     api,
     expandedBookingId,
-    calendarReadEpoch,
+    refreshEpoch,
     setBooking,
     protectedError,
     setError,
   );
 
+  const monthNotice = monthData
+    ? pitchOwnerUnavailableNotice(monthData.unavailableReason, monthData.setupMissing)
+    : null;
   const selectedResource = resources.find((item) => item.id === resourceId) ?? null;
 
   function changeMonth(amount: number) {
@@ -145,7 +185,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     try {
       const { resourceId: selectedResourceId, date, ...input } = submission;
       await api.createScheduleBlock(placeId, selectedResourceId, input);
-      setCalendarReadEpoch((epoch) => epoch + 1);
+      onBlocksChanged();
       if (mutationRevision === viewRevision.current) {
         setBlockEditorPreset(null);
         setBooking(null);
@@ -167,7 +207,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     setError("");
     try {
       await api.cancelScheduleBlock(placeId, mutationResourceId, blockId);
-      setCalendarReadEpoch((epoch) => epoch + 1);
+      onBlocksChanged();
     } catch (reason) {
       if (mutationRevision === viewRevision.current)
         setError(protectedError(reason, "Unable to remove this Pitch block"));
@@ -176,7 +216,22 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     }
   }
 
+  // Offline blocks need an approved Pitch, an active field and a venue time zone to interpret
+  // the owner's local times. They do not need online-booking pricing, so SETUP_INCOMPLETE
+  // (missing country, base rate or currency) must not lock them.
+  const offlineBlockUnavailable =
+    !venueTimeZone ||
+    Boolean(selectedResource?.archivedAt) ||
+    (allFields
+      ? allFieldsDay.states.some(
+          ([, state]) =>
+            state.status === "ready" && state.day.unavailableReason === "PITCH_NOT_APPROVED",
+        )
+      : monthData?.unavailableReason === "RESOURCE_ARCHIVED" ||
+        monthData?.unavailableReason === "PITCH_NOT_APPROVED");
+
   function openBlockEditor(slot?: AvailableSlot) {
+    if (!venueTimeZone) return;
     setBlockEditorPreset(slot ? { startsAt: slot.startsAt, endsAt: slot.endsAt } : {});
   }
 
@@ -188,22 +243,57 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
     selectCalendarContext({ resourceId: nextResourceId, bookingId: null });
   }
 
-  function onPaymentConfirmed() {
-    setCalendarReadEpoch((epoch) => epoch + 1);
+  const blockActions = (
+    <>
+      <div className="pitch-owner-calendar__block-toolbar">
+        <button
+          className="button button--secondary"
+          type="button"
+          onClick={() => openBlockEditor()}
+          disabled={blockSaving || offlineBlockUnavailable}
+        >
+          Add phone reservation or block
+        </button>
+      </div>
+      {blockEditorPreset && venueTimeZone ? (
+        <PitchScheduleBlockEditor
+          key={`${blockEditorPreset.startsAt ?? "new"}-${blockEditorPreset.endsAt ?? "new"}`}
+          resources={resources}
+          resourceId={resourceId}
+          date={selectedDate}
+          timeZone={venueTimeZone}
+          {...(blockEditorPreset.startsAt ? { initialStartsAt: blockEditorPreset.startsAt } : {})}
+          {...(blockEditorPreset.endsAt ? { initialEndsAt: blockEditorPreset.endsAt } : {})}
+          saving={blockSaving}
+          onResourceChange={changeBlockResource}
+          onDateChange={changeBlockDate}
+          onSave={(submission) => void createBlock(submission)}
+          onCancel={() => setBlockEditorPreset(null)}
+        />
+      ) : null}
+    </>
+  );
+
+  function openField(fieldId: string) {
+    setAllFields(false);
+    setBooking(null);
+    selectCalendarContext({ resourceId: fieldId, bookingId: null });
   }
 
   return (
-    <section className="panel pitch-owner-calendar" aria-labelledby="pitch-owner-calendar-title">
+    <section className="pitch-owner-calendar" aria-labelledby="pitch-owner-calendar-title">
       <div className="pitch-owner-calendar__heading">
         <div>
-          <p className="eyebrow">PITCH OPERATIONS</p>
-          <h3 id="pitch-owner-calendar-title">Field calendar</h3>
+          <h3 id="pitch-owner-calendar-title">
+            <CalendarIcon size={22} />
+            Manage Availability
+          </h3>
         </div>
-        {loadingResources ? <span role="status">Loading fields…</span> : null}
+        {loadingResources && !resourcesError ? <span role="status">Loading fields…</span> : null}
       </div>
-      {error ? (
+      {error || resourcesError ? (
         <p className="error" role="alert">
-          {error}
+          {error || resourcesError}
         </p>
       ) : null}
       {resources.length ? (
@@ -211,13 +301,17 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
           <label className="pitch-owner-calendar__field">
             Field
             <select
-              value={resourceId}
+              value={allFields ? ALL_FIELDS : resourceId}
               onChange={(event) => {
-                selectCalendarContext({ resourceId: event.currentTarget.value, bookingId: null });
-                setBooking(null);
+                if (event.currentTarget.value === ALL_FIELDS) {
+                  setAllFields(true);
+                  setBooking(null);
+                  selectCalendarContext({ bookingId: null });
+                } else openField(event.currentTarget.value);
               }}
               aria-label="Calendar field"
             >
+              {activeFields.length > 1 ? <option value={ALL_FIELDS}>All fields</option> : null}
               {resources.map((resource) => (
                 <option key={resource.id} value={resource.id}>
                   {resource.name}
@@ -226,7 +320,7 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
               ))}
             </select>
           </label>
-          {selectedResource ? (
+          {selectedResource && !allFields ? (
             <PitchCalendarMonthGrid
               month={month}
               monthData={monthData}
@@ -238,64 +332,55 @@ export function PitchOwnerCalendar({ placeId, venueTimeZone }: Props) {
               onSelectDate={(date) => selectCalendarContext({ date, bookingId: null })}
             />
           ) : null}
-          {monthData?.unavailableReason ? (
+          {monthNotice ? (
             <p className="pitch-owner-calendar__notice" role="status">
-              {monthData.unavailableReason === "RESOURCE_ARCHIVED"
-                ? "This field is archived and cannot accept new bookings."
-                : monthData.unavailableReason === "PITCH_NOT_APPROVED"
-                  ? "This Pitch is not currently approved for bookings."
-                  : "Booking setup is incomplete. Confirm the venue time zone and field pricing."}
+              {monthNotice}
             </p>
           ) : null}
           {!venueTimeZone ? (
-            <p className="pitch-owner-calendar__notice">
-              Venue time zone is not configured; event times are shown in UTC.
+            <p className="pitch-owner-calendar__notice" role="status">
+              Phone reservations and blocks become available once the venue location details are set
+              up, which happens automatically. If that does not complete, open “Advanced: venue time
+              zone” under Venue location to set it.
             </p>
           ) : null}
-          <div className="pitch-owner-calendar__block-toolbar">
-            <button
-              className="button button--secondary"
-              type="button"
-              onClick={() => openBlockEditor()}
-              disabled={
-                blockSaving ||
-                Boolean(selectedResource?.archivedAt) ||
-                Boolean(monthData?.unavailableReason)
-              }
-            >
-              Add phone reservation or block
-            </button>
-          </div>
-          {blockEditorPreset ? (
-            <PitchScheduleBlockEditor
-              key={`${blockEditorPreset.startsAt ?? "new"}-${blockEditorPreset.endsAt ?? "new"}`}
-              resources={resources}
-              resourceId={resourceId}
+          {allFields ? (
+            <PitchAllFieldsDay
               date={selectedDate}
-              timeZone={venueTimeZone}
-              {...(blockEditorPreset.startsAt
-                ? { initialStartsAt: blockEditorPreset.startsAt }
-                : {})}
-              {...(blockEditorPreset.endsAt ? { initialEndsAt: blockEditorPreset.endsAt } : {})}
-              saving={blockSaving}
-              onResourceChange={changeBlockResource}
-              onDateChange={changeBlockDate}
-              onSave={(submission) => void createBlock(submission)}
-              onCancel={() => setBlockEditorPreset(null)}
+              today={today}
+              fields={activeFields.map((field, index) => [field, allFieldsDay.states[index]![1]])}
+              onDateChange={(date) => selectCalendarContext({ date, bookingId: null })}
+              onPreviousDay={() =>
+                selectCalendarContext({
+                  date: shiftPitchCalendarDate(selectedDate, -1),
+                  bookingId: null,
+                })
+              }
+              onNextDay={() =>
+                selectCalendarContext({
+                  date: shiftPitchCalendarDate(selectedDate, 1),
+                  bookingId: null,
+                })
+              }
+              onOpenField={openField}
+              onRetry={allFieldsDay.retry}
+              actions={blockActions}
             />
-          ) : null}
-          <PitchDaySchedule
-            date={selectedDate}
-            data={dayData}
-            loading={loadingDay}
-            expandedBookingId={expandedBookingId}
-            booking={booking}
-            onToggleBooking={toggleBooking}
-            mutatingBlockId={mutatingBlockId}
-            onBlockTime={openBlockEditor}
-            onCancelBlock={(blockId) => void cancelBlock(blockId)}
-            onPaymentConfirmed={onPaymentConfirmed}
-          />
+          ) : (
+            <PitchDaySchedule
+              actions={blockActions}
+              date={selectedDate}
+              data={dayData}
+              loading={loadingDay}
+              expandedBookingId={expandedBookingId}
+              booking={booking}
+              onToggleBooking={toggleBooking}
+              mutatingBlockId={mutatingBlockId}
+              onBlockTime={openBlockEditor}
+              onCancelBlock={(blockId) => void cancelBlock(blockId)}
+              onPaymentConfirmed={onPaymentConfirmed}
+            />
+          )}
         </>
       ) : !loadingResources ? (
         <p className="muted">Add a rentable field to create its calendar.</p>

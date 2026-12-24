@@ -197,6 +197,17 @@ test("direct Gamer Whistle resolves one protected same-game pair through the sha
     assert.equal(reciprocalPayload.items[0]?.id, sentPayload.whistle.id);
     assert.equal(reciprocalPayload.items[0]?.body, body);
 
+    const boardUrl = `${base}/api/v1/whistles/board?category=gamer&search=sender`;
+    const board = await fetch(boardUrl, { headers: headers(target.cookie) });
+    assert.equal(board.status, 200);
+    const boardPage = await board.json();
+    assert.equal(boardPage.items[0]?.activityId, metadata.id);
+    assert.equal(boardPage.items[0]?.label, "SENDER");
+    assert.equal(boardPage.items[0]?.unreadNotices, undefined);
+    const outsiderBoard = await fetch(boardUrl, { headers: headers(outsider.cookie) });
+    assert.equal(outsiderBoard.status, 200);
+    assert.deepEqual((await outsiderBoard.json()).items, []);
+
     const selfWhistle = await fetch(`${base}/api/v1/whistles/gamers/${senderProfile.id}`, {
       method: "POST",
       headers: headers(sender.cookie),
@@ -223,6 +234,18 @@ test("direct Gamer Whistle resolves one protected same-game pair through the sha
       { headers: headers(sender.cookie) },
     );
     assert.equal(rawContextAttempt.status, 400);
+
+    await db.gamerProfile.update({
+      where: { id: senderProfile.id },
+      data: { openToChallenge: false },
+    });
+    const withdrawnBoard = await fetch(boardUrl, { headers: headers(target.cookie) });
+    assert.equal(withdrawnBoard.status, 200);
+    assert.deepEqual((await withdrawnBoard.json()).items, []);
+    const opened = await fetch(`${base}/api/v1/whistles/contexts/BOARD_ACTIVITY/${metadata.id}`, {
+      headers: headers(target.cookie),
+    });
+    assert.equal(opened.status, 404);
   } finally {
     if (gameId) {
       await db.whistleMetadata.deleteMany({ where: { contextType: "GAMER_DIRECT" } });

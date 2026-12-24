@@ -5,21 +5,22 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("Play presents Games, Players, Requests, and Mine as sibling local views", async () => {
-  const [page, router] = await Promise.all([
+  const [page, router, directory] = await Promise.all([
     read("packages/frontend/src/events/PlayPage.tsx"),
     read("apps/web/src/app/router/HoomaRouter.tsx"),
+    read("packages/frontend/src/events/RefereeDirectory.tsx"),
   ]);
 
   assert.match(page, /type PlayView = "games" \| "players" \| "requests" \| "mine";/);
   assert.match(page, /useState<PlayView>\("games"\)/);
   assert.match(
     page,
-    /className="play-view-tabs play-view-tabs--four"[\s\S]*role="tablist"[\s\S]*aria-label="Play sections"/,
+    /className="play-view-tabs play-view-tabs--four"[\s\S]*role="tablist"[\s\S]*aria-label=\{t\("sections"\)\}/,
   );
-  assert.match(page, />\s*Games\s*<\/button>/);
-  assert.match(page, />\s*Players\s*<\/button>/);
+  assert.match(page, />\s*\{t\("games"\)\}\s*<\/button>/);
+  assert.match(page, />\s*\{t\("players"\)\}\s*<\/button>/);
   assert.match(page, />\s*Requests\s*<\/button>/);
-  assert.match(page, />\s*Mine\s*<\/button>/);
+  assert.match(page, />\s*\{t\("mine"\)\}\s*<\/button>/);
   assert.match(page, /aria-selected=\{activeView === "games"\}/);
   assert.match(page, /aria-selected=\{activeView === "players"\}/);
   assert.match(page, /aria-selected=\{activeView === "requests"\}/);
@@ -30,7 +31,7 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
   );
   assert.match(
     page,
-    /\{activeView === "players" \? \(\s*<div className="hooma-lane--content">\s*<section className="play-section" aria-labelledby="players-looking-title">/s,
+    /\{activeView === "players" && peopleView === "players" \? \(\s*<div className="hooma-lane--content">\s*<section className="play-section" aria-labelledby="players-looking-title">/s,
   );
   assert.match(
     page,
@@ -40,8 +41,19 @@ test("Play presents Games, Players, Requests, and Mine as sibling local views", 
     page,
     /\{activeView === "mine" \? \(\s*<div className="hooma-lane--content">\s*<section className="play-section play-mine" aria-labelledby="mine-title">/s,
   );
+  assert.match(page, /aria-pressed=\{peopleView === "players"\}/);
+  assert.match(page, /aria-pressed=\{peopleView === "referees"\}/);
+  assert.match(
+    page,
+    /\{activeView === "players" \? \(\s*<div className="play-people">[\s\S]*?\{peopleView === "referees" \? \(\s*<RefereeDirectory\s+ownUsername=\{me\?\.id === accountId \? me\?\.presentation\.username : undefined\}\s*\/>\s*\) : null\}/,
+  );
+  assert.match(directory, /href=\{`\/profile\/\$\{encodeURIComponent\(referee\.username\)\}`\}/);
+  assert.match(
+    directory,
+    /\{referee\.username === ownUsername \? \(\s*<a[^>]*href="\/referee\/center\/desk"\s*>[\s\S]*?<\/a>\s*\) : \(\s*<a[^>]*href=\{refereeHireHref\(referee\.username\)\}/,
+  );
   assert.doesNotMatch(page, /hidden=\{activeView/);
-  assert.match(router, /path="\/play" element=\{<PlayPage \/>\}/);
+  assert.match(router, /path="\/play" element=\{<PlayRoute \/>\}/);
   assert.doesNotMatch(router, /path="\/play\/(?:games|players|requests|mine|open-matches)"/);
 });
 
@@ -73,7 +85,7 @@ test("Play detail and Open Matches use the authenticated Play API authority", as
     read("packages/frontend/src/events/EventDetailPage.tsx"),
     read("packages/frontend/src/events/api.ts"),
     read("packages/frontend/src/events/play-api.ts"),
-    read("packages/frontend/src/rides/RideDestinationFields.tsx"),
+    read("packages/frontend/src/rides/RideEventSelect.tsx"),
   ]);
 
   assert.match(
@@ -85,7 +97,7 @@ test("Play detail and Open Matches use the authenticated Play API authority", as
   assert.match(playApi, /openMatches: \(query: OpenPlayMatchQuery = \{\}\)/);
   assert.match(playApi, /\/api\/v1\/play\/open-matches/);
   assert.match(playApi, /cursor/);
-  assert.match(playApi, /matchDetail: \(eventId: string\)/);
+  assert.match(playApi, /matchDetail: async \(eventId: string\)/);
   assert.match(playApi, /\/api\/v1\/play\/matches\/\$\{encodeURIComponent\(eventId\)\}/);
   assert.match(
     rideDestinationFields,
@@ -101,7 +113,7 @@ test("PLAY_TOP is only managed artwork while Create match and section tabs remai
   assert.equal(page.includes("fallback={"), false);
   assert.equal(page.includes("<h1>PLAY</h1>"), false);
   const banner = page.indexOf("<PageBanner");
-  const action = page.indexOf("Create match");
+  const action = page.indexOf('t("createMatch")');
   const tabs = page.indexOf('className="play-view-tabs play-view-tabs--four"');
   assert.ok(banner >= 0 && action > banner && tabs > action);
   assert.match(page, /href="\/events\/new"/);

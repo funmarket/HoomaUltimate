@@ -1,24 +1,13 @@
-import type {
-  AthletesJoinRequestForManager,
-  AthletesMember,
-} from "@hooma/contracts/athletes";
+import type { AthletesJoinRequestForManager, AthletesMember } from "@hooma/contracts/athletes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
 
-function appendUnique<T>(
-  previous: T[],
-  incoming: T[],
-  key: (item: T) => string,
-): T[] {
+function appendUnique<T>(previous: T[], incoming: T[], key: (item: T) => string): T[] {
   const known = new Set(previous.map(key));
   return [...previous, ...incoming.filter((item) => !known.has(key(item)))];
 }
 
-export function useAthletesMembershipPages(
-  id: string,
-  enabled: boolean,
-  canManage: boolean,
-) {
+export function useAthletesMembershipPages(id: string, enabled: boolean, canManage: boolean) {
   const { api, protectedError } = useHoomaFrontend();
   const [members, setMembers] = useState<AthletesMember[]>([]);
   const [requests, setRequests] = useState<AthletesJoinRequestForManager[]>([]);
@@ -62,10 +51,7 @@ export function useAthletesMembershipPages(
 
   const refreshMembership = useCallback(async () => {
     if (!enabled) return;
-    await Promise.all([
-      refreshMembers(),
-      canManage ? refreshRequests() : Promise.resolve(),
-    ]);
+    await Promise.all([refreshMembers(), canManage ? refreshRequests() : Promise.resolve()]);
   }, [canManage, enabled, refreshMembers, refreshRequests]);
 
   const loadMoreMembers = useCallback(async () => {
@@ -76,9 +62,7 @@ export function useAthletesMembershipPages(
     try {
       const page = await api.athletes.members(id, membersNextCursor);
       if (current !== generation.current) return;
-      setMembers((previous) =>
-        appendUnique(previous, page.items, (member) => member.userId),
-      );
+      setMembers((previous) => appendUnique(previous, page.items, (member) => member.userId));
       setMembersNextCursor(page.nextCursor);
     } catch (reason) {
       if (current === generation.current) {
@@ -97,9 +81,7 @@ export function useAthletesMembershipPages(
     try {
       const page = await api.athletes.joinRequests(id, requestsNextCursor);
       if (current !== generation.current) return;
-      setRequests((previous) =>
-        appendUnique(previous, page.items, (request) => request.id),
-      );
+      setRequests((previous) => appendUnique(previous, page.items, (request) => request.id));
       setRequestsNextCursor(page.nextCursor);
     } catch (reason) {
       if (current === generation.current) {

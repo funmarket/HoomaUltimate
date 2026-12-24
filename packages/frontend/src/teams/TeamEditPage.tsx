@@ -1,11 +1,13 @@
+import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import type { TeamControlDetail } from "../api";
 import { useHoomaFrontend } from "../context";
+import { isTeamMediaRoute } from "./use-managed-team-images";
 
 function externalTeamMediaUrl(value: string | null): string {
-  return value?.startsWith("/api/public/v1/teams/") ? "" : (value ?? "");
+  return isTeamMediaRoute(value) ? "" : (value ?? "");
 }
 
 type TeamEditPageProps = {
@@ -30,14 +32,9 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
     setNotice("");
     setTeam(null);
 
-    void Promise.all([api.teams.managed(), api.teams.publicDetail(teamId), api.identity.me()])
-      .then(([managedTeams, detail, identity]) => {
+    void Promise.all([api.teams.controlDetail(teamId), api.identity.me()])
+      .then(([detail, identity]) => {
         if (!active) return;
-        const isPlatformAdmin = identity.platformRoles.includes("PLATFORM_ADMIN");
-        if (!isPlatformAdmin && !managedTeams.some((candidate) => candidate.id === teamId)) {
-          setError("You do not currently manage this Team.");
-          return;
-        }
         setMe(identity);
         setTeam(detail);
       })
@@ -73,13 +70,13 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
         city: String(data.get("city")).trim() || null,
         houma: String(data.get("houma")).trim() || null,
         badgeUrl:
-          team.badgeUrl?.startsWith("/api/public/v1/teams/") &&
+          isTeamMediaRoute(team.badgeUrl) &&
           !badgeUrl &&
           !(badgeFile instanceof File && badgeFile.size)
             ? undefined
             : badgeUrl || null,
         bannerUrl:
-          team.bannerUrl?.startsWith("/api/public/v1/teams/") &&
+          isTeamMediaRoute(team.bannerUrl) &&
           !bannerUrl &&
           !(bannerFile instanceof File && bannerFile.size)
             ? undefined
@@ -89,7 +86,7 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
         await api.teams.uploadIdentity(team.id, "badge", badgeFile);
       if (bannerFile instanceof File && bannerFile.size)
         await api.teams.uploadIdentity(team.id, "banner", bannerFile);
-      const refreshed = await api.teams.publicDetail(team.id);
+      const refreshed = await api.teams.controlDetail(team.id);
       setTeam(refreshed);
       setNotice("Team settings saved.");
     } catch (reason) {
@@ -111,7 +108,7 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
     setError("");
     try {
       await api.teams.archive(team.id);
-      navigate(me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin" : "/teams", {
+      navigate(me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin/communities" : "/teams", {
         replace: true,
       });
     } catch (reason) {
@@ -131,10 +128,13 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
     <div className="hooma-lane--content">
       <section className="control-room team-edit-page">
         <a
-          className="team-management-back"
-          href={me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin" : "/teams/control"}
+          className="hooma-back-link"
+          href={
+            me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin/communities" : "/teams/control"
+          }
         >
-          ← {me?.platformRoles.includes("PLATFORM_ADMIN") ? "App Admin" : "Coach Control Room"}
+          <HoomaBackIcon />
+          {me?.platformRoles.includes("PLATFORM_ADMIN") ? "App Admin" : "Coach Control Room"}
         </a>
 
         <header className="control-room__header team-edit-page__header">
@@ -206,7 +206,11 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
               <div className="team-edit-form__actions">
                 <a
                   className="coach-secondary-action"
-                  href={me?.platformRoles.includes("PLATFORM_ADMIN") ? "/admin" : "/teams/control"}
+                  href={
+                    me?.platformRoles.includes("PLATFORM_ADMIN")
+                      ? "/admin/communities"
+                      : "/teams/control"
+                  }
                 >
                   Cancel
                 </a>
@@ -231,6 +235,7 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
                 className="entity-delete-action"
                 type="button"
                 disabled={deleting || saving}
+                data-light-action="danger"
                 onClick={() => void deleteTeam()}
               >
                 {deleting ? "Deleting…" : "Delete Team"}

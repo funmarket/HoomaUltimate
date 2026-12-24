@@ -5,6 +5,7 @@ import type { PrismaClient } from "@hooma/database";
 import { IdentityService } from "../apps/api/src/modules/identity/application/identity.service.js";
 import type { IdentityRepository } from "../apps/api/src/modules/identity/application/identity.repository.js";
 import { PrismaIdentityRepository } from "../apps/api/src/modules/identity/infrastructure/prisma-identity.repository.js";
+import { publicTeamWhere } from "../apps/api/src/modules/teams/infrastructure/public-team-visibility.js";
 
 const meRecord = {
   id: "user-1",
@@ -68,7 +69,7 @@ test("PrismaIdentityRepository.findMe reads active Athletes memberships and proj
       },
     },
   } as unknown as PrismaClient;
-  const repository = new PrismaIdentityRepository(db);
+  const repository = new PrismaIdentityRepository(db, publicTeamWhere());
 
   const result = await repository.findMe("user-1");
   const query = capturedQuery as {

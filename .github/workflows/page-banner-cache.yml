@@ -5,6 +5,7 @@ on:
       - "apps/api/src/modules/page-banner/**"
       - "packages/frontend/src/page-banner/**"
       - "tests/page-banner-delivery*"
+      - "tests/page-banner-localized*"
       - "tests/helpers/page-banner-http.ts"
       - "scripts/page-banner-cache-browser.ts"
       - ".github/workflows/page-banner-cache.yml"
@@ -43,7 +44,7 @@ jobs:
       - run: npm run db:generate && npm run db:migrate:deploy
       - run: npm run build:packages && NODE_ENV=production npm -w @hooma/web run build
       - name: Test real Admin and delivery lifecycle
-        run: node --import tsx --test tests/page-banner-delivery.integration.test.ts
+        run: node --import tsx --test --test-concurrency=1 tests/page-banner-delivery.integration.test.ts tests/page-banner-localized.integration.test.ts
       - name: Install isolated browser runner
         run: |
           npm install --prefix "$RUNNER_TEMP/banner-browser" playwright@1.56.1

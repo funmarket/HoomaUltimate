@@ -1,10 +1,15 @@
+import type { DrivingRoute } from "@hooma/contracts/geolocation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export interface OsmRasterMapProps {
   readonly latitude: number;
   readonly longitude: number;
   readonly label: string;
+  readonly tileFree?: boolean;
+  /** Governed pin artwork (under /brand). Omitted: the plain marker. */
+  readonly markerSrc?: string | undefined;
   readonly failureFallback?: ReactNode;
+  readonly routeGeometry?: DrivingRoute["geometry"];
 }
 
 export function DeferredOsmRasterMap(props: OsmRasterMapProps) {
@@ -15,26 +20,24 @@ export function DeferredOsmRasterMap(props: OsmRasterMapProps) {
 
   useEffect(() => {
     const node = host.current;
-    if (!node || visible) return;
+    if (!node) return;
     if (!("IntersectionObserver" in window)) {
       setVisible(true);
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
+        const current = entries.at(-1);
+        if (current) setVisible(current.isIntersecting);
       },
       { rootMargin: "300px" },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [visible]);
+  }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || Map || failed) return;
     let active = true;
     void import("./OsmRasterMap")
       .then((module) => {
@@ -46,21 +49,25 @@ export function DeferredOsmRasterMap(props: OsmRasterMapProps) {
     return () => {
       active = false;
     };
-  }, [visible]);
+  }, [visible, Map, failed]);
 
   return (
     <section className="osm-map-section" aria-label={`Map of ${props.label}`}>
       <div className="osm-map-frame" ref={host}>
-        {failed ? (
+        {visible && failed ? (
           (props.failureFallback ?? (
             <p className="osm-map-message">
               Interactive map unavailable. Use View on map for directions.
             </p>
           ))
-        ) : Map ? (
+        ) : visible && Map ? (
           <Map {...props} />
         ) : (
-          <div className="osm-map-skeleton" aria-label="Loading map" />
+          <div
+            className="osm-map-skeleton"
+            aria-busy={visible}
+            aria-label={visible ? "Loading map" : "Map preview"}
+          />
         )}
       </div>
     </section>

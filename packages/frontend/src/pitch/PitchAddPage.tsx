@@ -1,14 +1,12 @@
 import { useMemo, useState } from "react";
 import type { PlaceSubmissionOrigin } from "@hooma/contracts/places";
-import type { PitchRentalCurrency, PitchPlaceSuggestionResult } from "@hooma/contracts/pitch";
-import { SUPPORTED_CASH_CURRENCIES } from "@hooma/contracts/money";
+import type { PitchPlaceSuggestionResult } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { PlaceForm, type PlaceFormInput } from "../places/PlaceForm";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "./api";
-import { pitchRateToMinor } from "./pricing";
-
-const PITCH_RENTAL_CURRENCIES: readonly PitchRentalCurrency[] = SUPPORTED_CASH_CURRENCIES;
+import { usePitchText } from "./use-pitch-text";
+import { detectedVenueLocation } from "../places/venue-timezone";
 
 function duplicatePitchResult(result: PitchPlaceSuggestionResult, origin: PlaceSubmissionOrigin) {
   const placeId = result.place.id;
@@ -54,7 +52,7 @@ function duplicatePitchResult(result: PitchPlaceSuggestionResult, origin: PlaceS
   );
 }
 
-function submittedPitchResult(origin: PlaceSubmissionOrigin) {
+function submittedPitchResult(origin: PlaceSubmissionOrigin, fanConfirmation: string) {
   return (
     <div className="hooma-lane--content">
       <section className="place-page">
@@ -64,7 +62,7 @@ function submittedPitchResult(origin: PlaceSubmissionOrigin) {
           <p>
             {origin === "OWNER"
               ? "The App Admin will review this Pitch and its ownership claim separately. No verified ownership or management authority is granted until approval."
-              : "The App Admin will review this FanHub Pitch submission. If the real owner claims it later, the same canonical Place is kept and the FanHub source remains unchanged."}
+              : fanConfirmation}
           </p>
           <div className="place-detail-actions">
             <a href="/pitch">Back to Pitch</a>
@@ -75,74 +73,27 @@ function submittedPitchResult(origin: PlaceSubmissionOrigin) {
   );
 }
 
-function pitchPricingSection(
-  value: string,
-  currency: PitchRentalCurrency,
-  setValue: (value: string) => void,
-  setCurrency: (currency: PitchRentalCurrency) => void,
-) {
-  return (
-    <section className="hooma-form__section">
-      <div className="hooma-form__section-heading">
-        <span>04</span>
-        <div>
-          <h2>Rental price</h2>
-          <p>The hourly price that will be reviewed before this Pitch is published.</p>
-        </div>
-      </div>
-      <div className="hooma-form__grid">
-        <label className="hooma-field">
-          <span>Hourly rental price *</span>
-          <input
-            name="pitchHourlyRate"
-            type="number"
-            min="0"
-            step="0.001"
-            inputMode="decimal"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            required
-          />
-        </label>
-        <label className="hooma-field">
-          <span>Currency *</span>
-          <select
-            name="pitchCurrency"
-            value={currency}
-            onChange={(event) => setCurrency(event.target.value as PitchRentalCurrency)}
-            required
-          >
-            {PITCH_RENTAL_CURRENCIES.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-    </section>
-  );
-}
-
 export function PitchAddPage() {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [submissionOrigin, setSubmissionOrigin] = useState<PlaceSubmissionOrigin>("OWNER");
-  const [hourlyRate, setHourlyRate] = useState("");
-  const [currency, setCurrency] = useState<PitchRentalCurrency>("TND");
   const [submissionResult, setSubmissionResult] = useState<PitchPlaceSuggestionResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
   async function submit(input: PlaceFormInput) {
     const { imageFiles, ...place } = input;
+    // Background detection: only an owner registration carries the venue zone, and only when the
+    // device reliably implies one. Otherwise nothing is sent and the venue is left unset.
+    const venueZone = submissionOrigin === "OWNER" ? detectedVenueLocation() : null;
     setPending(true);
     setError("");
     try {
       const result = await pitchApi.suggestPlace({
         place: { ...place, submissionOrigin },
-        pitch: { hourlyRateMinor: pitchRateToMinor(Number(hourlyRate), currency), currency },
+        ...(venueZone ? { venueLocation: venueZone } : {}),
       });
       if (submissionOrigin === "OWNER" && result.outcome === "CREATED" && imageFiles.length) {
         for (const file of imageFiles) await placesApi.uploadImage(result.place.id, file);
@@ -158,7 +109,7 @@ export function PitchAddPage() {
   if (submissionResult) {
     return submissionResult.outcome === "EXISTING"
       ? duplicatePitchResult(submissionResult, submissionOrigin)
-      : submittedPitchResult(submissionOrigin);
+      : submittedPitchResult(submissionOrigin, t("fanSubmissionConfirmation"));
   }
 
   return (
@@ -214,7 +165,6 @@ export function PitchAddPage() {
           showMenu={false}
           maxImages={submissionOrigin === "OWNER" ? 3 : 4}
           allowUploads={submissionOrigin === "OWNER"}
-          extraSection={pitchPricingSection(hourlyRate, currency, setHourlyRate, setCurrency)}
           onSubmit={submit}
         />
         {error ? <p className="error">{error}</p> : null}

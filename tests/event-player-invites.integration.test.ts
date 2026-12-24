@@ -81,6 +81,7 @@ test("Play game invitations stay Events-owned and accept through canonical RSVP 
           type: "PLAY",
           title,
           startsAt: startsAt.toISOString(),
+          timezone: "Africa/Tunis",
           endsAt: new Date(startsAt.getTime() + 2 * 60 * 60_000).toISOString(),
           capacity,
           waitlistEnabled,
@@ -188,7 +189,7 @@ test("Play game invitations stay Events-owned and accept through canonical RSVP 
       0,
     );
 
-    const fullEvent = await createEvent(`Full Match ${suffix}`, 1, false);
+    const fullEvent = await createEvent(`Full Match ${suffix}`, 2, false);
     const occupyResponse = await fetch(`${base}/api/v1/events/${fullEvent.id}/join`, {
       method: "POST",
       headers: headers(occupant.cookie),

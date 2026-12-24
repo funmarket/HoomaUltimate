@@ -4,7 +4,7 @@ import test from "node:test";
 
 const service = readFileSync("apps/api/src/modules/whistle/application/whistle.service.ts", "utf8");
 const worker = readFileSync("apps/worker/src/main.ts", "utf8");
-const board = readFileSync("packages/frontend/src/whistle/HoomaWhistleBoard.tsx", "utf8");
+const board = readFileSync("packages/frontend/src/whistle/useWhistleConversation.ts", "utf8");
 
 test("Whistle API reads and writes do not physically delete expired metadata", () => {
   assert.doesNotMatch(service, /deleteExpired/);

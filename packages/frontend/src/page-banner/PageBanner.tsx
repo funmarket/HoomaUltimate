@@ -1,5 +1,13 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PageBannerPlacementId } from "@hooma/contracts/page-banner";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { PageBannerLocale, PageBannerPlacementId } from "@hooma/contracts/page-banner";
 import { useHoomaFrontend } from "../context";
 import type { PageBannerPublicSlide, PageBannerPublicVariant } from "./api";
 import { selectArtworkVariant as mediaVariant, isArtworkFresh } from "./artwork";
@@ -49,6 +57,14 @@ type PageBannerProps = {
 
 export function PageBanner({ placementId, className }: PageBannerProps) {
   const { api } = useHoomaFrontend();
+  // The visitor language is part of every read's identity: a switch starts a new read, and a
+  // late response for the previous language never reaches state or the painted frame.
+  const locale = useSyncExternalStore(
+    api.pageBanners.subscribeLocale,
+    api.pageBanners.getLocale,
+    api.pageBanners.getLocale,
+  );
+  const scope = `${placementId}|${locale}`;
   const activePreparation = useRef<ReturnType<typeof api.pageBanners.beginActive> | null>(null);
   const refreshSequence = useRef(0);
   const lastAutomaticRefresh = useRef<string | null>(null);
@@ -56,11 +72,12 @@ export function PageBanner({ placementId, className }: PageBannerProps) {
   const [read, setRead] = useState<{
     readonly api: typeof api;
     readonly placementId: PageBannerPlacementId;
+    readonly locale: PageBannerLocale;
     readonly status: "loading" | "ready" | "error";
     readonly data?: PublicRead;
   } | null>(() => {
     const data = api.pageBanners.peek(placementId);
-    return data ? { api, placementId, status: "ready", data } : null;
+    return data ? { api, placementId, locale, status: "ready", data } : null;
   });
   const [requestedIndex, setRequestedIndex] = useState(0);
   const [displayed, setDisplayed] = useState<PreparedSlide | null>(null);
@@ -112,8 +129,8 @@ export function PageBanner({ placementId, className }: PageBannerProps) {
     const cached = api.pageBanners.peek(placementId);
     setRead(
       cached
-        ? { api, placementId, status: "ready", data: cached }
-        : { api, placementId, status: "loading" },
+        ? { api, placementId, locale, status: "ready", data: cached }
+        : { api, placementId, locale, status: "loading" },
     );
     setRequestedIndex(0);
     if (!cached) setDisplayed(null);
@@ -122,10 +139,10 @@ export function PageBanner({ placementId, className }: PageBannerProps) {
     void api.pageBanners
       .publicRead(placementId)
       .then((data) => {
-        if (active) setRead({ api, placementId, status: "ready", data });
+        if (active) setRead({ api, placementId, locale, status: "ready", data });
       })
       .catch(() => {
-        if (active) setRead({ api, placementId, status: "error" });
+        if (active) setRead({ api, placementId, locale, status: "error" });
       });
     return () => {
       active = false;
@@ -133,14 +150,14 @@ export function PageBanner({ placementId, className }: PageBannerProps) {
       if (activePreparation.current === preparation) activePreparation.current = null;
       refreshSequence.current += 1;
     };
-  }, [api, placementId]);
+  }, [api, placementId, locale]);
 
   const cachedRead = api.pageBanners.peek(placementId);
   const currentRead =
-    read?.api === api && read.placementId === placementId
+    read?.api === api && read.placementId === placementId && read.locale === locale
       ? read
       : cachedRead
-        ? { api, placementId, status: "ready" as const, data: cachedRead }
+        ? { api, placementId, locale, status: "ready" as const, data: cachedRead }
         : null;
   const slides = useMemo(
     () =>
@@ -152,7 +169,9 @@ export function PageBanner({ placementId, className }: PageBannerProps) {
     [currentRead],
   );
   const selectedIndex = Math.min(
-    read?.api === api && read.placementId === placementId ? requestedIndex : 0,
+    read?.api === api && read.placementId === placementId && read.locale === locale
+      ? requestedIndex
+      : 0,
     Math.max(slides.length - 1, 0),
   );
   const candidate = useMemo(() => {
@@ -160,11 +179,12 @@ export function PageBanner({ placementId, className }: PageBannerProps) {
     const slide = slides[selectedIndex]!;
     const variant = mediaVariant(slide, pixelWidth);
     if (!variant) return null;
-    const key = `${placementId}:${slide.id}:${variant.contentUrl}`;
+    const key = `${scope}:${slide.id}:${variant.contentUrl}`;
     return failedKeys.includes(key) ? null : { key, index: selectedIndex, slide, variant };
-  }, [slides, selectedIndex, pixelWidth, failedKeys, refreshing, placementId]);
+  }, [slides, selectedIndex, pixelWidth, failedKeys, refreshing, scope]);
 
-  const displayedForPlacement = displayed?.key.startsWith(`${placementId}:`) ? displayed : null;
+  // A frame from another placement or another language is never retained on screen.
+  const displayedForPlacement = displayed?.key.startsWith(`${scope}:`) ? displayed : null;
   const retainedDisplayed = (() => {
     if (!displayedForPlacement) return null;
     const index = slides.findIndex((slide) => slide.id === displayedForPlacement.slide.id);
@@ -217,7 +237,7 @@ export function PageBanner({ placementId, className }: PageBannerProps) {
         const data = await api.pageBanners.publicRead(placementId, { forceFresh: true });
         if (sequence !== refreshSequence.current) return;
         const updatedIndex = data.slides.findIndex((slide) => slide.id === slideId);
-        setRead({ api, placementId, status: "ready", data });
+        setRead({ api, placementId, locale, status: "ready", data });
         setRequestedIndex(updatedIndex >= 0 ? updatedIndex : 0);
       } catch {
         // Retain the last decoded image; allow another user action to retry.
@@ -228,7 +248,7 @@ export function PageBanner({ placementId, className }: PageBannerProps) {
         if (sequence === refreshSequence.current) setRefreshing(false);
       }
     },
-    [api, placementId],
+    [api, placementId, locale],
   );
 
   async function navigate(direction: -1 | 1) {

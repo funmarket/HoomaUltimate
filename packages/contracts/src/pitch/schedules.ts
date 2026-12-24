@@ -22,9 +22,12 @@ export const pitchResourceScheduleEntrySchema = z
     path: ["endMinute"],
   });
 
+/** Canonical weekly-window cap shared by the schedule API and its editors. */
+export const PITCH_SCHEDULE_MAX_WINDOWS = 28;
+
 export const pitchResourceScheduleReplaceSchema = z
   .array(pitchResourceScheduleEntrySchema)
-  .max(28)
+  .max(PITCH_SCHEDULE_MAX_WINDOWS)
   .superRefine((entries, context) => {
     for (let leftIndex = 0; leftIndex < entries.length; leftIndex += 1) {
       const left = entries[leftIndex]!;

@@ -43,7 +43,7 @@ function boot(initial, blocked = false) {
 test("the synchronous appearance owner restores every palette and migrates the retired dark choice", () => {
   const choices = {
     system: "#000000",
-    light: "#ffffff",
+    light: "#f0f4f9",
     "evolve-green": "#080f0b",
     "pillars-dark": "#0b0f11",
     "carbon-dark": "#000000",
@@ -79,7 +79,7 @@ test("Settings can select Graphite, persist it, and switch back to an existing p
   controller.set("light");
   assert.equal(stored(), "light");
   assert.equal(root.dataset.theme, "light");
-  assert.equal(meta.content, "#ffffff");
+  assert.equal(meta.content, "#f0f4f9");
 });
 
 test("a denied storage operation never blocks the default or an in-session theme switch", () => {
@@ -171,24 +171,34 @@ test("Graphite's decorative dividers stay distinct from accessible control outli
   assert.match(graphite[1], /--hooma-palette-outline: #7d7d7d;/);
 });
 
-test("Teams keeps grouped tabs and uses the page canvas for its original filter fields", () => {
+test("Teams menu uses its responsive approved artwork while filter fields keep their palette", () => {
   const css = readFileSync(
     new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
     "utf8",
   );
-  assert.match(css, /\.teams-tabs \{[^}]*padding: 7px;[^}]*border-radius: 16px;/);
-  assert.match(css, /\.teams-tab \{[^}]*border: 0;[^}]*border-radius: 11px;/);
-  assert.match(
-    css,
-    /\.teams-page \.teams-filter-bar\.panel \{[^}]*background: var\(--hooma-palette-sport\);/,
-  );
-  assert.match(
-    css,
-    /\.teams-page \.teams-filter-bar input \{[^}]*background: var\(--hooma-palette-canvas\);/,
-  );
+  assert.match(css, /\.teams-menu \{[^}]*aspect-ratio: 1970 \/ 376;/);
+  assert.doesNotMatch(css, /\.teams-menu__hit\[aria-pressed="true"\]/);
+  assert.match(css, /\.teams-menu__hit:focus-visible/);
+  assert.match(css, /\.teams-page \.teams-search input \{[^}]*var\(--hooma-palette-canvas\)/);
+  assert.match(css, /\.teams-filter-toggle[^}]*color: var\(--teams-text\)/);
+  assert.doesNotMatch(css, /\.teams-filter-bar/);
 });
 
-test("Gear Up uses the shared white-on-green role for selected labels", () => {
+test("Teams removes the superseded markup and preserves the shared Tournament styles", () => {
+  const css = readFileSync(
+    new URL("../packages/frontend/src/teams/team-tabs.css", import.meta.url),
+    "utf8",
+  );
+  const page = readFileSync(
+    new URL("../packages/frontend/src/teams/TeamsPage.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(css, /\.teams-tabs \{[^}]*padding: 7px;[^}]*border-radius: 16px;/);
+  assert.match(css, /\.teams-tab \{[^}]*border: 0;[^}]*border-radius: 11px;/);
+  assert.doesNotMatch(page, /teams-tabs|teams-tab\b/);
+});
+
+test("Gear Up selection roles match their surfaces", () => {
   const palette = readFileSync(
     new URL("../packages/ui/src/appearance/palettes.css", import.meta.url),
     "utf8",
@@ -201,12 +211,11 @@ test("Gear Up uses the shared white-on-green role for selected labels", () => {
     palette,
     /data-appearance="evolve-green"\] \{[^}]*--hooma-ui-text-on-accent-surface: #ffffff;/,
   );
-  for (const selector of [".gear-up-discovery-mode__option.is-active", ".gear-up-chip.is-active"]) {
-    assert.match(
-      gear.split(`${selector} {`)[1].split("}")[0],
-      /color: var\(--hooma-ui-text-on-accent-surface\);/,
-    );
-  }
+  const mode = gear.split(".gear-up-discovery-mode__option.is-active {")[1].split("}")[0];
+  assert.match(mode, /color: var\(--hooma-ui-accent\);/);
+  assert.match(mode, /background: transparent;/);
+  const chip = gear.split(".gear-up-chip.is-active {")[1].split("}")[0];
+  assert.match(chip, /color: var\(--hooma-ui-text-on-accent-surface\);/);
 });
 
 test("Ride form actions and selectors pair foregrounds and surfaces from the same appearance", () => {
@@ -315,14 +324,20 @@ test("Teams member surfaces use the selected palette without changing the groupe
     new URL("../packages/frontend/src/teams/teams.css", import.meta.url),
     "utf8",
   );
-  assert.equal((page.match(/className="panel teams-member-surface"/g) ?? []).length, 3);
+  // Member tabs are flat lists on the page (no bordered panel around the cards).
+  assert.equal((page.match(/className="teams-flat(?: teams-games)?"/g) ?? []).length, 3);
+  assert.match(page, /className="teams-flat teams-games" aria-label="Team games"/);
+  assert.doesNotMatch(page, /className="panel teams-member-surface"/);
   assert.match(page, /className="member-gate teams-member-surface"/);
   assert.match(
     css,
     /\.teams-page,\s*\.team-profile-page\s*\{[^}]*--teams-panel: var\(--hooma-palette-surface\)/,
   );
-  assert.match(
-    css,
-    /\.challenge-card,\s*\.team-game-card\s*\{[^}]*background: var\(--hooma-palette-raised\)/,
+  assert.match(css, /\.team-game-card\s*\{[^}]*background: var\(--hooma-palette-raised\)/);
+  const card = readFileSync(
+    new URL("../packages/frontend/src/teams/team-match-card.css", import.meta.url),
+    "utf8",
   );
+  assert.match(card, /\.team-match-card\s*\{[^}]*color: var\(--hooma-on-artwork\)/);
+  assert.doesNotMatch(css, /\.challenge-card|\.team-fixture/);
 });

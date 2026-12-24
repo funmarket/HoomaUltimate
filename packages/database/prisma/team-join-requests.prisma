@@ -1,0 +1,27 @@
+// A user's request to join a Team's roster. Accepting makes the user an active TeamPlayer in the
+// same transaction. One row per Team and user; a decided request is re-opened by a new request.
+
+enum TeamJoinRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+model TeamJoinRequest {
+  id                String                @id @default(cuid())
+  teamId            String
+  requesterUserId   String
+  message           String?
+  status            TeamJoinRequestStatus @default(PENDING)
+  createdAt         DateTime              @default(now())
+  respondedAt       DateTime?
+  respondedByUserId String?
+  team              Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  requester         User                  @relation("TeamJoinRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
+  respondedBy       User?                 @relation("TeamJoinResponder", fields: [respondedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, requesterUserId])
+  @@index([requesterUserId, status, createdAt])
+  @@index([teamId, status, createdAt])
+}

@@ -20,9 +20,12 @@ import type {
 import type { ObjectStorage, StoredObject, StoredObjectDescriptor } from "@hooma/storage";
 import type {
   RideMeetingPointRepository,
+  RideOfferCreateRecord,
+  RideOfferJourneyState,
   RideOfferListInput,
   RideOfferForOwnerRecord,
   RideOfferRepository,
+  RideOfferUpdateRecord,
   RideParticipationRepository,
 } from "../apps/api/src/modules/rides/application/ride-offer.repository.js";
 import type {
@@ -34,11 +37,15 @@ import type {
   RideDestinationEventReference,
   RideDestinationPlaceReference,
   RideEventReferenceReader,
+  RidePitchEligibilityReader,
   RidePlaceReferenceReader,
 } from "../apps/api/src/modules/rides/application/ride-reference.readers.js";
 import type {
+  RideRequestCreateRecord,
+  RideRequestJourneyState,
   RideRequestListInput,
   RideRequestRepository,
+  RideRequestUpdateRecord,
 } from "../apps/api/src/modules/rides/application/ride-request.repository.js";
 import type {
   RideVehiclePhotoRecord,
@@ -48,8 +55,9 @@ import type {
   UserPresentationReader,
   UserPresentationSummary,
 } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
+import { rideOfferUpdateSchema, rideRequestUpdateSchema } from "@hooma/contracts/rides";
 import { RideService } from "../apps/api/src/modules/rides/application/ride.service.js";
-import type { RideLocationProvider } from "../apps/api/src/modules/rides/application/ride-map-preview.js";
+import type { LocationProvider } from "../apps/api/src/modules/geolocation/application/location-provider.js";
 import { RideError, type RideErrorCode } from "../apps/api/src/modules/rides/domain/ride-error.js";
 import { RidePolicyError } from "../apps/api/src/modules/rides/domain/ride-policy.js";
 
@@ -63,6 +71,8 @@ test("RideService derives driver identity and validates Event destination before
     id: "event-1",
     title: "Derby watch",
     startsAt: new Date(now),
+    type: "PLAY",
+    venue: null,
     status: "PUBLISHED",
   };
 
@@ -93,6 +103,8 @@ test("RideService rejects unavailable Event and Place destinations before reposi
     id: "event-2",
     title: "Cancelled watch",
     startsAt: new Date(now),
+    type: "PLAY",
+    venue: null,
     status: "CANCELLED",
   };
   await assertRideError(
@@ -208,6 +220,24 @@ test("RideService derives requester identity and exposes request owner/public bo
   assert.equal(fixture.requests.updateCalls, 0);
 });
 
+test("RideService blocks status-only Mark matched for driver-selection Requests and keeps it for ordinary ones", async () => {
+  const fixture = createServiceFixture();
+  const matched = await fixture.service.matchRequest("requester-1", "request-1");
+  assert.equal(matched?.status, "MATCHED");
+
+  for (const covered of [
+    { matchDayLeg: "TO_GAME" },
+    { endpointPolicy: "CURRENT_LOCATION_PICKUP" },
+  ]) {
+    fixture.requests.ownerRequest = { ...ownerRequest(), ...covered } as RideRequestForOwner;
+    await assert.rejects(
+      () => fixture.service.matchRequest("requester-1", "request-1"),
+      (error) =>
+        error instanceof RideError && error.code === "RIDE_REQUEST_DRIVER_SELECTION_REQUIRED",
+    );
+  }
+});
+
 test("RideService enforces offer owner authorization before mutation and status changes", async () => {
   const fixture = createServiceFixture();
   fixture.offers.ownerOffer = null;
@@ -235,7 +265,11 @@ test("RideService maps Ride policy failures to stable RideError codes", async ()
   );
 
   await assertRideError(
-    () => fixture.service.requestParticipation("driver-1", "offer-1", { seatCount: 1 }),
+    () =>
+      fixture.service.requestParticipation("driver-1", "offer-1", {
+        seatCount: 1,
+        termsVersion: 1,
+      }),
     409,
     "RIDE_DRIVER_CANNOT_PARTICIPATE",
   );
@@ -343,6 +377,23 @@ test("RideService keeps meeting points private to authorized Ride parties", asyn
     () => fixture.service.getMeetingPoint("outsider", "part-1"),
     403,
     "RIDE_MEETING_POINT_FORBIDDEN",
+  );
+});
+
+test("RideService opens a participation's private Whistle only to the parties the repository confirms", async () => {
+  const fixture = createServiceFixture();
+
+  await fixture.service.requireParticipationWhistle("passenger-1", "part-1");
+  assert.deepEqual(fixture.meetingPoints.lastCoordinationInput, {
+    participationId: "part-1",
+    viewerUserId: "passenger-1",
+  });
+
+  fixture.meetingPoints.coordinationAllowed = false;
+  await assertRideError(
+    () => fixture.service.requireParticipationWhistle("other-passenger", "part-1"),
+    403,
+    "RIDE_PARTICIPATION_WHISTLE_FORBIDDEN",
   );
 });
 
@@ -544,7 +595,7 @@ test("RideService renders public and exact static Ride map previews through the 
 });
 
 test("RideService keeps geographic maps in the frontend and uses labeled schematic API fallbacks", async () => {
-  const provider = new FakeRideLocationProvider();
+  const provider = new FakeLocationProvider();
   const fixture = createServiceFixture(provider);
 
   const publicPreview = await fixture.service.getPublicOfferMapPreview("offer-1");
@@ -595,6 +646,43 @@ test("RideService reports unavailable geocoding instead of returning a successfu
   );
 });
 
+test("RideService reverse lookups bypass the provider cache so private pickup coordinates are not cached", async () => {
+  const calls: Array<{ latitude: number; longitude: number; bypassCache?: true }> = [];
+  const provider: LocationProvider = {
+    async searchLocations() {
+      return [];
+    },
+    async reverseLocation(coordinates, options) {
+      calls.push({ ...coordinates, ...(options?.bypassCache ? { bypassCache: true } : {}) });
+      return null;
+    },
+  };
+  const fixture = createServiceFixture(provider);
+  await fixture.service.reverseRideLocation(36.8, 10.2);
+  assert.deepEqual(calls, [{ latitude: 36.8, longitude: 10.2, bypassCache: true }]);
+});
+
+test("RideService forwards the viewer's display languages to the location provider", async () => {
+  const seen: Array<readonly string[] | undefined> = [];
+  const provider: LocationProvider = {
+    async searchLocations(_query, options) {
+      seen.push(options?.languages);
+      return [];
+    },
+    async reverseLocation(_coordinates, options) {
+      seen.push(options?.languages);
+      return null;
+    },
+  };
+  const fixture = createServiceFixture(provider);
+  await fixture.service.searchRideLocations("Tunis", ["ar", "fr"]);
+  await fixture.service.reverseRideLocation(36.8, 10.2, ["ar", "fr"]);
+  assert.deepEqual(seen, [
+    ["ar", "fr"],
+    ["ar", "fr"],
+  ]);
+});
+
 test("RideService returns map not-found when the repeatable-read destination reader has no public Offer", async () => {
   const fixture = createServiceFixture();
   fixture.mapLocations.missing = true;
@@ -609,7 +697,422 @@ test("RideService returns no public map location when a destination has no canon
   assert.equal(await fixture.service.getPublicOfferMapLocation("offer-1"), null);
 });
 
-function createServiceFixture(locationProvider: RideLocationProvider | null = null) {
+test("Match Day To The Game destination accepts only Watch Events, approved pitches and stadiums with coordinates", async () => {
+  const fixture = createServiceFixture();
+  const toGame = { ...requestCreateInput(), matchDayLeg: "TO_GAME" as const };
+
+  fixture.events.event = watchEvent({ id: "play-1", type: "PLAY" });
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...toGame,
+        destination: { type: "EVENT", eventId: "play-1" },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_MATCH_DAY_DESTINATION_NOT_ELIGIBLE",
+  );
+  fixture.events.event = watchEvent();
+  await fixture.service.createRequest("requester-1", {
+    ...toGame,
+    destination: { type: "EVENT", eventId: "watch-1" },
+  });
+  assert.equal(fixture.requests.createCalls, 1);
+  assert.equal(fixture.requests.lastCreateInput?.matchDayLeg, "TO_GAME");
+
+  fixture.places.place = placeReference({ id: "place-x" });
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...toGame,
+        destination: { type: "PLACE", placeId: "place-x" },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_MATCH_DAY_DESTINATION_NOT_ELIGIBLE",
+  );
+  fixture.pitches.approvedPitchPlaceIds.add("place-x");
+  await fixture.service.createRequest("requester-1", {
+    ...toGame,
+    destination: { type: "PLACE", placeId: "place-x" },
+  });
+  assert.deepEqual(fixture.pitches.checkedPlaceIds, ["place-x", "place-x"]);
+
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...toGame,
+        destination: {
+          type: "CUSTOM",
+          customDestinationLabel: "Stade",
+          latitude: null,
+          longitude: null,
+        },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_MATCH_DAY_COORDINATES_REQUIRED",
+  );
+  await fixture.service.createRequest("requester-1", {
+    ...toGame,
+    destination: {
+      type: "CUSTOM",
+      customDestinationLabel: "Stade",
+      latitude: 36.8,
+      longitude: 10.2,
+    },
+  });
+  assert.equal(fixture.requests.createCalls, 3);
+});
+
+test("Match Day Off The Game pickup resolves a pitch Place server-side and stores its canonical point", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "pitch-place" });
+  fixture.pitches.approvedPitchPlaceIds.add("pitch-place");
+
+  await fixture.service.createRequest("requester-1", {
+    ...requestCreateInput(),
+    matchDayLeg: "OFF_GAME",
+    // The client-sent point is ignored: the pickup is the canonical Place.
+    pickupLocation: { type: "PLACE", placeId: "pitch-place" },
+  });
+
+  assert.deepEqual(fixture.requests.lastCreateInput?.pickupLocation, {
+    label: "Stade X, Ariana",
+    latitude: 36.8,
+    longitude: 10.2,
+  });
+  assert.equal(fixture.requests.lastCreateInput?.pickupPlaceId, "pitch-place");
+  assert.equal(fixture.requests.lastCreateInput?.pickupEventId, null);
+});
+
+test("Match Day Off The Game rejects missing, non-pitch and unmapped pickups before writing", async () => {
+  const fixture = createServiceFixture();
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...requestCreateInput(),
+        matchDayLeg: "OFF_GAME",
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_MATCH_DAY_PICKUP_REQUIRED",
+  );
+  fixture.places.place = placeReference({ id: "lounge" });
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...requestCreateInput(),
+        matchDayLeg: "OFF_GAME",
+        pickupLocation: { type: "PLACE", placeId: "lounge" },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_MATCH_DAY_PICKUP_NOT_ELIGIBLE",
+  );
+  fixture.places.place = placeReference({ id: "pitch-unmapped", latitude: null, longitude: null });
+  fixture.pitches.approvedPitchPlaceIds.add("pitch-unmapped");
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...requestCreateInput(),
+        pickupLocation: { type: "PLACE", placeId: "pitch-unmapped" },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_PICKUP_REFERENCE_WITHOUT_COORDINATES",
+  );
+  assert.equal(fixture.requests.createCalls, 0);
+});
+
+test("ordinary rides keep client coordinates and skip Match Day and pitch checks", async () => {
+  const fixture = createServiceFixture();
+  const pickupLocation = { label: "Lac 2", latitude: 36.8, longitude: 10.2 };
+  await fixture.service.createRequest("requester-1", {
+    ...requestCreateInput(),
+    context: "GENERAL",
+    pickupLocation,
+  });
+
+  assert.deepEqual(fixture.requests.lastCreateInput?.pickupLocation, pickupLocation);
+  assert.equal(fixture.requests.lastCreateInput?.pickupPlaceId, null);
+  assert.equal(fixture.requests.lastCreateInput?.pickupEventId, null);
+  assert.deepEqual(fixture.pitches.checkedPlaceIds, []);
+});
+
+test("Match Day direction requires the MATCHDAY context and is immutable on edit", async () => {
+  const fixture = createServiceFixture();
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...requestCreateInput(),
+        context: "GENERAL",
+        matchDayLeg: "TO_GAME",
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_MATCH_DAY_CONTEXT_REQUIRED",
+  );
+
+  // The contract rejects any attempt to set, change or remove the leg on update.
+  assert.equal(rideRequestUpdateSchema.safeParse({ matchDayLeg: null }).success, false);
+  assert.equal(rideRequestUpdateSchema.safeParse({ matchDayLeg: "OFF_GAME" }).success, false);
+  assert.equal(rideOfferUpdateSchema.safeParse({ matchDayLeg: "TO_GAME" }).success, false);
+  assert.equal(rideRequestUpdateSchema.safeParse({ note: "Ask at the gate" }).success, true);
+
+  // The service refuses to move an established leg out of MATCHDAY, even via context.
+  fixture.requests.journeyState = {
+    context: "MATCHDAY",
+    matchDayLeg: "TO_GAME",
+    endpointPolicy: null,
+    destination: {
+      type: "CUSTOM",
+      customDestinationLabel: "Stadium",
+      latitude: 36.8,
+      longitude: 10.2,
+    },
+    pickup: null,
+  };
+  await assert.rejects(
+    () => fixture.service.updateRequest("requester-1", "request-1", { context: "GENERAL" }),
+    (error: unknown) => error instanceof RideError && error.code === "RIDE_MATCH_DAY_LEG_IMMUTABLE",
+  );
+  assert.equal(fixture.requests.updateCalls, 0);
+});
+
+test("editing a Match Day journey re-validates the stored pickup against current eligibility", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "pitch-place" });
+  fixture.requests.journeyState = {
+    context: "MATCHDAY",
+    matchDayLeg: "OFF_GAME",
+    endpointPolicy: null,
+    destination: {
+      type: "CUSTOM",
+      customDestinationLabel: "Stadium",
+      latitude: 36.8,
+      longitude: 10.2,
+    },
+    pickup: { type: "PLACE", placeId: "pitch-place" },
+  };
+  // The stored pitch is no longer approved, so an unrelated edit must not keep the restricted pickup.
+  await assert.rejects(
+    () => fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_MATCH_DAY_PICKUP_NOT_ELIGIBLE",
+  );
+  assert.equal(fixture.requests.updateCalls, 0);
+
+  fixture.pitches.approvedPitchPlaceIds.add("pitch-place");
+  await fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" });
+  assert.equal(fixture.requests.updateCalls, 1);
+  assert.equal("pickupLocation" in (fixture.requests.lastUpdateInput ?? {}), false);
+});
+
+test("endpointPolicy is GENERAL-only and never combined with a Match Day leg", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "place-x" });
+  const toPlace = {
+    ...requestCreateInput(),
+    destination: { type: "PLACE" as const, placeId: "place-x" },
+  };
+
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...toPlace,
+        context: "MATCHDAY",
+        endpointPolicy: "HOOMA_PLACE_DESTINATION",
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_ENDPOINT_POLICY_CONTEXT_REQUIRED",
+  );
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...toPlace,
+        context: "MATCHDAY",
+        matchDayLeg: "TO_GAME",
+        endpointPolicy: "HOOMA_PLACE_DESTINATION",
+      }),
+    (error: unknown) => error instanceof RideError && error.code === "RIDE_JOURNEY_CONFLICT",
+  );
+  assert.equal(fixture.requests.createCalls, 0);
+
+  await fixture.service.createRequest("requester-1", {
+    ...toPlace,
+    context: "GENERAL",
+    endpointPolicy: "HOOMA_PLACE_DESTINATION",
+  });
+  assert.equal(fixture.requests.lastCreateInput?.endpointPolicy, "HOOMA_PLACE_DESTINATION");
+  assert.equal(fixture.requests.createCalls, 1);
+});
+
+test("HOOMA Places destination policy accepts only canonical approved references", async () => {
+  const fixture = createServiceFixture();
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...requestCreateInput(),
+        context: "GENERAL",
+        destination: customDestination(),
+        endpointPolicy: "HOOMA_PLACE_DESTINATION",
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_HOOMA_PLACE_DESTINATION_NOT_ELIGIBLE",
+  );
+  assert.equal(fixture.requests.createCalls, 0);
+});
+
+test("HOOMA Places pickup policy requires an approved Place or Event, not a device point", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "place-x" });
+  const base = { ...requestCreateInput(), context: "GENERAL" as const };
+
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...base,
+        endpointPolicy: "HOOMA_PLACE_PICKUP",
+        pickupLocation: { label: "Lac 2", latitude: 36.8, longitude: 10.2 },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE",
+  );
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...base,
+        endpointPolicy: "HOOMA_PLACE_PICKUP",
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE",
+  );
+  assert.equal(fixture.requests.createCalls, 0);
+
+  await fixture.service.createRequest("requester-1", {
+    ...base,
+    endpointPolicy: "HOOMA_PLACE_PICKUP",
+    pickupLocation: { type: "PLACE", placeId: "place-x" },
+  });
+  assert.equal(fixture.requests.lastCreateInput?.endpointPolicy, "HOOMA_PLACE_PICKUP");
+  assert.equal(fixture.requests.lastCreateInput?.pickupPlaceId, "place-x");
+});
+
+test("Pick Me Up policy requires the device point and rejects canonical references", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "place-x" });
+  const base = { ...requestCreateInput(), context: "GENERAL" as const };
+
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...base,
+        endpointPolicy: "CURRENT_LOCATION_PICKUP",
+        pickupLocation: { type: "PLACE", placeId: "place-x" },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+  );
+  await assert.rejects(
+    () =>
+      fixture.service.createRequest("requester-1", {
+        ...base,
+        endpointPolicy: "CURRENT_LOCATION_PICKUP",
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+  );
+  assert.equal(fixture.requests.createCalls, 0);
+
+  await fixture.service.createRequest("requester-1", {
+    ...base,
+    endpointPolicy: "CURRENT_LOCATION_PICKUP",
+    pickupLocation: { label: "Ma position", latitude: 36.8, longitude: 10.2 },
+  });
+  assert.equal(fixture.requests.lastCreateInput?.endpointPolicy, "CURRENT_LOCATION_PICKUP");
+  assert.equal(fixture.requests.createCalls, 1);
+});
+
+test("endpointPolicy is immutable on update, unrelated edits keep the stored pickup, and replacement is explicit", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "place-x" });
+  // The contract never accepts a policy on update, even to restate it.
+  assert.equal(
+    rideRequestUpdateSchema.safeParse({ endpointPolicy: "CURRENT_LOCATION_PICKUP" }).success,
+    false,
+  );
+  assert.equal(rideRequestUpdateSchema.safeParse({ endpointPolicy: null }).success, false);
+
+  fixture.requests.journeyState = {
+    context: "GENERAL",
+    matchDayLeg: null,
+    endpointPolicy: "CURRENT_LOCATION_PICKUP",
+    destination: customDestination(),
+    pickup: { label: "Ma position", latitude: 36.8, longitude: 10.2 },
+  };
+  await fixture.service.updateRequest("requester-1", "request-1", { note: "Ask at the gate" });
+  assert.equal(fixture.requests.updateCalls, 1);
+  assert.equal("pickupLocation" in (fixture.requests.lastUpdateInput ?? {}), false);
+
+  // The service refuses to move the policy out of GENERAL.
+  await assert.rejects(
+    () => fixture.service.updateRequest("requester-1", "request-1", { context: "MATCHDAY" }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_ENDPOINT_POLICY_IMMUTABLE",
+  );
+  assert.equal(fixture.requests.updateCalls, 1);
+
+  // An explicit replacement sends a fresh device point, which the policy validates.
+  await fixture.service.updateRequest("requester-1", "request-1", {
+    pickupLocation: { label: "Nouvelle position", latitude: 36.81, longitude: 10.21 },
+  });
+  assert.equal(fixture.requests.updateCalls, 2);
+  await assert.rejects(
+    () =>
+      fixture.service.updateRequest("requester-1", "request-1", {
+        pickupLocation: { type: "PLACE", placeId: "place-x" },
+      }),
+    (error: unknown) =>
+      error instanceof RideError && error.code === "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED",
+  );
+  assert.equal(fixture.requests.updateCalls, 2);
+});
+
+test("a stored HOOMA Places pickup stays eligible only while its canonical Place is", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = null;
+  fixture.requests.journeyState = {
+    context: "GENERAL",
+    matchDayLeg: null,
+    endpointPolicy: "HOOMA_PLACE_PICKUP",
+    destination: customDestination(),
+    pickup: { type: "PLACE", placeId: "place-gone" },
+  };
+  await assert.rejects(
+    () => fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" }),
+    (error: unknown) => error instanceof RideError && error.code === "RIDE_PICKUP_PLACE_NOT_FOUND",
+  );
+  assert.equal(fixture.requests.updateCalls, 0);
+});
+
+test("historical rides with no endpointPolicy edit without a policy", async () => {
+  const fixture = createServiceFixture();
+  fixture.requests.journeyState = {
+    context: "GENERAL",
+    matchDayLeg: null,
+    endpointPolicy: null,
+    destination: customDestination(),
+    pickup: null,
+  };
+  await fixture.service.updateRequest("requester-1", "request-1", { note: "Updated" });
+  assert.equal(fixture.requests.updateCalls, 1);
+  assert.equal(fixture.requests.lastUpdateInput?.endpointPolicy, undefined);
+});
+
+test("partial Ride edits never inherit create defaults", () => {
+  assert.deepEqual(rideRequestUpdateSchema.parse({ note: "Ask at the gate" }), {
+    note: "Ask at the gate",
+  });
+  assert.deepEqual(rideOfferUpdateSchema.parse({ note: "Leaving after work" }), {
+    note: "Leaving after work",
+  });
+});
+
+function createServiceFixture(locationProvider: LocationProvider | null = null) {
   const offers = new FakeRideOfferRepository();
   const requests = new FakeRideRequestRepository();
   const participations = new FakeRideParticipationRepository();
@@ -621,6 +1124,7 @@ function createServiceFixture(locationProvider: RideLocationProvider | null = nu
   const vehiclePhotos = new FakeRideVehiclePhotoRepository();
   const storage = new FakeObjectStorage();
   const mapLocations = new FakeRideDestinationMapLocationReader();
+  const pitches = new FakeRidePitchEligibilityReader();
   const service = new RideService(
     offers,
     requests,
@@ -632,6 +1136,7 @@ function createServiceFixture(locationProvider: RideLocationProvider | null = nu
     userPresentations,
     vehiclePhotos,
     storage,
+    pitches,
     locationProvider,
     mapLocations,
   );
@@ -648,6 +1153,7 @@ function createServiceFixture(locationProvider: RideLocationProvider | null = nu
     vehiclePhotos,
     storage,
     mapLocations,
+    pitches,
   };
 }
 
@@ -669,7 +1175,7 @@ class FakeRideDestinationMapLocationReader implements RideDestinationMapLocation
   }
 }
 
-class FakeRideLocationProvider implements RideLocationProvider {
+class FakeLocationProvider implements LocationProvider {
   async searchLocations() {
     return [];
   }
@@ -686,6 +1192,14 @@ class FakeRideOfferRepository implements RideOfferRepository {
   public createCalls = 0;
   public updateCalls = 0;
   public updateStatusCalls = 0;
+  public lastCreateInput: RideOfferCreateRecord | null = null;
+  public lastUpdateInput: RideOfferUpdateRecord | null = null;
+  public journeyState: RideOfferJourneyState | null = {
+    context: "MATCHDAY",
+    matchDayLeg: null,
+    destination: { type: "CUSTOM", customDestinationLabel: "Stadium" },
+    pickup: null,
+  };
   public lastListInput: RideOfferListInput | null = null;
 
   async listPublic(input: RideOfferListInput) {
@@ -708,14 +1222,20 @@ class FakeRideOfferRepository implements RideOfferRepository {
     return this.ownerOffer;
   }
 
-  async create(driverUserId: string) {
+  async getJourneyState() {
+    return this.journeyState;
+  }
+
+  async create(driverUserId: string, input: RideOfferCreateRecord) {
     this.createCalls += 1;
     this.createdDriverUserId = driverUserId;
+    this.lastCreateInput = input;
     return { ...ownerOffer(), driverUserId };
   }
 
-  async update() {
+  async update(_rideOfferId: string, _driverUserId: string, input: RideOfferUpdateRecord) {
     this.updateCalls += 1;
+    this.lastUpdateInput = input;
     return this.ownerOffer;
   }
 
@@ -732,6 +1252,15 @@ class FakeRideRequestRepository implements RideRequestRepository {
   public createCalls = 0;
   public updateCalls = 0;
   public lastListInput: RideRequestListInput | null = null;
+  public lastCreateInput: RideRequestCreateRecord | null = null;
+  public lastUpdateInput: RideRequestUpdateRecord | null = null;
+  public journeyState: RideRequestJourneyState | null = {
+    context: "MATCHDAY",
+    matchDayLeg: null,
+    endpointPolicy: null,
+    destination: { type: "CUSTOM", customDestinationLabel: "Stadium" },
+    pickup: null,
+  };
 
   async listPublic(input: RideRequestListInput) {
     this.lastListInput = input;
@@ -759,14 +1288,20 @@ class FakeRideRequestRepository implements RideRequestRepository {
     return this.ownerRequest;
   }
 
-  async create(requesterUserId: string) {
+  async getJourneyState() {
+    return this.journeyState;
+  }
+
+  async create(requesterUserId: string, input: RideRequestCreateRecord) {
     this.createCalls += 1;
     this.createdRequesterUserId = requesterUserId;
+    this.lastCreateInput = input;
     return { ...ownerRequest(), requesterUserId };
   }
 
-  async update() {
+  async update(_rideRequestId: string, _requesterUserId: string, input: RideRequestUpdateRecord) {
     this.updateCalls += 1;
+    this.lastUpdateInput = input;
     return this.ownerRequest;
   }
 
@@ -819,6 +1354,8 @@ class FakeRideParticipationRepository implements RideParticipationRepository {
 class FakeRideMeetingPointRepository implements RideMeetingPointRepository {
   public upsertResult: RideMeetingPoint | null = meetingPoint();
   public authorizedResult: RideMeetingPoint | null = meetingPoint();
+  public coordinationAllowed = true;
+  public lastCoordinationInput: { participationId: string; viewerUserId: string } | null = null;
   public lastUpsertInput: {
     readonly rideOfferId: string;
     readonly participationId: string;
@@ -838,6 +1375,14 @@ class FakeRideMeetingPointRepository implements RideMeetingPointRepository {
 
   async getForAuthorizedViewer() {
     return this.authorizedResult;
+  }
+
+  async canUseParticipationCoordination(input: {
+    readonly participationId: string;
+    readonly viewerUserId: string;
+  }) {
+    this.lastCoordinationInput = input;
+    return this.coordinationAllowed;
   }
 }
 
@@ -954,6 +1499,16 @@ class FakeRideEventReferenceReader implements RideEventReferenceReader {
   }
 }
 
+class FakeRidePitchEligibilityReader implements RidePitchEligibilityReader {
+  public approvedPitchPlaceIds = new Set<string>();
+  public checkedPlaceIds: string[] = [];
+
+  async filterApprovedPitchPlaceIds(placeIds: readonly string[]) {
+    this.checkedPlaceIds.push(...placeIds);
+    return new Set(placeIds.filter((placeId) => this.approvedPitchPlaceIds.has(placeId)));
+  }
+}
+
 class FakeRidePlaceReferenceReader implements RidePlaceReferenceReader {
   public place: RideDestinationPlaceReference | null = null;
   public resolvedPlaceIds: string[] = [];
@@ -979,6 +1534,25 @@ async function assertRideError(
 
 function rideStatus(code: RideErrorCode): number {
   switch (code) {
+    case "RIDE_PICKUP_PLACE_NOT_FOUND":
+    case "RIDE_PICKUP_EVENT_NOT_FOUND":
+      return 404;
+    case "RIDE_PICKUP_REFERENCE_WITHOUT_COORDINATES":
+    case "RIDE_MATCH_DAY_CONTEXT_REQUIRED":
+    case "RIDE_MATCH_DAY_DESTINATION_NOT_ELIGIBLE":
+    case "RIDE_MATCH_DAY_PICKUP_NOT_ELIGIBLE":
+    case "RIDE_MATCH_DAY_PICKUP_REQUIRED":
+    case "RIDE_MATCH_DAY_COORDINATES_REQUIRED":
+      return 400;
+    case "RIDE_MATCH_DAY_LEG_IMMUTABLE":
+    case "RIDE_ENDPOINT_POLICY_IMMUTABLE":
+      return 409;
+    case "RIDE_JOURNEY_CONFLICT":
+    case "RIDE_ENDPOINT_POLICY_CONTEXT_REQUIRED":
+    case "RIDE_HOOMA_PLACE_DESTINATION_NOT_ELIGIBLE":
+    case "RIDE_HOOMA_PLACE_PICKUP_NOT_ELIGIBLE":
+    case "RIDE_CURRENT_LOCATION_PICKUP_REQUIRED":
+      return 400;
     case "RIDE_DESTINATION_REQUIRED":
     case "RIDE_DESTINATION_STRATEGY_CONFLICT":
     case "RIDE_VEHICLE_PHOTO_REQUIRED":
@@ -996,6 +1570,7 @@ function rideStatus(code: RideErrorCode): number {
       return 404;
     case "RIDE_PARTICIPATION_CANCEL_FORBIDDEN":
     case "RIDE_MEETING_POINT_FORBIDDEN":
+    case "RIDE_PARTICIPATION_WHISTLE_FORBIDDEN":
     case "RIDE_OFFER_MANAGE_FORBIDDEN":
     case "RIDE_REQUEST_MANAGE_FORBIDDEN":
     case "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN":
@@ -1032,6 +1607,36 @@ function requestCreateInput(): RideRequestCreateInput {
     passengerCount: 1,
     note: null,
     expiresAt: futureExpiry,
+  };
+}
+
+function placeReference(
+  overrides: Partial<RideDestinationPlaceReference> = {},
+): RideDestinationPlaceReference {
+  return {
+    id: "place-1",
+    name: "Stade X",
+    address: "Ariana",
+    city: "Ariana",
+    houma: null,
+    latitude: 36.8,
+    longitude: 10.2,
+    status: "APPROVED",
+    ...overrides,
+  };
+}
+
+function watchEvent(
+  overrides: Partial<RideDestinationEventReference> = {},
+): RideDestinationEventReference {
+  return {
+    id: "watch-1",
+    title: "Derby watch",
+    startsAt: new Date(now),
+    status: "PUBLISHED",
+    type: "WATCH",
+    venue: null,
+    ...overrides,
   };
 }
 
@@ -1109,9 +1714,9 @@ function meetingPoint(): RideMeetingPoint {
 }
 
 test("RideService logs bounded provider diagnostics while returning its generic unavailable error", async () => {
-  const { OpenStreetMapRideLocationProvider } =
-    await import("../apps/api/src/modules/rides/infrastructure/openstreetmap-ride-location.provider.js");
-  const provider = new OpenStreetMapRideLocationProvider({
+  const { OpenStreetMapLocationProvider } =
+    await import("../apps/api/src/modules/geolocation/infrastructure/openstreetmap-location.provider.js");
+  const provider = new OpenStreetMapLocationProvider({
     baseUrl: "https://nominatim.openstreetmap.org",
     userAgent: "HOOMA Ride (https://hooma.example.test)",
     redis: {

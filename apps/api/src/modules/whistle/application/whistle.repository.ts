@@ -3,7 +3,10 @@ export type WhistleContextType =
   | "EVENT"
   | "ATHLETES"
   | "TEAM"
+  | "TEAM_GAME"
   | "RIDE"
+  | "RIDE_PARTICIPATION"
+  | "RIDE_REQUEST_RESPONSE"
   | "ULTRAS"
   | "GAMER_SQUAD"
   | "GAMER_DIRECT"
@@ -30,18 +33,32 @@ export type WhistleListCursor = {
   id: string;
 };
 
+export type WhistleMetadataInsert = Pick<
+  WhistleMetadataRecord,
+  "id" | "authorUserId" | "contextType" | "contextId" | "createdAt" | "expiresAt"
+>;
+
 export interface WhistleRepository {
-  createWithDailyQuota(input: {
-    id: string;
-    authorUserId: string;
-    contextType: WhistleContextType;
-    contextId: string;
-    createdAt: Date;
-    expiresAt: Date;
-    dayKey: string;
-    dailyLimit: number;
-  }): Promise<WhistleMetadataRecord | null>;
-  quotaUsed(userId: string, dayKey: string): Promise<number>;
+  createWithDailyQuota(
+    input: WhistleMetadataInsert & {
+      timeZone: string;
+      dailyLimit: number;
+      notificationRecipientUserId?: string;
+      notifyPublicParticipants?: boolean;
+    },
+  ): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null>;
+  createMatchMessage(input: WhistleMetadataInsert): Promise<WhistleMetadataRecord>;
+  extendMatchMessages(
+    gameId: string,
+    closesAt: Date,
+    extendBodies: (ids: readonly string[]) => Promise<readonly string[]>,
+  ): Promise<void>;
+  findActiveById(id: string, now: Date): Promise<WhistleMetadataRecord | null>;
+  quota(
+    userId: string,
+    now: Date,
+    timeZone?: string,
+  ): Promise<{ used: number; resetsAt: Date; timeZone: string }>;
   listActive(
     contextType: WhistleContextType,
     contextId: string,

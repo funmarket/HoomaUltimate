@@ -51,6 +51,37 @@ test("Pitch customer calendar uses the public field availability endpoint", asyn
   }
 });
 
+test("Pitch nearby availability keeps precise coordinates out of the request URL", async () => {
+  const originalFetch = globalThis.fetch;
+  let captured: { url: string; method: string; body?: string; cache?: RequestCache } | undefined;
+  globalThis.fetch = async (input, init) => {
+    captured = {
+      url: String(input),
+      method: init?.method ?? "GET",
+      ...(typeof init?.body === "string" ? { body: init.body } : {}),
+      ...(init?.cache ? { cache: init.cache } : {}),
+    };
+    return Response.json({ items: [], nextCursor: null });
+  };
+  try {
+    const api = createPitchApi({ baseUrl: "http://api.test" });
+    await api.searchAvailability({
+      date: "2026-12-07",
+      lat: 36.8,
+      lng: 10.18,
+      radiusKm: 25,
+    });
+    assert.deepEqual(captured, {
+      url: "http://api.test/api/public/v1/pitch/search",
+      method: "POST",
+      body: JSON.stringify({ date: "2026-12-07", lat: 36.8, lng: 10.18, radiusKm: 25 }),
+      cache: "no-store",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Pitch block actions use the existing owner block routes and preserve the reason", async () => {
   const originalFetch = globalThis.fetch;
   const requests: { readonly url: string; readonly method: string; readonly body?: unknown }[] = [];

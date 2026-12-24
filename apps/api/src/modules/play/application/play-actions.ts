@@ -1,3 +1,4 @@
+import type { PlayAttendanceSummary } from "@hooma/contracts/play";
 import type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
 
 export interface PlayTeamOfferRecord {
@@ -14,6 +15,14 @@ export interface PlayTeamOfferGateway {
     message: string | null,
   ): Promise<unknown>;
   pendingPlayerOffersForRecruiter(actorUserId: string): Promise<PlayTeamOfferRecord[]>;
+  organizerTeamPeople(userId: string): Promise<PlayTeamPerson[]>;
+}
+
+export interface PlayTeamPerson {
+  readonly userId: string;
+  readonly username: string;
+  readonly displayName: string;
+  readonly role: "PLAYER" | "COACH" | "ASSISTANT";
 }
 
 export interface PlayManagedEventRecord {
@@ -29,9 +38,31 @@ export interface PlayEventInviteRecord {
 }
 
 export interface PlayEventGateway {
-  listOpenPlay(input: { limit: number; cursor?: string }): Promise<PublicEventPage>;
-  getVisiblePlay(eventId: string, viewerUserId: string): Promise<PublicEvent>;
+  listOpenPlay(input: {
+    limit: number;
+    cursor?: string;
+    availableOnly?: boolean;
+  }): Promise<PublicEventPage>;
+  getVisiblePlay(eventId: string, viewerUserId: string | null): Promise<PublicEvent>;
   invitePlayer(actorUserId: string, eventId: string, targetUserId: string): Promise<unknown>;
   pendingPlayerInvitesForManager(actorUserId: string): Promise<PlayEventInviteRecord[]>;
-  listManagedPlayEvents(actorUserId: string): Promise<PlayManagedEventRecord[]>;
+  listManagedPlayEvents(actorUserId: string, pastBefore?: Date): Promise<PlayManagedEventRecord[]>;
+  listMinePlayEvents(
+    actorUserId: string,
+    cursor?: string | null,
+    limit?: number,
+  ): Promise<{ items: PlayManagedEventRecord[]; nextCursor: string | null }>;
+  attendanceSummaries(userIds: string[]): Promise<Map<string, PlayAttendanceSummary>>;
+  recentPlayParticipants(organizerId: string): Promise<PlayParticipantPerson[]>;
+}
+
+export interface PlayParticipantPerson {
+  readonly userId: string;
+  readonly username: string;
+  readonly displayName: string;
+}
+
+/** Pitch-owned answer for Player Cards; independent of the attendance rate. */
+export interface PlayPitchStandingGateway {
+  playersWithActiveNoShowWarning(userIds: string[]): Promise<ReadonlySet<string>>;
 }

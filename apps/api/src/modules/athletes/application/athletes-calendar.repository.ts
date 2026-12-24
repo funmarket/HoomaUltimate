@@ -1,3 +1,4 @@
+import type { LabeledGeographicPoint } from "@hooma/contracts/geolocation";
 import type { AthletesCalendarRsvpStatus } from "@hooma/contracts/athletes";
 
 export interface AthletesCalendarRecord {
@@ -6,6 +7,7 @@ export interface AthletesCalendarRecord {
   readonly title: string;
   readonly description: string | null;
   readonly location: string | null;
+  readonly meetingPoint: LabeledGeographicPoint | null;
   readonly photoUrl: string | null;
   readonly photoMediaId: string | null;
   readonly photoObjectKey: string | null;
@@ -57,6 +59,7 @@ export interface AthletesCalendarCreateRecordInput {
   readonly title: string;
   readonly description: string | null;
   readonly location: string | null;
+  readonly meetingPoint: LabeledGeographicPoint | null;
   readonly photoUrl: string | null;
   readonly photoMediaId: string | null;
   readonly photoObjectKey: string | null;
@@ -72,6 +75,7 @@ export interface AthletesCalendarUpdateRecordInput {
   readonly title: string;
   readonly description: string | null;
   readonly location: string | null;
+  readonly meetingPoint: LabeledGeographicPoint | null;
   readonly photoUrl: string | null;
   readonly photoMediaId: string | null;
   readonly photoObjectKey: string | null;

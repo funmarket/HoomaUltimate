@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type {
   PitchResourceCreateInput,
   PitchResourceEnvironment,
@@ -8,12 +8,44 @@ import type {
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { formatPitchHourlyRate } from "./pricing";
+import {
+  PITCH_ENVIRONMENT_OPTIONS,
+  PITCH_FORMAT_OPTIONS,
+  PITCH_SURFACE_OPTIONS,
+  pitchEnvironmentLabel,
+  pitchFormatLabel,
+  pitchSurfaceLabel,
+} from "./pitch-resource-labels";
+import { PitchOpeningHoursEditor } from "./PitchOpeningHoursEditor";
 import { PitchResourcePricingEditor } from "./PitchResourcePricingEditor";
 
+/** Which management section this is: all field controls, or only the rate or hours entry. */
+export type PitchResourceView = "fields" | "pricing" | "hours";
+
 type Props = {
+  readonly view?: PitchResourceView;
   readonly placeId: string;
   readonly readOnly: boolean;
   readonly venueTimeZoneReady: boolean;
+  /** The shared field list owned by Manage Pitch; null until the venue's read completes. */
+  readonly resources: readonly PitchResourceSummary[] | null;
+  readonly loadError: string;
+  /** Reload the shared field list and calendar after a field or rate change. */
+  readonly onFieldsChanged: () => Promise<void>;
+  /** Called after weekly hours save so setup guidance and the calendar re-read. */
+  readonly onHoursChanged: () => void;
+};
+
+const VIEW_TITLE: Record<PitchResourceView, string> = {
+  fields: "Rentable fields",
+  pricing: "Pricing",
+  hours: "Opening hours",
+};
+const VIEW_HINT: Record<PitchResourceView, string> = {
+  fields:
+    "Each field has its own format, surface and rental duration. Existing fields are not created automatically.",
+  pricing: "Choose a field to set its hourly rate and peak pricing.",
+  hours: "Choose a field to set its weekly opening hours.",
 };
 
 const EMPTY_FORM: PitchResourceCreateInput = {
@@ -25,63 +57,27 @@ const EMPTY_FORM: PitchResourceCreateInput = {
   slotDurationMinutes: 60,
 };
 
-const FORMATS = [
-  ["FIVE_V_FIVE", "5 a side"],
-  ["SIX_V_SIX", "6 a side"],
-  ["SEVEN_V_SEVEN", "7 a side"],
-  ["EIGHT_V_EIGHT", "8 a side"],
-  ["NINE_V_NINE", "9 a side"],
-  ["TEN_V_TEN", "10 a side"],
-  ["ELEVEN_V_ELEVEN", "11 a side"],
-] as const;
-
-const SURFACES: readonly [PitchResourceSurfaceType, string][] = [
-  ["ARTIFICIAL_TURF", "Artificial turf"],
-  ["NATURAL_GRASS", "Natural grass"],
-  ["HARD_SURFACE", "Hard surface"],
-  ["OTHER", "Other"],
-];
-
-const ENVIRONMENTS: readonly [PitchResourceEnvironment, string][] = [
-  ["OUTDOOR", "Outdoor"],
-  ["INDOOR", "Indoor"],
-  ["COVERED", "Covered"],
-];
-function formatLabel(value: string): string {
-  return FORMATS.find(([format]) => format === value)?.[1] ?? value;
-}
-
-function optionLabel<T extends string>(options: readonly (readonly [T, string])[], value: T) {
-  return options.find(([key]) => key === value)?.[1] ?? value;
-}
-
-export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: Props) {
+export function PitchResourceManager({
+  view = "fields",
+  placeId,
+  readOnly,
+  venueTimeZoneReady,
+  resources: sharedResources,
+  loadError,
+  onFieldsChanged,
+  onHoursChanged,
+}: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
-  const [resources, setResources] = useState<readonly PitchResourceSummary[]>([]);
+  const resources = sharedResources ?? [];
   const [form, setForm] = useState<PitchResourceCreateInput>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [archivingId, setArchivingId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const loading = sharedResources === null && !loadError;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [pricingResourceId, setPricingResourceId] = useState<string | null>(null);
-
-  const loadResources = useCallback(async () => {
-    setError("");
-    try {
-      setResources(await api.listResources(placeId));
-    } catch (reason) {
-      setError(protectedError(reason, "Unable to load Pitch fields"));
-    } finally {
-      setLoading(false);
-    }
-  }, [api, placeId, protectedError]);
-
-  useEffect(() => {
-    setLoading(true);
-    void loadResources();
-  }, [loadResources]);
+  const [hoursResourceId, setHoursResourceId] = useState<string | null>(null);
 
   function startEditing(resource: PitchResourceSummary) {
     setEditingId(resource.id);
@@ -110,7 +106,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
       if (editingId) await api.updateResource(placeId, editingId, form);
       else await api.createResource(placeId, form);
       resetForm();
-      await loadResources();
+      await onFieldsChanged();
     } catch (reason) {
       setError(protectedError(reason, "Unable to save Pitch field"));
     } finally {
@@ -125,7 +121,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
       await api.archiveResource(placeId, resourceId);
       setArchivingId(null);
       if (editingId === resourceId) resetForm();
-      await loadResources();
+      await onFieldsChanged();
     } catch (reason) {
       setError(protectedError(reason, "Unable to archive Pitch field"));
     } finally {
@@ -143,25 +139,21 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
 
   return (
     <section className="panel pitch-resource-manager" aria-labelledby="pitch-resources-title">
-      <p className="eyebrow">RENTABLE FIELDS</p>
-      <h3 id="pitch-resources-title">Pitch resources</h3>
-      <p className="muted">
-        Each field has its own format, surface and rental duration. Existing fields are not created
-        automatically.
-      </p>
+      <h3 id="pitch-resources-title">{VIEW_TITLE[view]}</h3>
+      <p className="muted">{VIEW_HINT[view]}</p>
       {!venueTimeZoneReady ? (
         <p className="status">
-          Set the venue country and time zone before configuring operating schedules and
-          availability.
+          Venue location details are still being set up automatically. Online availability starts
+          once they are.
         </p>
       ) : null}
-      {error ? (
+      {error || loadError ? (
         <p className="error" role="alert">
-          {error}
+          {error || loadError}
         </p>
       ) : null}
       {loading ? <p className="status">Loading fields…</p> : null}
-      {!loading && resources.length === 0 ? (
+      {sharedResources !== null && resources.length === 0 ? (
         <p className="muted">No rentable fields have been added to this Pitch.</p>
       ) : null}
       <div className="pitch-resource-list">
@@ -170,8 +162,8 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
             <div className="pitch-resource-card__facts">
               <h4>{resource.name}</h4>
               <p>
-                {formatLabel(resource.format)} · {optionLabel(SURFACES, resource.surfaceType)} ·{" "}
-                {optionLabel(ENVIRONMENTS, resource.environment)}
+                {pitchFormatLabel(resource.format)} · {pitchSurfaceLabel(resource.surfaceType)} ·{" "}
+                {pitchEnvironmentLabel(resource.environment)}
               </p>
               <p>
                 {resource.slotDurationMinutes} minute slots ·{" "}
@@ -204,37 +196,66 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
                       Keep field
                     </button>
                   </div>
-                ) : readOnly ? (
-                  <button type="button" onClick={() => void manageRates(resource)}>
-                    {pricingResourceId === resource.id ? "Close rates" : "View rates"}
-                  </button>
                 ) : (
                   <>
-                    <button type="button" onClick={() => startEditing(resource)}>
-                      Edit field
-                    </button>
-                    <button type="button" onClick={() => void manageRates(resource)}>
-                      {pricingResourceId === resource.id ? "Close rates" : "Manage rates"}
-                    </button>
-                    <button type="button" onClick={() => setArchivingId(resource.id)}>
-                      Archive
-                    </button>
+                    {view === "fields" && !readOnly ? (
+                      <button type="button" onClick={() => startEditing(resource)}>
+                        Edit field
+                      </button>
+                    ) : null}
+                    {view !== "hours" ? (
+                      <button type="button" onClick={() => void manageRates(resource)}>
+                        {pricingResourceId === resource.id
+                          ? "Close rates"
+                          : readOnly
+                            ? "View rates"
+                            : "Manage rates"}
+                      </button>
+                    ) : null}
+                    {view !== "pricing" ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHoursResourceId(hoursResourceId === resource.id ? null : resource.id)
+                        }
+                      >
+                        {hoursResourceId === resource.id
+                          ? "Close hours"
+                          : readOnly
+                            ? "View hours"
+                            : "Manage hours"}
+                      </button>
+                    ) : null}
+                    {view === "fields" && !readOnly ? (
+                      <button type="button" onClick={() => setArchivingId(resource.id)}>
+                        Archive
+                      </button>
+                    ) : null}
                   </>
                 )}
               </div>
+            ) : null}
+            {hoursResourceId === resource.id ? (
+              <PitchOpeningHoursEditor
+                placeId={placeId}
+                resourceId={resource.id}
+                readOnly={readOnly}
+                slotDurationMinutes={resource.slotDurationMinutes}
+                onSaved={onHoursChanged}
+              />
             ) : null}
             {pricingResourceId === resource.id ? (
               <PitchResourcePricingEditor
                 placeId={placeId}
                 resourceId={resource.id}
                 readOnly={readOnly}
-                onSaved={loadResources}
+                onSaved={onFieldsChanged}
               />
             ) : null}
           </article>
         ))}
       </div>
-      {!readOnly ? (
+      {view === "fields" && !readOnly ? (
         <form className="pitch-resource-form" onSubmit={(event) => void save(event)}>
           <h4>{editingId ? "Edit field" : "Add a rentable field"}</h4>
           <label>
@@ -255,7 +276,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
                   setForm({ ...form, format: event.target.value as typeof form.format })
                 }
               >
-                {FORMATS.map(([value, label]) => (
+                {PITCH_FORMAT_OPTIONS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -270,7 +291,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
                   setForm({ ...form, surfaceType: event.target.value as PitchResourceSurfaceType })
                 }
               >
-                {SURFACES.map(([value, label]) => (
+                {PITCH_SURFACE_OPTIONS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -285,7 +306,7 @@ export function PitchResourceManager({ placeId, readOnly, venueTimeZoneReady }: 
                   setForm({ ...form, environment: event.target.value as PitchResourceEnvironment })
                 }
               >
-                {ENVIRONMENTS.map(([value, label]) => (
+                {PITCH_ENVIRONMENT_OPTIONS.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>

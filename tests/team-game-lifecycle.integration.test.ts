@@ -3,6 +3,8 @@ import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { DiscoveryService } from "../apps/api/src/modules/discovery/application/discovery.service.js";
 import { PrismaDiscoveryRepository } from "../apps/api/src/modules/discovery/infrastructure/prisma-discovery.repository.js";
+import { PrismaTeamChallengeAcceptanceRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
+import { makeTeamMatchReady } from "./helpers/team-match-ready.js";
 import { PrismaTeamRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team.repository.js";
 
 const db = getDatabaseClient();
@@ -85,6 +87,9 @@ test("confirmed TeamGame keeps canonical timing and optional location through it
     const kickoff = offset(now, -20);
     const endsAt = offset(now, 20);
     const teams = new PrismaTeamRepository(db);
+    const acceptance = new PrismaTeamChallengeAcceptanceRepository(db);
+    await makeTeamMatchReady(db, homeTeam.id, userOne.id);
+    await makeTeamMatchReady(db, awayTeam.id, userTwo.id);
     const challenge = await teams.createChallenge(userOne.id, {
       challengerTeamId: homeTeam.id,
       challengedTeamId: awayTeam.id,
@@ -97,7 +102,7 @@ test("confirmed TeamGame keeps canonical timing and optional location through it
       message: "Canonical timing and Pitch regression",
     });
 
-    await teams.acceptChallenge(challenge.id);
+    await acceptance.accept(challenge.id, challenge.createdByUserId);
 
     const game = await db.teamGame.findUniqueOrThrow({ where: { challengeId: challenge.id } });
     assert.equal(game.status, "CONFIRMED");
@@ -126,7 +131,7 @@ test("confirmed TeamGame keeps canonical timing and optional location through it
       address: "7 Local Street",
       message: "Manual game location regression",
     });
-    await teams.acceptChallenge(manualChallenge.id);
+    await acceptance.accept(manualChallenge.id, manualChallenge.createdByUserId);
     const manualGame = await db.teamGame.findUniqueOrThrow({
       where: { challengeId: manualChallenge.id },
     });

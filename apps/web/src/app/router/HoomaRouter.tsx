@@ -1,4 +1,6 @@
-import { lazy, Suspense, useMemo } from "react";
+import { DRIVER_REGISTRATION_PATH } from "../../profile/driver-registration-path";
+import { Suspense, useMemo } from "react";
+import { lazyWithReload } from "@hooma/ui/lazy";
 import {
   BrowserRouter,
   Navigate,
@@ -8,92 +10,392 @@ import {
   useNavigate,
   useParams,
 } from "react-router-dom";
-import {
-  AddGearUpShopPage,
-  AddPlacePage,
-  AthletesDetailPage,
-  AthletesPage,
-  CreateAthletesPage,
-  CheckInPage,
-  CoachControlRoomPage,
-  CreateEventPage,
-  CreateHoomaPage,
-  CreateTeamPage,
-  EditEventPage,
-  EventChatPage,
-  EventDetailPage,
-  FundraiserDetailPage,
-  FundraisingPage,
-  FormationBuilderPage,
-  GamerGamePage,
-  GamersPage,
-  GearUpPage,
-  GearUpProductDetailPage,
-  GearUpShopDetailPage,
-  HoomaDetailPage,
-  HoomaEditPage,
-  HoomaFrontendProvider,
-  HoomaPage,
-  PitchDetailPage,
-  PitchListingEditPage,
-  PitchBookingDetailPage,
-  PitchMyBookingsPage,
-  PitchAddPage,
-  PitchManagePage,
-  PitchPage,
-  PlaceDetailPage,
-  PlaceEditPage,
-  PlacesPage,
-  PlayPage,
-  RequestCreatePage,
-  RequestDetailPage,
-  DonationsPage,
-  DonationDetailPage,
-  RequestsPage,
-  RideMinePage,
-  RideOfferCreatePage,
-  RideOfferDetailPage,
-  RideOffersPage,
-  RideRequestCreatePage,
-  RideRequestDetailPage,
-  RideRequestsPage,
-  RidesPage,
-  TeamDetailPage,
-  TeamEditPage,
-  TeamLineupPage,
-  TeamsPage,
-  useHoomaFrontend,
-  WatchPage,
-} from "@hooma/frontend";
+import { HoomaFrontendProvider, useHoomaFrontend } from "@hooma/frontend/shell";
 import { AccountProvider, useAccount } from "../../account/AccountProvider";
+import { RequireAccount } from "../../account/RequireAccount";
 import { HomePage } from "../../home/HomePage";
 import { createTelegramRuntime } from "../../telegram/runtime";
 import { HoomaShell } from "../shell/HoomaShell";
 
-const AuthApp = lazy(() =>
+const MyWhistleBoardPage = lazyWithReload(() =>
+  Promise.all([
+    import("@hooma/frontend/entries/whistle"),
+    import("../../whistle/MyWhistleBoardPage"),
+  ]).then(([, module]) => ({ default: module.MyWhistleBoardPage })),
+);
+const PlayRoute = lazyWithReload(() =>
+  import("../../pages/PlayRoute").then((module) => ({
+    default: module.PlayRoute,
+  })),
+);
+
+const HoomaPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/communities").then((m) => ({
+    default: m.HoomaPage,
+  })),
+);
+const HoomaDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/communities").then((m) => ({
+    default: m.HoomaDetailPage,
+  })),
+);
+const HoomaEditPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/communities").then((m) => ({
+    default: m.HoomaEditPage,
+  })),
+);
+const CreateHoomaPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/communities").then((m) => ({
+    default: m.CreateHoomaPage,
+  })),
+);
+const TeamsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamsPage,
+  })),
+);
+const CreateTeamPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.CreateTeamPage,
+  })),
+);
+const TeamDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamDetailPage,
+  })),
+);
+const CoachControlRoomPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.CoachControlRoomPage,
+  })),
+);
+const TeamEditPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamEditPage,
+  })),
+);
+const TeamLineupPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamLineupPage,
+  })),
+);
+const TeamGamePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamGamePage,
+  })),
+);
+const PlayRefereePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({ default: m.PlayRefereePage })),
+);
+const RefereeCenterPage = lazyWithReload(() =>
+  import("@hooma/frontend/referee-center").then((m) => ({ default: m.RefereeCenterPage })),
+);
+const PrivateRefereePage = lazyWithReload(() =>
+  import("@hooma/frontend/private-referee").then((m) => ({
+    default: m.PrivateRefereePage,
+  })),
+);
+const TeamGameRefereePage = lazyWithReload(() =>
+  import("@hooma/frontend/team-game-referee").then((m) => ({
+    default: m.TeamGameRefereePage,
+  })),
+);
+const TeamChallengePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/teams").then((m) => ({
+    default: m.TeamChallengePage,
+  })),
+);
+const TournamentsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/tournaments").then((m) => ({
+    default: m.TournamentsPage,
+  })),
+);
+const TournamentDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/tournaments").then((m) => ({
+    default: m.TournamentDetailPage,
+  })),
+);
+const TournamentFullBracketPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/tournaments").then((m) => ({
+    default: m.TournamentFullBracketPage,
+  })),
+);
+const TournamentCoachingBoardPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/tournaments").then((m) => ({
+    default: m.TournamentCoachingBoardPage,
+  })),
+);
+const RidesPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RidesPage,
+  })),
+);
+const RideMinePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideMinePage,
+  })),
+);
+const RideOfferCreatePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideOfferCreatePage,
+  })),
+);
+const RideOfferDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideOfferDetailPage,
+  })),
+);
+const RideOffersPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideOffersPage,
+  })),
+);
+const RideRequestCreatePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideRequestCreatePage,
+  })),
+);
+const RideRequestDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideRequestDetailPage,
+  })),
+);
+const RideRequestsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideRequestsPage,
+  })),
+);
+const PitchPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchPage,
+  })),
+);
+const PitchDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchDetailPage,
+  })),
+);
+const PitchListingEditPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchListingEditPage,
+  })),
+);
+const PitchBookingDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchBookingDetailPage,
+  })),
+);
+const PitchSharedBookingPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchSharedBookingPage,
+  })),
+);
+const PitchMyBookingsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchMyBookingsPage,
+  })),
+);
+const PitchAddPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchAddPage,
+  })),
+);
+const PitchManagePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/pitch").then((m) => ({
+    default: m.PitchManagePage,
+  })),
+);
+const RequestCreatePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.RequestCreatePage,
+  })),
+);
+const RequestDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.RequestDetailPage,
+  })),
+);
+const RequestsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.RequestsPage,
+  })),
+);
+const DonationsPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.DonationsPage,
+  })),
+);
+const DonationDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.DonationDetailPage,
+  })),
+);
+const FundraisingPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.FundraisingPage,
+  })),
+);
+const FundraiserDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/requests").then((m) => ({
+    default: m.FundraiserDetailPage,
+  })),
+);
+const PlacesPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/places").then((m) => ({
+    default: m.PlacesPage,
+  })),
+);
+const PlaceDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/places").then((m) => ({
+    default: m.PlaceDetailPage,
+  })),
+);
+const AddPlacePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/places").then((m) => ({
+    default: m.AddPlacePage,
+  })),
+);
+const PlaceEditPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/places").then((m) => ({
+    default: m.PlaceEditPage,
+  })),
+);
+const AthletesPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/athletes").then((m) => ({
+    default: m.AthletesPage,
+  })),
+);
+const AthletesDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/athletes").then((m) => ({
+    default: m.AthletesDetailPage,
+  })),
+);
+const CreateAthletesPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/athletes").then((m) => ({
+    default: m.CreateAthletesPage,
+  })),
+);
+const GearUpPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gear-up").then((m) => ({
+    default: m.GearUpPage,
+  })),
+);
+const AddGearUpShopPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gear-up").then((m) => ({
+    default: m.AddGearUpShopPage,
+  })),
+);
+const GearUpShopDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gear-up").then((m) => ({
+    default: m.GearUpShopDetailPage,
+  })),
+);
+const GearUpProductDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gear-up").then((m) => ({
+    default: m.GearUpProductDetailPage,
+  })),
+);
+const GearUpProductManagePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gear-up").then((m) => ({
+    default: m.GearUpProductManagePage,
+  })),
+);
+const CreateEventPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.CreateEventPage,
+  })),
+);
+const EditEventPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.EditEventPage,
+  })),
+);
+const EventDetailPage = lazyWithReload(() =>
+  import("../../pages/EventDetailRoute").then((m) => ({
+    default: m.EventDetailRoutePage,
+  })),
+);
+const EventSharedGamePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.EventSharedGamePage,
+  })),
+);
+const RefereeInvitePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.RefereeInvitePage,
+  })),
+);
+const FormationBuilderPage = lazyWithReload(() =>
+  import("../../pages/FormationBuilderRoute").then((m) => ({
+    default: m.FormationBuilderRoutePage,
+  })),
+);
+const EventChatPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.EventChatPage,
+  })),
+);
+const CheckInPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.CheckInPage,
+  })),
+);
+const WatchPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/events").then((m) => ({
+    default: m.WatchPage,
+  })),
+);
+const GamersPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gamers").then((m) => ({
+    default: m.GamersPage,
+  })),
+);
+const GamerGamePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/gamers").then((m) => ({
+    default: m.GamerGamePage,
+  })),
+);
+
+const InviteAccountCard = lazyWithReload(() =>
+  import("../../auth/AuthApp").then((module) => ({ default: module.InviteAccountCard })),
+);
+const AuthApp = lazyWithReload(() =>
   import("../../auth/AuthApp").then((module) => ({ default: module.AuthApp })),
 );
-const TelegramAccountActivationPage = lazy(() =>
+const TelegramAccountActivationPage = lazyWithReload(() =>
   import("../../auth/TelegramAccountActivationPage").then((module) => ({
     default: module.TelegramAccountActivationPage,
   })),
 );
-const AdminApp = lazy(() =>
-  import("../../admin/AdminApp").then((module) => ({ default: module.AdminApp })),
+const AdminApp = lazyWithReload(() =>
+  import("../../admin/AdminApp").then((module) => ({
+    default: module.AdminApp,
+  })),
 );
-const ProfilePage = lazy(() =>
-  import("../../profile/ProfilePage").then((module) => ({ default: module.ProfilePage })),
+const ProfilePage = lazyWithReload(() =>
+  import("../../profile/ProfilePage").then((module) => ({
+    default: module.ProfilePage,
+  })),
 );
-const PublicProfilePage = lazy(() =>
+const DriverRegistrationPage = lazyWithReload(() =>
+  import("../../profile/DriverRegistrationPage").then((module) => ({
+    default: module.DriverRegistrationPage,
+  })),
+);
+const PublicProfilePage = lazyWithReload(() =>
   import("../../profile/PublicProfilePage").then((module) => ({
     default: module.PublicProfilePage,
   })),
 );
-const SettingsPage = lazy(() =>
-  import("../../settings/SettingsPage").then((module) => ({ default: module.SettingsPage })),
+const SettingsPage = lazyWithReload(() =>
+  import("../../settings/SettingsPage").then((module) => ({
+    default: module.SettingsPage,
+  })),
 );
-const NotFoundPage = lazy(() =>
-  import("../../pages/NotFoundPage").then((module) => ({ default: module.NotFoundPage })),
+const NotFoundPage = lazyWithReload(() =>
+  import("../../pages/NotFoundPage").then((module) => ({
+    default: module.NotFoundPage,
+  })),
 );
 
 function requiredParam(name: string, value: string | undefined): string {
@@ -104,6 +406,11 @@ function requiredParam(name: string, value: string | undefined): string {
 function PublicProfileRoute() {
   const { username } = useParams();
   return <PublicProfilePage username={requiredParam("username", username)} />;
+}
+
+function GamersRoute() {
+  const { me, loading, error } = useAccount();
+  return <GamersPage me={me} accountLoading={loading} accountError={error} />;
 }
 
 function AthletesHubRoute() {
@@ -128,18 +435,6 @@ function AthletesHubRoute() {
       createCommunityDisabled={loading || Boolean(error && !me)}
     />
   );
-}
-
-function CreateAthletesRoute() {
-  const { authenticationHref } = useHoomaFrontend();
-  const { me, loading, error } = useAccount();
-
-  if (loading) return <p className="status">Loading account…</p>;
-  if (me) return <CreateAthletesPage />;
-  if (error) return <p className="status">{error}</p>;
-
-  const href = authenticationHref("/athletes/new");
-  return href ? <Navigate to={href} replace /> : <p className="status">Authentication required.</p>;
 }
 
 function AthletesDetailRoute() {
@@ -168,6 +463,39 @@ function TeamDetailRoute() {
   return <TeamDetailPage teamId={requiredParam("teamId", teamId)} />;
 }
 
+function TournamentDetailRoute() {
+  const { tournamentId } = useParams();
+  return <TournamentDetailPage tournamentId={requiredParam("tournamentId", tournamentId)} />;
+}
+
+function TournamentFixtureRoute() {
+  const { tournamentId, matchId } = useParams();
+  return (
+    <TournamentDetailPage
+      tournamentId={requiredParam("tournamentId", tournamentId)}
+      matchId={requiredParam("matchId", matchId)}
+    />
+  );
+}
+
+function TournamentCoachingBoardRoute() {
+  const { tournamentId, entryId } = useParams();
+  const { me } = useAccount();
+  // A new or signed-out account remounts the board, so no earlier viewer's data stays on screen.
+  return (
+    <TournamentCoachingBoardPage
+      key={me?.id ?? "signed-out"}
+      tournamentId={requiredParam("tournamentId", tournamentId)}
+      entryId={requiredParam("entryId", entryId)}
+    />
+  );
+}
+
+function TournamentFullBracketRoute() {
+  const { tournamentId } = useParams();
+  return <TournamentFullBracketPage tournamentId={requiredParam("tournamentId", tournamentId)} />;
+}
+
 function TeamEditRoute() {
   const { teamId } = useParams();
   return <TeamEditPage teamId={requiredParam("teamId", teamId)} />;
@@ -176,6 +504,74 @@ function TeamEditRoute() {
 function TeamLineupRoute() {
   const { teamId } = useParams();
   return <TeamLineupPage teamId={requiredParam("teamId", teamId)} />;
+}
+
+function TeamGameRoute() {
+  const { gameId } = useParams();
+  return <TeamGamePage gameId={requiredParam("gameId", gameId)} />;
+}
+
+function RefereeCenterRoute() {
+  const { destination } = useParams();
+  const { me, loading } = useAccount();
+  if (!destination || !["desk", "calendar", "my-games", "record"].includes(destination))
+    return <Navigate replace to="/referee/center/desk" />;
+  if (loading && !me)
+    return (
+      <div className="hooma-lane--content">
+        <p role="status">Loading…</p>
+      </div>
+    );
+  const tab = destination as "desk" | "calendar" | "my-games" | "record";
+  return (
+    <RefereeCenterPage key={me?.id ?? "signed-out"} destination={tab} signedIn={Boolean(me)} />
+  );
+}
+
+function PrivateRefereeRoute() {
+  const { fixtureId } = useParams();
+  const { me, loading } = useAccount();
+  const id = requiredParam("fixtureId", fixtureId);
+  if (loading && !me)
+    return (
+      <p className="status" role="status">
+        Loading match…
+      </p>
+    );
+  return (
+    <Suspense fallback={<p className="status">Loading the Referee Board…</p>}>
+      <PrivateRefereePage key={`${me?.id ?? "signed-out"}|${id}`} fixtureId={id} />
+    </Suspense>
+  );
+}
+
+function PlayRefereeRoute() {
+  const { eventId } = useParams();
+  const { me } = useAccount();
+  const id = requiredParam("eventId", eventId);
+  return (
+    <Suspense fallback={<p className="status">Loading the Referee Board…</p>}>
+      <PlayRefereePage key={`${me?.id ?? "signed-out"}|${id}`} eventId={id} />
+    </Suspense>
+  );
+}
+
+function TeamGameRefereeRoute() {
+  const { gameId } = useParams();
+  const { me } = useAccount();
+  const id = requiredParam("gameId", gameId);
+  return (
+    <Suspense fallback={<p className="status">Loading the Referee Board…</p>}>
+      <TeamGameRefereePage key={`${me?.id ?? "signed-out"}|${id}`} gameId={id} />
+    </Suspense>
+  );
+}
+
+function TeamChallengeRoute() {
+  const { challengeId } = useParams();
+  const { me } = useAccount();
+  const id = requiredParam("challengeId", challengeId);
+  return <TeamChallengePage key={`${me?.id ?? "signed-out"}|${id}`} challengeId={id} />;
 }
 
 function HoomaDetailRoute() {
@@ -198,6 +594,11 @@ function GearUpShopDetailRoute() {
   return <GearUpShopDetailPage placeId={requiredParam("placeId", placeId)} />;
 }
 
+function GearUpProductManageRoute() {
+  const { placeId } = useParams();
+  return <GearUpProductManagePage placeId={requiredParam("placeId", placeId)} />;
+}
+
 function GearUpProductDetailRoute() {
   const { productId } = useParams();
   return <GearUpProductDetailPage productId={requiredParam("productId", productId)} />;
@@ -217,7 +618,14 @@ function LegacyGearUpProductRoute() {
 
 function PlaceEditRoute() {
   const { placeId } = useParams();
-  return <PlaceEditPage placeId={requiredParam("placeId", placeId)} />;
+  const id = requiredParam("placeId", placeId);
+  return <PlaceEditPage key={id} placeId={id} />;
+}
+
+function PitchListingEditRoute() {
+  const { search } = useLocation();
+  const placeId = new URLSearchParams(search).get("placeId");
+  return <PitchListingEditPage key={placeId} />;
 }
 
 function LegacyAddPlaceRoute() {
@@ -233,6 +641,11 @@ function PitchDetailRoute() {
   return <PitchDetailPage placeId={requiredParam("placeId", placeId)} />;
 }
 
+function PitchSharedBookingRoute() {
+  const { token } = useParams();
+  return <PitchSharedBookingPage token={requiredParam("token", token)} />;
+}
+
 function PitchBookingDetailRoute() {
   const { bookingId } = useParams();
   return <PitchBookingDetailPage bookingId={requiredParam("bookingId", bookingId)} />;
@@ -241,6 +654,11 @@ function PitchBookingDetailRoute() {
 function EventDetailRoute() {
   const { eventId } = useParams();
   return <EventDetailPage eventId={requiredParam("eventId", eventId)} />;
+}
+
+function EventSharedGameRoute() {
+  const { token } = useParams();
+  return <EventSharedGamePage token={requiredParam("token", token)} />;
 }
 
 function EventEditRoute() {
@@ -337,10 +755,14 @@ function HoomaRoutes() {
               <Route path="/register" element={accountEntry} />
               <Route path="/account/create" element={<TelegramAccountActivationPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/referee/center/:destination?" element={<RefereeCenterRoute />} />
+              <Route path="/referee/private/:fixtureId" element={<PrivateRefereeRoute />} />
+              <Route path={DRIVER_REGISTRATION_PATH} element={<DriverRegistrationPage />} />
+              <Route path="/whistle" element={<MyWhistleBoardPage />} />
               <Route path="/profile/:username" element={<PublicProfileRoute />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/admin/*" element={<AdminApp />} />
-              <Route path="/play" element={<PlayPage />} />
+              <Route path="/play" element={<PlayRoute />} />
               <Route path="/watch" element={<WatchPage />} />
               <Route path="/gear-up" element={<Navigate to="/athletes/gear-up" replace />} />
               <Route path="/gear-up/products/:productId" element={<LegacyGearUpProductRoute />} />
@@ -348,9 +770,17 @@ function HoomaRoutes() {
               <Route path="/pitch" element={<PitchPage />} />
               <Route path="/pitch/bookings" element={<PitchMyBookingsPage />} />
               <Route path="/pitch/bookings/:bookingId" element={<PitchBookingDetailRoute />} />
-              <Route path="/pitch/new" element={<PitchAddPage />} />
+              <Route path="/pitch/shared/:token" element={<PitchSharedBookingRoute />} />
+              <Route element={<RequireAccount />}>
+                <Route path="/pitch/new" element={<PitchAddPage />} />
+                <Route path="/rides/request" element={<RideRequestCreatePage />} />
+                <Route path="/rides/offers/new" element={<RideOfferCreatePage />} />
+                <Route path="/places/new" element={<LegacyAddPlaceRoute />} />
+                <Route path="/hooma/new" element={<CreateHoomaPage />} />
+                <Route path="/athletes/new" element={<CreateAthletesPage />} />
+              </Route>
               <Route path="/pitch/manage" element={<PitchManagePage />} />
-              <Route path="/pitch/edit" element={<PitchListingEditPage />} />
+              <Route path="/pitch/edit" element={<PitchListingEditRoute />} />
               <Route path="/pitch/:placeId" element={<PitchDetailRoute />} />
               <Route path="/requests/new" element={<RequestCreatePage />} />
               <Route path="/requests" element={<RequestsPage tab="requests" />} />
@@ -363,31 +793,41 @@ function HoomaRoutes() {
               <Route path="/rides" element={<RidesPage />} />
               <Route path="/rides/matchday" element={<MatchdayRideRoute />} />
               <Route path="/rides/anywhere" element={<AnywhereRideRoute />} />
-              <Route path="/rides/request" element={<RideRequestCreatePage />} />
               <Route path="/rides/requests" element={<RideRequestsPage />} />
               <Route path="/rides/requests/:requestId" element={<RideRequestDetailRoute />} />
               <Route path="/rides/requests/:requestId/edit" element={<RideRequestEditRoute />} />
               <Route path="/rides/offers" element={<RideOffersPage />} />
-              <Route path="/rides/offers/new" element={<RideOfferCreatePage />} />
               <Route path="/rides/offers/:offerId/edit" element={<RideOfferEditRoute />} />
               <Route path="/rides/offers/:offerId" element={<RideOfferDetailRoute />} />
               <Route path="/rides/mine" element={<RideMinePage />} />
               <Route path="/places" element={<PlacesPage />} />
-              <Route path="/places/new" element={<LegacyAddPlaceRoute />} />
               <Route path="/places/:placeId/edit" element={<PlaceEditRoute />} />
               <Route path="/places/:placeId" element={<PlaceDetailRoute />} />
               <Route path="/events/new" element={<CreateEventPage />} />
               <Route path="/events/:eventId/edit" element={<EventEditRoute />} />
+              <Route path="/events/shared/:token" element={<EventSharedGameRoute />} />
+              <Route path="/events/:eventId/referee" element={<PlayRefereeRoute />} />
+              <Route
+                path="/referee-invite"
+                element={
+                  <RefereeInvitePage
+                    accountCard={
+                      // Telegram creates accounts from the Telegram identity, so it keeps the link.
+                      runtime.initData
+                        ? undefined
+                        : (handle, done) => <InviteAccountCard handle={handle} onDone={done} />
+                    }
+                  />
+                }
+              />
               <Route path="/events/:eventId" element={<EventDetailRoute />} />
               <Route path="/events/:eventId/formation" element={<EventFormationRoute />} />
               <Route path="/events/:eventId/chat" element={<EventChatRoute />} />
               <Route path="/events/:eventId/check-in" element={<EventCheckInRoute />} />
               <Route path="/hooma" element={<HoomaPage />} />
-              <Route path="/hooma/new" element={<CreateHoomaPage />} />
               <Route path="/hooma/:communityId/edit" element={<HoomaEditRoute />} />
               <Route path="/hooma/:communityId" element={<HoomaDetailRoute />} />
               <Route path="/athletes" element={<AthletesHubRoute />} />
-              <Route path="/athletes/new" element={<CreateAthletesRoute />} />
               <Route path="/athletes/gear-up" element={<GearUpPage />} />
               <Route path="/athletes/gear-up/add-store" element={<AddGearUpShopPage />} />
               <Route
@@ -395,14 +835,35 @@ function HoomaRoutes() {
                 element={<GearUpProductDetailRoute />}
               />
               <Route path="/athletes/gear-up/shops/:placeId" element={<GearUpShopDetailRoute />} />
+              <Route
+                path="/athletes/gear-up/shops/:placeId/manage"
+                element={<GearUpProductManageRoute />}
+              />
               <Route path="/athletes/:athletesCommunityId" element={<AthletesDetailRoute />} />
               <Route path="/teams" element={<TeamsPage />} />
               <Route path="/teams/new" element={<CreateTeamPage />} />
               <Route path="/teams/control" element={<CoachControlRoomPage />} />
+              <Route path="/teams/games/:gameId" element={<TeamGameRoute />} />
+              <Route path="/teams/games/:gameId/referee" element={<TeamGameRefereeRoute />} />
+              <Route path="/teams/challenges/:challengeId" element={<TeamChallengeRoute />} />
               <Route path="/teams/:teamId/edit" element={<TeamEditRoute />} />
               <Route path="/teams/:teamId/lineup" element={<TeamLineupRoute />} />
               <Route path="/teams/:teamId" element={<TeamDetailRoute />} />
-              <Route path="/gamers" element={<GamersPage />} />
+              <Route path="/tournaments" element={<TournamentsPage />} />
+              <Route path="/tournaments/:tournamentId" element={<TournamentDetailRoute />} />
+              <Route
+                path="/tournaments/:tournamentId/bracket"
+                element={<TournamentFullBracketRoute />}
+              />
+              <Route
+                path="/tournaments/:tournamentId/entries/:entryId/coaching"
+                element={<TournamentCoachingBoardRoute />}
+              />
+              <Route
+                path="/tournaments/:tournamentId/matches/:matchId"
+                element={<TournamentFixtureRoute />}
+              />
+              <Route path="/gamers" element={<GamersRoute />} />
               <Route path="/gamers/games/:gameSlug" element={<GamerGameRoute />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

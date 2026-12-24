@@ -1,0 +1,1 @@
+ALTER TYPE "WhistleContextType" ADD VALUE 'TEAM_GAME';

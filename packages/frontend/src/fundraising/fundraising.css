@@ -1,7 +1,6 @@
 /* FundMe composition only. Shared Requests controls and HOOMA theme tokens own color. */
 .fundraising-page__intro,
 .fundraising-page__heading,
-.fundraiser-detail-page__back,
 .fundraiser-detail__meta,
 .fundraiser-detail__totals,
 .fundraiser-card__meta,
@@ -172,17 +171,12 @@
   color: var(--hooma-ui-text);
 }
 
-.fundraiser-card__open,
-.fundraiser-detail-page__back a {
+.fundraiser-card__open {
   display: inline-flex;
   min-height: var(--hooma-ui-touch-target);
   align-items: center;
   color: var(--hooma-ui-accent);
   font-weight: 700;
-}
-
-.fundraiser-detail-page__back a {
-  text-decoration: none;
 }
 
 .fundraiser-crypto dl {
