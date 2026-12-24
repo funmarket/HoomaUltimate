@@ -68,6 +68,8 @@ test("OSM maps share one renderer across Places, Pitch and Ride", () => {
   assert.match(style, /https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png/);
   assert.match(style, /attribution:/);
   assert.match(mapCss, /\.osm-map-canvas\s*\{[^}]*height:\s*clamp\(280px,\s*42vw,\s*440px\)/s);
+  // The renderer is loaded lazily from many pages, so it must bring its own sizing stylesheet.
+  assert.match(renderer, /import "\.\/osm-raster-map\.css";/);
   assert.doesNotMatch(mapCss, /\.osm-map-canvas-wrap \.maplibregl-map\s*\{[^}]*height:\s*100%/s);
   assert.match(style, /setWorkerUrl\(workerUrl\)/);
   assert.doesNotMatch(renderer, /setWorkerUrl/);

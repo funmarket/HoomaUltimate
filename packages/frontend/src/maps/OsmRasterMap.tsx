@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Map as MapLibreMap, Marker, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./osm-raster-map.css";
 import type { OsmRasterMapProps } from "./DeferredOsmRasterMap";
 import { observeOsmMapFailure } from "./observe-osm-map-failure";
 import { osmMapOptions, osmRasterStyle, tileFreeRouteStyle } from "./osm-raster-style";
