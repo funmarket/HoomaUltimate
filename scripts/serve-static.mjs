@@ -4,6 +4,11 @@ import http, { createServer } from "node:http";
 import https from "node:https";
 import path from "node:path";
 import { resolveWebApiOrigin } from "./runtime-config.mjs";
+import {
+  createCompressedFileCache,
+  isCompressible,
+  selectEncoding,
+} from "./static-compression.mjs";
 
 const requestedRoot = process.argv[2];
 if (!requestedRoot) throw new Error("Usage: node scripts/serve-static.mjs <directory>");
@@ -11,6 +16,7 @@ if (!requestedRoot) throw new Error("Usage: node scripts/serve-static.mjs <direc
 const root = path.resolve(process.cwd(), requestedRoot);
 const port = Number(process.env.PORT ?? 8080);
 const apiOrigin = resolveWebApiOrigin(process.env);
+const compressedFile = createCompressedFileCache();
 const mime = new Map([
   [".css", "text/css; charset=utf-8"],
   [".gif", "image/gif"],
@@ -116,10 +122,11 @@ createServer(async (request, response) => {
     const etag = `W/\"${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}\"`;
 
     response.setHeader("Content-Type", mime.get(extension) ?? "application/octet-stream");
-    response.setHeader("Content-Length", String(info.size));
     response.setHeader("Cache-Control", cacheControlFor(file));
     response.setHeader("ETag", etag);
     response.setHeader("Last-Modified", info.mtime.toUTCString());
+    const compressible = isCompressible(file, info.size);
+    if (compressible) response.setHeader("Vary", "Accept-Encoding");
 
     if (request.headers["if-none-match"] === etag) {
       response.statusCode = 304;
@@ -127,9 +134,19 @@ createServer(async (request, response) => {
       return;
     }
 
+    const encoding = compressible ? selectEncoding(request.headers["accept-encoding"]) : null;
+    const compressed = encoding ? await compressedFile(file, etag, encoding) : null;
+    if (encoding) response.setHeader("Content-Encoding", encoding);
+    response.setHeader("Content-Length", String(compressed?.length ?? info.size));
+
     response.statusCode = 200;
     if (request.method === "HEAD") {
       response.end();
+      return;
+    }
+
+    if (compressed) {
+      response.end(compressed);
       return;
     }
 
