@@ -4,7 +4,8 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 setWorkerUrl(workerUrl);
 
 export const osmMapOptions = {
-  attributionControl: { compact: false },
+  // The credit is drawn under each map box by OsmCredit.
+  attributionControl: false,
   cooperativeGestures: true,
 } satisfies Partial<MapOptions>;
 
