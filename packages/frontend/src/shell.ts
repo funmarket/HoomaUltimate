@@ -7,3 +7,4 @@ export { canPopAppHistory } from "./navigation/back-history";
 export { dismissTopDismissibleLayer, useDismissibleLayer } from "./navigation/dismissible-layers";
 export * from "./user-photo";
 export * from "./interface-language";
+export { keepOfflineOwner, readOfflineOwner } from "./offline/offline-owner";

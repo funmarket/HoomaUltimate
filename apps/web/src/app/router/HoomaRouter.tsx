@@ -411,13 +411,27 @@ function PublicProfileRoute() {
 }
 
 function GamersRoute() {
-  const { me, loading, error } = useAccount();
-  return <GamersPage me={me} accountLoading={loading} accountError={error} />;
+  const { me, offlineOwnerId, loading, error } = useAccount();
+  return (
+    <GamersPage
+      me={me}
+      offlineOwnerId={offlineOwnerId}
+      accountLoading={loading}
+      accountError={error}
+    />
+  );
 }
 
 function TrainingRoute() {
-  const { me, loading, error } = useAccount();
-  return <TrainingPage userId={me?.id ?? null} accountLoading={loading} accountError={error} />;
+  const { me, offlineOwnerId, loading, error } = useAccount();
+  return (
+    <TrainingPage
+      userId={me?.id ?? null}
+      offlineOwnerId={offlineOwnerId}
+      accountLoading={loading}
+      accountError={error}
+    />
+  );
 }
 
 function AthletesHubRoute() {

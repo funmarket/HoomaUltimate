@@ -18,6 +18,8 @@ function errorMessage(reason: unknown): string {
 
 type GamersAccount = {
   readonly me: MeResponse | null;
+  /** Who may train here while HOOMA cannot be reached. */
+  readonly offlineOwnerId?: string | null;
   readonly accountLoading: boolean;
   readonly accountError: string;
 };

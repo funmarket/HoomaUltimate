@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { TrainingApi } from "./training-api";
 import { plural, resultParts } from "./training-plans";
 import type { TrainingRunState } from "./training-run";
-import { keepSave, sendSave, sendWaiting, waitingKeys, type TrainingSave } from "./training-store";
+import { keepSave, sendSave, waitingKeys, type TrainingSave } from "./training-store";
 import { TrainingScreen } from "./TrainingScreen";
 
 type SaveState = "IDLE" | "SAVING" | "SAVED" | "WAITING";
@@ -12,6 +12,7 @@ export function TrainingFinish({
   run,
   userId,
   api,
+  sendWaiting,
   open,
   onSaved,
   onClose,
@@ -20,6 +21,7 @@ export function TrainingFinish({
   readonly run: TrainingRunState;
   readonly userId: string;
   readonly api: TrainingApi;
+  readonly sendWaiting: () => Promise<string | null>;
   readonly open: boolean;
   readonly onSaved: () => void;
   /** Leaves without deciding: the training is offered again next time. */
@@ -53,7 +55,7 @@ export function TrainingFinish({
     };
     try {
       if (keepSave(userId, session)) {
-        const refused = await sendWaiting(userId, api);
+        const refused = await sendWaiting();
         if (refused) throw new Error(refused);
       } else await sendSave(api, session);
       setState(waitingKeys(userId).some((key) => key.endsWith(run.key)) ? "WAITING" : "SAVED");

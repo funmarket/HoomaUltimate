@@ -1,25 +1,32 @@
 import type { TrainingSession, TrainingSet } from "@hooma/contracts/training";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useHoomaFrontend } from "../context";
+import { keepArena } from "../offline/keep-arena";
 import { ReadyTrainings, useTrainingFlow, useTrainingReady } from "./ReadyTrainings";
 import { createTrainingApi } from "./training-api";
 import { planLine, resultParts } from "./training-plans";
-import { sendWaiting, waitingKeys } from "./training-store";
+import { waitingKeys } from "./training-store";
+import { useSendWaiting } from "./use-send-waiting";
 import "./training-list.css";
 
 /** The athlete's own page: start a training, saved trainings, and what was done. */
 export function TrainingPage({
   userId,
+  offlineOwnerId = null,
   accountLoading,
   accountError,
 }: {
   readonly userId: string | null;
+  /** Who may train here while HOOMA cannot be reached. */
+  readonly offlineOwnerId?: string | null;
   readonly accountLoading: boolean;
   readonly accountError: string;
 }) {
   const { authenticationHref } = useHoomaFrontend();
   const [changes, setChanges] = useState(0);
   const refresh = useCallback(() => setChanges((value) => value + 1), []);
+  const owner = userId ?? offlineOwnerId;
+  useEffect(keepArena, []);
   return (
     <div className="page gamers-page gamers-home-page">
       <div className="hooma-lane--media">
@@ -29,16 +36,22 @@ export function TrainingPage({
         </header>
       </div>
       <div className="hooma-lane--content training-page">
-        {accountError && !userId ? (
+        {accountError && !owner ? (
           <p role="alert">Unable to load your HOOMA account.</p>
         ) : (
           <ReadyTrainings
-            userId={userId}
+            userId={owner}
             signInHref={accountLoading ? null : authenticationHref("/gamers/training")}
             onSaved={refresh}
           />
         )}
-        {userId ? <MyTraining key={userId} userId={userId} changes={changes} /> : null}
+        {userId ? (
+          <MyTraining key={userId} userId={userId} changes={changes} />
+        ) : owner ? (
+          <p className="training-notice" role="status">
+            No signal. You can still train; your trainings and history come back with it.
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -64,6 +77,7 @@ function MyTraining({ userId, changes }: { readonly userId: string; readonly cha
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const again = useCallback(() => setReload((value) => value + 1), []);
+  const send = useSendWaiting(userId, api);
   const { begin, flow } = useTrainingFlow(userId, again);
   useTrainingReady();
 
@@ -71,7 +85,7 @@ function MyTraining({ userId, changes }: { readonly userId: string; readonly cha
     const controller = new AbortController();
     const { signal } = controller;
     void (async () => {
-      const refused = await sendWaiting(userId, api);
+      const refused = await send();
       if (signal.aborted) return;
       setWaiting(waitingKeys(userId).length);
       try {
@@ -90,7 +104,7 @@ function MyTraining({ userId, changes }: { readonly userId: string; readonly cha
       controller.abort();
       window.removeEventListener("online", again);
     };
-  }, [api, userId, changes, reload]);
+  }, [api, send, userId, changes, reload]);
 
   async function more() {
     if (!cursor || loadingMore) return;

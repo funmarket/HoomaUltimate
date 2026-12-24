@@ -4,11 +4,12 @@ import { useHoomaFrontend } from "../context";
 import { PlayFlowDialog } from "../events/PlayFlowDialog";
 import { createTrainingApi } from "./training-api";
 import { startRun, type TrainingRunState } from "./training-run";
-import { keepRun, keepSave, readRun, sendWaiting } from "./training-store";
+import { keepRun, keepSave, readRun } from "./training-store";
 import { TrainingFinish } from "./TrainingFinish";
 import { TrainingResume } from "./TrainingResume";
 import { TrainingRun } from "./TrainingRun";
 import { TrainingSetForm } from "./TrainingSetForm";
+import { useSendWaiting } from "./use-send-waiting";
 import "./training.css";
 
 export type TrainingStart =
@@ -38,6 +39,7 @@ export function TrainingFlow({
 }) {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createTrainingApi(transport), [transport]);
+  const sendWaiting = useSendWaiting(userId, api);
   const [run, setRun] = useState<TrainingRunState | null>(null);
   // A training that was already under way is offered back before anything else starts.
   const [found, setFound] = useState(false);
@@ -53,11 +55,11 @@ export function TrainingFlow({
     if (run) keepRun(userId, run);
   }, [run, userId]);
   useEffect(() => {
-    const send = () => void sendWaiting(userId, api);
+    const send = () => void sendWaiting();
     send();
     window.addEventListener("online", send);
     return () => window.removeEventListener("online", send);
-  }, [userId, api]);
+  }, [sendWaiting]);
 
   function drop() {
     keepRun(userId, null);
@@ -67,7 +69,7 @@ export function TrainingFlow({
   function build(plan: TrainingSetInput, keepAs: string | null) {
     if (keepAs) {
       keepSave(userId, { kind: "SET", id: keepAs, body: plan });
-      void sendWaiting(userId, api).then(onSaved);
+      void sendWaiting().then(onSaved);
     }
     setRun(newRun(plan));
   }
@@ -94,6 +96,7 @@ export function TrainingFlow({
           run={run}
           userId={userId}
           api={api}
+          sendWaiting={sendWaiting}
           open={open}
           onSaved={() => {
             keepRun(userId, null);

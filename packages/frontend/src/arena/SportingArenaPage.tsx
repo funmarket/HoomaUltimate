@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
+import { keepArena } from "../offline/keep-arena";
 import { ReadyTrainings } from "../training/ReadyTrainings";
 import type { ArenaChallenge } from "@hooma/contracts/arena";
 import { ArenaChallengeList } from "./ArenaChallengeList";
@@ -43,10 +44,13 @@ function GladiatorEnrollment({
 
 export function SportingArenaPage({
   me,
+  offlineOwnerId = null,
   accountLoading,
   accountError,
 }: {
   readonly me: MeResponse | null;
+  /** Who may train here while HOOMA cannot be reached. */
+  readonly offlineOwnerId?: string | null;
   readonly accountLoading: boolean;
   readonly accountError: string;
 }) {
@@ -57,6 +61,8 @@ export function SportingArenaPage({
     window.addEventListener("popstate", syncSection);
     return () => window.removeEventListener("popstate", syncSection);
   }, []);
+  useEffect(keepArena, []);
+  const offline = me === null && offlineOwnerId !== null;
   function navigateSection(next: Section) {
     const url = new URL(window.location.href);
     if (readSectionFromLocation() === next) {
@@ -145,7 +151,7 @@ export function SportingArenaPage({
           ) : section === "Arena" ? (
             <>
               <ReadyTrainings
-                userId={me?.id ?? null}
+                userId={me?.id ?? offlineOwnerId}
                 signInHref={accountLoading ? null : authenticationHref("/gamers")}
               />
               <ArenaChallengeList
@@ -170,6 +176,8 @@ export function SportingArenaPage({
                       My sports
                     </button>
                   </div>
+                ) : offline ? (
+                  <p role="status">No signal. You can still train; challenges need a signal.</p>
                 ) : accountLoading ? (
                   <p role="status">Checking your HOOMA account…</p>
                 ) : accountError ? (
