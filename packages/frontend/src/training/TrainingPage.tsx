@@ -1,7 +1,7 @@
 import type { TrainingSession, TrainingSet } from "@hooma/contracts/training";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useHoomaFrontend } from "../context";
-import { ReadyTrainings, useTrainingFlow } from "./ReadyTrainings";
+import { ReadyTrainings, useTrainingFlow, useTrainingReady } from "./ReadyTrainings";
 import { createTrainingApi } from "./training-api";
 import { planLine, resultParts } from "./training-plans";
 import { sendWaiting, waitingKeys } from "./training-store";
@@ -65,6 +65,7 @@ function MyTraining({ userId, changes }: { readonly userId: string; readonly cha
   const [reload, setReload] = useState(0);
   const again = useCallback(() => setReload((value) => value + 1), []);
   const { begin, flow } = useTrainingFlow(userId, again);
+  useTrainingReady();
 
   useEffect(() => {
     const controller = new AbortController();

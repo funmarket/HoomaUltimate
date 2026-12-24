@@ -1,4 +1,8 @@
-/* Build your own. */
+/* Build your own. Its lists can be long, so they pass behind the head. */
+.training-form .play-steps__top {
+  background: var(--play-canvas);
+}
+
 .training-picks {
   margin-inline: calc(-1 * var(--play-gutter));
   border-block-start: 1px solid var(--play-line);
@@ -91,10 +95,6 @@
   gap: 8px;
   padding-block: 10px 14px;
   border-block-end: 1px solid var(--play-line);
-}
-
-.training-amounts > li:first-child {
-  padding-block-start: 0;
 }
 
 .training-amounts > li > div {

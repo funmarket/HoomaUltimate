@@ -1089,6 +1089,20 @@ Only current authorized members may access the future private ULTRAS Whistle Boa
 
 ---
 
+# 15A. Training card
+
+Every member has a private training card at `/gamers/training`, opened from Arena and from the Athlete Card. Only the athlete can read, change or delete it. It has no heart rate or other sensor feature.
+
+- Arena lists ready trainings that start with one tap. Nothing is requested until one is opened. A visitor sees them and is asked to sign in to train.
+- Building your own takes two screens, exercises then amounts, with the result always in view. A training holds 1 to 12 exercises, 1 to 20 rounds and up to 10 minutes of rest between rounds. Each exercise is counted (1 to 500), timed (5 seconds to 1 hour) or run on a stopwatch, and may be the athlete's own.
+- While training, a tap counts or pauses. Finishing a counted exercise without a tap records its target; leaving an exercise early keeps what was done.
+- Timers follow real time through a locked phone or a closed app. Going back never ends a training: it is offered again. A finished training is saved only when the athlete chooses to.
+- A training finished without a connection stays on the phone under that account and is sent the next time that account opens training online.
+- A member keeps up to 30 trainings and the newest 365 sessions. History keeps what was trained even after that training is changed or deleted.
+- People must not be led through a run of screens without a purpose: content that can be started comes first, and a form opens only when it is wanted (owner direction, 24 December 2026).
+
+---
+
 # 16. Gamers
 
 Gamers is an explicitly authorized independent domain. It must not reuse football Team identity, membership, challenge or authority tables.
@@ -1747,9 +1761,9 @@ When the product owner makes a newer explicit decision that conflicts with this 
 
 ## 34. PageBanner initial product contract
 
-PageBanner is an optional Platform Admin-managed `PAGE_TOP` banner surface for HOME, PLAY, WATCH, HOOMA, TEAMS, PITCH, PLACES, REQUESTS, GEAR_UP, RIDE and ATHLETES. Each page has one stable placement ID formed from its page name and `_TOP`; each placement may retain zero to three ordered slides. The private Admin control toggles a placement on or off without deleting its stored slides or metadata.
+PageBanner is an optional Platform Admin-managed `PAGE_TOP` banner surface for HOME, PLAY, WATCH, HOOMA, TEAMS, PITCH, PLACES, REQUESTS, GEAR_UP, RIDE, ATHLETES and ARENA (the Arena home at `/gamers`, added by the owner on 24 December 2026). Each page has one stable placement ID formed from its page name and `_TOP`; each placement may retain zero to three ordered slides. The private Admin control toggles a placement on or off without deleting its stored slides or metadata.
 
-**Page-top hero replacement (Product Owner decision, 2026-11-04):** The managed PageBanner is the only page-top hero on all eleven placements; retired/native heroes are not fallbacks. During loading, disabled or empty placement, failed public reads, or failed image load/decode, the banner renders no hero, error message, shimmer or reserved placeholder, and regular page content begins without it. Page controls and actions remain independent of optional banner media. Only fully loaded/decoded managed slides may appear, displaying the entire uploaded artwork at its preserved aspect ratio without cropping, stretching or generated letterbox padding. PageBanner variants retain their existing master/display/mobile maximum bounds; existing previously padded objects require an explicit Admin artwork replacement to gain the new proportions. Manual navigation, slide order, click destinations, alt text and existing Admin/media lifecycle stay intact; automatic rotation remains off.
+**Page-top hero replacement (Product Owner decision, 2026-11-04):** The managed PageBanner is the only page-top hero on every placement; retired/native heroes are not fallbacks. During loading, disabled or empty placement, failed public reads, or failed image load/decode, the banner renders no hero, error message, shimmer or reserved placeholder, and regular page content begins without it. Page controls and actions remain independent of optional banner media. Only fully loaded/decoded managed slides may appear, displaying the entire uploaded artwork at its preserved aspect ratio without cropping, stretching or generated letterbox padding. PageBanner variants retain their existing master/display/mobile maximum bounds; existing previously padded objects require an explicit Admin artwork replacement to gain the new proportions. Manual navigation, slide order, click destinations, alt text and existing Admin/media lifecycle stay intact; automatic rotation remains off.
 
 Each slide may be enabled or disabled, decorative or informational, and clickable or non-clickable. Informational artwork requires alt text; decorative artwork may omit it. Click targets may be internal HOOMA destinations or validated external HTTP(S) URLs. PageBanner image bytes are domain-owned object-storage media processed through the approved `PAGE_BANNER_STANDARD` variants; initial artwork is supplied separately from this backend slice. Public reads expose only enabled placement/slides. Updated clients explicitly request immutable delivery with `X-Hooma-PageBanner-Delivery: immutable` and receive stable PageBanner API artwork URLs containing the immutable media identity. Requests without this capability retain existing five-minute signed delivery so open tabs and independently rolled Web/API services remain compatible. Successful artwork delivery uses a one-year public immutable cache policy; replacing artwork changes its URL. Metadata remains authoritative for display eligibility with a 15-second frontend freshness window and HTTP `no-store`, without stale-while-revalidate. Uncached image requests check current enabled placement/slide and current media identity; disabled, deleted or replaced artwork returns a non-cacheable error. Already cached public artwork bytes cannot be recalled, but must not be displayed when current metadata excludes them. The existing bucket and reference-safe cleanup lifecycle remain unchanged. Rotation and the small pause/play control are frontend behavior, with automatic rotation disabled by default.
 

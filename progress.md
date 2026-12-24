@@ -1155,3 +1155,10 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Ride now writes recipient-scoped intents in the same transaction as each supported response, Request, or seat transition. Expiry queues notices for the actual rows updated. The shared inbox retains Arena's released view and appends Ride lifecycle types in view 14.
 - The Worker checks the recorded participants on the current or archived numbered seat attempt. A response can be delivered after selection or fulfilment without giving the recipient access to private Ride data. Retries preserve read state. Private Offer-seat Whistle remains silent.
 - The current Ride Request state machine has no selected-driver withdrawal. This change covers existing transitions and leaves that separate policy unresolved.
+
+## Training card
+
+- Training stores private sets and sessions, with ready trainings on Arena, a two-screen form, a run screen with counts, timers and a stopwatch, and a history page linked from the Athlete Card.
+- PostgreSQL tests cover privacy between accounts, ten simultaneous saves of one session, the 30-set and 365-session limits, paging and a phone clock that runs ahead. Unit tests cover timers across a locked phone, unsent saves and account separation; a component test covers the whole flow.
+- The flow was driven in Chromium at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System and Light appearances, including a training finished offline and sent on reconnection. Real iPhone, Android and Telegram devices, wake lock and sound remain unverified.
+- The Arena home shows the managed `ARENA_TOP` banner instead of its own header picture. It was checked at the same widths switched Off through the real API and switched On with stand-in artwork; an upload through Banner Admin was not.

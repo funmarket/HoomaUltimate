@@ -562,6 +562,7 @@ Core routes include:
 /places
 /teams
 /gamers
+/gamers/training
 /requests
 /requests/fundme
 /requests/donations

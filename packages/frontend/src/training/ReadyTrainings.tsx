@@ -1,12 +1,23 @@
-import { lazy, useState } from "react";
+import { useHoomaTranslation } from "@hooma/ui";
+import { prepareInterfaceOverlay } from "@hooma/ui/i18n";
+import { lazy, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { PlayFlowBoundary } from "../events/PlayFlowOpening";
 import type { TrainingStart } from "./TrainingFlow";
 import { planLine, READY_TRAININGS } from "./training-plans";
 import "./training-list.css";
 
-const TrainingFlow = lazy(() =>
-  import("./TrainingFlow").then((module) => ({ default: module.TrainingFlow })),
-);
+const loadFlow = () => import("./TrainingFlow");
+const TrainingFlow = lazy(() => loadFlow().then((module) => ({ default: module.TrainingFlow })));
+
+/** Fetches the training screens early, so a training can still start after the signal is lost. */
+export function useTrainingReady(): void {
+  const { language } = useHoomaTranslation("play");
+  useEffect(() => {
+    void loadFlow().catch(() => undefined);
+    void prepareInterfaceOverlay("play", language).catch(() => undefined);
+  }, [language]);
+}
 
 /** Opens a training over the page it was started from; Back returns there with nothing lost. */
 export function useTrainingFlow(userId: string | null, onSaved?: () => void) {
@@ -21,20 +32,24 @@ export function useTrainingFlow(userId: string | null, onSaved?: () => void) {
       setOpen(true);
       setOpening((value) => value + 1);
     },
+    // Outside the page element, whose own field styles would otherwise reach into the form.
     flow:
-      start && userId ? (
-        <PlayFlowBoundary open={open} onExit={close} overlay>
-          <TrainingFlow
-            key={userId}
-            userId={userId}
-            start={start}
-            opening={opening}
-            open={open}
-            onClose={close}
-            {...(onSaved ? { onSaved } : {})}
-          />
-        </PlayFlowBoundary>
-      ) : null,
+      start && userId
+        ? createPortal(
+            <PlayFlowBoundary open={open} onExit={close} overlay>
+              <TrainingFlow
+                key={userId}
+                userId={userId}
+                start={start}
+                opening={opening}
+                open={open}
+                onClose={close}
+                {...(onSaved ? { onSaved } : {})}
+              />
+            </PlayFlowBoundary>,
+            document.body,
+          )
+        : null,
   };
 }
 

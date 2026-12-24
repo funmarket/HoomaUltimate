@@ -1222,6 +1222,14 @@ G3 challenge rules:
 - SQUADS and RANKINGS remain unavailable until their dedicated slices are implemented truthfully;
 - generic ranking calculation, GamerSquad, Gamer Squad Whistle authorization, and global Gamer chat/feed remain future work.
 
+## Training card
+
+- Training is its own domain, separate from Arena, Gamers and Officiating. It owns `TrainingSet` and `TrainingSession`; no other domain reads or writes them, and they create no result, ranking or public record.
+- `TrainingSession` copies the name, exercises and rounds it was trained with, so it does not refer to a `TrainingSet`. `(userId, idempotencyKey)` stores a repeated save once. The newest 365 per athlete are kept; older ones go in the transaction that adds one.
+- The client names a new `TrainingSet` with a UUID, so its save can be repeated. An id that belongs to another athlete reads as not found. An athlete-scoped transaction lock holds the limits of 30 sets and 365 sessions.
+- Times come from the athlete's phone. A session that ends before it starts or lasts over 24 hours is refused. One from a clock that runs ahead is moved back to the present and keeps its length.
+- The training in progress and unsent saves live in the browser's storage under the account id.
+
 ## EA SPORTS FC Mobile match-session bridge
 
 For accepted EA SPORTS FC Mobile challenges only, the live implementation adds one `GamerMatchSession` keyed one-to-one by the canonical accepted `GamerChallenge`.

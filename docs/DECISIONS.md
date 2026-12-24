@@ -928,3 +928,15 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **Unchanged:** private communities, private matches, team games, chats, Whistles, Referee Board commands and exact Ride points stay private.
 
 **Live score:** `GET /api/public/v1/events/:eventId/referee` and `/api/public/v1/tournaments/:tournamentId/matches/:matchId/referee` give a spectator the ordinary viewer's Board: score, clock, goals and substitutions, never individual cards, the referee's identity, the report or any control. A Play match page shows the live scoreboard to everyone who may open the match, from one hour before kickoff.
+
+## ADR-093 — The training card is a private domain whose timers run on the phone
+
+**Decision (24 December 2026; Product Owner):** Every athlete gets a training card with ready trainings, their own exercises, counted and timed sets and a stopwatch, without heart rate or other sensors. It opens over Arena in the Create Match form style, but starts from content rather than a form.
+
+**How:** a `training` API module at `/api/v1/training` owns two tables. The phone keeps the running state as timestamps and sends one record when a training is saved, so training itself makes no request. Saves carry their own key and wait on the phone when there is no connection.
+
+**Alternatives:** storing every tap or timer change was refused for its load and because it needs a connection. Extending `ArenaEnrollment` or the Arena challenges was refused: those are consented or two-person records with their own rules.
+
+**Consequences:** one additive migration (`20261224090000_training_card`). Its screens load only when training is opened, or in advance on the training page. The history is personal and proves nothing about a contest.
+
+**Arena home banner (24 December 2026; Product Owner):** the Arena home uses the existing PageBanner system of ADR-063 through one new placement, `ARENA_TOP`, which starts Off (`20261224100000_arena_page_banner`). It replaces the page's own header picture, as on every other placement. Nothing else about PageBanner changes.
