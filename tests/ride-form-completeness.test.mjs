@@ -152,10 +152,10 @@ test("Ride context journey is explicit; create forms show no Matchday/Anywhere s
   assert.doesNotMatch(gatewayPage, /ride-banner-action--wide/);
   // Share a Seat (the ordinary offer) lives in the Share a Ride panel; it keeps the same
   // context-scoped navigation and the gateway passes its context into the grid.
-  assert.match(featureGrid, /href=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
+  assert.match(featureGrid, /to=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
   assert.match(featureGrid, /contextQuery\(context\)/);
   assert.match(gatewayPage, /<RideFeatureGrid \{\.\.\.\(context \? \{ context \} : \{\}\)\} \/>/);
-  assert.match(gatewayPage, /href=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
+  assert.match(gatewayPage, /to=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
   assert.match(gatewayPage, /actionHref=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
   // The Matchday/Anywhere choice is obsolete on create forms: no page renders RideContextSelector.
   assert.doesNotMatch(offerCreatePage, /RideContextSelector\b.*\/>|<RideContextSelector/);

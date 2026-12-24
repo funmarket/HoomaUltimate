@@ -105,12 +105,12 @@ async function withOfferCreatePage(
     });
     rtl = await import("@testing-library/react");
     await (await import("@hooma/ui/i18n")).prepareInterfaceOverlay("play", "en");
-    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
     const { RideOfferCreatePage } =
       await import("../packages/frontend/src/rides/RideOfferCreatePage.tsx");
     const rendered = rtl.render(
       React.createElement(
-        HoomaFrontendProvider,
+        RoutedFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
         React.createElement(
           RideOfferCreatePage,

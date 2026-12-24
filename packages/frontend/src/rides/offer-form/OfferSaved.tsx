@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import type { RideOfferForOwner } from "@hooma/contracts/rides";
 import type { createRideApi } from "../api";
@@ -58,12 +59,12 @@ export function OfferSaved({
         />
       )}
       <div className="ride-actions">
-        <a className="ride-action ride-action--primary" href={`/rides/offers/${offer.id}`}>
+        <Link className="ride-action ride-action--primary" to={`/rides/offers/${offer.id}`}>
           Manage offer
-        </a>
-        <a className="ride-action" href={editing ? "/rides/mine" : createAnotherHref}>
+        </Link>
+        <Link className="ride-action" to={editing ? "/rides/mine" : createAnotherHref}>
           {editing ? "Back to My Rides" : "Create another"}
-        </a>
+        </Link>
       </div>
     </section>
   );

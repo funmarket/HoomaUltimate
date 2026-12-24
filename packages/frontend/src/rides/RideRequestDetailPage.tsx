@@ -1,6 +1,6 @@
 import { RideVenueDirections } from "./RideVenueDirections";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { RideRequestCommunityInteraction } from "@hooma/contracts/ride-community-interaction";
 import type { PublicRideRequest, RideRequestForOwner } from "@hooma/contracts/rides";
 import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
@@ -322,9 +322,9 @@ function RideRequestDetailContent({
       <div className="hooma-lane--content">
         <section className="ride-page ride-form-page">
           <div className="ride-form panel">
-            <a className="ride-button" href="/rides/mine">
+            <Link className="ride-button" to="/rides/mine">
               My Rides
-            </a>
+            </Link>
           </div>
           <RideRequestResponsePanel
             key={`${contextIdentity}:closed`}
@@ -408,12 +408,12 @@ function RideRequestDetailContent({
             <div className="ride-actions">
               {canEdit ? (
                 <>
-                  <a
+                  <Link
                     className="ride-button"
-                    href={`/rides/requests/${encodeURIComponent(requestId)}/edit`}
+                    to={`/rides/requests/${encodeURIComponent(requestId)}/edit`}
                   >
                     Edit request
-                  </a>
+                  </Link>
                   {driverSelection ? null : (
                     <button
                       className="ride-button"
@@ -451,9 +451,9 @@ function RideRequestDetailContent({
               ) : null}
             </div>
           ) : null}
-          <a className="ride-button" href="/rides/mine">
+          <Link className="ride-button" to="/rides/mine">
             My Rides
-          </a>
+          </Link>
         </div>
         {!ownerReadFailed && (!isOwner || driverSelection) ? (
           <RideRequestResponsePanel

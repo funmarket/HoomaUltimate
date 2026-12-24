@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import type { PublicRideRequest, RideContext } from "@hooma/contracts/rides";
 import type { createRideApi } from "../api";
@@ -71,9 +72,9 @@ export function RecentRequests({
         <p className="muted">No public Ride requests yet.</p>
       ) : null}
       {publicRequests.map((requestItem) => (
-        <a
+        <Link
           className="ride-request-row"
-          href={`/rides/requests/${encodeURIComponent(requestItem.id)}`}
+          to={`/rides/requests/${encodeURIComponent(requestItem.id)}`}
           key={requestItem.id}
         >
           <strong>{destinationLabel(requestItem.destination)}</strong>
@@ -82,7 +83,7 @@ export function RecentRequests({
             {requestItem.passengerCount === 1 ? "" : "s"}
           </span>
           <RideCompensationBadge terms={requestItem.compensationTerms} mode="request" />
-        </a>
+        </Link>
       ))}
     </section>
   );

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 export type RideChoiceOption = {
   readonly id: string;
   readonly title: string;
@@ -32,14 +33,14 @@ export function RideChoiceSwitch({
           </>
         );
         return option.href ? (
-          <a
+          <Link
             key={option.id}
             className="play-option"
-            href={option.href}
+            to={option.href}
             aria-current={selected ? "true" : undefined}
           >
             {body}
-          </a>
+          </Link>
         ) : (
           <button
             key={option.id}

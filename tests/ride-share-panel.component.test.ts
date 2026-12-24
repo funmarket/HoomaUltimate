@@ -10,7 +10,14 @@ async function renderGrid(context?: "MATCHDAY" | "GENERAL") {
   Object.defineProperty(globalThis, "React", { value: React, configurable: true });
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { RideFeatureGrid } = await import("../packages/frontend/src/rides/RideFeatureGrid.tsx");
-  return renderToStaticMarkup(React.createElement(RideFeatureGrid, context ? { context } : {}));
+  const { MemoryRouter } = await import("react-router-dom");
+  return renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      null,
+      React.createElement(RideFeatureGrid, context ? { context } : {}),
+    ),
+  );
 }
 
 function links(markup: string): Map<string, string> {

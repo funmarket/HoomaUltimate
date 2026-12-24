@@ -61,7 +61,7 @@ async function setup() {
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const testing = await import("@testing-library/react");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
   const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
   const { RideDriverCardButton } =
     await import("../packages/frontend/src/rides/RideDriverCardButton");
@@ -69,7 +69,7 @@ async function setup() {
   const transport = { baseUrl: "http://api.test" };
   function element(accountId: string | null, responseId = "response-1") {
     return React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport },
       React.createElement(HoomaIdentityScope, {
         accountId,
@@ -82,7 +82,7 @@ async function setup() {
   async function mineElement(accountId: string) {
     const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage");
     return React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport },
       React.createElement(HoomaIdentityScope, {
         accountId,

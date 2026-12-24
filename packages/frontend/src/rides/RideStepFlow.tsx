@@ -1,14 +1,10 @@
 import { useHoomaTranslation } from "@hooma/ui";
 import { prepareInterfaceOverlay } from "@hooma/ui/i18n";
 import { useEffect, type ComponentProps, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { PlayFlowOpening } from "../events/PlayFlowOpening";
 import { PlayStepFlow } from "../events/PlayStepFlow";
 import { canPopAppHistory } from "../navigation/back-history";
-
-function leaveRideFlow() {
-  if (canPopAppHistory(window.history.state?.idx)) window.history.back();
-  else window.location.assign("/rides");
-}
 
 /** A Ride form asked one screen at a time, in the same frame as Create Match. */
 export function RideStepFlow({
@@ -20,6 +16,11 @@ export function RideStepFlow({
   readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   const { ready, unavailable, language } = useHoomaTranslation("play");
+  const navigate = useNavigate();
+  const leaveRideFlow = () =>
+    canPopAppHistory(window.history.state?.idx)
+      ? navigate(-1)
+      : navigate("/rides", { replace: true });
   // The step frame's words belong to Play, so a Ride page has to ask for them.
   useEffect(() => {
     void prepareInterfaceOverlay("play", language).catch(() => undefined);

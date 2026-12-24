@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { RideRequestForOwner } from "@hooma/contracts/rides";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { RideCompensationBadge } from "../RideCompensationBadge";
@@ -34,13 +35,13 @@ export function RequestSaved({
           : `Your request is live from ${request.pickupAreaLabel}. You can review or edit it in My Rides.`}
       </p>
       <div className="ride-actions">
-        <a className="ride-action ride-action--primary" href="/rides/mine">
+        <Link className="ride-action ride-action--primary" to="/rides/mine">
           Back to My Rides
-        </a>
+        </Link>
         {!editing ? (
-          <a className="ride-action" href={createAnotherHref}>
+          <Link className="ride-action" to={createAnotherHref}>
             Create another
-          </a>
+          </Link>
         ) : null}
       </div>
     </section>

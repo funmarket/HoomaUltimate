@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useRideText, rideOfferStatusKey } from "./use-ride-text";
 import type { PublicRideOffer } from "@hooma/contracts/rides";
 import { RideCompensationBadge } from "./RideCompensationBadge";
@@ -12,7 +13,7 @@ export function RideOfferCard({
 }) {
   const { t, language } = useRideText();
   return (
-    <a className="ride-offer-card panel" href={`/rides/offers/${offer.id}`}>
+    <Link className="ride-offer-card panel" to={`/rides/offers/${offer.id}`}>
       <div className="ride-offer-card__media">
         {offer.hasVehiclePhoto ? <img src={photoUrl} alt="" loading="lazy" /> : <span>RIDE</span>}
       </div>
@@ -29,6 +30,6 @@ export function RideOfferCard({
         </small>
         <RideCompensationBadge terms={offer.compensationTerms} translate={t} />
       </div>
-    </a>
+    </Link>
   );
 }
