@@ -1,5 +1,5 @@
 import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
-import type { ArenaChallengeRuleSet, ArenaRivalrySummary } from "@hooma/contracts/arena";
+import type { ArenaRivalrySummary } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {

@@ -228,7 +228,11 @@ function ProposeForm({
             <p className="play-summary">{challengeRule(ruleSet)}</p>
           )
         }
-        publish={{ label: pending ? "Sending…" : "Send challenge", pending }}
+        publish={{
+          label: pending ? "Sending…" : "Send challenge",
+          // Sent before the sport is saved, it would only be refused again.
+          pending: pending || fix === "ADDING",
+        }}
       >
         <PlayStep id="challenge" title={challengeName(ruleSet)}>
           <div className="play-field">

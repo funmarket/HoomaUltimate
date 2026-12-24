@@ -62,7 +62,6 @@ export function SportingArenaPage({
     return () => window.removeEventListener("popstate", syncSection);
   }, []);
   useEffect(keepArena, []);
-  const offline = me === null && offlineOwnerId !== null;
   function navigateSection(next: Section) {
     const url = new URL(window.location.href);
     if (readSectionFromLocation() === next) {
@@ -176,9 +175,7 @@ export function SportingArenaPage({
                       My sports
                     </button>
                   </div>
-                ) : offline ? (
-                  <p role="status">No signal. You can still train; challenges need a signal.</p>
-                ) : accountLoading ? (
+                ) : offlineOwnerId ? null : accountLoading ? (
                   <p role="status">Checking your HOOMA account…</p>
                 ) : accountError ? (
                   <p role="alert">Unable to load your HOOMA account.</p>

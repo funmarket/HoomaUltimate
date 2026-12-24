@@ -153,7 +153,10 @@ test("a refused challenge is fixed in place, and an invitation can get another t
     target: { value: "@Bo" },
   });
   await tap("Send challenge");
-  await tap("Add Running to my sports");
+  const add = await view.findByRole("button", { name: "Add Running to my sports" });
+  rtl.fireEvent.click(add);
+  const send = view.getByRole("button", { name: "Send challenge" }) as HTMLButtonElement;
+  assert.equal(send.disabled, true, "a challenge waits until the sport is saved");
   await view.findByText(/Running is in your sports now/);
   assert.deepEqual(calls.at(-1)?.body, {
     privateConsent: true,

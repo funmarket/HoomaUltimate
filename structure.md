@@ -129,6 +129,8 @@ Ownership consequences:
 
 - `apps/web` is the only product application source tree.
 - `apps/telegram` is a deployment/runtime compatibility facade, not a separate product frontend.
+- `apps/web/offline` builds the one service worker (`/hooma-offline.js`), which lets Arena training open
+  without a signal. No product adds its own.
 - Telegram runtime adapters belong with the canonical Web application and may adapt host mechanics
   only; they must not fork routes, pages, components, styling, domain state or business rules.
 - `apps/telegram/src` is forbidden.

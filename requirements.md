@@ -1100,6 +1100,8 @@ Every member has a private training card at `/gamers/training`, opened from Aren
 - While training, a tap counts or pauses. Finishing a counted exercise without a tap records its target; leaving an exercise early keeps what was done.
 - Timers follow real time through a locked phone or a closed app. Going back never ends a training: it is offered again. A finished training is saved only when the athlete chooses to.
 - A training finished without a connection stays on the phone under that account and is sent the next time that account opens training online.
+- After Arena has been opened once with a signal, it opens and trains without one, for the account last confirmed on that phone. Without a signal every other page leads to Arena, which says so plainly. Nothing is sent until HOOMA confirms that same account, and signing out forgets it. With a signal, HOOMA always opens its newest version.
+- Building your own offers forty exercises that need no equipment.
 - A member keeps up to 30 trainings and the newest 365 sessions. History keeps what was trained even after that training is changed or deleted.
 - People must not be led through a run of screens without a purpose: content that can be started comes first, and a form opens only when it is wanted (owner direction, 24 December 2026).
 
@@ -1111,6 +1113,8 @@ Two athletes agree on a sporting contest, do it in real life and record one resu
 
 - The offered challenges are push-ups in 60 seconds, pull-ups, a run, a bike ride, a swim, a tennis match, a boxing match and an MMA match. A run, ride or swim has a chosen distance; a fight has a chosen number of rounds.
 - Arena lists them all. Choosing one opens one form on one screen: the opponent's username, the distance or rounds, and optionally the day, time and place. People already met in Arena are offered as one-tap choices. A chosen time must be still to come, and the invitation ends when it arrives (otherwise after seven days). The opponent sees all of it before accepting; accepting is the agreement, and it cannot be changed afterwards.
+- Instead of accepting or declining, the invited athlete may suggest another day, time or place. This closes the first invitation and sends the same challenge back, for the other athlete to accept.
+- An athlete who is refused because the sport is not among their own can add it in the form, keeping what they typed. An athlete whose challenge to that person is still unanswered can open it from the form. A refusal never says anything about the other athlete.
 - Counted challenges are won by the higher count, timed ones by the faster time, and matches by the named winner. Equal results are a draw.
 - Either athlete enters the result and the other confirms or disputes it. A disputed result has no winner.
 - Both athletes need that sport in their private Arena sports. One pair may have one unanswered challenge per sport. Challenges, results and head-to-head records are visible only to the two athletes.

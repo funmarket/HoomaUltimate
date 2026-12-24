@@ -950,3 +950,13 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **Alternatives:** converting the Gamers tables was refused, because their results belong to games and must stay true. A free-form challenge with its own rules was left out, because no result could be compared or won by a known rule.
 
 **Consequences:** one additive migration (`20261224110000_arena_sport_challenges`); old push-up challenges remain valid. The result fields of the Arena API were renamed from repetitions to scores and creating now needs a rule set, so the API and the web app must be released together.
+
+## ADR-095 — Arena training opens without a signal from one complete kept build
+
+**Decision (24 December 2026; Product Owner):** Training at home or outdoors must work without a signal, including opening HOOMA.
+
+**How:** the web build writes `/hooma-offline.js`, a service worker holding the page and the exact file list of that build: the frame, Arena, training and their languages, about 600 KB. Arena's own pages register it, so members who never open Arena download nothing. A phone keeps one complete version or none. Page openings ask the network first and use the kept page only when it fails or, for Arena, takes over four seconds. The worker never handles `/api/`, other sites or anything that is sent.
+
+**Alternatives:** keeping whatever a phone happened to load was refused, because files of two versions could mix. Keeping the whole application was refused for its size and because the other products need live data. A ready-made library was not needed for one page.
+
+**Consequences:** the build fails when a needed file is no longer found or the Telegram script tag in `index.html` changes. The kept page asks for Telegram's script only inside Telegram, where opening without a signal is not yet proven. Building with `HOOMA_OFFLINE=off` publishes a worker that makes every phone forget what it kept. New exercise ids are part of the contract, so the API is released before or together with the web app.

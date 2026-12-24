@@ -47,6 +47,7 @@ export function HoomaShell({
     loading,
     error,
     refresh,
+    offlineOwnerId,
     endSession,
     loadAccountAuthority,
   } = useAccount();
@@ -151,7 +152,10 @@ export function HoomaShell({
   }, [api, navPathname]);
   const driverRegistration = Boolean(matchPath(DRIVER_REGISTRATION_PATH, location.pathname));
   const shellPresentation = shellPresentationForPath(location.pathname);
-  const shellError = error && !location.pathname.startsWith("/rides") ? error : null;
+  const accountNotice = offlineOwnerId
+    ? "No signal. You can still train in Arena. Everything else needs a signal."
+    : error;
+  const shellError = location.pathname.startsWith("/rides") ? null : accountNotice || null;
   const accountSections = buildAccountMenuSections({
     hasManagedTeams: managedTeams.length > 0,
     hasPlatformControlAccess,

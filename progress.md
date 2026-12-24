@@ -1169,3 +1169,10 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Arena challenges cover push-ups, pull-ups, run, bike ride, swim, tennis, boxing and MMA, each with one form for the proposal and one for the result (ADR-094).
 - PostgreSQL tests cover a shared sport being required, the offered amounts, the faster time winning, records kept apart by distance, and a fight with one winner. A component test covers both forms.
 - Both flows were driven in Chromium at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System and Light appearances, with two accounts from proposal to rematch. Real phones, Telegram and hosted migrations remain unverified.
+
+## Training without a signal and challenge fixes
+
+- Forty no-equipment exercises and sixteen routines are defined with their checks. The routines have no screen yet: the Home screens wait for approved exercise pictures.
+- Arena opens and trains without a signal (ADR-095). In Chromium at the seven phone widths in both appearances: opened with the server stopped, trained, reloaded in the middle, saved, and sent exactly once when the server returned with a newer build, which showed at once. A component test covers two people sharing one phone.
+- A refused challenge can be put right in the form, and an invited athlete can suggest another time. The browser check found that a challenge could be sent before the added sport was saved; sending now waits for it.
+- Real iPhone, Android and Telegram devices remain unverified.

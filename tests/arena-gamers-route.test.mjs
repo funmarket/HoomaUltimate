@@ -20,7 +20,7 @@ test("the existing Gamers route exposes the live Arena experience", async () => 
   assert.doesNotMatch(home, /ArenaFoundationPreview/);
   assert.match(
     router,
-    /<GamersPage me=\{me\} accountLoading=\{loading\} accountError=\{error\} \/>/,
+    /<GamersPage\s+me=\{me\}\s+offlineOwnerId=\{offlineOwnerId\}\s+accountLoading=\{loading\}\s+accountError=\{error\}\s+\/>/,
   );
   assert.match(gamers, /legacy \? \(/);
   assert.match(gamers, /<LegacyGamersPage key=\{account.me\?\.id\}/);
