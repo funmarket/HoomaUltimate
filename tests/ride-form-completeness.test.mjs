@@ -3,10 +3,13 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const featureGrid = await readFile("packages/frontend/src/rides/RideFeatureGrid.tsx", "utf8");
-const offerCreatePage = await readFile(
-  "packages/frontend/src/rides/RideOfferCreatePage.tsx",
-  "utf8",
-);
+const offerCreatePage = (
+  await Promise.all(
+    ["RideOfferCreatePage.tsx", "offer-form/copy.ts"].map((file) =>
+      readFile(`packages/frontend/src/rides/${file}`, "utf8"),
+    ),
+  )
+).join("\n");
 // The request form is one page and its modules; the checks below read it as a whole.
 const requestCreatePage = (
   await Promise.all(
