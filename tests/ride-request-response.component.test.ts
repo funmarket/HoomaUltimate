@@ -29,18 +29,24 @@ async function setup() {
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const testing = await import("@testing-library/react");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
   const { RideRequestResponsePanel, RideMineResponseCard } =
     await import("../packages/frontend/src/rides/RideRequestResponses");
-  const wrap = (child: unknown) =>
+  const wrap = (child: unknown, initialEntries?: string[]) =>
     React.createElement(
-      HoomaFrontendProvider,
-      { transport: { baseUrl: "http://api.test" } },
+      RoutedFrontendProvider,
+      {
+        transport: { baseUrl: "http://api.test" },
+        ...(initialEntries ? { initialEntries } : {}),
+      },
       child as never,
     );
   const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
-  const wrapMember = (child: import("react").ReactNode) =>
-    wrap(React.createElement(HoomaIdentityScope, { accountId: "test-member" }, child));
+  const wrapMember = (child: import("react").ReactNode, initialEntries?: string[]) =>
+    wrap(
+      React.createElement(HoomaIdentityScope, { accountId: "test-member" }, child),
+      initialEntries,
+    );
   return { React, wrap, wrapMember, RideRequestResponsePanel, RideMineResponseCard, ...testing };
 }
 
@@ -201,14 +207,16 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
   try {
     // A live selection outlasts the original expiry: the driver reopens it from My Rides.
     const selected = t.render(
-      t.React.createElement(t.RideMineResponseCard, {
-        response: {
-          ...response("ACCEPTED"),
-          request: request("MATCHED", at),
-          detailHref: "/rides/requests/request-1",
-        } as never,
-        now,
-      }),
+      t.wrap(
+        t.React.createElement(t.RideMineResponseCard, {
+          response: {
+            ...response("ACCEPTED"),
+            request: request("MATCHED", at),
+            detailHref: "/rides/requests/request-1",
+          } as never,
+          now,
+        }),
+      ),
     );
     assert.ok(selected.getByText(/Accepted · Request matched/));
     assert.equal(
@@ -218,27 +226,31 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
     t.cleanup();
     // Once the Request has actually expired, history stays visible without a link.
     const expired = t.render(
-      t.React.createElement(t.RideMineResponseCard, {
-        response: {
-          ...response("ACCEPTED"),
-          request: request("EXPIRED", at),
-          detailHref: null,
-        } as never,
-        now,
-      }),
+      t.wrap(
+        t.React.createElement(t.RideMineResponseCard, {
+          response: {
+            ...response("ACCEPTED"),
+            request: request("EXPIRED", at),
+            detailHref: null,
+          } as never,
+          now,
+        }),
+      ),
     );
     assert.ok(expired.getByText(/Accepted · Request expired/));
     assert.equal(expired.container.querySelector("a"), null);
     t.cleanup();
     const open = t.render(
-      t.React.createElement(t.RideMineResponseCard, {
-        response: {
-          ...response("OFFERED"),
-          request: request("OPEN", "2026-12-03T00:00:00.000Z"),
-          detailHref: "/rides/requests/request-1",
-        } as never,
-        now,
-      }),
+      t.wrap(
+        t.React.createElement(t.RideMineResponseCard, {
+          response: {
+            ...response("OFFERED"),
+            request: request("OPEN", "2026-12-03T00:00:00.000Z"),
+            detailHref: "/rides/requests/request-1",
+          } as never,
+          now,
+        }),
+      ),
     );
     assert.ok(open.getByText(/Pending · Request open/));
     assert.equal(
@@ -249,14 +261,16 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
 
     // Community history opens only through the server-decided Community context.
     const community = t.render(
-      t.React.createElement(t.RideMineResponseCard, {
-        response: {
-          ...response("OFFERED"),
-          request: request("OPEN", "2026-12-03T00:00:00.000Z"),
-          detailHref: "/rides/requests/request-1?community=community-1",
-        } as never,
-        now,
-      }),
+      t.wrap(
+        t.React.createElement(t.RideMineResponseCard, {
+          response: {
+            ...response("OFFERED"),
+            request: request("OPEN", "2026-12-03T00:00:00.000Z"),
+            detailHref: "/rides/requests/request-1?community=community-1",
+          } as never,
+          now,
+        }),
+      ),
     );
     assert.equal(
       community.container.querySelector("a")?.getAttribute("href"),
@@ -266,14 +280,16 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
 
     // No authorized context: the saved response stays visible without a broken link.
     const noContext = t.render(
-      t.React.createElement(t.RideMineResponseCard, {
-        response: {
-          ...response("OFFERED"),
-          request: request("OPEN", "2026-12-03T00:00:00.000Z"),
-          detailHref: null,
-        } as never,
-        now,
-      }),
+      t.wrap(
+        t.React.createElement(t.RideMineResponseCard, {
+          response: {
+            ...response("OFFERED"),
+            request: request("OPEN", "2026-12-03T00:00:00.000Z"),
+            detailHref: null,
+          } as never,
+          now,
+        }),
+      ),
     );
     assert.ok(noContext.getByText(/Pending · Request open/));
     assert.equal(noContext.container.querySelector("a"), null);
@@ -281,18 +297,20 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
 
     // The saved direction comes from stored enums, and a pending response on a closed Request says so.
     const closed = t.render(
-      t.React.createElement(t.RideMineResponseCard, {
-        response: {
-          ...response("OFFERED"),
-          request: {
-            ...request("CANCELLED", "2026-12-03T00:00:00.000Z"),
-            matchDayLeg: "TO_GAME",
-            endpointPolicy: null,
-          },
-          detailHref: null,
-        } as never,
-        now,
-      }),
+      t.wrap(
+        t.React.createElement(t.RideMineResponseCard, {
+          response: {
+            ...response("OFFERED"),
+            request: {
+              ...request("CANCELLED", "2026-12-03T00:00:00.000Z"),
+              matchDayLeg: "TO_GAME",
+              endpointPolicy: null,
+            },
+            detailHref: null,
+          } as never,
+          now,
+        }),
+      ),
     );
     assert.ok(closed.getByText("Match Day · Ride to the game"));
     assert.ok(closed.getByText(/No decision · Request cancelled/));
@@ -695,7 +713,6 @@ async function openCommunityRide({
   const t = await setup();
   const { RideRequestDetailPage } =
     await import("../packages/frontend/src/rides/RideRequestDetailPage");
-  const { MemoryRouter } = await import("react-router-dom");
   const calls: string[] = [];
   const original = globalThis.fetch;
   let accepted = false;
@@ -761,13 +778,9 @@ async function openCommunityRide({
     throw new Error(`Unexpected fixture route: ${path}`);
   };
   const view = t.render(
-    t.wrapMember(
-      t.React.createElement(
-        MemoryRouter,
-        { initialEntries: ["/rides/requests/request-1?community=community-1"] },
-        t.React.createElement(RideRequestDetailPage, { requestId: "request-1" }),
-      ),
-    ),
+    t.wrapMember(t.React.createElement(RideRequestDetailPage, { requestId: "request-1" }), [
+      "/rides/requests/request-1?community=community-1",
+    ]),
   );
   return {
     t,
@@ -1242,7 +1255,7 @@ const rideBoardItem = {
 async function rideBoardFixture(t: Awaited<ReturnType<typeof setup>>) {
   const { useCommunityNowSources } =
     await import("../packages/frontend/src/discovery/useCommunityNowSources");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
   const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
   const transport = { baseUrl: "http://api.test" };
   let snapshot!: ReturnType<typeof useCommunityNowSources>;
@@ -1252,7 +1265,7 @@ async function rideBoardFixture(t: Awaited<ReturnType<typeof setup>>) {
   }
   const page = (accountId: string | null) =>
     t.React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport },
       t.React.createElement(HoomaIdentityScope, { accountId }, t.React.createElement(BoardProbe)),
     );
@@ -1339,10 +1352,10 @@ test("My Rides history and Community response state never carry over to a differ
   };
   // One transport for the whole run: only the identity changes, exactly as in the application.
   const transport = { baseUrl: "http://api.test" };
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
   const page = (accountId: string | null) =>
     t.React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport },
       t.React.createElement(HoomaIdentityScope, { accountId }, t.React.createElement(RideMinePage)),
     );
@@ -1399,7 +1412,7 @@ test("an accept confirmed for a previous identity cannot touch the current accou
   const t = await setup();
   const { useActiveRides } = await import("../packages/frontend/src/rides/useActiveRides");
   const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
   const original = globalThis.fetch;
   globalThis.fetch = async (input) => {
     const url = String(input);
@@ -1424,7 +1437,7 @@ test("an accept confirmed for a previous identity cannot touch the current accou
   const transport = { baseUrl: "http://api.test" };
   const tree = (accountId: string) =>
     t.React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport },
       t.React.createElement(
         HoomaIdentityScope,

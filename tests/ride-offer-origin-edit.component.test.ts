@@ -1,3 +1,4 @@
+import "./helpers/flow-dom.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -104,12 +105,13 @@ async function withOfferEditPage(
       writable: true,
     });
     rtl = await import("@testing-library/react");
-    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    await (await import("@hooma/ui/i18n")).prepareInterfaceOverlay("play", "en");
+    const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
     const { RideOfferCreatePage } =
       await import("../packages/frontend/src/rides/RideOfferCreatePage.tsx");
     const rendered = rtl.render(
       React.createElement(
-        HoomaFrontendProvider,
+        RoutedFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
         React.createElement(RideOfferCreatePage, { offerId: "offer-1" }),
       ),

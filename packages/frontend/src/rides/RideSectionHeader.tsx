@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { HoomaBackIcon } from "@hooma/ui/shell";
 export function RideSectionHeader({
   eyebrow,
@@ -18,19 +19,19 @@ export function RideSectionHeader({
     <header className="ride-section-header">
       <div>
         {showDriveBackLink ? (
-          <a className="hooma-back-link" href="/rides">
+          <Link className="hooma-back-link" to="/rides">
             <HoomaBackIcon />
             Drive
-          </a>
+          </Link>
         ) : null}
         <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
         <p>{body}</p>
       </div>
       {actionHref && actionLabel ? (
-        <a className="ride-button ride-button--primary" href={actionHref}>
+        <Link className="ride-button ride-button--primary" to={actionHref}>
           {actionLabel}
-        </a>
+        </Link>
       ) : null}
     </header>
   );

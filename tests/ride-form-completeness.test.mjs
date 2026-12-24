@@ -3,14 +3,26 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const featureGrid = await readFile("packages/frontend/src/rides/RideFeatureGrid.tsx", "utf8");
-const offerCreatePage = await readFile(
-  "packages/frontend/src/rides/RideOfferCreatePage.tsx",
-  "utf8",
-);
-const requestCreatePage = await readFile(
-  "packages/frontend/src/rides/RideRequestCreatePage.tsx",
-  "utf8",
-);
+const offerCreatePage = (
+  await Promise.all(
+    ["RideOfferCreatePage.tsx", "offer-form/copy.ts"].map((file) =>
+      readFile(`packages/frontend/src/rides/${file}`, "utf8"),
+    ),
+  )
+).join("\n");
+// The request form is one page and its modules; the checks below read it as a whole.
+const requestCreatePage = (
+  await Promise.all(
+    [
+      "RideRequestCreatePage.tsx",
+      "request-form/audience.ts",
+      "request-form/useRequestAudience.ts",
+      "request-form/RequestShareFields.tsx",
+      "request-form/RequestSaved.tsx",
+      "request-form/RequestPickupFields.tsx",
+    ].map((file) => readFile(`packages/frontend/src/rides/${file}`, "utf8")),
+  )
+).join("\n");
 const compensationFields = await readFile(
   "packages/frontend/src/rides/RideCompensationFields.tsx",
   "utf8",
@@ -117,7 +129,7 @@ test("Ride owners can edit the same Offer and Request from My Rides", () => {
 test("Ride request edit preserves saved Community audience unless the owner changes it", () => {
   assert.match(requestCreatePage, /audienceDirty/);
   assert.match(requestCreatePage, /editing && !audienceDirty/);
-  assert.match(requestCreatePage, /\.\.\.\(audienceDirty/);
+  assert.match(requestCreatePage, /\.\.\.\(audience\.dirty/);
 });
 
 test("Ride compensation fields are shared, mode-aware, and prevent stale cash submission", () => {
@@ -140,10 +152,10 @@ test("Ride context journey is explicit; create forms show no Matchday/Anywhere s
   assert.doesNotMatch(gatewayPage, /ride-banner-action--wide/);
   // Share a Seat (the ordinary offer) lives in the Share a Ride panel; it keeps the same
   // context-scoped navigation and the gateway passes its context into the grid.
-  assert.match(featureGrid, /href=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
+  assert.match(featureGrid, /to=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
   assert.match(featureGrid, /contextQuery\(context\)/);
   assert.match(gatewayPage, /<RideFeatureGrid \{\.\.\.\(context \? \{ context \} : \{\}\)\} \/>/);
-  assert.match(gatewayPage, /href=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
+  assert.match(gatewayPage, /to=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
   assert.match(gatewayPage, /actionHref=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
   // The Matchday/Anywhere choice is obsolete on create forms: no page renders RideContextSelector.
   assert.doesNotMatch(offerCreatePage, /RideContextSelector\b.*\/>|<RideContextSelector/);

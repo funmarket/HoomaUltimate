@@ -159,7 +159,7 @@ async function mount(
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
   const Page =
     kind === "offers"
       ? (await import("../packages/frontend/src/rides/RideOffersPage")).RideOffersPage
@@ -258,7 +258,7 @@ async function mount(
   };
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
       React.createElement(Page),
     ),

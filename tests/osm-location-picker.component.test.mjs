@@ -106,6 +106,7 @@ globalThis.React = React;
 const { render, fireEvent, cleanup, act, waitFor } = await import("@testing-library/react");
 const { OsmLocationPicker } = await import("../packages/frontend/src/maps/OsmLocationPicker.tsx");
 const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
 const { RideDestinationFields } =
   await import("../packages/frontend/src/rides/RideDestinationFields.tsx");
 const { RideRequestDetailPage } =
@@ -1428,7 +1429,7 @@ test("Ride Offers retains loaded cursor pages during automatic lifecycle refresh
   };
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
       React.createElement(RideOffersPage),
     ),
@@ -1485,7 +1486,7 @@ test("Ride Requests retains its second cursor page and removes records no longer
   };
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
       React.createElement(RideRequestsPage),
     ),
@@ -1557,7 +1558,7 @@ test("Ride Offers reconcile a Load more request that overlaps automatic refresh"
   };
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
       React.createElement(RideOffersPage),
     ),
@@ -1630,7 +1631,7 @@ test("Ride Requests reconcile a Load more request that overlaps automatic refres
   };
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
       React.createElement(RideRequestsPage),
     ),
@@ -1695,7 +1696,7 @@ test("Ride gateway refresh removes inactive previews and retains its Matchday fi
   };
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
       React.createElement(RideGatewayPage, { context: "MATCHDAY" }),
     ),
@@ -1747,9 +1748,10 @@ test("recent Ride request preview refresh leaves the creation form draft intact"
       );
     return Response.json({});
   };
+  await (await import("@hooma/ui/i18n")).prepareInterfaceOverlay("play", "en");
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
       React.createElement(RideRequestCreatePage),
     ),
@@ -1878,7 +1880,7 @@ test("My Rides refresh updates lifecycle state while preserving loaded history p
   };
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
       React.createElement(RideMinePage),
     ),
@@ -1945,7 +1947,7 @@ test("direct Ride Request editing is locked when an OPEN record has expired by t
   };
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://localhost" } },
       React.createElement(RideRequestCreatePage, { requestId: request.id }),
     ),
@@ -2053,7 +2055,7 @@ async function renderSignedOutOffer(options) {
   };
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       {
         transport: {
           baseUrl: "http://localhost",

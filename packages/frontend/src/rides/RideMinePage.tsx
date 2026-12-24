@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   RideMine,
@@ -455,13 +456,13 @@ function RideMineContent() {
                               <span>{offer.participationCount} passenger updates</span>
                             </span>
                             <span className="ride-recent-card__actions">
-                              <a className="ride-link" href={`/rides/offers/${offer.id}`}>
+                              <Link className="ride-link" to={`/rides/offers/${offer.id}`}>
                                 Manage offer
-                              </a>
+                              </Link>
                               {canEditOffer(offer) ? (
-                                <a className="ride-link" href={`/rides/offers/${offer.id}/edit`}>
+                                <Link className="ride-link" to={`/rides/offers/${offer.id}/edit`}>
                                   Edit offer
-                                </a>
+                                </Link>
                               ) : (
                                 <span className="muted">Read-only</span>
                               )}
@@ -512,20 +513,20 @@ function RideMineContent() {
                               />
                             </span>
                             <span className="ride-recent-card__actions">
-                              <a
+                              <Link
                                 className="ride-link"
-                                href={`/rides/requests/${encodeURIComponent(request.id)}`}
+                                to={`/rides/requests/${encodeURIComponent(request.id)}`}
                               >
                                 View request
-                              </a>
+                              </Link>
                               {canEditRequest(request, clock) ? (
                                 <>
-                                  <a
+                                  <Link
                                     className="ride-link"
-                                    href={`/rides/requests/${request.id}/edit`}
+                                    to={`/rides/requests/${request.id}/edit`}
                                   >
                                     Edit request
-                                  </a>
+                                  </Link>
                                   {isDriverSelectionRequest(request) ? null : (
                                     <button
                                       className="ride-link"
@@ -675,9 +676,9 @@ function PassengerTripCard({
         <RideHistoryIcon />
       </span>
       <span className="ride-recent-card__body">
-        <a href={`/rides/offers/${participation.offer.id}`}>
+        <Link to={`/rides/offers/${participation.offer.id}`}>
           <strong>{destinationLabel(participation.offer.destination)}</strong>
-        </a>
+        </Link>
         <span>
           {rideContextLabel(participation.offer.context)} · {participation.status} ·{" "}
           {formatRideTime(participation.offer.departureAt)}

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 export type RideChoiceOption = {
   readonly id: string;
   readonly title: string;
@@ -22,7 +23,7 @@ export function RideChoiceSwitch({
   readonly onSelect?: (id: string) => void;
 }) {
   return (
-    <nav className="ride-segmented" aria-label={label}>
+    <nav className="play-options play-options--switch" aria-label={label}>
       {options.map((option) => {
         const selected = option.id === selectedId;
         const body = (
@@ -32,19 +33,19 @@ export function RideChoiceSwitch({
           </>
         );
         return option.href ? (
-          <a
+          <Link
             key={option.id}
-            className="ride-segmented__option"
-            href={option.href}
+            className="play-option"
+            to={option.href}
             aria-current={selected ? "true" : undefined}
           >
             {body}
-          </a>
+          </Link>
         ) : (
           <button
             key={option.id}
             type="button"
-            className="ride-segmented__option"
+            className="play-option"
             aria-pressed={selected}
             onClick={() => onSelect?.(option.id)}
           >

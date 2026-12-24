@@ -52,7 +52,7 @@ test("Ride PageBanner actions keep approved IA and phone-first button layout", (
   assert.equal(rideEnglish.browseOffers, "Browse Offers");
   assert.match(gateway, /t\("myRides"\)/);
   assert.equal(rideEnglish.myRides, "My Rides");
-  assert.match(gateway, /href="\/rides\/mine"/);
+  assert.match(gateway, /to="\/rides\/mine"/);
   const actionsSource = gateway.slice(
     gateway.indexOf("function RidePageBannerActions"),
     gateway.indexOf("function RideRecentOffers"),
@@ -140,9 +140,9 @@ test("Ride hub shows Match Day, Places, Pick Me Up, the Share a Ride panel and O
 
   // Live shortcuts link into existing canonical workflows only.
   assert.match(grid, /href: "\/rides\/request\?context=MATCHDAY&shortcut=match-day"/);
-  assert.match(grid, /href=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
+  assert.match(grid, /to=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
   // Request a Ride is the ordinary request form, carrying the same scope.
-  assert.match(grid, /href=\{`\/rides\/request\$\{scopedQuery\}`\}/);
+  assert.match(grid, /to=\{`\/rides\/request\$\{scopedQuery\}`\}/);
   // On My Way is the only GENERAL offer preset on the hub.
   assert.match(grid, /href: "\/rides\/offers\/new\?context=GENERAL&shortcut=on-my-way"/);
   assert.match(grid, /href: "\/rides\/request\?context=GENERAL&shortcut=hooma-places"/);
@@ -234,9 +234,7 @@ test("Drive shortcut grid keeps two columns at 360px and 320px, and inactive car
 
 test("Ride wrappers around inner cards drop the redundant global panel treatment", () => {
   const css = source("packages/frontend/src/rides/rides.css");
-  const rule = css.slice(
-    css.indexOf(".ride-page :is(.ride-form--sectioned, .ride-home-panel).panel"),
-  );
+  const rule = css.slice(css.indexOf(".ride-page .ride-home-panel.panel"));
   const body = rule.slice(rule.indexOf("{"), rule.indexOf("}"));
   for (const declaration of [
     /border:\s*0/,
@@ -249,11 +247,11 @@ test("Ride wrappers around inner cards drop the redundant global panel treatment
   }
   assert.doesNotMatch(body, /margin|width|max-width|display/);
 
-  // The structural <form> wrappers remain; only the marker class was added.
+  // Create and edit forms sit on the Play form surface, not inside a panel.
   for (const page of ["RideOfferCreatePage", "RideRequestCreatePage"]) {
     assert.match(
       source(`packages/frontend/src/rides/${page}.tsx`),
-      /<form className="ride-form ride-form--sectioned panel" onSubmit=\{submit\}>/,
+      /<form className="play-form play-form--page" onSubmit=\{submit\}>/,
     );
   }
   // Content cards that hold text or rows directly keep their panel treatment.

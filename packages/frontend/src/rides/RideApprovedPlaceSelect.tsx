@@ -69,9 +69,10 @@ export function RideApprovedPlaceSelect({
 }) {
   const { places, loading } = useApprovedPlaces(source, requireCoordinates);
   return (
-    <label className="ride-field">
+    <label className="play-field">
       <span>{label}</span>
       <select
+        className="play-input"
         value={value}
         required
         onChange={(event) =>

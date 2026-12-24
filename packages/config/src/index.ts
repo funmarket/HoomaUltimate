@@ -41,6 +41,13 @@ const apiEnvironmentSchema = z
     API_RATE_LIMIT_WHISTLE_READ_MAX_REQUESTS: z.coerce.number().int().positive().default(600),
     API_RATE_LIMIT_WHISTLE_WRITE_MAX_REQUESTS: z.coerce.number().int().positive().default(120),
     API_RATE_LIMIT_DISCOVERY_MAX_REQUESTS: z.coerce.number().int().positive().default(600),
+    // WhatsApp number verification for Ride drivers. Off unless all three are set.
+    WHATSAPP_VERIFY_NUMBER: z
+      .string()
+      .regex(/^(\d{8,15})?$/)
+      .optional(),
+    WHATSAPP_APP_SECRET: z.string().optional(),
+    WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
     API_RATE_LIMIT_LOCATION_MAX_REQUESTS: z.coerce.number().int().positive().default(30),
     API_TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
     WEB_ORIGIN: z.string().url().default("http://localhost:5173"),
