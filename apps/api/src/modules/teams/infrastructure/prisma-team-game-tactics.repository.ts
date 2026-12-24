@@ -3,6 +3,7 @@ import type { FootballFormatInput } from "@hooma/contracts";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import type { TeamGameFormationInput, TeamGameSide } from "@hooma/contracts/team-games";
 import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
+import { gameFormationError } from "../domain/team-game-formation-policy.js";
 import type {
   TeamGameTacticsGame,
   TeamGameTacticsRepository,
@@ -44,6 +45,44 @@ const formationSelect = {
   },
   bench: { orderBy: { sortOrder: "asc" }, select: { participantId: true, sortOrder: true } },
 } satisfies Prisma.TeamGameFormationSelect;
+
+/** Read after the game row is locked, so a size change cannot slip in before the write. */
+async function readGameFormat(tx: Prisma.TransactionClient, gameId: string) {
+  const { format } = await tx.teamGame.findUniqueOrThrow({
+    where: { id: gameId },
+    select: { format: true },
+  });
+  return format;
+}
+
+/**
+ * A lineup published for the old size must be published again, even if the size later returns.
+ * The published version stays as history; its copy, players included, becomes the current draft.
+ */
+async function reopenPublishedFormations(tx: Prisma.TransactionClient, gameId: string) {
+  const published = await tx.teamGameFormation.findMany({
+    where: { gameId, isCurrent: true, published: true },
+    select: { ...formationSelect, teamId: true, createdByUserId: true },
+  });
+  for (const version of published) {
+    await tx.teamGameFormation.update({ where: { id: version.id }, data: { isCurrent: false } });
+    await tx.teamGameFormation.create({
+      data: {
+        gameId,
+        teamId: version.teamId,
+        side: version.side,
+        createdByUserId: version.createdByUserId,
+        name: version.name,
+        formation: version.formation,
+        matchFormat: version.matchFormat,
+        published: false,
+        isCurrent: true,
+        slots: { create: version.slots },
+        bench: { create: version.bench },
+      },
+    });
+  }
+}
 
 export class PrismaTeamGameTacticsRepository implements TeamGameTacticsRepository {
   constructor(private readonly db: PrismaClient) {}
@@ -92,12 +131,14 @@ export class PrismaTeamGameTacticsRepository implements TeamGameTacticsRepositor
   changeFormat(gameId: string, format: FootballFormatInput): Promise<boolean> {
     return this.db.$transaction(async (tx) => {
       await requireOpenTeamGame(tx, gameId);
+      if ((await readGameFormat(tx, gameId)) === format) return true;
       const officiating = await tx.teamGameOfficiatingAgreement.findUnique({
         where: { gameId },
         select: { frozenRoster: true },
       });
       if (officiating?.frozenRoster) return false;
       await tx.teamGame.update({ where: { id: gameId }, data: { format } });
+      await reopenPublishedFormations(tx, gameId);
       return true;
     });
   }
@@ -127,6 +168,8 @@ export class PrismaTeamGameTacticsRepository implements TeamGameTacticsRepositor
     };
     return this.db.$transaction(async (tx) => {
       await requireOpenTeamGame(tx, gameId);
+      if ((await readGameFormat(tx, gameId)) !== formation.matchFormat)
+        throw gameFormationError("FORMAT_MISMATCH");
       const current = await tx.teamGameFormation.findFirst({
         where: { gameId, side, isCurrent: true },
         select: { id: true, published: true },
