@@ -59,6 +59,11 @@ const placements = [
     placementId: "ATHLETES_TOP",
     forbidden: ["athletes-hero--hub", "athletes-hero__banner"],
   },
+  {
+    path: "packages/frontend/src/arena/SportingArenaPage.tsx",
+    placementId: "ARENA_TOP",
+    forbidden: ["gamers-hero"],
+  },
 ];
 
 test("all canonical public roots have exactly one PageBanner page-top owner", () => {

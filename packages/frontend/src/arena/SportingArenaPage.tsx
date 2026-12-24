@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
+import { PageBanner } from "../page-banner/PageBanner";
 import { ReadyTrainings } from "../training/ReadyTrainings";
 import { ArenaEnrollmentPanel } from "./ArenaEnrollmentPanel";
 const ArenaChallengesPanel = lazy(() =>
@@ -69,14 +70,8 @@ export function SportingArenaPage({
 
   return (
     <div className="page gamers-page gamers-home-page">
-      <div className="hooma-lane--media">
-        <header className="gamers-hero panel">
-          <h1>HOOMA ARENA</h1>
-          <a className="gamer-back-link" href="/gamers?view=gaming">
-            Gaming history &amp; games
-          </a>
-        </header>
-      </div>
+      <h1 className="sporting-arena-title">HOOMA Arena</h1>
+      <PageBanner placementId="ARENA_TOP" className="page-banner--arena" />
       <div className="hooma-lane--nav">
         <div className="sporting-arena-nav">
           <nav className="sporting-arena-primary" aria-label="Arena sections">
@@ -189,6 +184,11 @@ export function SportingArenaPage({
           )}
         </div>
       )}
+      <div className="hooma-lane--content">
+        <a className="sporting-arena-gaming" href="/gamers?view=gaming">
+          Gaming history &amp; games
+        </a>
+      </div>
     </div>
   );
 }

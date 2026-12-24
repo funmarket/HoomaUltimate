@@ -12,6 +12,7 @@ export const PAGE_BANNER_PLACEMENT_IDS = [
   "GEAR_UP_TOP",
   "RIDE_TOP",
   "ATHLETES_TOP",
+  "ARENA_TOP",
 ] as const;
 
 export const PAGE_BANNER_MAX_SLIDES = 3;

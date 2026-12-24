@@ -21,6 +21,7 @@ test("PageBanner contracts expose the approved page placements and slide limit",
     "GEAR_UP_TOP",
     "RIDE_TOP",
     "ATHLETES_TOP",
+    "ARENA_TOP",
   ]);
   assert.equal(PAGE_BANNER_MAX_SLIDES, 3);
 });

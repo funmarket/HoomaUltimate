@@ -27,6 +27,7 @@ test("initial route preparation resolves all canonical PageBanner roots and the 
     ["/requests", "REQUESTS_TOP"],
     ["/athletes/gear-up", "GEAR_UP_TOP"],
     ["/rides", "RIDE_TOP"],
+    ["/gamers", "ARENA_TOP"],
   ] as const) {
     assert.equal(pageBannerPlacementForPath(path, destinations), placement, path);
   }

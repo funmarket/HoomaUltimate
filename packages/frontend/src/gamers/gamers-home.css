@@ -286,3 +286,22 @@
 .sporting-enrollment-sports label {
   min-height: 44px;
 }
+
+/* The managed banner is Arena's only page-top picture, so its title is for screen readers. */
+.sporting-arena-title {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sporting-arena-gaming {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 48px;
+  color: var(--hooma-palette-text);
+  font-weight: 700;
+}

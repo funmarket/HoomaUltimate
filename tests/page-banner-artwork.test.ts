@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PAGE_BANNER_PLACEMENT_IDS } from "@hooma/contracts/page-banner";
 import {
   createArtworkPreparation,
   reuseArtworkUrls,
@@ -239,10 +240,10 @@ test("decode rejection releases preparation and permits a later attempt", async 
   resources.clear();
 });
 
-test("retention evicts and settles the oldest preparation beyond eleven placements", async () => {
+test("retention evicts and settles the oldest preparation beyond one per placement", async () => {
   const fake = images();
   const resources = createArtworkPreparation({ createImage: fake.createImage });
-  const pending = Array.from({ length: 12 }, (_, index) =>
+  const pending = Array.from({ length: PAGE_BANNER_PLACEMENT_IDS.length + 1 }, (_, index) =>
     resources.prepare(response(`PLACEMENT_${index}`), 390, "background"),
   );
   await pending[0];

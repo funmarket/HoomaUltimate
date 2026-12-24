@@ -323,8 +323,8 @@ test("provider preparation is once per API instance even under StrictMode effect
       ),
     ),
   );
-  await waitFor(() => assert.equal(placements.length, 11));
-  assert.equal(new Set(placements).size, 11);
+  await waitFor(() => assert.equal(placements.length, 12));
+  assert.equal(new Set(placements).size, 12);
 });
 
 test("direct entry starts metadata reads for all approved placements before passive effects", () => {
@@ -340,6 +340,7 @@ test("direct entry starts metadata reads for all approved placements before pass
     "GEAR_UP_TOP",
     "RIDE_TOP",
     "ATHLETES_TOP",
+    "ARENA_TOP",
   ] as const;
 
   for (const placementId of placements) {
