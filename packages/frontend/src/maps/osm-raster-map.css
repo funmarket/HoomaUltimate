@@ -183,13 +183,15 @@
   gap: 12px;
 }
 
-.osm-map-section .maplibregl-ctrl-attrib {
-  color: #222;
-  background: #fffe;
+.osm-credit {
+  margin: 4px 0 0;
+  color: var(--app-text-secondary);
+  font-size: 11px;
+  text-align: end;
 }
 
-.osm-map-section .maplibregl-ctrl-attrib a {
-  color: #145ca8;
+.osm-credit a {
+  color: inherit;
 }
 
 @keyframes osm-map-loading {

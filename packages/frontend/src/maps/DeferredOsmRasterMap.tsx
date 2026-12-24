@@ -1,5 +1,6 @@
 import type { DrivingRoute } from "@hooma/contracts/geolocation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { OsmCredit } from "./OsmCredit";
 
 export interface OsmRasterMapProps {
   readonly latitude: number;
@@ -70,6 +71,8 @@ export function DeferredOsmRasterMap(props: OsmRasterMapProps) {
           />
         )}
       </div>
+      {/* Route and tile-free maps request no street tiles, so they have nothing to credit. */}
+      {visible && Map && !props.tileFree && !props.routeGeometry ? <OsmCredit /> : null}
     </section>
   );
 }

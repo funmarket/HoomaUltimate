@@ -67,6 +67,20 @@ test("silence is reported once as a gap, and the next fix resumes", (t) => {
   ]);
 });
 
+test("a fix that beats the gap timer after a sleeping screen still reports the gap", (t) => {
+  const f = fixture(t);
+  f.fix(36.1);
+  // The clock moved while the page slept; its timers have not run.
+  t.mock.timers.setTime(120_000);
+  f.fix(36.2);
+  assert.deepEqual(f.events, [
+    ["fix", 36.1],
+    ["gap", 1_000],
+    ["resume", 36.2],
+    ["fix", 36.2],
+  ]);
+});
+
 test("a timeout is reported and following continues; a refusal ends it", (t) => {
   const f = fixture(t);
   f.watch()[2]("TIMEOUT");

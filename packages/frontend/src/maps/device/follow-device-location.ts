@@ -66,6 +66,11 @@ export function startFollowing(
       const result = readDevicePosition(position, Date.now(), startedAt, maximumAccuracyMeters);
       if (!result.ok || (lastAt !== undefined && result.location.acquiredAt <= lastAt)) return;
       const { location } = result;
+      // A page that slept can deliver a fix before its gap timer has had a chance to run.
+      if (!inGap && lastAt !== undefined && location.acquiredAt - lastAt > gapAfterMs) {
+        inGap = true;
+        handlers.onGap(lastAt);
+      }
       lastAt = location.acquiredAt;
       clearTimeout(gapTimer);
       gapTimer = setTimeout(() => {

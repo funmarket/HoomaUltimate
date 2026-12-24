@@ -67,6 +67,9 @@ test("OSM maps share one renderer across Places, Pitch and Ride", () => {
   const mapCss = source("packages/frontend/src/maps/osm-raster-map.css");
   assert.match(style, /https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png/);
   assert.match(style, /attribution:/);
+  // The credit is our own line under each map box, so MapLibre draws none inside it.
+  assert.match(style, /attributionControl: false/);
+  assert.match(deferred, /<\/div>\s*(\{\/\*.*?\*\/\}\s*)?\{[^}]*<OsmCredit \/>/s);
   assert.match(mapCss, /\.osm-map-canvas\s*\{[^}]*height:\s*clamp\(280px,\s*42vw,\s*440px\)/s);
   // The renderer is loaded lazily from many pages, so it must bring its own sizing stylesheet.
   assert.match(renderer, /import "\.\/osm-raster-map\.css";/);

@@ -99,7 +99,7 @@ const { TrackDrawing } = await import("../packages/frontend/src/maps/TrackDrawin
 
 const at = (latitude, longitude = 10) => ({ latitude, longitude });
 const fix = (latitude) => ({ coordinates: at(latitude), accuracyMeters: 8 });
-const props = (extra) => ({ label: "Your run", segments: [], follow: true, ...extra });
+const props = (extra) => ({ label: "Live run", segments: [], follow: true, ...extra });
 const element = (extra) => React.createElement(LiveTrackMap, props(extra));
 const line = (map) => map.sources.get("hooma-live-track").data.geometry.coordinates;
 
@@ -124,6 +124,8 @@ test("a live run extends one line, follows the runner and never refits", async (
     await waitFor(() => assert.equal(maps.length, 1));
     const [map] = maps;
     assert.deepEqual(map.options.center, [10, 36]);
+    const credit = view.getByRole("link", { name: "OpenStreetMap contributors" });
+    assert.equal(view.container.querySelector(".osm-map-canvas").contains(credit), false);
     view.rerender(
       element({
         current: fix(36.2),
