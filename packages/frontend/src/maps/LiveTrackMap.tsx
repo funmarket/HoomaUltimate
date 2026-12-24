@@ -1,5 +1,6 @@
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { OsmCredit } from "./OsmCredit";
 
 export interface LiveTrackMapProps {
   readonly label: string;
@@ -47,6 +48,7 @@ export function LiveTrackMap(props: LiveTrackMapProps) {
       ) : (
         <div className="osm-map-message">{props.waiting}</div>
       )}
+      {!failed && located && Canvas ? <OsmCredit /> : null}
     </section>
   );
 }
