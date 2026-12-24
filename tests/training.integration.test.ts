@@ -115,14 +115,14 @@ test("the training card is private, safe to repeat and bounded", async (t) => {
 
     await t.test("a phone clock that runs ahead does not lose the training", async () => {
       const person = await register();
-      const hour = 3_600_000;
+      const ahead = Date.now() + 3_600_000;
       const response = await call(
         person,
         "/sessions",
         "POST",
         session({
-          startedAt: new Date(Date.now() + hour).toISOString(),
-          endedAt: new Date(Date.now() + hour + 600_000).toISOString(),
+          startedAt: new Date(ahead).toISOString(),
+          endedAt: new Date(ahead + 600_000).toISOString(),
         }),
       );
       assert.equal(response.status, 201, await response.clone().text());
