@@ -3,7 +3,7 @@ import {
   readViewerMatchStats,
 } from "../modules/officiating/application/player-match-records.js";
 import { createSportingRecords } from "./sporting-records.js";
-import { createPlayHoomaScoreReader } from "./play-hooma-score.js";
+import { createPlayerSportingRead, createPlayHoomaScoreReader } from "./play-hooma-score.js";
 import { teamGameRefereeBoard } from "./team-game-referee-board.js";
 import { appointRefereeOnPlayCreation } from "../modules/officiating/infrastructure/prisma-referee-board.store.js";
 import { playRefereeBoard, playRefereeInvites } from "./play-referee-board.js";
@@ -291,12 +291,23 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     mediaStorageScope ?? null,
   );
+  const tournamentRepository = new PrismaTournamentRepository(database, fixtureOfficiationGuard());
+  const tournamentBoardStore = createTournamentBoardStore(database, tournamentRepository);
+  const teamGameOfficiating = teamGameRefereeBoard(
+    database,
+    process.env.OFFICIATING_CONFIRMATION_ENABLED === "true",
+  );
+  const readPlayerSporting = createPlayerSportingRead(
+    database,
+    teamGameOfficiating.store,
+    tournamentBoardStore,
+  );
   const identityRepository = new PrismaIdentityRepository(
     database,
     publicTeamWhere(),
     (userId) => countPublicPlayOrganizerGames(database, userId),
     (userId) => playAttendanceTotals(database, userId),
-    createPlayHoomaScoreReader(database),
+    createPlayHoomaScoreReader(readPlayerSporting),
   );
   const webSessionActivity = new PrismaWebSessionActivity(database);
   const identityService = new IdentityService(
@@ -612,8 +623,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     platformAdminService,
   );
-  const tournamentRepository = new PrismaTournamentRepository(database, fixtureOfficiationGuard());
-  const tournamentBoardStore = createTournamentBoardStore(database, tournamentRepository);
   const tournamentService = new TournamentService(
     tournamentRepository,
     tournamentTeamsPort(teamService, database),
@@ -640,16 +649,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const refereeCenter = new PrismaRefereeCenter(database, (ids) =>
     teamService.publicIdentities(ids),
   );
-  const teamGameOfficiating = teamGameRefereeBoard(
-    database,
-    process.env.OFFICIATING_CONFIRMATION_ENABLED === "true",
-  );
   const sportingRecords = createSportingRecords(
     database,
     teamService,
-    tournamentService,
     teamGameOfficiating.store,
-    tournamentBoardStore,
+    readPlayerSporting,
   );
   const playRepository = new PrismaPlayPlayerListingRepository(database);
   const playService = new PlayService(

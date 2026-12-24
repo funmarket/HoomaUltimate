@@ -13,6 +13,8 @@ import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { PrismaTeamChallengeAcceptanceRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-challenge-acceptance.repository.js";
 import { expireRefereeBoards } from "../apps/worker/src/officiating/expire-referee-boards.js";
 import { completeFinishedTeamGames } from "../apps/worker/src/teams/team-game-completion.js";
+import { createFixtureSportingRecords } from "../apps/api/src/bootstrap/fixture-sporting-records.js";
+import { playerScoreReader } from "./helpers/player-score.js";
 import { makeTeamMatchReady } from "./helpers/team-match-ready.js";
 
 const db = getDatabaseClient();
@@ -27,7 +29,8 @@ const config = loadApiConfig({
 test("TeamGame officiating over HTTP: dual consent, frozen lineup, official result and abandoned closure", async (t) => {
   const previous = process.env.OFFICIATING_CONFIRMATION_ENABLED;
   process.env.OFFICIATING_CONFIRMATION_ENABLED = "true";
-  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  const container = createContainer(config);
+  const server = createApp(config, container).listen(0, "127.0.0.1");
   t.after(async () => {
     if (previous === undefined) delete process.env.OFFICIATING_CONFIRMATION_ENABLED;
     else process.env.OFFICIATING_CONFIRMATION_ENABLED = previous;
@@ -39,6 +42,7 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   const address = server.address();
   assert.ok(address && typeof address === "object");
   const origin = `http://127.0.0.1:${address.port}`;
+  const playerScore = playerScoreReader(db, container, origin);
   const suffix = randomUUID().slice(0, 8);
   const session = async (role: string) => {
     const username = `tg_${role}_${suffix}`;
@@ -706,6 +710,8 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   });
   const original = playedBoard.timeline.find((event) => event.kind === "GOAL")!;
   const assister = playedBoard.lineup.home.players[1]!.userId;
+  // A side-only goal credits nobody. Columns: score, goals, yellow, red, live matches.
+  assert.deepEqual(await playerScore(scorer), [50, 0, 0, 0, 1]);
   const correction = {
     kind: "GOAL",
     side: "HOME",
@@ -734,6 +740,21 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     }),
     1,
   );
+  assert.deepEqual(await playerScore(scorer), [75, 1, 0, 0, 1], "counts before Full Time");
+  for (const card of [
+    { side: "HOME", playerUserId: null, cardKind: "YELLOW" },
+    { side: "HOME", playerUserId: scorer, cardKind: "YELLOW" },
+    { side: "HOME", playerUserId: assister, cardKind: "RED" },
+  ])
+    playedBoard = await journey.command(referee, "events", {
+      kind: "CARD",
+      ...card,
+      foulEventId: null,
+      commandKey: randomUUID(),
+      expectedRevision: playedBoard.revision,
+    });
+  assert.deepEqual(await playerScore(scorer), [62, 1, 1, 0, 1]);
+  assert.deepEqual(await playerScore(assister), [33, 0, 0, 1, 1]);
   const liveTeam = (await call(homeCoach, `/officiating/records/teams/${teams[0]!.id}`)) as Record<
     string,
     number
@@ -807,11 +828,20 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     },
     409,
   );
+  const reassigned = await journey.command(referee, "events", {
+    ...correction,
+    playerUserId: assister,
+    assistUserId: null,
+    commandKey: randomUUID(),
+    expectedRevision: review.revision,
+  });
+  assert.deepEqual(await playerScore(scorer), [43, 0, 1, 0, 1]);
+  assert.deepEqual(await playerScore(assister), [55, 1, 0, 1, 1]);
   const reviewCorrection = {
     ...correction,
     assistUserId: null,
     commandKey: randomUUID(),
-    expectedRevision: review.revision,
+    expectedRevision: reassigned.revision,
   };
   await call(homeCoach, `${journey.path}/events`, reviewCorrection, 403);
   const revised = await journey.command(referee, "events", reviewCorrection);
@@ -825,10 +855,33 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
     { ...seal, expectedRevision: review.revision },
     409,
   );
-  const [finished, replay] = await Promise.all([
-    journey.command(referee, "period", seal),
-    journey.command(referee, "period", seal),
-  ]);
+  assert.deepEqual(await playerScore(scorer), [62, 1, 1, 0, 1]);
+  // Seal while a read already holds the live Board: that read must return the official row only.
+  let sealing: Promise<Awaited<ReturnType<typeof journey.command>>[]> | undefined;
+  const { store } = container.teamGameOfficiating;
+  const sealingStore: typeof store = Object.create(store);
+  sealingStore.readBoard = async (gameId) => {
+    const snapshot = await store.readBoard(gameId);
+    if (gameId === played.id) {
+      sealing ??= Promise.all([
+        journey.command(referee, "period", seal),
+        journey.command(referee, "period", seal),
+      ]);
+      await sealing;
+    }
+    return snapshot;
+  };
+  const racing = await createFixtureSportingRecords(db, sealingStore, store)(scorer);
+  assert.ok(sealing);
+  const [finished, replay] = await sealing;
+  assert.ok(finished && replay);
+  assert.equal(racing.live.filter(({ matchId }) => matchId === played.id).length, 0);
+  assert.deepEqual(
+    racing.final.map(({ matchId, goals, yellowCards }) => [matchId, goals, yellowCards]),
+    [[played.id, 1, 1]],
+  );
+  assert.deepEqual(await playerScore(scorer), [62, 1, 1, 0, 0], "sealing never counts twice");
+  assert.deepEqual(await playerScore(assister), [33, 0, 0, 1, 0]);
   assert.equal(finished.report?.status, "CONFIRMED");
   assert.equal(replay.report?.factsDigest, finished.report?.factsDigest);
   assert.equal(finished.viewer.canCorrectReview, false);
