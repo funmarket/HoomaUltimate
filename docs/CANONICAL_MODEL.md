@@ -1233,7 +1233,7 @@ G3 challenge rules:
 - The client names a new `TrainingSet` with a UUID, so its save can be repeated. An id that belongs to another athlete reads as not found. An athlete-scoped transaction lock holds the limits of 30 sets and 365 sessions.
 - Times come from the athlete's phone. A session that ends before it starts or lasts over 24 hours is refused. One from a clock that runs ahead is moved back to the present and keeps its length.
 - The training in progress and unsent saves live in the browser's storage under the account id.
-- `packages/frontend/src/training/exercises.ts` owns the built-in exercises and `routines.ts` the routines made from them. The contract holds only the exercise ids.
+- `packages/frontend/src/training/exercises.ts` owns the built-in exercises and `routines.ts` the routines made from them. The contract holds only the exercise ids. `figure/poses.ts` owns which pictures show an exercise; the files are in `apps/web/public/training`, and a changed picture gets a new name because phones keep the ones they have shown.
 - The browser also keeps the id of the last account the server confirmed (`hooma-offline-owner`). While the server cannot be reached it names whose training this is. It is not a session: no request carries it, and unsent saves go out only once the server confirms that account.
 
 ## EA SPORTS FC Mobile match-session bridge

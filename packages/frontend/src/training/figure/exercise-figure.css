@@ -6,6 +6,8 @@
   inline-size: 100%;
   aspect-ratio: 2;
   pointer-events: none;
+  /* A thin edge, so dark clothes stay visible on a dark page. */
+  filter: drop-shadow(0 0 1px color-mix(in srgb, currentColor 60%, transparent));
 }
 
 .exercise-figure[data-standing="true"] {

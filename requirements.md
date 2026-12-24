@@ -1095,13 +1095,16 @@ Only current authorized members may access the future private ULTRAS Whistle Boa
 
 Every member has a private training card at `/gamers/training`, opened from Arena and from the Athlete Card. Only the athlete can read, change or delete it. It has no heart rate or other sensor feature.
 
-- Arena lists ready trainings that start with one tap. Nothing is requested until one is opened. A visitor sees them and is asked to sign in to train.
+- Arena offers training at home, a run outdoors and two routines that are new each week. Nothing is requested until one is opened. A visitor sees the home trainings and is asked to sign in to train.
+- Training at home needs no equipment. The athlete chooses who shows it (women or men), what for, how long and how hard; the phone remembers this and HOOMA never receives it. A routine starts with one tap, or opens to be changed first. An exercise can be swapped for another of the same muscles until something of it has counted.
+- Pictures of one woman and one man show the exercises, in every place at the same size. An exercise without its pictures shows its name and tip. With reduced motion the start and end stand side by side.
+- A run outdoors opens on the street map with the route, time, distance and pace. The athlete can change to large numbers. Without a signal the route is drawn alone.
 - Building your own takes two screens, exercises then amounts, with the result always in view. A training holds 1 to 12 exercises, 1 to 20 rounds and up to 10 minutes of rest between rounds. Each exercise is counted (1 to 500), timed (5 seconds to 1 hour) or run on a stopwatch, and may be the athlete's own.
 - While training, a tap counts or pauses. Finishing a counted exercise without a tap records its target; leaving an exercise early keeps what was done.
 - Timers follow real time through a locked phone or a closed app. Going back never ends a training: it is offered again. A finished training is saved only when the athlete chooses to.
 - A training finished without a connection stays on the phone under that account and is sent the next time that account opens training online.
 - After Arena has been opened once with a signal, it opens and trains without one, for the account last confirmed on that phone. Without a signal every other page leads to Arena, which says so plainly. Nothing is sent until HOOMA confirms that same account, and signing out forgets it. With a signal, HOOMA always opens its newest version.
-- Building your own offers forty exercises that need no equipment.
+- Building your own offers forty exercises.
 - A member keeps up to 30 trainings and the newest 365 sessions. History keeps what was trained even after that training is changed or deleted.
 - People must not be led through a run of screens without a purpose: content that can be started comes first, and a form opens only when it is wanted (owner direction, 24 December 2026).
 
