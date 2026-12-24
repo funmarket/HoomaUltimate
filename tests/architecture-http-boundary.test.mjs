@@ -115,7 +115,12 @@ const hardenedImports = [
       "../../events/application/event.service.js",
       "../../gamers/application/gamer.service.js",
       "../../notifications/application/user-notification.service.js",
-      "../../rides/application/ride.service.js",
+      "../../rides/application/ride-location.service.js",
+      "../../rides/application/ride-mine.service.js",
+      "../../rides/application/ride-offer.service.js",
+      "../../rides/application/ride-participation.service.js",
+      "../../rides/application/ride-request.service.js",
+      "../../rides/application/ride-vehicle-photo.service.js",
     ],
   ],
 ];
@@ -169,7 +174,7 @@ test("architecture check allows every hardened narrow capability and concrete co
       import { PlaceService } from "../modules/places/application/place.service.js";
       import { EventService } from "../modules/events/application/event.service.js";
       import { GamerService } from "../modules/gamers/application/gamer.service.js";
-      import { RideService } from "../modules/rides/application/ride.service.js";
+      import { RideRequestService } from "../modules/rides/application/ride-request.service.js";
       import { UserNotificationService } from "../modules/notifications/application/user-notification.service.js";
     `,
   });

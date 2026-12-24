@@ -1157,7 +1157,12 @@ function createServiceFixture(locationProvider: LocationProvider | null = null) 
   const mapLocations = new FakeRideDestinationMapLocationReader();
   const pitches = new FakeRidePitchEligibilityReader();
   const journey = new RideJourneyValidator(events, places, pitches);
-  const offerService = new RideOfferService(offers, journey, userPresentations);
+  const offerService = new RideOfferService(
+    offers,
+    journey,
+    userPresentations,
+    communityMemberships,
+  );
   const locationService = new RideLocationService(offerService, locationProvider, mapLocations);
   const vehiclePhotoService = new RideVehiclePhotoService(
     offers,
@@ -1165,7 +1170,7 @@ function createServiceFixture(locationProvider: LocationProvider | null = null) 
     vehiclePhotos,
     storage,
   );
-  const requestService = new RideRequestService(requests, communityMemberships, journey);
+  const requestService = new RideRequestService(requests, communityMemberships, journey, offers);
   const participationService = new RideParticipationService(offers, participations, meetingPoints);
   return {
     locationService,

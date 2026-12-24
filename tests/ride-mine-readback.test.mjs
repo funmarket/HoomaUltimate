@@ -66,10 +66,12 @@ test("Ride My Rides repository queries stay Ride-owned and indexed actor fields"
   assert.match(rideParticipationRepository, /listForPassenger\(\s*passengerUserId/);
   assert.match(rideParticipationRepository, /where: \{ passengerUserId \}/);
   assert.match(rideParticipationRepository, /rideOffer: \{ select: publicRideOfferSelect \}/);
-  assert.doesNotMatch(
-    rideRepository,
-    /db\.user\.|tx\.user\.|db\.userPresentation\.|tx\.userPresentation\./,
-  );
+  for (const repository of [rideRepository, rideRequestRepository, rideParticipationRepository]) {
+    assert.doesNotMatch(
+      repository,
+      /db\.user\.|tx\.user\.|db\.userPresentation\.|tx\.userPresentation\./,
+    );
+  }
   const passengerSelect = rideParticipationRepository.slice(
     rideParticipationRepository.indexOf("const rideParticipationWithOfferSelect"),
     rideParticipationRepository.indexOf("const rideMeetingPointSelect"),
