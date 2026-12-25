@@ -6,6 +6,8 @@ import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
 export { ISO_3166_ALPHA_2_CODES as RIDE_REGISTRATION_COUNTRY_CODES } from "./iso-3166-alpha-2.js";
 
 const idSchema = z.string().trim().min(1);
+/** Matches the stored column width. */
+export const RIDE_TEAM_NAME_MAX_LENGTH = 60;
 const areaLabelSchema = z.string().trim().min(1).max(160);
 const noteSchema = z.string().trim().max(1200).optional().nullable();
 const vehicleFieldSchema = z.string().trim().max(80).optional().nullable();
@@ -537,6 +539,17 @@ export const rideRequestAudienceCommandSchema = z
     { message: "Select at least one community" },
   );
 
+const teamNameSchema = z.string().trim().min(1).max(RIDE_TEAM_NAME_MAX_LENGTH);
+
+/** The two teams of a Match Day stadium ride, as typed. Both names or none. */
+export const rideTeamsSchema = z
+  .object({ teamA: teamNameSchema, teamB: teamNameSchema })
+  .strict()
+  .refine((teams) => teams.teamA.toLowerCase() !== teams.teamB.toLowerCase(), {
+    message: "Enter two different teams",
+    path: ["teamB"],
+  });
+
 export const rideRequestCreateSchema = z.object({
   /** One publish attempt; resending it returns the ride already posted. */
   idempotencyKey: z.string().uuid().optional(),
@@ -546,6 +559,8 @@ export const rideRequestCreateSchema = z.object({
   pickupLocation: ridePickupInputSchema.nullable().optional(),
   matchDayLeg: rideMatchDayLegSchema.optional(),
   endpointPolicy: rideEndpointPolicySchema.optional(),
+  /** Accepted only when the Match Day venue is a stadium. */
+  teams: rideTeamsSchema.optional(),
   desiredDepartureAt: z.string().datetime(),
   passengerCount: z.number().int().positive(),
   compensationTerms: rideRequestCompensationTermsSchema.default({ type: "FREE" }),
@@ -718,6 +733,8 @@ export const rideOfferForOwnerSchema = publicRideOfferSchema.extend({
   originEventId: idSchema.nullable(),
 });
 
+const rideTeamsReadSchema = z.object({ teamA: z.string().min(1), teamB: z.string().min(1) });
+
 export const publicRideRequestSchema = z.object({
   id: idSchema,
   context: rideContextSchema,
@@ -731,6 +748,8 @@ export const publicRideRequestSchema = z.object({
   /** Saved journey direction, enums only: no pickup place, event or coordinates. */
   matchDayLeg: rideMatchDayLegSchema.nullable().optional(),
   endpointPolicy: rideEndpointPolicySchema.nullable().optional(),
+  /** Null: not a stadium ride, or posted before teams were recorded. */
+  teams: rideTeamsReadSchema.nullable().optional(),
   /**
    * The authorized public destination point, present only on a single Request read and only when
    * the destination is eligible and has valid coordinates. Never a pickup or other private point.
@@ -885,6 +904,7 @@ export const rideMineSchema = z.object({
 });
 
 export type RideOfferStatus = z.infer<typeof rideOfferStatusSchema>;
+export type RideTeams = z.infer<typeof rideTeamsSchema>;
 export type RideRequestStatus = z.infer<typeof rideRequestStatusSchema>;
 export type RideRequestAudienceScope = z.infer<typeof rideRequestAudienceScopeSchema>;
 export type RideRequestAudienceCommand = z.infer<typeof rideRequestAudienceCommandSchema>;

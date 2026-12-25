@@ -852,6 +852,113 @@ test("Match Day Off The Game rejects missing, non-pitch and unmapped pickups bef
   assert.equal(fixture.requests.createCalls, 0);
 });
 
+const teams = { teamA: "Espérance", teamB: "Club Africain" };
+const stadiumDestination = {
+  type: "CUSTOM" as const,
+  customDestinationLabel: "Stade",
+  latitude: 36.8,
+  longitude: 10.2,
+};
+const teamsNotAllowed = (error: unknown) =>
+  error instanceof RideError && error.code === "RIDE_TEAMS_STADIUM_ONLY";
+
+test("Match Day teams are stored for a stadium in either direction, and stay optional", async () => {
+  const fixture = createServiceFixture();
+  const stadiumRide = {
+    ...requestCreateInput(),
+    matchDayLeg: "TO_GAME" as const,
+    destination: stadiumDestination,
+  };
+  await fixture.requestService.createRequest("requester-1", { ...stadiumRide, teams });
+  assert.deepEqual(fixture.requests.lastCreateInput?.teams, teams);
+
+  await fixture.requestService.createRequest("requester-1", {
+    ...requestCreateInput(),
+    matchDayLeg: "OFF_GAME",
+    pickupLocation: { label: "Stade, Gate 4", latitude: 36.8, longitude: 10.2 },
+    teams,
+  });
+  assert.deepEqual(fixture.requests.lastCreateInput?.teams, teams);
+
+  // The live form does not send teams yet, so a stadium ride without them is still accepted.
+  await fixture.requestService.createRequest("requester-1", stadiumRide);
+  assert.equal(fixture.requests.lastCreateInput?.teams ?? null, null);
+});
+
+test("Match Day teams are refused on a pitch, a watch Event and an ordinary ride before writing", async () => {
+  const fixture = createServiceFixture();
+  fixture.events.event = watchEvent();
+  fixture.places.place = placeReference({ id: "pitch-place" });
+  fixture.pitches.approvedPitchPlaceIds.add("pitch-place");
+  const rides = [
+    { matchDayLeg: "TO_GAME", destination: { type: "PLACE", placeId: "pitch-place" } },
+    { matchDayLeg: "TO_GAME", destination: { type: "EVENT", eventId: "watch-1" } },
+    // A stadium-looking destination is not the restricted end of an Off The Game ride.
+    {
+      matchDayLeg: "OFF_GAME",
+      destination: stadiumDestination,
+      pickupLocation: { type: "PLACE", placeId: "pitch-place" },
+    },
+    { context: "GENERAL", destination: stadiumDestination },
+  ] as const;
+  for (const ride of rides) {
+    await assert.rejects(
+      () =>
+        fixture.requestService.createRequest("requester-1", {
+          ...requestCreateInput(),
+          ...ride,
+          teams,
+        }),
+      teamsNotAllowed,
+    );
+  }
+  assert.equal(fixture.requests.createCalls, 0);
+});
+
+test("editing keeps, replaces or clears the teams with the stadium they belong to", async () => {
+  const fixture = createServiceFixture();
+  fixture.places.place = placeReference({ id: "pitch-place" });
+  fixture.pitches.approvedPitchPlaceIds.add("pitch-place");
+  fixture.requests.journeyState = {
+    context: "MATCHDAY",
+    matchDayLeg: "TO_GAME",
+    endpointPolicy: null,
+    destination: stadiumDestination,
+    pickup: null,
+  };
+  const edit = (input: Parameters<typeof fixture.requestService.updateRequest>[2]) =>
+    fixture.requestService.updateRequest("requester-1", "request-1", input);
+
+  await edit({ note: "Gate 4" });
+  assert.equal(fixture.requests.lastUpdateInput?.teams, undefined, "an unrelated edit keeps them");
+
+  await edit({ teams });
+  assert.deepEqual(fixture.requests.lastUpdateInput?.teams, teams);
+
+  const pitch = { type: "PLACE" as const, placeId: "pitch-place" };
+  await edit({ destination: pitch });
+  assert.equal(fixture.requests.lastUpdateInput?.teams, null, "leaving the stadium clears them");
+
+  const updates = fixture.requests.updateCalls;
+  await assert.rejects(() => edit({ destination: pitch, teams }), teamsNotAllowed);
+  assert.equal(fixture.requests.updateCalls, updates);
+});
+
+test("the teams contract needs two different, readable names", () => {
+  const parse = (value: unknown) => rideRequestUpdateSchema.safeParse({ teams: value });
+  const parsed = parse({ teamA: "  Espérance ", teamB: "Club Africain" });
+  assert.deepEqual(parsed.data?.teams, teams, "names are trimmed");
+  for (const invalid of [
+    { teamA: "Espérance" },
+    { teamA: "Espérance", teamB: "   " },
+    { teamA: "Espérance", teamB: "espérance " },
+    { teamA: "Espérance", teamB: "x".repeat(61) },
+    null,
+  ]) {
+    assert.equal(parse(invalid).success, false, JSON.stringify(invalid));
+  }
+});
+
 test("ordinary rides keep client coordinates and skip Match Day and pitch checks", async () => {
   const fixture = createServiceFixture();
   const pickupLocation = { label: "Lac 2", latitude: 36.8, longitude: 10.2 };

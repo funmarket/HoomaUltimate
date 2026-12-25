@@ -1127,6 +1127,50 @@ test("Ride request repository persists owner/public state without exposing reque
   }
 });
 
+test("Match Day teams persist, reach every public read, clear, and are stored only as a pair", async () => {
+  const requester = await db.user.create({ data: {} });
+  const teams = { teamA: "Espérance", teamB: "Club Africain" };
+  const input = {
+    context: "MATCHDAY" as const,
+    matchDayLeg: "TO_GAME" as const,
+    destination: {
+      type: "CUSTOM" as const,
+      customDestinationLabel: "Stade Olympique",
+      latitude: 36.8,
+      longitude: 10.2,
+    },
+    pickupAreaLabel: "Ariana",
+    desiredDepartureAt: futureDate(90).toISOString(),
+    passengerCount: 1,
+    expiresAt: futureDate(30).toISOString(),
+  };
+  const request = await requestRepository.create(requester.id, { ...input, teams });
+  // A ride stored before teams existed, or sent by a client that has no fields for them.
+  const legacy = await requestRepository.create(requester.id, input);
+
+  try {
+    assert.deepEqual(request.teams, teams);
+    assert.equal(legacy.teams, null);
+    const listed = await requestRepository.listPublic({ limit: 50 });
+    assert.deepEqual(listed.items.find((item) => item.id === request.id)?.teams, teams);
+    assert.equal(listed.items.find((item) => item.id === legacy.id)?.teams, null);
+    assert.deepEqual((await requestRepository.getPublic(request.id))?.teams, teams);
+
+    const kept = await requestRepository.update(request.id, requester.id, { note: "Gate 4" });
+    assert.deepEqual(kept?.teams, teams);
+    const cleared = await requestRepository.update(request.id, requester.id, { teams: null });
+    assert.equal(cleared?.teams, null);
+
+    await assert.rejects(
+      () => db.rideRequest.update({ where: { id: legacy.id }, data: { teamAName: "Espérance" } }),
+      /RideRequest_teams_pair_check/,
+    );
+  } finally {
+    await db.rideRequest.deleteMany({ where: { requesterUserId: requester.id } });
+    await db.user.deleteMany({ where: { id: requester.id } });
+  }
+});
+
 test("Ride repositories persist and expose context and advertised compensation", async () => {
   const driver = await db.user.create({ data: {} });
   const requester = await db.user.create({ data: {} });
