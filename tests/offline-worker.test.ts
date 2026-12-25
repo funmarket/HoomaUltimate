@@ -100,14 +100,17 @@ async function kept(version = "1") {
 
 test("Arena opens without a signal, and any other page leads there", async () => {
   const { state, worker } = await kept();
-  assert.equal(await (await worker.ask("/gamers?section=arena", visit))!.text(), "new");
+  assert.equal(await (await worker.ask("/arena/training?from=home", visit))!.text(), "new");
   state.network = gone;
-  assert.equal(await (await worker.ask("/gamers", visit))!.text(), "page 1");
-  assert.equal(await (await worker.ask("/gamers/training", visit))!.text(), "page 1");
+  assert.equal(await (await worker.ask("/arena/training", visit))!.text(), "page 1");
   assert.equal(await (await worker.ask("/assets/main-1.js"))!.text(), "new");
-  for (const path of ["/", "/play", "/gamers/games/chess"]) {
+  for (const path of ["/", "/play", "/arena", "/arena/challenges/c1"]) {
     const answer = (await worker.ask(path, visit))!;
-    assert.deepEqual([answer.status, answer.headers.get("location")], [302, "/gamers"], path);
+    assert.deepEqual(
+      [answer.status, answer.headers.get("location")],
+      [302, "/arena/training"],
+      path,
+    );
   }
 });
 
@@ -116,7 +119,7 @@ test("a signal too weak to open Arena counts as none; other pages wait for it", 
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let fail: (reason: Error) => void = () => undefined;
   state.network = () => new Promise((_resolve, reject) => (fail = reject));
-  const arena = worker.ask("/gamers", visit)!;
+  const arena = worker.ask("/arena/training", visit)!;
   let settled = false;
   void worker
     .ask("/play", visit)!
@@ -148,7 +151,7 @@ test("answers from HOOMA's API, other sites and anything sent are never touched"
   assert.equal(worker.ask("/api/v1/training/sets"), undefined);
   assert.equal(worker.ask("/api/public/v1/auth/session", visit), undefined);
   assert.equal(worker.ask("https://telegram.org/js/telegram-web-app.js"), undefined);
-  assert.equal(worker.ask("/gamers", { ...visit, method: "POST" }), undefined);
+  assert.equal(worker.ask("/arena/training", { ...visit, method: "POST" }), undefined);
   assert.equal(worker.ask("/assets/other-page.js"), undefined);
   assert.deepEqual(
     [...stores.values()].flatMap((store) => [...store.keys()]),
@@ -163,14 +166,14 @@ test("a new HOOMA replaces the kept one whole, or not at all", async () => {
   await assert.rejects(next.install());
   assert.deepEqual([...stores.keys()], ["hooma-offline-1"]);
   state.network = gone;
-  assert.equal(await (await worker.ask("/gamers", visit))!.text(), "page 1");
+  assert.equal(await (await worker.ask("/arena/training", visit))!.text(), "page 1");
 
   state.network = () => new Response("newer");
   await next.install();
   await next.activate();
   assert.deepEqual([...stores.keys()], ["hooma-offline-2"]);
   state.network = gone;
-  assert.equal(await (await next.ask("/gamers", visit))!.text(), "page 2");
+  assert.equal(await (await next.ask("/arena/training", visit))!.text(), "page 2");
 });
 
 test("switched off, a phone forgets what it kept", async () => {
@@ -180,7 +183,7 @@ test("switched off, a phone forgets what it kept", async () => {
   await off.activate();
   assert.equal(stores.size, 0);
   assert.equal(off.calls.unregistered, true);
-  assert.equal(off.ask("/gamers", visit), undefined);
+  assert.equal(off.ask("/arena/training", visit), undefined);
 });
 
 test("the build keeps the page's own files and fails when a part is missing", () => {
@@ -189,18 +192,19 @@ test("the build keeps the page's own files and fails when a part is missing", ()
   assert.match(page, /tgWebApp/);
   assert.throws(() => offlinePage("<html></html>"), /Telegram script/);
 
-  const chunk = (facadeModuleId: string, imports: string[] = [], css: string[] = []) => ({
+  const chunk = (moduleId: string, imports: string[] = [], css: string[] = []) => ({
     type: "chunk",
-    fileName: `assets/${facadeModuleId.split("/").at(-1)}`,
-    isEntry: facadeModuleId.endsWith("main.js"),
-    facadeModuleId,
+    fileName: `assets/${moduleId.split("/").at(-1)}`,
+    isEntry: moduleId.endsWith("main.js"),
+    moduleIds: [moduleId],
     imports,
     viteMetadata: { importedCss: new Set(css), importedAssets: new Set<string>() },
   });
   const chunks = [
     chunk("/web/main.js", ["assets/shared.js"]),
     chunk("/web/shared.js", ["assets/main.js"], ["assets/shared.css"]),
-    chunk("/frontend/dist/entries/gamers.js"),
+    chunk("/frontend/dist/entries/arena.js"),
+    chunk("/frontend/dist/training/TrainingSection.js"),
     chunk("/frontend/dist/training/TrainingFlow.js"),
     chunk("/frontend/dist/training/RunFlow.js"),
     chunk("/ui/dist/i18n/engine.js"),
@@ -211,14 +215,15 @@ test("the build keeps the page's own files and fails when a part is missing", ()
   assert.deepEqual(offlineFiles(bundle), [
     "/assets/RunFlow.js",
     "/assets/TrainingFlow.js",
+    "/assets/TrainingSection.js",
+    "/assets/arena.js",
     "/assets/engine.js",
-    "/assets/gamers.js",
     "/assets/main.js",
     "/assets/play.js",
     "/assets/shared.css",
     "/assets/shared.js",
   ]);
-  for (const part of ["TrainingFlow", "RunFlow"]) {
+  for (const part of ["TrainingSection", "TrainingFlow", "RunFlow"]) {
     const without = { ...(bundle as Record<string, unknown>) };
     delete without[`assets/${part}.js`];
     assert.throws(() => offlineFiles(without as never), new RegExp(part));

@@ -20,6 +20,7 @@ export const MEDIA_NAMESPACES = {
   TEAM_BADGE: "team-badge",
   TEAM_BANNER: "team-banner",
   PROFILE_AVATAR: "profile-avatar",
+  ARENA_PASSPORT: "arena-passport",
   WATCH_MEDIA: "watch-media",
   DONATION_PHOTO: "donation-photo",
   FUNDRAISER_COVER: "fundraiser-cover",

@@ -8,8 +8,6 @@ const violations = [];
 const legacyApplicationHttpImports = new Map(
   [
     "apps/api/src/modules/communities/application/community.service.ts",
-    "apps/api/src/modules/gamers/application/gamer-match.service.ts",
-    "apps/api/src/modules/gamers/application/gamer.service.ts",
     "apps/api/src/modules/identity/application/identity.service.ts",
     "apps/api/src/modules/pitch/application/approved-pitch.reader.ts",
     "apps/api/src/modules/pitch/application/pitch-moderation.service.ts",
@@ -45,7 +43,6 @@ const hardenedApplicationImports = new Map(
       [
         "../../communities/application/community.service.js",
         "../../events/application/event.service.js",
-        "../../gamers/application/gamer.service.js",
         "../../notifications/application/user-notification.service.js",
         "../../rides/trip/application/ride-location.service.js",
         "../../rides/trip/application/ride-mine.service.js",
@@ -178,6 +175,19 @@ for (const file of await walk(root)) {
     );
   }
   if (!isSource) continue;
+
+  // One Arena: the former gaming product was removed and must not return beside it.
+  if (
+    (/^(?:apps|packages)\/[^/]+\/src\//.test(rel) || rel.startsWith("apps/web/offline")) &&
+    !rel.startsWith("packages/database/")
+  ) {
+    forbid(
+      file,
+      source,
+      /["'`]\/gamers(?:[/?#"'`]|$)|modules\/gamers|contracts\/gamers|entries\/gamers|gamers(?:-home)?\.css/m,
+      "The former Gamers product was replaced by Arena; add it to packages/frontend/src/arena",
+    );
+  }
 
   // One GPS authority: raw device-position APIs (browser or Telegram) live only in the shared adapters.
   if (
@@ -459,7 +469,7 @@ try {
       }
     }
     const eagerProductPath =
-      /(?:^|\/)packages\/frontend\/src\/(?:communities|teams|officiating|tournaments|rides|pitch|places|gear-up|requests|donations|fundraising|events|gamers|athletes|watch|whistle|platform-admin)\//;
+      /(?:^|\/)packages\/frontend\/src\/(?:communities|teams|officiating|tournaments|rides|pitch|places|gear-up|requests|donations|fundraising|events|arena|athletes|watch|whistle|platform-admin)\//;
     const eagerProducts = [
       ...new Set(sourceNames.filter((source) => eagerProductPath.test(source))),
     ];
@@ -500,7 +510,7 @@ try {
       ".requests-page{",
       ".gear-up-page{",
       ".play-page{",
-      ".gamers-page{",
+      ".arena-page{",
       ".athletes-page{",
       ".watch-page{",
       ".panel.hooma-whistle-board{",
@@ -527,7 +537,7 @@ try {
       "whistle",
       "gear-up",
       "events",
-      "gamers",
+      "arena",
     ];
     for (const world of requiredDeferredEntries) {
       if (!(entry.dynamicImports ?? []).some((source) => source.endsWith(`/entries/${world}.js`))) {
@@ -550,7 +560,7 @@ try {
       athletes: [".whistle-room-shell", ...requestFeedCss],
       events: [".whistle-room-shell", ...requestFeedCss],
       requests: requestFeedCss,
-      gamers: [".whistle-room-shell"],
+      arena: [".whistle-room-shell"],
       rides: [".whistle-room-shell"],
       whistle: [".whistle-room-shell", ".whistle-action.whistle-action"],
     };

@@ -1,0 +1,24 @@
+/* One challenge of the catalogue: its rule, then the way to start it. */
+.challenge-type {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin-block-end: 28px;
+  color: var(--hooma-palette-text);
+}
+
+.challenge-type > h2 {
+  margin: 0;
+  outline: none;
+  font: 700 2rem/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.challenge-type > p {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+}
+
+.challenge-type > .hooma-touch-action--primary {
+  margin-block-start: 12px;
+  text-decoration: none;
+}

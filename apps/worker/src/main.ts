@@ -28,6 +28,7 @@ import {
 import { loadObjectStorageConfig, type ObjectStorageConfig } from "@hooma/config";
 import { COMMUNITY_IDENTITY_MEDIA_RECONCILE_TOPIC } from "@hooma/contracts/communities";
 import { TEAM_IDENTITY_MEDIA_RECONCILE_TOPIC } from "@hooma/contracts/teams";
+import { ARENA_PASSPORT_PICTURE_TOPIC } from "@hooma/contracts/arena-passport";
 import { PROFILE_AVATAR_RECONCILE_TOPIC } from "@hooma/contracts/profile";
 import { GEAR_UP_PRODUCT_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/gear-up";
 import { PLACE_IMAGE_RECONCILE_TOPIC } from "@hooma/contracts/places";
@@ -65,6 +66,7 @@ import {
 } from "@hooma/storage";
 import { createCommunityIdentityMediaCleanupHandler } from "./communities/community-identity-media-cleanup.js";
 import { createTeamIdentityMediaCleanupHandler } from "./teams/team-identity-media-cleanup.js";
+import { createArenaPassportPictureCleanupHandler } from "./arena/arena-passport-picture-cleanup.js";
 import { createAvatarCleanupHandler } from "./identity/avatar-cleanup.js";
 import { createAthletesCalendarMediaCleanupHandler } from "./athletes/athletes-calendar-media-cleanup.js";
 import { createAthletesIdentityMediaCleanupHandler } from "./athletes/athletes-identity-media-cleanup.js";
@@ -73,7 +75,6 @@ import { cleanupExpiredEventChat } from "./events/event-chat-cleanup.js";
 import { createWatchCulturalPosterCleanupHandler } from "./events/watch-cultural-poster-cleanup.js";
 import { createWatchMatchLogoCleanupHandler } from "./events/watch-match-logo-cleanup.js";
 import { createGearUpProductImageCleanupHandler } from "./gear-up/gear-up-product-image-cleanup.js";
-import { reconcileGamerMatches } from "./gamers/match-reconciliation.js";
 import { createWorkerHealthServer } from "./health/worker-health.js";
 import { createPlaceImageCleanupHandler } from "./places/place-image-cleanup.js";
 import { OutboxRepository } from "./outbox/outbox.repository.js";
@@ -122,7 +123,6 @@ import {
 } from "./page-banner/page-banner-cleanup.js";
 
 const EVENT_CHAT_CLEANUP_INTERVAL_MS = 60_000;
-const GAMER_MATCH_RECONCILIATION_INTERVAL_MS = 15_000;
 const OUTBOX_POLL_INTERVAL_MS = 5_000;
 const REQUEST_EXPIRY_INTERVAL_MS = 60_000;
 const RIDE_EXPIRY_INTERVAL_MS = 60_000;
@@ -293,6 +293,10 @@ if (storage) {
     createAvatarCleanupHandler(database, storage, mediaStorageScope),
   );
   outboxHandlers.set(
+    ARENA_PASSPORT_PICTURE_TOPIC,
+    createArenaPassportPictureCleanupHandler(database, storage, mediaStorageScope),
+  );
+  outboxHandlers.set(
     PAGE_BANNER_RECONCILE_TOPIC,
     createPageBannerReconcileHandler(database, storage, mediaStorageScope),
   );
@@ -312,7 +316,6 @@ const healthServer = createWorkerHealthServer({
 });
 
 let cleanupRunning = false;
-let gamerMatchesRunning = false;
 let outboxRunning = false;
 let requestExpiryRunning = false;
 let arenaChallengeExpiryRunning = false;
@@ -323,7 +326,6 @@ let eventReconfirmationReminderRunning = false;
 let whistleCleanupRunning = false;
 let shuttingDown = false;
 let cleanupPromise: Promise<void> | null = null;
-let gamerMatchesPromise: Promise<void> | null = null;
 let outboxPromise: Promise<void> | null = null;
 let requestExpiryPromise: Promise<void> | null = null;
 let rideExpiryPromise: Promise<void> | null = null;
@@ -349,23 +351,6 @@ async function runEventChatCleanup(): Promise<void> {
     }
   })();
   await cleanupPromise;
-}
-
-async function runGamerMatchReconciliation(): Promise<void> {
-  if (gamerMatchesRunning || shuttingDown) return;
-  gamerMatchesRunning = true;
-  gamerMatchesPromise = (async () => {
-    try {
-      const result = await reconcileGamerMatches(database);
-      if (result.scanned > 0) console.log("Gamer match reconciliation completed", result);
-    } catch (error) {
-      console.error("Gamer match reconciliation batch failed", error);
-    } finally {
-      gamerMatchesRunning = false;
-      gamerMatchesPromise = null;
-    }
-  })();
-  await gamerMatchesPromise;
 }
 
 async function runOutbox(): Promise<void> {
@@ -555,7 +540,7 @@ async function runWhistleCleanup(): Promise<void> {
 }
 
 console.log(
-  `HOOMA worker started with Event chat cleanup, Request expiry, Ride expiry, Pitch ended-booking closure and availability-watch expiry, Whistle cleanup, Gamer match reconciliation and Outbox engine (${outboxHandlers.size} handlers registered).`,
+  `HOOMA worker started with Event chat cleanup, Request expiry, Ride expiry, Pitch ended-booking closure and availability-watch expiry, Whistle cleanup and Outbox engine (${outboxHandlers.size} handlers registered).`,
 );
 const healthPort = Number(process.env.PORT ?? process.env.WORKER_HEALTH_PORT ?? 3001);
 healthServer.listen(healthPort, "0.0.0.0", () => {
@@ -573,7 +558,6 @@ void runTeamGameCheckInReminders();
 void runDonationExpiry();
 void runFundraiserExpiry();
 void runWhistleCleanup();
-void runGamerMatchReconciliation();
 void runOutbox();
 const cleanupTimer = setInterval(() => void runEventChatCleanup(), EVENT_CHAT_CLEANUP_INTERVAL_MS);
 const requestExpiryTimer = setInterval(() => void runRequestExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
@@ -611,10 +595,6 @@ const whistleCleanupTimer = setInterval(
   () => void runWhistleCleanup(),
   WHISTLE_CLEANUP_INTERVAL_MS,
 );
-const gamerMatchesTimer = setInterval(
-  () => void runGamerMatchReconciliation(),
-  GAMER_MATCH_RECONCILIATION_INTERVAL_MS,
-);
 const outboxTimer = setInterval(() => void runOutbox(), OUTBOX_POLL_INTERVAL_MS);
 
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
@@ -633,7 +613,6 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   clearInterval(donationExpiryTimer);
   clearInterval(fundraiserExpiryTimer);
   clearInterval(whistleCleanupTimer);
-  clearInterval(gamerMatchesTimer);
   clearInterval(outboxTimer);
   await Promise.allSettled(
     [
@@ -644,7 +623,6 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
       pitchAvailabilityWatchExpiryPromise,
       eventReconfirmationReminderPromise,
       whistleCleanupPromise,
-      gamerMatchesPromise,
       outboxPromise,
     ].filter((promise): promise is Promise<void> => promise !== null),
   );

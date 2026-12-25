@@ -160,8 +160,6 @@ test("admin user controls use controlled reason UI and refresh sanction status",
       if (method === "GET" && url.pathname === "/api/v1/admin/queues/place-ownership")
         return json([]);
       if (method === "GET" && url.pathname === "/api/v1/admin/queues/pitch") return json([]);
-      if (method === "GET" && url.pathname === "/api/v1/admin/queues/gamer-disputes")
-        return json({ items: [] });
       if (method === "GET" && url.pathname === "/api/v1/admin/users") return json([adminUser]);
       if (method === "GET" && url.pathname === "/api/v1/admin/users/user-1")
         return json(adminUserDetail);
@@ -272,7 +270,6 @@ test("admin user selection ignores stale detail reads and never carries typed re
       }
       if (pathname === "/api/public/v1/communities" || pathname === "/api/v1/teams")
         return json({ items: [], nextCursor: null });
-      if (pathname === "/api/v1/admin/queues/gamer-disputes") return json({ items: [] });
       if (
         pathname === "/api/v1/admin/issues" ||
         pathname === "/api/v1/admin/managers" ||

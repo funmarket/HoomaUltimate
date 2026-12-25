@@ -345,19 +345,9 @@ const WatchPage = lazyWithReload(() =>
 const UserWhistleSheet = lazyWithReload(() =>
   import("../../profile/UserWhistleSheet").then((m) => ({ default: m.UserWhistleSheet })),
 );
-const GamersPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/gamers").then((m) => ({
-    default: m.GamersPage,
-  })),
-);
-const TrainingPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/training").then((m) => ({
-    default: m.TrainingPage,
-  })),
-);
-const GamerGamePage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/gamers").then((m) => ({
-    default: m.GamerGamePage,
+const ArenaPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/arena").then((m) => ({
+    default: m.ArenaPage,
   })),
 );
 
@@ -413,27 +403,16 @@ function PublicProfileRoute() {
   return <PublicProfilePage username={requiredParam("username", username)} />;
 }
 
-function GamersRoute() {
+function ArenaRoute() {
   const { me, offlineOwnerId, loading, error } = useAccount();
   return (
-    <GamersPage
+    <ArenaPage
       me={me}
       offlineOwnerId={offlineOwnerId}
       accountLoading={loading}
       accountError={error}
       Whistle={UserWhistleSheet}
-    />
-  );
-}
-
-function TrainingRoute() {
-  const { me, offlineOwnerId, loading, error } = useAccount();
-  return (
-    <TrainingPage
-      userId={me?.id ?? null}
-      offlineOwnerId={offlineOwnerId}
-      accountLoading={loading}
-      accountError={error}
+      notFound={<NotFoundPage />}
     />
   );
 }
@@ -712,11 +691,6 @@ function EventCheckInRoute() {
   return <CheckInPage eventId={requiredParam("eventId", eventId)} />;
 }
 
-function GamerGameRoute() {
-  const { gameSlug } = useParams();
-  return <GamerGamePage gameSlug={requiredParam("gameSlug", gameSlug)} />;
-}
-
 function RideOfferDetailRoute() {
   const { offerId } = useParams();
   return <RideOfferDetailPage offerId={requiredParam("offerId", offerId)} />;
@@ -926,9 +900,7 @@ function HoomaRoutes() {
                 path="/tournaments/:tournamentId/matches/:matchId"
                 element={<TournamentFixtureRoute />}
               />
-              <Route path="/gamers" element={<GamersRoute />} />
-              <Route path="/gamers/training" element={<TrainingRoute />} />
-              <Route path="/gamers/games/:gameSlug" element={<GamerGameRoute />} />
+              <Route path="/arena/*" element={<ArenaRoute />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>

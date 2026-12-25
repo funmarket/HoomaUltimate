@@ -49,6 +49,54 @@ model ArenaEnrollment {
   @@index([shownAt, id])
 }
 
+enum ArenaAthleteLevel {
+  BEGINNER
+  RECREATIONAL
+  COMPETITIVE
+  PROFESSIONAL
+}
+
+/// Everything the athlete typed about themselves. Leaving Arena hides it; coming back finds it again.
+model ArenaAthletePassport {
+  userId              String                   @id
+  city                String?
+  openToOpportunities Boolean                  @default(false)
+  club                String?
+  level               ArenaAthleteLevel?
+  disciplines         String[]                 @default([])
+  languages           String[]                 @default([])
+  bestResult          String?
+  /// [{ sport, result }], one per sport.
+  personalBests       Json                     @default("[]")
+  hobbies             String[]                 @default([])
+  hero                String?
+  story               String?
+  /// Read only by its owner. Everyone else can at most see the age.
+  birthDate           DateTime?                @db.Date
+  heightCm            Int?
+  weightKg            Int?
+  showAge             Boolean                  @default(false)
+  showMeasurements    Boolean                  @default(false)
+  photoMediaId        String?                  @unique
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+  user                User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  highlights          ArenaPassportHighlight[]
+}
+
+/// A video on another site, behind a cover picture kept by HOOMA.
+model ArenaPassportHighlight {
+  id           String               @id @default(cuid())
+  userId       String
+  title        String
+  link         String
+  coverMediaId String               @unique
+  createdAt    DateTime             @default(now())
+  passport     ArenaAthletePassport @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
 model ArenaEnrollmentSport {
   id           String          @id @default(cuid())
   enrollmentId String

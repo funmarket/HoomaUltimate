@@ -44,8 +44,8 @@ import { createRefereeBoardRouter } from "../../modules/officiating/http/referee
 import { createRefereeHireRouter } from "../../modules/officiating/http/referee-hire.routes.js";
 import { createRefereeCenterRouter } from "../../modules/officiating/http/referee-center.routes.js";
 import { createPrivateRefereeFixtureRouter } from "../../modules/officiating/http/private-referee-fixture.routes.js";
-import { createGamerMemberRouter } from "../../modules/gamers/http/gamer.routes.js";
 import { createTrainingRouter } from "../../modules/training/http/training.routes.js";
+import { createArenaPassportRouter } from "../../modules/arena/http/arena-passport.routes.js";
 import { createArenaEnrollmentRouter } from "../../modules/arena/http/arena-enrollment.routes.js";
 import { createPlayMemberRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestMemberRouter } from "../../modules/requests/http/request.routes.js";
@@ -81,7 +81,6 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.identityAdminService,
       container.placeService,
       container.pitchModerationService,
-      container.gamerMatchService,
       container.gearUpService,
       container.gearUpSettingsService,
       container.pageBannerService,
@@ -202,10 +201,6 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.playOfficiating,
     ),
   );
-  router.use(
-    "/gamers",
-    createGamerMemberRouter(container.gamerService, container.gamerMatchService),
-  );
   router.use("/tournaments", createTournamentMemberRouter(container.tournamentService));
   router.get(
     "/officiating/records/games/:gameId",
@@ -273,6 +268,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     }),
     createTrainingRouter(container.trainingService),
   );
+  router.use("/arena/passport", createArenaPassportRouter(container.arenaPassportService));
   router.use(
     "/arena",
     createArenaEnrollmentRouter(container.arenaEnrollmentService, container.arenaChallengeService),

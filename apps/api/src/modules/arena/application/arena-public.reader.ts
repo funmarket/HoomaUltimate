@@ -5,6 +5,8 @@ export type ArenaPublicAthleteRecord = {
   readonly userId: string;
   readonly nickname: string | null;
   readonly sports: readonly AthletesSport[];
+  /** The Passport photo, when the athlete chose one. */
+  readonly photoMediaId: string | null;
 };
 
 type Party = Pick<ArenaPublicAthleteRecord, "userId" | "nickname">;

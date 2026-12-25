@@ -46,7 +46,7 @@ body {
 
 /* Without the account bar the page itself keeps clear of the phone's status bar. */
 .foundation-shell--chrome-free > .shell-content {
-  padding-top: calc(
+  --shell-clear-top: calc(
     16px +
       max(
         env(safe-area-inset-top, 0px),
@@ -54,6 +54,7 @@ body {
         var(--hooma-content-safe-area-inset-top)
       )
   );
+  padding-top: var(--shell-clear-top);
 }
 
 .foundation-shell--page-bar {

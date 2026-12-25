@@ -7,6 +7,7 @@ import {
 } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
+import { publicPicturesPath } from "./arena-passport-pictures.js";
 import type { ArenaPublicReader } from "./arena-public.reader.js";
 
 const ATHLETES_PER_PAGE = 24;
@@ -31,7 +32,11 @@ export class ArenaPublicService {
     return arenaAthletePageSchema.parse({
       items: rows.flatMap((row) => {
         const person = people.get(row.userId);
-        return person ? [{ ...person, nickname: row.nickname, sports: row.sports }] : [];
+        if (!person) return [];
+        const photoUrl = row.photoMediaId
+          ? `${publicPicturesPath(person.username)}/${row.photoMediaId}`
+          : person.photoUrl;
+        return [{ ...person, photoUrl, nickname: row.nickname, sports: row.sports }];
       }),
       nextCursor,
     });

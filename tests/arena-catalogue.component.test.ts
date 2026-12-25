@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openFlowDom } from "./helpers/flow-dom";
+import { openArena } from "./helpers/arena-page";
 
 const person = (username: string) => ({
   username,
@@ -46,7 +46,7 @@ async function open(
   respond: (url: string) => unknown = () => undefined,
 ) {
   const asked: string[] = [];
-  const { React, rtl } = await openFlowDom((url) => {
+  const page = await openArena(viewer, address, (url) => {
     asked.push(url);
     const special = respond(url);
     if (special !== undefined) return special;
@@ -60,38 +60,16 @@ async function open(
     if (url.endsWith("/arena/challenges")) return { items: [own], nextCursor: null };
     return { items: [], nextCursor: null };
   });
-  window.history.replaceState(null, "", address);
-  for (const key of ["location", "history"] as const)
-    Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
-  const { SportingArenaPage } = await import("../packages/frontend/src/arena/SportingArenaPage.js");
-  const view = rtl.render(
-    React.createElement(
-      HoomaFrontendProvider,
-      {
-        transport: {
-          baseUrl: "",
-          authenticationHref: (to: string) => `/signin?returnTo=${encodeURIComponent(to)}`,
-        },
-      },
-      React.createElement(SportingArenaPage, {
-        me: viewer,
-        accountLoading: false,
-        accountError: "",
-      }),
-    ),
-  );
-  return { view, rtl, asked };
+  return { ...page, asked };
 }
 
 test("Challenges shows yours first, then everyone's without yours again", async () => {
-  // An address sent in an earlier notification still opens it.
-  const { view, rtl } = await open(me, "/gamers?section=challengers");
+  const { view, rtl } = await open(me, "/arena/challenges");
   assert.deepEqual(
     view
       .getByRole("navigation", { name: "Arena sections" })
-      .textContent?.match(/Gladiators|Challenges|Catalogue|Arena|Champions Board/g),
-    ["Gladiators", "Challenges", "Catalogue", "Arena"],
+      .textContent?.match(/Gladiators|Challenges|Catalogue|Training/g),
+    ["Gladiators", "Challenges", "Catalogue", "Training"],
   );
   const mine = await view.findByRole("region", { name: "My challenges" });
   await rtl.within(mine).findByText("BO");
@@ -104,7 +82,7 @@ test("Challenges shows yours first, then everyone's without yours again", async 
 });
 
 test("a guest sees only what is public, and a failed public list leaves yours working", async () => {
-  const guest = await open(null, "/gamers?section=challenges");
+  const guest = await open(null, "/arena/challenges");
   await guest.view.findByText("CY");
   assert.equal(guest.view.queryByRole("region", { name: "My challenges" }), null);
   guest.view.getByRole("link", { name: "Sign in to see your challenges" });
@@ -115,7 +93,7 @@ test("a guest sees only what is public, and a failed public list leaves yours wo
   );
   guest.rtl.cleanup();
 
-  const half = await open(me, "/gamers?section=challenges", (url) => {
+  const half = await open(me, "/arena/challenges", (url) => {
     if (url.includes("/public/")) throw new Error("offline");
     return undefined;
   });
@@ -125,11 +103,11 @@ test("a guest sees only what is public, and a failed public list leaves yours wo
 });
 
 test("a challenge has its own page, and Back returns to the catalogue", async () => {
-  const { view, rtl, asked } = await open(me, "/gamers?section=catalogue");
+  const { view, rtl, asked, path, back } = await open(me, "/arena/catalogue");
   const list = await view.findByRole("region", { name: "Catalogue" });
-  assert.equal(rtl.within(list).getAllByRole("button").length, 8);
-  rtl.fireEvent.click(rtl.within(list).getByRole("button", { name: /^Run/ }));
-  assert.equal(window.location.search, "?section=catalogue&type=RUN_V1");
+  assert.equal(rtl.within(list).getAllByRole("link").length, 8);
+  rtl.fireEvent.click(rtl.within(list).getByRole("link", { name: /^Run/ }));
+  assert.equal(path(), "/arena/catalogue/run");
   const page = await view.findByRole("region", { name: "Run" });
   rtl.within(page).getByText("Fastest time wins");
   rtl.within(page).getByText("1 km, 3 km, 5 km or 10 km");
@@ -149,21 +127,21 @@ test("a challenge has its own page, and Back returns to the catalogue", async ()
   await view.findByLabelText("Who do you challenge?");
   rtl.fireEvent.click(view.getByRole("button", { name: "Back" }));
 
-  window.history.back();
+  back();
   await view.findByRole("region", { name: "Catalogue" });
-  assert.equal(window.location.search, "?section=catalogue");
+  assert.equal(path(), "/arena/catalogue");
   rtl.cleanup();
 });
 
 test("a guest's challenge from the catalogue comes back to that challenge", async () => {
-  const { view, rtl } = await open(null, "/gamers?section=catalogue&type=RUN_V1");
+  const { view, rtl } = await open(null, "/arena/catalogue/run");
   const link = await view.findByRole("link", { name: "Challenge BO" });
   assert.equal(
     decodeURIComponent(link.getAttribute("href") ?? ""),
-    "/signin?returnTo=/gamers?section=catalogue&type=RUN_V1&to=bo",
+    "/signin?returnTo=/arena/catalogue/run?challenge=bo",
   );
   rtl.cleanup();
-  const odd = await open(me, "/gamers?section=catalogue&type=CHESS");
-  await odd.view.findByRole("region", { name: "Catalogue" });
+  const odd = await open(me, "/arena/catalogue/chess");
+  await odd.view.findByText("This challenge is not in the Catalogue.");
   odd.rtl.cleanup();
 });

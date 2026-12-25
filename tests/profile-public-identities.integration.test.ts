@@ -53,7 +53,7 @@ async function updateProfile(
   base: string,
   cookie: string,
   input: {
-    identities: Array<"PLAYER" | "FAN" | "GAMER" | "ATHLETE" | "REFEREE">;
+    identities: Array<"PLAYER" | "FAN" | "ATHLETE" | "REFEREE">;
     refereeDirectoryOptIn?: boolean;
     player: { skillLevel: string; preferredPositions: string[] } | null;
   },
@@ -110,12 +110,12 @@ test("public Passport projects canonical identities and only exposes Player deta
     assert.equal(initial.player, null);
 
     await updateProfile(base, cookie, {
-      identities: ["FAN", "GAMER"],
+      identities: ["FAN"],
       player: null,
     });
-    const fanGamer = await publicProfile(base);
-    assert.deepEqual(fanGamer.identities, ["FAN", "GAMER"]);
-    assert.equal(fanGamer.player, null);
+    const fan = await publicProfile(base);
+    assert.deepEqual(fan.identities, ["FAN"]);
+    assert.equal(fan.player, null);
 
     await updateProfile(base, cookie, { identities: ["ATHLETE"], player: null });
     const declaredAthlete = await publicProfile(base);
@@ -193,12 +193,12 @@ test("public Passport projects canonical identities and only exposes Player deta
     );
 
     await updateProfile(base, cookie, {
-      identities: ["PLAYER", "FAN", "GAMER"],
+      identities: ["PLAYER", "FAN"],
       player: { skillLevel: "INTERMEDIATE", preferredPositions: ["CM", "AM"] },
     });
-    const playerFanGamer = await publicProfile(base);
-    assert.deepEqual(playerFanGamer.identities, ["PLAYER", "FAN", "GAMER"]);
-    assert.deepEqual(playerFanGamer.player, {
+    const playerFan = await publicProfile(base);
+    assert.deepEqual(playerFan.identities, ["PLAYER", "FAN"]);
+    assert.deepEqual(playerFan.player, {
       skillLevel: "INTERMEDIATE",
       preferredPositions: ["CM", "AM"],
       overallRating: 50,

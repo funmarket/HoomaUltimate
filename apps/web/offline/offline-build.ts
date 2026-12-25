@@ -5,7 +5,8 @@ import type { Plugin, Rollup } from "vite";
 
 /** What opens without a signal: these modules and everything they import. */
 const PARTS = [
-  /\/entries\/(gamers|training)\.js$/,
+  /\/entries\/arena\.js$/,
+  /\/training\/TrainingSection\.js$/,
   /\/training\/TrainingFlow\.js$/,
   /\/training\/RunFlow\.js$/,
   /\/i18n\/engine\.js$/,
@@ -41,10 +42,10 @@ export function offlineFiles(bundle: Rollup.OutputBundle): string[] {
   };
   const chunks = Object.values(bundle).filter((item) => item.type === "chunk");
   for (const part of PARTS)
-    if (!chunks.some(({ facadeModuleId }) => part.test(facadeModuleId ?? "")))
-      throw new Error(`Offline training: ${part} is no longer a file of its own in this build`);
-  for (const { fileName, isEntry, facadeModuleId } of chunks)
-    if (isEntry || PARTS.some((part) => part.test(facadeModuleId ?? ""))) add(fileName);
+    if (!chunks.some(({ moduleIds }) => moduleIds.some((id) => part.test(id))))
+      throw new Error(`Offline training: ${part} is not in this build`);
+  for (const { fileName, isEntry, moduleIds } of chunks)
+    if (isEntry || moduleIds.some((id) => PARTS.some((part) => part.test(id)))) add(fileName);
   // Fonts are named by the styles, which the scripts import.
   for (const name of Object.keys(bundle)) if (FONT.test(name)) files.add(name);
   return [...files].sort().map((name) => `/${name}`);

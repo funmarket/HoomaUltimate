@@ -5,7 +5,6 @@ export const TEST_PERSONAS = [
   "coach",
   "assistant",
   "ultras-leader",
-  "gamer-squad-leader",
   "place-owner",
   "platform-admin",
 ] as const;

@@ -10,10 +10,8 @@ import {
   moderationDecisionSchema,
   userSessionRevocationSchema,
 } from "@hooma/contracts/platform-admin";
-import { gamerDisputeResolutionInputSchema, gamerMatchSideSchema } from "@hooma/contracts/gamers";
 import { AppError } from "../../../http/errors/app-error.js";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
-import type { GamerMatchService } from "../../gamers/application/gamer-match.service.js";
 import { getAuth } from "../../identity/http/auth-request.js";
 import type { PitchModerationService } from "../../pitch/application/pitch-moderation.service.js";
 import type { PlaceService } from "../../places/application/place.service.js";
@@ -41,7 +39,6 @@ export function createPlatformAdminRouter(
   identityAdmin: IdentityAdminService,
   places: PlaceService,
   pitchModeration: PitchModerationService,
-  gamerMatches: GamerMatchService,
   gearUp: GearUpService,
   gearUpSettings: GearUpSettingsService,
   pageBanner: PageBannerService,
@@ -290,36 +287,6 @@ export function createPlatformAdminRouter(
     "/gear-up/settings",
     asyncHandler(async (request, response) => {
       response.json(await gearUpSettings.update(getAuth(request).userId, request.body));
-    }),
-  );
-
-  router.get(
-    "/queues/gamer-disputes",
-    asyncHandler(async (request, response) => {
-      response.json(await gamerMatches.listDisputes(getAuth(request).userId));
-    }),
-  );
-  router.get(
-    "/queues/gamer-disputes/:matchId/proof/:side",
-    asyncHandler(async (request, response) => {
-      const proof = await gamerMatches.getDisputeProof(
-        getAuth(request).userId,
-        String(request.params.matchId),
-        gamerMatchSideSchema.parse(String(request.params.side).toUpperCase()),
-      );
-      response.type(proof.contentType).send(Buffer.from(proof.body));
-    }),
-  );
-  router.post(
-    "/queues/gamer-disputes/:matchId/resolve",
-    asyncHandler(async (request, response) => {
-      response.json(
-        await gamerMatches.resolveDispute(
-          getAuth(request).userId,
-          String(request.params.matchId),
-          gamerDisputeResolutionInputSchema.parse(request.body),
-        ),
-      );
     }),
   );
 

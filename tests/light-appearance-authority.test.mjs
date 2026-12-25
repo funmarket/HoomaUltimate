@@ -267,21 +267,10 @@ test("HOOMA Now Ride detail uses the same readable roles in each theme", async (
   }
 });
 
-test("Light Gamers forms, success state and back link use readable pairings", async () => {
-  const light = await lightSources;
-
-  assert.match(light, /\.gamers-page \.field span\s*\{[^}]*color:\s*#192330/);
-  assertLightRole(light, ".gamers-page .success-box", "background", "#dcfce7");
-  assertLightRole(light, ".gamers-page .success-box", "color", "#008047");
-  assert.match(light, /\.gamer-back-link\s*\{[^}]*color:\s*#245c33/);
-  assert.ok(contrastRatio("#008047", "#dcfce7") >= 4.5);
-  assert.ok(contrastRatio("#245c33", "#ffffff") >= 4.5);
-});
-
 test("Light converted cards override Dark-only body copy", async () => {
   const light = await lightSources;
 
-  for (const selector of [".request-card__body > span", ".request-detail p", ".gamer-handle"]) {
+  for (const selector of [".request-card__body > span", ".request-detail p"]) {
     assert.ok(light.includes(selector), `missing Light descendant owner: ${selector}`);
   }
 
@@ -315,7 +304,6 @@ test("Light converted cards override Dark-only body copy", async () => {
     "color",
     "var(--hooma-palette-text)",
   );
-  assert.match(light, /\.gamer-handle[\s\S]*color:\s*#0b0f1a/);
 });
 
 test("Light action labels use accessible HOOMA green pairings", async () => {
@@ -351,8 +339,6 @@ test("Light converted secondary panels do not retain pale Dark-only foregrounds"
   assertLightRole(tools, ".play-match-action .play-icon", "color", "var(--hooma-palette-accent)");
   assert.match(light, /\.request-create-context strong\s*\{[^}]*color:\s*#0b0f1a/);
   assert.match(light, /\.request-create-context span\s*\{[^}]*color:\s*#505b66/);
-  assert.match(light, /\.gamers-home-tabs button\.active\s*\{[^}]*color:\s*#ffffff/);
-  assertLightRole(light, ".gamer-whistle-error", "color", "#c62828");
   assert.match(light, /\.place-owner-tools button\s*\{[^}]*color:\s*#c62828/);
 });
 
@@ -442,7 +428,6 @@ test("Shell chrome uses palette surfaces and unmigrated domains retain their Lig
   assertLightRole(nav, ".hooma-bottom-nav", "background", "var(--hooma-palette-surface)");
 
   for (const selector of [
-    ".gamers-page",
     ".watch-page",
     ".pitch-page",
     ".place-page",
@@ -550,7 +535,6 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
   const root = new URL("../", import.meta.url);
   const light = await lightSources;
   const protectedMediaSurfaces = new Set([
-    "gamer-disputes.css: .gamer-dispute-evidence-grid img, .gamer-dispute-proof-missing",
     "hooma-membership.css: .hooma-member-avatar",
     "profile.css: .hooma-passport-card",
     "profile.css: .hooma-passport-card__photo",
@@ -595,9 +579,20 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "play.css: .pickup-match-card-pro__pitch-mark",
     "watch-event-detail.css: .watch-event-detail__venue-image",
     "watch-event-detail.css: .watch-event-detail__venue-placeholder",
-    "gamers.css: .gamer-card-portrait-panel",
-    "gamers.css: .gamer-avatar",
-    "gamers.css: .gamer-card-portrait-panel .gamer-open-badge",
+    "gladiator-card.css: .gladiator-card",
+    "gladiator-card.css: .gladiator-card__photo",
+    "gladiator-card.css: .gladiator-card__action",
+    "passport.css: .passport",
+    "passport.css: .passport__bar :is(.hooma-back-control, .passport__share)",
+    "passport.css: .passport__notice",
+    "passport.css: .passport__photo",
+    "passport.css: .passport__photo::after",
+    "passport.css: .passport__photo-actions > button",
+    "passport.css: .passport__facts",
+    "passport.css: .passport__card",
+    "passport.css: .passport__cover",
+    "passport.css: .passport__cover > i",
+    "passport.css: .passport__foot",
     "page-banner.css: .page-banner__frame",
     "page-banner.css: .page-banner__controls",
     "pitch-detail-bookings.css: .pitch-booking-card__hero",
@@ -660,7 +655,7 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
   const preservedMedia = [];
 
   for (const file of files) {
-    const source = await readFile(file, "utf8");
+    const source = (await readFile(file, "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
     for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const [selector, body] = match.slice(1);
       if (!darkBackground.test(body)) continue;
@@ -682,5 +677,4 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
   assert.deepEqual(preservedMedia.sort(), [...protectedMediaSurfaces].sort());
   assert.deepEqual(uncovered, []);
   assert.doesNotMatch(light, /\.team-lineup-field\s*\{[^}]*background:\s*#(?:fff|ffffff)/i);
-  assert.doesNotMatch(light, /\.gamer-card-portrait-panel\s*\{[^}]*background:\s*#(?:fff|ffffff)/i);
 });

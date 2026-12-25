@@ -82,7 +82,6 @@ async function resetTestData() {
   await db.playEventDetails.deleteMany();
   await db.event.deleteMany();
   await db.playPlayerListing.deleteMany();
-  await db.gamerProfile.deleteMany();
   await db.teamGame.deleteMany();
   await db.teamChallengeMessage.deleteMany();
   await db.teamChallenge.deleteMany();
@@ -102,7 +101,6 @@ async function resetTestData() {
   await db.outboxEvent.deleteMany();
   await db.auditLog.deleteMany();
   await db.userPresentation.deleteMany();
-  await db.gamerGame.deleteMany({ where: { createdByUserId: { not: null } } });
   await db.user.deleteMany();
   await redisCommand(["FLUSHDB"]);
 }

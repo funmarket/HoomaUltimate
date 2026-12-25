@@ -35,7 +35,7 @@ export function WhistleComposer({
   readonly remaining: number;
   readonly onSelectPreset?: (preset: HoomaGPreset) => Promise<boolean>;
   readonly pickerError?: string;
-  readonly variant?: "context" | "gamer" | "direct";
+  readonly variant?: "context" | "direct";
   readonly compact?: boolean;
   readonly text?: {
     readonly sending: string;
@@ -74,7 +74,6 @@ export function WhistleComposer({
       value={value}
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
-      aria-label={variant === "gamer" ? label : undefined}
       aria-describedby={countId}
     />
   );
@@ -91,10 +90,7 @@ export function WhistleComposer({
   );
   const quota = (
     <small id={countId} className={overLimit ? "is-over" : ""}>
-      {variant !== "gamer"
-        ? (text?.count(count, MAX_WHISTLE_GRAPHEMES) ??
-          `${count}/${MAX_WHISTLE_GRAPHEMES} graphemes`)
-        : `${count}/${MAX_WHISTLE_GRAPHEMES}`}
+      {text?.count(count, MAX_WHISTLE_GRAPHEMES) ?? `${count}/${MAX_WHISTLE_GRAPHEMES} graphemes`}
       {!standardLayout ? remainingLabel : ""}
     </small>
   );
@@ -197,22 +193,6 @@ export function WhistleComposer({
         </label>
         {quota}
         {controls}
-        {picker}
-      </form>
-    );
-  }
-
-  if (variant === "gamer") {
-    return (
-      <form
-        className={`gamer-whistle-composer${onSelectPreset ? " whistle-has-hooma-g" : ""}`}
-        {...formHandlers}
-      >
-        <div className="gamer-whistle-input-row">
-          {input}
-          {controls}
-        </div>
-        {quota}
         {picker}
       </form>
     );

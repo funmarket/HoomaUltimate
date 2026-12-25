@@ -12,7 +12,6 @@ export type AdminIconName =
   | "dashboard"
   | "disable"
   | "filter"
-  | "gamepad"
   | "image"
   | "inbox"
   | "key"
@@ -50,13 +49,6 @@ const paths: Record<AdminIconName, readonly string[]> = {
   dashboard: ["M4 5h7v7H4V5Z", "M13 5h7v4h-7V5Z", "M13 11h7v8h-7v-8Z", "M4 14h7v5H4v-5Z"],
   disable: ["M6 6l12 12", "M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"],
   filter: ["M4 6h16", "M7 12h10", "M10 18h4"],
-  gamepad: [
-    "M7 14h.01",
-    "M10 11h.01",
-    "M16 12h.01",
-    "M18 15h.01",
-    "M6 9h12l2 7a3 3 0 0 1-5 2l-2-2h-2l-2 2a3 3 0 0 1-5-2l2-7Z",
-  ],
   image: ["M4 6h16v12H4V6Z", "M4 15l4-4 4 4 3-3 5 5", "M15 9h.01"],
   inbox: ["M4 13l2-8h12l2 8", "M4 13v6h16v-6", "M4 13h5l1 2h4l1-2h5"],
   key: ["M14 7a4 4 0 1 0-3.5 5.9L4 19v2h3v-2h2v-2h2l2.1-2.1A4 4 0 0 0 14 7Z", "M14 7h.01"],

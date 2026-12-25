@@ -149,8 +149,6 @@ const profile = {
   position: "المركز",
   playStyle: "أسلوب اللعب",
   fan: "مشجّع",
-  gamer: "Gamer",
-  gaming: "الألعاب",
   athlete: "رياضي",
   referee: "حكم",
   refereeCard: "بطاقة الحكم",

@@ -20,6 +20,8 @@ export const arenaEnrollmentSchema = z.object({
   sports: z.array(athletesSportSchema).max(ATHLETES_SPORTS.length),
   /** Listed in Gladiators for everyone. */
   shown: z.boolean().default(false),
+  /** The Passport photo, when there is one in place of the profile photo. */
+  photoUrl: z.string().nullable().default(null),
   updatedAt: z.string().datetime().nullable(),
 });
 

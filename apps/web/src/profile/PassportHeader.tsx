@@ -7,7 +7,6 @@ import { resolveCanonicalUserPhotoUrl, useHoomaFrontend } from "@hooma/frontend/
 const identityKeys = {
   PLAYER: "player",
   FAN: "fan",
-  GAMER: "gamer",
   ATHLETE: "athlete",
   REFEREE: "referee",
 } as const satisfies Record<ProfileIdentity, Parameters<ProfileTranslate>[0]>;

@@ -378,7 +378,6 @@ test("Play discovery preserves Event privacy and Event-free listings", async (t)
               limit,
               justStartedSince: new Date(+now - 15 * 60_000),
               lookaheadUntil: new Date(+now + 60 * 60_000),
-              gamerActiveSince: now,
             })
           ).flatMap((record) => (record.kind === "TEAM_GAME" ? [record.id] : []));
         assert.deepEqual(await readTeamIds(3), [upcoming.id]);

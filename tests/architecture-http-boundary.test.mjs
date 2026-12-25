@@ -172,7 +172,6 @@ const hardenedImports = [
     [
       "../../communities/application/community.service.js",
       "../../events/application/event.service.js",
-      "../../gamers/application/gamer.service.js",
       "../../notifications/application/user-notification.service.js",
       "../../rides/trip/application/ride-location.service.js",
       "../../rides/trip/application/ride-mine.service.js",
@@ -225,7 +224,6 @@ test("architecture check allows every hardened narrow capability and concrete co
     "apps/api/src/modules/whistle/application/whistle.service.ts": `
       import type { CommunityMemberAuthorizer } from "../../communities/application/community-member.authorizer.js";
       import type { EventMemberContentAuthorizer } from "../../events/application/event-member-content.authorizer.js";
-      import type { GamerDirectWhistleContextResolver } from "../../gamers/application/gamer-direct-whistle-context.resolver.js";
       import type { WhistleNotificationNotifier } from "../../notifications/application/whistle-notification.notifier.js";
       import type { RideWhistleAccessAuthorizer } from "../../rides/trip/application/ride-whistle-access.authorizer.js";
     `,
@@ -233,7 +231,6 @@ test("architecture check allows every hardened narrow capability and concrete co
       import { CommunityService } from "../modules/communities/application/community.service.js";
       import { PlaceService } from "../modules/places/application/place.service.js";
       import { EventService } from "../modules/events/application/event.service.js";
-      import { GamerService } from "../modules/gamers/application/gamer.service.js";
       import { RideRequestService } from "../modules/rides/requests/application/ride-request.service.js";
       import { UserNotificationService } from "../modules/notifications/application/user-notification.service.js";
     `,
@@ -293,7 +290,7 @@ test("architecture check allows canonical Audit writer and reader persistence", 
 });
 
 test("architecture check rejects foreign direct Audit persistence access", async () => {
-  const file = "apps/api/src/modules/gamers/infrastructure/prisma-gamer.repository.ts";
+  const file = "apps/api/src/modules/arena/infrastructure/prisma-arena.repository.ts";
   const root = await createArchitectureFixture({
     [file]: "export async function write(tx) { await tx.auditLog.create({}); }",
   });
@@ -304,6 +301,22 @@ test("architecture check rejects foreign direct Audit persistence access", async
     new RegExp(file + ":.*foreign direct Audit persistence access.*AuditWriter/AuditReader"),
   );
 });
+
+for (const [file, source] of [
+  ["packages/frontend/src/athletes/Hub.tsx", '<Link to="/gamers">Arena</Link>'],
+  ["apps/web/src/app/router/routes.tsx", 'export const path = "/gamers/games/:gameSlug";'],
+  [
+    "apps/api/src/bootstrap/routes.ts",
+    'import { x } from "../modules/gamers/http/gamer.routes.js";',
+  ],
+  ["apps/worker/src/main.ts", 'import type { X } from "@hooma/contracts/gamers";'],
+]) {
+  test(`architecture check keeps the removed Gamers product out of ${file}`, async () => {
+    const result = runArchitectureCheck(await createArchitectureFixture({ [file]: source }));
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /The former Gamers product was replaced by Arena/);
+  });
+}
 
 test("architecture check allows legitimate test Audit assertions", async () => {
   const root = await createArchitectureFixture({
@@ -316,7 +329,7 @@ test("architecture check allows legitimate test Audit assertions", async () => {
 
 test("architecture check ignores comments, strings, and unrelated auditLog-shaped objects", async () => {
   const root = await createArchitectureFixture({
-    "apps/api/src/modules/gamers/application/gamer.service.ts":
+    "apps/api/src/modules/arena/application/arena.service.ts":
       '// tx.auditLog.create({});\nconst example = "tx.auditLog.findMany({})";\nconst auditLog = { count() { return 1; } };\nexport function read() { return auditLog.count() + example.length; }',
   });
   const result = runArchitectureCheck(root);

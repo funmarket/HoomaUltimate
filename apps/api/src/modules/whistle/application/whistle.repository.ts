@@ -8,8 +8,6 @@ export type WhistleContextType =
   | "RIDE_PARTICIPATION"
   | "RIDE_REQUEST_RESPONSE"
   | "ULTRAS"
-  | "GAMER_SQUAD"
-  | "GAMER_DIRECT"
   | "USER_DIRECT";
 
 export type WhistleAuthorPresentation = {

@@ -1,22 +1,29 @@
 import type { AthletesSport } from "@hooma/contracts/athletes";
-import type { PrismaClient } from "@hooma/database";
+import type { Prisma, PrismaClient } from "@hooma/database";
 import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
 import type {
   ArenaEnrollmentRecord,
   ArenaEnrollmentRepository,
 } from "../application/arena-enrollment.repository.js";
 
-function mapEnrollment(enrollment: {
+export const enrollmentWithPhoto = {
+  sports: { orderBy: { sport: "asc" } },
+  user: { select: { arenaAthletePassport: { select: { photoMediaId: true } } } },
+} satisfies Prisma.ArenaEnrollmentInclude;
+
+export function mapEnrollment(enrollment: {
   nickname: string | null;
   sports: Array<{ sport: string }>;
   shownAt: Date | null;
   updatedAt: Date;
+  user: { arenaAthletePassport: { photoMediaId: string | null } | null };
 }): ArenaEnrollmentRecord {
   return {
     enrolled: true,
     nickname: enrollment.nickname,
     sports: enrollment.sports.map(({ sport }) => sport as AthletesSport),
     shown: enrollment.shownAt !== null,
+    photoMediaId: enrollment.user.arenaAthletePassport?.photoMediaId ?? null,
     updatedAt: enrollment.updatedAt,
   };
 }
@@ -27,7 +34,7 @@ export class PrismaArenaEnrollmentRepository implements ArenaEnrollmentRepositor
   async findActiveByUserId(userId: string): Promise<ArenaEnrollmentRecord | null> {
     const enrollment = await this.database.arenaEnrollment.findFirst({
       where: { userId, withdrawnAt: null },
-      include: { sports: { orderBy: { sport: "asc" } } },
+      include: enrollmentWithPhoto,
     });
     return enrollment && mapEnrollment(enrollment);
   }
@@ -49,7 +56,7 @@ export class PrismaArenaEnrollmentRepository implements ArenaEnrollmentRepositor
       });
       return transaction.arenaEnrollment.findUniqueOrThrow({
         where: { id: saved.id },
-        include: { sports: { orderBy: { sport: "asc" } } },
+        include: enrollmentWithPhoto,
       });
     });
 

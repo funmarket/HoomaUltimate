@@ -129,7 +129,7 @@ test("register -> cookie session -> me -> protected logout works against Postgre
   }
 });
 
-test("canonical profile API persists identities without creating GamerProfile", async () => {
+test("canonical profile API persists identities and keeps a stored former one out of sight", async () => {
   await resetDatabase();
   const app = createApp(config, createContainer(config));
   const server = app.listen(0, "127.0.0.1");
@@ -157,8 +157,8 @@ test("canonical profile API persists identities without creating GamerProfile", 
         username: "Profile.Owner",
         displayName: "Profile Owner",
         photoUrl: null,
-        bio: "Player and gamer",
-        identities: ["PLAYER", "GAMER"],
+        bio: "Player and fan",
+        identities: ["PLAYER", "FAN"],
         player: {
           skillLevel: "ADVANCED",
           preferredPositions: ["CM", "AM"],
@@ -172,7 +172,7 @@ test("canonical profile API persists identities without creating GamerProfile", 
       player: { overallRating: number; preferredPositions: string[] };
     };
     assert.equal(updateBody.presentation.username, "profile.owner");
-    assert.deepEqual(updateBody.identities, ["PLAYER", "GAMER"]);
+    assert.deepEqual(updateBody.identities, ["PLAYER", "FAN"]);
     assert.equal(updateBody.player.overallRating, 50);
     assert.deepEqual(updateBody.player.preferredPositions, ["CM", "AM"]);
 
@@ -181,8 +181,11 @@ test("canonical profile API persists identities without creating GamerProfile", 
       select: { id: true, identities: true },
     });
     assert.ok(user);
-    assert.deepEqual(user.identities, ["PLAYER", "GAMER"]);
-    assert.equal(await db.gamerProfile.count({ where: { userId: user.id } }), 0);
+    assert.deepEqual(user.identities, ["PLAYER", "FAN"]);
+    await db.user.update({
+      where: { id: user.id },
+      data: { identities: ["PLAYER", "GAMER", "FAN"] },
+    });
     const storedPlayer = await db.playerProfile.findUnique({ where: { userId: user.id } });
     assert.equal(storedPlayer?.overallRating, 50);
 
@@ -197,17 +200,23 @@ test("canonical profile API persists identities without creating GamerProfile", 
         username: "profile.owner",
         displayName: "Profile Owner",
         photoUrl: null,
-        bio: "Gamer only",
-        identities: ["GAMER"],
+        bio: "Fan only",
+        identities: ["FAN"],
         player: null,
       }),
     });
     assert.equal(unselectPlayer.status, 200);
     const unselectBody = (await unselectPlayer.json()) as { identities: string[]; player: unknown };
-    assert.deepEqual(unselectBody.identities, ["GAMER"]);
+    assert.deepEqual(unselectBody.identities, ["FAN"]);
     assert.equal(unselectBody.player, null);
     assert.equal(await db.playerProfile.count({ where: { userId: user.id } }), 1);
-    assert.equal(await db.gamerProfile.count({ where: { userId: user.id } }), 0);
+    const kept = await db.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { identities: true },
+    });
+    assert.deepEqual(kept.identities, ["FAN", "GAMER"], "saving a profile erases no history");
+    const read = await fetch(`${base}/api/v1/me/profile`, { headers: { cookie } });
+    assert.deepEqual(((await read.json()) as { identities: string[] }).identities, ["FAN"]);
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),

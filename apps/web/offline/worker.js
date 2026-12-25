@@ -82,7 +82,7 @@ async function elsewhere(request) {
   try {
     return await fetch(request);
   } catch (reason) {
-    if (await kept(PAGE)) return Response.redirect("/gamers", 302);
+    if (await kept(PAGE)) return Response.redirect("/arena/training", 302);
     throw reason;
   }
 }
@@ -93,8 +93,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") {
-    const training = ["/gamers", "/gamers/training"].includes(url.pathname);
-    event.respondWith(training ? newest(request, PAGE) : elsewhere(request));
+    event.respondWith(
+      url.pathname === "/arena/training" ? newest(request, PAGE) : elsewhere(request),
+    );
   } else if (/^\/training\/[a-z-]+\.webp$/.test(url.pathname)) {
     event.respondWith(picture(request, url.pathname));
   } else if (BUILD.files.includes(url.pathname)) {

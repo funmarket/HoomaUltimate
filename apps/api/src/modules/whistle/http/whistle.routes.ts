@@ -21,7 +21,6 @@ const contextSchema = z.enum([
   "RIDE_PARTICIPATION",
   "RIDE_REQUEST_RESPONSE",
   "ULTRAS",
-  "GAMER_SQUAD",
 ]);
 function draft(input: z.infer<typeof whistleSendSchema>): WhistleDraft {
   return input.hoomaG ? { hoomaG: input.hoomaG } : input.body;
@@ -77,36 +76,6 @@ export function createWhistleRouter(
         .status(201)
         .json(
           await service.createDirectUser(userId, String(req.params.username), draft(input), notice),
-        );
-    }),
-  );
-
-  router.get(
-    "/gamers/:profileId",
-    asyncHandler(async (req, res) => {
-      const query = listQuerySchema.parse(req.query);
-      res.json(
-        await service.listDirectGamer(
-          getAuth(req).userId,
-          String(req.params.profileId),
-          query.cursor,
-        ),
-      );
-    }),
-  );
-
-  router.post(
-    "/gamers/:profileId",
-    asyncHandler(async (req, res) => {
-      const input = whistleSendSchema.parse(req.body);
-      res
-        .status(201)
-        .json(
-          await service.createDirectGamer(
-            getAuth(req).userId,
-            String(req.params.profileId),
-            draft(input),
-          ),
         );
     }),
   );

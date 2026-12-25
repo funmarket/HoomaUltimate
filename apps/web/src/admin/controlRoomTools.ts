@@ -8,15 +8,7 @@ import type { AdminIconName } from "./AdminIcons";
  * which existing tools are offered.
  */
 export type ControlRoomToolId =
-  | "inbox"
-  | "reviews"
-  | "people"
-  | "disputes"
-  | "communities"
-  | "banners"
-  | "access"
-  | "audit"
-  | "driver-safety";
+  "inbox" | "reviews" | "people" | "communities" | "banners" | "access" | "audit" | "driver-safety";
 
 export type ReviewQueueId = "places" | "place-ownership" | "gear-up" | "pitch";
 
@@ -107,13 +99,6 @@ export function controlRoomToolsFor(authority: ControlRoomAuthority): readonly C
         icon: "moderation",
       },
       {
-        id: "disputes",
-        path: "disputes",
-        label: "Player disputes",
-        hint: "EA FC match evidence",
-        icon: "gamepad",
-      },
-      {
         id: "communities",
         path: "communities",
         label: "Communities & Teams",
@@ -161,7 +146,6 @@ export const LEGACY_SECTION_PATHS: Readonly<Record<string, string>> = {
   "#gear-up": "reviews/gear-up",
   "#pitch": "reviews/pitch",
   "#user-security": "people",
-  "#gamers": "disputes",
   "#communities": "communities",
   "#teams": "communities",
   "#page-banners": "banners",

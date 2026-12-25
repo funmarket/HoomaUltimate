@@ -14,7 +14,7 @@ export function PublicListFoot({
 }) {
   if (list.failed)
     return (
-      <div className="athlete-note" role="alert">
+      <div className="arena-note" role="alert">
         <p>Unable to load {what}.</p>
         <button type="button" className="hooma-touch-action" onClick={list.retry}>
           Try again
@@ -23,7 +23,7 @@ export function PublicListFoot({
     );
   if (list.items === null)
     return (
-      <p className="athlete-note" role="status">
+      <p className="arena-note" role="status">
         Loading {what}…
       </p>
     );
@@ -38,5 +38,5 @@ export function PublicListFoot({
         {list.loadingMore ? "Loading…" : `Show more ${what}`}
       </button>
     );
-  return empty ? <p className="athlete-note">{empty}</p> : null;
+  return empty ? <p className="arena-note">{empty}</p> : null;
 }

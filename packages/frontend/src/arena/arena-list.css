@@ -1,0 +1,72 @@
+/* What the lists inside Arena share: headings, rows, the sport filter and plain notes. */
+.arena-heading {
+  margin: 0 0 8px;
+  color: var(--hooma-palette-text);
+  font: 700 1.375rem/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.arena-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.arena-rows > li {
+  border-block-end: 1px solid var(--hooma-palette-outline);
+}
+
+.arena-rows > li > a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 64px;
+  padding-block: 10px;
+  color: var(--hooma-palette-text);
+  text-decoration: none;
+}
+
+.arena-rows > li > a:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.arena-rows strong {
+  display: block;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.arena-rows small {
+  display: block;
+  color: var(--hooma-palette-muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.arena-join {
+  margin-inline-start: -12px;
+}
+
+/* Sports to look for, on one line that slides. */
+.arena-filter {
+  display: flex;
+  gap: 4px;
+  margin: 0 -12px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.arena-filter::-webkit-scrollbar {
+  display: none;
+}
+
+.arena-filter > .hooma-touch-action {
+  flex: none;
+}
+
+.arena-note {
+  margin: 16px 0;
+  color: var(--hooma-palette-muted);
+}

@@ -35,8 +35,8 @@ test("Web routing is owned by the shared HoomaRouter instead of pathname switche
     router,
     /path="\/gear-up" element=\{<Navigate to="\/athletes\/gear-up" replace \/>\}/,
   );
-  assert.match(router, /path="\/gamers"/);
-  assert.match(router, /path="\/gamers\/games\/:gameSlug"/);
+  assert.match(router, /path="\/arena\/\*"/);
+  assert.doesNotMatch(router, /gamers/i);
   assert.match(router, /path="\/events\/:eventId\/chat"/);
   assert.match(router, /path="\/teams\/:teamId\/lineup"/);
   assert.match(router, /path="\/teams\/:teamId"/);

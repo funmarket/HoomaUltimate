@@ -5,6 +5,8 @@ export type ArenaEnrollmentRecord = {
   nickname: string | null;
   sports: AthletesSport[];
   shown: boolean;
+  /** The Passport photo, when the athlete chose one. */
+  photoMediaId: string | null;
   updatedAt: Date;
 };
 

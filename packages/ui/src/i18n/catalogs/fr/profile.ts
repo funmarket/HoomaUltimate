@@ -153,8 +153,6 @@ const profile = {
   position: "Poste",
   playStyle: "Style de jeu",
   fan: "Supporter",
-  gamer: "Gamer",
-  gaming: "Jeux vidéo",
   athlete: "Athlète",
   referee: "Arbitre",
   refereeCard: "Carte d’arbitre",

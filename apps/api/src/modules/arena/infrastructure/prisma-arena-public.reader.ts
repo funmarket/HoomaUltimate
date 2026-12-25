@@ -26,6 +26,7 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
         nickname: true,
         shownAt: true,
         sports: { select: { sport: true }, orderBy: { sport: "asc" } },
+        user: { select: { arenaAthletePassport: { select: { photoMediaId: true } } } },
       },
     });
     const page = found.slice(0, limit);
@@ -35,6 +36,7 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
         userId: row.userId,
         nickname: row.nickname,
         sports: row.sports.map((one) => one.sport as AthletesSport),
+        photoMediaId: row.user.arenaAthletePassport?.photoMediaId ?? null,
       })),
       nextCursor:
         found.length > limit && last?.shownAt ? encodeCursor(last.shownAt, last.id) : null,

@@ -5,7 +5,6 @@ import {
   type DiscoveryNowResponse,
 } from "@hooma/contracts/discovery";
 import {
-  DISCOVERY_GAMER_ACTIVE_HOURS,
   DISCOVERY_JUST_STARTED_MINUTES,
   DISCOVERY_LOOKAHEAD_HOURS,
   DISCOVERY_REFRESH_SECONDS,
@@ -47,7 +46,6 @@ export class DiscoveryService {
         now,
         lookaheadUntil: new Date(now.getTime() + DISCOVERY_LOOKAHEAD_HOURS * HOUR),
         justStartedSince: new Date(now.getTime() - DISCOVERY_JUST_STARTED_MINUTES * MINUTE),
-        gamerActiveSince: new Date(now.getTime() - DISCOVERY_GAMER_ACTIVE_HOURS * HOUR),
         limit: safeLimit * 3,
         ...(layout === "sections" ? { separateEventTypes: true } : {}),
       }),
@@ -131,51 +129,25 @@ function projectRecord(record: DiscoveryRecord, now: Date): DiscoveryNowItem | n
     };
   }
 
-  if (record.kind === "TEAM_GAME") {
-    const urgency = classifyTimedActivity(now, record.scheduledAt, record.endsAt);
-    if (!urgency) return null;
-    return {
-      id: `teams:${record.id}`,
-      sourceDomain: "TEAMS",
-      activityType: "TEAM_GAME",
-      sourceId: record.id,
-      href: `/teams/${encodeURIComponent(record.homeTeamId)}`,
-      title: `${record.homeTeamName} vs ${record.awayTeamName}`,
-      summary: "Team match",
-      sourceLabel: "TEAMS",
-      urgency,
-      startsAt: record.scheduledAt.toISOString(),
-      endsAt: record.endsAt?.toISOString() ?? null,
-      occurredAt: null,
-      publicVenue: record.publicVenue ?? null,
-      timeZone: record.timeZone ?? null,
-      displayUntil: timedDisplayUntil(record.scheduledAt, record.endsAt).toISOString(),
-      context: record.context,
-    };
-  }
-
+  const urgency = classifyTimedActivity(now, record.scheduledAt, record.endsAt);
+  if (!urgency) return null;
   return {
-    id: `gamers:${record.id}`,
-    sourceDomain: "GAMERS",
-    activityType: "GAMER_MATCH_READY",
+    id: `teams:${record.id}`,
+    sourceDomain: "TEAMS",
+    activityType: "TEAM_GAME",
     sourceId: record.id,
-    href: `/gamers/games/${encodeURIComponent(record.gameSlug)}`,
-    title: `${record.challengerName} vs ${record.challengedName}`,
-    summary: `${record.gameName} · ${record.challengerHandle} vs ${record.challengedHandle}`,
-    sourceLabel: "GAMERS",
-    urgency: "ACTIVE",
-    startsAt: null,
-    endsAt: null,
-    occurredAt: record.respondedAt.toISOString(),
-    displayUntil: new Date(
-      record.respondedAt.getTime() + DISCOVERY_GAMER_ACTIVE_HOURS * HOUR,
-    ).toISOString(),
-    context: {
-      communityId: null,
-      communityName: null,
-      city: null,
-      houma: null,
-    },
+    href: `/teams/${encodeURIComponent(record.homeTeamId)}`,
+    title: `${record.homeTeamName} vs ${record.awayTeamName}`,
+    summary: "Team match",
+    sourceLabel: "TEAMS",
+    urgency,
+    startsAt: record.scheduledAt.toISOString(),
+    endsAt: record.endsAt?.toISOString() ?? null,
+    occurredAt: null,
+    publicVenue: record.publicVenue ?? null,
+    timeZone: record.timeZone ?? null,
+    displayUntil: timedDisplayUntil(record.scheduledAt, record.endsAt).toISOString(),
+    context: record.context,
   };
 }
 

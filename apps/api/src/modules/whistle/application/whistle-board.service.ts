@@ -16,7 +16,6 @@ export type BoardContext = {
   readonly label: string;
   readonly canReply: boolean;
   readonly peerUsername?: string;
-  readonly otherProfileId?: string;
 };
 
 export type BoardPageCursor = {
@@ -69,7 +68,6 @@ const categoryTypes: Record<WhistleBoardCategory, WhistleContextType[]> = {
   community: ["COMMUNITY"],
   athletes: ["ATHLETES"],
   direct: ["USER_DIRECT"],
-  gamer: ["GAMER_DIRECT"],
 };
 const ALL_TYPES = [...new Set(Object.values(categoryTypes).flat())];
 const READ_LIMIT = 60;

@@ -24,7 +24,7 @@ test("Athletes Calendar and RSVP remain inside the Athletes boundary", async () 
   assert.match(schema, /model AthletesCalendarRsvp/);
   assert.doesNotMatch(
     combined,
-    /modules\/(events|play|watch|pitch|gamers)|@hooma\/contracts\/(events|play|watch|pitch|gamers)|EventRsvp/,
+    /modules\/(events|play|watch|pitch|arena)|@hooma\/contracts\/(events|play|watch|pitch|arena)|EventRsvp/,
   );
 });
 

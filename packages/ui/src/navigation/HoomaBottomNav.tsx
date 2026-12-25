@@ -56,7 +56,9 @@ export interface HoomaBottomNavProps {
 
 function isCurrent(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  // Arena belongs to Athletes and is entered from there.
+  const roots = href === "/athletes" ? [href, "/arena"] : [href];
+  return roots.some((root) => pathname === root || pathname.startsWith(`${root}/`));
 }
 
 function NavVisualView({ visual }: { readonly visual: NavVisual }) {

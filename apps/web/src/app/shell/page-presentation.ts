@@ -21,5 +21,8 @@ const presentationByPath: Readonly<Record<string, ShellPresentation>> = {
 };
 
 export function shellPresentationForPath(pathname: string): ShellPresentation {
-  return presentationByPath[pathname.replace(/\/$/, "")] ?? SHELL_PRESENTATION.STANDARD;
+  const path = pathname.replace(/\/$/, "");
+  // An Athlete Passport has its own bar above and its own buttons below.
+  if (/^\/arena\/athletes\/[^/]+$/.test(path)) return SHELL_PRESENTATION.CHROME_FREE;
+  return presentationByPath[path] ?? SHELL_PRESENTATION.STANDARD;
 }

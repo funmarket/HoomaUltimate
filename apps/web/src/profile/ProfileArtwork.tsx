@@ -21,8 +21,6 @@ const paths: Record<ProfileIconName, string> = {
   PLAYER:
     "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5 4 3-2 5h-4l-2-5 4-3ZM12 3v5m9 2-5 1m2 8-4-3m-4 0-4 3m2-8-5-1",
   FAN: "M4 22V3m0 1c5-5 10 5 16 0v11c-6 5-11-5-16 0",
-  GAMER:
-    "M7 7h10a4 4 0 0 1 4 3.2l1 4.8a2 2 0 0 1-3.4 1.8L16 14H8l-2.6 2.8A2 2 0 0 1 2 15l1-4.8A4 4 0 0 1 7 7Zm0 2.5v4m-2-2h4m7-1h.01m2 2h.01",
   ATHLETE: "M5 14c1-5 3-9 6-11l3 2-1 3-3 1-1 4c3-3 7-4 9-1 2 1 3 3 3 6-3 3-10 4-16 2l-2-3 2-3Z",
   REFEREE: "M5 17a5 5 0 1 0 7-7l5-5 5 3-3 4-5-1m2-7 2-2m3 3 2-1",
   camera: "M4 7h4l2-2h4l2 2h4v12H4V7Zm8 2.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
@@ -144,7 +142,6 @@ export function ProfileIdentityLabel({
 const profileInterestKeys = {
   PLAYER: "football",
   FAN: "fan",
-  GAMER: "gaming",
   ATHLETE: "athlete",
   REFEREE: "referee",
 } as const satisfies Record<ProfileIdentity, string>;

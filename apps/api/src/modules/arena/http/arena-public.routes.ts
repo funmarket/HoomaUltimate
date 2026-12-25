@@ -1,9 +1,14 @@
 import { Router } from "express";
 import { arenaAthleteQuerySchema, arenaPublicChallengeQuerySchema } from "@hooma/contracts/arena";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
+import type { ArenaPassportService } from "../application/arena-passport.service.js";
 import type { ArenaPublicService } from "../application/arena-public.service.js";
+import { sendArenaPicture } from "./arena-passport.routes.js";
 
-export function createArenaPublicRouter(service: ArenaPublicService): Router {
+export function createArenaPublicRouter(
+  service: ArenaPublicService,
+  passports: ArenaPassportService,
+): Router {
   const router = Router();
   router.use((_request, response, next) => {
     // Someone who hides must be gone from the next look, so nothing is kept in between.
@@ -14,6 +19,22 @@ export function createArenaPublicRouter(service: ArenaPublicService): Router {
     "/athletes",
     asyncHandler(async (request, response) => {
       response.json(await service.listAthletes(arenaAthleteQuerySchema.parse(request.query)));
+    }),
+  );
+  router.get(
+    "/athletes/:username",
+    asyncHandler(async (request, response) => {
+      response.json(await passports.getPublic(String(request.params.username)));
+    }),
+  );
+  router.get(
+    "/athletes/:username/pictures/:mediaId",
+    asyncHandler(async (request, response) => {
+      const { username, mediaId } = request.params;
+      sendArenaPicture(
+        response,
+        await passports.getPublicPicture(String(username), String(mediaId)),
+      );
     }),
   );
   router.get(
