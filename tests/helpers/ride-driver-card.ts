@@ -12,6 +12,7 @@ export async function seedDriverCard(db: PrismaClient, userId: string): Promise<
       vehicleColor: "White",
       registrationCountry: "TN",
       registrationPlate: "TEST 2048",
+      contactPhone: "+21620000000",
       safetyAgreementVersion: RIDE_DRIVER_SAFETY_VERSION,
       safetyAcceptedAt: new Date(),
       registrationPhotos: {

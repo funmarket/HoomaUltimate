@@ -19,6 +19,8 @@ export type RideRequestContactState = {
 
 export interface RideContactRepository {
   getOffer(rideOfferId: string): Promise<RideOfferContactState | null>;
+  /** The numbers drivers typed on their Driver Cards. */
+  driverCardPhones(userIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   getRequest(rideRequestId: string): Promise<RideRequestContactState | null>;
   setOfferPassengerShare(
     rideOfferId: string,
@@ -140,13 +142,14 @@ export class RideContactService {
 
   private async contacts(userIds: readonly string[], role: RideContactRole) {
     if (!userIds.length) return [];
-    const [phones, people] = await Promise.all([
+    const [confirmed, typed, people] = await Promise.all([
       this.people.phonesOf(userIds),
+      role === "DRIVER" ? this.rides.driverCardPhones(userIds) : new Map<string, string>(),
       this.people.findByUserIds(userIds),
     ]);
     const names = new Map(people.map((person) => [person.userId, person.displayName]));
     return userIds.flatMap((userId) => {
-      const phone = phones.get(userId);
+      const phone = confirmed.get(userId) ?? typed.get(userId);
       return phone ? [{ role, name: names.get(userId) ?? "", phone }] : [];
     });
   }

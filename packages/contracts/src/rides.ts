@@ -99,6 +99,19 @@ export const rideDriverDisplayPolicyConsentSchema = z
   .object({ version: z.literal(RIDE_DRIVER_DISPLAY_POLICY_VERSION) })
   .strict();
 
+/**
+ * A driver's number in international form. Eight digits alone is a Tunisian number; any other country
+ * needs its code, written with + or 00.
+ */
+export const rideContactPhoneSchema = z
+  .string()
+  .max(32)
+  .transform((value) => {
+    const compact = value.replace(/[\s.()-]/g, "").replace(/^00/, "+");
+    return /^\d{8}$/.test(compact) ? `+216${compact}` : compact;
+  })
+  .pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, "Enter a phone number with its country code"));
+
 export const rideDriverRegistrationDraftSchema = rideDriverVehicleInputSchema.extend({
   registrationCountry: z
     .string()
@@ -114,8 +127,11 @@ export const rideDriverRegistrationDraftSchema = rideDriverVehicleInputSchema.ex
     .regex(/^[\p{L}\p{N}\p{M} .-]+$/u, "Use letters, numbers, spaces, dots or dashes")
     .refine((value) => /[\p{L}\p{N}]/u.test(value), "Enter a registration plate")
     .nullable(),
+  /** Left out, the saved number stays. */
+  contactPhone: rideContactPhoneSchema.nullable().optional(),
 });
 export const rideDriverRegistrationCompleteSchema = rideDriverRegistrationDraftSchema.extend({
+  contactPhone: rideContactPhoneSchema,
   safetyVersion: z.literal(RIDE_DRIVER_SAFETY_VERSION),
 });
 export type RideDriverRegistrationDraft = z.infer<typeof rideDriverRegistrationDraftSchema>;
@@ -139,6 +155,7 @@ export const rideDriverRegistrationSchema = z.object({
   profile: rideDriverProfileResponseSchema.nullable(),
   registrationCountry: z.string().nullable(),
   registrationPlate: z.string().nullable(),
+  contactPhone: z.string().nullable(),
   safetyVersion: z.string().nullable(),
   safetyAcceptedAt: z.string().datetime().nullable(),
   complete: z.boolean(),

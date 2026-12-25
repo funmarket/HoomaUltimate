@@ -1584,6 +1584,8 @@ model RideDriverProfile {
   photoSizeBytes         Int?
   registrationCountry    String?                       @db.VarChar(2)
   registrationPlate      String?                       @db.VarChar(32)
+  /// The number the driver typed for accepted passengers; null until entered.
+  contactPhone           String?                       @db.VarChar(16)
   registeredVehicleKey   String                        @default(dbgenerated("(gen_random_uuid())::text"))
   safetyAgreementVersion String?                       @db.VarChar(40)
   safetyAcceptedAt       DateTime?

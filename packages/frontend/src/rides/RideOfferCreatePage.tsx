@@ -87,6 +87,14 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   const creationKeyRef = useRef("");
   const [initialPhotoUpload, setInitialPhotoUpload] = useState(false);
 
+  const prefillVehicle = vehicle.prefill;
+  useEffect(() => {
+    if (offerId) return;
+    const controller = new AbortController();
+    void prefillVehicle(controller.signal);
+    return () => controller.abort();
+  }, [offerId, prefillVehicle]);
+
   useEffect(() => {
     if (!offerId) return;
     let active = true;

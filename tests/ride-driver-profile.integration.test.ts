@@ -269,6 +269,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
         color: "White",
         registrationCountry: "FR",
         registrationPlate: "AB-123-CD",
+        contactPhone: "+21620123456",
       };
       const draft = await service.saveRegistrationDraft(user.id, details);
       assert.equal(draft.profile?.photoMediaId, firstPhoto.photoMediaId);
@@ -727,6 +728,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       color: "White",
       registrationCountry: "FR",
       registrationPlate: "AB-123-CD",
+      contactPhone: "+21620123456",
     };
     const reviewedVehicle = (await service.getMine(user.id)).profile;
     assert.ok(reviewedVehicle);

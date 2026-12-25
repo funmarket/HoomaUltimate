@@ -1218,7 +1218,8 @@ Approved requirements include:
 Phone numbers (owner decision, 24 December 2026):
 
 - offering a Ride or answering a request needs a finished Driver Card (vehicle, agreement and the six registration photos);
-- the Driver Card cannot be completed without a confirmed number; a driver confirms it once, on the Driver Card, not before each Ride; it is shown on their own profile as the call-back number; passengers may verify;
+- the Driver Card needs a phone number the driver types on the registration form (owner decision, 25 December 2026); accepted passengers see it. Once WhatsApp verification is configured the driver also confirms a number once, on the Driver Card, not before each Ride, and the confirmed number is the one shown; passengers may verify;
+- sharing the Driver Card with accepted passengers is a choice on the same form, and a new Ride Offer starts with the saved vehicle so the card follows the Ride;
 - verification is free for HOOMA: the member sends HOOMA a one-time code over WhatsApp;
 - after verifying, the member sees "HOOMA VERIFIED"; HOOMA's own number is not written in the app;
 - once a Ride is accepted the passenger sees the driver's number, and the driver sees the passenger's only if the passenger shares it;

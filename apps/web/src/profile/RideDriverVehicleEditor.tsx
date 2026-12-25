@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
   RIDE_REGISTRATION_COUNTRY_CODES,
   RIDE_DRIVER_REGISTRATION_SLOTS,
+  RIDE_DRIVER_DISPLAY_POLICY_VERSION,
   RIDE_DRIVER_SAFETY_VERSION,
+  rideContactPhoneSchema,
   rideDriverRegistrationDraftSchema,
   type RideDriverRegistration,
   type RideDriverRegistrationSlot,
@@ -15,6 +17,7 @@ import {
 } from "@hooma/frontend/profile";
 import { DriverRegistrationPhotoTile } from "./DriverRegistrationPhotoTile";
 import { DriverRegistrationProgress } from "./DriverRegistrationProgress";
+import { DriverRegistrationContact } from "./DriverRegistrationContact";
 import { DriverRegistrationCamera } from "./DriverRegistrationCamera";
 import { DriverRegistrationVisibility, LegacyVehiclePhoto } from "./DriverRegistrationPreferences";
 import "@fontsource/saira-semi-condensed/latin-600.css";
@@ -38,7 +41,7 @@ const countries = RIDE_REGISTRATION_COUNTRY_CODES.map((code) => ({
   code,
   label: regionNames.of(code) ?? code,
 })).sort((a, b) => a.label.localeCompare(b.label, "en"));
-const blank = { make: "", model: "", year: "", color: "", country: "", plate: "" };
+const blank = { make: "", model: "", year: "", color: "", country: "", plate: "", phone: "" };
 const message = (cause: unknown, fallback: string) =>
   cause instanceof Error ? cause.message : fallback;
 
@@ -59,6 +62,7 @@ export function RideDriverVehicleEditor({
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [share, setShare] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [captureSlot, setCaptureSlot] = useState<RideDriverRegistrationSlot | null>(null);
   const edited = useRef(false);
@@ -81,6 +85,7 @@ export function RideDriverVehicleEditor({
           color: next.profile?.color ?? "",
           country: next.registrationCountry ?? "",
           plate: next.registrationPlate ?? "",
+          phone: next.contactPhone ?? "",
         });
     } catch (cause) {
       if (attempt === generation.current) setLoadError(message(cause, "Please retry."));
@@ -97,6 +102,8 @@ export function RideDriverVehicleEditor({
   }, [load]);
 
   function parseDetails() {
+    // A half-typed number is left out so it never blocks saving a photo or a draft.
+    const phone = rideContactPhoneSchema.safeParse(draft.phone);
     return rideDriverRegistrationDraftSchema.safeParse({
       make: draft.make,
       model: draft.model,
@@ -104,6 +111,7 @@ export function RideDriverVehicleEditor({
       color: draft.color.trim() || null,
       registrationCountry: draft.country.trim() || null,
       registrationPlate: draft.plate.trim() || null,
+      ...(phone.success ? { contactPhone: phone.data } : {}),
     });
   }
 
@@ -176,14 +184,21 @@ export function RideDriverVehicleEditor({
         throw new Error("Enter all vehicle details before completing registration.");
       if (record?.photos.length !== RIDE_DRIVER_REGISTRATION_SLOTS.length)
         throw new Error("Add all six required photos.");
+      const phone = rideContactPhoneSchema.safeParse(draft.phone);
+      if (!phone.success)
+        throw new Error("Enter your phone number with its country code, such as +216 20 123 456.");
       if (!accepted) throw new Error("Read and accept the Driver Safety Commitment first.");
-      setRecord(
-        await rideApi.completeDriverRegistration({
-          ...input,
-          safetyVersion: RIDE_DRIVER_SAFETY_VERSION,
-        }),
-      );
+      const completed = await rideApi.completeDriverRegistration({
+        ...input,
+        contactPhone: phone.data,
+        safetyVersion: RIDE_DRIVER_SAFETY_VERSION,
+      });
+      setRecord(completed);
+      setDraft((old) => ({ ...old, phone: completed.contactPhone ?? old.phone }));
       edited.current = false;
+      // Sharing is the driver's own choice; the card exists either way.
+      if (share && completed.displayPolicyVersion !== RIDE_DRIVER_DISPLAY_POLICY_VERSION)
+        setRecord(await rideApi.setDriverDisplayConsent(true));
       setAccepted(false);
       setStatus(
         "Driver Card registration complete. This does not verify your identity or change your driving permissions.",
@@ -385,6 +400,18 @@ export function RideDriverVehicleEditor({
           Save draft
         </button>
       </fieldset>
+      <DriverRegistrationContact
+        phone={draft.phone}
+        onPhone={(phone) => {
+          edited.current = true;
+          setDraft((old) => ({ ...old, phone }));
+        }}
+        shared={record?.displayPolicyVersion === RIDE_DRIVER_DISPLAY_POLICY_VERSION}
+        share={share}
+        onShare={setShare}
+        // Typing before the saved card has loaded would stop the saved details filling in.
+        disabled={busy || loading || !record}
+      />
       <fieldset className="driver-registration__commitment" disabled={busy}>
         <legend>Driver Safety Commitment</legend>
         <ul>
@@ -408,7 +435,6 @@ export function RideDriverVehicleEditor({
           I accept the Driver Safety Commitment
         </label>
       </fieldset>
-      <RidePhoneVerify reason="driver" showNumber />
       {status ? <p role="status">{status}</p> : null}
       <p className="driver-registration__disclaimer">
         Registration does not verify identity or a driving licence.

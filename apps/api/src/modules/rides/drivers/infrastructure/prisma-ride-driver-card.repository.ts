@@ -28,6 +28,7 @@ const registrationSelect = {
   vehicleColor: true,
   registrationCountry: true,
   registrationPlate: true,
+  contactPhone: true,
   safetyAgreementVersion: true,
   safetyAcceptedAt: true,
   displayPolicyVersion: true,
@@ -49,6 +50,7 @@ type RegistrationRow = {
   readonly vehicleColor: string | null;
   readonly registrationCountry: string | null;
   readonly registrationPlate: string | null;
+  readonly contactPhone: string | null;
   readonly safetyAgreementVersion: string | null;
   readonly safetyAcceptedAt: Date | null;
   readonly displayPolicyVersion: string | null;
@@ -65,6 +67,7 @@ function isCompleteRegistration(row: RegistrationRow | null): row is Registratio
     row &&
     row.registrationCountry &&
     row.registrationPlate &&
+    row.contactPhone &&
     row.vehicleYear !== null &&
     row.vehicleColor &&
     row.safetyAgreementVersion === RIDE_DRIVER_SAFETY_VERSION &&
@@ -477,6 +480,7 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
         safetyAcceptedAt: { not: null },
         registrationCountry: { not: null },
         registrationPlate: { not: null },
+        contactPhone: { not: null },
         vehicleYear: { not: null },
         vehicleColor: { not: null },
         AND: [

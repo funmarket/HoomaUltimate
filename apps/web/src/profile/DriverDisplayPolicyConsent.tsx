@@ -4,6 +4,7 @@ import {
   type RideDriverRegistration,
 } from "@hooma/contracts/rides";
 import type { createRideApi } from "@hooma/frontend/profile";
+import { DRIVER_DISPLAY_POLICY_TEXT } from "./driver-display-policy-text";
 
 export function DriverDisplayPolicyConsent({
   rideApi,
@@ -98,13 +99,7 @@ export function DriverDisplayPolicyConsent({
             void updateConsent(true);
           }}
         >
-          <p>
-            Only a passenger whose Ride you have accepted sees your Driver Card. It shows the selfie
-            and front car photo you took at registration, your vehicle and your full plate. Your
-            plate photo and other sides are not shared unless App Admin approves a separate copy.
-            App Admin can review your registration evidence. Public views mask the plate and use
-            only approved, plate-safe photos.
-          </p>
+          <p>{DRIVER_DISPLAY_POLICY_TEXT}</p>
           <label>
             <input
               type="checkbox"
