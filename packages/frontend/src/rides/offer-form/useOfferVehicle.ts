@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { RideOfferForOwner } from "@hooma/contracts/rides";
+import type { RideDriverProfileResponse, RideOfferForOwner } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../../context";
 import type { createRideApi } from "../api";
 
@@ -29,6 +29,31 @@ export function useOfferVehicle(
       if (vehiclePhotoPreview) URL.revokeObjectURL(vehiclePhotoPreview);
     };
   }, [vehiclePhotoPreview]);
+  const typed = useRef(false);
+
+  const fill = useCallback((profile: RideDriverProfileResponse) => {
+    setDefaultVehicleAvailable(true);
+    setRegisteredVehicleReviewedAt(profile.updatedAt);
+    setVehicleMake(profile.make);
+    setVehicleModel(profile.model);
+    setVehicleYear(profile.year === null ? "" : String(profile.year));
+    setVehicleColor(profile.color ?? "");
+    setCopyDefaultVehiclePhoto(Boolean(profile.photoMediaId));
+  }, []);
+
+  /** A new offer starts with the saved vehicle, unless the driver has already typed. */
+  const prefill = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const saved = await api.getDriverProfile();
+        if (!signal.aborted && !typed.current && saved.profile) fill(saved.profile);
+      } catch {
+        // Nothing to fill in: the button and the fields still work.
+      }
+    },
+    [api, fill],
+  );
+
   async function useDefaultVehicle() {
     setLoadingDefaultVehicle(true);
     setError("");
@@ -39,13 +64,7 @@ export function useOfferVehicle(
         setError("Save a default vehicle in Profile before reusing it here.");
         return;
       }
-      setDefaultVehicleAvailable(true);
-      setRegisteredVehicleReviewedAt(saved.profile.updatedAt);
-      setVehicleMake(saved.profile.make);
-      setVehicleModel(saved.profile.model);
-      setVehicleYear(saved.profile.year === null ? "" : String(saved.profile.year));
-      setVehicleColor(saved.profile.color ?? "");
-      setCopyDefaultVehiclePhoto(Boolean(saved.profile.photoMediaId));
+      fill(saved.profile);
     } catch (reason) {
       setError(protectedError(reason, "Unable to load your default vehicle"));
     } finally {
@@ -63,6 +82,7 @@ export function useOfferVehicle(
 
   /** A typed change means the saved default was not reviewed as it stands. */
   const edited = (set: (value: string) => void) => (value: string) => {
+    typed.current = true;
     setRegisteredVehicleReviewedAt(undefined);
     set(value);
   };
@@ -77,6 +97,7 @@ export function useOfferVehicle(
     setYear: edited(setVehicleYear),
     setColor: edited(setVehicleColor),
     load,
+    prefill,
     reviewedAt: registeredVehicleReviewedAt,
     copyDefaultPhoto: copyDefaultVehiclePhoto,
     setCopyDefaultPhoto: setCopyDefaultVehiclePhoto,

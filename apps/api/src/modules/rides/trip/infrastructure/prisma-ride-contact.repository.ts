@@ -9,6 +9,14 @@ import type { RideContactRepository } from "../application/ride-contact.service.
 export class PrismaRideContactRepository implements RideContactRepository {
   constructor(private readonly db: PrismaClient) {}
 
+  async driverCardPhones(userIds: readonly string[]) {
+    const rows = await this.db.rideDriverProfile.findMany({
+      where: { userId: { in: [...userIds] }, contactPhone: { not: null } },
+      select: { userId: true, contactPhone: true },
+    });
+    return new Map(rows.map((row) => [row.userId, row.contactPhone!]));
+  }
+
   async getOffer(rideOfferId: string) {
     const offer = await this.db.rideOffer.findUnique({
       where: { id: rideOfferId },

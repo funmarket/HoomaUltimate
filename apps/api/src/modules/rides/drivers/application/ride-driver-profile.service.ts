@@ -213,6 +213,20 @@ export class RideDriverProfileService {
     return this.photos.readDisplay(userId, photo, variant);
   }
 
+  /** The driver's own registration photo, for a matched passenger's Driver Card. */
+  async cardRegistrationPhoto(
+    userId: string,
+    slot: RideDriverDisplaySlot,
+    mediaId: string,
+  ): Promise<StoredObject> {
+    const record = await this.repository.getRegistration(userId);
+    const photo = record?.photos.find((value) => value.slot === slot && value.mediaId === mediaId);
+    if (!record || !hasDisplayConsent(record) || !photo) {
+      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Registration photo not found");
+    }
+    return this.photos.readOriginal({ userId, photo });
+  }
+
   async uploadPhoto(
     userId: string,
     input: { readonly contentType: string; readonly body: Uint8Array },

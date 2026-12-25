@@ -29,6 +29,7 @@ export function serializeRegistration(
     profile: record ? serializeProfile(record.profile, "/api/v1/rides/driver-profile/photo") : null,
     registrationCountry: record?.registrationCountry ?? null,
     registrationPlate: record?.registrationPlate ?? null,
+    contactPhone: record?.contactPhone ?? null,
     safetyVersion: record?.safetyAgreementVersion ?? null,
     safetyAcceptedAt: record?.safetyAcceptedAt?.toISOString() ?? null,
     displayPolicyVersion: record?.displayPolicyVersion ?? null,
@@ -49,6 +50,7 @@ export function isCompleteRegistration(record: RideDriverRegistrationRecord): bo
     record.safetyAgreementVersion === RIDE_DRIVER_SAFETY_VERSION &&
     record.registrationCountry &&
     record.registrationPlate &&
+    record.contactPhone &&
     record.profile.vehicleYear !== null &&
     record.profile.vehicleColor &&
     RIDE_DRIVER_REGISTRATION_SLOTS.every((slot) =>

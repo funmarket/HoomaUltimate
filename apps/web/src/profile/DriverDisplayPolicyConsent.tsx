@@ -4,6 +4,7 @@ import {
   type RideDriverRegistration,
 } from "@hooma/contracts/rides";
 import type { createRideApi } from "@hooma/frontend/profile";
+import { DRIVER_DISPLAY_POLICY_TEXT } from "./driver-display-policy-text";
 
 export function DriverDisplayPolicyConsent({
   rideApi,
@@ -77,9 +78,10 @@ export function DriverDisplayPolicyConsent({
       {!loading && registration?.complete && currentConsent ? (
         <div>
           <p>
-            Your consent is active. App Admin reviews separate display copies before they are shown
-            to a confirmed Ride passenger. Registration photos stay private. The matched passenger
-            can see your full plate; public displays use masked plate details and approved photos.
+            Your consent is active. A passenger whose Ride you have accepted sees your Driver Card:
+            the selfie and front car photo you took, your vehicle and full plate. Other car sides
+            appear only after App Admin review, and public displays use only approved, plate-safe
+            photos.
           </p>
           <p className="muted">
             {registration.photos.filter((photo) => photo.displayApproved).length} display photos
@@ -97,13 +99,7 @@ export function DriverDisplayPolicyConsent({
             void updateConsent(true);
           }}
         >
-          <p>
-            Only a passenger with a confirmed Ride commitment can see your approved display details.
-            App Admin can review your registration evidence and full plate. The passenger sees
-            separately approved photos and your full plate for pickup identification; public views
-            mask the plate and use only approved, plate-safe photos. Your original registration
-            evidence is never shared with passengers.
-          </p>
+          <p>{DRIVER_DISPLAY_POLICY_TEXT}</p>
           <label>
             <input
               type="checkbox"

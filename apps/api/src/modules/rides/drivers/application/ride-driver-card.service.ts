@@ -7,6 +7,7 @@ import type { UserPresentationReader } from "../../../identity/application/user-
 import type { PlatformAdminService } from "../../../platform-admin/application/platform-admin.service.js";
 import type { RideDriverProfileService } from "./ride-driver-profile.service.js";
 import type { RideDriverCardRepository } from "./ride-driver-card.repository.js";
+import { isVerifiedDriver } from "../domain/verified-driver.js";
 import { RideError } from "../../shared/domain/ride-error.js";
 
 export class RideDriverCardService {
@@ -15,21 +16,34 @@ export class RideDriverCardService {
     private readonly profile: RideDriverProfileService,
     private readonly presentations: UserPresentationReader,
     private readonly admins: PlatformAdminService,
+    private readonly phones: {
+      phonesOf(userIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
+    },
   ) {}
 
   async card(viewerUserId: string, context: RideDriverCardContext) {
     const record = await this.repository.authorizedCard(viewerUserId, context);
     if (!record) throw new RideError("RIDE_DRIVER_CARD_NOT_FOUND", "Driver Card is unavailable");
-    const [identity, statistics] = await Promise.all([
+    const [identity, statistics, phones] = await Promise.all([
       this.presentations.findByUserIds([record.driverUserId]),
       record.displayPolicyAccepted
         ? this.repository.statistics(record.driverUserId)
-        : Promise.resolve({ completedRides: null, confirmedReturningPassengers: null }),
+        : Promise.resolve({
+            completedRides: null,
+            confirmedReturningPassengers: null,
+            completionRate: null,
+          }),
+      this.phones.phonesOf([record.driverUserId]),
     ]);
     const person = identity[0];
     if (!person) throw new RideError("RIDE_DRIVER_CARD_NOT_FOUND", "Driver Card is unavailable");
     return {
       driver: { displayName: person.displayName, username: person.username },
+      verifiedDriver: isVerifiedDriver({
+        ...record,
+        displayPhotos: record.displayPhotos.filter((photo) => photo.approved),
+        phoneConfirmed: phones.has(record.driverUserId),
+      }),
       registrationComplete: record.displayPolicyAccepted ? record.registrationComplete : null,
       displayPolicyAccepted: record.displayPolicyAccepted,
       vehicle: record.vehicle,
@@ -41,7 +55,6 @@ export class RideDriverCardService {
       canWhistle: record.canWhistle,
       statistics: {
         ...statistics,
-        completionRate: null,
         safetyConfirmedRides: null,
       },
       hasReported: record.hasReported,
@@ -55,12 +68,9 @@ export class RideDriverCardService {
     if (!record || !photo) {
       throw new RideError("RIDE_DRIVER_CARD_PHOTO_NOT_FOUND", "Driver Card photo is unavailable");
     }
-    const stored = await this.profile.approvedDisplayPhoto(
-      record.driverUserId,
-      slot,
-      "card",
-      photo.mediaId,
-    );
+    const stored = photo.approved
+      ? await this.profile.approvedDisplayPhoto(record.driverUserId, slot, "card", photo.mediaId)
+      : await this.profile.cardRegistrationPhoto(record.driverUserId, slot, photo.mediaId);
     const current = await this.repository.authorizedCard(viewerUserId, context);
     if (
       current?.driverUserId !== record.driverUserId ||

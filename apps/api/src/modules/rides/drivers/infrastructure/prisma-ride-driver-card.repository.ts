@@ -14,6 +14,8 @@ import type {
   RideDriverCardStatistics,
   RideDriverDisplayReviewRecord,
 } from "../application/ride-driver-card.repository.js";
+import { driverCardPhotos } from "../domain/card-photos.js";
+import { completionRate } from "../domain/completion-rate.js";
 import { driverDisplayReviewRevision } from "../application/ride-driver-profile.repository.js";
 import { isAcceptedParticipationLive } from "../../shared/domain/ride-policy.js";
 import { isSelectedResponseLive } from "@hooma/domain/rides";
@@ -26,6 +28,7 @@ const registrationSelect = {
   vehicleColor: true,
   registrationCountry: true,
   registrationPlate: true,
+  contactPhone: true,
   safetyAgreementVersion: true,
   safetyAcceptedAt: true,
   displayPolicyVersion: true,
@@ -33,6 +36,7 @@ const registrationSelect = {
   registrationPhotos: {
     select: {
       slot: true,
+      mediaId: true,
       display: { select: { mediaId: true } },
     },
   },
@@ -46,12 +50,14 @@ type RegistrationRow = {
   readonly vehicleColor: string | null;
   readonly registrationCountry: string | null;
   readonly registrationPlate: string | null;
+  readonly contactPhone: string | null;
   readonly safetyAgreementVersion: string | null;
   readonly safetyAcceptedAt: Date | null;
   readonly displayPolicyVersion: string | null;
   readonly displayPolicyAcceptedAt: Date | null;
   readonly registrationPhotos: readonly {
     readonly slot: string;
+    readonly mediaId: string;
     readonly display: { readonly mediaId: string } | null;
   }[];
 };
@@ -61,6 +67,7 @@ function isCompleteRegistration(row: RegistrationRow | null): row is Registratio
     row &&
     row.registrationCountry &&
     row.registrationPlate &&
+    row.contactPhone &&
     row.vehicleYear !== null &&
     row.vehicleColor &&
     row.safetyAgreementVersion === RIDE_DRIVER_SAFETY_VERSION &&
@@ -78,18 +85,8 @@ function displayConsent(row: RegistrationRow | null): boolean {
 }
 
 function cardPhotos(row: RegistrationRow | null, consented: boolean) {
-  if (!row || !consented || !isCompleteRegistration(row)) return [];
-  return row.registrationPhotos.flatMap((photo) =>
-    photo.display &&
-    RIDE_DRIVER_DISPLAY_SLOTS.includes(photo.slot as (typeof RIDE_DRIVER_DISPLAY_SLOTS)[number])
-      ? [
-          {
-            slot: photo.slot as RideDriverCardRecord["displayPhotos"][number]["slot"],
-            mediaId: photo.display.mediaId,
-          },
-        ]
-      : [],
-  );
+  if (!consented || !isCompleteRegistration(row)) return [];
+  return driverCardPhotos(row.registrationPhotos);
 }
 
 export class PrismaRideDriverCardRepository implements RideDriverCardRepository {
@@ -253,7 +250,12 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
 
   async statistics(driverUserId: string): Promise<RideDriverCardStatistics> {
     const [aggregate] = await this.db.$queryRaw<
-      Array<{ completedRides: bigint; returningPassengers: bigint; boardedRideCount: bigint }>
+      Array<{
+        completedRides: bigint;
+        cancelledByDriver: bigint;
+        returningPassengers: bigint;
+        boardedRideCount: bigint;
+      }>
     >(Prisma.sql`
       WITH boarded_driver_rides AS (
         SELECT 'O:' || participation."rideOfferId" AS "rideKey", participation."passengerUserId" AS "passengerUserId"
@@ -283,12 +285,18 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
          (SELECT COUNT(*) FROM "RideRequestDriverResponse" response
           JOIN "RideRequest" request ON request."id" = response."rideRequestId"
           WHERE response."driverUserId" = ${driverUserId} AND response."status" = 'ACCEPTED' AND request."status" = 'COMPLETED'))::bigint AS "completedRides",
+        (SELECT COUNT(*) FROM "RideOffer" offer
+          WHERE offer."driverUserId" = ${driverUserId} AND offer."status" = 'CANCELLED'
+            AND EXISTS (SELECT 1 FROM "RideParticipation" seat WHERE seat."rideOfferId" = offer."id"
+              AND seat."status" = 'CANCELLED' AND seat."cancelReason" = 'DRIVER' AND seat."respondedAt" IS NOT NULL))::bigint AS "cancelledByDriver",
         (SELECT COUNT(*) FROM repeat_passengers)::bigint AS "returningPassengers",
         (SELECT COUNT(*) FROM boarded_driver_rides)::bigint AS "boardedRideCount"
     `);
     const boardedRideCount = Number(aggregate?.boardedRideCount ?? 0n);
+    const completedRides = Number(aggregate?.completedRides ?? 0n);
     return {
-      completedRides: Number(aggregate?.completedRides ?? 0n),
+      completedRides,
+      completionRate: completionRate(completedRides, Number(aggregate?.cancelledByDriver ?? 0n)),
       confirmedReturningPassengers:
         boardedRideCount > 0 ? Number(aggregate?.returningPassengers ?? 0n) : null,
     };
@@ -472,6 +480,7 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
         safetyAcceptedAt: { not: null },
         registrationCountry: { not: null },
         registrationPlate: { not: null },
+        contactPhone: { not: null },
         vehicleYear: { not: null },
         vehicleColor: { not: null },
         AND: [
