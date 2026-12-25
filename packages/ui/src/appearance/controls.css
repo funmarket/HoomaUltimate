@@ -319,23 +319,42 @@
   color: var(--hooma-palette-muted);
 }
 
-/* Secondary pages sit close under the top bar instead of the 32px shell gap. */
-.foundation-shell:has(> .hooma-shell-back) {
+/* Keep the compact flow layout only when the shell's standalone Back is visible. */
+.foundation-shell:has(> .hooma-shell-back):not(
+    :has(.shell-content :is(.hooma-back-control, .hooma-back-link):not([hidden], [hidden] *))
+  ) {
   row-gap: 4px;
 }
 
-.foundation-shell:has(> .hooma-shell-back) > .shell-content {
+.foundation-shell:has(> .hooma-shell-back):not(
+    :has(.shell-content :is(.hooma-back-control, .hooma-back-link):not([hidden], [hidden] *))
+  )
+  > .shell-content {
   padding-top: 4px;
 }
 
-/* One arrow per page: the shell only supplies one when the page does not draw its own. */
+/* Page-owned controls take precedence over the shell Back. */
 .hooma-shell-back {
   margin-top: 4px;
 }
 
-.foundation-shell:has(.shell-content :is(.hooma-back-control, .hooma-back-link))
-  > .hooma-shell-back {
+.foundation-shell:has(
+    .shell-content
+      :is(.hooma-back-control, .hooma-back-link):not(
+        [hidden],
+        [hidden] *,
+        .hooma-shell-back--banner *
+      )
+  )
+  :is(.hooma-shell-back, .hooma-shell-back--banner) {
   display: none;
+}
+
+.hooma-shell-back--banner {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
 }
 
 .hooma-back-link svg {

@@ -1,5 +1,6 @@
 import React, {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -11,6 +12,8 @@ import type { PageBannerLocale, PageBannerPlacementId } from "@hooma/contracts/p
 import { useHoomaFrontend } from "../context";
 import type { PageBannerPublicSlide, PageBannerPublicVariant } from "./api";
 import { selectArtworkVariant as mediaVariant, isArtworkFresh } from "./artwork";
+
+import { PageBannerBackSlot } from "./back-slot";
 
 const placementLabels: Readonly<Record<PageBannerPlacementId, string>> = {
   HOME_TOP: "Home",
@@ -57,6 +60,7 @@ type PageBannerProps = {
 };
 
 export function PageBanner({ placementId, className }: PageBannerProps) {
+  const backSlot = useContext(PageBannerBackSlot);
   const { api } = useHoomaFrontend();
   // The visitor language is part of every read's identity: a switch starts a new read, and a
   // late response for the previous language never reaches state or the painted frame.
@@ -377,7 +381,7 @@ export function PageBanner({ placementId, className }: PageBannerProps) {
         data-state={validDisplayed ? "ready" : "loading"}
         aria-label={`${placementLabels[placementId]} banner`}
       >
-        <div className="page-banner__frame">
+        <div className="page-banner__frame" ref={validDisplayed ? backSlot : null}>
           {validDisplayed ? renderArtwork(validDisplayed, true) : null}
           {usablePending ? renderArtwork(usablePending, false) : null}
         </div>

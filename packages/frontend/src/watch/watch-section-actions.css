@@ -132,3 +132,7 @@
     padding: 8px 7px;
   }
 }
+
+:root[data-theme="light"] .watch-section-action__icon {
+  color: currentcolor;
+}
