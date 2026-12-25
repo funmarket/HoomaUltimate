@@ -487,7 +487,46 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       const matchedRequestCard = await matchedRequest.json();
       assert.equal(matchedRequestCard.registrationPlate, details.registrationPlate);
       assert.equal(matchedRequestCard.canReport, false);
-      const approvedPhotoPath = matchedRequestCard.displayPhotos[0].url;
+      // The selfie has no approved copy, so the passenger gets the one the driver took.
+      const cardPhoto = (slot: string): string =>
+        matchedRequestCard.displayPhotos.find((photo: { slot: string }) => photo.slot === slot).url;
+      const selfie = await fetch(`${base}${cardPhoto("FACE")}`, { headers: passengerHeaders });
+      assert.equal(selfie.status, 200);
+      assert.equal(selfie.headers.get("cache-control"), "private, no-store");
+      await selfie.arrayBuffer();
+      assert.equal((await fetch(`${base}${cardPhoto("FACE")}`)).status, 404);
+      assert.equal(matchedRequestCard.verifiedDriver, false);
+
+      // One completed ride and one the driver cancelled after accepting a passenger.
+      assert.equal(matchedRequestCard.statistics.completionRate, 100);
+      const cancelled = await db.rideOffer.create({
+        data: {
+          driverUserId: user.id,
+          context: "GENERAL",
+          customDestinationLabel: "Airport",
+          originAreaLabel: "Tunis",
+          departureAt: new Date(Date.now() - 3_600_000),
+          totalSeats: 1,
+          status: "CANCELLED",
+          participations: {
+            create: {
+              passengerUserId: requester.id,
+              seatCount: 1,
+              status: "CANCELLED",
+              cancelReason: "DRIVER",
+              respondedAt: new Date(),
+              cancelledAt: new Date(),
+            },
+          },
+        },
+      });
+      const afterCancel = await container.rideDriverCardService.card(requester.id, {
+        kind: "REQUEST_RESPONSE",
+        responseId: requestResponse.id,
+      });
+      assert.equal(afterCancel.statistics.completionRate, 50);
+      await db.rideOffer.delete({ where: { id: cancelled.id } });
+      const approvedPhotoPath = cardPhoto("FRONT");
       const passengerPhoto = await fetch(`${base}${approvedPhotoPath}`, {
         headers: passengerHeaders,
       });
@@ -717,7 +756,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
     const context = { kind: "OFFER_PARTICIPATION" as const, participationId: matchedSeat.id };
     const matched = await container.rideDriverCardService.card(requesterId, context);
     assert.equal(matched.registrationPlate, details.registrationPlate);
-    assert.equal(matched.displayPhotos.length, 1);
+    assert.deepEqual(matched.displayPhotos.map((photo) => photo.slot).sort(), ["FACE", "FRONT"]);
 
     // A different plate on an otherwise identical car must never appear on the earlier Offer.
     const replacement = { ...details, registrationPlate: "ZZ-987-ZZ" };

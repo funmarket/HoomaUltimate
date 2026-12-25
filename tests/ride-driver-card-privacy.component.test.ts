@@ -133,7 +133,7 @@ test("account change closes the same private Driver Card and discards a delayed 
     t.fireEvent.click(view.getByRole("button", { name: "Driver Card" }));
     await view.findByText("Driver A");
     assert.ok(view.getByText("A-PRIVATE"));
-    assert.ok(view.getByAltText("front approved display"));
+    assert.ok(view.getByAltText("Driver's car"));
     t.fireEvent.click(view.getByRole("button", { name: "Close Driver Card" }));
     t.fireEvent.click(view.getByRole("button", { name: "Driver Card" }));
     await t.waitFor(() => assert.equal(reads, 2));
@@ -150,7 +150,7 @@ test("account change closes the same private Driver Card and discards a delayed 
     });
     assert.equal(view.queryByText("Obsolete Driver A"), null);
     assert.equal(view.queryByText("A-STALE"), null);
-    assert.equal(view.queryByAltText("front approved display"), null);
+    assert.equal(view.queryByAltText("Driver's car"), null);
     assert.ok(view.getByText("Not authorized"));
   } finally {
     t.close();

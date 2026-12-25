@@ -3,6 +3,8 @@ import type { RideDriverCardContext, RideDriverReportCategory } from "@hooma/con
 export interface RideDriverCardPhotoRecord {
   readonly slot: "FRONT" | "REAR" | "LEFT" | "RIGHT" | "FACE";
   readonly mediaId: string;
+  /** An App Admin's copy; otherwise the driver's own registration photo. */
+  readonly approved: boolean;
 }
 
 export interface RideDriverCardRecord {
@@ -26,6 +28,7 @@ export interface RideDriverCardRecord {
 
 export interface RideDriverCardStatistics {
   readonly completedRides: number;
+  readonly completionRate: number | null;
   readonly confirmedReturningPassengers: number | null;
 }
 

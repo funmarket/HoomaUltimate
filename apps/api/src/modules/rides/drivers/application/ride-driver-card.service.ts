@@ -28,7 +28,11 @@ export class RideDriverCardService {
       this.presentations.findByUserIds([record.driverUserId]),
       record.displayPolicyAccepted
         ? this.repository.statistics(record.driverUserId)
-        : Promise.resolve({ completedRides: null, confirmedReturningPassengers: null }),
+        : Promise.resolve({
+            completedRides: null,
+            confirmedReturningPassengers: null,
+            completionRate: null,
+          }),
       this.phones.phonesOf([record.driverUserId]),
     ]);
     const person = identity[0];
@@ -37,6 +41,7 @@ export class RideDriverCardService {
       driver: { displayName: person.displayName, username: person.username },
       verifiedDriver: isVerifiedDriver({
         ...record,
+        displayPhotos: record.displayPhotos.filter((photo) => photo.approved),
         phoneConfirmed: phones.has(record.driverUserId),
       }),
       registrationComplete: record.displayPolicyAccepted ? record.registrationComplete : null,
@@ -50,7 +55,6 @@ export class RideDriverCardService {
       canWhistle: record.canWhistle,
       statistics: {
         ...statistics,
-        completionRate: null,
         safetyConfirmedRides: null,
       },
       hasReported: record.hasReported,
@@ -64,12 +68,9 @@ export class RideDriverCardService {
     if (!record || !photo) {
       throw new RideError("RIDE_DRIVER_CARD_PHOTO_NOT_FOUND", "Driver Card photo is unavailable");
     }
-    const stored = await this.profile.approvedDisplayPhoto(
-      record.driverUserId,
-      slot,
-      "card",
-      photo.mediaId,
-    );
+    const stored = photo.approved
+      ? await this.profile.approvedDisplayPhoto(record.driverUserId, slot, "card", photo.mediaId)
+      : await this.profile.cardRegistrationPhoto(record.driverUserId, slot, photo.mediaId);
     const current = await this.repository.authorizedCard(viewerUserId, context);
     if (
       current?.driverUserId !== record.driverUserId ||

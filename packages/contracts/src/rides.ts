@@ -89,7 +89,7 @@ export const rideDriverVehicleInputSchema = z
   .strict();
 
 export const RIDE_DRIVER_SAFETY_VERSION = "driver-safety-v1";
-export const RIDE_DRIVER_DISPLAY_POLICY_VERSION = "driver-display-v1";
+export const RIDE_DRIVER_DISPLAY_POLICY_VERSION = "driver-display-v2";
 
 export const RIDE_DRIVER_DISPLAY_SLOTS = ["FRONT", "REAR", "LEFT", "RIGHT", "FACE"] as const;
 export const rideDriverDisplaySlotSchema = z.enum(RIDE_DRIVER_DISPLAY_SLOTS);
@@ -196,7 +196,7 @@ export const rideDriverCardSchema = z.object({
   statistics: z.object({
     completedRides: z.number().int().nonnegative().nullable(),
     confirmedReturningPassengers: z.number().int().nonnegative().nullable(),
-    completionRate: z.null(),
+    completionRate: z.number().int().min(0).max(100).nullable(),
     safetyConfirmedRides: z.null(),
   }),
   hasReported: z.boolean(),

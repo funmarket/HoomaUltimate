@@ -77,9 +77,10 @@ export function DriverDisplayPolicyConsent({
       {!loading && registration?.complete && currentConsent ? (
         <div>
           <p>
-            Your consent is active. App Admin reviews separate display copies before they are shown
-            to a confirmed Ride passenger. Registration photos stay private. The matched passenger
-            can see your full plate; public displays use masked plate details and approved photos.
+            Your consent is active. A passenger whose Ride you have accepted sees your Driver Card:
+            the selfie and front car photo you took, your vehicle and full plate. Other car sides
+            appear only after App Admin review, and public displays use only approved, plate-safe
+            photos.
           </p>
           <p className="muted">
             {registration.photos.filter((photo) => photo.displayApproved).length} display photos
@@ -98,11 +99,11 @@ export function DriverDisplayPolicyConsent({
           }}
         >
           <p>
-            Only a passenger with a confirmed Ride commitment can see your approved display details.
-            App Admin can review your registration evidence and full plate. The passenger sees
-            separately approved photos and your full plate for pickup identification; public views
-            mask the plate and use only approved, plate-safe photos. Your original registration
-            evidence is never shared with passengers.
+            Only a passenger whose Ride you have accepted sees your Driver Card. It shows the selfie
+            and front car photo you took at registration, your vehicle and your full plate. Your
+            plate photo and other sides are not shared unless App Admin approves a separate copy.
+            App Admin can review your registration evidence. Public views mask the plate and use
+            only approved, plate-safe photos.
           </p>
           <label>
             <input
