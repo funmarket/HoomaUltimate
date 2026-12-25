@@ -113,7 +113,7 @@ test("Create another opens an empty form, not the ride just saved", async () => 
   const { rtl, view } = await openDrive("/rides/offers/new?context=GENERAL");
   const from = await view.findByLabelText("Where are you leaving from?");
   rtl.fireEvent.change(from, { target: { value: "Lac 2" } });
-  rtl.fireEvent.change(view.getByLabelText(/Address or approved place/), {
+  rtl.fireEvent.change(view.getByLabelText("Where are you going?"), {
     target: { value: "Stade Olympique" },
   });
   rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);

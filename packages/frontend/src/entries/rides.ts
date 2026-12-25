@@ -1,6 +1,6 @@
 import "../rides/rides.css";
-import "../rides/rides-mobile.css";
 import "../rides/home/ride-home.css";
+import "../rides/mine/ride-mine.css";
 import "../rides/driver-card/driver-card.css";
 import "../rides/ride-form";
 import "../maps/osm-raster-map.css";

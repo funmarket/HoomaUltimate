@@ -50,11 +50,6 @@ const placements = [
     forbidden: ["gear-up-hero"],
   },
   {
-    path: "packages/frontend/src/rides/RideGatewayPage.tsx",
-    placementId: "RIDE_TOP",
-    forbidden: ["RideHero", "ride-hero"],
-  },
-  {
     path: "packages/frontend/src/athletes/AthletesPages.tsx",
     placementId: "ATHLETES_TOP",
     forbidden: ["athletes-hero--hub", "athletes-hero__banner"],
@@ -102,13 +97,10 @@ test("Home PageBanner route is statically imported so its first render is not ga
   assert.match(router, /<Route path="\/telegram" element=\{<HomePage \/>\} \/>/);
 });
 
-test("Ride keeps its actions below the optional RIDE_TOP PageBanner", () => {
+test("Ride opens on its question, without a banner above it", () => {
   const source = readFileSync("packages/frontend/src/rides/RideGatewayPage.tsx", "utf8");
   const head = readFileSync("packages/frontend/src/rides/home/RideHomeHeader.tsx", "utf8");
-  const banner = source.indexOf('placementId="RIDE_TOP"');
-  const actions = source.indexOf("<RideHomeHeader");
-  assert.ok(banner >= 0 && actions > banner);
-  assert.match(source.slice(banner, actions), /<div className="hooma-lane--content">/);
+  assert.doesNotMatch(source, /PageBanner|RIDE_TOP/);
   assert.equal(rideEnglish.myRides, "My Rides");
   assert.ok(head.includes('to="/rides/mine"'));
 });

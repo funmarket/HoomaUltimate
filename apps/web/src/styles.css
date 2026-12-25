@@ -44,6 +44,22 @@ body {
   margin-inline: 0;
 }
 
+/* Without the account bar the page itself keeps clear of the phone's status bar. */
+.foundation-shell--chrome-free > .shell-content {
+  padding-top: calc(
+    16px +
+      max(
+        env(safe-area-inset-top, 0px),
+        var(--hooma-safe-area-inset-top),
+        var(--hooma-content-safe-area-inset-top)
+      )
+  );
+}
+
+.foundation-shell--page-bar {
+  gap: 0;
+}
+
 .hooma-lane--media {
   min-width: 0;
   padding-left: max(

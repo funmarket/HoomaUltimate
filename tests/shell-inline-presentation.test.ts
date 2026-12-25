@@ -104,16 +104,25 @@ test("all registered routes share the permanent shell with only vertical present
   assert.deepEqual(presentation.SHELL_PRESENTATION, {
     STANDARD: "standard",
     MEDIA_FIRST: "media-first",
+    CHROME_FREE: "chrome-free",
+    PAGE_BAR: "page-bar",
   });
+  // The only pages without the ordinary bars: the Ride home, My Rides and the driver registration.
+  const ownPresentation: Record<string, string> = {
+    "/athletes": "media-first",
+    "/rides": "chrome-free",
+    "/rides/matchday": "chrome-free",
+    "/rides/anywhere": "chrome-free",
+    "/rides/mine": "page-bar",
+    "/profile/driver-card/register": "chrome-free",
+  };
   for (const pattern of patterns) {
     const pathname = pattern
       .replace(/:[^/]+/g, "contract-parameter")
       .replace(/\*/g, "contract-fallback");
     assert.equal(
       presentation.shellPresentationForPath(pathname),
-      pathname === "/athletes"
-        ? presentation.SHELL_PRESENTATION.MEDIA_FIRST
-        : presentation.SHELL_PRESENTATION.STANDARD,
+      ownPresentation[pathname] ?? presentation.SHELL_PRESENTATION.STANDARD,
     );
   }
   assert.equal(

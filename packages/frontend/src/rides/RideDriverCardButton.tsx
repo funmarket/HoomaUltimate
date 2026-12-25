@@ -13,7 +13,14 @@ const CATEGORIES: readonly { value: RideDriverReportCategory; label: string }[] 
   { value: "OTHER", label: "Other" },
 ];
 
-export function RideDriverCardButton({ context }: { readonly context: RideDriverCardContext }) {
+export function RideDriverCardButton({
+  context,
+  className = "ride-button ride-driver-card-trigger",
+}: {
+  readonly context: RideDriverCardContext;
+  /** The button style of the card that shows it. */
+  readonly className?: string;
+}) {
   const scope = useIdentityScope();
   if (scope === null) return null;
   const contextId =
@@ -22,11 +29,18 @@ export function RideDriverCardButton({ context }: { readonly context: RideDriver
     <RideDriverCardContent
       key={JSON.stringify([scope, context.kind, contextId])}
       context={context}
+      className={className}
     />
   );
 }
 
-function RideDriverCardContent({ context }: { readonly context: RideDriverCardContext }) {
+function RideDriverCardContent({
+  context,
+  className,
+}: {
+  readonly context: RideDriverCardContext;
+  readonly className: string;
+}) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const contextKind = context.kind;
@@ -114,11 +128,7 @@ function RideDriverCardContent({ context }: { readonly context: RideDriverCardCo
 
   return (
     <>
-      <button
-        className="ride-button ride-driver-card-trigger"
-        type="button"
-        onClick={() => setOpen(true)}
-      >
+      <button className={className} type="button" onClick={() => setOpen(true)}>
         Driver Card
       </button>
       {/* Outside the list card that opens it, so none of that card's text styles reach the dialog. */}

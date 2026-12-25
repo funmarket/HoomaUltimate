@@ -10,8 +10,11 @@ import { destinationLabel } from "./ride-view-model";
 export interface ActiveRide {
   readonly requestId: string;
   readonly role: "PASSENGER" | "DRIVER";
+  /** The coarse public pickup area, never the private point. */
+  readonly origin: string;
   readonly destination: string;
   readonly departureAt: string;
+  readonly passengerCount: number;
   readonly href: string;
 }
 
@@ -40,6 +43,8 @@ const MAX_PAGES = 10;
 export function useActiveRides(options: { readonly poll?: boolean } = {}): {
   readonly rides: readonly ActiveRide[];
   readonly truncated: boolean;
+  /** "ready" once this account's list was read; "error" when it never could be. */
+  readonly status: "loading" | "ready" | "error";
   readonly refresh: () => Promise<boolean>;
   /** Adds the Ride the member has just accepted, until the next authoritative read replaces the list. */
   readonly adopt: (ride: ActiveRide) => void;
@@ -52,13 +57,15 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
     readonly scope: string | null | undefined;
     readonly rides: readonly ActiveRide[];
     readonly truncated: boolean;
-  }>({ scope, rides: [], truncated: false });
+    readonly status: "loading" | "ready" | "error";
+  }>({ scope, rides: [], truncated: false, status: "loading" });
   const generation = useRef(0);
   const signedOut = scope === null;
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const settle = useCallback(
-    (rides: readonly ActiveRide[], truncated: boolean) => setRead({ scope, rides, truncated }),
+    (rides: readonly ActiveRide[], truncated: boolean) =>
+      setRead({ scope, rides, truncated, status: "ready" }),
     [scope],
   );
 
@@ -92,8 +99,10 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
       const passenger = mine.items.map((request): ActiveRide => ({
         requestId: request.id,
         role: "PASSENGER",
+        origin: request.pickupAreaLabel,
         destination: destinationLabel(request.destination),
         departureAt: request.desiredDepartureAt,
+        passengerCount: request.passengerCount,
         href: `/rides/requests/${encodeURIComponent(request.id)}`,
       }));
       const driver = responses.items.flatMap((response): ActiveRide[] =>
@@ -102,8 +111,10 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
               {
                 requestId: response.request.id,
                 role: "DRIVER",
+                origin: response.request.pickupAreaLabel,
                 destination: destinationLabel(response.request.destination),
                 departureAt: response.request.desiredDepartureAt,
+                passengerCount: response.request.passengerCount,
                 href: response.detailHref,
               },
             ]
@@ -119,9 +130,15 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
       // A signed-out or changed account must not keep showing the previous member's Rides.
       if (reason instanceof HoomaApiError && (reason.status === 401 || reason.status === 403))
         settle([], false);
+      else
+        setRead((previous) =>
+          previous.scope === scope && previous.status === "ready"
+            ? previous
+            : { scope, rides: [], truncated: false, status: "error" },
+        );
       return false;
     }
-  }, [api, settle, signedOut]);
+  }, [api, scope, settle, signedOut]);
 
   const adopt = useCallback(
     (ride: ActiveRide) => {
@@ -132,11 +149,14 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
       setRead((previous) => {
         const rides = previous.scope === scope ? previous.rides : NO_RIDES;
         if (rides.some((known) => known.role === ride.role && known.requestId === ride.requestId))
-          return previous.scope === scope ? previous : { scope, rides, truncated: false };
+          return previous.scope === scope
+            ? previous
+            : { scope, rides, truncated: false, status: "ready" };
         return {
           scope,
           rides: byDeparture([...rides, ride]),
           truncated: previous.scope === scope && previous.truncated,
+          status: "ready",
         };
       });
     },
@@ -144,7 +164,7 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
   );
 
   useEffect(() => {
-    settle([], false);
+    setRead({ scope, rides: [], truncated: false, status: "loading" });
     void refresh();
     const stop = poll
       ? startRideLifecycleRefresh(async () => void (await refresh()))
@@ -153,13 +173,14 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
       generation.current++;
       stop();
     };
-  }, [poll, refresh, settle]);
+  }, [poll, refresh, scope]);
 
   // A read belongs to the account that made it; a different (or signed-out) identity sees nothing of it.
   const current = read.scope === scope && !signedOut;
   return {
     rides: current ? read.rides : NO_RIDES,
     truncated: current && read.truncated,
+    status: signedOut ? "ready" : current ? read.status : "loading",
     refresh,
     adopt,
   };

@@ -10,6 +10,8 @@
   --ride-gold-dim: var(--app-gold-dim);
   --ride-lime: var(--hooma-palette-accent);
   --ride-sky-silver: var(--hooma-palette-info);
+  /* The one quiet card outline: gray with a trace of the brand gold. */
+  --ride-outline: color-mix(in srgb, var(--app-gold-dim) 16%, var(--hooma-palette-outline));
   --ride-pridi: "Pridi", Georgia, serif;
 }
 
@@ -18,7 +20,6 @@
   gap: 16px;
   max-width: 980px;
   margin-inline: auto;
-  padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
   color: var(--ride-text);
 }
 
@@ -41,7 +42,6 @@
   padding: clamp(16px, 4.5vw, 28px);
 }
 
-.page-banner--ride p,
 .ride-section-header p,
 .ride-created p,
 .ride-detail-card p,
@@ -65,15 +65,9 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.ride-offer-list,
-.ride-recent-list {
+.ride-offer-list {
   display: grid;
   gap: 14px;
-}
-
-.ride-recent-card {
-  color: inherit;
-  text-decoration: none;
 }
 
 .ride-link {
@@ -87,8 +81,7 @@
 }
 
 .ride-participation span,
-.ride-request-row span,
-.ride-recent-card__body > span {
+.ride-request-row span {
   color: var(--ride-text-muted);
 }
 
@@ -134,14 +127,12 @@
 }
 
 .ride-button:focus-visible,
-.ride-recent-card:focus-visible,
 .ride-link:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--ride-lime) 78%, transparent);
   outline-offset: 3px;
 }
 
-.ride-button:active,
-.ride-recent-card:active {
+.ride-button:active {
   transform: translateY(1px) scale(0.99);
 }
 
@@ -237,46 +228,7 @@
   align-items: center;
 }
 
-.ride-recent-card {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-}
-
-.ride-recent-card {
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 22px;
-  background: var(--ride-surface);
-  padding: 10px;
-}
-
-.ride-recent-card__body {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-}
-
-.ride-recent-card__body strong {
-  overflow: hidden;
-  color: var(--ride-text-strong);
-  font-size: 1rem;
-  font-weight: 850;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ride-recent-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  padding-top: 4px;
-}
-
-.ride-detail-card__photo,
-.ride-recent-card__media,
-.ride-recent-card__avatar {
+.ride-detail-card__photo {
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -287,26 +239,12 @@
   font-weight: 900;
 }
 
-.ride-recent-card__media,
-.ride-recent-card__avatar {
-  aspect-ratio: 1;
-  min-width: 0;
-  font-size: 1.6rem;
-}
-
 .ride-detail-card__photo {
   min-height: 220px;
 }
 
 .ride-detail-card__photo img,
 .ride-map-preview__image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center;
-}
-
-.ride-recent-card__media img {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -437,13 +375,6 @@
 
   .ride-actions {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 430px) {
-  .ride-recent-card {
-    grid-template-columns: 78px minmax(0, 1fr);
-    gap: 10px;
   }
 }
 
@@ -632,221 +563,6 @@
   height: 180px;
 }
 
-/* Active Ride entry: one thin-outline card shared by My Rides and HOOMA NOW. */
-.ride-active-row {
-  display: grid;
-  gap: 8px;
-  border: 1px solid var(--hooma-palette-accent);
-  border-radius: 14px;
-  background: var(--hooma-palette-surface);
-  padding: 10px 12px;
-}
-
-.ride-active-row__link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  color: var(--hooma-palette-text);
-  text-decoration: none;
-}
-
-.ride-active-row__body {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-  font-size: 13px;
-}
-
-.ride-active-row__body small {
-  color: var(--hooma-palette-muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-}
-
-.ride-active-row__body strong {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--hooma-palette-text);
-  font-size: 15px;
-  line-height: 1.25;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.ride-active-row__body span {
-  color: var(--hooma-palette-muted);
-}
-
-.ride-active-row__cta {
-  flex: none;
-  border: 1px solid var(--hooma-palette-accent);
-  border-radius: 999px;
-  padding: 10px 14px;
-  color: var(--hooma-palette-text);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.ride-active-row__link:focus-visible {
-  outline: 2px solid var(--hooma-palette-accent);
-  outline-offset: 4px;
-}
-
-.ride-active-row__actions {
-  display: flex;
-  gap: 8px;
-  border-top: 1px solid var(--hooma-palette-outline);
-  padding-top: 8px;
-}
-
-.ride-active-list {
-  display: grid;
-  gap: 8px;
-}
-
-/* One horizontal category line: scrolls sideways on narrow phones and never wraps. */
-.ride-mine-tabs {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  padding: 2px 0;
-}
-
-.ride-mine-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.ride-mine-tab {
-  display: grid;
-  flex: none;
-  gap: 2px;
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 12px;
-  background: transparent;
-  padding: 6px 12px;
-  color: var(--hooma-palette-muted);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: center;
-  white-space: nowrap;
-  scroll-snap-align: start;
-}
-
-.ride-mine-tab small {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.ride-mine-tab[aria-selected="true"] {
-  border-color: var(--hooma-palette-accent);
-  color: var(--hooma-palette-text);
-}
-
-.ride-mine-tab:focus-visible {
-  outline: 2px solid var(--hooma-palette-accent);
-  outline-offset: 2px;
-}
-
-/* Management actions on history cards share one outlined, touch-sized control. */
-.ride-recent-card__actions :is(a, button).ride-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 12px;
-  background: transparent;
-  padding: 0 12px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.ride-active-row__actions .ride-button {
-  flex: 1 1 0;
-  min-height: 44px;
-}
-
-.ride-active-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-/* My Rides controls: one restrained outlined style, readable sans type, touch-sized. */
-.ride-mine .ride-button,
-.ride-active-row__actions .ride-button {
-  min-height: 44px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 12px;
-  background: transparent;
-  color: var(--hooma-palette-text);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.ride-mine .ride-button:focus-visible {
-  outline: 2px solid var(--hooma-palette-accent);
-  outline-offset: 2px;
-}
-
-/* My Rides intro: compact header (about a quarter shorter). */
-.ride-mine > .ride-section-header.panel {
-  gap: 4px;
-  padding: 14px 16px;
-}
-
-.ride-mine > .ride-section-header h1 {
-  font-size: clamp(1.4rem, 6vw, 1.75rem);
-  line-height: 1.15;
-}
-
-.ride-mine > .ride-section-header p {
-  font-size: 0.95rem;
-  line-height: 1.4;
-}
-
-/* History destinations wrap, so the full place name stays readable. */
-.ride-mine .ride-recent-card__body strong {
-  overflow: visible;
-  overflow-wrap: anywhere;
-  text-overflow: clip;
-  white-space: normal;
-}
-
-/* Swipe affordance: an edge fade shows on each side that still has categories to reveal. */
-.ride-mine-tabs {
-  scroll-padding-inline: 24px;
-}
-
-.ride-mine-tabs[data-more-end="true"] {
-  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-}
-
-.ride-mine-tabs[data-more-start="true"] {
-  mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
-}
-
-.ride-mine-tabs[data-more-start="true"][data-more-end="true"] {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 40px,
-    #000 calc(100% - 40px),
-    transparent
-  );
-}
 .ride-verified {
   margin: 0;
   color: var(--hooma-palette-accent);

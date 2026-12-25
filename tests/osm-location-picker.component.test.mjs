@@ -1519,7 +1519,7 @@ test("Ride Requests retains its second cursor page and removes records no longer
     await waitFor(() => assert.ok(view.getByText("Request 31")));
     fireEvent(document, new Event("visibilitychange"));
     await waitFor(() => assert.ok(view.getByText("Request 31")));
-    assert.equal(view.container.querySelectorAll(".ride-recent-card").length, 31);
+    assert.equal(view.container.querySelectorAll(".ride-trip-card").length, 31);
     assert.equal(view.queryByText("Request 32"), null);
   } finally {
     cleanup();
@@ -1665,11 +1665,11 @@ test("Ride Requests reconcile a Load more request that overlaps automatic refres
     fireEvent(document, new Event("visibilitychange"));
     await waitFor(() => assert.equal(pageTwoReads, 2));
     await waitFor(() =>
-      assert.equal(view.container.querySelectorAll(".ride-recent-card").length, 31),
+      assert.equal(view.container.querySelectorAll(".ride-trip-card").length, 31),
     );
     releaseFirstPageTwo();
     await waitFor(() => assert.equal(view.queryByText("Overlap request 32"), null));
-    assert.equal(view.container.querySelectorAll(".ride-recent-card").length, 31);
+    assert.equal(view.container.querySelectorAll(".ride-trip-card").length, 31);
     assert.equal(view.queryByText("Load more requests"), null);
   } finally {
     releaseFirstPageTwo();
@@ -1686,22 +1686,8 @@ test("Ride gateway refresh removes inactive previews and retains its Matchday fi
   const previousVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
   let offerReads = 0;
-  let requestReads = 0;
   const { offer } = offerFixture();
-  const request = {
-    id: "gateway-request-refresh",
-    context: "MATCHDAY",
-    status: "OPEN",
-    destination: { type: "CUSTOM", label: "Request destination" },
-    pickupAreaLabel: "Pickup area",
-    desiredDepartureAt: new Date(Date.now() + 90 * 60_000).toISOString(),
-    passengerCount: 1,
-    compensationTerms: { type: "FREE" },
-    note: null,
-    expiresAt: new Date(Date.now() + 120 * 60_000).toISOString(),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
+  const elsewhere = [];
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/rides/offers")) {
@@ -1709,11 +1695,7 @@ test("Ride gateway refresh removes inactive previews and retains its Matchday fi
       offerReads++;
       return Response.json({ items: offerReads === 1 ? [offer] : [], nextCursor: null });
     }
-    if (url.pathname.endsWith("/rides/requests")) {
-      assert.equal(url.searchParams.get("context"), "MATCHDAY");
-      requestReads++;
-      return Response.json({ items: requestReads === 1 ? [request] : [], nextCursor: null });
-    }
+    elsewhere.push(url.pathname);
     return Response.json({});
   };
   const view = render(
@@ -1724,11 +1706,12 @@ test("Ride gateway refresh removes inactive previews and retains its Matchday fi
     ),
   );
   try {
-    await waitFor(() => assert.ok(view.getByText("Request destination")));
+    await waitFor(() => assert.equal(view.container.querySelectorAll(".ride-trip-card").length, 1));
     fireEvent(document, new Event("visibilitychange"));
-    await waitFor(() => assert.ok(view.getByText("No public Ride requests yet.")));
-    assert.ok(view.getByText("No public Ride offers are available yet."));
-    assert.ok(offerReads >= 2 && requestReads >= 2);
+    await waitFor(() => assert.ok(view.getByText("No public Ride offers are available yet.")));
+    assert.ok(offerReads >= 2);
+    // The home shows no request card, so it does not read the public requests either.
+    assert.equal(elsewhere.includes("/api/public/v1/rides/requests"), false);
   } finally {
     cleanup();
     globalThis.fetch = previousFetch;
@@ -1908,24 +1891,25 @@ test("My Rides refresh updates lifecycle state while preserving loaded history p
     ),
   );
   try {
+    fireEvent.click(view.getByRole("tab", { name: /My Offers/ }));
     await waitFor(() => assert.ok(view.getByText("mine-offer-one")));
     fireEvent.click(view.getByText("Load more Ride history"));
     await offerCursorStarted;
     fireEvent(document, new Event("visibilitychange"));
     await waitFor(() => assert.equal(offerCursorReads, 2));
     await waitFor(() =>
-      assert.equal((view.container.textContent.match(/EXPIRED/g) ?? []).length, 2),
+      assert.equal((view.container.textContent.match(/Expired/g) ?? []).length, 2),
     );
     assert.ok(view.getByText("mine-offer-one"));
     assert.ok(view.getByText("mine-offer-two"));
     releaseOfferCursor();
     await waitFor(() =>
-      assert.equal((view.container.textContent.match(/EXPIRED/g) ?? []).length, 2),
+      assert.equal((view.container.textContent.match(/Expired/g) ?? []).length, 2),
     );
     // The request category keeps its refreshed lifecycle state without being reloaded on selection.
     fireEvent.click(view.getByRole("tab", { name: /My Requests/ }));
     assert.ok(view.getByText("Mine request"));
-    assert.equal((view.container.textContent.match(/EXPIRED/g) ?? []).length, 1);
+    assert.equal((view.container.textContent.match(/Expired/g) ?? []).length, 1);
     assert.equal(view.queryByText("Edit request"), null);
   } finally {
     releaseOfferCursor();

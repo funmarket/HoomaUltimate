@@ -81,6 +81,12 @@ export function useRequestPickup({ editing }: { readonly editing: boolean }) {
     setPickupEventId(request.pickupEventId ?? "");
   }, []);
 
+  /** Starts from a past trip's public area. The exact point stays the passenger's to confirm. */
+  const suggestArea = useCallback((area: string) => {
+    setPickupAreaLabel(area);
+    setAddressText(area);
+  }, []);
+
   return {
     mode: pickupMode,
     chooseMode: choosePickupMode,
@@ -98,5 +104,6 @@ export function useRequestPickup({ editing }: { readonly editing: boolean }) {
     submission: pickupSubmission,
     matchesStored: pickupMatchesStored,
     load,
+    suggestArea,
   };
 }

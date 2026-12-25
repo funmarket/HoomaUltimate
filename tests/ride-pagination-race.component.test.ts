@@ -277,7 +277,7 @@ async function mount(
         : mineCollection === "requests"
           ? "My Requests"
           : mineCollection === "responses"
-            ? "My Driver Responses"
+            ? "My Responses"
             : "My Trips";
     fireEvent.click(await view.findByRole("tab", { name: new RegExp(tabTitle) }));
     await waitFor(() => assert.equal(view.getAllByRole("button", { name: moreLabel }).length, 1));
@@ -428,7 +428,7 @@ for (const collection of ["offers", "requests", "participations"] as const) {
 test("My Rides refresh retains the requested response page when it overlaps Load more", async () => {
   const context = await mount("mine", "responses");
   try {
-    // The selected category is "My Driver Responses" (mount selects it); refresh keeps its depth.
+    // The selected category is "My Responses" (mount selects it); refresh keeps its depth.
     context.refresh();
     context.pagePending.resolve(json({ error: { message: "obsolete page failed" } }, 500));
     await context.waitFor(() => assert.ok(context.view.getByText("Second response")));

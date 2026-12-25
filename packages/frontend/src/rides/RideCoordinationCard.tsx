@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { RideMeetingPoint } from "@hooma/contracts/rides";
+import { RIDE_CHAT_HASH } from "./ride-chat";
 import { formatRideTime } from "./ride-view-model";
 import { RideLockIcon, RideRouteIcon } from "./RideIcons";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
@@ -45,6 +46,10 @@ export function RideCoordinationCard({
   /** The existing private Whistle board. It hides itself when the server refuses access. */
   readonly whistle: ReactNode;
 }) {
+  const chat = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.location.hash === RIDE_CHAT_HASH) chat.current?.scrollIntoView?.({ block: "start" });
+  }, []);
   return (
     <section className="ride-coordination" aria-label="Ride coordination">
       <header className="ride-coordination__header">
@@ -78,7 +83,7 @@ export function RideCoordinationCard({
       {meetingPoint}
       {route}
       {controls ? <div className="ride-actions">{controls}</div> : null}
-      {whistle}
+      <div ref={chat}>{whistle}</div>
     </section>
   );
 }

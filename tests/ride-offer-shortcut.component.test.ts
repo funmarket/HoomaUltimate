@@ -131,18 +131,6 @@ async function withOfferCreatePage(
   }
 }
 
-test("an On My Way offer asks no ride-type question and shows its guidance", async () => {
-  await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
-    assert.ok(
-      view.getByRole("button", { name: "Back", hidden: true }),
-      "the step screen has its own way out",
-    );
-    assert.equal(view.queryByRole("radiogroup", { name: "Ride type" }), null);
-    assert.ok(view.getByText(/You are already planning a journey/));
-    assert.equal(view.queryByText(/visible on the public map/) !== null, true);
-  });
-});
-
 test("a plain Offer entry is an ordinary GENERAL offer with no Matchday/Anywhere choice", async () => {
   await withOfferCreatePage("", async (view) => {
     assert.ok(
@@ -155,12 +143,15 @@ test("a plain Offer entry is an ordinary GENERAL offer with no Matchday/Anywhere
   });
 });
 
-test("On My Way drops the generic TRIP heading and names its own origin and destination", async () => {
+test("a retired On My Way link opens the ordinary Share a Seat form with every price choice", async () => {
   await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
-    assert.equal(view.queryByText("TRIP"), null, "On My Way has no generic TRIP heading");
+    assert.equal(view.queryByText("On My Way"), null);
+    assert.ok(view.getByRole("heading", { name: "Share a Seat", hidden: true }));
     const origin = view.getByLabelText("Where are you leaving from?");
     const destination = view.getByLabelText("Where are you going?");
     assert.ok(origin.compareDocumentPosition(destination) & 4, "origin precedes destination");
+    for (const name of ["Free", "Split Gas", "Cash Offer"])
+      view.getByRole("button", { name, hidden: true });
   });
 });
 
@@ -168,7 +159,7 @@ async function fillOfferRoute(view: ReturnType<Rtl["render"]>) {
   rtl.fireEvent.change(view.getByLabelText("Where are you leaving from?"), {
     target: { value: "Lac 2" },
   });
-  rtl.fireEvent.change(view.getByLabelText(/Address or approved place/), {
+  rtl.fireEvent.change(view.getByLabelText("Where are you going?"), {
     target: { value: "Stade Olympique" },
   });
 }
@@ -187,16 +178,11 @@ async function publishOffer(view: ReturnType<Rtl["render"]>, writes: OfferWrite[
   return writes.find((write) => write.method === "POST")?.body;
 }
 
-test("Share a Seat offers Free, Split Gas and Cash Offer; On My Way keeps Free ride and Charge cash", async () => {
+test("Share a Seat offers Free, Split Gas and Cash Offer", async () => {
   await withOfferCreatePage("", async (view) => {
     for (const name of ["Free", "Split Gas", "Cash Offer"])
       view.getByRole("button", { name, hidden: true });
     assert.equal(view.queryByRole("button", { name: "Free ride", hidden: true }), null);
-  });
-  await withOfferCreatePage("?context=GENERAL&shortcut=on-my-way", async (view) => {
-    view.getByRole("button", { name: "Free ride", hidden: true });
-    view.getByRole("button", { name: "Charge cash", hidden: true });
-    assert.equal(view.queryByRole("button", { name: "Split Gas", hidden: true }), null);
   });
 });
 
