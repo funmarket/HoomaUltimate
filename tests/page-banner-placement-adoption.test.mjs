@@ -55,7 +55,7 @@ const placements = [
     forbidden: ["athletes-hero--hub", "athletes-hero__banner"],
   },
   {
-    path: "packages/frontend/src/arena/SportingArenaPage.tsx",
+    path: "packages/frontend/src/arena/ArenaPage.tsx",
     placementId: "ARENA_TOP",
     forbidden: ["gamers-hero"],
   },

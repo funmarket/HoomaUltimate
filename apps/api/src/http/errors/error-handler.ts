@@ -41,6 +41,7 @@ import { FundraisingError } from "../../modules/fundraising/domain/fundraising-e
 import { AthletesIdentityMediaError } from "../../modules/athletes/domain/athletes-identity-media-error.js";
 import { CommunityIdentityMediaError } from "../../modules/communities/domain/community-identity-media-error.js";
 import { TeamError } from "../../modules/teams/domain/team-error.js";
+import { ArenaPassportError } from "../../modules/arena/domain/arena-passport-error.js";
 import { ArenaChallengeError } from "../../modules/arena/domain/arena-challenge-error.js";
 import { TrainingError } from "../../modules/training/domain/training-error.js";
 import { TeamIdentityMediaError } from "../../modules/teams/domain/team-identity-media-error.js";
@@ -493,7 +494,7 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     response.status(error.statusCode).json({ error: { code: error.code, message: error.message } });
     return;
   }
-  if (error instanceof ArenaChallengeError) {
+  if (error instanceof ArenaChallengeError || error instanceof ArenaPassportError) {
     response.status(error.status).json({ error: { code: error.code, message: error.message } });
     return;
   }

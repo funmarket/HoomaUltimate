@@ -19,6 +19,11 @@ import type {
   WebCredentialRecord,
 } from "../application/identity.repository.js";
 
+/** Stored for members of the former gaming product. Kept as it is, and never read out. */
+const RETIRED_IDENTITY = "GAMER";
+const currentIdentities = (stored: readonly (ProfileIdentity | typeof RETIRED_IDENTITY)[]) =>
+  stored.filter((identity): identity is ProfileIdentity => identity !== RETIRED_IDENTITY);
+
 export class PrismaIdentityRepository implements IdentityRepository {
   constructor(
     private readonly db: PrismaClient,
@@ -263,7 +268,9 @@ export class PrismaIdentityRepository implements IdentityRepository {
     });
     if (!presentation) return null;
     // Referee discovery and public card fields require a separate affirmative choice.
-    const identities = presentation.user.identities.filter((identity) => identity !== "REFEREE");
+    const identities = currentIdentities(presentation.user.identities).filter(
+      (identity) => identity !== "REFEREE",
+    );
     const refereeHireAvailable =
       presentation.refereeDirectoryOptIn &&
       presentation.user.identities.includes("REFEREE") &&
@@ -364,7 +371,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
       id: user.id,
       presentation,
       refereeDirectoryOptIn: user.identities.includes("REFEREE") && refereeDirectoryOptIn,
-      identities: user.identities,
+      identities: currentIdentities(user.identities),
       player: user.identities.includes("PLAYER") ? user.playerProfile : null,
     };
   }
@@ -397,9 +404,15 @@ export class PrismaIdentityRepository implements IdentityRepository {
               : { refereeDirectoryOptIn: input.refereeDirectoryOptIn }),
         },
       });
+      const { identities: stored } = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { identities: true },
+      });
       await tx.user.update({
         where: { id: userId },
-        data: { identities: input.identities },
+        data: {
+          identities: [...input.identities, ...stored.filter((one) => one === RETIRED_IDENTITY)],
+        },
       });
       if (input.identities.includes("PLAYER") && input.player) {
         await tx.playerProfile.upsert({

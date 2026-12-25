@@ -5,8 +5,10 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { memoryStorage, sendReport } from "./arena-report.fixture.js";
 
 const config = loadApiConfig({
+  MEDIA_STORAGE_SCOPE: "staging",
   ...process.env,
   NODE_ENV: "test",
   WEB_ORIGIN: "http://localhost:5173",
@@ -14,7 +16,10 @@ const config = loadApiConfig({
   TELEGRAM_BOT_TOKEN: "integration-test-token",
 });
 const db = getDatabaseClient();
-const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+const server = createApp(config, createContainer(config, { objectStorage: memoryStorage })).listen(
+  0,
+  "127.0.0.1",
+);
 const json = { "content-type": "application/json", origin: config.WEB_ORIGIN };
 const suffix = randomUUID().slice(0, 8);
 let base = "";
@@ -216,4 +221,125 @@ test("a challenge is public only when both athletes chose it", async () => {
   assert.equal(await isPublic(), 1 + 1, "one accepted, one answered with another time");
   await call(dan.cookie, "/api/v1/arena/enrollment", "DELETE");
   assert.equal(await isPublic(), 0, "leaving Arena closes them for good");
+});
+
+test("everyone sees a public challenge and its confirmed result, and nothing else", async () => {
+  const [fay, gus] = await Promise.all([
+    athlete("fay", ["RUNNING", "BOXING"]),
+    athlete("gus", ["RUNNING", "BOXING"]),
+  ]);
+  const path = "/api/v1/arena/challenges";
+  const post = async (cookie: string, route: string, body?: unknown) => {
+    const response = await call(cookie, `${path}${route}`, "POST", body);
+    assert.ok(response.ok, await response.clone().text());
+    return (await response.json()) as { id: string };
+  };
+  const cards = async (query = "") => {
+    const response = await call(null, `/api/public/v1/arena/challenges${query}`);
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    return ((await response.json()) as Page).items.filter((item) =>
+      JSON.stringify(item).includes(suffix),
+    );
+  };
+  const person = (name: string) => ({
+    username: `${name}_${suffix}`,
+    displayName: `Athlete ${name}`,
+    photoUrl: null,
+    nickname: "Lion",
+  });
+
+  const { id } = await post(fay.cookie, "", {
+    username: gus.username,
+    ruleSet: "RUN_V1",
+    amount: 5000,
+    visibility: "PUBLIC",
+    startsAt: null,
+    place: "Secret lake",
+  });
+  assert.deepEqual(await cards(), [], "waiting for an answer");
+  await post(gus.cookie, `/${id}/accept`, { visibility: "PUBLIC" });
+  const agreed = {
+    id,
+    ruleSet: "RUN_V1",
+    amount: 5000,
+    state: "ACCEPTED",
+    challenger: person("fay"),
+    challenged: person("gus"),
+    result: null,
+  };
+  assert.deepEqual(await cards(), [agreed], "no time, place or member id");
+
+  const report = async (cookie: string, challengerScore: number, challengedScore: number) => {
+    const { port } = server.address() as { port: number };
+    const response = await sendReport(
+      `http://127.0.0.1:${port}/api/v1/arena/challenges/${id}/results`,
+      { origin: config.WEB_ORIGIN, cookie },
+      { challengerScore, challengedScore },
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+  };
+  await report(fay.cookie, 1200, 1300);
+  assert.deepEqual(await cards(), [agreed], "an unconfirmed result is nobody else's business");
+  // Corrected before it was confirmed: only the last one counts.
+  await report(fay.cookie, 1250, 1300);
+  await report(gus.cookie, 1250, 1300);
+  const done = {
+    ...agreed,
+    state: "COMPLETED",
+    result: { challengerScore: 1250, challengedScore: 1300 },
+  };
+  assert.deepEqual(await cards("?ruleSet=RUN_V1"), [done]);
+  assert.deepEqual(await cards("?ruleSet=SWIM_V1"), []);
+  assert.equal((await call(null, "/api/public/v1/arena/challenges?ruleSet=CHESS")).status, 400);
+
+  await db.userSanction.create({
+    data: {
+      targetUserId: gus.userId,
+      actorUserId: fay.userId,
+      actionType: "RED_CARD_BAN",
+      reason: "test",
+    },
+  });
+  assert.deepEqual(await cards(), [], "not with a banned member on it");
+  await db.userSanction.deleteMany({ where: { targetUserId: gus.userId } });
+
+  for (const status of ["DECLINED", "CANCELLED", "EXPIRED", "DISPUTED", "PENDING"] as const) {
+    await db.arenaChallenge.update({ where: { id }, data: { status } });
+    assert.deepEqual(await cards(), [], status);
+  }
+  await db.arenaChallenge.update({ where: { id }, data: { status: "COMPLETED" } });
+  assert.equal((await cards()).length, 1);
+  await post(gus.cookie, `/${id}/make-private`);
+  assert.deepEqual(await cards(), []);
+});
+
+test("public challenges answered at the same instant are each listed once", async () => {
+  const [hal, ivy] = await Promise.all([athlete("hal"), athlete("ivy")]);
+  const respondedAt = new Date();
+  await db.arenaChallenge.createMany({
+    data: Array.from({ length: 27 }, () => ({
+      sport: "TENNIS" as const,
+      ruleSet: "TENNIS_MATCH_V1" as const,
+      challengerUserId: hal.userId,
+      challengedUserId: ivy.userId,
+      pairKey: [hal.userId, ivy.userId].sort().join(":"),
+      status: "ACCEPTED" as const,
+      visibility: "PUBLIC" as const,
+      expiresAt: respondedAt,
+      respondedAt,
+    })),
+  });
+  const seen: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const query = new URLSearchParams({ ruleSet: "TENNIS_MATCH_V1", ...(cursor && { cursor }) });
+    const response = await call(null, `/api/public/v1/arena/challenges?${query}`);
+    const page = (await response.json()) as Page;
+    assert.ok(page.items.length <= 12);
+    seen.push(...page.items.map((item) => String(item.id)));
+    cursor = page.nextCursor;
+  } while (cursor);
+  assert.equal(seen.length, 27);
+  assert.equal(new Set(seen).size, 27);
 });

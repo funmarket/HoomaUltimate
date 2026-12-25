@@ -42,7 +42,7 @@ export function PassportHead({
   const { t } = useProfileText();
   const { transport } = useHoomaFrontend();
   const shown = owner
-    ? PROFILE_IDENTITIES.filter((one) => one !== "GAMER" || identities?.includes("GAMER"))
+    ? PROFILE_IDENTITIES
     : PROFILE_IDENTITIES.filter((one) => identities?.includes(one));
 
   return (

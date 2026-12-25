@@ -186,7 +186,7 @@ export class PrismaWhistleRepository implements WhistleRepository {
   }
 
   async findActiveById(id: string, now: Date): Promise<WhistleMetadataRecord | null> {
-    return this.db.whistleMetadata.findFirst({
+    const row = await this.db.whistleMetadata.findFirst({
       where: { id, expiresAt: { gt: now } },
       include: {
         author: {
@@ -196,6 +196,11 @@ export class PrismaWhistleRepository implements WhistleRepository {
         },
       },
     });
+    if (!row) return null;
+    const { contextType, ...whistle } = row;
+    // Conversations of the removed gaming product are over; their last Whistles just expire.
+    if (contextType === "GAMER_SQUAD" || contextType === "GAMER_DIRECT") return null;
+    return { ...whistle, contextType };
   }
 
   async listActive(

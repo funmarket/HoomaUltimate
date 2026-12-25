@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ArenaChallenge } from "@hooma/contracts/arena";
-import { openFlowDom } from "./helpers/flow-dom";
+import { openArena } from "./helpers/arena-page";
 
 const athlete = (username: string, displayName: string) => ({
   userId: username,
@@ -11,6 +11,11 @@ const athlete = (username: string, displayName: string) => ({
   nickname: null,
   enrolled: true,
 });
+
+const me = {
+  id: "u1",
+  presentation: { username: "ana", displayName: "Ana", photoUrl: null, bio: null },
+} as never;
 
 test("an athlete proposes a run on one screen, then sends how it ended", async () => {
   const posts: { url: string; body: unknown }[] = [];
@@ -31,31 +36,29 @@ test("an athlete proposes a run on one screen, then sends how it ended", async (
     createdAt: "2030-01-01T00:00:00.000Z",
     resultProposals: [],
   } as unknown as ArenaChallenge;
-  const { React, rtl } = await openFlowDom((url, init) => {
-    if (init?.method === "POST") posts.push({ url, body: JSON.parse(String(init.body)) });
+  const { view, rtl, path, state } = await openArena(me, "/arena/catalogue/run", (url, init) => {
+    if (init?.method === "POST")
+      posts.push({
+        url,
+        // A result report sends its scores as headers and its photo as the body.
+        body:
+          typeof init.body === "string"
+            ? JSON.parse(init.body)
+            : ["challenger", "challenged"].map((side) =>
+                Number(new Headers(init.headers).get(`x-hooma-${side}-score`)),
+              ),
+      });
+    if (url.includes("/public/")) return { items: [], nextCursor: null };
     return url.endsWith("/challenges") && init?.method !== "POST"
       ? { items: [saved], nextCursor: null }
       : saved;
   });
-  Object.defineProperty(globalThis, "location", { value: window.location, configurable: true });
-  Object.defineProperty(globalThis, "history", { value: window.history, configurable: true });
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
-  const { ArenaChallengesPanel } =
-    await import("../packages/frontend/src/arena/ArenaChallengesPanel.js");
-  const view = rtl.render(
-    React.createElement(
-      HoomaFrontendProvider,
-      { transport: { baseUrl: "" } },
-      React.createElement(ArenaChallengesPanel, { userId: "ana" }),
-    ),
-  );
   const tap = async (name: string | RegExp) =>
     rtl.fireEvent.click(await view.findByRole("button", { name }));
   const type = async (label: string | RegExp, value: string) =>
     rtl.fireEvent.change(await view.findByLabelText(label), { target: { value } });
 
-  await view.findByText("Run · 5 km");
-  await tap(/^Run/);
+  await tap("Challenge by username");
   assert.equal(view.queryByRole("button", { name: "Next" }), null, "one screen, no steps");
   await tap("Bo");
   assert.equal((view.getByLabelText("Who do you challenge?") as HTMLInputElement).value, "bo");
@@ -65,7 +68,8 @@ test("an athlete proposes a run on one screen, then sends how it ended", async (
   await tap("20:00");
   await type(/^Place/, "The lake");
   await tap("Send challenge");
-  await view.findByText("Challenge sent to @bo.");
+  await rtl.waitFor(() => assert.equal(path(), "/arena/challenges/c1"));
+  assert.match(JSON.stringify(state()), /Challenge sent to @bo\./);
   const eight = new Date();
   eight.setDate(eight.getDate() + 1);
   eight.setHours(20, 0, 0, 0);
@@ -83,9 +87,12 @@ test("an athlete proposes a run on one screen, then sends how it ended", async (
   await type("Ana, seconds", "0");
   await type("Bo, minutes", "26");
   await type("Bo, seconds", "40");
+  rtl.fireEvent.change(await view.findByLabelText("Photo that shows the result"), {
+    target: { files: [new window.File(["x"], "finish.jpg", { type: "image/jpeg" })] },
+  });
   await tap("Send result");
-  await view.findByText("Result sent. The other athlete must confirm it.");
-  assert.deepEqual(posts[1]?.body, { challengerScore: 1500, challengedScore: 1600 });
+  await view.findByText("Result sent.");
+  assert.deepEqual(posts[1]?.body, [1500, 1600]);
   rtl.cleanup();
 });
 
@@ -108,18 +115,11 @@ test("a refused challenge is fixed in place, and an invitation can get another t
     createdAt: "2030-01-01T00:00:00.000Z",
     resultProposals: [],
   } as unknown as ArenaChallenge;
-  const { React, rtl } = await openFlowDom(() => null);
-  Object.defineProperty(globalThis, "location", { value: window.location, configurable: true });
-  Object.defineProperty(globalThis, "history", { value: window.history, configurable: true });
   let sports = ["GYM_FITNESS"];
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    const answer = (body: unknown, status = 200) =>
-      new Response(JSON.stringify(body), {
-        status,
-        headers: { "content-type": "application/json" },
-      });
+  const { view, rtl, path, state } = await openArena(me, "/arena/catalogue/run", (url, init) => {
+    const answer = (body: unknown, status = 200) => Response.json(body, { status });
     if (init?.method) calls.push({ url, body: JSON.parse(String(init.body)) });
+    if (url.includes("/public/")) return answer({ items: [], nextCursor: null });
     if (url.endsWith("/enrollment")) {
       if (init?.method === "PUT")
         sports = (JSON.parse(String(init.body)) as typeof enrolled).sports;
@@ -134,22 +134,11 @@ test("a refused challenge is fixed in place, and an invitation can get another t
           404,
         )
       : answer({ error: { code: "ARENA_SPORT_MISSING", message: "Not in your sports yet." } }, 409);
-  }) as typeof fetch;
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
-  const { ArenaChallengesPanel } =
-    await import("../packages/frontend/src/arena/ArenaChallengesPanel.js");
-  const view = rtl.render(
-    React.createElement(
-      HoomaFrontendProvider,
-      { transport: { baseUrl: "" } },
-      React.createElement(ArenaChallengesPanel, { userId: "ana" }),
-    ),
-  );
+  });
   const tap = async (name: string | RegExp) =>
     rtl.fireEvent.click(await view.findByRole("button", { name }));
 
-  await view.findByText("Run · 5 km");
-  await tap(/^Run/);
+  await tap("Challenge by username");
   rtl.fireEvent.change(await view.findByLabelText("Who do you challenge?"), {
     target: { value: "@Bo" },
   });
@@ -169,7 +158,8 @@ test("a refused challenge is fixed in place, and an invitation can get another t
   const before = calls.length;
   await tap("Send challenge");
   await tap("Open the waiting challenge");
-  await view.findByText("This challenge is still waiting.");
+  await rtl.waitFor(() => assert.equal(path(), "/arena/challenges/w1"));
+  assert.match(JSON.stringify(state()), /This challenge is still waiting\./);
   assert.equal(calls.length, before + 1, "nothing is sent without a tap");
 
   await tap("Suggest another time");

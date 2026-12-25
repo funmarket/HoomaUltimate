@@ -233,7 +233,7 @@ When two tasks overlap authoritative files, choose a clear sequence and ownershi
 - Authentication belongs at protected action/private-data boundaries.
 - Authorization belongs server-side.
 - App-wide authority is `PLATFORM_ADMIN` only.
-- Community, Team, ULTRAS, Gamers, and other domains use their own scoped vocabulary and capability rules.
+- Community, Team, ULTRAS, Arena, and other domains use their own scoped vocabulary and capability rules.
 - Assistants/delegates receive explicit capabilities; do not infer broad management permission from a label.
 
 ---

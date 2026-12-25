@@ -965,8 +965,8 @@
 
 .athletes-view-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: minmax(max-content, 1.3fr) repeat(3, minmax(max-content, 1fr));
+  gap: clamp(4px, 1.6vw, 10px);
   width: 100%;
 }
 

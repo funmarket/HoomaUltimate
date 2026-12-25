@@ -218,7 +218,7 @@ test("canonical profile update normalizes presentation and preserves read-only p
     displayName: " Player One ",
     photoUrl: null,
     bio: " Ready to play ",
-    identities: ["PLAYER", "GAMER"],
+    identities: ["PLAYER", "FAN"],
     player: {
       skillLevel: "INTERMEDIATE",
       preferredPositions: ["CM", "AM"],
@@ -227,7 +227,7 @@ test("canonical profile update normalizes presentation and preserves read-only p
   assert.equal(profile.presentation.username, "player.one");
   assert.equal(profile.presentation.displayName, "Player One");
   assert.equal(profile.presentation.bio, "Ready to play");
-  assert.deepEqual(profile.identities, ["PLAYER", "GAMER"]);
+  assert.deepEqual(profile.identities, ["PLAYER", "FAN"]);
   assert.deepEqual(profile.player, {
     skillLevel: "INTERMEDIATE",
     preferredPositions: ["CM", "AM"],

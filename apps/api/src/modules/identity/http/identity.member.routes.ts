@@ -139,14 +139,6 @@ export function createIdentityMemberRouter(
   );
 
   router.post(
-    "/me/profile/identities/gamer",
-    asyncHandler(async (request, response) => {
-      const auth = getAuth(request);
-      response.json(await service.enableProfileIdentity(auth.userId, "GAMER"));
-    }),
-  );
-
-  router.post(
     "/me/profile/identities/athlete",
     asyncHandler(async (request, response) => {
       const auth = getAuth(request);

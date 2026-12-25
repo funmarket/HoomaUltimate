@@ -4,7 +4,6 @@ import type { ProfileIdentity } from "@hooma/contracts/profile";
 const identityKeys = {
   PLAYER: "player",
   FAN: "fan",
-  GAMER: "gamer",
   ATHLETE: "athlete",
   REFEREE: "referee",
 } as const satisfies Record<ProfileIdentity, Parameters<ProfileTranslate>[0]>;

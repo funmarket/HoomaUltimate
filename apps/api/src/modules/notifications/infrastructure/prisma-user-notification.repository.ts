@@ -23,8 +23,6 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
     "RIDE",
     "RIDE_REQUEST_RESPONSE",
     "ULTRAS",
-    "GAMER_SQUAD",
-    "GAMER_DIRECT",
     "USER_DIRECT",
     "PITCH_BOOKING",
     "PITCH_AVAILABILITY",

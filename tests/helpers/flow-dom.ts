@@ -44,11 +44,10 @@ export async function openFlowDom(respond: (url: string, init?: RequestInit) => 
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
-    new Response(JSON.stringify(respond(String(input), init)), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    })) as typeof fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const answer = respond(String(input), init);
+    return answer instanceof Response ? answer : Response.json(answer);
+  }) as typeof fetch;
   await (await import("@hooma/ui/i18n")).prepareInterfaceOverlay("play", "en");
   return { React, rtl: await import("@testing-library/react") };
 }

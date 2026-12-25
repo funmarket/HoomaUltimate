@@ -35,11 +35,10 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
     readonly now: Date;
     readonly lookaheadUntil: Date;
     readonly justStartedSince: Date;
-    readonly gamerActiveSince: Date;
     readonly limit: number;
     readonly separateEventTypes?: boolean;
   }): Promise<DiscoveryRecord[]> {
-    const [{ events, watchDetails }, teamGames, gamerMatches] = await Promise.all([
+    const [{ events, watchDetails }, teamGames] = await Promise.all([
       this.db.$transaction(
         async (tx) => {
           const plays = await tx.$queryRaw<{ id: string }[]>`
@@ -143,31 +142,6 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
           place: { select: discoveryVenueSelect },
         },
       }),
-      this.db.gamerChallenge.findMany({
-        where: {
-          status: "ACCEPTED",
-          respondedAt: { gte: input.gamerActiveSince, lte: input.now },
-        },
-        orderBy: [{ respondedAt: "desc" }, { id: "asc" }],
-        take: input.limit,
-        select: {
-          id: true,
-          respondedAt: true,
-          game: { select: { slug: true, name: true } },
-          challengerProfile: {
-            select: {
-              handle: true,
-              user: { select: { presentation: { select: { displayName: true } } } },
-            },
-          },
-          challengedProfile: {
-            select: {
-              handle: true,
-              user: { select: { presentation: { select: { displayName: true } } } },
-            },
-          },
-        },
-      }),
     ]);
 
     return [
@@ -239,26 +213,6 @@ export class PrismaDiscoveryRepository implements DiscoveryRepository {
               city: community?.city ?? game.homeTeam.city,
               houma: community?.houma ?? game.homeTeam.houma,
             },
-          },
-        ];
-      }),
-      ...gamerMatches.flatMap((match): DiscoveryRecord[] => {
-        if (!match.respondedAt) return [];
-        return [
-          {
-            kind: "GAMER_MATCH_READY",
-            id: match.id,
-            respondedAt: match.respondedAt,
-            gameSlug: match.game.slug,
-            gameName: match.game.name,
-            challengerName:
-              match.challengerProfile.user.presentation?.displayName ??
-              match.challengerProfile.handle,
-            challengedName:
-              match.challengedProfile.user.presentation?.displayName ??
-              match.challengedProfile.handle,
-            challengerHandle: match.challengerProfile.handle,
-            challengedHandle: match.challengedProfile.handle,
           },
         ];
       }),

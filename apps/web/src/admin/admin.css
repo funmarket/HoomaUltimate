@@ -411,8 +411,7 @@
 .admin-entity-section,
 .admin-audit-section,
 .admin-action-inbox,
-.admin-moderation-console,
-.gamer-dispute-console {
+.admin-moderation-console {
   scroll-margin-top: 88px;
 }
 

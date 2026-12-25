@@ -141,8 +141,6 @@ import { WatchMatchLogoService } from "../modules/events/application/watch-match
 import { PrismaWatchMatchLogoRepository } from "../modules/events/infrastructure/prisma-watch-match-logo.repository.js";
 import { PrismaAuditWriter } from "../modules/audit/infrastructure/prisma-audit-writer.js";
 import { PrismaAuditReader } from "../modules/audit/infrastructure/prisma-audit-reader.js";
-import { GamerMatchService } from "../modules/gamers/application/gamer-match.service.js";
-import { GamerService } from "../modules/gamers/application/gamer.service.js";
 import { TournamentService } from "../modules/tournaments/application/tournament.service.js";
 import { RefereeBoardService } from "../modules/officiating/application/referee-board.service.js";
 import { createTournamentBoardStore } from "./tournament-board-store.js";
@@ -153,18 +151,18 @@ import {
 } from "./referee-board-ports.js";
 import { tournamentTeamsPort } from "./tournament-teams.js";
 import { PrismaTournamentRepository } from "../modules/tournaments/infrastructure/prisma-tournament.repository.js";
-import { PrismaGamerChallengeRepository } from "../modules/gamers/infrastructure/prisma-gamer-challenge.repository.js";
-import { PrismaGamerEligibilityRepository } from "../modules/gamers/infrastructure/prisma-gamer-eligibility.repository.js";
-import { PrismaGamerGameRepository } from "../modules/gamers/infrastructure/prisma-gamer-game.repository.js";
-import { PrismaGamerMatchRepository } from "../modules/gamers/infrastructure/prisma-gamer-match.repository.js";
-import { PrismaGamerProfileRepository } from "../modules/gamers/infrastructure/prisma-gamer-profile.repository.js";
 import { ArenaEnrollmentService } from "../modules/arena/application/arena-enrollment.service.js";
 import { PrismaArenaEnrollmentRepository } from "../modules/arena/infrastructure/prisma-arena-enrollment.repository.js";
 import { TrainingService } from "../modules/training/application/training.service.js";
 import { PrismaTrainingRepository } from "../modules/training/infrastructure/prisma-training.repository.js";
 import { ArenaChallengeService } from "../modules/arena/application/arena-challenge.service.js";
 import { PrismaArenaChallengeRepository } from "../modules/arena/infrastructure/prisma-arena-challenge.repository.js";
+import { ArenaResultService } from "../modules/arena/application/arena-result.service.js";
+import { PrismaArenaResultRepository } from "../modules/arena/infrastructure/prisma-arena-result.repository.js";
 import { ArenaPublicService } from "../modules/arena/application/arena-public.service.js";
+import { ArenaPassportPictures } from "../modules/arena/application/arena-passport-pictures.js";
+import { ArenaPassportService } from "../modules/arena/application/arena-passport.service.js";
+import { PrismaArenaPassportRepository } from "../modules/arena/infrastructure/prisma-arena-passport.repository.js";
 import { PrismaArenaPublicReader } from "../modules/arena/infrastructure/prisma-arena-public.reader.js";
 import { PrismaArenaChallengeIdentityReader } from "../modules/identity/infrastructure/prisma-arena-challenge-identity.reader.js";
 import { PlayService } from "../modules/play/application/play.service.js";
@@ -181,7 +179,6 @@ import { WhistleService } from "../modules/whistle/application/whistle.service.j
 import { WhistleBoardService } from "../modules/whistle/application/whistle-board.service.js";
 import { PrismaWhistleBoardRepository } from "../modules/whistle/infrastructure/prisma-whistle-board.repository.js";
 import { createWhistleBoardCursor } from "../modules/whistle/infrastructure/whistle-board-cursor.js";
-import { PrismaGamerWhistleBoardReader } from "../modules/gamers/infrastructure/prisma-gamer-whistle-board.reader.js";
 import { PrismaNotificationDeliveryRepository } from "../modules/notifications/infrastructure/prisma-notification-delivery.repository.js";
 import { PrismaWhistleRepository } from "../modules/whistle/infrastructure/prisma-whistle.repository.js";
 import { RedisWhistleStore } from "../modules/whistle/infrastructure/redis-whistle-store.js";
@@ -581,20 +578,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     storage,
     mediaStorageScope ?? null,
   );
-  const gamerGameRepository = new PrismaGamerGameRepository(database);
-  const gamerProfileRepository = new PrismaGamerProfileRepository(database);
-  const gamerChallengeRepository = new PrismaGamerChallengeRepository(database);
-  const gamerEligibilityRepository = new PrismaGamerEligibilityRepository(database);
-  const gamerMatchRepository = new PrismaGamerMatchRepository(
-    database,
-    new PrismaAuditWriter(database),
-  );
-  const gamerService = new GamerService(
-    gamerGameRepository,
-    gamerProfileRepository,
-    gamerChallengeRepository,
-    gamerEligibilityRepository,
-  );
   const arenaEnrollmentService = new ArenaEnrollmentService(
     new PrismaArenaEnrollmentRepository(database),
   );
@@ -604,16 +587,22 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     new PrismaArenaChallengeRepository(database),
     arenaIdentityReader,
   );
+  const arenaResultService = new ArenaResultService(
+    new PrismaArenaResultRepository(database, new PrismaAuditWriter(database)),
+    arenaChallengeService,
+    arenaIdentityReader,
+    storage,
+    platformAdminService,
+  );
+  const arenaPassportRepository = new PrismaArenaPassportRepository(database);
+  const arenaPassportService = new ArenaPassportService(
+    arenaPassportRepository,
+    arenaIdentityReader,
+    new ArenaPassportPictures(arenaPassportRepository.prepare, storage, mediaStorageScope ?? null),
+  );
   const arenaPublicService = new ArenaPublicService(
     new PrismaArenaPublicReader(database),
     arenaIdentityReader,
-  );
-  const gamerMatchService = new GamerMatchService(
-    gamerGameRepository,
-    gamerChallengeRepository,
-    gamerMatchRepository,
-    storage,
-    platformAdminService,
   );
   const tournamentService = new TournamentService(
     tournamentRepository,
@@ -738,7 +727,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       events: eventRepository,
       users: canonicalUserReader,
       notifications: userNotificationRepository,
-      gamers: new PrismaGamerWhistleBoardReader(database),
       rides: rideModule.rideWhistleBoardReader,
     }),
     whistleStore,
@@ -749,7 +737,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     whistleStore,
     communityService,
     eventService,
-    gamerService,
     canonicalUserReader,
     athletesService,
     {
@@ -884,8 +871,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     eventService,
     watchCulturalPosterService,
     watchMatchLogoService,
-    gamerService,
-    gamerMatchService,
     tournamentService,
     refereeBoardService,
     sportingRecords,
@@ -897,6 +882,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     arenaEnrollmentService,
     trainingService,
     arenaChallengeService,
+    arenaPassportService,
+    arenaResultService,
     arenaPublicService,
     playService,
     requestService,

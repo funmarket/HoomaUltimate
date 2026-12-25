@@ -341,8 +341,6 @@ export const userNotificationContextSchema = z.enum([
   "RIDE",
   "RIDE_REQUEST_RESPONSE",
   "ULTRAS",
-  "GAMER_SQUAD",
-  "GAMER_DIRECT",
   "USER_DIRECT",
   "PITCH_BOOKING",
   "PITCH_AVAILABILITY",
@@ -414,7 +412,7 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "ARENA_RESULT_PROPOSED":
     case "ARENA_RESULT_CONFIRMED":
     case "ARENA_RESULT_DISPUTED":
-      return [{ context: "ARENA", prefix: "/gamers?section=challengers&challenge=" }];
+      return [{ context: "ARENA", prefix: "/arena/challenges/" }];
     case "TEAM_PLAYER_ADDED":
     case "TEAM_ASSISTANT_ASSIGNED":
     case "TEAM_ASSISTANT_REVOKED":

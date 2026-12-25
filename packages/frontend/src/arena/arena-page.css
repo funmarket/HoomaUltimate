@@ -1,0 +1,50 @@
+/* Arena's page: the managed banner, four tabs on one line, and the open part below. */
+.arena-page {
+  display: grid;
+  gap: 20px;
+  color: var(--hooma-palette-text);
+}
+
+/* The managed banner is the only page-top picture, so the title is for screen readers. */
+.arena-page__title {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.arena-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 14px);
+  /* Not the line and space of the app's plain nav. */
+  padding: 0;
+  border: 0;
+}
+
+.arena-tabs > a {
+  display: grid;
+  place-items: center;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  border-block-end: 2px solid var(--hooma-palette-outline);
+  color: var(--hooma-palette-text);
+  /* Condensed, so four names stay readable across a 320px phone. */
+  font: 700 clamp(13px, 4vw, 17px) / 1.1
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: center;
+  text-decoration: none;
+}
+
+.arena-tabs > a[aria-current] {
+  border-color: var(--hooma-palette-accent);
+  color: var(--hooma-palette-accent);
+}
+
+.arena-tabs > a:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}

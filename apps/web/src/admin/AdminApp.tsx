@@ -19,11 +19,12 @@ import {
   type PublicCommunitySummary,
   type PublicTeamSummary,
 } from "@hooma/frontend/shell";
-import { createGamersApi } from "@hooma/frontend/entries/gamers";
+import { createArenaDisputeApi } from "@hooma/frontend/entries/arena";
 import { AccessManagers, MANAGER_CAPABILITIES } from "./AccessManagers";
 import { AdminActionInbox } from "./AdminActionInbox";
 import { AdminIcon } from "./AdminIcons";
 import { AdminSelect } from "./AdminSelect";
+import { ArenaDisputeConsole } from "./ArenaDisputeConsole";
 import { AuditArchive, PlatformSnapshot, type AuditArchiveFilters } from "./AuditArchive";
 import { ControlRoomHome, type AttentionItem, type AttentionLoadState } from "./ControlRoomHome";
 import { ControlRoomShell, ControlRoomWorkspace, authorityLabel } from "./ControlRoomShell";
@@ -37,7 +38,6 @@ import {
   type ControlRoomToolId,
   type ReviewQueueId,
 } from "./controlRoomTools";
-import { GamerDisputeConsole } from "./GamerDisputeConsole";
 import { ManagedEntities } from "./ManagedEntities";
 import { PageBannerManager, pageBannerPlacementLabel } from "./PageBannerManager";
 import { GearUpSettingsPanel } from "./GearUpSettingsPanel";
@@ -447,8 +447,10 @@ export function AdminApp() {
     "gear-up": "loading",
     pitch: "loading",
   });
-  const [gamerDisputeCount, setGamerDisputeCount] = useState<number | null>(null);
-  const [gamerDisputeState, setGamerDisputeState] = useState<AttentionLoadState>("loading");
+  const [disputeQueue, setDisputeQueue] = useState<{
+    state: AttentionLoadState;
+    count: number | null;
+  }>({ state: "loading", count: null });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pendingDecision, setPendingDecision] = useState<{ queue: QueueName; id: string } | null>(
@@ -456,7 +458,6 @@ export function AdminApp() {
   );
   const [managerSaving, setManagerSaving] = useState(false);
   const decisionInFlight = useRef(false);
-  const gamersApi = useMemo(() => createGamersApi(transport), [transport]);
   // Tool data that is not needed to decide where to tap loads when its workspace first opens;
   // later refreshes only touch modules that have actually been loaded.
   const loadedModules = useRef(new Set<"audit" | "managers" | "entities">());
@@ -558,14 +559,13 @@ export function AdminApp() {
     if (loadedModules.current.has("audit")) await Promise.all([loadOverview(), loadAudit()]);
   }
 
-  async function loadGamerDisputeCount() {
-    setGamerDisputeState("loading");
+  async function loadDisputeCount() {
+    setDisputeQueue({ state: "loading", count: null });
     try {
-      const page = await gamersApi.adminDisputes();
-      setGamerDisputeCount(page.items.length);
-      setGamerDisputeState("ready");
+      const { items } = await createArenaDisputeApi(transport).list();
+      setDisputeQueue({ state: "ready", count: items.length });
     } catch {
-      setGamerDisputeState("error");
+      setDisputeQueue({ state: "error", count: null });
     }
   }
 
@@ -739,7 +739,7 @@ export function AdminApp() {
         loadQueue("places"),
         loadQueue("place-ownership"),
         loadQueue("gear-up"),
-        loadGamerDisputeCount(),
+        loadDisputeCount(),
       );
     }
 
@@ -874,9 +874,8 @@ export function AdminApp() {
   }
   if (toolIds.has("disputes")) {
     attentionItems.push({
-      label: "Player disputes",
-      count: gamerDisputeCount,
-      state: gamerDisputeState,
+      label: "Challenge disputes",
+      ...disputeQueue,
       path: "disputes",
       toolId: "disputes",
     });
@@ -1001,10 +1000,9 @@ export function AdminApp() {
           <Route
             path="disputes"
             element={
-              <ControlRoomWorkspace title="Player disputes">
-                <GamerDisputeConsole
-                  onCountChange={setGamerDisputeCount}
-                  onQueueStateChange={setGamerDisputeState}
+              <ControlRoomWorkspace title="Challenge disputes">
+                <ArenaDisputeConsole
+                  onQueue={(state, count) => setDisputeQueue({ state, count })}
                   onResolved={async () => {
                     await refreshAuditIfLoaded();
                     if (canViewAudit || canManageAdminIssues) await loadAdminIssues();

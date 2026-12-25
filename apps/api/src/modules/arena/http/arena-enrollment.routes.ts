@@ -4,8 +4,6 @@ import {
   arenaChallengeAcceptSchema,
   arenaChallengeCounterSchema,
   arenaChallengeCreateSchema,
-  arenaResultProposalCreateSchema,
-  arenaResultProposalRespondSchema,
 } from "@hooma/contracts/arena";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -102,33 +100,6 @@ export function createArenaEnrollmentRouter(
         );
     }),
   );
-  router.post(
-    "/challenges/:challengeId/results",
-    asyncHandler(async (request, response) => {
-      response.json(
-        await challengeService.submitResult(
-          getAuth(request).userId,
-          String(request.params.challengeId),
-          arenaResultProposalCreateSchema.parse(request.body),
-        ),
-      );
-    }),
-  );
-  router.post(
-    "/challenges/:challengeId/results/:revision/respond",
-    asyncHandler(async (request, response) => {
-      const revision = Number(request.params.revision);
-      const input = arenaResultProposalRespondSchema.parse({ ...request.body, revision });
-      response.json(
-        await challengeService.respondToResult(
-          getAuth(request).userId,
-          String(request.params.challengeId),
-          input,
-        ),
-      );
-    }),
-  );
-
   router.get(
     "/enrollment",
     asyncHandler(async (request, response) =>

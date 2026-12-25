@@ -1,8 +1,8 @@
-import { refereeHireHref } from "@hooma/frontend/profile";
+import { arenaPath, refereeHireHref } from "@hooma/frontend/profile";
 import { DRIVER_REGISTRATION_PATH } from "../driver-registration-path";
 
 export type PassportCard = {
-  readonly id: "edit" | "player" | "driver" | "referee";
+  readonly id: "edit" | "player" | "driver" | "referee" | "gladiator";
   /** Null opens the card on this page. */
   readonly href: string | null;
 };
@@ -24,6 +24,7 @@ export function passportCards({
       player,
       { id: "driver", href: DRIVER_REGISTRATION_PATH },
       { id: "referee", href: "/referee/center/desk" },
+      { id: "gladiator", href: arenaPath.athlete(username) },
     ];
   return refereeHireAvailable
     ? [player, { id: "referee", href: refereeHireHref(username) }]

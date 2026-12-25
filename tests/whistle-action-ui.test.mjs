@@ -8,7 +8,6 @@ const action = readFileSync("packages/frontend/src/whistle/WhistleAction.tsx", "
 const room = readFileSync("packages/frontend/src/whistle/WhistleRoom.tsx", "utf8");
 const css = readFileSync("packages/frontend/src/whistle/whistle.css", "utf8");
 const profile = readFileSync("apps/web/src/profile/UserWhistlePanel.tsx", "utf8");
-const gamer = readFileSync("packages/frontend/src/gamers/GamerWhistlePanel.tsx", "utf8");
 
 test("Community, Event, Athletes, and Ride share the canonical Whistle action", () => {
   assert.match(board, /<WhistleComposer[\s\S]*remaining=\{feed\.remainingToday\}/);
@@ -19,13 +18,10 @@ test("Community, Event, Athletes, and Ride share the canonical Whistle action", 
   }
 });
 
-test("Direct user and Gamer direct Whistle reuse the same canonical action", () => {
+test("Direct user Whistle reuses the same canonical action", () => {
   assert.match(profile, /WhistleAction/);
   assert.match(profile, /label="Open Whistle"/);
-  for (const source of [profile, gamer]) {
-    assert.match(source, /<WhistleComposer[\s\S]*remaining=\{feed\.remainingToday\}/);
-  }
-  assert.doesNotMatch(gamer, /<WhistleAction/);
+  assert.match(profile, /<WhistleComposer[\s\S]*remaining=\{feed\.remainingToday\}/);
 });
 
 function declarations(selector) {
@@ -77,7 +73,6 @@ test("Whistle rooms and fields consume the shared palette without scheme switche
 test("all Whistle conversations use one compact scrollable room instead of message cards", () => {
   assert.match(board, /<WhistleRoom/);
   assert.match(profile, /<WhistleRoom/);
-  assert.match(gamer, /<WhistleRoom/);
   assert.match(room, /className="whistle-message"/);
   assert.match(room, /role="log"/);
   assert.match(room, /↓ Latest/);

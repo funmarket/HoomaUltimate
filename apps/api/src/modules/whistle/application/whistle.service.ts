@@ -15,7 +15,6 @@ import { AppError } from "../../../http/errors/app-error.js";
 import type { AthletesMemberContentAuthorizer } from "../../athletes/application/athletes-content-authorizer.js";
 import type { CommunityMemberAuthorizer } from "../../communities/application/community-member.authorizer.js";
 import type { EventMemberContentAuthorizer } from "../../events/application/event-member-content.authorizer.js";
-import type { GamerDirectWhistleContextResolver } from "../../gamers/application/gamer-direct-whistle-context.resolver.js";
 import type { CanonicalUserReader } from "../../identity/application/canonical-user.reader.js";
 import { RideError } from "../../rides/shared/domain/ride-error.js";
 import type { TeamRoomWhistleAuthorizer } from "./team-room-whistle.authorizer.js";
@@ -95,7 +94,6 @@ export class WhistleService {
     private readonly transientStore: WhistleTransientStore,
     private readonly communities: CommunityMemberAuthorizer,
     private readonly events: EventMemberContentAuthorizer,
-    private readonly gamers: GamerDirectWhistleContextResolver,
     private readonly users: CanonicalUserReader,
     private readonly athletes: AthletesMemberContentAuthorizer,
     private readonly rides?: RideWhistleAccessAuthorizer,
@@ -122,7 +120,7 @@ export class WhistleService {
 
   async listBoardConversation(userId: string, activityId: string, cursor?: string) {
     const { row, descriptor } = await this.requireBoardActivity(userId, activityId);
-    if (row.contextType === "USER_DIRECT" || row.contextType === "GAMER_DIRECT")
+    if (row.contextType === "USER_DIRECT")
       return this.listAuthorized(userId, row.contextType, row.contextId, cursor);
     // Contextual access remains under the domain's existing read boundary.
     return this.list(userId, row.contextType, row.contextId, cursor).then((result) => ({
@@ -142,15 +140,6 @@ export class WhistleService {
       return this.createAuthorized(userId, row.contextType, row.contextId, body, {
         recipientUserId: targetUserId,
       });
-    }
-    if (row.contextType === "GAMER_DIRECT" && descriptor.otherProfileId) {
-      const verified = await this.gamers.resolveDirectWhistleContext(
-        userId,
-        descriptor.otherProfileId,
-      );
-      if (verified !== row.contextId)
-        throw new AppError(404, "WHISTLE_CONTEXT_UNAVAILABLE", "Whistle conversation unavailable");
-      return this.createAuthorized(userId, row.contextType, row.contextId, body);
     }
     return this.create(userId, row.contextType, row.contextId, body);
   }
@@ -275,16 +264,6 @@ export class WhistleService {
           ? { recipientUserId: authorization.notificationRecipientUserId }
           : {},
     );
-  }
-
-  async listDirectGamer(userId: string, otherProfileId: string, cursor?: string) {
-    const contextId = await this.gamers.resolveDirectWhistleContext(userId, otherProfileId);
-    return this.listAuthorized(userId, "GAMER_DIRECT", contextId, cursor);
-  }
-
-  async createDirectGamer(userId: string, otherProfileId: string, rawBody: WhistleDraft) {
-    const contextId = await this.gamers.resolveDirectWhistleContext(userId, otherProfileId);
-    return this.createAuthorized(userId, "GAMER_DIRECT", contextId, rawBody);
   }
 
   async listDirectUser(userId: string, targetUsername: string, cursor?: string) {

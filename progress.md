@@ -1180,7 +1180,14 @@ Engineering observation: registering a feature catalog must not make that catalo
 
 ## Gladiators: finding athletes and choosing what is public
 
-- Gladiators lists the athletes who switched on "Show me to athletes", with Challenge and Whistle on each card. Challenges carry a private or public choice that both athletes must make (ADR-096). No screen shows public challenges yet.
+- Gladiators lists the athletes who switched on "Show me to athletes", with Challenge and Whistle on each card. Challenges carry a private or public choice that both athletes must make (ADR-096). Challenges lists your own first and then the public ones, without time or place. Catalogue has a page for each of the eight challenges, with its rule, the athletes of that sport and its public challenges.
 - PostgreSQL tests cover both choices, hiding, leaving, banned accounts, paging of athletes shown at one instant, a suggested other time, and making a challenge private. Component tests cover the list, the form, the guest's return and accepting privately.
 - The flow was driven in Chromium with two accounts at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System appearance, and the guest's list in Light too. Real phones, Telegram and the hosted migration remain unverified.
-- The gaming profile links left the profile page. The old gaming pages stay reachable from Arena until they are removed.
+- The gaming profile links left the profile page.
+
+## One Arena, Gladiator cards and the Athlete Passport
+
+- Arena opens from Athletes under `/arena` with Gladiators, Challenges, Catalogue and Training, each with its own address. A Gladiator card opens the Athlete Passport; Gladiator Card on My Passport opens one's own (ADR-097).
+- All Gamers screens, API routes, the Worker timer, the dispute tool and gaming notices are removed. The gaming tables stay untouched, and a stored gaming identity survives a profile save without being shown.
+- PostgreSQL tests cover hiding, leaving, banning, age and measurements, the under-18 notice, accepted video links, picture cleanup and an inbox with old gaming notices. Component tests cover every address, Back, the cards and the Passport.
+- In Chromium at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System and Light appearances: every Arena page, a Passport with a photo and one with very long and Arabic text; and once at 375 the path from Athletes to a sent challenge. Pictures were kept in memory there. Real phones, Telegram, hosted storage and the hosted migration remain unverified.

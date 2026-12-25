@@ -109,9 +109,9 @@ export function controlRoomToolsFor(authority: ControlRoomAuthority): readonly C
       {
         id: "disputes",
         path: "disputes",
-        label: "Player disputes",
-        hint: "EA FC match evidence",
-        icon: "gamepad",
+        label: "Challenge disputes",
+        hint: "Arena result photos",
+        icon: "moderation",
       },
       {
         id: "communities",
@@ -161,7 +161,6 @@ export const LEGACY_SECTION_PATHS: Readonly<Record<string, string>> = {
   "#gear-up": "reviews/gear-up",
   "#pitch": "reviews/pitch",
   "#user-security": "people",
-  "#gamers": "disputes",
   "#communities": "communities",
   "#teams": "communities",
   "#page-banners": "banners",

@@ -1,0 +1,278 @@
+/*
+ * The Gladiator card: fixed dark sporting artwork in every theme, as the Player Card is. The rail,
+ * the photo in its frame, the name in full, the HOOMA ID and the stripes.
+ */
+.gladiator-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gladiator-wall > li {
+  display: grid;
+}
+
+.gladiator-card {
+  --card-text: #f8faf8;
+  --card-muted: #a9b4ae;
+  --card-lime: #b7e63d;
+  --card-cyan: #31d7ff;
+  --card-violet: #b251ff;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: 7px;
+  border: 1px solid rgb(49 215 255 / 48%);
+  border-radius: 8px 22px;
+  background: #050807;
+  box-shadow:
+    0 0 0 1px rgb(178 81 255 / 22%),
+    inset 0 0 0 6px #030605,
+    inset 0 0 0 7px rgb(183 230 61 / 24%);
+  color: var(--card-text);
+}
+
+.gladiator-card__rail {
+  display: grid;
+  grid-template-columns: auto auto minmax(42px, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-block-size: 40px;
+  margin-inline: 5px;
+  padding-inline: 9px;
+  border-block-end: 1px solid rgb(49 215 255 / 34%);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.gladiator-card__rail > span::before {
+  content: "// ";
+  color: var(--card-lime);
+}
+
+.gladiator-card__rail > b {
+  color: var(--card-violet);
+}
+
+.gladiator-card__rail > i {
+  block-size: 1px;
+  background: var(--card-cyan);
+}
+
+.gladiator-card__face {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(148px, 0.82fr) minmax(0, 1.18fr);
+  gap: 14px;
+  padding: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.gladiator-card__face:focus-visible {
+  outline: 2px solid var(--card-lime);
+  outline-offset: -4px;
+}
+
+.gladiator-card__portrait {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: 5px;
+  border: 1px solid rgb(178 81 255 / 70%);
+  border-radius: 5px 18px;
+}
+
+.gladiator-card__photo {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-block-size: 224px;
+  overflow: hidden;
+  border-radius: 2px 14px;
+  background: #030605;
+  color: var(--card-lime);
+  font: 700 5rem/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.gladiator-card__photo > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.gladiator-card__badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 32px;
+  margin-block-start: 4px;
+  border: 1px solid rgb(183 230 61 / 52%);
+  border-radius: 2px 8px;
+  color: #cfff54;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.gladiator-card__badge:not(.gladiator-card__badge--off)::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.gladiator-card__badge--off {
+  border-color: rgb(255 255 255 / 24%);
+  color: var(--card-muted);
+}
+
+.gladiator-card__copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.gladiator-card__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-block-end: 14px;
+  padding-block-end: 9px;
+  border-block-end: 1px dashed rgb(49 215 255 / 26%);
+  color: var(--card-cyan);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.gladiator-card__heading > small {
+  color: var(--card-lime);
+  font-size: 12px;
+}
+
+.gladiator-card__caption {
+  color: var(--card-lime);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.gladiator-card__name {
+  margin: 4px 0 0;
+  color: var(--card-text);
+  font: 700 clamp(30px, 9vw, 44px) / 0.95
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.gladiator-card__text {
+  margin: 10px 0 0;
+  color: var(--card-text);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.gladiator-card__id {
+  display: grid;
+  gap: 2px;
+  margin-block-start: 16px;
+  padding: 10px 12px;
+  border-inline-start: 2px solid var(--card-violet);
+  background: rgb(178 81 255 / 8%);
+}
+
+.gladiator-card__id > strong {
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.gladiator-card__id > small {
+  color: var(--card-muted);
+  font-size: 13px;
+}
+
+.gladiator-card__stripes {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 0.8fr 0.55fr 0.35fr;
+  gap: 4px;
+  margin-block-start: 16px;
+}
+
+.gladiator-card__stripes > i {
+  block-size: 4px;
+  transform: skewX(-24deg);
+  background: var(--card-violet);
+}
+
+.gladiator-card__stripes > i:first-child {
+  background: var(--card-lime);
+}
+
+.gladiator-card__stripes > i:nth-child(2) {
+  background: #70e874;
+}
+
+.gladiator-card__stripes > i:nth-child(3) {
+  background: var(--card-cyan);
+}
+
+.gladiator-card__actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 7px 7px;
+}
+
+.gladiator-card__action {
+  display: grid;
+  place-items: center;
+  min-block-size: 52px;
+  padding-inline: 8px;
+  border: 1px solid rgb(49 215 255 / 56%);
+  border-radius: 3px 10px;
+  background: #060908;
+  color: var(--card-cyan);
+  font: 700 17px/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.gladiator-card__action--lead {
+  border-color: var(--card-lime);
+  background: var(--card-lime);
+  color: #081006;
+}
+
+.gladiator-card__action:focus-visible {
+  outline: 2px solid var(--card-text);
+  outline-offset: 2px;
+}
+
+/* On a phone the photo stands above the words, as wide as the card. */
+@media (max-width: 500px) {
+  .gladiator-card__face {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px;
+  }
+
+  .gladiator-card__photo {
+    min-block-size: 0;
+    aspect-ratio: 1.3;
+  }
+}

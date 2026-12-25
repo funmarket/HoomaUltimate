@@ -18,7 +18,6 @@ const categories = {
   community: "Communities",
   athletes: "Athletes",
   direct: "Direct",
-  gamer: "Gamers",
 } satisfies Record<WhistleBoardCategory, string>;
 
 type Row = WhistleBoardPage["items"][number];

@@ -7,9 +7,10 @@ import type {
   ArenaEnrollmentRepository,
   ArenaEnrollmentRecord,
 } from "./arena-enrollment.repository.js";
+import { OWN_PICTURES_PATH } from "./arena-passport-pictures.js";
 import { ArenaChallengeError } from "../domain/arena-challenge-error.js";
 
-function enrollmentResponse(record: ArenaEnrollmentRecord | null): ArenaEnrollment {
+export function enrollmentResponse(record: ArenaEnrollmentRecord | null): ArenaEnrollment {
   return arenaEnrollmentSchema.parse(
     record
       ? {
@@ -17,6 +18,7 @@ function enrollmentResponse(record: ArenaEnrollmentRecord | null): ArenaEnrollme
           nickname: record.nickname,
           sports: record.sports,
           shown: record.shown,
+          photoUrl: record.photoMediaId && `${OWN_PICTURES_PATH}/${record.photoMediaId}`,
           updatedAt: record.updatedAt.toISOString(),
         }
       : { enrolled: false, nickname: null, sports: [], shown: false, updatedAt: null },

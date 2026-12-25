@@ -7,7 +7,7 @@ import {
   usernameSchema,
 } from "./index.js";
 
-export const PROFILE_IDENTITIES = ["PLAYER", "FAN", "GAMER", "ATHLETE", "REFEREE"] as const;
+export const PROFILE_IDENTITIES = ["PLAYER", "FAN", "ATHLETE", "REFEREE"] as const;
 export const PROFILE_AVATAR_RECONCILE_TOPIC = "profile.avatar.reconcile";
 export const profileAvatarCleanupPayloadSchema = z.object({
   userId: z.string().min(1),

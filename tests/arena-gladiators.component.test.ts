@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openFlowDom } from "./helpers/flow-dom";
+import { createElement } from "react";
+import { openArena } from "./helpers/arena-page";
 
 const person = (username: string, sports: string[]) => ({
   username,
@@ -22,64 +23,58 @@ async function open(
   respond: (url: string) => unknown = () => undefined,
 ) {
   const calls: Call[] = [];
-  let shown = false;
-  const { React, rtl } = await openFlowDom((url, init) => {
-    calls.push({
-      url,
-      method: init?.method ?? "GET",
-      body: init?.body ? JSON.parse(String(init.body)) : null,
-    });
-    const special = respond(url);
-    if (special !== undefined) return special;
-    if (url.includes("/arena/enrollment")) {
-      if (url.endsWith("/shown"))
-        shown = (JSON.parse(String(init?.body)) as { shown: boolean }).shown;
-      return { enrolled: true, nickname: null, sports: ["BOXING"], shown, updatedAt: null };
-    }
-    if (url.includes("sport=BOXING"))
-      return { items: [person("bo", ["BOXING", "RUNNING"])], nextCursor: null };
-    if (url.includes("/arena/athletes"))
-      return {
-        items: [
-          person("ana", ["BOXING"]),
-          person("bo", ["BOXING", "RUNNING"]),
-          person("cy", ["FOOTBALL"]),
-        ],
-        nextCursor: null,
-      };
-    return { items: [], nextCursor: null };
-  });
-  window.history.replaceState(null, "", address);
-  for (const key of ["location", "history"] as const)
-    Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
-  const { SportingArenaPage } = await import("../packages/frontend/src/arena/SportingArenaPage.js");
-  const view = rtl.render(
-    React.createElement(
-      HoomaFrontendProvider,
-      {
-        transport: {
-          baseUrl: "",
-          authenticationHref: (to: string) => `/signin?returnTo=${encodeURIComponent(to)}`,
-        },
-      },
-      React.createElement(SportingArenaPage, {
-        me: viewer,
-        accountLoading: false,
-        accountError: "",
-        Whistle: ({ username, onClose }: { username: string; onClose: () => void }) =>
-          React.createElement("button", { onClick: onClose }, `Whistle window ${username}`),
-      }),
-    ),
+  const page = await openArena(
+    viewer,
+    address,
+    (url, init) => {
+      calls.push({
+        url,
+        method: init?.method ?? "GET",
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      const special = respond(url);
+      if (special !== undefined) return special;
+      if (url.includes("/arena/enrollment"))
+        return {
+          enrolled: true,
+          nickname: null,
+          sports: ["BOXING"],
+          shown: false,
+          updatedAt: null,
+        };
+      if (url.includes("sport=BOXING"))
+        return { items: [person("bo", ["BOXING", "RUNNING"])], nextCursor: null };
+      if (url.includes("/arena/athletes"))
+        return {
+          items: [
+            person("ana", ["BOXING"]),
+            person("bo", ["BOXING", "RUNNING"]),
+            person("cy", ["FOOTBALL"]),
+          ],
+          nextCursor: null,
+        };
+      return { items: [], nextCursor: null };
+    },
+    ({ username, onClose }) =>
+      createElement("button", { onClick: onClose }, `Whistle window ${username}`),
   );
-  return { view, rtl, calls };
+  return { ...page, calls };
 }
 
 test("an athlete finds another, whistles them and challenges them from their card", async () => {
-  const { view, rtl, calls } = await open(me, "/gamers?section=gladiators");
+  const { view, rtl, calls } = await open(me, "/arena");
   const bo = await view.findByRole("article", { name: "BO" });
   const cy = view.getByRole("article", { name: "CY" });
-  assert.equal(view.queryByRole("article", { name: "ANA" }), null, "you are not in your own list");
+  await view.findByRole("article", { name: "Ana" });
+  assert.equal(view.getAllByRole("article", { name: "Ana" }).length, 1, "you are there once");
+  assert.equal(
+    view.getByRole("link", { name: "MY PASSPORT" }).getAttribute("href"),
+    "/arena/athletes/ana",
+  );
+  assert.equal(
+    rtl.within(bo).getByRole("link", { name: "BO, Athlete Passport" }).getAttribute("href"),
+    "/arena/athletes/bo",
+  );
   assert.equal(
     rtl.within(cy).queryByRole("button", { name: "Challenge CY" }),
     null,
@@ -118,25 +113,12 @@ test("an athlete finds another, whistles them and challenges them from their car
   rtl.cleanup();
 });
 
-test("showing yourself is off until you switch it on", async () => {
-  const { view, rtl, calls } = await open(me, "/gamers?section=gladiators");
-  const show = (await view.findByRole("switch", {
-    name: /Show me to athletes/,
-  })) as HTMLInputElement;
-  assert.equal(show.checked, false);
-  view.getByText("Off. Only people who know your username can challenge you.");
-  rtl.fireEvent.click(show);
-  await view.findByText("On. Everyone can see your name, photo, nickname and sports here.");
-  assert.deepEqual(calls.find((call) => call.url.endsWith("/shown"))?.body, { shown: true });
-  rtl.cleanup();
-});
-
 test("a guest sees athletes, and signing in returns to the one they chose", async () => {
-  const guest = await open(null, "/gamers?section=gladiators");
+  const guest = await open(null, "/arena");
   const link = await guest.view.findByRole("link", { name: "Challenge BO" });
   assert.equal(
     decodeURIComponent(link.getAttribute("href") ?? ""),
-    "/signin?returnTo=/gamers?section=gladiators&to=bo",
+    "/signin?returnTo=/arena?challenge=bo",
   );
   assert.equal(
     guest.calls.some((call) => call.url.includes("/enrollment")),
@@ -144,20 +126,25 @@ test("a guest sees athletes, and signing in returns to the one they chose", asyn
   );
   guest.rtl.cleanup();
 
-  const back = await open(me, "/gamers?section=gladiators&to=bo");
+  const back = await open(me, "/arena?challenge=bo");
   await back.view.findByLabelText("Boxing match");
-  assert.equal(window.location.search, "?section=gladiators", "opens once, not on every visit");
+  assert.equal(back.path(), "/arena", "opens once, not on every visit");
   back.rtl.cleanup();
+
+  const whistle = await open(me, "/arena?whistle=bo");
+  await whistle.view.findByRole("button", { name: "Whistle window bo" });
+  assert.equal(whistle.path(), "/arena");
+  whistle.rtl.cleanup();
 });
 
 test("a guest who chose someone further down the list still gets the form", async () => {
-  const { view, rtl } = await open(me, "/gamers?section=gladiators&to=zed");
+  const { view, rtl } = await open(me, "/arena?challenge=zed");
   await view.findByText("Challenge @zed");
   rtl.cleanup();
 });
 
 test("more athletes are added below, each once", async () => {
-  const { view, rtl } = await open(me, "/gamers?section=gladiators", (url) =>
+  const { view, rtl } = await open(me, "/arena", (url) =>
     url.includes("cursor=next")
       ? { items: [person("dee", ["MMA"])], nextCursor: null }
       : url.includes("/arena/athletes")
@@ -166,22 +153,22 @@ test("more athletes are added below, each once", async () => {
   );
   rtl.fireEvent.click(await view.findByRole("button", { name: "Show more athletes" }));
   await view.findByRole("article", { name: "DEE" });
-  assert.equal(view.getAllByRole("article").length, 2);
+  assert.equal(view.getAllByRole("article").length, 3, "yours, and each of them once");
   assert.equal(view.queryByRole("button", { name: "Show more athletes" }), null);
   rtl.cleanup();
 });
 
 test("an empty or failed list says so plainly", async () => {
-  const empty = await open(me, "/gamers?section=gladiators", (url) =>
+  const empty = await open(me, "/arena", (url) =>
     url.includes("/arena/athletes") ? { items: [], nextCursor: null } : undefined,
   );
-  await empty.view.findByText("No athletes here yet. Show yourself to be the first.");
-  empty.rtl.fireEvent.click(empty.view.getByRole("switch", { name: /Show me to athletes/ }));
-  await empty.view.findByText("You are the first one here.");
+  await empty.view.findByText(
+    "No athletes here yet. Show yourself from My Passport to be the first.",
+  );
   empty.rtl.cleanup();
 
   let broken = true;
-  const failed = await open(me, "/gamers?section=gladiators", (url) => {
+  const failed = await open(me, "/arena", (url) => {
     if (broken && url.includes("/arena/athletes")) throw new Error("offline");
     return undefined;
   });
@@ -211,7 +198,7 @@ test("the invited athlete can keep a public challenge between the two", async ()
     respondedAt: null,
     cancelledAt: null,
   };
-  const { view, rtl, calls } = await open(me, "/gamers?section=challengers", (url) =>
+  const { view, rtl, calls } = await open(me, "/arena/challenges/c1", (url) =>
     url.endsWith("/accept")
       ? { ...challenge, status: "ACCEPTED", visibility: "PRIVATE" }
       : url.endsWith("/challenges")

@@ -34,27 +34,13 @@ export interface DiscoveryTeamGameRecord {
   readonly timeZone?: string | null;
 }
 
-export interface DiscoveryGamerMatchRecord {
-  readonly kind: "GAMER_MATCH_READY";
-  readonly id: string;
-  readonly respondedAt: Date;
-  readonly gameSlug: string;
-  readonly gameName: string;
-  readonly challengerName: string;
-  readonly challengedName: string;
-  readonly challengerHandle: string;
-  readonly challengedHandle: string;
-}
-
-export type DiscoveryRecord =
-  DiscoveryEventRecord | DiscoveryTeamGameRecord | DiscoveryGamerMatchRecord;
+export type DiscoveryRecord = DiscoveryEventRecord | DiscoveryTeamGameRecord;
 
 export interface DiscoveryRepository {
   listCurrent(input: {
     readonly now: Date;
     readonly lookaheadUntil: Date;
     readonly justStartedSince: Date;
-    readonly gamerActiveSince: Date;
     readonly limit: number;
     readonly separateEventTypes?: boolean;
   }): Promise<DiscoveryRecord[]>;

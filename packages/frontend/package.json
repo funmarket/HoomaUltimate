@@ -86,10 +86,6 @@
       "types": "./src/entries/rides.ts",
       "default": "./dist/entries/rides.js"
     },
-    "./entries/training": {
-      "types": "./src/entries/training.ts",
-      "default": "./dist/entries/training.js"
-    },
     "./entries/pitch": {
       "types": "./src/entries/pitch.ts",
       "default": "./dist/entries/pitch.js"
@@ -114,9 +110,9 @@
       "types": "./src/entries/events.ts",
       "default": "./dist/entries/events.js"
     },
-    "./entries/gamers": {
-      "types": "./src/entries/gamers.ts",
-      "default": "./dist/entries/gamers.js"
+    "./entries/arena": {
+      "types": "./src/entries/arena.ts",
+      "default": "./dist/entries/arena.js"
     },
     "./entries/whistle": {
       "types": "./src/entries/whistle.ts",
@@ -131,8 +127,6 @@
     "./play.css": "./src/events/play.css",
     "./play-player-listing.css": "./src/events/play-player-listing.css",
     "./whistle.css": "./src/whistle/whistle.css",
-    "./gamers.css": "./src/gamers/gamers.css",
-    "./gamers-home.css": "./src/gamers/gamers-home.css",
     "./hooma-now.css": "./src/discovery/hooma-now.css",
     "./team-game-referee": {
       "types": "./src/officiating/TeamGameRefereePage.tsx",

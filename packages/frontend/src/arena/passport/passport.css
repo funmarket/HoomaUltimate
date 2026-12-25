@@ -1,0 +1,551 @@
+/*
+ * The Athlete Passport, after the approved picture: near black with one red in every theme, the
+ * photo behind the name, bordered cards, and the two buttons that stay in reach.
+ */
+.passport {
+  --passport-red: #d81e2c;
+  /* The red for words and small marks, bright enough to read on black. */
+  --passport-red-text: #ff4351;
+  --passport-line: rgb(255 255 255 / 30%);
+  --passport-muted: #b9bdc4;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: 620px;
+  min-block-size: 100dvh;
+  /* To the edges of the shell: its own bar keeps clear of the status bar. */
+  margin: calc(-1 * var(--shell-clear-top, 0px)) auto -48px;
+  background: #08090b;
+  color: #fff;
+  color-scheme: dark;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.passport p {
+  margin: 0;
+  color: inherit;
+}
+
+.passport :is(button, a, summary):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.passport__bar {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  padding: max(10px, var(--shell-clear-top, 0px)) 14px 10px;
+}
+
+/* The band stands behind the wordmark on every Passport screen. */
+.passport > .passport__bar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline: 38%;
+  transform: skewX(-8deg);
+  background: linear-gradient(#a3101d, #7c0a15);
+}
+
+.passport__wordmark {
+  font: 700 28px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-style: italic;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.passport__wordmark::after {
+  content: "";
+  display: block;
+  inline-size: 68px;
+  block-size: 3px;
+  margin: 4px auto 0;
+  transform: skewX(-40deg);
+  background: var(--passport-red);
+}
+
+.passport__bar :is(.hooma-back-control, .passport__share) {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(28 30 34 / 82%);
+  color: #fff;
+  cursor: pointer;
+}
+
+.passport__notice {
+  grid-column: 1 / -1;
+  margin-block-start: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 80%);
+  overflow-wrap: anywhere;
+}
+
+.passport__hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-block-size: clamp(470px, 138vw, 640px);
+  overflow: hidden;
+}
+
+.passport__photo {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(circle at 60% 40%, #4a0910, #08090b 72%);
+}
+
+.passport__photo > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.passport__photo > span {
+  position: absolute;
+  inset: 12% 0 auto;
+  color: rgb(255 255 255 / 16%);
+  font: 700 clamp(220px, 70vw, 340px) / 1
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: center;
+}
+
+/* The band over the photo's top, and the shade the words stand on. */
+.passport__photo::before {
+  content: "";
+  position: absolute;
+  inset-block: 0 48%;
+  inset-inline: 32% 30%;
+  transform: skewX(-8deg);
+  background: linear-gradient(rgb(190 16 32 / 88%), rgb(140 10 22 / 42%) 34%, transparent);
+}
+
+.passport__photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(8 9 11 / 34%), transparent 26%, rgb(8 9 11 / 62%) 62%, #08090b);
+}
+
+.passport__identity {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 0 20px 18px;
+}
+
+.passport__identity > * {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.passport__identity > h1 {
+  margin: 0;
+  color: #fff;
+  font: 700 clamp(44px, 15vw, 76px) / 0.92
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+.passport__does {
+  padding-inline-start: 18px;
+  background: linear-gradient(105deg, transparent 4px, var(--passport-red) 4px 9px, transparent 9px)
+    left center / 14px 100% no-repeat;
+  font: 600 20px/1.25 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.passport__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 34px;
+  padding-inline: 14px 16px;
+  border: 1.5px solid #27c04a;
+  border-radius: 999px;
+  background: rgb(9 44 18 / 72%);
+}
+
+.passport__open::before {
+  content: "";
+  inline-size: 11px;
+  block-size: 11px;
+  border-radius: 50%;
+  background: #39e05f;
+}
+
+.passport__photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.passport__photo-actions > button {
+  min-block-size: 48px;
+  padding-inline: 16px;
+  border: 1px solid var(--passport-line);
+  border-radius: 12px;
+  background: rgb(8 9 11 / 72%);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.passport__body {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 4px 14px 24px;
+}
+
+.passport__part {
+  display: grid;
+  gap: 16px;
+}
+
+.passport__part,
+.passport__card {
+  scroll-margin-block-start: 12px;
+}
+
+.passport__tabs {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--passport-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.passport__tabs > button {
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: clamp(14px, 4.2vw, 17px);
+  cursor: pointer;
+}
+
+.passport__tabs > button + button {
+  border-inline-start: 1px solid rgb(255 255 255 / 14%);
+}
+
+.passport__tabs > button[aria-current] {
+  background: var(--passport-red);
+}
+
+.passport__tabs > button:focus-visible {
+  outline-offset: -4px;
+}
+
+.passport__facts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin: 0;
+  padding-block: 12px;
+  border: 1px solid var(--passport-line);
+  border-radius: 14px;
+  background: #0d0e11;
+  text-align: center;
+}
+
+.passport__facts > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.passport__facts > div + div {
+  border-inline-start: 1px solid var(--passport-line);
+}
+
+.passport__facts dt {
+  font-size: 14px;
+  text-transform: uppercase;
+}
+
+.passport__facts dd {
+  margin: 0;
+  color: var(--passport-red-text);
+  font: 700 clamp(28px, 9vw, 38px) / 1.1
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.passport__facts dd > small {
+  font-size: 0.7em;
+}
+
+.passport__card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  min-inline-size: 0;
+  padding: 12px 18px;
+  border: 1px solid var(--passport-line);
+  border-radius: 14px;
+  background: #0d0e11;
+}
+
+.passport__card > :not(h2, .passport__edit) {
+  grid-column: 1 / -1;
+}
+
+.passport__card > h2 {
+  margin: 0;
+  padding-block: 4px 8px;
+  padding-inline-start: 26px;
+  background: linear-gradient(
+      110deg,
+      transparent 5px,
+      var(--passport-red) 5px 15px,
+      transparent 15px
+    )
+    left center / 20px 22px no-repeat;
+  color: #fff;
+  font: 700 26px/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.passport__card dl {
+  margin: 0;
+}
+
+.passport__card dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr);
+  gap: 12px;
+  padding-block: 10px;
+}
+
+.passport__card dl > div + div {
+  border-block-start: 1px solid rgb(255 255 255 / 18%);
+}
+
+.passport__card :is(dt, dd) {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.passport__card dd > small {
+  display: block;
+  color: var(--passport-muted);
+  font-size: 14px;
+  font-style: italic;
+}
+
+.passport__sport dt {
+  font-weight: 700;
+}
+
+.passport__sport dd {
+  color: var(--passport-red-text);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.passport__edit,
+.passport__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-block-size: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--passport-red-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.passport__edit {
+  padding-inline: 12px;
+  margin-inline-end: -12px;
+}
+
+.passport__card dd > .passport__add {
+  inline-size: 100%;
+  margin-block: -12px;
+}
+
+.passport__card > .passport__add {
+  justify-self: start;
+}
+
+.passport__highlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 10px;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.passport__highlights a {
+  display: grid;
+  gap: 8px;
+  color: #fff;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.passport__cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 1.55;
+  overflow: hidden;
+  border: 1px solid var(--passport-line);
+  border-radius: 12px;
+  background: #17191d;
+}
+
+.passport__cover > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.passport__cover > i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 46px;
+  block-size: 46px;
+  margin: auto;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 42%);
+}
+
+.passport__fold {
+  border-block-start: 1px solid rgb(255 255 255 / 18%);
+}
+
+.passport__fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 48px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.passport__fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.passport__fold > summary > strong {
+  font-weight: 600;
+}
+
+.passport__fold > summary > svg {
+  margin-inline-start: auto;
+}
+
+.passport__fold[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.passport .passport__fold > p {
+  padding-block-end: 12px;
+  color: var(--passport-muted);
+}
+
+.passport .passport__hint {
+  color: var(--passport-muted);
+}
+
+.passport__hint > strong {
+  color: #fff;
+}
+
+.passport__card .play-switch {
+  --play-text: #fff;
+  --play-muted: var(--passport-muted);
+}
+
+.passport__foot {
+  position: sticky;
+  z-index: 2;
+  inset-block-end: 0;
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px
+    calc(12px + max(env(safe-area-inset-bottom, 0px), var(--hooma-safe-area-inset-bottom, 0px)));
+  border-block-start: 1px solid rgb(255 255 255 / 14%);
+  background: #08090b;
+}
+
+.passport-action {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 10px);
+  min-inline-size: 0;
+  min-block-size: 56px;
+  padding-inline: 6px;
+  border: 1.5px solid #fff;
+  border-radius: 14px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: clamp(15px, 4.5vw, 18px);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.passport-action--lead {
+  flex-grow: 1.38;
+  border-color: var(--passport-red);
+  background: var(--passport-red);
+}
+
+.passport__message {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 48px 20px;
+}
+
+.passport__message > h1 {
+  margin: 0;
+  color: #fff;
+  font: 700 40px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+.passport__message > .passport-action {
+  flex: none;
+  padding-inline: 24px;
+}

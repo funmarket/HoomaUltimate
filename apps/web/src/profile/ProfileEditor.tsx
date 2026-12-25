@@ -52,8 +52,6 @@ export function ProfileEditor({
   const [photoUrl, setPhotoUrl] = useState(profile.presentation.photoUrl ?? "");
   const [bio, setBio] = useState(profile.presentation.bio ?? "");
   const [identities, setIdentities] = useState<ProfileIdentity[]>([...profile.identities]);
-  // Gamer stays offered only to members who were already gamers when the editor opened.
-  const [isGamer] = useState(() => profile.identities.includes("GAMER"));
   const [refereeDirectoryOptIn, setRefereeDirectoryOptIn] = useState(
     profile.refereeDirectoryOptIn ?? false,
   );
@@ -414,21 +412,19 @@ export function ProfileEditor({
           <fieldset className="profile-identity-fieldset">
             <legend className="visually-hidden">{t("selectYourHoomaIdentities")}</legend>
             <div className="profile-identity-chips">
-              {PROFILE_IDENTITIES.filter((identity) => identity !== "GAMER" || isGamer).map(
-                (identity) => {
-                  const selected = identities.includes(identity);
-                  return (
-                    <label key={identity} data-selected={selected}>
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        onChange={(event) => toggleIdentity(identity, event.target.checked)}
-                      />
-                      <ProfileIdentityLabel identity={identity} selected={selected} />
-                    </label>
-                  );
-                },
-              )}
+              {PROFILE_IDENTITIES.map((identity) => {
+                const selected = identities.includes(identity);
+                return (
+                  <label key={identity} data-selected={selected}>
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      onChange={(event) => toggleIdentity(identity, event.target.checked)}
+                    />
+                    <ProfileIdentityLabel identity={identity} selected={selected} />
+                  </label>
+                );
+              })}
             </div>
           </fieldset>
         </section>

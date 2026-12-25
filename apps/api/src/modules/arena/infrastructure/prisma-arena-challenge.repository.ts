@@ -14,7 +14,7 @@ const EXPIRY_BATCH_SIZE = 100;
 const participantWhere = (userId: string): Prisma.ArenaChallengeWhereInput => ({
   OR: [{ challengerUserId: userId }, { challengedUserId: userId }],
 });
-const challengeInclude = {
+export const challengeInclude = {
   challenger: {
     select: {
       arenaEnrollment: {
@@ -49,7 +49,7 @@ function isEnrolled(
   );
 }
 
-function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
+export function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
   return {
     id: row.id,
     sport: row.sport as AthletesSport,
@@ -68,6 +68,8 @@ function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
     expiresAt: row.expiresAt,
     respondedAt: row.respondedAt,
     cancelledAt: row.cancelledAt,
+    resultDueAt: row.resultDueAt,
+    resolution: row.resolution,
     createdAt: row.createdAt,
     resultProposals: row.resultProposals.map((proposal) => ({
       id: proposal.id,
@@ -83,7 +85,7 @@ function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
   };
 }
 
-async function notify(
+export async function notify(
   tx: Prisma.TransactionClient,
   input: {
     type: string;
@@ -111,7 +113,7 @@ async function notify(
  * Which of these athletes take part in Arena with this sport. Their enrollment rows are locked in
  * stable user-id order, so withdrawal and challenge actions serialize.
  */
-async function lockActiveEnrollments(
+export async function lockActiveEnrollments(
   tx: Prisma.TransactionClient,
   userIds: readonly string[],
   sport: AthletesSport,
@@ -562,165 +564,6 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         data: { visibility: "PRIVATE" },
       });
       return changed.count === 1 ? this.getById(tx, challengeId) : null;
-    });
-  }
-
-  async submitResult(input: {
-    challengeId: string;
-    actorUserId: string;
-    challengerScore: number;
-    challengedScore: number;
-    now: Date;
-  }): Promise<ArenaChallengeRecord | null> {
-    return this.database.$transaction(async (tx) => {
-      const current = await tx.arenaChallenge.findUnique({
-        where: { id: input.challengeId },
-        select: {
-          challengerUserId: true,
-          challengedUserId: true,
-          sport: true,
-          status: true,
-        },
-      });
-      if (
-        !current ||
-        ![current.challengerUserId, current.challengedUserId].includes(input.actorUserId) ||
-        (current.status !== "ACCEPTED" && current.status !== "RESULT_PENDING")
-      ) {
-        return null;
-      }
-      if (
-        (
-          await lockActiveEnrollments(
-            tx,
-            [current.challengerUserId, current.challengedUserId],
-            current.sport as AthletesSport,
-          )
-        ).length !== 2
-      ) {
-        return null;
-      }
-      const pending = await tx.arenaChallengeResultProposal.findFirst({
-        where: { challengeId: input.challengeId, status: "PENDING_CONFIRMATION" },
-        orderBy: { revision: "desc" },
-      });
-      let revision = 1;
-      if (pending) {
-        if (pending.submittedByUserId !== input.actorUserId) return null;
-        const superseded = await tx.arenaChallengeResultProposal.updateMany({
-          where: { id: pending.id, revision: pending.revision, status: "PENDING_CONFIRMATION" },
-          data: { status: "SUPERSEDED" },
-        });
-        if (superseded.count !== 1) return null;
-        revision = pending.revision + 1;
-      } else {
-        const latest = await tx.arenaChallengeResultProposal.findFirst({
-          where: { challengeId: input.challengeId },
-          orderBy: { revision: "desc" },
-          select: { revision: true },
-        });
-        revision = (latest?.revision ?? 0) + 1;
-      }
-      await tx.arenaChallengeResultProposal.create({
-        data: {
-          challengeId: input.challengeId,
-          revision,
-          submittedByUserId: input.actorUserId,
-          challengerScore: input.challengerScore,
-          challengedScore: input.challengedScore,
-        },
-      });
-      const changed = await tx.arenaChallenge.updateMany({
-        where: { id: input.challengeId, status: { in: ["ACCEPTED", "RESULT_PENDING"] } },
-        data: { status: "RESULT_PENDING", updatedAt: input.now },
-      });
-      if (changed.count !== 1) return null;
-      const recipientUserId =
-        input.actorUserId === current.challengerUserId
-          ? current.challengedUserId
-          : current.challengerUserId;
-      await notify(tx, {
-        type: "ARENA_RESULT_PROPOSED",
-        challengeId: input.challengeId,
-        recipientUserId,
-        actorUserId: input.actorUserId,
-        occurredAt: input.now,
-      });
-      return this.getById(tx, input.challengeId);
-    });
-  }
-
-  async respondToResult(input: {
-    challengeId: string;
-    actorUserId: string;
-    revision: number;
-    action: "CONFIRM" | "DISPUTE";
-    now: Date;
-  }): Promise<ArenaChallengeRecord | null> {
-    return this.database.$transaction(async (tx) => {
-      const current = await tx.arenaChallenge.findUnique({
-        where: { id: input.challengeId },
-        select: {
-          challengerUserId: true,
-          challengedUserId: true,
-          sport: true,
-          status: true,
-        },
-      });
-      if (
-        !current ||
-        ![current.challengerUserId, current.challengedUserId].includes(input.actorUserId) ||
-        current.status !== "RESULT_PENDING"
-      ) {
-        return null;
-      }
-      if (
-        (
-          await lockActiveEnrollments(
-            tx,
-            [current.challengerUserId, current.challengedUserId],
-            current.sport as AthletesSport,
-          )
-        ).length !== 2
-      ) {
-        return null;
-      }
-      const proposal = await tx.arenaChallengeResultProposal.findFirst({
-        where: {
-          challengeId: input.challengeId,
-          revision: input.revision,
-          status: "PENDING_CONFIRMATION",
-        },
-      });
-      if (!proposal || proposal.submittedByUserId === input.actorUserId) return null;
-      const nextProposalStatus = input.action === "CONFIRM" ? "CONFIRMED" : "DISPUTED";
-      const updateProposal = await tx.arenaChallengeResultProposal.updateMany({
-        where: {
-          id: proposal.id,
-          revision: input.revision,
-          status: "PENDING_CONFIRMATION",
-        },
-        data: {
-          status: nextProposalStatus,
-          respondedByUserId: input.actorUserId,
-          respondedAt: input.now,
-        },
-      });
-      if (updateProposal.count !== 1) return null;
-      const nextChallengeStatus = input.action === "CONFIRM" ? "COMPLETED" : "DISPUTED";
-      const updateChallenge = await tx.arenaChallenge.updateMany({
-        where: { id: input.challengeId, status: "RESULT_PENDING" },
-        data: { status: nextChallengeStatus, updatedAt: input.now },
-      });
-      if (updateChallenge.count !== 1) return null;
-      await notify(tx, {
-        type: input.action === "CONFIRM" ? "ARENA_RESULT_CONFIRMED" : "ARENA_RESULT_DISPUTED",
-        challengeId: input.challengeId,
-        recipientUserId: proposal.submittedByUserId,
-        actorUserId: input.actorUserId,
-        occurredAt: input.now,
-      });
-      return this.getById(tx, input.challengeId);
     });
   }
 }

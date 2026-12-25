@@ -28,11 +28,8 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
     search?: string,
     cursor?: BoardPageCursor,
   ) {
-    const staticTypes = types.filter((type) => type !== "USER_DIRECT" && type !== "GAMER_DIRECT");
-    const [contexts, profileIds] = await Promise.all([
-      this.describe(userId, staticTypes),
-      types.includes("GAMER_DIRECT") ? this.owners.gamers.viewerProfileIds(userId) : [],
-    ]);
+    const staticTypes = types.filter((type) => type !== "USER_DIRECT");
+    const contexts = await this.describe(userId, staticTypes);
     const scope = Array.from(contexts, ([key, descriptor]) => ({ key, descriptor }))
       .filter(
         ({ descriptor }) =>
@@ -70,21 +67,6 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
         ORDER BY "contextId", "createdAt" DESC, "id" DESC
       `);
     }
-    if (profileIds.length) {
-      scoped.push(Prisma.sql`
-        WITH viewer_activity AS MATERIALIZED (
-          SELECT m.* FROM "WhistleMetadata" m
-          WHERE m."contextType" = 'GAMER_DIRECT' AND ${active}
-            AND split_part(m."contextId", ':', 2) IN (${Prisma.join(profileIds)})
-          UNION ALL
-          SELECT m.* FROM "WhistleMetadata" m
-          WHERE m."contextType" = 'GAMER_DIRECT' AND ${active}
-            AND split_part(m."contextId", ':', 3) IN (${Prisma.join(profileIds)})
-        )
-        SELECT DISTINCT ON ("contextId") * FROM viewer_activity
-        ORDER BY "contextId", "createdAt" DESC, "id" DESC
-      `);
-    }
     if (!scoped.length) return { rows: [], contexts };
     const boundary = cursor
       ? Prisma.sql`WHERE (activity."createdAt", activity."id")
@@ -99,9 +81,7 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
       ${boundary}
       ORDER BY activity."createdAt" DESC, activity."id" DESC LIMIT ${limit}
     `);
-    const pairs = rows.filter(
-      (row) => row.contextType === "USER_DIRECT" || row.contextType === "GAMER_DIRECT",
-    );
+    const pairs = rows.filter((row) => row.contextType === "USER_DIRECT");
     for (const [key, descriptor] of await this.contexts(userId, pairs)) {
       if (!search || descriptor.label.toLocaleLowerCase().includes(search))
         contexts.set(key, descriptor);
@@ -153,29 +133,23 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
       const peer = left === userId ? right : right === userId ? left : null;
       return peer ? [{ pair, peer }] : [];
     });
-    const [communities, athletes, events, users, gamers, legacy, seats, responses] =
-      await Promise.all([
-        types.includes("COMMUNITY")
-          ? this.owners.communities.whistleContexts(userId, ids("COMMUNITY"))
-          : [],
-        types.includes("ATHLETES")
-          ? this.owners.athletes.whistleContexts(userId, ids("ATHLETES"))
-          : [],
-        types.includes("EVENT")
-          ? this.owners.events.whistleContexts(userId, ids("EVENT"), true)
-          : [],
-        pairs.length ? this.owners.users.whistlePeers(pairs.map(({ peer }) => peer)) : [],
-        types.includes("GAMER_DIRECT")
-          ? this.owners.gamers.eligiblePairs(userId, ids("GAMER_DIRECT") ?? [])
-          : [],
-        types.includes("RIDE") ? this.owners.rides.legacy(userId, ids("RIDE")) : [],
-        types.includes("RIDE_PARTICIPATION")
-          ? this.owners.rides.participation(userId, ids("RIDE_PARTICIPATION"))
-          : [],
-        types.includes("RIDE_REQUEST_RESPONSE")
-          ? this.owners.rides.response(userId, ids("RIDE_REQUEST_RESPONSE"))
-          : [],
-      ]);
+    const [communities, athletes, events, users, legacy, seats, responses] = await Promise.all([
+      types.includes("COMMUNITY")
+        ? this.owners.communities.whistleContexts(userId, ids("COMMUNITY"))
+        : [],
+      types.includes("ATHLETES")
+        ? this.owners.athletes.whistleContexts(userId, ids("ATHLETES"))
+        : [],
+      types.includes("EVENT") ? this.owners.events.whistleContexts(userId, ids("EVENT"), true) : [],
+      pairs.length ? this.owners.users.whistlePeers(pairs.map(({ peer }) => peer)) : [],
+      types.includes("RIDE") ? this.owners.rides.legacy(userId, ids("RIDE")) : [],
+      types.includes("RIDE_PARTICIPATION")
+        ? this.owners.rides.participation(userId, ids("RIDE_PARTICIPATION"))
+        : [],
+      types.includes("RIDE_REQUEST_RESPONSE")
+        ? this.owners.rides.response(userId, ids("RIDE_REQUEST_RESPONSE"))
+        : [],
+    ]);
     const result = new Map<string, BoardContext>();
     const put = (contextType: WhistleContextType, contextId: string, context: BoardContext) =>
       result.set(boardContextKey({ contextType, contextId }), context);
@@ -208,13 +182,6 @@ export class PrismaWhistleBoardRepository implements WhistleBoardReadRepository 
           canReply: true,
         });
     }
-    for (const gamer of gamers)
-      put("GAMER_DIRECT", gamer.pair, {
-        category: "gamer",
-        label: gamer.handle,
-        otherProfileId: gamer.id,
-        canReply: true,
-      });
     for (const request of legacy)
       put("RIDE", request.id, {
         category: "drive",

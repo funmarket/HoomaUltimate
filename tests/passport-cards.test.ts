@@ -4,12 +4,18 @@ import { passportCards } from "../apps/web/src/profile/passport/passport-cards.j
 
 const ids = (cards: ReturnType<typeof passportCards>) => cards.map((card) => card.id);
 
-test("the owner keeps four buttons and is the only one who can edit", () => {
+test("the owner has five buttons and is the only one who can edit", () => {
   const cards = passportCards({ owner: true, username: "sami", refereeHireAvailable: false });
-  assert.deepEqual(ids(cards), ["edit", "player", "driver", "referee"]);
+  assert.deepEqual(ids(cards), ["edit", "player", "driver", "referee", "gladiator"]);
   assert.deepEqual(
     cards.map((card) => card.href),
-    ["/profile?edit=1", null, "/profile/driver-card/register", "/referee/center/desk"],
+    [
+      "/profile?edit=1",
+      null,
+      "/profile/driver-card/register",
+      "/referee/center/desk",
+      "/arena/athletes/sami",
+    ],
   );
 });
 

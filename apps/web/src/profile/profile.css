@@ -271,6 +271,10 @@
   padding: 0;
   border: 0;
 }
+/* Five names, in every language, do not fit one line on a phone. */
+.profile-command-rail:has(> :nth-child(5)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .profile-command-rail > * {
   display: grid;
   grid-template-rows: auto 1fr auto;

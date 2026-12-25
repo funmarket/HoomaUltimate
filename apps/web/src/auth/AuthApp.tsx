@@ -373,7 +373,7 @@ function RegisterForm({
       });
       accountCreated = true;
       await completeAthleteSignup(athleteSignup.selection, transport);
-      await onSuccess(athleteSignup.selection.enabled ? "/gamers" : undefined);
+      await onSuccess(athleteSignup.selection.enabled ? "/arena" : undefined);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : t("unableToCreateAccount");
       if (accountCreated) {

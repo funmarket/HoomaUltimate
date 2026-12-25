@@ -1,5 +1,4 @@
-/* HOOMA User Card: a dark artwork surface that keeps its own ink in every appearance. It is
-   independent of the Gamers card; nothing here reads Gamers classes, scope or tokens. */
+/* HOOMA User Card: a dark artwork surface that keeps its own ink in every appearance. */
 .user-card {
   --uc-text: #f2f5ef;
   --uc-muted: #aab4ad;

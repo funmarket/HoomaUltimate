@@ -161,6 +161,21 @@ function inspectExpression(node: ts.Node): void {
       }
       return;
     }
+    // A page with its own nested addresses: a layout Route owns the lanes and its Outlet is where the
+    // Routes inside it appear, so those must not bring a lane of their own.
+    if (tag === "Outlet") return;
+    if (tag === "Routes") {
+      assert.ok(ts.isJsxElement(node), "Routes must contain its Route elements");
+      for (const child of node.children) if (!ts.isJsxText(child)) inspectExpression(child);
+      return;
+    }
+    if (tag === "Route") {
+      const element = attribute(open, "element")?.initializer;
+      assert.ok(element && ts.isJsxExpression(element) && element.expression, "Route element");
+      inspectExpression(element.expression);
+      if (ts.isJsxElement(node)) for (const child of node.children) assertNoNestedLane(child);
+      return;
+    }
     if (/^[A-Z]/.test(tag)) {
       const declaration = resolveDeclaration(open.tagName);
       assert.ok(declaration, `Unresolved top-level component ${tag}`);

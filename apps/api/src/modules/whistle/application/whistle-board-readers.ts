@@ -35,13 +35,6 @@ export interface WhistleBoardReaders {
       { contextType: string | null; contextId: string | null; _count: { _all: number } }[]
     >;
   };
-  readonly gamers: {
-    viewerProfileIds(userId: string): Promise<string[]>;
-    eligiblePairs(
-      userId: string,
-      pairs: string[],
-    ): Promise<{ pair: string; id: string; handle: string }[]>;
-  };
   readonly rides: {
     legacy(userId: string, ids?: string[]): Promise<{ id: string; requesterUserId: string }[]>;
     participation(userId: string, ids?: string[]): Promise<{ id: string }[]>;

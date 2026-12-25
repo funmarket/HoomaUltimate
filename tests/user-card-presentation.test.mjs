@@ -4,7 +4,7 @@ import test from "node:test";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("the HOOMA User Card is independent of the Gamers card and contains scrolling without clipping modal content", async () => {
+test("the HOOMA User Card contains scrolling without clipping modal content", async () => {
   const [sheet, css, play, profile] = await Promise.all([
     read("apps/web/src/profile/UserCardSheet.tsx"),
     read("apps/web/src/profile/user-card.css"),
@@ -12,7 +12,7 @@ test("the HOOMA User Card is independent of the Gamers card and contains scrolli
     read("apps/web/src/profile/profile.css"),
   ]);
   for (const source of [sheet, css, play]) {
-    assert.doesNotMatch(source, /gamer-|gamers-page|--gamers-|user-card-sheet/);
+    assert.doesNotMatch(source, /user-card-sheet/);
   }
   assert.doesNotMatch(profile, /user-card-sheet/);
   assert.match(css, /\.user-card\s*\{[^}]*overflow-y:\s*auto/s);

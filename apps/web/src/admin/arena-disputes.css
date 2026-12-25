@@ -1,0 +1,55 @@
+.arena-dispute-console,
+.arena-dispute-card,
+.arena-dispute-card label {
+  display: grid;
+  gap: 1rem;
+}
+
+.arena-dispute-card {
+  padding: 1rem;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  border-radius: 0.9rem;
+}
+
+.arena-dispute-card h3,
+.arena-dispute-card p {
+  margin: 0;
+}
+
+.arena-dispute-reports {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.arena-dispute-reports > section {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.arena-dispute-reports img,
+.arena-dispute-reports p {
+  width: 100%;
+  min-height: 14rem;
+  max-height: 28rem;
+  border-radius: 0.75rem;
+  object-fit: contain;
+  background: var(--hooma-palette-surface);
+}
+
+.arena-dispute-reports p {
+  display: grid;
+  place-items: center;
+}
+
+.arena-dispute-card label textarea {
+  width: 100%;
+  min-height: 7rem;
+  resize: vertical;
+}
+
+@media (max-width: 720px) {
+  .arena-dispute-reports {
+    grid-template-columns: 1fr;
+  }
+}

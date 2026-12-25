@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { arenaCompare, arenaScoresAllowed } from "@hooma/contracts/arena";
-import { amountText, scoreText } from "../packages/frontend/src/arena/arena-challenge-text.js";
+import {
+  amountText,
+  scoreText,
+} from "../packages/frontend/src/arena/challenges/arena-challenge-text.js";
 
 test("counts, times and matches each have their own winner and limits", () => {
   assert.ok(arenaCompare("PULL_UPS_V1", 12, 10) > 0);

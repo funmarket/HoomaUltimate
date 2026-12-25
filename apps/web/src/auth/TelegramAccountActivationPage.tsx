@@ -63,7 +63,7 @@ export function TelegramAccountActivationPage() {
       await api.identity.me();
       await completeAthleteSignup(athleteSignup.selection, transport);
       window.location.replace(
-        returnTo !== "/" ? returnTo : athleteSignup.selection.enabled ? "/gamers" : "/",
+        returnTo !== "/" ? returnTo : athleteSignup.selection.enabled ? "/arena" : "/",
       );
     } catch (reason) {
       const message =
@@ -89,7 +89,7 @@ export function TelegramAccountActivationPage() {
           </button>
         ) : null}
         {accountCreated ? (
-          <a href="/gamers">{t("continueToArena")}</a>
+          <a href="/arena">{t("continueToArena")}</a>
         ) : (
           <a href={returnTo}>{t("keepBrowsing")}</a>
         )}

@@ -20,6 +20,8 @@ export const arenaEnrollmentSchema = z.object({
   sports: z.array(athletesSportSchema).max(ATHLETES_SPORTS.length),
   /** Listed in Gladiators for everyone. */
   shown: z.boolean().default(false),
+  /** The Passport photo, when there is one in place of the profile photo. */
+  photoUrl: z.string().nullable().default(null),
   updatedAt: z.string().datetime().nullable(),
 });
 
@@ -68,6 +70,12 @@ export const arenaResultProposalStatusSchema = z.enum([
   "DISPUTED",
   "SUPERSEDED",
 ]);
+export const arenaResultResolutionSchema = z.enum([
+  "MATCHED_REPORTS",
+  "SINGLE_REPORT_TIMEOUT",
+  "ADMIN_ACCEPTED_REPORT",
+  "ADMIN_VOID",
+]);
 export const arenaChallengeParticipantSchema = z.object({
   username: z.string().min(1),
   displayName: z.string().min(1),
@@ -99,6 +107,9 @@ export const arenaChallengeSchema = z.object({
   challenger: arenaChallengeParticipantSchema,
   challenged: arenaChallengeParticipantSchema,
   resultProposals: z.array(arenaResultProposalSchema),
+  /** While one report waits for the other: when it starts to count on its own. */
+  resultDueAt: z.string().datetime().nullable().default(null),
+  resolution: arenaResultResolutionSchema.nullable().default(null),
   createdAt: z.string().datetime(),
   expiresAt: z.string().datetime(),
   respondedAt: z.string().datetime().nullable(),
@@ -118,6 +129,33 @@ export const arenaRivalrySummarySchema = z.object({
   latestViewerScore: z.number().int().nonnegative(),
   latestOpponentScore: z.number().int().nonnegative(),
   latestConfirmedAt: z.string().datetime(),
+});
+/** A challenge both athletes made public. It never says when or where. */
+export const arenaPublicChallengeSchema = z
+  .object({
+    id: z.string().min(1),
+    ruleSet: arenaChallengeRuleSetSchema,
+    amount: z.number().int().positive().nullable(),
+    state: z.enum(["ACCEPTED", "COMPLETED"]),
+    challenger: arenaAthleteSchema.omit({ sports: true }),
+    challenged: arenaAthleteSchema.omit({ sports: true }),
+    /** Only what both athletes confirmed. */
+    result: z
+      .object({
+        challengerScore: z.number().int().nonnegative(),
+        challengedScore: z.number().int().nonnegative(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export const arenaPublicChallengePageSchema = z.object({
+  items: z.array(arenaPublicChallengeSchema),
+  nextCursor: z.string().min(1).max(512).nullable(),
+});
+export const arenaPublicChallengeQuerySchema = z.object({
+  ruleSet: arenaChallengeRuleSetSchema.optional(),
+  cursor: z.string().max(512).optional(),
 });
 const arenaMeetingFields = {
   startsAt: z.string().datetime().nullable(),
@@ -153,14 +191,37 @@ export const arenaChallengeCounterSchema = z
   .refine(({ startsAt, place }) => startsAt !== null || place !== null, {
     message: "Suggest a time or a place",
   });
+/** One athlete's report of how it ended. The photo travels as the request body. */
 export const arenaResultProposalCreateSchema = z.object({
-  challengerScore: z.number().int().min(0).max(2_147_483_647),
-  challengedScore: z.number().int().min(0).max(2_147_483_647),
+  challengerScore: z.coerce.number().int().min(0).max(2_147_483_647),
+  challengedScore: z.coerce.number().int().min(0).max(2_147_483_647),
 });
-export const arenaResultProposalRespondSchema = z.object({
-  revision: z.number().int().positive(),
-  action: z.enum(["CONFIRM", "DISPUTE"]),
+export const arenaDisputeSchema = z.object({
+  challengeId: z.string().min(1),
+  ruleSet: arenaChallengeRuleSetSchema,
+  amount: z.number().int().positive().nullable(),
+  challenger: arenaChallengeParticipantSchema.pick({ username: true, displayName: true }),
+  challenged: arenaChallengeParticipantSchema.pick({ username: true, displayName: true }),
+  reports: z.array(
+    z.object({
+      revision: z.number().int().positive(),
+      submittedByRole: z.enum(["CHALLENGER", "CHALLENGED"]),
+      challengerScore: z.number().int().nonnegative(),
+      challengedScore: z.number().int().nonnegative(),
+      hasPhoto: z.boolean(),
+    }),
+  ),
 });
+export const arenaDisputeListSchema = z.object({ items: z.array(arenaDisputeSchema) });
+const moderatorNotes = z.string().trim().min(1).max(2000);
+export const arenaDisputeResolutionSchema = z.discriminatedUnion("decision", [
+  z.object({
+    decision: z.literal("ACCEPT_REPORT"),
+    revision: z.number().int().positive(),
+    moderatorNotes,
+  }),
+  z.object({ decision: z.literal("VOID"), moderatorNotes }),
+]);
 
 export type ArenaChallengeRuleSet = z.infer<typeof arenaChallengeRuleSetSchema>;
 export type ArenaChallengeVisibility = z.infer<typeof arenaChallengeVisibilitySchema>;
@@ -169,9 +230,14 @@ export type ArenaResultProposalStatus = z.infer<typeof arenaResultProposalStatus
 export type ArenaChallengeParticipant = z.infer<typeof arenaChallengeParticipantSchema>;
 export type ArenaResultProposal = z.infer<typeof arenaResultProposalSchema>;
 export type ArenaChallenge = z.infer<typeof arenaChallengeSchema>;
+export type ArenaPublicChallenge = z.infer<typeof arenaPublicChallengeSchema>;
+export type ArenaPublicChallengePage = z.infer<typeof arenaPublicChallengePageSchema>;
 export type ArenaChallengePage = z.infer<typeof arenaChallengePageSchema>;
 export type ArenaRivalrySummary = z.infer<typeof arenaRivalrySummarySchema>;
 export type ArenaChallengeCreate = z.infer<typeof arenaChallengeCreateSchema>;
 export type ArenaChallengeCounter = z.infer<typeof arenaChallengeCounterSchema>;
 export type ArenaResultProposalCreate = z.infer<typeof arenaResultProposalCreateSchema>;
-export type ArenaResultProposalRespond = z.infer<typeof arenaResultProposalRespondSchema>;
+export type ArenaResultResolution = z.infer<typeof arenaResultResolutionSchema>;
+export type ArenaDispute = z.infer<typeof arenaDisputeSchema>;
+export type ArenaDisputeList = z.infer<typeof arenaDisputeListSchema>;
+export type ArenaDisputeResolution = z.infer<typeof arenaDisputeResolutionSchema>;

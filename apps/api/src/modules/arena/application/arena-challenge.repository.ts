@@ -4,6 +4,7 @@ import type {
   ArenaChallengeStatus,
   ArenaChallengeVisibility,
   ArenaResultProposalStatus,
+  ArenaResultResolution,
   ArenaRivalrySummary,
 } from "@hooma/contracts/arena";
 
@@ -37,6 +38,8 @@ export type ArenaChallengeRecord = {
   expiresAt: Date;
   respondedAt: Date | null;
   cancelledAt: Date | null;
+  resultDueAt: Date | null;
+  resolution: ArenaResultResolution | null;
   createdAt: Date;
   resultProposals: ArenaChallengeProposalRecord[];
 };
@@ -91,18 +94,4 @@ export interface ArenaChallengeRepository {
   }): Promise<ArenaChallengeRecord | null>;
   /** One way, by either athlete, at any time. */
   makePrivate(challengeId: string, actorUserId: string): Promise<ArenaChallengeRecord | null>;
-  submitResult(input: {
-    challengeId: string;
-    actorUserId: string;
-    challengerScore: number;
-    challengedScore: number;
-    now: Date;
-  }): Promise<ArenaChallengeRecord | null>;
-  respondToResult(input: {
-    challengeId: string;
-    actorUserId: string;
-    revision: number;
-    action: "CONFIRM" | "DISPUTE";
-    now: Date;
-  }): Promise<ArenaChallengeRecord | null>;
 }

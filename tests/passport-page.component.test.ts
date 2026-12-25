@@ -131,7 +131,7 @@ test("my own page is My Passport, with every owner control and no duplicate page
     const shortcuts = view.getByRole("navigation", { name: "Profile shortcuts" });
     assert.deepEqual(
       [...shortcuts.children].map((item) => item.textContent),
-      ["Edit Profile", "Player Card", "Driver Card", "Referee Center"],
+      ["Edit Profile", "Player Card", "Driver Card", "Referee Center", "Gladiator Card"],
     );
     assert.ok(view.getByRole("link", { name: "Manage Lac" }));
     assert.equal(view.queryByText("Public Preview"), null);

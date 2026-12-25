@@ -36,6 +36,10 @@
       "types": "./src/arena.ts",
       "default": "./dist/arena.js"
     },
+    "./arena-passport": {
+      "types": "./src/arena-passport.ts",
+      "default": "./dist/arena-passport.js"
+    },
     "./training": {
       "types": "./src/training.ts",
       "default": "./dist/training.js"
@@ -51,10 +55,6 @@
     "./events": {
       "types": "./src/events.ts",
       "default": "./dist/events.js"
-    },
-    "./gamers": {
-      "types": "./src/gamers.ts",
-      "default": "./dist/gamers.js"
     },
     "./help": {
       "types": "./src/help.ts",

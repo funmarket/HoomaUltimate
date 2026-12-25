@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import type { ArenaEnrollment } from "@hooma/contracts/arena";
 import {
+  arenaPath,
   createArenaEnrollmentApi,
   resolveCanonicalUserPhotoUrl,
   SportingHudRail,
@@ -83,11 +84,8 @@ export function AthleteIdentityCard({
           </div>
         </div>
       </div>
-      <Link className="profile-context-link" to="/gamers?section=gladiators">
-        Manage Athlete Profile <span aria-hidden="true">›</span>
-      </Link>
-      <Link className="profile-context-link" to="/gamers/training">
-        Training <span aria-hidden="true">›</span>
+      <Link className="profile-context-link" to={arenaPath.athlete(presentation.username)}>
+        Athlete Passport <span aria-hidden="true">›</span>
       </Link>
     </section>
   );

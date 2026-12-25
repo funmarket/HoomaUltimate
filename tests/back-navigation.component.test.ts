@@ -51,7 +51,7 @@ test("the real shell adds no automatic Back while native Telegram Back preserves
     "/places",
     "/rides",
     "/teams",
-    "/gamers",
+    "/arena",
     "/events/game/formation",
   ];
   function Route() {

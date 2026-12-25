@@ -34,15 +34,17 @@ test("without a signal the last confirmed athlete trains, and nothing reaches an
   // The application's own context, as the page uses it.
   const { HoomaFrontendProvider } = await import("@hooma/frontend");
   const { AccountProvider, useAccount } = await import("../apps/web/src/account/AccountProvider");
-  const { TrainingPage } = await import("@hooma/frontend/entries/training");
+  const { ArenaPage } = await import("@hooma/frontend/entries/arena");
+  const { MemoryRouter, Route, Routes } = await import("react-router-dom");
   let account!: ReturnType<typeof useAccount>;
   function Page() {
     account = useAccount();
-    return React.createElement(TrainingPage, {
-      userId: account.me?.id ?? null,
+    return React.createElement(ArenaPage, {
+      me: account.me,
       offlineOwnerId: account.offlineOwnerId,
       accountLoading: account.loading,
       accountError: account.error,
+      notFound: null,
     });
   }
   const open = () =>
@@ -50,7 +52,19 @@ test("without a signal the last confirmed athlete trains, and nothing reaches an
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "" } },
-        React.createElement(AccountProvider, null, React.createElement(Page)),
+        React.createElement(
+          AccountProvider,
+          null,
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ["/arena/training"] },
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, { path: "/arena/*", element: React.createElement(Page) }),
+            ),
+          ),
+        ),
       ),
     );
   const who = (me: string | null, owner: string | null) =>

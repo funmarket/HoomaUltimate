@@ -9,6 +9,7 @@ export { useHoomaFrontend } from "./context";
 export { useDismissibleLayer } from "./navigation/dismissible-layers";
 export { createPitchOwnerProfileApi } from "./pitch/owner-profile-api";
 export { CarIcon, EditIcon, TicketIcon, UsersIcon, ChevronRightIcon } from "./ui/HoomaIcons";
+export { arenaPath } from "./arena/arena-path";
 export { createArenaEnrollmentApi } from "./arena/arena-enrollment-api";
 export { SportingHudRail } from "./ui/SportingHudRail";
 export { SportingHudPortrait } from "./ui/SportingHudPortrait";

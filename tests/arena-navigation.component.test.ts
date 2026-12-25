@@ -1,69 +1,104 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { JSDOM } from "jsdom";
-import "./helpers/flow-dom";
+import { ARENA_RULE_SET_IDS } from "@hooma/contracts/arena";
+import { arenaPath } from "../packages/frontend/src/arena/arena-path";
+import { openArena } from "./helpers/arena-page";
 
-test("Arena section navigation can be deep-linked and follows browser history", async () => {
-  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
-    url: "http://localhost/gamers?section=challengers",
-  });
-  for (const [key, value] of Object.entries({
-    window: dom.window,
-    document: dom.window.document,
-    navigator: dom.window.navigator,
-    HTMLElement: dom.window.HTMLElement,
-    Element: dom.window.Element,
-    Node: dom.window.Node,
-    Event: dom.window.Event,
-  })) {
-    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+const me = {
+  id: "u1",
+  presentation: { username: "ana", displayName: "Ana", photoUrl: null, bio: null },
+} as never;
+const challenge = (id: string) => ({
+  id,
+  sport: "GYM_FITNESS",
+  ruleSet: "PULL_UPS_V1",
+  amount: null,
+  startsAt: null,
+  place: null,
+  status: "COMPLETED",
+  visibility: "PRIVATE",
+  viewerRole: "CHALLENGER",
+  challenger: {
+    username: "ana",
+    displayName: "Ana",
+    photoUrl: null,
+    nickname: null,
+    enrolled: true,
+  },
+  challenged: { username: "bo", displayName: "Bo", photoUrl: null, nickname: null, enrolled: true },
+  resultProposals: [],
+  createdAt: "2030-01-01T00:00:00.000Z",
+  expiresAt: "2030-01-08T00:00:00.000Z",
+  respondedAt: null,
+  cancelledAt: null,
+});
+const respond = (url: string) => {
+  if (url.endsWith("/arena/enrollment"))
+    return { enrolled: true, nickname: null, sports: ["BOXING"], shown: false, updatedAt: null };
+  if (url.endsWith("/arena/challenges"))
+    return { items: [challenge("c1"), challenge("c2")], nextCursor: null };
+  if (url.endsWith("/challenges/old")) return challenge("old");
+  if (url.includes("/challenges/gone"))
+    return Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
+  return { items: [], nextCursor: null };
+};
+
+test("each challenge has its own address, and no two share one", () => {
+  const addresses = ARENA_RULE_SET_IDS.map((ruleSet) => arenaPath.catalogue(ruleSet));
+  assert.equal(new Set(addresses).size, ARENA_RULE_SET_IDS.length);
+  for (const address of addresses) assert.match(address, /^\/arena\/catalogue\/[a-z0-9-]+$/);
+});
+
+test("the four parts are pages of their own, and Back goes through them", async () => {
+  const { view, rtl, path, back } = await openArena(me, "/arena", respond);
+  const tabs = view.getByRole("navigation", { name: "Arena sections" });
+  const current = () => tabs.querySelector('[aria-current="page"]')?.textContent;
+  assert.equal(current(), "Gladiators");
+  assert.equal(view.getByRole("link", { name: "Athletes" }).getAttribute("href"), "/athletes");
+  for (const [name, address] of [
+    ["Challenges", "/arena/challenges"],
+    ["Catalogue", "/arena/catalogue"],
+    ["Training", "/arena/training"],
+  ] as const) {
+    rtl.fireEvent.click(rtl.within(tabs).getByRole("link", { name }));
+    await rtl.waitFor(() => assert.deepEqual([path(), current()], [address, name]));
   }
+  await view.findByRole("button", { name: /^At home/ });
+  back();
+  await rtl.waitFor(() => assert.equal(current(), "Catalogue"));
+  rtl.cleanup();
+});
 
-  const React = await import("react");
-  Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
-  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
-  const { SportingArenaPage } = await import("../packages/frontend/src/arena/SportingArenaPage.js");
-  const view = render(
-    React.createElement(
-      HoomaFrontendProvider,
-      { transport: { baseUrl: "http://localhost" } },
-      React.createElement(SportingArenaPage, {
-        me: null,
-        accountLoading: false,
-        accountError: "",
-      }),
-    ),
+test("an address that is nothing in Arena says so, and is never sent elsewhere", async () => {
+  for (const [address, words] of [
+    ["/arena/nothing", "Page not found"],
+    ["/arena/athletes", "Page not found"],
+    ["/arena/catalogue/chess", "This challenge is not in the Catalogue."],
+  ] as const) {
+    const { view, rtl, path } = await openArena(me, address, respond);
+    await view.findByText(words);
+    assert.equal(path(), address);
+    rtl.cleanup();
+  }
+});
+
+test("a notice opens its challenge, even one further back, and a missing one says so", async () => {
+  const opened = await openArena(me, "/arena/challenges/c2", respond);
+  const region = await opened.view.findByRole("region", { name: "My challenges" });
+  await opened.rtl.waitFor(() =>
+    assert.equal(region.querySelectorAll('[aria-expanded="true"]').length, 1),
   );
+  assert.ok(region.querySelector('[data-challenge="c2"] [aria-expanded="true"]'));
+  opened.rtl.cleanup();
 
-  try {
-    assert.equal(
-      view.getByRole("button", { name: "Challengers" }).getAttribute("aria-current"),
-      "true",
-    );
-    fireEvent.click(view.getByRole("button", { name: "Arena" }));
-    assert.equal(dom.window.location.search, "?section=arena");
-    fireEvent.click(view.getByRole("button", { name: "Champions Board" }));
-    assert.equal(dom.window.location.search, "?section=champions-board");
+  const old = await openArena(me, "/arena/challenges/old", respond);
+  await old.rtl.waitFor(() =>
+    assert.ok(old.view.container.querySelector('[data-challenge="old"] [aria-expanded="true"]')),
+  );
+  old.rtl.cleanup();
 
-    dom.window.history.back();
-    await waitFor(() => {
-      assert.equal(dom.window.location.search, "?section=arena");
-      assert.equal(
-        view.getByRole("button", { name: "Arena" }).getAttribute("aria-current"),
-        "true",
-      );
-    });
-    dom.window.history.back();
-    await waitFor(() => {
-      assert.equal(dom.window.location.search, "?section=challengers");
-      assert.equal(
-        view.getByRole("button", { name: "Challengers" }).getAttribute("aria-current"),
-        "true",
-      );
-    });
-  } finally {
-    cleanup();
-    dom.window.close();
-  }
+  const gone = await openArena(me, "/arena/challenges/gone", respond);
+  await gone.view.findByText("That challenge is not here any more, or it is not yours.");
+  assert.equal(gone.view.container.querySelectorAll("[data-challenge]").length, 2);
+  gone.rtl.cleanup();
 });

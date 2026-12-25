@@ -122,7 +122,6 @@ export function ReadyTrainings({
 }: {
   readonly userId: string | null;
   readonly signInHref: string | null;
-  /** Given on the training page itself, which then needs no link to itself. */
   readonly onSaved?: () => void;
 }) {
   const { begin, flow } = useTrainingFlow(userId, onSaved);
@@ -191,20 +190,13 @@ export function ReadyTrainings({
       </ul>
       <div className="training-list__more">
         {userId ? (
-          <>
-            <button
-              type="button"
-              className="hooma-touch-action"
-              onClick={() => begin({ plan: null })}
-            >
-              Build your own
-            </button>
-            {onSaved ? null : (
-              <a className="hooma-touch-action" href="/gamers/training">
-                My training
-              </a>
-            )}
-          </>
+          <button
+            type="button"
+            className="hooma-touch-action"
+            onClick={() => begin({ plan: null })}
+          >
+            Build your own
+          </button>
         ) : signInHref ? (
           <a className="hooma-touch-action hooma-touch-action--primary" href={signInHref}>
             Sign in to train

@@ -5,7 +5,6 @@ import test from "node:test";
 const room = readFileSync("packages/frontend/src/whistle/WhistleRoom.tsx", "utf8");
 const board = readFileSync("packages/frontend/src/whistle/HoomaWhistleBoard.tsx", "utf8");
 const userDirect = readFileSync("apps/web/src/profile/UserWhistlePanel.tsx", "utf8");
-const gamerDirect = readFileSync("packages/frontend/src/gamers/GamerWhistlePanel.tsx", "utf8");
 const controller = readFileSync("packages/frontend/src/whistle/useWhistleConversation.ts", "utf8");
 const history = readFileSync("packages/frontend/src/whistle/history.ts", "utf8");
 const whistleCss = readFileSync("packages/frontend/src/whistle/whistle.css", "utf8");
@@ -30,7 +29,7 @@ test("shared Whistle scroll container keeps oldest loaded history reachable", ()
 });
 
 test("Community/Event/Athletes/Ride and direct Whistle surfaces expose the shared older-history control", () => {
-  for (const source of [board, userDirect, gamerDirect]) {
+  for (const source of [board, userDirect]) {
     assert.match(source, /hasOlder=\{Boolean\(feed\.nextCursor\)\}/);
     assert.match(source, /onLoadOlder=\{\(\) => void loadOlder\(\)\}/);
     assert.match(source, /useWhistleConversation/);
@@ -47,7 +46,6 @@ test("client history expires individual messages independently of quota reset", 
 test("writable Whistle surfaces render message history before the composer", () => {
   const surfaces = {
     "shared context board": board,
-    "Gamers conversation": gamerDirect,
     "direct profile conversation": userDirect,
     "notification conversation": readFileSync(
       "apps/web/src/notifications/NotificationWhistleRoom.tsx",

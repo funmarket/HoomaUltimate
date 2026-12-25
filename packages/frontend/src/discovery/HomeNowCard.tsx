@@ -19,7 +19,6 @@ const cards = {
   PLAY_EVENT: { label: null, artwork: match, kind: "PLAY_MATCH" },
   WATCH_EVENT: { label: "Watch", artwork: "/home-now/watch.webp", kind: "WATCH_EVENT" },
   TEAM_GAME: { label: "Teams", artwork: "/home-now/teams.webp", kind: "TEAM_GAME" },
-  GAMER_MATCH_READY: { label: "Arena", artwork: arena, kind: "GAMER_MATCH_READY" },
   ARENA_CHALLENGE: { label: "Arena", artwork: arena, kind: "ARENA_CHALLENGE" },
   PITCH_RENTAL: {
     label: null,

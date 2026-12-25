@@ -39,9 +39,7 @@ export const whistleNotificationActionSchema = z.object({
 export type WhistleNotificationAction = z.infer<typeof whistleNotificationActionSchema>;
 
 export const whistleBoardQuerySchema = z.object({
-  category: z
-    .enum(["drive", "play", "watch", "community", "athletes", "direct", "gamer"])
-    .optional(),
+  category: z.enum(["drive", "play", "watch", "community", "athletes", "direct"]).optional(),
   search: z.string().trim().max(100).optional(),
   cursor: z.string().min(1).max(512).optional(),
 });
