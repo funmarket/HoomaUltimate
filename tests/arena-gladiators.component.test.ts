@@ -176,6 +176,8 @@ test("an empty or failed list says so plainly", async () => {
     url.includes("/arena/athletes") ? { items: [], nextCursor: null } : undefined,
   );
   await empty.view.findByText("No athletes here yet. Show yourself to be the first.");
+  empty.rtl.fireEvent.click(empty.view.getByRole("switch", { name: /Show me to athletes/ }));
+  await empty.view.findByText("You are the first one here.");
   empty.rtl.cleanup();
 
   let broken = true;

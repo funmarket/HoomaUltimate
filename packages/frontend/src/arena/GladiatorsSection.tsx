@@ -5,6 +5,7 @@ import {
   arenaRules,
   type ArenaAthlete,
   type ArenaChallenge,
+  type ArenaEnrollment,
 } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { sportLabel } from "../athletes/sports";
@@ -46,7 +47,7 @@ export function GladiatorsSection({
 }) {
   const { transport, authenticationHref } = useHoomaFrontend();
   const api = useMemo(() => createArenaPublicApi(transport), [transport]);
-  const [mySports, setMySports] = useState<readonly AthletesSport[] | null>(null);
+  const [mine, setMine] = useState<ArenaEnrollment | null>(null);
   const [sport, setSport] = useState<AthletesSport | null>(null);
   const [athletes, setAthletes] = useState<readonly ArenaAthlete[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -96,7 +97,7 @@ export function GladiatorsSection({
   }
 
   const challenge = (athlete: ArenaAthlete) => {
-    const offers = offersFor(athlete.sports, mySports ?? []);
+    const offers = offersFor(athlete.sports, mine?.sports ?? []);
     const [ruleSet] = offers;
     if (!ruleSet) return;
     begin({
@@ -110,7 +111,7 @@ export function GladiatorsSection({
 
   // A guest who pressed Challenge comes back here signed in: carry on with that athlete, once.
   useEffect(() => {
-    if (!me || !athletes || !mySports) return;
+    if (!me || !athletes || !mine) return;
     const url = new URL(window.location.href);
     const to = url.searchParams.get("to");
     if (!to) return;
@@ -127,7 +128,7 @@ export function GladiatorsSection({
         sports: SPORTS,
       },
     );
-  }, [me, athletes, mySports]);
+  }, [me, athletes, mine]);
 
   const others = athletes?.filter((one) => one.username !== username) ?? [];
   const signInHref = (to?: ArenaAthlete) =>
@@ -140,7 +141,7 @@ export function GladiatorsSection({
       {me ? (
         <ArenaEnrollmentPanel
           presentation={me.presentation}
-          onLoaded={(enrollment) => setMySports(enrollment.sports)}
+          onLoaded={(enrollment) => setMine(enrollment)}
         />
       ) : null}
       <section className="training-list" aria-labelledby="gladiators-title">
@@ -202,9 +203,11 @@ export function GladiatorsSection({
           <p className="athlete-note">
             {sport
               ? `No one shown for ${sportLabel(sport)} yet.`
-              : me
-                ? "No athletes here yet. Show yourself to be the first."
-                : "No athletes here yet."}
+              : mine?.shown
+                ? "You are the first one here."
+                : me
+                  ? "No athletes here yet. Show yourself to be the first."
+                  : "No athletes here yet."}
           </p>
         )}
       </section>

@@ -5,6 +5,7 @@ import type { MeResponse } from "@hooma/contracts";
 import type { ArenaEnrollment } from "@hooma/contracts/arena";
 import { useHoomaFrontend } from "../context";
 import { PlayFlowBoundary } from "../events/PlayFlowOpening";
+import "./athlete-card.css";
 import { PlaySwitch } from "../events/PlaySwitch";
 import { sportLabel } from "../athletes/sports";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
@@ -161,7 +162,7 @@ export function ArenaEnrollmentPanel({
           </button>
         </li>
         {enrollment.enrolled ? (
-          <li>
+          <li className="arena-show-me">
             <PlaySwitch
               name="shown"
               label="Show me to athletes"

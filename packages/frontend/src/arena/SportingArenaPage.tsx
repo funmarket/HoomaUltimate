@@ -7,6 +7,7 @@ import { ReadyTrainings } from "../training/ReadyTrainings";
 import type { ArenaChallenge } from "@hooma/contracts/arena";
 import { ArenaChallengeList } from "./ArenaChallengeList";
 import type { WhistleWindow } from "./GladiatorsSection";
+import "./athlete-card.css";
 const GladiatorsSection = lazy(() =>
   import("./GladiatorsSection").then((module) => ({ default: module.GladiatorsSection })),
 );

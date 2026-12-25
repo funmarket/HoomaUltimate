@@ -37,6 +37,13 @@
   object-fit: cover;
 }
 
+.athlete-card__photo > span {
+  display: grid;
+  place-items: center;
+  color: var(--hooma-palette-accent);
+  font: 700 2.75rem/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
 .athlete-card__who {
   min-inline-size: 0;
   overflow-wrap: anywhere;
@@ -72,6 +79,34 @@
 
 .athlete-card__actions > .hooma-touch-action:not(.hooma-touch-action--primary) {
   color: var(--hooma-palette-text);
+}
+
+/* The form's switch on a page: same control, the page's own colours. */
+.arena-show-me {
+  --play-accent: var(--hooma-palette-accent);
+  --play-muted: var(--hooma-palette-muted);
+  --play-off: var(--hooma-palette-muted);
+  padding-block: 14px;
+}
+
+/* The page's older field rule would stretch the switch. */
+.gamers-page .arena-show-me input {
+  inline-size: 51px;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+}
+
+.gamers-page .arena-show-me input:not(:checked) {
+  background: var(--play-off);
+}
+
+.gamers-page .arena-show-me input:checked {
+  background: var(--play-accent);
+}
+
+.arena-join {
+  margin-inline-start: -12px;
 }
 
 /* Sports to look for, on one line that slides. */
