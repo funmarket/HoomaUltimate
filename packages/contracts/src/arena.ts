@@ -119,6 +119,33 @@ export const arenaRivalrySummarySchema = z.object({
   latestOpponentScore: z.number().int().nonnegative(),
   latestConfirmedAt: z.string().datetime(),
 });
+/** A challenge both athletes made public. It never says when or where. */
+export const arenaPublicChallengeSchema = z
+  .object({
+    id: z.string().min(1),
+    ruleSet: arenaChallengeRuleSetSchema,
+    amount: z.number().int().positive().nullable(),
+    state: z.enum(["ACCEPTED", "COMPLETED"]),
+    challenger: arenaAthleteSchema.omit({ sports: true }),
+    challenged: arenaAthleteSchema.omit({ sports: true }),
+    /** Only what both athletes confirmed. */
+    result: z
+      .object({
+        challengerScore: z.number().int().nonnegative(),
+        challengedScore: z.number().int().nonnegative(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export const arenaPublicChallengePageSchema = z.object({
+  items: z.array(arenaPublicChallengeSchema),
+  nextCursor: z.string().min(1).max(512).nullable(),
+});
+export const arenaPublicChallengeQuerySchema = z.object({
+  ruleSet: arenaChallengeRuleSetSchema.optional(),
+  cursor: z.string().max(512).optional(),
+});
 const arenaMeetingFields = {
   startsAt: z.string().datetime().nullable(),
   place: z
@@ -169,6 +196,8 @@ export type ArenaResultProposalStatus = z.infer<typeof arenaResultProposalStatus
 export type ArenaChallengeParticipant = z.infer<typeof arenaChallengeParticipantSchema>;
 export type ArenaResultProposal = z.infer<typeof arenaResultProposalSchema>;
 export type ArenaChallenge = z.infer<typeof arenaChallengeSchema>;
+export type ArenaPublicChallenge = z.infer<typeof arenaPublicChallengeSchema>;
+export type ArenaPublicChallengePage = z.infer<typeof arenaPublicChallengePageSchema>;
 export type ArenaChallengePage = z.infer<typeof arenaChallengePageSchema>;
 export type ArenaRivalrySummary = z.infer<typeof arenaRivalrySummarySchema>;
 export type ArenaChallengeCreate = z.infer<typeof arenaChallengeCreateSchema>;

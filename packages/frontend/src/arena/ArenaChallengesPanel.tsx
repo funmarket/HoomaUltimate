@@ -6,12 +6,11 @@ import type {
   ArenaRivalrySummary,
 } from "@hooma/contracts/arena";
 import { arenaRules } from "@hooma/contracts/arena";
-import { SportingChallengeCard } from "../gamers/GamerMatchCard";
 import { useHoomaFrontend } from "../context";
 import { createArenaChallengeApi } from "./arena-challenge-api";
-import { ArenaChallengeList, useArenaForm } from "./ArenaChallengeList";
+import { VersusCard } from "./VersusCard";
+import { useArenaForm } from "./use-arena-form";
 import { agreedText, challengeRule, resultText, scoreText, whenText } from "./arena-challenge-text";
-import { sportLabel } from "../athletes/sports";
 import "./arena-challenges.css";
 
 function statusLabel(status: ArenaChallengeStatus): string {
@@ -27,7 +26,17 @@ function statusLabel(status: ArenaChallengeStatus): string {
   }[status];
 }
 
-export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
+export function ArenaChallengesPanel({
+  userId,
+  arrival = "",
+  onFind,
+}: {
+  readonly userId: string;
+  /** What just happened on the way here, such as a challenge that was sent. */
+  readonly arrival?: string;
+  /** Leads to where a challenge can be chosen. */
+  readonly onFind: () => void;
+}) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createArenaChallengeApi(transport), [transport]);
   const [items, setItems] = useState<ArenaChallenge[]>([]);
@@ -38,7 +47,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(arrival);
   const [rivalryRecord, setRivalryRecord] = useState<{
     challengeId: string;
     userId: string;
@@ -74,7 +83,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
     setItems([]);
     setNextCursor(null);
     setError("");
-    setNotice("");
+    setNotice(arrival);
     void api
       .list(abort.signal)
       .then(async (page) => {
@@ -110,7 +119,6 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
   const viewer = selected?.viewerRole === "CHALLENGER" ? selected.challenger : selected?.challenged;
   const opponent =
     selected?.viewerRole === "CHALLENGER" ? selected.challenged : selected?.challenger;
-  const latestProposal = selected?.resultProposals.at(-1) ?? null;
   const rivalry =
     selected &&
     rivalryRecord &&
@@ -151,7 +159,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
   function selectChallenge(challenge: ArenaChallenge | null) {
     setSelectedId(challenge?.id ?? null);
     const url = new URL(location.href);
-    url.searchParams.set("section", "challengers");
+    url.searchParams.set("section", "challenges");
     if (challenge) url.searchParams.set("challenge", challenge.id);
     else url.searchParams.delete("challenge");
     history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}`);
@@ -214,7 +222,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
   }
 
   return (
-    <div className="hooma-lane--content">
+    <>
       {form}
       <section className="arena-challenges" aria-labelledby="arena-challenges-title">
         <h2 id="arena-challenges-title">My challenges</h2>
@@ -223,13 +231,23 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
         {loading ? (
           <p role="status">Loading private challenges…</p>
         ) : items.length === 0 ? (
-          <p className="arena-challenges-empty">No challenges yet.</p>
+          <>
+            <p className="arena-challenges-empty">No challenges yet.</p>
+            <button
+              type="button"
+              className="hooma-touch-action hooma-touch-action--primary"
+              onClick={onFind}
+            >
+              Choose a challenge
+            </button>
+          </>
         ) : (
           <div className="arena-challenge-list">
             {items.map((challengeItem) => {
               const isViewerChallenger = challengeItem.viewerRole === "CHALLENGER";
               const challengeCanAct =
                 challengeItem.challenger.enrolled && challengeItem.challenged.enrolled;
+              const proposal = challengeItem.resultProposals.at(-1);
               const asked =
                 challengeItem.visibility === "PUBLIC" &&
                 challengeItem.status === "PENDING" &&
@@ -247,7 +265,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                     <>
                       <button
                         type="button"
-                        className="arena-action arena-action--accept"
+                        className="hooma-touch-action hooma-touch-action--primary"
                         disabled={busy || !challengeCanAct}
                         onClick={() =>
                           void perform(
@@ -261,7 +279,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       {challengeItem.visibility === "PUBLIC" ? (
                         <button
                           type="button"
-                          className="arena-action arena-action--accept"
+                          className="hooma-touch-action"
                           disabled={busy || !challengeCanAct}
                           onClick={() =>
                             void perform(
@@ -275,7 +293,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       ) : null}
                       <button
                         type="button"
-                        className="arena-action"
+                        className="hooma-touch-action"
                         disabled={busy}
                         onClick={() =>
                           void perform(
@@ -288,7 +306,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       </button>
                       <button
                         type="button"
-                        className="arena-action"
+                        className="hooma-touch-action"
                         disabled={busy || !challengeCanAct}
                         onClick={() => begin({ kind: "COUNTER", challenge: challengeItem })}
                       >
@@ -299,7 +317,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                   {challengeItem.status === "PENDING" && isViewerChallenger ? (
                     <button
                       type="button"
-                      className="arena-action"
+                      className="hooma-touch-action"
                       disabled={busy}
                       onClick={() =>
                         void perform(
@@ -311,9 +329,78 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       Cancel
                     </button>
                   ) : null}
+                  {challengeCanAct && challengeItem.status === "ACCEPTED" ? (
+                    <button
+                      type="button"
+                      className="hooma-touch-action hooma-touch-action--primary"
+                      onClick={() => begin({ kind: "RESULT", challenge: challengeItem })}
+                    >
+                      Enter the result
+                    </button>
+                  ) : null}
+                  {challengeCanAct &&
+                  challengeItem.status === "RESULT_PENDING" &&
+                  proposal?.status === "PENDING_CONFIRMATION" &&
+                  proposal.submittedByRole !== challengeItem.viewerRole ? (
+                    <>
+                      <p className="arena-challenge-ask">
+                        The other athlete sent this result. Confirm it, or dispute it if it is
+                        wrong.
+                      </p>
+                      <button
+                        type="button"
+                        className="hooma-touch-action hooma-touch-action--primary"
+                        disabled={busy}
+                        onClick={() =>
+                          void perform(
+                            () =>
+                              api.respondToResult(challengeItem.id, {
+                                revision: proposal.revision,
+                                action: "CONFIRM",
+                              }),
+                            "Result confirmed.",
+                          )
+                        }
+                      >
+                        Confirm result
+                      </button>
+                      <button
+                        type="button"
+                        className="hooma-touch-action hooma-touch-action--danger"
+                        disabled={busy}
+                        onClick={() =>
+                          void perform(
+                            () =>
+                              api.respondToResult(challengeItem.id, {
+                                revision: proposal.revision,
+                                action: "DISPUTE",
+                              }),
+                            "Dispute recorded. No winner is assigned.",
+                          )
+                        }
+                      >
+                        Dispute result
+                      </button>
+                    </>
+                  ) : null}
+                  {challengeItem.status === "RESULT_PENDING" &&
+                  proposal?.submittedByRole === challengeItem.viewerRole ? (
+                    <>
+                      <p className="arena-challenge-ask">
+                        Waiting for the other athlete to confirm this result.
+                      </p>
+                      <button
+                        type="button"
+                        className="hooma-touch-action"
+                        onClick={() => begin({ kind: "RESULT", challenge: challengeItem })}
+                      >
+                        Correct the result
+                      </button>
+                    </>
+                  ) : null}
                   <button
                     type="button"
-                    className="arena-action arena-action--disclosure"
+                    className="hooma-touch-action arena-challenge-more"
                     aria-expanded={selectedId === challengeItem.id}
                     onClick={() =>
                       selectChallenge(selectedId === challengeItem.id ? null : challengeItem)
@@ -326,22 +413,15 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
               );
               const result = resultText(challengeItem);
               return (
-                <div key={challengeItem.id} className="arena-challenge-entry">
-                  <SportingChallengeCard
-                    title={sportLabel(challengeItem.sport)}
-                    sport={agreedText(challengeItem)}
-                    status={statusLabel(challengeItem.status)}
-                    challenger={{
-                      ...challengeItem.challenger,
-                      username: challengeItem.challenger.username,
-                    }}
-                    challenged={{
-                      ...challengeItem.challenged,
-                      username: challengeItem.challenged.username,
-                    }}
-                    {...(result ? { result } : {})}
-                    actions={actions}
-                  />
+                <VersusCard
+                  key={challengeItem.id}
+                  agreed={agreedText(challengeItem)}
+                  status={statusLabel(challengeItem.status)}
+                  challenger={challengeItem.challenger}
+                  challenged={challengeItem.challenged}
+                  result={result}
+                >
+                  {actions}
                   {selectedId === challengeItem.id ? (
                     <div className="arena-challenge-detail">
                       <dl className="arena-rivalry-record">
@@ -367,7 +447,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       {challengeItem.visibility === "PUBLIC" ? (
                         <button
                           type="button"
-                          className="arena-action"
+                          className="hooma-touch-action"
                           disabled={busy}
                           onClick={() =>
                             void perform(
@@ -378,73 +458,6 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                         >
                           Keep it between us
                         </button>
-                      ) : null}
-                      {challengeCanAct && challengeItem.status === "ACCEPTED" ? (
-                        <button
-                          type="button"
-                          className="arena-action arena-action--challenge"
-                          onClick={() => begin({ kind: "RESULT", challenge: challengeItem })}
-                        >
-                          Enter the result
-                        </button>
-                      ) : null}
-                      {challengeCanAct &&
-                      challengeItem.status === "RESULT_PENDING" &&
-                      latestProposal?.status === "PENDING_CONFIRMATION" &&
-                      latestProposal.submittedByRole !== challengeItem.viewerRole ? (
-                        <div>
-                          <p>
-                            The other athlete sent this result: {result}. Confirm it, or dispute it
-                            if it is wrong.
-                          </p>
-                          <button
-                            type="button"
-                            className="arena-action arena-action--confirm"
-                            disabled={busy}
-                            onClick={() =>
-                              void perform(
-                                () =>
-                                  api.respondToResult(challengeItem.id, {
-                                    revision: latestProposal.revision,
-                                    action: "CONFIRM",
-                                  }),
-                                "Result confirmed.",
-                              )
-                            }
-                          >
-                            Confirm result
-                          </button>
-                          <button
-                            type="button"
-                            className="arena-action arena-action--dispute"
-                            disabled={busy}
-                            onClick={() =>
-                              void perform(
-                                () =>
-                                  api.respondToResult(challengeItem.id, {
-                                    revision: latestProposal.revision,
-                                    action: "DISPUTE",
-                                  }),
-                                "Dispute recorded. No winner is assigned.",
-                              )
-                            }
-                          >
-                            Dispute result
-                          </button>
-                        </div>
-                      ) : null}
-                      {challengeItem.status === "RESULT_PENDING" &&
-                      latestProposal?.submittedByRole === challengeItem.viewerRole ? (
-                        <div>
-                          <p>Waiting for the other athlete to confirm: {result}.</p>
-                          <button
-                            type="button"
-                            className="arena-action"
-                            onClick={() => begin({ kind: "RESULT", challenge: challengeItem })}
-                          >
-                            Correct the result
-                          </button>
-                        </div>
                       ) : null}
                       {!challengeCanAct &&
                       ["ACCEPTED", "RESULT_PENDING"].includes(challengeItem.status) ? (
@@ -521,7 +534,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                           ) : null}
                           <button
                             type="button"
-                            className="arena-action arena-action--rematch"
+                            className="hooma-touch-action hooma-touch-action--primary"
                             disabled={busy || !challengeCanAct || !opponent}
                             onClick={() =>
                               opponent &&
@@ -558,7 +571,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                       ) : null}
                     </div>
                   ) : null}
-                </div>
+                </VersusCard>
               );
             })}
           </div>
@@ -566,7 +579,7 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
         {!loading && nextCursor ? (
           <button
             type="button"
-            className="arena-action"
+            className="hooma-touch-action"
             disabled={busy}
             onClick={() => void loadMore()}
           >
@@ -574,7 +587,6 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
           </button>
         ) : null}
       </section>
-      <ArenaChallengeList enabled={!loading} onSent={sent} onOpen={openWaiting} />
-    </div>
+    </>
   );
 }

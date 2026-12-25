@@ -11,94 +11,54 @@
 }
 
 .arena-challenge-list {
-  display: grid;
-  gap: 12px;
+  border-block-start: 1px solid var(--hooma-palette-outline);
 }
 
 .arena-challenge-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 12px;
+  gap: 8px;
 }
 
-.arena-challenge-ask {
-  flex-basis: 100%;
-  margin: 8px 0 0;
-  color: var(--gamers-text);
-  font-size: 15px;
-  line-height: 1.4;
+.arena-challenge-actions > .hooma-touch-action:not([class*="--"]),
+.arena-challenge-detail .hooma-touch-action:not([class*="--"]) {
+  color: var(--hooma-palette-text);
 }
 
-.arena-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 6px 4px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--gamers-text);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.2;
-  cursor: pointer;
-  text-align: left;
-}
-
-.arena-action:hover:not(:disabled),
-.arena-action:focus-visible {
-  border-bottom-color: var(--gamers-lime);
-  color: var(--gamers-lime);
-}
-
-.arena-action:focus-visible {
-  outline: 2px solid var(--gamers-lime);
-  outline-offset: 2px;
-}
-
-.arena-action:disabled {
+.arena-challenge-actions .hooma-touch-action:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
-.arena-action--challenge,
-.arena-action--accept,
-.arena-action--confirm,
-.arena-action--rematch {
-  color: var(--gamers-lime);
+.arena-challenge-ask {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--hooma-palette-text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
 }
 
-.arena-action--dispute {
-  color: var(--gamers-danger);
-}
-
-.arena-action--disclosure[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
-
-.arena-action svg {
-  flex: 0 0 auto;
+.arena-challenge-more > svg {
+  margin-inline-start: 6px;
   transition: transform 140ms ease;
+}
+
+.arena-challenge-more[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
 }
 
 .arena-challenge-detail {
   display: grid;
   gap: 12px;
-  margin: 4px 8px 0;
-  padding: 12px 10px 0;
-  border-top: 1px solid var(--gamers-line-soft);
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--hooma-palette-outline);
 }
 
 .arena-challenge-detail > p,
 .arena-challenge-detail > div > p {
   margin: 0;
-  color: var(--gamers-muted);
+  color: var(--hooma-palette-muted);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -107,15 +67,12 @@
   display: grid;
   gap: 8px;
   padding-top: 10px;
-  border-top: 1px solid var(--gamers-line-soft);
+  border-top: 1px solid var(--hooma-palette-outline);
 }
 
 .arena-rivalry h3 {
   margin: 0;
-  color: var(--gamers-lime);
-  font-size: 15px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 700 1.125rem/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
 }
 
 .arena-rivalry-record {
@@ -130,13 +87,13 @@
 }
 
 .arena-rivalry-record dt {
-  color: var(--gamers-muted);
+  color: var(--hooma-palette-muted);
   font-size: 14px;
 }
 
 .arena-rivalry-record dd {
   margin: 2px 0 0;
-  color: var(--gamers-text);
+  color: var(--hooma-palette-text);
   font-size: 15px;
   font-weight: 750;
   overflow-wrap: anywhere;
@@ -150,7 +107,7 @@
 
 .arena-challenges-empty {
   margin: 0;
-  color: var(--gamers-muted);
+  color: var(--hooma-palette-muted);
   font-size: 15px;
 }
 
@@ -162,7 +119,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .arena-action svg {
+  .arena-challenge-more > svg {
     transition: none;
   }
+}
+
+.arena-challenge-detail .hooma-touch-action {
+  justify-self: start;
+  gap: 6px;
+}
+
+.arena-challenge-detail > .hooma-touch-action:not([class*="--"]) {
+  margin-inline-start: -12px;
 }

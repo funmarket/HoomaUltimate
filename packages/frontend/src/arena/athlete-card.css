@@ -130,3 +130,32 @@
   margin: 16px 0;
   color: var(--hooma-palette-muted);
 }
+
+/* One challenge of the catalogue: its rule, then the way to start it. */
+.catalogue-page {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin-block-end: 28px;
+  color: var(--hooma-palette-text);
+}
+
+.catalogue-page > .hooma-touch-action:first-child {
+  margin-inline-start: -12px;
+}
+
+.catalogue-page > h2 {
+  margin: 0;
+  outline: none;
+  font: 700 2rem/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.catalogue-page > p {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+}
+
+.catalogue-page > .hooma-touch-action--primary {
+  margin-block-start: 12px;
+  text-decoration: none;
+}

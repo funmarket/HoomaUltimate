@@ -8,7 +8,7 @@ import { createGamersApi } from "./api";
 import { GamerHudCard } from "./GamerHudCard";
 import { GamerMatchCard } from "./GamerMatchCard";
 import { createGamerOnboardingApi } from "./onboarding";
-import type { WhistleWindow } from "../arena/GladiatorsSection";
+import type { WhistleWindow } from "../arena/AthleteList";
 import { SportingArenaPage } from "../arena/SportingArenaPage";
 
 type GamersHomeTab = "GAMERS" | "GAMING_MATCHES" | "CATALOG";

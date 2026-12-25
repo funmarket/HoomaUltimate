@@ -24,20 +24,18 @@ test("the existing Gamers route exposes the live Arena experience", async () => 
   );
   assert.match(gamers, /legacy \? \(/);
   assert.match(gamers, /<LegacyGamersPage key=\{account.me\?\.id\}/);
-  assert.match(arena, /"Gladiators", "Challengers", "Arena", "Champions Board"/);
+  assert.match(arena, /"Gladiators", "Challenges", "Catalogue", "Arena"/);
   assert.match(arena, /<GladiatorsSection\s+key=\{me\?\.id/);
   assert.match(arena, /HOOMA Arena<\/span>[\s\S]*Sports Venues<\/span>[\s\S]*HOOMA Stream<\/span>/);
   assert.doesNotMatch(arena, /meOptional|fetch\(/);
-  assert.match(arena, /authenticationHref\(`\/gamers\?section=\$\{sectionSlugs\.Gladiators\}`\)/);
-  assert.match(arena, /Challengers: "challengers"/);
-  assert.match(arena, /"Champions Board": "champions-board"/);
+  assert.match(arena, /authenticationHref\(address\(section\)\)/);
   assert.match(arena, /window\.history\.pushState/);
-  assert.match(arena, /window\.addEventListener\("popstate", syncSection\)/);
+  assert.match(arena, /window\.addEventListener\("popstate", sync\)/);
   assert.match(arena, /href="\/gamers\?view=gaming"/);
   assert.doesNotMatch(arena, /createGamersApi|gamersApi\./);
   assert.match(enrollment, /<ArenaSportsForm/);
-  assert.match(card, /export function SportingChallengeCard/);
-  assert.equal(card.match(/<MatchVersusCard/g)?.length, 2);
+  // Sporting challenges have their own card; the old one leaves with the gaming pages.
+  assert.doesNotMatch(card, /Sporting/);
   assert.match(gamers, /Gamers match cards/);
   assert.match(gamers, /GAMERS HISTORY/);
   assert.match(gamers, /gamersApi\.arena\(arenaNextCursor\)/);

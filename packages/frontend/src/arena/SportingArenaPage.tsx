@@ -1,12 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { MeResponse } from "@hooma/contracts";
+import { ARENA_RULE_SET_IDS, type ArenaChallenge, type ArenaRuleSet } from "@hooma/contracts/arena";
 import { useHoomaFrontend } from "../context";
 import { PageBanner } from "../page-banner/PageBanner";
 import { keepArena } from "../offline/keep-arena";
 import { ReadyTrainings } from "../training/ReadyTrainings";
-import type { ArenaChallenge } from "@hooma/contracts/arena";
-import { ArenaChallengeList } from "./ArenaChallengeList";
-import type { WhistleWindow } from "./GladiatorsSection";
+import type { WhistleWindow } from "./AthleteList";
 import "./athlete-card.css";
 const GladiatorsSection = lazy(() =>
   import("./GladiatorsSection").then((module) => ({ default: module.GladiatorsSection })),
@@ -14,20 +13,30 @@ const GladiatorsSection = lazy(() =>
 const ArenaChallengesPanel = lazy(() =>
   import("./ArenaChallengesPanel").then((module) => ({ default: module.ArenaChallengesPanel })),
 );
+const PublicChallenges = lazy(() =>
+  import("./PublicChallenges").then((module) => ({ default: module.PublicChallenges })),
+);
+const CatalogueSection = lazy(() =>
+  import("./CatalogueSection").then((module) => ({ default: module.CatalogueSection })),
+);
 
-const sections = ["Gladiators", "Challengers", "Arena", "Champions Board"] as const;
+const sections = ["Gladiators", "Challenges", "Catalogue", "Arena"] as const;
 type Section = (typeof sections)[number];
-
-const sectionSlugs: Record<Section, string> = {
-  Gladiators: "gladiators",
-  Challengers: "challengers",
-  Arena: "arena",
-  "Champions Board": "champions-board",
+type Place = {
+  readonly section: Section;
+  /** The open page of the catalogue. */
+  readonly type: ArenaRuleSet | null;
 };
 
-function readSectionFromLocation(): Section {
-  const slug = new URLSearchParams(window.location.search).get("section");
-  return sections.find((item) => sectionSlugs[item] === slug) ?? "Arena";
+const address = (section: Section) => `/gamers?section=${section.toLowerCase()}`;
+
+function readPlace(): Place {
+  const query = new URLSearchParams(window.location.search);
+  // Notifications and links from before this name still carry the old one.
+  const slug = query.get("section")?.replace("challengers", "challenges");
+  const section = sections.find((item) => item.toLowerCase() === slug) ?? "Arena";
+  const type = ARENA_RULE_SET_IDS.find((ruleSet) => ruleSet === query.get("type"));
+  return { section, type: (section === "Catalogue" && type) || null };
 }
 
 export function SportingArenaPage({
@@ -46,33 +55,31 @@ export function SportingArenaPage({
   readonly Whistle?: WhistleWindow;
 }) {
   const { authenticationHref } = useHoomaFrontend();
-  const [section, setSection] = useState<Section>(readSectionFromLocation);
+  const [{ section, type }, setPlace] = useState<Place>(readPlace);
+  const [arrival, setArrival] = useState("");
   useEffect(() => {
-    const syncSection = () => setSection(readSectionFromLocation());
-    window.addEventListener("popstate", syncSection);
-    return () => window.removeEventListener("popstate", syncSection);
+    const sync = () => {
+      setArrival("");
+      setPlace(readPlace());
+    };
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
   }, []);
   useEffect(keepArena, []);
-  function navigateSection(next: Section) {
-    const url = new URL(window.location.href);
-    if (readSectionFromLocation() === next) {
-      setSection(next);
-      return;
-    }
-    url.searchParams.set("section", sectionSlugs[next]);
-    window.history.pushState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-    setSection(next);
+  function open(href: string, notice = "") {
+    window.history.pushState(window.history.state, "", href);
+    setArrival(notice);
+    setPlace(readPlace());
   }
-  function showChallenge(challenge: ArenaChallenge) {
-    window.history.pushState(
-      window.history.state,
-      "",
-      `/gamers?section=${sectionSlugs.Challengers}&challenge=${encodeURIComponent(challenge.id)}`,
-    );
-    setSection("Challengers");
+  function choose(next: Section) {
+    if (next !== section || type) open(address(next));
   }
-  const gladiators = section === "Gladiators";
-  const signInHref = authenticationHref(`/gamers?section=${sectionSlugs.Gladiators}`);
+  const show = (challenge: ArenaChallenge, notice: string) =>
+    open(`${address("Challenges")}&challenge=${encodeURIComponent(challenge.id)}`, notice);
+  const onSent = (challenge: ArenaChallenge) =>
+    show(challenge, `Challenge sent to @${challenge.challenged.username}.`);
+  const onOpen = (challenge: ArenaChallenge) => show(challenge, "This challenge is still waiting.");
+  const signInHref = me || accountError ? null : authenticationHref(address(section));
 
   return (
     <div className="page gamers-page gamers-home-page">
@@ -86,7 +93,7 @@ export function SportingArenaPage({
                 type="button"
                 key={item}
                 aria-current={section === item ? "true" : undefined}
-                onClick={() => navigateSection(item)}
+                onClick={() => choose(item)}
               >
                 {item}
               </button>
@@ -98,97 +105,65 @@ export function SportingArenaPage({
               <span aria-disabled="true">Sports Venues</span>
               <span aria-disabled="true">HOOMA Stream</span>
             </div>
-          ) : section === "Champions Board" ? (
-            <div
-              className="sporting-arena-secondary"
-              aria-label="Champions Board subsections"
-              role="group"
-            >
-              {["HOOMA Champions", "Rising Stars", "New Talents"].map((item) => (
-                <span key={item} aria-disabled="true">
-                  {item}
-                </span>
-              ))}
-            </div>
           ) : null}
         </div>
       </div>
-      {gladiators && !accountLoading ? (
-        <div className="hooma-lane--content">
-          {accountError ? <p role="alert">Unable to load your HOOMA account.</p> : null}
-          {me || accountError || !signInHref ? null : (
-            <a className="hooma-touch-action arena-join" href={signInHref}>
-              Sign in to join them
-            </a>
-          )}
-          <Suspense fallback={<p role="status">Loading athletes…</p>}>
-            <GladiatorsSection
-              key={me?.id ?? "guest"}
-              me={me}
-              Whistle={Whistle}
-              onSent={showChallenge}
-              onOpen={showChallenge}
-            />
-          </Suspense>
-        </div>
-      ) : null}
-      {me && section === "Challengers" ? (
-        <Suspense fallback={<p role="status">Loading private challenges…</p>}>
-          <ArenaChallengesPanel key={me.id} userId={me.id} />
-        </Suspense>
-      ) : null}
-      {(gladiators && !accountLoading) || (me && section === "Challengers") ? null : (
-        <div className="hooma-lane--content">
-          {gladiators ? (
-            <p role="status">Checking your HOOMA account…</p>
-          ) : section === "Arena" ? (
-            <>
-              <ReadyTrainings
-                userId={me?.id ?? offlineOwnerId}
-                signInHref={accountLoading ? null : authenticationHref("/gamers")}
-              />
-              <ArenaChallengeList
-                enabled={me !== null}
-                onSent={showChallenge}
-                onOpen={showChallenge}
-              >
-                {me ? (
-                  <div className="training-list__more">
-                    <button
-                      type="button"
-                      className="hooma-touch-action"
-                      onClick={() => navigateSection("Challengers")}
-                    >
-                      My challenges
-                    </button>
-                    <button
-                      type="button"
-                      className="hooma-touch-action"
-                      onClick={() => navigateSection("Gladiators")}
-                    >
-                      My sports
-                    </button>
-                  </div>
-                ) : offlineOwnerId ? null : accountLoading ? (
-                  <p role="status">Checking your HOOMA account…</p>
-                ) : accountError ? (
-                  <p role="alert">Unable to load your HOOMA account.</p>
-                ) : null}
-              </ArenaChallengeList>
-            </>
-          ) : (
-            <section className="state-card">
-              <strong>{section}</strong>
-              <p className="muted">
-                {section === "Champions Board"
-                  ? "Champions Board sections are not available yet."
-                  : "Challenge navigation is not available yet."}
-              </p>
-            </section>
-          )}
-        </div>
-      )}
       <div className="hooma-lane--content">
+        {section === "Arena" ? (
+          <ReadyTrainings
+            userId={me?.id ?? offlineOwnerId}
+            signInHref={accountLoading ? null : authenticationHref("/gamers")}
+          />
+        ) : accountLoading ? (
+          <p role="status">Checking your HOOMA account…</p>
+        ) : (
+          <>
+            {accountError ? <p role="alert">Unable to load your HOOMA account.</p> : null}
+            <Suspense fallback={<p role="status">Loading…</p>}>
+              {section === "Gladiators" ? (
+                <>
+                  {signInHref ? (
+                    <a className="hooma-touch-action arena-join" href={signInHref}>
+                      Sign in to join them
+                    </a>
+                  ) : null}
+                  <GladiatorsSection
+                    key={me?.id ?? "guest"}
+                    me={me}
+                    Whistle={Whistle}
+                    onSent={onSent}
+                    onOpen={onOpen}
+                  />
+                </>
+              ) : section === "Challenges" ? (
+                <>
+                  {me ? (
+                    <ArenaChallengesPanel
+                      key={me.id}
+                      userId={me.id}
+                      arrival={arrival}
+                      onFind={() => choose("Catalogue")}
+                    />
+                  ) : signInHref ? (
+                    <a className="hooma-touch-action arena-join" href={signInHref}>
+                      Sign in to see your challenges
+                    </a>
+                  ) : null}
+                  <PublicChallenges title="Across HOOMA" without={me?.presentation.username} />
+                </>
+              ) : (
+                <CatalogueSection
+                  me={me}
+                  chosen={type}
+                  onChoose={(next) => open(`${address("Catalogue")}${next ? `&type=${next}` : ""}`)}
+                  Whistle={Whistle}
+                  onSent={onSent}
+                  onOpen={onOpen}
+                />
+              )}
+            </Suspense>
+          </>
+        )}
         <a className="sporting-arena-gaming" href="/gamers?view=gaming">
           Gaming history &amp; games
         </a>

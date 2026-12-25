@@ -12,6 +12,11 @@ const athlete = (username: string, displayName: string) => ({
   enrolled: true,
 });
 
+const me = {
+  id: "u1",
+  presentation: { username: "ana", displayName: "Ana", photoUrl: null, bio: null },
+} as never;
+
 test("an athlete proposes a run on one screen, then sends how it ended", async () => {
   const posts: { url: string; body: unknown }[] = [];
   const saved = {
@@ -33,6 +38,7 @@ test("an athlete proposes a run on one screen, then sends how it ended", async (
   } as unknown as ArenaChallenge;
   const { React, rtl } = await openFlowDom((url, init) => {
     if (init?.method === "POST") posts.push({ url, body: JSON.parse(String(init.body)) });
+    if (url.includes("/public/")) return { items: [], nextCursor: null };
     return url.endsWith("/challenges") && init?.method !== "POST"
       ? { items: [saved], nextCursor: null }
       : saved;
@@ -40,13 +46,13 @@ test("an athlete proposes a run on one screen, then sends how it ended", async (
   Object.defineProperty(globalThis, "location", { value: window.location, configurable: true });
   Object.defineProperty(globalThis, "history", { value: window.history, configurable: true });
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
-  const { ArenaChallengesPanel } =
-    await import("../packages/frontend/src/arena/ArenaChallengesPanel.js");
+  const { SportingArenaPage } = await import("../packages/frontend/src/arena/SportingArenaPage.js");
+  window.history.replaceState(null, "", "/gamers?section=catalogue");
   const view = rtl.render(
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "" } },
-      React.createElement(ArenaChallengesPanel, { userId: "ana" }),
+      React.createElement(SportingArenaPage, { me, accountLoading: false, accountError: "" }),
     ),
   );
   const tap = async (name: string | RegExp) =>
@@ -54,8 +60,8 @@ test("an athlete proposes a run on one screen, then sends how it ended", async (
   const type = async (label: string | RegExp, value: string) =>
     rtl.fireEvent.change(await view.findByLabelText(label), { target: { value } });
 
-  await view.findByText("Run · 5 km");
   await tap(/^Run/);
+  await tap("Challenge by username");
   assert.equal(view.queryByRole("button", { name: "Next" }), null, "one screen, no steps");
   await tap("Bo");
   assert.equal((view.getByLabelText("Who do you challenge?") as HTMLInputElement).value, "bo");
@@ -120,6 +126,7 @@ test("a refused challenge is fixed in place, and an invitation can get another t
         headers: { "content-type": "application/json" },
       });
     if (init?.method) calls.push({ url, body: JSON.parse(String(init.body)) });
+    if (url.includes("/public/")) return answer({ items: [], nextCursor: null });
     if (url.endsWith("/enrollment")) {
       if (init?.method === "PUT")
         sports = (JSON.parse(String(init.body)) as typeof enrolled).sports;
@@ -136,20 +143,20 @@ test("a refused challenge is fixed in place, and an invitation can get another t
       : answer({ error: { code: "ARENA_SPORT_MISSING", message: "Not in your sports yet." } }, 409);
   }) as typeof fetch;
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
-  const { ArenaChallengesPanel } =
-    await import("../packages/frontend/src/arena/ArenaChallengesPanel.js");
+  const { SportingArenaPage } = await import("../packages/frontend/src/arena/SportingArenaPage.js");
+  window.history.replaceState(null, "", "/gamers?section=catalogue");
   const view = rtl.render(
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "" } },
-      React.createElement(ArenaChallengesPanel, { userId: "ana" }),
+      React.createElement(SportingArenaPage, { me, accountLoading: false, accountError: "" }),
     ),
   );
   const tap = async (name: string | RegExp) =>
     rtl.fireEvent.click(await view.findByRole("button", { name }));
 
-  await view.findByText("Run · 5 km");
   await tap(/^Run/);
+  await tap("Challenge by username");
   rtl.fireEvent.change(await view.findByLabelText("Who do you challenge?"), {
     target: { value: "@Bo" },
   });

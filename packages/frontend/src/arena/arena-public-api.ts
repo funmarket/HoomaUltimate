@@ -1,20 +1,33 @@
-import type { ArenaAthletePage } from "@hooma/contracts/arena";
+import type {
+  ArenaAthletePage,
+  ArenaPublicChallengePage,
+  ArenaRuleSet,
+} from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { request, type HoomaTransport } from "../http";
 
 /** What anyone may see of Arena, signed in or not. */
 export function createArenaPublicApi(transport: HoomaTransport) {
+  const read = <T>(
+    list: string,
+    choice: Record<string, string | null | undefined>,
+    signal: AbortSignal,
+  ) => {
+    const query = new URLSearchParams();
+    for (const [name, value] of Object.entries(choice)) if (value) query.set(name, value);
+    return request<T>(transport, `/api/public/v1/arena/${list}${query.size ? `?${query}` : ""}`, {
+      signal,
+      cache: "no-store",
+    });
+  };
   return {
     athletes: (
-      { sport, cursor }: { readonly sport: AthletesSport | null; readonly cursor?: string },
+      choice: { readonly sport: AthletesSport | null; readonly cursor?: string | undefined },
       signal: AbortSignal,
-    ) => {
-      const query = new URLSearchParams({ ...(sport && { sport }), ...(cursor && { cursor }) });
-      return request<ArenaAthletePage>(
-        transport,
-        `/api/public/v1/arena/athletes${query.size ? `?${query}` : ""}`,
-        { signal, cache: "no-store" },
-      );
-    },
+    ) => read<ArenaAthletePage>("athletes", choice, signal),
+    challenges: (
+      choice: { readonly ruleSet: ArenaRuleSet | null; readonly cursor?: string | undefined },
+      signal: AbortSignal,
+    ) => read<ArenaPublicChallengePage>("challenges", choice, signal),
   };
 }

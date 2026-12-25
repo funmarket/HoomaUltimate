@@ -40,4 +40,63 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
         found.length > limit && last?.shownAt ? encodeCursor(last.shownAt, last.id) : null,
     };
   }
+
+  async listChallenges({
+    ruleSet,
+    cursor,
+    limit,
+  }: Parameters<ArenaPublicReader["listChallenges"]>[0]) {
+    const after = cursor ? decodeCursor(cursor) : null;
+    if (cursor && !after) return { rows: [], nextCursor: null };
+    const found = await this.database.arenaChallenge.findMany({
+      where: {
+        visibility: "PUBLIC",
+        status: { in: ["ACCEPTED", "RESULT_PENDING", "COMPLETED"] },
+        respondedAt: { not: null },
+        ...(ruleSet && { ruleSet }),
+        ...(after && {
+          OR: [{ respondedAt: { lt: after.at } }, { respondedAt: after.at, id: { lt: after.id } }],
+        }),
+      },
+      orderBy: [{ respondedAt: "desc" }, { id: "desc" }],
+      take: limit + 1,
+      select: {
+        id: true,
+        ruleSet: true,
+        amount: true,
+        status: true,
+        respondedAt: true,
+        challengerUserId: true,
+        challengedUserId: true,
+        challenger: { select: { arenaEnrollment: { select: { nickname: true } } } },
+        challenged: { select: { arenaEnrollment: { select: { nickname: true } } } },
+        resultProposals: {
+          where: { status: "CONFIRMED" },
+          select: { challengerScore: true, challengedScore: true },
+          orderBy: { revision: "desc" },
+          take: 1,
+        },
+      },
+    });
+    const page = found.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      rows: page.map((row) => ({
+        id: row.id,
+        ruleSet: row.ruleSet,
+        amount: row.amount,
+        challenger: {
+          userId: row.challengerUserId,
+          nickname: row.challenger.arenaEnrollment?.nickname ?? null,
+        },
+        challenged: {
+          userId: row.challengedUserId,
+          nickname: row.challenged.arenaEnrollment?.nickname ?? null,
+        },
+        result: row.status === "COMPLETED" ? (row.resultProposals[0] ?? null) : null,
+      })),
+      nextCursor:
+        found.length > limit && last?.respondedAt ? encodeCursor(last.respondedAt, last.id) : null,
+    };
+  }
 }

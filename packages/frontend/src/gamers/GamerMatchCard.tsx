@@ -93,51 +93,6 @@ export function GamerMatchCard({
   );
 }
 
-type SportingParticipant = Pick<MatchParticipant, "displayName" | "photoUrl"> & {
-  readonly username: string;
-  readonly nickname: string | null;
-};
-
-export function SportingChallengeCard({
-  title,
-  sport,
-  status,
-  challenger,
-  challenged,
-  result,
-  actions,
-}: {
-  readonly title: string;
-  readonly sport: string;
-  readonly status: string;
-  readonly challenger: SportingParticipant;
-  readonly challenged: SportingParticipant;
-  readonly result?: string;
-  readonly actions?: ReactNode;
-}) {
-  function present(participant: SportingParticipant): MatchParticipant {
-    return {
-      ...participant,
-      primaryName: participant.nickname?.trim() || participant.displayName,
-      secondaryName: `@${participant.username}`,
-    };
-  }
-
-  return (
-    <MatchVersusCard
-      className="sporting-challenge-card compact"
-      label={title}
-      status={status}
-      challenger={present(challenger)}
-      challenged={present(challenged)}
-      detail={<p className="gamer-match-game">{sport}</p>}
-    >
-      {result ? <p className="gamer-match-note">{result}</p> : null}
-      {actions}
-    </MatchVersusCard>
-  );
-}
-
 function MatchVersusCard({
   className,
   label,

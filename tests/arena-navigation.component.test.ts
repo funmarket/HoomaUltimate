@@ -38,13 +38,13 @@ test("Arena section navigation can be deep-linked and follows browser history", 
 
   try {
     assert.equal(
-      view.getByRole("button", { name: "Challengers" }).getAttribute("aria-current"),
+      view.getByRole("button", { name: "Challenges" }).getAttribute("aria-current"),
       "true",
     );
     fireEvent.click(view.getByRole("button", { name: "Arena" }));
     assert.equal(dom.window.location.search, "?section=arena");
-    fireEvent.click(view.getByRole("button", { name: "Champions Board" }));
-    assert.equal(dom.window.location.search, "?section=champions-board");
+    fireEvent.click(view.getByRole("button", { name: "Catalogue" }));
+    assert.equal(dom.window.location.search, "?section=catalogue");
 
     dom.window.history.back();
     await waitFor(() => {
@@ -58,7 +58,7 @@ test("Arena section navigation can be deep-linked and follows browser history", 
     await waitFor(() => {
       assert.equal(dom.window.location.search, "?section=challengers");
       assert.equal(
-        view.getByRole("button", { name: "Challengers" }).getAttribute("aria-current"),
+        view.getByRole("button", { name: "Challenges" }).getAttribute("aria-current"),
         "true",
       );
     });

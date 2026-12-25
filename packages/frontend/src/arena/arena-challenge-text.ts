@@ -34,6 +34,18 @@ export function amountText(ruleSet: ArenaRuleSet, amount: number): string {
   return amount < 1000 ? `${amount} m` : `${amount / 1000} km`;
 }
 
+/** "1 km, 3 km, 5 km or 10 km", or nothing when there is nothing to pick. */
+export function amountsText(ruleSet: ArenaRuleSet): string {
+  const { amounts, unit } = arenaRules(ruleSet);
+  const texts = amounts.map((amount) =>
+    unit === "ROUNDS" ? String(amount) : amountText(ruleSet, amount),
+  );
+  const last = texts.pop();
+  if (!last) return "";
+  const joined = texts.length ? `${texts.join(", ")} or ${last}` : last;
+  return unit === "ROUNDS" ? `${joined} rounds` : joined;
+}
+
 /** "Run · 5 km": what both athletes agreed on. */
 export function agreedText({ ruleSet, amount }: Pick<ArenaChallenge, "ruleSet" | "amount">) {
   return amount === null
@@ -55,12 +67,24 @@ export function scoreText(ruleSet: ArenaRuleSet, score: number, other: number): 
   return score === other ? "Draw" : score > other ? "Won" : "Lost";
 }
 
-/** Both results in one line, with who won. */
+type Named = Pick<ArenaChallenge["challenger"], "nickname" | "displayName">;
+
 export function resultText(challenge: ArenaChallenge): string | undefined {
   const latest = challenge.resultProposals.at(-1);
-  if (!latest) return undefined;
+  return latest && scoresText(challenge, latest);
+}
+
+/** Both results in one line, with who won. */
+export function scoresText(
+  challenge: {
+    readonly ruleSet: ArenaRuleSet;
+    readonly challenger: Named;
+    readonly challenged: Named;
+  },
+  scores: { readonly challengerScore: number; readonly challengedScore: number },
+): string {
   const { ruleSet } = challenge;
-  const { challengerScore: one, challengedScore: other } = latest;
+  const { challengerScore: one, challengedScore: other } = scores;
   const order = arenaCompare(ruleSet, one, other);
   const winner = order > 0 ? challenge.challenger : challenge.challenged;
   const outcome = order === 0 ? "Draw" : `${winner.nickname || winner.displayName} won`;
