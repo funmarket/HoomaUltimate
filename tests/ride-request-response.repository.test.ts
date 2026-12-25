@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PrismaClient } from "@hooma/database";
-import { PrismaRideRequestResponseRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request-response.repository.js";
+import { PrismaRideRequestResponseRepository } from "../apps/api/src/modules/rides/matching/infrastructure/prisma-ride-request-response.repository.js";
 
 type Step = string;
 

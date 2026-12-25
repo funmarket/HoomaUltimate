@@ -1,4 +1,4 @@
-import { createRideDirectionsPublicRouter } from "../../modules/rides/http/ride-directions.routes.js";
+import { createRidePublicRouter } from "../../modules/rides/ride-routers.js";
 import { createPitchOwnerProfilePublicRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
 import { Router } from "express";
 import { asyncHandler } from "../middleware/async-handler.js";
@@ -28,8 +28,6 @@ import { createRefereeBoardPublicRouter } from "../../modules/officiating/http/r
 import { createTournamentPublicRouter } from "../../modules/tournaments/http/tournament.routes.js";
 import { createRequestPublicRouter } from "../../modules/requests/http/request.routes.js";
 import { createHelpTaxonomyPublicRouter } from "../../modules/help-taxonomy/http/help-taxonomy.routes.js";
-import { createRidePublicRouter } from "../../modules/rides/http/ride.routes.js";
-import { createRideDriverProfilePublicRouter } from "../../modules/rides/http/ride-driver-profile.routes.js";
 import { createTeamPublicRouter } from "../../modules/teams/http/team.routes.js";
 import { createGearUpPublicRouter } from "../../modules/gear-up/http/gear-up.routes.js";
 import { createPageBannerPublicRouter } from "../../modules/page-banner/http/page-banner.routes.js";
@@ -163,17 +161,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use("/help/taxonomy", createHelpTaxonomyPublicRouter(container.helpTaxonomyService));
   router.use("/pitch", createPitchOwnerProfilePublicRouter(container.pitchOwnerProfileService));
-  router.use(
-    "/rides",
-    createRidePublicRouter({
-      offers: container.rideOfferService,
-      requests: container.rideRequestService,
-      vehiclePhotos: container.rideVehiclePhotoService,
-      locations: container.rideLocationService,
-    }),
-  );
-  router.use("/rides", createRideDirectionsPublicRouter(container.rideDirectionsService));
-  router.use("/rides", createRideDriverProfilePublicRouter(container.rideDriverProfileService));
+  router.use("/rides", createRidePublicRouter(container));
   router.use(
     "/discovery",
     createApiRateLimitMiddleware(container.apiRateLimiter, {

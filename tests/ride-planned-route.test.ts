@@ -2,11 +2,11 @@
 // ended Offers excluded and stale results discarded. Stubbed Ride reads and a fixture provider.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { RideError } from "../apps/api/src/modules/rides/domain/ride-error.js";
+import { RideError } from "../apps/api/src/modules/rides/shared/domain/ride-error.js";
 import {
   RidePlannedRouteService,
   type RidePlannedRouteReader,
-} from "../apps/api/src/modules/rides/application/ride-planned-route.service.js";
+} from "../apps/api/src/modules/rides/trip/application/ride-planned-route.service.js";
 import type { RoutingProvider } from "../apps/api/src/modules/routing/application/routing-provider.js";
 
 const NOW = Date.parse("2026-12-11T10:00:00Z");

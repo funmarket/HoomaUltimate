@@ -17,21 +17,22 @@ import type {
   RideRequestForOwner,
   RideRequestStatus,
 } from "@hooma/contracts/rides";
+import type { RideMeetingPointRepository } from "../apps/api/src/modules/rides/trip/application/ride-meeting-point.repository.js";
+import { RideMeetingPointService } from "../apps/api/src/modules/rides/trip/application/ride-meeting-point.service.js";
+import type { RideParticipationRepository } from "../apps/api/src/modules/rides/matching/application/ride-participation.repository.js";
 import type { ObjectStorage, StoredObject, StoredObjectDescriptor } from "@hooma/storage";
 import type {
-  RideMeetingPointRepository,
   RideOfferCreateRecord,
   RideOfferJourneyState,
   RideOfferListInput,
   RideOfferForOwnerRecord,
   RideOfferRepository,
   RideOfferUpdateRecord,
-  RideParticipationRepository,
-} from "../apps/api/src/modules/rides/application/ride-offer.repository.js";
+} from "../apps/api/src/modules/rides/offers/application/ride-offer.repository.js";
 import type {
   RideCommunityMembershipReader,
   RideCommunitySummary,
-} from "../apps/api/src/modules/rides/application/ride-community-membership.reader.js";
+} from "../apps/api/src/modules/rides/shared/application/ride-community-membership.reader.js";
 import type {
   RideDestinationMapLocationReader,
   RideDestinationEventReference,
@@ -39,32 +40,35 @@ import type {
   RideEventReferenceReader,
   RidePitchEligibilityReader,
   RidePlaceReferenceReader,
-} from "../apps/api/src/modules/rides/application/ride-reference.readers.js";
+} from "../apps/api/src/modules/rides/shared/application/ride-reference.readers.js";
 import type {
   RideRequestCreateRecord,
   RideRequestJourneyState,
   RideRequestListInput,
   RideRequestRepository,
   RideRequestUpdateRecord,
-} from "../apps/api/src/modules/rides/application/ride-request.repository.js";
+} from "../apps/api/src/modules/rides/requests/application/ride-request.repository.js";
 import type {
   RideVehiclePhotoRecord,
   RideVehiclePhotoRepository,
-} from "../apps/api/src/modules/rides/application/ride-vehicle-photo.repository.js";
+} from "../apps/api/src/modules/rides/offers/application/ride-vehicle-photo.repository.js";
 import type {
   UserPresentationReader,
   UserPresentationSummary,
 } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
 import { rideOfferUpdateSchema, rideRequestUpdateSchema } from "@hooma/contracts/rides";
-import { RideJourneyValidator } from "../apps/api/src/modules/rides/application/ride-journey.validator.js";
-import { RideOfferService } from "../apps/api/src/modules/rides/application/ride-offer.service.js";
-import { RideRequestService } from "../apps/api/src/modules/rides/application/ride-request.service.js";
-import { RideParticipationService } from "../apps/api/src/modules/rides/application/ride-participation.service.js";
-import { RideLocationService } from "../apps/api/src/modules/rides/application/ride-location.service.js";
-import { RideVehiclePhotoService } from "../apps/api/src/modules/rides/application/ride-vehicle-photo.service.js";
+import { RideJourneyValidator } from "../apps/api/src/modules/rides/shared/application/ride-journey.validator.js";
+import { RideOfferService } from "../apps/api/src/modules/rides/offers/application/ride-offer.service.js";
+import { RideRequestService } from "../apps/api/src/modules/rides/requests/application/ride-request.service.js";
+import { RideParticipationService } from "../apps/api/src/modules/rides/matching/application/ride-participation.service.js";
+import { RideLocationService } from "../apps/api/src/modules/rides/trip/application/ride-location.service.js";
+import { RideVehiclePhotoService } from "../apps/api/src/modules/rides/offers/application/ride-vehicle-photo.service.js";
 import type { LocationProvider } from "../apps/api/src/modules/geolocation/application/location-provider.js";
-import { RideError, type RideErrorCode } from "../apps/api/src/modules/rides/domain/ride-error.js";
-import { RidePolicyError } from "../apps/api/src/modules/rides/domain/ride-policy.js";
+import {
+  RideError,
+  type RideErrorCode,
+} from "../apps/api/src/modules/rides/shared/domain/ride-error.js";
+import { RidePolicyError } from "../apps/api/src/modules/rides/shared/domain/ride-policy.js";
 
 const now = new Date("2026-08-30T12:00:00.000Z").toISOString();
 const futureExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
@@ -371,7 +375,7 @@ test("Ride services allows driver/passenger cancellation only through repository
 test("Ride services keeps meeting points private to authorized Ride parties", async () => {
   const fixture = createServiceFixture();
 
-  const saved = await fixture.participationService.upsertMeetingPoint(
+  const saved = await fixture.meetingPointService.upsertMeetingPoint(
     "driver-1",
     "offer-1",
     "part-1",
@@ -388,12 +392,12 @@ test("Ride services keeps meeting points private to authorized Ride parties", as
     longitude: 10.18,
   });
 
-  const visible = await fixture.participationService.getMeetingPoint("passenger-1", "part-1");
+  const visible = await fixture.meetingPointService.getMeetingPoint("passenger-1", "part-1");
   assert.equal(visible.label, "Gate 4");
 
   fixture.meetingPoints.authorizedResult = null;
   await assertRideError(
-    () => fixture.participationService.getMeetingPoint("outsider", "part-1"),
+    () => fixture.meetingPointService.getMeetingPoint("outsider", "part-1"),
     403,
     "RIDE_MEETING_POINT_FORBIDDEN",
   );
@@ -402,7 +406,7 @@ test("Ride services keeps meeting points private to authorized Ride parties", as
 test("Ride services opens a participation's private Whistle only to the parties the repository confirms", async () => {
   const fixture = createServiceFixture();
 
-  await fixture.participationService.requireParticipationWhistle("passenger-1", "part-1");
+  await fixture.meetingPointService.requireParticipationWhistle("passenger-1", "part-1");
   assert.deepEqual(fixture.meetingPoints.lastCoordinationInput, {
     participationId: "part-1",
     viewerUserId: "passenger-1",
@@ -410,7 +414,7 @@ test("Ride services opens a participation's private Whistle only to the parties 
 
   fixture.meetingPoints.coordinationAllowed = false;
   await assertRideError(
-    () => fixture.participationService.requireParticipationWhistle("other-passenger", "part-1"),
+    () => fixture.meetingPointService.requireParticipationWhistle("other-passenger", "part-1"),
     403,
     "RIDE_PARTICIPATION_WHISTLE_FORBIDDEN",
   );
@@ -601,7 +605,7 @@ test("Ride services renders public and exact static Ride map previews through th
     createdAt: now,
     updatedAt: now,
   };
-  const exactPreview = await fixture.participationService.getMeetingPointMapPreview(
+  const exactPreview = await fixture.meetingPointService.getMeetingPointMapPreview(
     "passenger-1",
     "part-1",
   );
@@ -614,7 +618,7 @@ test("Ride services renders public and exact static Ride map previews through th
 
   fixture.meetingPoints.authorizedResult = null;
   await assertRideError(
-    () => fixture.participationService.getMeetingPointMapPreview("outsider", "part-1"),
+    () => fixture.meetingPointService.getMeetingPointMapPreview("outsider", "part-1"),
     403,
     "RIDE_MEETING_POINT_FORBIDDEN",
   );
@@ -637,7 +641,7 @@ test("Ride services keeps geographic maps in the frontend and uses labeled schem
     createdAt: now,
     updatedAt: now,
   };
-  const exactPreview = await fixture.participationService.getMeetingPointMapPreview(
+  const exactPreview = await fixture.meetingPointService.getMeetingPointMapPreview(
     "passenger-1",
     "part-1",
   );
@@ -1171,13 +1175,15 @@ function createServiceFixture(locationProvider: LocationProvider | null = null) 
     storage,
   );
   const requestService = new RideRequestService(requests, communityMemberships, journey, offers);
-  const participationService = new RideParticipationService(offers, participations, meetingPoints);
+  const participationService = new RideParticipationService(offers, participations);
+  const meetingPointService = new RideMeetingPointService(offers, meetingPoints);
   return {
     locationService,
     vehiclePhotoService,
     offerService,
     requestService,
     participationService,
+    meetingPointService,
     offers,
     requests,
     participations,

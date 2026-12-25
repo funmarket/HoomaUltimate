@@ -17,9 +17,9 @@ import type { CommunityMemberAuthorizer } from "../../communities/application/co
 import type { EventMemberContentAuthorizer } from "../../events/application/event-member-content.authorizer.js";
 import type { GamerDirectWhistleContextResolver } from "../../gamers/application/gamer-direct-whistle-context.resolver.js";
 import type { CanonicalUserReader } from "../../identity/application/canonical-user.reader.js";
-import { RideError } from "../../rides/domain/ride-error.js";
+import { RideError } from "../../rides/shared/domain/ride-error.js";
 import type { TeamRoomWhistleAuthorizer } from "./team-room-whistle.authorizer.js";
-import type { RideWhistleAccessAuthorizer } from "../../rides/application/ride-whistle-access.authorizer.js";
+import type { RideWhistleAccessAuthorizer } from "../../rides/trip/application/ride-whistle-access.authorizer.js";
 import type {
   WhistleContextType,
   WhistleListCursor,

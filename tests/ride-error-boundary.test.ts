@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { ErrorRequestHandler } from "express";
 import { errorHandler } from "../apps/api/src/http/errors/error-handler.js";
-import { RideError } from "../apps/api/src/modules/rides/domain/ride-error.js";
+import { RideError } from "../apps/api/src/modules/rides/shared/domain/ride-error.js";
 
 test("HTTP error handler maps RideError without making Ride application import HTTP", () => {
   const response = createJsonResponse();

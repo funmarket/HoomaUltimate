@@ -28,7 +28,7 @@ import {
   canTransitionRideRequestStatus,
   canViewRideMeetingPoint,
   toPublicRideOffer,
-} from "../apps/api/src/modules/rides/domain/ride-policy.js";
+} from "../apps/api/src/modules/rides/shared/domain/ride-policy.js";
 
 const now = "2026-08-30T12:00:00.000Z";
 

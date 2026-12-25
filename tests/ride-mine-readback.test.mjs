@@ -8,6 +8,7 @@ const [
   minePage,
   routes,
   rideRepository,
+  rideOfferOwnerRows,
   rideRequestRepository,
   rideParticipationRepository,
   rideOfferPublic,
@@ -16,15 +17,22 @@ const [
   readFile("packages/contracts/src/rides.ts", "utf8"),
   readFile("packages/frontend/src/rides/api.ts", "utf8"),
   readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8"),
-  readFile("apps/api/src/modules/rides/http/ride.routes.ts", "utf8"),
-  readFile("apps/api/src/modules/rides/infrastructure/prisma-ride.repository.ts", "utf8"),
-  readFile("apps/api/src/modules/rides/infrastructure/prisma-ride-request.repository.ts", "utf8"),
+  readFile("apps/api/src/modules/rides/trip/http/ride-trip.routes.ts", "utf8"),
   readFile(
-    "apps/api/src/modules/rides/infrastructure/prisma-ride-participation.repository.ts",
+    "apps/api/src/modules/rides/offers/infrastructure/prisma-ride-offer.repository.ts",
     "utf8",
   ),
-  readFile("apps/api/src/modules/rides/infrastructure/ride-offer-public.ts", "utf8"),
-  readFile("apps/api/src/modules/rides/application/ride-mine.service.ts", "utf8"),
+  readFile("apps/api/src/modules/rides/offers/infrastructure/ride-offer-owner-rows.ts", "utf8"),
+  readFile(
+    "apps/api/src/modules/rides/requests/infrastructure/prisma-ride-request.repository.ts",
+    "utf8",
+  ),
+  readFile(
+    "apps/api/src/modules/rides/matching/infrastructure/prisma-ride-participation.repository.ts",
+    "utf8",
+  ),
+  readFile("apps/api/src/modules/rides/offers/infrastructure/ride-offer-public.ts", "utf8"),
+  readFile("apps/api/src/modules/rides/trip/application/ride-mine.service.ts", "utf8"),
 ]);
 
 test("Ride My Rides has a bounded authenticated server contract", () => {
@@ -74,7 +82,7 @@ test("Ride My Rides repository queries stay Ride-owned and indexed actor fields"
   }
   const passengerSelect = rideParticipationRepository.slice(
     rideParticipationRepository.indexOf("const rideParticipationWithOfferSelect"),
-    rideParticipationRepository.indexOf("const rideMeetingPointSelect"),
+    rideParticipationRepository.indexOf("type RideParticipationForPassengerRow"),
   );
   assert.doesNotMatch(passengerSelect, /meetingPoint|latitude|longitude/);
 });
@@ -92,7 +100,7 @@ test("Ride My Rides offer summaries stay nested-bounded", () => {
   assert.match(mineOfferSelect, /_count: \{ select: \{ participations: true \} \}/);
   assert.doesNotMatch(listForDriverMethod, /select: ownerRideOfferSelect/);
   assert.doesNotMatch(listForDriverMethod, /\.participations\.length/);
-  assert.match(rideRepository, /participationCount: row\._count\.participations/);
+  assert.match(rideOfferOwnerRows, /participationCount: row\._count\.participations/);
   const mineOfferSchema = contracts.slice(
     contracts.indexOf("rideMineOfferSchema"),
     contracts.indexOf("rideMineOfferListSchema"),

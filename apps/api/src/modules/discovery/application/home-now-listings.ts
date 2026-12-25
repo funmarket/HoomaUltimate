@@ -5,8 +5,8 @@ import type { FundraisingService } from "../../fundraising/application/fundraisi
 import type { GearUpProductService } from "../../gear-up/application/gear-up-product.service.js";
 import type { PlaceService } from "../../places/application/place.service.js";
 import type { RequestService } from "../../requests/application/request.service.js";
-import type { RideOfferService } from "../../rides/application/ride-offer.service.js";
-import type { RideRequestService } from "../../rides/application/ride-request.service.js";
+import type { RideOfferService } from "../../rides/offers/application/ride-offer.service.js";
+import type { RideRequestService } from "../../rides/requests/application/ride-request.service.js";
 import {
   HOME_NOW_SOURCE_LIMIT,
   homeNowArea,
