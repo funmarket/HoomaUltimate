@@ -32,7 +32,7 @@ export function DriverRegistrationPage() {
             rideApi={rideApi}
             profileApi={profileApi}
             back={
-              <Link className="hooma-back-control" to="/profile" aria-label="Back to My Profile">
+              <Link className="hooma-back-control" to="/profile" aria-label="Back to My Passport">
                 <HoomaBackIcon />
               </Link>
             }

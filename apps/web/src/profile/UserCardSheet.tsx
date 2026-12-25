@@ -8,7 +8,7 @@ import {
   useHoomaFrontend,
   type CanonicalPublicProfile,
 } from "@hooma/frontend/profile";
-import { formatFootballSkill, PassportBadges } from "./PassportHeader";
+import { formatFootballSkill, PassportBadges } from "./passport-labels";
 import { useModalDialog } from "./use-modal-dialog";
 import { useProfileText } from "./use-profile-text";
 import { UserWhistlePanel } from "./UserWhistlePanel";
@@ -34,12 +34,15 @@ export function UserCardSheet({
   onClose,
   children,
   actions = [],
+  showProfileLink = true,
 }: {
   presentation: CanonicalPublicProfile["presentation"];
   onClose: () => void;
   children?: ReactNode;
   /** Intention-dependent actions for this person; the first is the primary button. */
   actions?: { label: string; run: () => void }[] | undefined;
+  /** False on the person's own Passport, where the link would open the same page. */
+  showProfileLink?: boolean;
 }) {
   const { t, language } = useHoomaTranslation("common");
   const { t: profileText } = useProfileText();
@@ -244,11 +247,11 @@ export function UserCardSheet({
             <button type="button" className="user-card__primary" onClick={action.run}>
               {action.label}
             </button>
-          ) : (
+          ) : showProfileLink ? (
             <Link className="user-card__primary" to={profileHref} onClick={onClose}>
               {fullProfileLabel}
             </Link>
-          )}
+          ) : null}
         </div>
         {moreActions.length ? (
           <div className="user-card__more-actions">
@@ -264,7 +267,7 @@ export function UserCardSheet({
             ))}
           </div>
         ) : null}
-        {action ? (
+        {action && showProfileLink ? (
           <p className="user-card__profile-link">
             <Link to={profileHref} onClick={onClose}>
               {fullProfileLabel}
