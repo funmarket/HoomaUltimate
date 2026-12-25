@@ -5,6 +5,7 @@ import type {
   RideRequestCommunityFeedItem,
   RideRequestCreateInput,
   RideRequestForOwner,
+  RideTeams,
 } from "@hooma/contracts/rides";
 import { Prisma } from "@hooma/database";
 import { rideRequestDestinationMapSelect } from "../../shared/infrastructure/ride-destination-map-location.js";
@@ -30,6 +31,8 @@ export const publicRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect
   note: true,
   matchDayLeg: true,
   endpointPolicy: true,
+  teamAName: true,
+  teamBName: true,
   expiresAt: true,
   createdAt: true,
   updatedAt: true,
@@ -76,6 +79,16 @@ export type PublicRideRequestRow = Prisma.RideRequestGetPayload<{
 export type OwnerRideRequestRow = Prisma.RideRequestGetPayload<{
   select: typeof ownerRideRequestSelect;
 }>;
+
+export function rideTeamsData(teams: RideTeams | null) {
+  return { teamAName: teams?.teamA ?? null, teamBName: teams?.teamB ?? null };
+}
+
+function rideTeamsFromRow(
+  row: Pick<PublicRideRequestRow, "teamAName" | "teamBName">,
+): RideTeams | null {
+  return row.teamAName && row.teamBName ? { teamA: row.teamAName, teamB: row.teamBName } : null;
+}
 
 export function requestCompensationData(
   input: NonNullable<RideRequestCreateInput["compensationTerms"]>,
@@ -200,6 +213,7 @@ export function serializePublicRideRequest(row: PublicRideRequestRow): PublicRid
     note: row.note,
     matchDayLeg: row.matchDayLeg ?? null,
     endpointPolicy: row.endpointPolicy ?? null,
+    teams: rideTeamsFromRow(row),
     expiresAt: row.expiresAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

@@ -7,6 +7,7 @@ import type {
 } from "@hooma/contracts/rides";
 import { RideError } from "../../shared/domain/ride-error.js";
 import { isDriverSelectionRequest } from "../../shared/domain/ride-request-response-policy.js";
+import { resolveRideRequestTeams } from "../domain/ride-request-teams.js";
 import type { RideCommunityMembershipReader } from "../../shared/application/ride-community-membership.reader.js";
 import {
   createRideOnce,
@@ -116,11 +117,16 @@ export class RideRequestService {
       destinationEventType: destination.eventType,
       pickup,
     });
+    const teams = resolveRideRequestTeams(
+      { matchDayLeg: input.matchDayLeg ?? null, destination: input.destination, pickup },
+      input.teams,
+    );
     await this.validateAudienceCommand(requesterUserId, input.audience);
     return withRidePolicy(() =>
       this.requests.create(requesterUserId, {
         ...input,
         ...requestPickupWriteFields(pickup),
+        teams: teams ?? null,
         creation,
       } satisfies RideRequestCreateRecord),
     );
@@ -135,12 +141,20 @@ export class RideRequestService {
     const state = await this.requests.getJourneyState(rideRequestId, requesterUserId);
     if (!state) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
     if (input.audience) await this.validateAudienceCommand(requesterUserId, input.audience);
-    const { pickupLocation, ...fields } = input;
+    const { pickupLocation, teams: teamsInput, ...fields } = input;
     const pickup = await this.journey.checkJourneyUpdate(state, {
       context: input.context,
       destination: input.destination,
       pickup: pickupLocation,
     });
+    const teams = resolveRideRequestTeams(
+      {
+        matchDayLeg: state.matchDayLeg,
+        destination: input.destination ?? state.destination,
+        pickup,
+      },
+      teamsInput,
+    );
     const pickupWrite =
       pickupLocation !== undefined && pickup ? requestPickupWriteFields(pickup) : {};
 
@@ -148,6 +162,7 @@ export class RideRequestService {
       const updated = await this.requests.update(rideRequestId, requesterUserId, {
         ...fields,
         ...pickupWrite,
+        teams,
       } satisfies RideRequestUpdateRecord);
       if (!updated) {
         throw new RideError(
