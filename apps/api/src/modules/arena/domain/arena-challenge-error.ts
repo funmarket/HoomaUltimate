@@ -7,13 +7,15 @@ export type ArenaChallengeErrorCode =
   | "ARENA_RESULT_ACTION_UNAVAILABLE"
   | "ARENA_CHALLENGE_IN_PAST"
   | "ARENA_RESULT_INVALID"
+  | "ARENA_RESULT_PHOTO_INVALID"
+  | "ARENA_RESULT_PHOTO_UNAVAILABLE"
   | "ARENA_RIVALRY_NOT_AVAILABLE";
 
 export class ArenaChallengeError extends Error {
   override readonly name = "ArenaChallengeError";
 
   constructor(
-    readonly status: 400 | 404 | 409,
+    readonly status: 400 | 404 | 409 | 413 | 415 | 503,
     readonly code: ArenaChallengeErrorCode,
     message: string,
   ) {

@@ -992,3 +992,13 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **Alternatives:** forwarding `/gamers` was refused by the owner. Keeping the gaming screens for unfinished matches was refused because it keeps the second system. Storing the Passport in Identity was refused because it is sporting data that only Arena shows. Storing video was refused; a highlight links to where the video already is.
 
 **Consequences:** one additive migration (`20261226090000_arena_athlete_passport`). Unfinished gaming challenges can no longer be finished; their number is read before the release. Gaming tables and enum values stay in the database as history. The API is released first, then the Worker, then the web app; an app left open needs one reload.
+
+## ADR-098 — Arena keeps the gaming result check: two reports with photos, and an admin for disputes
+
+**Decision (25 December 2026; Product Owner):** removing Gamers must not lose how results were checked. Arena takes over all of it.
+
+**How:** each athlete reports the score with a photo. Matching reports confirm it, a lone report counts after 24 hours (gaming matches waited 30 minutes), and reports that differ go to a platform admin who accepts one or voids the challenge. This replaces confirm-or-dispute.
+
+**Alternatives:** keeping confirm-or-dispute was refused because a silent opponent blocked the result and a dispute ended with no winner. The EA FC room code was not carried over because only video games use it.
+
+**Consequences:** one additive migration (`20261226100000_arena_result_reports`) and object storage is now needed to report a result. The API is released before the web app; an app left open needs one reload.

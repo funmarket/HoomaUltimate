@@ -188,14 +188,11 @@ function notificationDetail(
   if (item.type === "ARENA_CHALLENGE_EXPIRED")
     return t("detailArenaChallengeExpired", "A pending sporting challenge expired.");
   if (item.type === "ARENA_RESULT_PROPOSED")
-    return t("detailArenaResultProposed", "A participant submitted a result for your challenge.");
+    return t("detailArenaResultProposed", "The other athlete sent a result. Send yours.");
   if (item.type === "ARENA_RESULT_CONFIRMED")
-    return t("detailArenaResultConfirmed", "The proposed sporting result was confirmed.");
+    return t("detailArenaResultConfirmed", "The result of your challenge is confirmed.");
   if (item.type === "ARENA_RESULT_DISPUTED")
-    return t(
-      "detailArenaResultDisputed",
-      "The proposed sporting result was disputed and remains unresolved.",
-    );
+    return t("detailArenaResultDisputed", "The two results differ. A HOOMA admin will decide.");
   if (item.type === "TEAM_MEMBERSHIP_REMOVED")
     return t("detailTeamMembershipRemoved", "A Team manager ended your membership.");
   if (item.type === "MODERATION_SANCTION_CLEARED") {

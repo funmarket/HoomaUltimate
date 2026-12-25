@@ -11,9 +11,9 @@ const statusLabels: Record<ArenaChallengeStatus, string> = {
   DECLINED: "Declined",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
-  RESULT_PENDING: "Result needs confirmation",
+  RESULT_PENDING: "Waiting for both results",
   COMPLETED: "Confirmed result",
-  DISPUTED: "Disputed · no winner recorded",
+  DISPUTED: "Disputed · waiting for an admin",
 };
 
 /** One of the member's own challenges: the two athletes, what can be done now, and the details. */

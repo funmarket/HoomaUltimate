@@ -117,7 +117,7 @@ export function MyChallenges({
       arrive(
         challenge,
         start.kind === "RESULT"
-          ? "Result sent. The other athlete must confirm it."
+          ? "Result sent."
           : `${start.kind === "COUNTER" ? "Suggestion" : "Challenge"} sent to @${challenge.challenged.username}.`,
       ),
     (challenge) => arrive(challenge, "This challenge is still waiting."),

@@ -353,6 +353,7 @@ function ProposeForm({
 }
 
 const PASSED = "Pick a time that has not passed";
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
 /** When and where, as typed. Null when that time has passed. */
 function readMeeting(form: HTMLFormElement) {
@@ -455,6 +456,7 @@ function ResultForm({
   const { api, pending, error, setError, send } = useSend(onDone, "Unable to save this result");
   const [typed, setTyped] = useState<Typed>({ challenger: blank, challenged: blank });
   const [winner, setWinner] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
   const edit = (side: Side, change: Partial<Typed[Side]>) =>
     setTyped((current) => ({ ...current, [side]: { ...current[side], ...change } }));
   const score = (side: Side) =>
@@ -469,7 +471,11 @@ function ResultForm({
       setError(measure === "TIME" ? "Enter a time for each athlete" : "Check these results");
       return;
     }
-    void send(() => api.submitResult(challenge.id, scores));
+    if (!photo || photo.size > PHOTO_MAX_BYTES) {
+      setError("Add a photo of at most 5 MB");
+      return;
+    }
+    void send(() => api.submitResult(challenge.id, scores, photo));
   }
 
   const field = (side: Side, key: "minutes" | "value", label: string, max: number) => (
@@ -540,7 +546,19 @@ function ResultForm({
               </div>
             ))
           )}
-          <p className="play-hint">It counts once the other athlete confirms it.</p>
+          <label className="play-field">
+            <span>Photo that shows the result</span>
+            <input
+              className="play-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setPhoto(event.target.files?.[0] ?? null)}
+            />
+          </label>
+          <p className="play-hint">
+            It counts when their result matches. If they send nothing within 24 hours, yours counts.
+            Only HOOMA admins see the photos.
+          </p>
         </PlayStep>
       </PlayStepFlow>
     </form>

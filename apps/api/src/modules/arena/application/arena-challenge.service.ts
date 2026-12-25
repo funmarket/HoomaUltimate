@@ -3,14 +3,12 @@ import {
   arenaChallengeSchema,
   arenaRivalrySummarySchema,
   arenaRules,
-  arenaScoresAllowed,
   type ArenaChallenge,
   type ArenaChallengeCounter,
   type ArenaChallengeCreate,
   type ArenaChallengePage,
   type ArenaChallengeStatus,
   type ArenaChallengeVisibility,
-  type ArenaResultProposalRespond,
 } from "@hooma/contracts/arena";
 import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
 import { ArenaChallengeError } from "../domain/arena-challenge-error.js";
@@ -26,9 +24,9 @@ const publicStatus: Record<ArenaChallengeStatus, string> = {
   DECLINED: "Declined",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
-  RESULT_PENDING: "Result needs confirmation",
+  RESULT_PENDING: "Waiting for both results",
   COMPLETED: "Confirmed result",
-  DISPUTED: "Disputed — no winner recorded",
+  DISPUTED: "Disputed — waiting for an admin",
 };
 
 export class ArenaChallengeService {
@@ -38,7 +36,7 @@ export class ArenaChallengeService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  private async serialize(record: ArenaChallengeRecord, viewerId: string): Promise<ArenaChallenge> {
+  async serialize(record: ArenaChallengeRecord, viewerId: string): Promise<ArenaChallenge> {
     const identities = await this.identity.readAuthorizedParticipants([
       record.challengerUserId,
       record.challengedUserId,
@@ -89,6 +87,8 @@ export class ArenaChallengeService {
         createdAt: proposal.createdAt.toISOString(),
         respondedAt: proposal.respondedAt?.toISOString() ?? null,
       })),
+      resultDueAt: record.resultDueAt?.toISOString() ?? null,
+      resolution: record.resolution,
       createdAt: record.createdAt.toISOString(),
       expiresAt: record.expiresAt.toISOString(),
       respondedAt: record.respondedAt?.toISOString() ?? null,
@@ -243,54 +243,6 @@ export class ArenaChallengeService {
         409,
         "ARENA_CHALLENGE_STATE_CONFLICT",
         "Challenge action is unavailable",
-      );
-    return this.serialize(record, viewerId);
-  }
-
-  async submitResult(
-    viewerId: string,
-    challengeId: string,
-    scores: { challengerScore: number; challengedScore: number },
-  ) {
-    const { ruleSet } = await this.getMine(viewerId, challengeId);
-    if (!arenaScoresAllowed(ruleSet, scores.challengerScore, scores.challengedScore)) {
-      throw new ArenaChallengeError(
-        400,
-        "ARENA_RESULT_INVALID",
-        "This result does not fit the agreed challenge",
-      );
-    }
-    const record = await this.repository.submitResult({
-      challengeId,
-      actorUserId: viewerId,
-      ...scores,
-      now: this.now(),
-    });
-    if (!record)
-      throw new ArenaChallengeError(
-        409,
-        "ARENA_RESULT_ACTION_UNAVAILABLE",
-        "Result proposal is unavailable",
-      );
-    return this.serialize(record, viewerId);
-  }
-
-  async respondToResult(
-    viewerId: string,
-    challengeId: string,
-    response: ArenaResultProposalRespond,
-  ) {
-    const record = await this.repository.respondToResult({
-      challengeId,
-      actorUserId: viewerId,
-      ...response,
-      now: this.now(),
-    });
-    if (!record)
-      throw new ArenaChallengeError(
-        409,
-        "ARENA_RESULT_ACTION_UNAVAILABLE",
-        "Result response is unavailable",
       );
     return this.serialize(record, viewerId);
   }

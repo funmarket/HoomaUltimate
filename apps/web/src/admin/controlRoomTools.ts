@@ -8,7 +8,15 @@ import type { AdminIconName } from "./AdminIcons";
  * which existing tools are offered.
  */
 export type ControlRoomToolId =
-  "inbox" | "reviews" | "people" | "communities" | "banners" | "access" | "audit" | "driver-safety";
+  | "inbox"
+  | "reviews"
+  | "people"
+  | "disputes"
+  | "communities"
+  | "banners"
+  | "access"
+  | "audit"
+  | "driver-safety";
 
 export type ReviewQueueId = "places" | "place-ownership" | "gear-up" | "pitch";
 
@@ -96,6 +104,13 @@ export function controlRoomToolsFor(authority: ControlRoomAuthority): readonly C
         path: "rides/driver-card",
         label: "Ride safety & Driver Cards",
         hint: "Private reports and display review",
+        icon: "moderation",
+      },
+      {
+        id: "disputes",
+        path: "disputes",
+        label: "Challenge disputes",
+        hint: "Arena result photos",
         icon: "moderation",
       },
       {

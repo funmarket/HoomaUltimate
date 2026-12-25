@@ -37,7 +37,17 @@ test("an athlete proposes a run on one screen, then sends how it ended", async (
     resultProposals: [],
   } as unknown as ArenaChallenge;
   const { view, rtl, path, state } = await openArena(me, "/arena/catalogue/run", (url, init) => {
-    if (init?.method === "POST") posts.push({ url, body: JSON.parse(String(init.body)) });
+    if (init?.method === "POST")
+      posts.push({
+        url,
+        // A result report sends its scores as headers and its photo as the body.
+        body:
+          typeof init.body === "string"
+            ? JSON.parse(init.body)
+            : ["challenger", "challenged"].map((side) =>
+                Number(new Headers(init.headers).get(`x-hooma-${side}-score`)),
+              ),
+      });
     if (url.includes("/public/")) return { items: [], nextCursor: null };
     return url.endsWith("/challenges") && init?.method !== "POST"
       ? { items: [saved], nextCursor: null }
@@ -77,9 +87,12 @@ test("an athlete proposes a run on one screen, then sends how it ended", async (
   await type("Ana, seconds", "0");
   await type("Bo, minutes", "26");
   await type("Bo, seconds", "40");
+  rtl.fireEvent.change(await view.findByLabelText("Photo that shows the result"), {
+    target: { files: [new window.File(["x"], "finish.jpg", { type: "image/jpeg" })] },
+  });
   await tap("Send result");
-  await view.findByText("Result sent. The other athlete must confirm it.");
-  assert.deepEqual(posts[1]?.body, { challengerScore: 1500, challengedScore: 1600 });
+  await view.findByText("Result sent.");
+  assert.deepEqual(posts[1]?.body, [1500, 1600]);
   rtl.cleanup();
 });
 

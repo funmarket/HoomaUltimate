@@ -18,6 +18,12 @@ export function ChallengeActions({
   const proposal = status === "RESULT_PENDING" ? challenge.resultProposals.at(-1) : undefined;
   const plain = "hooma-touch-action";
   const primary = `${plain} ${plain}--primary`;
+  const due = challenge.resultDueAt
+    ? new Date(challenge.resultDueAt).toLocaleString([], {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "";
   return (
     <div className="arena-challenge-actions">
       {invited ? (
@@ -88,7 +94,7 @@ export function ChallengeActions({
       {proposal?.submittedByRole === viewerRole ? (
         <>
           <p className="arena-challenge-ask">
-            Waiting for the other athlete to confirm this result.
+            Waiting for the other athlete’s result.{due ? ` Yours counts after ${due}.` : ""}
           </p>
           <button
             type="button"
@@ -98,36 +104,18 @@ export function ChallengeActions({
             Correct the result
           </button>
         </>
-      ) : canAct && proposal?.status === "PENDING_CONFIRMATION" ? (
+      ) : canAct && proposal ? (
         <>
           <p className="arena-challenge-ask">
-            The other athlete sent this result. Confirm it, or dispute it if it is wrong.
+            The other athlete sent a result. Send yours with your photo.
+            {due ? ` After ${due}, theirs counts.` : ""}
           </p>
           <button
             type="button"
             className={primary}
-            disabled={busy}
-            onClick={() =>
-              perform(
-                () => api.respondToResult(id, { revision: proposal.revision, action: "CONFIRM" }),
-                "Result confirmed.",
-              )
-            }
+            onClick={() => begin({ kind: "RESULT", challenge })}
           >
-            Confirm result
-          </button>
-          <button
-            type="button"
-            className={`${plain} ${plain}--danger`}
-            disabled={busy}
-            onClick={() =>
-              perform(
-                () => api.respondToResult(id, { revision: proposal.revision, action: "DISPUTE" }),
-                "Dispute recorded. No winner is assigned.",
-              )
-            }
-          >
-            Dispute result
+            Send your result
           </button>
         </>
       ) : null}

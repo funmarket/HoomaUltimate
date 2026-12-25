@@ -70,8 +70,11 @@ export function scoreText(ruleSet: ArenaRuleSet, score: number, other: number): 
 type Named = Pick<ArenaChallenge["challenger"], "nickname" | "displayName">;
 
 export function resultText(challenge: ArenaChallenge): string | undefined {
-  const latest = challenge.resultProposals.at(-1);
-  return latest && scoresText(challenge, latest);
+  // Two different reports are no result until an admin accepts one.
+  if (challenge.status === "DISPUTED" || challenge.status === "CANCELLED") return undefined;
+  const reports = challenge.resultProposals;
+  const counted = reports.find(({ status }) => status === "CONFIRMED") ?? reports.at(-1);
+  return counted && scoresText(challenge, counted);
 }
 
 /** Both results in one line, with who won. */

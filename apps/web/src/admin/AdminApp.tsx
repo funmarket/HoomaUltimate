@@ -19,12 +19,14 @@ import {
   type PublicCommunitySummary,
   type PublicTeamSummary,
 } from "@hooma/frontend/shell";
+import { createArenaDisputeApi } from "@hooma/frontend/entries/arena";
 import { AccessManagers, MANAGER_CAPABILITIES } from "./AccessManagers";
 import { AdminActionInbox } from "./AdminActionInbox";
 import { AdminIcon } from "./AdminIcons";
 import { AdminSelect } from "./AdminSelect";
+import { ArenaDisputeConsole } from "./ArenaDisputeConsole";
 import { AuditArchive, PlatformSnapshot, type AuditArchiveFilters } from "./AuditArchive";
-import { ControlRoomHome, type AttentionItem } from "./ControlRoomHome";
+import { ControlRoomHome, type AttentionItem, type AttentionLoadState } from "./ControlRoomHome";
 import { ControlRoomShell, ControlRoomWorkspace, authorityLabel } from "./ControlRoomShell";
 import {
   LEGACY_SECTION_PATHS,
@@ -445,6 +447,10 @@ export function AdminApp() {
     "gear-up": "loading",
     pitch: "loading",
   });
+  const [disputeQueue, setDisputeQueue] = useState<{
+    state: AttentionLoadState;
+    count: number | null;
+  }>({ state: "loading", count: null });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pendingDecision, setPendingDecision] = useState<{ queue: QueueName; id: string } | null>(
@@ -551,6 +557,16 @@ export function AdminApp() {
 
   async function refreshAuditIfLoaded() {
     if (loadedModules.current.has("audit")) await Promise.all([loadOverview(), loadAudit()]);
+  }
+
+  async function loadDisputeCount() {
+    setDisputeQueue({ state: "loading", count: null });
+    try {
+      const { items } = await createArenaDisputeApi(transport).list();
+      setDisputeQueue({ state: "ready", count: items.length });
+    } catch {
+      setDisputeQueue({ state: "error", count: null });
+    }
   }
 
   async function loadEntities() {
@@ -719,7 +735,12 @@ export function AdminApp() {
     // Identity-owned endpoint still owns the query; the administrator starts it explicitly.
 
     if (currentAccess.isPlatformOwner) {
-      tasks.push(loadQueue("places"), loadQueue("place-ownership"), loadQueue("gear-up"));
+      tasks.push(
+        loadQueue("places"),
+        loadQueue("place-ownership"),
+        loadQueue("gear-up"),
+        loadDisputeCount(),
+      );
     }
 
     if (allowed("REVIEW_PITCH_APPLICATIONS")) {
@@ -835,6 +856,7 @@ export function AdminApp() {
     );
   }
 
+  const canViewAudit = can("VIEW_AUDIT");
   const canManageAdminIssues = can("MANAGE_ADMIN_ISSUES");
   const tools = controlRoomToolsFor(access);
   const toolIds = new Set<ControlRoomToolId>(tools.map((tool) => tool.id));
@@ -848,6 +870,14 @@ export function AdminApp() {
       state: queueStates[queue],
       path: `reviews/${queue}`,
       toolId: "reviews",
+    });
+  }
+  if (toolIds.has("disputes")) {
+    attentionItems.push({
+      label: "Challenge disputes",
+      ...disputeQueue,
+      path: "disputes",
+      toolId: "disputes",
     });
   }
   if (canManageAdminIssues) {
@@ -960,6 +990,23 @@ export function AdminApp() {
                   onRevokeSessions={revokeAdminUserSessions}
                   onSanction={sanctionAdminUser}
                   onClearSanction={clearAdminUserSanction}
+                />
+              </ControlRoomWorkspace>
+            }
+          />
+        ) : null}
+
+        {toolIds.has("disputes") ? (
+          <Route
+            path="disputes"
+            element={
+              <ControlRoomWorkspace title="Challenge disputes">
+                <ArenaDisputeConsole
+                  onQueue={(state, count) => setDisputeQueue({ state, count })}
+                  onResolved={async () => {
+                    await refreshAuditIfLoaded();
+                    if (canViewAudit || canManageAdminIssues) await loadAdminIssues();
+                  }}
                 />
               </ControlRoomWorkspace>
             }

@@ -6,9 +6,8 @@ import type {
   ArenaChallengeVisibility,
   ArenaRivalrySummary,
   ArenaResultProposalCreate,
-  ArenaResultProposalRespond,
 } from "@hooma/contracts/arena";
-import { request, type HoomaTransport } from "../../http";
+import { request, requestBinary, type HoomaTransport } from "../../http";
 
 const path = "/api/v1/arena/challenges";
 
@@ -46,16 +45,20 @@ export function createArenaChallengeApi(transport: HoomaTransport) {
         method: "POST",
         body: JSON.stringify(input),
       }),
-    submitResult: (id: string, input: ArenaResultProposalCreate) =>
-      request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/results`, {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    respondToResult: (id: string, input: ArenaResultProposalRespond) =>
-      request<ArenaChallenge>(
+    /** The scores travel as headers, the photo that shows them as the body. */
+    submitResult: (id: string, scores: ArenaResultProposalCreate, photo: File) =>
+      requestBinary<ArenaChallenge>(
         transport,
-        `${path}/${encodeURIComponent(id)}/results/${input.revision}/respond`,
-        { method: "POST", body: JSON.stringify({ action: input.action }) },
+        `${path}/${encodeURIComponent(id)}/results`,
+        photo,
+        photo.type,
+        {
+          method: "POST",
+          headers: {
+            "x-hooma-challenger-score": String(scores.challengerScore),
+            "x-hooma-challenged-score": String(scores.challengedScore),
+          },
+        },
       ),
   };
 }

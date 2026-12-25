@@ -2,7 +2,10 @@ import { createTournamentInvitationNotificationHandler } from "./notifications/t
 import { createTeamActivityNotificationHandler } from "./notifications/team-activity-notification.js";
 import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
 import { createArenaChallengeNotificationHandler } from "./notifications/arena-challenge-notification.js";
-import { expireDueArenaChallenges } from "./arena/arena-challenge-expiry.js";
+import {
+  expireDueArenaChallenges,
+  settleOverdueArenaResults,
+} from "./arena/arena-challenge-expiry.js";
 import {
   TEAM_GAME_CHECK_IN_REMINDER_TOPIC,
   TEAM_GAME_NOTIFICATION_TOPIC,
@@ -393,6 +396,8 @@ async function runArenaChallengeExpiry(): Promise<void> {
   try {
     const result = await expireDueArenaChallenges(database);
     if (result.expiredChallenges > 0) console.log("Arena challenge expiry completed", result);
+    const reports = await settleOverdueArenaResults(database);
+    if (reports.settledResults > 0) console.log("Arena results settled", reports);
   } catch (error) {
     console.error("Arena challenge expiry failed", error);
   } finally {

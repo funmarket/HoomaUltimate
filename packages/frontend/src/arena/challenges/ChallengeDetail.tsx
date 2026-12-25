@@ -54,7 +54,7 @@ export function ChallengeDetail(own: OwnChallenge) {
         <p role="status">Paused until you both have this sport in your Arena sports again.</p>
       ) : null}
       {status === "DISPUTED" ? (
-        <p role="status">This disagreement remains unresolved. No winner is recorded.</p>
+        <p role="status">The two results differ. A HOOMA admin looks at the photos and decides.</p>
       ) : null}
       {status === "COMPLETED" ? <HeadToHead {...own} opponent={opponent.username} /> : null}
       {status === "PENDING" ? (

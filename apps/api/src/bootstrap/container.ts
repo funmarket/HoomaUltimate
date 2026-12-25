@@ -157,6 +157,8 @@ import { TrainingService } from "../modules/training/application/training.servic
 import { PrismaTrainingRepository } from "../modules/training/infrastructure/prisma-training.repository.js";
 import { ArenaChallengeService } from "../modules/arena/application/arena-challenge.service.js";
 import { PrismaArenaChallengeRepository } from "../modules/arena/infrastructure/prisma-arena-challenge.repository.js";
+import { ArenaResultService } from "../modules/arena/application/arena-result.service.js";
+import { PrismaArenaResultRepository } from "../modules/arena/infrastructure/prisma-arena-result.repository.js";
 import { ArenaPublicService } from "../modules/arena/application/arena-public.service.js";
 import { ArenaPassportPictures } from "../modules/arena/application/arena-passport-pictures.js";
 import { ArenaPassportService } from "../modules/arena/application/arena-passport.service.js";
@@ -585,6 +587,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     new PrismaArenaChallengeRepository(database),
     arenaIdentityReader,
   );
+  const arenaResultService = new ArenaResultService(
+    new PrismaArenaResultRepository(database, new PrismaAuditWriter(database)),
+    arenaChallengeService,
+    arenaIdentityReader,
+    storage,
+    platformAdminService,
+  );
   const arenaPassportRepository = new PrismaArenaPassportRepository(database);
   const arenaPassportService = new ArenaPassportService(
     arenaPassportRepository,
@@ -874,6 +883,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     trainingService,
     arenaChallengeService,
     arenaPassportService,
+    arenaResultService,
     arenaPublicService,
     playService,
     requestService,

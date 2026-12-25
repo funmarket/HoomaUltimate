@@ -5,8 +5,10 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { memoryStorage, sendReport } from "./arena-report.fixture.js";
 
 const config = loadApiConfig({
+  MEDIA_STORAGE_SCOPE: "staging",
   ...process.env,
   NODE_ENV: "test",
   WEB_ORIGIN: "http://localhost:5173",
@@ -14,7 +16,10 @@ const config = loadApiConfig({
   TELEGRAM_BOT_TOKEN: "integration-test-token",
 });
 const db = getDatabaseClient();
-const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+const server = createApp(config, createContainer(config, { objectStorage: memoryStorage })).listen(
+  0,
+  "127.0.0.1",
+);
 const json = { "content-type": "application/json", origin: config.WEB_ORIGIN };
 const suffix = randomUUID().slice(0, 8);
 let base = "";
@@ -265,11 +270,20 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
   };
   assert.deepEqual(await cards(), [agreed], "no time, place or member id");
 
-  await post(fay.cookie, `/${id}/results`, { challengerScore: 1200, challengedScore: 1300 });
+  const report = async (cookie: string, challengerScore: number, challengedScore: number) => {
+    const { port } = server.address() as { port: number };
+    const response = await sendReport(
+      `http://127.0.0.1:${port}/api/v1/arena/challenges/${id}/results`,
+      { origin: config.WEB_ORIGIN, cookie },
+      { challengerScore, challengedScore },
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+  };
+  await report(fay.cookie, 1200, 1300);
   assert.deepEqual(await cards(), [agreed], "an unconfirmed result is nobody else's business");
   // Corrected before it was confirmed: only the last one counts.
-  await post(fay.cookie, `/${id}/results`, { challengerScore: 1250, challengedScore: 1300 });
-  await post(gus.cookie, `/${id}/results/2/respond`, { revision: 2, action: "CONFIRM" });
+  await report(fay.cookie, 1250, 1300);
+  await report(gus.cookie, 1250, 1300);
   const done = {
     ...agreed,
     state: "COMPLETED",

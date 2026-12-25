@@ -108,6 +108,14 @@ model ArenaEnrollmentSport {
 }
 
 // An ordinary two-user sporting encounter; Gamers and Tournaments remain separate owners.
+/// How a result was settled.
+enum ArenaResultResolution {
+  MATCHED_REPORTS
+  SINGLE_REPORT_TIMEOUT
+  ADMIN_ACCEPTED_REPORT
+  ADMIN_VOID
+}
+
 model ArenaChallenge {
   id                 String                  @id @default(cuid())
   sport              AthletesSport
@@ -126,6 +134,11 @@ model ArenaChallenge {
   expiresAt          DateTime
   respondedAt        DateTime?
   cancelledAt        DateTime?
+  /// When a lone result report starts to count.
+  resultDueAt        DateTime?
+  resolution         ArenaResultResolution?
+  resolvedAt         DateTime?
+  moderatorNotes     String?
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
   challenger         User                    @relation("ArenaChallengeChallenger", fields: [challengerUserId], references: [id], onDelete: Cascade)
@@ -136,6 +149,7 @@ model ArenaChallenge {
   @@index([challengedUserId, status, createdAt])
   @@index([sport, pairKey, status])
   @@index([visibility, respondedAt, id])
+  @@index([status, resultDueAt])
 }
 
 // Immutable revisions preserve exactly which proposed scores a participant confirmed or disputed.
@@ -150,6 +164,9 @@ model ArenaChallengeResultProposal {
   status                     ArenaResultProposalStatus    @default(PENDING_CONFIRMATION)
   respondedByUserId          String?
   respondedAt                DateTime?
+  /// The reporter's private photo. Only platform admins read it, to settle a dispute.
+  proofObjectKey             String?
+  proofContentType           String?
   createdAt                  DateTime                      @default(now())
   challenge                  ArenaChallenge                @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   submittedBy                User                          @relation("ArenaChallengeResultSubmitter", fields: [submittedByUserId], references: [id], onDelete: Cascade)
