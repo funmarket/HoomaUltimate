@@ -110,7 +110,6 @@ There must be one authoritative owner for each durable concept, including:
 - Place;
 - payment state;
 - ULTRAS group;
-- Gamer squad;
 - Whistle metadata;
 - media metadata.
 
@@ -150,7 +149,7 @@ HOOMA | Teams | Pitch | Places | Ride | Requests
 
 The visible Home label is `Places` for canonical Places discovery at `/places`. The source may retain an internal `spots` identifier for that gateway; that internal id does not create a second venue domain and does not make `Spots` the current visible Home label. Watch may still use `Spots` as Watch-owned product language independently.
 
-Gamers, ULTRAS, FundMe and Donations are not separate Home discovery gateways in the current IA. FundMe and Donations live inside the HOOMA Help/Requests family at `/requests/fundme` and `/requests/donations`; their richer domain behavior must still come only from their own authorized slices and must never be faked by frontend-only state.
+ULTRAS, FundMe and Donations are not separate Home discovery gateways in the current IA. FundMe and Donations live inside the HOOMA Help/Requests family at `/requests/fundme` and `/requests/donations`; their richer domain behavior must still come only from their own authorized slices and must never be faked by frontend-only state.
 
 Ride exposes its Ride-owned gateway and real frontend routes through its current vertical slice. Requests may expose only behavior actually implemented by its Requests-owned slices. FundMe and Donations may expose only behavior actually implemented by their Fundraising- and Donations-owned slices. No Help surface may fake backend completion, listings, matching, claims, contributions, payments or persistence.
 
@@ -169,7 +168,7 @@ After successful creation, the canonical entity is discoverable in its own produ
 
 No flow may duplicate one created entity into another domain merely to make it appear in a feed.
 
-Gamers remains an existing independent product and route family, but it is not offered from the current Home gateway or HOOMA creation surface. FundMe is presented under Requests navigation and served by its independent Fundraising domain; Payments remains separately governed.
+Arena opens from Athletes and has no Home gateway of its own. FundMe is presented under Requests navigation and served by its independent Fundraising domain; Payments remains separately governed.
 
 ## 2.4 Athletes foundation
 
@@ -181,7 +180,7 @@ Current Athletes behavior includes public discovery/detail, create, update/archi
 
 Current Photo Board behavior is member-private and Founder-curated. Only an active `FOUNDER` membership in the same active Athletes community may upload or delete Photo Board photos. Active `MODERATOR` and `MEMBER` memberships may view but may not upload or delete. Outsiders, public/anonymous users, memberships from another Athletes community, and archived Athletes communities are denied active Photo Board access. Photo Board metadata is Athletes-owned durable PostgreSQL data, image bytes use shared object storage, and accepted JPEG/PNG/WebP uploads up to 5 MiB are normalized server-side through the shared `PHOTO_STANDARD` profile to the WebP `master` variant with a maximum 2048px edge and no enlargement before durable storage. Founder deletion removes the canonical Athletes Photo Board record and queues the existing Athletes object-reconciliation cleanup path; it does not create a generic Media or social-feed authority. The current Photo Board has no captions, likes/reactions, comments/replies, albums, manual ordering, moderator/member curation, or public board.
 
-The Athletes Calendar is member-private Athletes-owned schedule data for one `AthletesCommunity`; it does not reuse Event, Play, Watch, Pitch or Gamers lifecycle state. Active same-community `FOUNDER`, `MODERATOR` and `MEMBER` memberships may list Calendar entries through bounded interval-overlap ranges of at most 45 days, while only the active same-community `FOUNDER` may create, edit or cancel entries. Calendar entries require `endsAt > startsAt`, store a valid IANA timezone, and new-entry UI defaults that timezone from `Intl.DateTimeFormat().resolvedOptions().timeZone`, using `UTC` only when the runtime cannot provide a valid IANA timezone; no GPS/location permission is required. Cancellation is one-way and idempotent, cancelled entries remain visible, and archived communities, outsiders and cross-community memberships cannot access active Calendar content. Calendar reads use ordinary active-member authorization without taking the Athletes lifecycle row lock. Founder Calendar create/edit/cancel mutations reuse the existing Athletes community exclusive `FOR UPDATE` lifecycle lock and recheck active Founder authority inside the same transaction. Active same-community members may RSVP `GOING`, `MAYBE`, or `NOT_GOING`; one response exists per User/Calendar entry and changing status updates that response. RSVP writes use a shared `FOR SHARE` Athletes lifecycle guard, recheck active membership and same-community/non-cancelled Calendar scope in the same transaction, and may proceed concurrently with other shared RSVP writers while still conflicting with exclusive archive, member-removal, and Calendar-cancellation lifecycle writes. RSVP rows remain durable after membership ends, but current Going/Maybe/Not-going aggregate counts include only current active same-community memberships. Cancelled entries reject new RSVP changes and use the same current-active-member aggregate semantics rather than pretending the retained rows are a cancellation-time snapshot. Athletes Calendar RSVP remains separate from generic Event RSVP/waitlist state.
+The Athletes Calendar is member-private Athletes-owned schedule data for one `AthletesCommunity`; it does not reuse Event, Play, Watch, Pitch or Arena lifecycle state. Active same-community `FOUNDER`, `MODERATOR` and `MEMBER` memberships may list Calendar entries through bounded interval-overlap ranges of at most 45 days, while only the active same-community `FOUNDER` may create, edit or cancel entries. Calendar entries require `endsAt > startsAt`, store a valid IANA timezone, and new-entry UI defaults that timezone from `Intl.DateTimeFormat().resolvedOptions().timeZone`, using `UTC` only when the runtime cannot provide a valid IANA timezone; no GPS/location permission is required. Cancellation is one-way and idempotent, cancelled entries remain visible, and archived communities, outsiders and cross-community memberships cannot access active Calendar content. Calendar reads use ordinary active-member authorization without taking the Athletes lifecycle row lock. Founder Calendar create/edit/cancel mutations reuse the existing Athletes community exclusive `FOR UPDATE` lifecycle lock and recheck active Founder authority inside the same transaction. Active same-community members may RSVP `GOING`, `MAYBE`, or `NOT_GOING`; one response exists per User/Calendar entry and changing status updates that response. RSVP writes use a shared `FOR SHARE` Athletes lifecycle guard, recheck active membership and same-community/non-cancelled Calendar scope in the same transaction, and may proceed concurrently with other shared RSVP writers while still conflicting with exclusive archive, member-removal, and Calendar-cancellation lifecycle writes. RSVP rows remain durable after membership ends, but current Going/Maybe/Not-going aggregate counts include only current active same-community memberships. Cancelled entries reject new RSVP changes and use the same current-active-member aggregate semantics rather than pretending the retained rows are a cancellation-time snapshot. Athletes Calendar RSVP remains separate from generic Event RSVP/waitlist state.
 
 The Founder may add, change, or clear an optional Calendar meeting point by explicitly confirming a complete point and readable label. Existing address-only plans continue to work. Active members of that Calendar can view the meeting point and open a private preview. Driving directions require an available approved provider and authorized access to the current plan. Calendar visibility grants no Ride authorization, and no location is shared automatically.
 
@@ -214,7 +213,13 @@ At minimum, the product routing contract supports:
 /pitch
 /places
 /teams
-/gamers
+/arena
+/arena/challenges
+/arena/challenges/:challengeId
+/arena/catalogue
+/arena/catalogue/:challenge
+/arena/training
+/arena/athletes/:username
 /requests
 /requests/fundme
 /requests/donations
@@ -520,7 +525,7 @@ Profile supports the canonical presentation data actually owned by Identity, inc
 - bio;
 - approved location/Houma presentation.
 
-Future product-specific presentation such as favorite club, ULTRAS identity or Gamer identity may appear when those owning domains are implemented, but must not be prematurely persisted inside an unrelated profile table.
+Future product-specific presentation such as favorite club or ULTRAS identity may appear when those owning domains are implemented, but must not be prematurely persisted inside an unrelated profile table.
 
 ## 6.2 Responsibilities and memberships
 
@@ -529,7 +534,6 @@ Profile projects real canonical relationships, such as:
 - My HOOMAs and Community role;
 - My Teams and Team role/responsibility;
 - future ULTRAS memberships/role when ULTRAS exists;
-- future Gamer Squad memberships/role when Gamers exists;
 - future owned/managed Places when Places ownership exists;
 - Platform Control Room entry only for an actual Platform Admin or an App Manager with at least one server-recognized delegated platform capability.
 
@@ -801,7 +805,7 @@ Play again (G6, owner correction 15 December 2026, superseding the automatic one
 
 Requirements:
 
-- an authenticated canonical HOOMA User may publish a player-looking post even if they belong to no Team, HOOMA Community, ULTRAS group or Gamer squad;
+- an authenticated canonical HOOMA User may publish a player-looking post even if they belong to no Team, HOOMA Community or ULTRAS group;
 - publication and intention are independent: the user publishes or withdraws the player card, and separately turns **Find a Game** and **Find a Team** on or off, so both may be active at once; turning one off never changes the other, and turning both off does not withdraw the card (a published card with neither active is neutral and offers no intention-dependent actions);
 - the post belongs to the canonical User and Play discovery domain, not to a fabricated Team, Community or Event;
 - public presentation uses only privacy-safe canonical User presentation data plus the deliberately published listing content;
@@ -830,7 +834,6 @@ When the owning domain exists, authorized leadership may publish a recruitment c
 - Team;
 - HOOMA Community;
 - ULTRAS group;
-- Gamer community/squad.
 
 A recruitment card communicates at minimum:
 
@@ -852,9 +855,9 @@ Rules:
 - approval must hand off to the owning domain's canonical membership/roster lifecycle rather than create a shadow Play membership;
 - Team approval resolves through Team membership/TeamPlayer rules;
 - HOOMA approval resolves through Community membership rules;
-- ULTRAS and Gamers resolve through their own membership domains once those domains actually exist;
+- ULTRAS resolves through its own membership domain once that domain actually exists;
 - Play is the discovery/recruitment surface, not a generic membership database;
-- ULTRAS/Gamers recruitment must not create placeholder records before their canonical domains exist.
+- ULTRAS recruitment must not create placeholder records before its canonical domain exists.
 
 This recruitment workflow does not by itself redefine every other direct join entry point. Any change to an owning domain's general join policy must be made explicitly in that domain rather than inferred from the existence of a Play recruitment card.
 
@@ -1064,7 +1067,6 @@ Approved Admin responsibilities include as the owning domains are implemented:
 - Pitch business/application review;
 - relevant content/report moderation;
 - official football-entity catalog management;
-- Gamer game-catalog management;
 - operational/audit visibility.
 
 Sensitive Admin writes create durable audit evidence without secrets or Whistle bodies.
@@ -1093,7 +1095,7 @@ Only current authorized members may access the future private ULTRAS Whistle Boa
 
 # 15A. Training card
 
-Every member has a private training card at `/gamers/training`, opened from Arena and from the Athlete Card. Only the athlete can read, change or delete it. It has no heart rate or other sensor feature.
+Every member has a private training card at `/arena/training`, the Training tab of Arena. Only the athlete can read, change or delete it. It has no heart rate or other sensor feature.
 
 - Arena offers training at home, a run outdoors and two routines that are new each week. Nothing is requested until one is opened. A visitor sees the home trainings and is asked to sign in to train.
 - Training at home needs no equipment. The athlete chooses who shows it (women or men), what for, how long and how hard; the phone remembers this and HOOMA never receives it. A routine starts with one tap, or opens to be changed first. An exercise can be swapped for another of the same muscles until something of it has counted.
@@ -1103,7 +1105,7 @@ Every member has a private training card at `/gamers/training`, opened from Aren
 - While training, a tap counts or pauses. Finishing a counted exercise without a tap records its target; leaving an exercise early keeps what was done.
 - Timers follow real time through a locked phone or a closed app. Going back never ends a training: it is offered again. A finished training is saved only when the athlete chooses to.
 - A training finished without a connection stays on the phone under that account and is sent the next time that account opens training online.
-- After Arena has been opened once with a signal, it opens and trains without one, for the account last confirmed on that phone. Without a signal every other page leads to Arena, which says so plainly. Nothing is sent until HOOMA confirms that same account, and signing out forgets it. With a signal, HOOMA always opens its newest version.
+- After Arena has been opened once with a signal, it opens and trains without one, for the account last confirmed on that phone. Without a signal every other page leads to Arena training, which says so plainly. Nothing is sent until HOOMA confirms that same account, and signing out forgets it. With a signal, HOOMA always opens its newest version.
 - Building your own offers forty exercises.
 - A member keeps up to 30 trainings and the newest 365 sessions. History keeps what was trained even after that training is changed or deleted.
 - People must not be led through a run of screens without a purpose: content that can be started comes first, and a form opens only when it is wanted (owner direction, 24 December 2026).
@@ -1124,47 +1126,29 @@ Two athletes agree on a sporting contest, do it in real life and record one resu
 - Every Arena form, My sports included, follows the form rule in §3.0.
 - Boxing and MMA forms say to fight only in a gym, with protection, and with a coach or referee in charge.
 - Whoever sends a challenge chooses who can see it: "Only us", already chosen, or "Everyone". It becomes public only when the invited athlete accepts it that way; they can also accept and keep it between the two. Either athlete can take a public challenge back to private at any time, and it stays private. A public challenge never shows its time or place (owner direction, 25 December 2026).
-- "Show me to athletes" in Gladiators is off until the athlete switches it on. Switched on, anyone, guests included, sees their name, photo, username, nickname and Arena sports. Switching it off or leaving Arena removes them at once. Banned and closed accounts are never listed.
-- Gladiators lists the athletes who chose to be shown, newest first, by sport. Each card offers Challenge and Whistle; a guest signs in first and returns to the athlete they chose.
+- "Show me to athletes" is off until the athlete switches it on in their Passport. Switched on, anyone, guests included, sees their Gladiator card and opens their Athlete Passport. Switching it off or leaving Arena removes both, pictures included, at once. Banned and closed accounts are never shown.
+- Gladiators shows the Gladiator cards of the athletes who chose to be shown, newest first, by sport. Your own comes first and only leads to your Passport. Another's opens their Passport; its two buttons are Challenge and Whistle. A guest signs in first and continues with the athlete they chose.
 - Challenges shows your own first, then the public ones across HOOMA without repeating yours. A guest sees only the public ones. A public card shows what was agreed, the two athletes and, once both confirmed it, the result; a result still waiting is never shown. Entering or confirming a result is on the card itself.
 
-At signup a member may choose "I'm an Athlete", pick sports and agree to save them privately. They then land on Arena, and their profile shows that they are an Athlete but not their sports. Signup no longer offers a gamer choice.
+At signup a member may choose "I'm an Athlete", pick sports and agree to save them privately. They then land on Arena, and their profile shows that they are an Athlete but not their sports.
 
 ---
 
-# 16. Gamers
+# 16. Arena and the Athlete Passport
 
-**Closed to new gaming challenges (owner decision, 24 December 2026):** no one can send a new gaming challenge. Existing gamer profiles, results and history stay, and challenges already sent can still be answered, played and finished. They are reached through "Gaming history & games" on Arena, and through the profile of members who are already gamers. Where the direction below describes sending challenges, this decision replaces it.
+Arena is part of HOOMA and opens from Athletes (owner decision, 25 December 2026; ADR-097). It replaced the former Gamers product completely: no gaming page, address, message, notice or profile badge remains, and an old `/gamers` address is not found.
 
-Gamers is an explicitly authorized independent domain. It must not reuse football Team identity, membership, challenge or authority tables.
-
-Approved product direction includes:
-
-- one persisted Gamers game catalog owned by PostgreSQL through the Gamers repository/service/API path;
-- authenticated users may contribute a legitimate missing game; user-contributed games are real `GamerGame` records, not a second frontend-only list;
-- obvious duplicate names are normalized/detected before create, while ambiguous matches are never silently merged;
-- Platform Admin is later catalog curation authority and may promote, rename, merge or deactivate invalid/spam entries; Admin is not the sole catalog creator and must not block legitimate user contribution;
-- one canonical HOOMA User may own at most one active GamerProfile per game;
-- GamerProfile stores only game-specific identity/participation data such as game handle and open-to-challenge state; canonical HOOMA display name/photo/bio remain owned by Identity;
-- first-class launch focus begins with EA SPORTS FC Mobile and Ludo/Ludo King, subject to exact product naming used by the implemented catalog;
-- game hub areas are `PLAYERS | SQUADS | ARENA | RANKINGS`;
-- player state must use truthful wording such as `OPEN TO WHISTLE`; do not invent `ONLINE` presence without a real presence source;
-- V1 challenges are 1v1 GamerProfile-to-GamerProfile within the same game;
-- self-challenge and cross-game challenge are forbidden, and duplicate unresolved pair/game challenges must be prevented safely;
-- accepted challenge is the canonical HOOMA Match Card unless a later proven persistence need requires a separate match identity;
-- gameplay happens outside HOOMA; the product must not pretend it observed external gameplay or require EA/Ludo APIs for V1 authenticity;
-- one participant reports a result and the opponent confirms or contests; screenshot evidence may assist but never lets one participant establish truth unilaterally;
-- only completed human-confirmed matches affect per-game ranking; disputed/unconfirmed matches have zero ranking effect;
-- ranking application must be idempotent and update both participants atomically with rating-history evidence;
-- `GamerSquad` is the one gaming team/community concept; do not create parallel `GamerTeam` and `GamerCommunity` membership systems;
-- a GamerSquad belongs to one game, supports optional logo/banner URLs, has a privacy-safe public page and a member-private HQ;
-- Squad membership references GamerProfile and uses scoped roles such as `LEADER | MEMBER`, never Gamer-scoped `ADMIN`;
-- the shared Whistle engine may enable `GAMER_SQUAD` only after explicit active Squad-membership authorization exists;
-- direct Gamer Whistle uses the shared Whistle engine only through the dedicated server-derived `GAMER_DIRECT` pair authorization contract; clients do not supply raw direct context identifiers;
-- there is no global Gamers Whistle feed and no parallel Gamer chat/message system;
-- Profile may later project real Gamer identities/Squad memberships from the Gamers domain rather than storing shadow copies in Identity.
-
-Current Gamers behavior is defined by this requirements contract, the consolidated decisions in `docs/DECISIONS.md`, the canonical model, and the implemented Gamers source/contracts/tests.
+- Arena has four tabs, each with its own address: Gladiators, Challenges, Catalogue and Training. Nothing in Arena is reached only by a small link. Back always goes one step up, and Gladiators goes back to Athletes.
+- The Gladiator card is a card, not a page: a dark sporting card like the Player card, with the photo, name, username, sports and HOOMA ID.
+- The Athlete Passport at `/arena/athletes/:username` is the one page about an athlete. It keeps the approved dark and red picture in every theme. In order: photo, name, sport and disciplines, username and city, "Open to opportunities", age, height and weight, Sporting profile, Performance, Highlights, About me and Additional details.
+- Sporting profile starts with SPORT, which shows every sport the athlete chose in My sports. Club, level, disciplines and languages follow.
+- Name, username and sports come from the account and My sports and are never typed again in the Passport.
+- Another athlete is offered "Contact athlete", which opens Whistle, and "Challenge", which opens the filled form. On their own Passport the athlete has "Edit Passport" instead, and edits one part at a time.
+- The birth date is optional and is only ever shown to the athlete. Age, and height and weight, are each shown only when the athlete switches them on.
+- When the birth date given is under 18, HOOMA never shows age, height, weight or city to others.
+- Results the athlete typed are marked "Self-reported". They are not Arena results and never rank anyone.
+- A highlight is a title, a cover picture and a link to YouTube, Instagram, TikTok or Facebook, up to four. HOOMA stores no video.
+- Leaving Arena hides the Passport and keeps it for a return.
 
 ---
 
@@ -1437,7 +1421,7 @@ A Whistle is accessible only through its approved server-side authorization cont
 Context identifiers may include:
 
 ```text
-COMMUNITY | EVENT | ATHLETES | TEAM | RIDE | ULTRAS | GAMER_SQUAD | GAMER_DIRECT | USER_DIRECT
+COMMUNITY | EVENT | ATHLETES | TEAM | RIDE | ULTRAS | USER_DIRECT
 ```
 
 The existence of an enum/context name does **not** mean the context is enabled.
@@ -1450,7 +1434,6 @@ Current enabled contexts are:
 - `EVENT` through the existing Event member-content authorization boundary;
 - `ATHLETES` through active Athletes member-content authorization;
 - `RIDE` through Ride-owned server-side read/post authorization for the valid Ride relationship/context;
-- `GAMER_DIRECT` through the dedicated Gamer-specific server-derived pair contract;
 - `USER_DIRECT` between two distinct authenticated canonical HOOMA Users through dedicated `/api/v1/whistles/users/:username` routes.
 
 For `USER_DIRECT`:
@@ -1464,7 +1447,7 @@ For `USER_DIRECT`:
 - changing a public username does not change an already-derived canonical User pair identity;
 - no DirectMessage, Conversation, inbox, pair, or parallel Whistle-body table is created for this capability.
 
-`TEAM`, `ULTRAS` and `GAMER_SQUAD` remain closed until their own authorization slices are deliberately implemented.
+`TEAM` and `ULTRAS` remain closed until their own authorization slices are deliberately implemented.
 
 ## 21.6 Notifications
 
@@ -1544,7 +1527,7 @@ Managed media follows the existing storage boundary:
 - Worker performs transforms/cleanup where the implemented media lifecycle requires it;
 - external image URLs may remain only where explicitly supported by that owning domain, not as a substitute for a designed upload system when managed upload is required.
 
-Ride and Gamers already depend on shared object-storage infrastructure for their managed media paths. That infrastructure must be configured and deployed honestly; the absence of a separately authorized generic `MediaAsset` domain is not permission to create a second storage system.
+Ride and other domains already depend on shared object-storage infrastructure for their managed media paths. That infrastructure must be configured and deployed honestly; the absence of a separately authorized generic `MediaAsset` domain is not permission to create a second storage system.
 
 Image processing may include validation, orientation, EXIF/GPS stripping, thumbnails/card/master variants, failure state and retry where the owning media lifecycle requires those operations.
 
@@ -1566,7 +1549,7 @@ Worker requirements:
 - logging without secrets/Whistle bodies;
 - health/startup verification.
 
-Approved/current use cases may include media cleanup, Telegram notification delivery, Event cleanup, Gamer reconciliation, Replay generation and other explicitly implemented background jobs. A Worker package existing in source is not the same as a deployed Worker process; deployment/runtime status must be verified separately.
+Approved/current use cases may include media cleanup, Telegram notification delivery, Event cleanup, Replay generation and other explicitly implemented background jobs. A Worker package existing in source is not the same as a deployed Worker process; deployment/runtime status must be verified separately.
 
 ---
 
@@ -1808,7 +1791,7 @@ When the product owner makes a newer explicit decision that conflicts with this 
 
 ## 34. PageBanner initial product contract
 
-PageBanner is an optional Platform Admin-managed `PAGE_TOP` banner surface for HOME, PLAY, WATCH, HOOMA, TEAMS, PITCH, PLACES, REQUESTS, GEAR_UP, RIDE, ATHLETES and ARENA (the Arena home at `/gamers`, added by the owner on 24 December 2026). Each page has one stable placement ID formed from its page name and `_TOP`; each placement may retain zero to three ordered slides. The private Admin control toggles a placement on or off without deleting its stored slides or metadata.
+PageBanner is an optional Platform Admin-managed `PAGE_TOP` banner surface for HOME, PLAY, WATCH, HOOMA, TEAMS, PITCH, PLACES, REQUESTS, GEAR_UP, RIDE, ATHLETES and ARENA (the four Arena tabs under `/arena`, added by the owner on 24 December 2026). Each page has one stable placement ID formed from its page name and `_TOP`; each placement may retain zero to three ordered slides. The private Admin control toggles a placement on or off without deleting its stored slides or metadata.
 
 **Page-top hero replacement (Product Owner decision, 2026-11-04):** The managed PageBanner is the only page-top hero on every placement; retired/native heroes are not fallbacks. During loading, disabled or empty placement, failed public reads, or failed image load/decode, the banner renders no hero, error message, shimmer or reserved placeholder, and regular page content begins without it. Page controls and actions remain independent of optional banner media. Only fully loaded/decoded managed slides may appear, displaying the entire uploaded artwork at its preserved aspect ratio without cropping, stretching or generated letterbox padding. PageBanner variants retain their existing master/display/mobile maximum bounds; existing previously padded objects require an explicit Admin artwork replacement to gain the new proportions. Manual navigation, slide order, click destinations, alt text and existing Admin/media lifecycle stay intact; automatic rotation remains off.
 

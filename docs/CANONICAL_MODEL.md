@@ -392,7 +392,7 @@ Rules:
 - Photo Board is separate from Whistle; Photo Board bytes are never stored in Redis and Whistle body/storage behavior is unchanged;
 - the current Photo Board has no captions, likes/reactions, comments/replies, albums, manual ordering, moderator/member curation, or public board;
 - Founder Photo Board deletion is scoped curation authority only and does not create a generic Media ownership model or social-feed lifecycle;
-- `AthletesCalendarEntry` and `AthletesCalendarRsvp` are private Athletes-owned schedule/attendance data and do not reuse Event, Play, Watch, Pitch, or Gamers lifecycle state;
+- `AthletesCalendarEntry` and `AthletesCalendarRsvp` are private Athletes-owned schedule/attendance data and do not reuse Event, Play, Watch, Pitch, or Arena lifecycle state;
 - active same-community FOUNDER, MODERATOR, and MEMBER memberships may list Calendar entries; only the active same-community FOUNDER may create, edit, or cancel them;
 - Calendar reads use ordinary active-member authorization and bounded interval-overlap queries without acquiring the Athletes lifecycle row lock;
 - Founder Calendar create/edit/cancel mutations reuse the existing Athletes community exclusive `FOR UPDATE` lifecycle lock and recheck active Founder authority inside the same transaction;
@@ -795,7 +795,7 @@ Current paid Event execution is not enabled until Payments exists. A request req
 
 ## PlayPlayerListing
 
-Player-looking discovery is a Play-owned durable concept separate from Event, Team, Community, and Gamers membership.
+Player-looking discovery is a Play-owned durable concept separate from Event, Team, Community, and Arena membership.
 
 ```text
 PlayPlayerListing
@@ -812,13 +812,13 @@ PlayPlayerListing
 Rules:
 
 - one canonical listing per User;
-- an authenticated canonical User may create/update/remove the listing even with no Team, Community, ULTRAS, or Gamer membership;
+- an authenticated canonical User may create/update/remove the listing even with no Team, Community, or ULTRAS membership;
 - public discovery is privacy-safe and projects only deliberately public listing state plus canonical UserPresentation fields;
 - `userId` is ownership data and is not exposed by the public listing projection;
 - display name, username, photo and bio remain owned by User/UserPresentation and are never duplicated into PlayPlayerListing;
 - updating reuses the same canonical listing rather than creating parallel posts; publication and each intention are set per field (never a whole-row replace), so changing one never overwrites another; withdrawing sets `isPublished = false` and keeps the intentions; a row first created by an intention change is unpublished;
 - only `isPublished` listings are discoverable or resolvable as invite and offer targets; `lookingFor` is dropped together with the compatibility adapter for older cached clients (the exclusive `PUT` and the derived `lookingFor` response field);
-- PlayPlayerListing does not create Event, Team, Community, GamerProfile, or shadow membership records.
+- PlayPlayerListing does not create Event, Team, Community, or shadow membership records.
 
 ## TeamPlayerOffer recruitment handoff
 
@@ -1029,7 +1029,7 @@ Whistle is one shared transient signal engine. PostgreSQL owns metadata only:
 WhistleMetadata
   id
   authorUserId
-  contextType        COMMUNITY | EVENT | TEAM | RIDE | RIDE_PARTICIPATION | RIDE_REQUEST_RESPONSE | ULTRAS | GAMER_SQUAD | GAMER_DIRECT | USER_DIRECT
+  contextType        COMMUNITY | EVENT | TEAM | RIDE | RIDE_PARTICIPATION | RIDE_REQUEST_RESPONSE | ULTRAS | USER_DIRECT
   contextId
   createdAt
   expiresAt
@@ -1052,14 +1052,14 @@ Current rules:
 - product visibility and quota reset take effect at UTC midnight even when physical PostgreSQL cleanup occurs later;
 - `COMMUNITY` requires active Community membership;
 - `EVENT` uses the existing Event member-content authorization boundary;
-- `GAMER_DIRECT` uses its dedicated Gamer-specific server-derived direct-pair authorization and is never accepted through the generic raw-context route;
+- `GAMER_SQUAD` and `GAMER_DIRECT` remain in the database enum for rows written before ADR-097. No route accepts or returns them;
 - `USER_DIRECT` is available only between two distinct authenticated canonical HOOMA Users through dedicated username-targeted routes;
 - for `USER_DIRECT`, Identity owns username normalization and canonical User resolution, while Whistle receives only the resolved User identity through a narrow reader port;
 - the `USER_DIRECT` context identity is the deterministic unordered pair of the two canonical User IDs, so reciprocal callers resolve to the same pair and username changes do not redefine that pair;
 - clients never supply `senderUserId`, `targetUserId`, raw `contextId`, `pairKey`, or `contextType` for `USER_DIRECT` construction;
 - `USER_DIRECT` is not accepted through `/api/v1/whistles/contexts/:contextType/:contextId`;
 - no pair table, DirectMessage, Conversation, inbox, or second Whistle-body store exists for User Direct;
-- `RIDE` is enabled through Ride-owned server-side read/post authorization injected into the shared Whistle service; `TEAM`, `ULTRAS`, and `GAMER_SQUAD` remain disabled until their context-specific authorization slices are deliberately implemented;
+- `RIDE` is enabled through Ride-owned server-side read/post authorization injected into the shared Whistle service; `TEAM` and `ULTRAS` remain disabled until their context-specific authorization slices are deliberately implemented;
 - Whistle body content must never be copied into PostgreSQL, AuditLog metadata, OutboxEvent payloads, durable notifications, analytics, URLs, query strings, or server logs;
 - Redis is disposable transient infrastructure; PostgreSQL metadata remains the durable source for quota/context indexes and expiry projections.
 - existing direct-user and legacy Ride notification intent is metadata-only and commits with Whistle metadata/quota enforcement in the existing Outbox; Worker retry/upsert preserves the same recipient and notification read state; private coordination contexts remain silent;
@@ -1096,140 +1096,52 @@ Rules:
 - public Team DTO never includes unpublished lineup;
 - public Game DTO never includes leader coordination messages;
 - member management DTO may expose only data the authenticated principal is authorized to manage;
-- Whistle Community, Event, Gamer Direct, and User Direct reads/sends are authenticated and server-authorized operations;
+- Whistle Community, Event, and User Direct reads/sends are authenticated and server-authorized operations;
 - UI hiding is not authorization.
 
 ---
 
-# 19. Gamers current vertical-slice boundary
+# 19. Arena
 
-Gamers is an implemented independent domain. Current source includes the persisted game catalog, game-specific GamerProfile identity, privacy-safe discovery/HUD presentation, human challenge lifecycle, canonical Match Cards, global Arena projection, direct Gamer Whistle authorization, and the bounded EA SPORTS FC Mobile match-session bridge without coupling Gamers to football Team/Play challenge models.
-
-Current canonical ownership is:
+Arena is the independent domain for athletes: who shows themselves, their Athlete Passport and the sporting challenges they agree on. It opens from Athletes at `/arena`. ADR-097 records that it replaced the former Gamers product.
 
 ```text
-Gamers domain
-  -> GamerGameRepository port
-  -> GamerProfileRepository port
-  -> GamerChallengeRepository port
-  -> GamerService
-  -> Gamer public/member routers
-  -> PrismaGamerGameRepository
-  -> PrismaGamerProfileRepository
-  -> PrismaGamerChallengeRepository
-  -> PostgreSQL
-  -> shared Web/Telegram Gamers frontend projection
+apps/api modules/arena
+  -> ArenaEnrollment          sports, nickname, shownAt
+  -> ArenaAthletePassport     one per User
+  -> ArenaPassportHighlight   up to four per Passport
+  -> ArenaChallenge / ArenaChallengeResultProposal
+apps/worker  -> removes replaced Passport pictures
+packages/frontend/src/arena -> arena-path.ts writes every /arena address
 ```
 
-## GamerGame
+## Enrollment and challenges
 
-```text
-GamerGame
-  id
-  slug              unique
-  name
-  normalizedName    unique
-  status            ACTIVE | INACTIVE
-  createdByUserId?
-  createdAt
-  updatedAt
-```
-
-G1 rules remain canonical:
-
-- PostgreSQL is the only game-catalog source of truth; there is no hardcoded bootstrap catalog or frontend game array;
-- the launch catalog is persisted by migration and currently seeds `EA SPORTS FC Mobile` and the generic canonical `Ludo` entry;
-- public clients may list active games and read an active game by slug under `/api/public/v1/gamers/*`;
-- authenticated Users may contribute a missing game through `/api/v1/gamers/games`;
-- user-created games remain the same canonical `GamerGame` entity as seeded games; there is no parallel community-game table;
-- obvious duplicate names are normalized before creation and rejected, with a database unique constraint providing concurrency-safe protection;
-- ambiguous or merely similar names are never silently fuzzy-merged;
-- `createdByUserId` records the contributing User when applicable without making that User the owner of catalog truth;
-- Platform Admin may later curate, rename, merge or deactivate catalog spam through its own authorized slice; G1 does not create an Admin catalog UI;
-- the shared `/gamers` page is used by both Web and Telegram delivery and reads/writes only through the canonical Gamers API.
-
-## GamerProfile
-
-```text
-GamerProfile
-  id
-  userId
-  gameId
-  handle
-  openToChallenge
-  createdAt
-  updatedAt
-
-Unique: (userId, gameId)
-```
-
-G2/G3 profile rules:
-
-- one canonical HOOMA `User` may have at most one GamerProfile for a given GamerGame;
-- GamerProfile is game-specific identity and participation state, never a second User identity;
-- the game handle belongs to GamerProfile, while canonical username, display name, photo, and bio remain owned by User/UserPresentation;
-- the same User may have separate GamerProfiles and handles for different games;
-- only profiles with `openToChallenge == true` appear in public player discovery, shown as open to Whistle;
-- public Challenger cards expose only GamerProfile `id`, game `handle`, and the canonical public presentation required by the card;
-- Gamers discovery uses the shared Gamer HUD card rather than a second Gamer-specific public profile system; canonical HOOMA identity remains available through `/profile/:username` where navigation is provided;
-- neither public projection exposes canonical `userId`, internal `gameId`, GamerProfile timestamps, login credentials, email, sessions, or other private account data;
-- authenticated member routes may read/update only the current User’s GamerProfile for the requested game;
-- profile/discovery operations require an ACTIVE GamerGame; missing or inactive games are rejected rather than creating orphan/hidden profile state;
-- handle input is normalized for Unicode compatibility, trimmed, and internal whitespace collapsed before persistence;
-- public discovery never invents `ONLINE` presence or other telemetry HOOMA does not own.
-
-## GamerChallenge
-
-```text
-GamerChallenge
-  id
-  gameId
-  challengerProfileId
-  challengedProfileId
-  pairKey
-  status             PENDING | ACCEPTED | DECLINED | CANCELLED
-  createdAt
-  respondedAt?
-  cancelledAt?
-  updatedAt
-```
-
-G3 challenge rules:
-
-- GamerChallenge belongs only to Gamers; it never reuses TeamChallenge, TeamGame, Play Event, Team membership, Team authority, or football challenge tables;
-- challenger and challenged identities are GamerProfile records in the same ACTIVE GamerGame;
-- self-challenge is forbidden in service policy and by a PostgreSQL check constraint;
-- creation is closed (ADR-094): the create route answers 410 `GAMER_CHALLENGES_CLOSED`. Existing rows keep every rule below;
-- `pairKey` is derived from the two GamerProfile ids in deterministic sorted order and therefore represents an unordered pair;
-- PostgreSQL owns concurrency safety through a partial unique index on `(gameId, pairKey)` while `status == PENDING`, so same-direction and reverse-direction simultaneous requests cannot create two unresolved challenges;
-- only the challenged GamerProfile’s canonical User may accept or decline a PENDING challenge;
-- only the challenger GamerProfile’s canonical User may cancel a PENDING challenge;
-- repeating the same already-completed action is idempotent; incompatible terminal rewrites are rejected;
-- G3 challenge status transitions remain `PENDING -> ACCEPTED | DECLINED | CANCELLED`. Accepted EA SPORTS FC Mobile challenges may additionally enter the implemented match-session verification bridge described below; this does not create a second challenge identity.
-
-## Match Card and Arena
-
-- The new sporting Arena is a separate domain from this historical Gamers Arena projection. `/gamers` is its direct entry point and opens on HOOMA Arena. The four primary sections are Gladiators, Challenges, Catalogue and Arena; `section=challengers`, as earlier notifications carry it, still opens Challenges. Private enrollment lives in Gladiators. A separate Gaming history & games link opens the legacy views, and existing game and challenge URLs continue to resolve. Global navigation stays hidden by product direction.
 - `ArenaEnrollment` persists only explicitly consented sport preferences and an optional nickname, private unless `shownAt` is set. `shownAt` is the athlete's own choice to be listed in Gladiators; empty means hidden. Enrollment does not establish ATHLETE identity, sporting affiliation, eligibility, ranking, or result. Withdrawal clears the nickname, sport preferences and `shownAt`, and makes the member's public challenges private. Signing up as an Athlete makes two separate writes: this enrollment, and the ATHLETE identity through Identity.
 - `ArenaChallenge` holds what two athletes agreed on: `ruleSet`, `amount` (metres or rounds, when the rule set has a choice) `startsAt` and `place`. `ARENA_RULE_SETS` in `@hooma/contracts/arena` is the one owner of each rule set's sport, measure and offered amounts. A rule set never changes once used; a different rule is a new version.
 - `ArenaChallenge.visibility` is `PRIVATE` unless both athletes chose `PUBLIC`: one when sending, the other when accepting. It only ever moves from `PUBLIC` to `PRIVATE`. A challenge that is `PUBLIC` but not yet accepted is an offer and is not public.
 - `ArenaPublicService` is the only reader for people who are not party to the data (`/api/public/v1/arena`). It returns what athletes chose to show, never a User id, time or place. Its challenges are the `PUBLIC` ones that were accepted or played, with a result only once both confirmed it; an unconfirmed result reads as accepted. Identity's `readPublicAthletes` supplies names and photos and leaves out banned and closed accounts.
 - Suggesting another time closes the PENDING challenge as DECLINED and creates a new one with the two athletes exchanged, in one transaction. A challenge is never edited.
 - `ArenaChallengeResultProposal` stores one score per athlete in the measure of the rule set: a count, seconds, or 1 for the winner of a match. The columns keep their first names, `challengerRepetitions` and `challengedRepetitions`; the code calls them scores. Head-to-head records compare only the same pair, rule set and amount.
-- Keep `GamerChallenge`, `GamerMatchSession`, EA SPORTS FC Mobile verification, and all historical Gamer results within Gamers. They are not sporting challenges, sessions, or achievements. MIZAN's Tournament facts remain read-only and Tournament-owned.
+- Tournament facts remain read-only and Tournament-owned.
 - Public sporting participant presentation must use an Identity-owned read that enforces visibility server-side. `IdentityService.publicProfile()` currently looks up by username and returns presentation data without applying a profile-wide visibility preference, so it is not sufficient authorization for Arena discovery or opponent presentation.
 
-- an ACCEPTED GamerChallenge is the canonical G3 Match Card; there is deliberately no `GamerMatch` table or duplicate accepted-match identity;
-- Arena is a member projection of the current User’s GamerChallenges for the selected game, not a persistence table;
-- incoming PENDING challenges expose Accept/Reject actions to the challenged User; outgoing PENDING challenges expose Cancel to the challenger;
-- accepted challenges render as Match Cards linking both public Gamer profiles;
-- actual gameplay remains external to HOOMA; HOOMA does not claim game-server telemetry or presence;
-- SQUADS and RANKINGS remain unavailable until their dedicated slices are implemented truthfully;
-- generic ranking calculation, GamerSquad, Gamer Squad Whistle authorization, and global Gamer chat/feed remain future work.
+## Athlete Passport
+
+- `ArenaAthletePassport` holds only what the athlete typed. Name, username and account photo are read from Identity and sports from `ArenaEnrollment`; they are never copied.
+- `ArenaPassportService` is the only reader and writer. A public read needs `shownAt` and an account that is neither banned nor closed; the pictures are checked the same way on every request. Everything answers `no-store`.
+- `birthDate` never leaves the owner's own answer. Others receive `age` only when `showAge` is set, and height and weight only when `showMeasurements` is set. With a birth date under 18, age, height, weight and city are withheld whatever the switches say.
+- Personal bests are kept per sport and shown only for sports still in the enrollment. They are self-reported and separate from `ArenaChallengeResultProposal`.
+- Pictures use the Global Media bucket under the `ARENA_PASSPORT` namespace. A replaced or removed picture is deleted by the Worker through the outbox topic `arena.passport.picture.reconcile`.
+- Leaving Arena deletes the enrollment's choices, which hides the Passport; the Passport itself is kept for a return.
+
+## Former Gamers data
+
+The tables `GamerGame`, `GamerProfile`, `GamerChallenge`, `GamerMatchSession` and `GamerMatchSubmission`, the enum values that begin with `GAMER`, and `User.identities` entries of `GAMER` are kept as history. No code reads or writes them, with two exceptions that leave them out: Identity keeps a stored `GAMER` identity when a profile is saved and never returns it, and the inbox does not show or count gaming notices. Deleting them is a separate decision.
 
 ## Training card
 
-- Training is its own domain, separate from Arena, Gamers and Officiating. It owns `TrainingSet` and `TrainingSession`; no other domain reads or writes them, and they create no result, ranking or public record.
+- Training is its own domain, separate from Arena and Officiating. It owns `TrainingSet` and `TrainingSession`; no other domain reads or writes them, and they create no result, ranking or public record.
 - `TrainingSession` copies the name, exercises and rounds it was trained with, so it does not refer to a `TrainingSet`. `(userId, idempotencyKey)` stores a repeated save once. The newest 365 per athlete are kept; older ones go in the transaction that adds one.
 - A run result may carry `distanceMeters` and `splitSeconds`. They are totals: the route is never sent to the server, and the contract drops any position that comes with them. `packages/frontend/src/training/run-track.ts` owns distance, splits and pace, and uses the shared `geographicDistanceKm`; `run-plan.ts` owns the "First 5 km" plan.
 - The client names a new `TrainingSet` with a UUID, so its save can be repeated. An id that belongs to another athlete reads as not found. An athlete-scoped transaction lock holds the limits of 30 sets and 365 sessions.
@@ -1237,51 +1149,6 @@ G3 challenge rules:
 - The training in progress and unsent saves live in the browser's storage under the account id.
 - `packages/frontend/src/training/exercises.ts` owns the built-in exercises and `routines.ts` the routines made from them. The contract holds only the exercise ids. `figure/poses.ts` owns which pictures show an exercise; the files are in `apps/web/public/training`, and a changed picture gets a new name because phones keep the ones they have shown.
 - The browser also keeps the id of the last account the server confirmed (`hooma-offline-owner`). While the server cannot be reached it names whose training this is. It is not a session: no request carries it, and unsent saves go out only once the server confirms that account.
-
-## EA SPORTS FC Mobile match-session bridge
-
-For accepted EA SPORTS FC Mobile challenges only, the live implementation adds one `GamerMatchSession` keyed one-to-one by the canonical accepted `GamerChallenge`.
-
-```text
-GamerMatchSession
-  id
-  challengeId          unique
-  status               WAITING_FOR_CODE | IN_PROGRESS | PENDING_VERIFICATION | VERIFIED | DISPUTED | VOIDED
-  roomCode?
-  submissionDeadline?
-  finalChallengerScore?
-  finalChallengedScore?
-  winnerSide?
-  resolution?
-  resolvedAt?
-  moderatorNotes?
-  createdAt
-  updatedAt
-
-GamerMatchSubmission
-  id
-  matchSessionId
-  side                  CHALLENGER | CHALLENGED
-  challengerScore
-  challengedScore
-  proofObjectKey
-  proofContentType
-  proofSizeBytes
-  submittedAt
-  updatedAt
-
-Unique: (matchSessionId, side)
-```
-
-Rules:
-
-- only participants in the accepted EA FC challenge may access the match session;
-- the challenger is the room host and is the only participant allowed to publish the room code;
-- each participant submits a score from their own perspective; the API converts it to canonical challenger/challenged coordinates;
-- proof accepts JPEG/PNG/WebP up to 5 MiB and stores bytes in object storage, with only object metadata in PostgreSQL;
-- aligned scorecards reconcile to `VERIFIED`; conflicting scorecards become `DISPUTED`; a single scorecard may verify after the implemented timeout;
-- only `PLATFORM_ADMIN` may resolve or void disputes, with durable audit evidence;
-- the bridge does not claim to create the external game lobby or retrieve authoritative gameplay telemetry from EA.
 
 ---
 

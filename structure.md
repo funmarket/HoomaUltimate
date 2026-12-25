@@ -349,7 +349,7 @@ This rule exists for scalability and user experience as well as code cleanliness
 | Watch Cultural Event poster metadata and cleanup        | Events / `WatchCulturalEventDetails`        |
 | FanHub discovery classification                         | Places/Watch projection, never a role       |
 | ULTRAS supporter community                              | ULTRAS                                      |
-| Gamer profile/squad/challenge                           | Gamers                                      |
+| Athlete enrollment, Passport and sporting challenge     | Arena                                       |
 | Help/request + private responses                        | Requests                                    |
 | Physical donation offers/claims                         | Donations                                   |
 | Ride coordination/location privacy                      | Rides                                       |
@@ -413,7 +413,7 @@ ADR-058 adds Athletes-owned `AthletesCalendarRsvp` state with `GOING | MAYBE | N
 
 - **PostgreSQL** = durable business truth and durable metadata.
 - **Redis/Valkey** = explicitly transient/disposable state.
-- **S3-compatible object storage** = managed media bytes for domain-owned media flows such as Ride/Gamers and any future generic Media architecture.
+- **S3-compatible object storage** = managed media bytes for domain-owned media flows such as Ride/Arena and any future generic Media architecture.
 
 Rules:
 
@@ -552,7 +552,7 @@ The current HOOMA creation action is:
 Create a HOOMA Community -> /hooma/new
 ```
 
-There is no HOOMA-owned Team or ULTRAS selector. ULTRAS is unavailable until its independent domain ships. Gamers remains independent and is not part of HOOMA creation.
+There is no HOOMA-owned Team or ULTRAS selector. ULTRAS is unavailable until its independent domain ships. Arena opens from Athletes and is not part of HOOMA creation.
 
 Core routes include:
 
@@ -567,8 +567,11 @@ Core routes include:
 /pitch
 /places
 /teams
-/gamers
-/gamers/training
+/arena
+/arena/challenges
+/arena/catalogue
+/arena/training
+/arena/athletes/:username
 /requests
 /requests/fundme
 /requests/donations

@@ -1183,4 +1183,4 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Gladiators lists the athletes who switched on "Show me to athletes", with Challenge and Whistle on each card. Challenges carry a private or public choice that both athletes must make (ADR-096). Challenges lists your own first and then the public ones, without time or place. Catalogue has a page for each of the eight challenges, with its rule, the athletes of that sport and its public challenges.
 - PostgreSQL tests cover both choices, hiding, leaving, banned accounts, paging of athletes shown at one instant, a suggested other time, and making a challenge private. Component tests cover the list, the form, the guest's return and accepting privately.
 - The flow was driven in Chromium with two accounts at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System appearance, and the guest's list in Light too. Real phones, Telegram and the hosted migration remain unverified.
-- The gaming profile links left the profile page. The old gaming pages stay reachable from Arena until they are removed.
+- The gaming profile links left the profile page.

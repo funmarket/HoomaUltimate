@@ -181,6 +181,8 @@ MANAGE_TEAM_EVENTS
 
 ## ADR-024 — Gamers is independent
 
+**Superseded by ADR-097.**
+
 **Decision:** Gamer profiles/squads/challenges/results use independent models, not Team tables.
 
 **Reason:** Avoid incorrect football-Team coupling.
@@ -316,11 +318,13 @@ expired metadata is cleanup data, not permanent Whistle history
 
 At the UTC reset, prior-day bodies are no longer readable and the new day starts with all 11 sends available. Redis expires bodies at the session boundary. PostgreSQL metadata may be physically removed by the bounded Worker Whistle cleanup execution, but normal API reads/writes do not physically delete expired rows and expired rows cannot remain visible or count against the new day's quota.
 
-Current enabled contexts include private `COMMUNITY`, authorized `EVENT`, authorized `ATHLETES`, authorized `RIDE`, dedicated server-derived `GAMER_DIRECT`, and dedicated server-derived `USER_DIRECT`. `TEAM`, `ULTRAS`, and `GAMER_SQUAD` remain disabled until their owning domains provide explicit authorization.
+Current enabled contexts include private `COMMUNITY`, authorized `EVENT`, authorized `ATHLETES`, authorized `RIDE`, and dedicated server-derived `USER_DIRECT`. `TEAM` and `ULTRAS` remain disabled until their owning domains provide explicit authorization.
 
 **Reason:** Whistle is intended to be a visible, ephemeral daily signal board. A single UTC boundary makes quota and retention deterministic, prevents unused quota from accumulating, and removes the obsolete reveal mechanic without weakening the no-durable-body invariant.
 
 ## ADR-041 — Gamers human-first match system is explicitly authorized
+
+**Superseded by ADR-097.**
 
 **Decision:** The product owner explicitly authorized Gamers as an independent HOOMA domain. Its durable product rules are consolidated here and in `requirements.md`; implemented behavior is verified from the Gamers source/contracts/tests.
 
@@ -949,7 +953,7 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 
 ## ADR-094 — Arena replaces the Gamers trail; athletes agree on a sporting challenge
 
-**Decision (24 December 2026; Product Owner):** The Athlete and Arena path replaces the Gamers path from signup to challenges. New gaming challenges are closed; existing profiles, results and open challenges stay and can be finished. The idea of sending and accepting a challenge is kept, for contests both athletes agree on, such as push-ups, a run, a boxing match or an MMA match.
+**Decision (24 December 2026; Product Owner):** The Athlete and Arena path replaces the Gamers path from signup to challenges. New gaming challenges are closed; existing profiles, results and open challenges stay and can be finished (this last part is superseded by ADR-097). The idea of sending and accepting a challenge is kept, for contests both athletes agree on, such as push-ups, a run, a boxing match or an MMA match.
 
 **How:** Arena's existing challenge flow is extended with versioned rule sets, an amount, a time and a place. Accepting is the agreement. Boxing and MMA join the shared sports list, so they also appear in Athletes communities, requests, donations and Gear Up.
 
@@ -976,3 +980,13 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **Alternatives:** one switch per athlete was refused because the owner asked for the choice on each challenge. Letting the sender decide alone was refused because the other athlete's name and result would be published without their agreement.
 
 **Consequences:** public reads have their own service and answer `no-store`, so someone who hides is gone from the next look. The migration only adds; it is applied before the API, and the API before the web app.
+
+## ADR-097 — One Arena: the Gamers product is removed and athletes get a Passport
+
+**Decision (25 December 2026; Product Owner):** two systems must not live side by side. Arena is part of HOOMA, opens from Athletes and has one clear path with real addresses. All Gamers code is removed without forwarding. An athlete is shown by a Gladiator card, which is only a card, and has one page, the Athlete Passport.
+
+**How:** everything is under `/arena` with four tabs and `/arena/athletes/:username`. The Passport is Arena-owned data in two new tables; name, photo and sports keep their owners. The architecture check refuses the return of a gaming address or module.
+
+**Alternatives:** forwarding `/gamers` was refused by the owner. Keeping the gaming screens for unfinished matches was refused because it keeps the second system. Storing the Passport in Identity was refused because it is sporting data that only Arena shows. Storing video was refused; a highlight links to where the video already is.
+
+**Consequences:** one additive migration (`20261226090000_arena_athlete_passport`). Unfinished gaming challenges can no longer be finished; their number is read before the release. Gaming tables and enum values stay in the database as history. The API is released first, then the Worker, then the web app; an app left open needs one reload.
