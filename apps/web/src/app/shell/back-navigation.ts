@@ -4,8 +4,8 @@ import { canPopAppHistory } from "@hooma/frontend/shell";
 // so their fallback must be a registered HOOMA route, never an external page.
 const normalPath = (path: string) => path.replace(/\/+$/, "") || "/";
 
-function profileSubview(path: string, query: URLSearchParams) {
-  return path === "/profile" && (query.get("edit") === "1" || query.get("view") === "passport");
+function profileEditor(path: string, query: URLSearchParams) {
+  return path === "/profile" && query.get("edit") === "1";
 }
 
 export function backFallback(pathname: string, search: string): string {
@@ -14,7 +14,7 @@ export function backFallback(pathname: string, search: string): string {
   const [, product, section, id, action] = path.split("/");
   // Route segments remain URL-encoded; reject ambiguous or non-local paths.
   if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return "/";
-  if (profileSubview(path, query)) return "/profile";
+  if (profileEditor(path, query)) return "/profile";
   if (path === "/profile/driver-card/register") return "/profile";
   if (product === "profile" && section) return "/profile";
   if (product === "settings") return "/profile";
@@ -85,7 +85,7 @@ export function backTarget(
   const fallback = backFallback(path, search);
   const canPop = canPopAppHistory(historyIndex);
   // Preserve the owning editor/dashboard's existing explicit deep-link rules.
-  if (profileSubview(path, query)) {
+  if (profileEditor(path, query)) {
     return canPop && localState.fromProfile === true
       ? { kind: "history" }
       : { kind: "replace", href: fallback };

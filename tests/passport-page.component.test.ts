@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import type { MeResponse } from "@hooma/contracts";
+import { JSDOM } from "jsdom";
+
+registerHooks({
+  load(url, context, nextLoad) {
+    return url.endsWith(".css")
+      ? { format: "module", source: "", shortCircuit: true }
+      : nextLoad(url, context);
+  },
+});
+
+const me: MeResponse = {
+  id: "user-1",
+  presentation: { username: "sami", displayName: "Sami", photoUrl: null, bio: null },
+  transports: ["web"],
+  platformRoles: [],
+  managerCapabilities: [],
+  communities: [{ id: "c1", name: "Lac", slug: "lac", role: "FOUNDER" }] as never,
+  teams: [],
+};
+const player = { skillLevel: "MIXED", preferredPositions: ["GK"], overallRating: 50 };
+const identities = ["PLAYER", "REFEREE"];
+const publicProfile = (username: string) => ({
+  presentation: { username, displayName: username, photoUrl: null, bio: "Plays on Fridays" },
+  identities,
+  player,
+  teams: [{ id: "t1", name: "Raiders", slug: "raiders", badgeUrl: null }],
+  refereeHireAvailable: true,
+});
+
+async function open(path: string, signedIn: boolean) {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
+  for (const [name, value] of Object.entries({
+    window: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    MutationObserver: dom.window.MutationObserver,
+    getComputedStyle: dom.window.getComputedStyle,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }))
+    Object.defineProperty(globalThis, name, { value, writable: true, configurable: true });
+  const React = await import("react");
+  Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    });
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes("/rides/")) return json({ error: { message: "Ride is down" } }, 503);
+    if (url.endsWith("/auth/session")) return json(signedIn ? me : null);
+    if (url.endsWith("/api/v1/me/profile"))
+      return json({ id: me.id, presentation: me.presentation, identities, player });
+    if (url.endsWith("/officiating/records/me"))
+      return json({
+        trackedMatches: 3,
+        liveMatches: 0,
+        playedMatches: 3,
+        goals: 0,
+        assists: 1,
+        fouls: 0,
+        yellowCards: 0,
+        redCards: 0,
+        playingSeconds: null,
+        hoomaScore: 50,
+      });
+    const name = /\/v1\/profiles\/([^/?]+)$/.exec(url)?.[1];
+    if (name) return json(publicProfile(name));
+    return json({ items: [], places: [], nextCursor: null });
+  }) as typeof fetch;
+  const { cleanup, render, waitFor } = await import("@testing-library/react");
+  const { MemoryRouter, Route, Routes } = await import("react-router-dom");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { AccountProvider } = await import("../apps/web/src/account/AccountProvider");
+  const { ProfilePage } = await import("../apps/web/src/profile/ProfilePage");
+  const { PublicProfilePage } = await import("../apps/web/src/profile/PublicProfilePage");
+  const h = React.createElement;
+  const view = render(
+    h(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://api.test" } } as never,
+      h(
+        AccountProvider,
+        null,
+        h(
+          MemoryRouter,
+          { initialEntries: [path] },
+          h(
+            Routes,
+            null,
+            h(Route, { path: "/profile", element: h(ProfilePage) }),
+            h(Route, {
+              path: "/profile/:username",
+              element: h(PublicProfilePage, { username: path.split("/")[2] ?? "" }),
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
+  return { view, waitFor, close: () => (cleanup(), dom.window.close()) };
+}
+
+const links = (root: HTMLElement) =>
+  [...root.querySelectorAll("a")].map((link) => link.getAttribute("href") ?? "");
+
+test("my own page is My Passport, with every owner control and no duplicate page links", async () => {
+  const { view, waitFor, close } = await open("/profile?view=passport", true);
+  try {
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "My Passport" })));
+    await waitFor(() => assert.ok(view.getByText("Football records")));
+    const shortcuts = view.getByRole("navigation", { name: "Profile shortcuts" });
+    assert.deepEqual(
+      [...shortcuts.children].map((item) => item.textContent),
+      ["Edit Profile", "Player Card", "Driver Card", "Referee Center", "Gladiator Card"],
+    );
+    assert.ok(view.getByRole("link", { name: "Manage Lac" }));
+    assert.equal(view.queryByText("Public Preview"), null);
+    assert.ok(!links(view.container).some((href) => /view=passport|^\/profile\/sami/.test(href)));
+    const matches = view.getByText("Matches").parentElement!.querySelector("dd")!;
+    assert.equal(matches.textContent, "3");
+    assert.equal(
+      view.container.querySelector(".profile-crest")!.getAttribute("src"),
+      "/brand/hooma-play-more.webp",
+    );
+  } finally {
+    close();
+  }
+});
+
+test("another person's page has the same look without owner controls, even when Ride is down", async () => {
+  const { view, waitFor, close } = await open("/profile/nadia", true);
+  try {
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "HOOMA Passport" })));
+    for (const block of [
+      ".profile-stadium-heading",
+      ".profile-home-identity",
+      ".profile-identity-chips",
+      ".profile-home-stats",
+      ".profile-command-rail",
+      ".referee-profile-card",
+    ])
+      assert.ok(view.container.querySelector(block), block);
+    assert.ok(view.getByText("Raiders"));
+    assert.ok(view.getByText("Plays on Fridays"));
+    assert.ok(links(view.container).includes("/referee/center/desk?hireReferee=nadia"));
+    for (const owned of ["Edit Profile", "Football records", "My HOOMA", "Edit profile identity"])
+      assert.equal(view.queryByText(owned), null, owned);
+    assert.ok(!links(view.container).some((href) => /edit=1|\/admin|\/edit$/.test(href)));
+    assert.equal(view.container.querySelector(".profile-portrait-camera"), null);
+  } finally {
+    close();
+  }
+});
+
+test("opening my own public address shows my own page", async () => {
+  const { view, waitFor, close } = await open("/profile/sami", true);
+  try {
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "My Passport" })));
+  } finally {
+    close();
+  }
+});

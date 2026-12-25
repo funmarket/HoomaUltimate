@@ -325,8 +325,7 @@ nav a {
 .shell-content {
   min-height: 48vh;
 }
-.team-card,
-.profile-links a:not(.hooma-outline-control) {
+.team-card {
   border: 1px solid var(--app-outline);
   border-radius: 14px;
   background: var(--app-surface);
@@ -371,16 +370,6 @@ nav a {
   font-size: 34px;
   font-weight: 600;
 }
-.profile-links {
-  display: grid;
-  gap: 10px;
-}
-.profile-links a:not(.hooma-outline-control) {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-}
-.profile-links span,
 .team-card span,
 .team-card small {
   color: var(--app-text-secondary);

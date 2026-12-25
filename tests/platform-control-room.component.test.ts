@@ -1101,7 +1101,7 @@ test("Profile exposes Platform Control Room entry for Platform Admins and delega
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(ProfileContent, { me: value, profile: null }),
+      React.createElement(ProfileContent, { me: value }),
     );
 
   try {

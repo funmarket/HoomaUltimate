@@ -537,7 +537,7 @@ Clicking a listed entity opens the real entity page. Management entry points app
 
 ## 6.3 Edit profile
 
-Profile opens in view mode with a compact Passport, an Edit Profile action and Public Preview through the canonical public profile route. Cancel discards unsaved edits. A successfully uploaded profile photo is already committed and remains visible after Cancel.
+My Passport is the one profile page (Product Owner decision, 25 December 2026). `/profile` shows it to its owner and `/profile/:username` shows the same page to everyone else; a person's own public address opens their own page. It links to the Player Card, Driver Card, Referee Center and Gladiator Card. Edit Profile and every other owner control appear only to the owner, and a visitor sees only cards that open for them. Cancel discards unsaved edits. A successfully uploaded profile photo is already committed and remains visible after Cancel.
 
 Public Profile shows active memberships only for Teams visible under the Teams public read rules. Team membership labels do not imply recruitment status. The private Profile keeps its existing memberships and responsibilities.
 
