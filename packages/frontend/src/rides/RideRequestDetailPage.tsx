@@ -153,11 +153,21 @@ function RideRequestDetailContent({
       displayedContextIdentity.current = null;
     }
     setError("");
+    const ownerRead = api.manageRequest(requestId, signal);
     const load = Promise.allSettled([
       communityId !== null
         ? api.getCommunityRequest(communityId, requestId, signal, kind)
-        : api.getRequest(requestId, signal),
-      api.manageRequest(requestId, signal),
+        : api.getRequest(requestId, signal).catch(async (reason: unknown) => {
+            // Not public: it may be a trip asked from this driver alone.
+            if (!signedIn || !isDefinitiveUnavailable(reason)) throw reason;
+            const owned = await ownerRead.then(
+              () => true,
+              () => false,
+            );
+            if (owned) throw reason;
+            return api.getInvitedRequest(requestId, signal);
+          }),
+      ownerRead,
     ]);
     void load
       .then(([publicResult, ownerResult]) => {

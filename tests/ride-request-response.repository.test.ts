@@ -6,7 +6,11 @@ import { PrismaRideRequestResponseRepository } from "../apps/api/src/modules/rid
 type Step = string;
 
 /** A transaction double that records the order of the Request lock, visibility read and writes. */
-function createRepository(options: { visible: boolean; audienceScope: "GLOBAL" | "COMMUNITY" }) {
+function createRepository(options: {
+  visible: boolean;
+  audienceScope: "GLOBAL" | "COMMUNITY" | "DRIVER";
+  invitedDriverUserId?: string;
+}) {
   const steps: Step[] = [];
   const outboxWrites: unknown[] = [];
   const bulkResponseUpdates: unknown[] = [];
@@ -24,7 +28,8 @@ function createRepository(options: { visible: boolean; audienceScope: "GLOBAL" |
           status: "OPEN",
           expiresAt: new Date(Date.now() + 3_600_000),
           audienceScope: options.audienceScope,
-          matchDayLeg: "TO_GAME",
+          invitedDriverUserId: options.invitedDriverUserId ?? null,
+          matchDayLeg: options.audienceScope === "DRIVER" ? null : "TO_GAME",
           endpointPolicy: null,
         },
       ];
@@ -108,6 +113,27 @@ test("a driver who cannot see the Community Request cannot save a reply", async 
     { code: "RIDE_REQUEST_RESPONSE_FORBIDDEN" },
   );
   assert.equal(steps.includes("create"), false);
+});
+
+test("only the driver a trip was asked from can reply to it", async () => {
+  const asked = createRepository({
+    visible: false,
+    audienceScope: "DRIVER",
+    invitedDriverUserId: "driver-1",
+  });
+  await asked.repository.submit({ rideRequestId: "request-1", driverUserId: "driver-1" });
+  assert.deepEqual(asked.steps, ["lock-request", "create"]);
+
+  const other = createRepository({
+    visible: true,
+    audienceScope: "DRIVER",
+    invitedDriverUserId: "driver-2",
+  });
+  await assert.rejects(
+    other.repository.submit({ rideRequestId: "request-1", driverUserId: "driver-1" }),
+    { code: "RIDE_REQUEST_RESPONSE_FORBIDDEN" },
+  );
+  assert.equal(other.steps.includes("create"), false);
 });
 
 test("a Global Request reply needs no Community visibility check", async () => {

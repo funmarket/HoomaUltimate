@@ -160,28 +160,3 @@ export function createRideDriverProfileMemberRouter(service: RideDriverProfileSe
   );
   return router;
 }
-
-export function createRideDriverProfilePublicRouter(service: RideDriverProfileService): Router {
-  const router = Router();
-  router.get(
-    "/driver-profile/:username",
-    asyncHandler(async (request, response) => {
-      response
-        .set("cache-control", "private, no-store")
-        .json(await service.publicProfile(String(request.params.username)));
-    }),
-  );
-  router.get(
-    "/driver-profile/:username/photo",
-    asyncHandler(async (request, response) => {
-      const photo = await service.publicPhoto(String(request.params.username));
-      response
-        .type(photo.contentType)
-        .set("cache-control", "private, no-store")
-        .set("content-length", String(photo.sizeBytes))
-        .set("x-content-type-options", "nosniff")
-        .send(Buffer.from(photo.body));
-    }),
-  );
-  return router;
-}

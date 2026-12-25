@@ -31,7 +31,18 @@ const publicProfile = (username: string) => ({
   refereeHireAvailable: true,
 });
 
-async function open(path: string, signedIn: boolean) {
+const driverCard = {
+  driver: { displayName: "Nadia", username: "nadia" },
+  vehicle: { make: "Peugeot", model: "308", year: 2021, color: "White", registrationCountry: "TN" },
+  registrationPlate: "TEST 2048",
+  verifiedDriver: false,
+  registrationComplete: true,
+  displayPolicyAccepted: true,
+  statistics: { completedRides: 4, confirmedReturningPassengers: 1, completionRate: 80 },
+  displayPhotos: [],
+};
+
+async function open(path: string, signedIn: boolean, card: typeof driverCard | null = null) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   for (const [name, value] of Object.entries({
     window: dom.window,
@@ -54,6 +65,7 @@ async function open(path: string, signedIn: boolean) {
     });
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
+    if (card && url.endsWith("/card")) return json({ card });
     if (url.includes("/rides/")) return json({ error: { message: "Ride is down" } }, 503);
     if (url.endsWith("/auth/session")) return json(signedIn ? me : null);
     if (url.endsWith("/api/v1/me/profile"))
@@ -155,6 +167,7 @@ test("another person's page has the same look without owner controls, even when 
       assert.equal(view.queryByText(owned), null, owned);
     assert.ok(!links(view.container).some((href) => /edit=1|\/admin|\/edit$/.test(href)));
     assert.equal(view.container.querySelector(".profile-portrait-camera"), null);
+    assert.equal(view.container.querySelector(".passport-driver"), null);
   } finally {
     close();
   }
@@ -166,5 +179,25 @@ test("opening my own public address shows my own page", async () => {
     await waitFor(() => assert.ok(view.getByRole("heading", { name: "My Passport" })));
   } finally {
     close();
+  }
+});
+
+test("a driver's page has their Driver Card, and only visitors can plan a trip with them", async () => {
+  for (const [path, signedIn] of [
+    ["/profile/nadia", true],
+    ["/profile/nadia", false],
+    ["/profile", true],
+  ] as const) {
+    const { view, waitFor, close } = await open(path, signedIn, driverCard);
+    try {
+      await waitFor(() => assert.ok(view.container.querySelector(".passport-driver")));
+      assert.ok(view.getByText("TEST 2048"));
+      assert.equal(
+        links(view.container).includes("/rides/request?driver=nadia"),
+        path !== "/profile",
+      );
+    } finally {
+      close();
+    }
   }
 });

@@ -90,10 +90,8 @@ const profile = {
   hoomaProfileUnavailable: "Perfil HOOMA indisponível.",
   thisHoomaProfileCouldNotBeFound: "Não encontramos este perfil HOOMA.",
   backToHooma: "Voltar à HOOMA",
-  driveWithHooma: "No volante com a HOOMA",
-  rideDriver: "Motorista do Ride",
-  basedOnPastRideActivity: "· com base na atividade anterior no Ride",
-  vehicle: "Veículo",
+  planATripWithMe: "Planeje uma viagem comigo",
+  showDriverCardOnPassport: "Mostre seu cartão de motorista no passaporte",
   chooseAProfilePhotoToUpload: "Escolha uma foto de perfil para enviar.",
   profilePhotoUploaded: "Foto de perfil enviada.",
   yourPhotoWasSavedRefreshTheUploadedPhotoBeforeSavingOtherEdits:

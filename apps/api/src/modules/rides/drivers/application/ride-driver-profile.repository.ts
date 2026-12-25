@@ -102,11 +102,3 @@ export interface RideDriverProfileRepository {
   deleteVehicle(userId: string): Promise<boolean>;
   hasQualifyingDriverActivity(userId: string): Promise<boolean>;
 }
-
-export interface RideDriverProfileAccessReader {
-  forPublicUsername(username: string): Promise<{
-    readonly userId: string;
-    readonly showStatus: boolean;
-    readonly showVehicle: boolean;
-  } | null>;
-}

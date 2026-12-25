@@ -69,7 +69,7 @@ export function DriverDisplayPolicyConsent({
       className="driver-display-policy"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>Passenger display privacy</summary>
+      <summary>Who sees my Driver Card</summary>
       {loading ? <p role="status">Loading privacy settings…</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       {!loading && registration && !registration.complete ? (
@@ -77,18 +77,13 @@ export function DriverDisplayPolicyConsent({
       ) : null}
       {!loading && registration?.complete && currentConsent ? (
         <div>
-          <p>
-            Your consent is active. A passenger whose Ride you have accepted sees your Driver Card:
-            the selfie and front car photo you took, your vehicle and full plate. Other car sides
-            appear only after App Admin review, and public displays use only approved, plate-safe
-            photos.
-          </p>
+          <p>Your Driver Card is on your Passport. {DRIVER_DISPLAY_POLICY_TEXT}</p>
           <p className="muted">
             {registration.photos.filter((photo) => photo.displayApproved).length} display photos
             approved
           </p>
           <button type="button" disabled={saving} onClick={() => void updateConsent(false)}>
-            {saving ? "Saving…" : "Stop sharing Driver Card details"}
+            {saving ? "Saving…" : "Stop showing my Driver Card"}
           </button>
         </div>
       ) : null}
@@ -107,10 +102,10 @@ export function DriverDisplayPolicyConsent({
               checked={accepted}
               onChange={(event) => setAccepted(event.currentTarget.checked)}
             />
-            I accept the Driver Card passenger display policy.
+            I agree to show my Driver Card this way.
           </label>
           <button type="submit" disabled={!accepted || saving}>
-            {saving ? "Saving…" : "Accept display policy"}
+            {saving ? "Saving…" : "Show my Driver Card"}
           </button>
         </form>
       ) : null}

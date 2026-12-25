@@ -30,6 +30,7 @@ import "./rides/rides.css";
 import "./rides/home/ride-home.css";
 import "./rides/mine/ride-mine.css";
 import "./rides/driver-card/driver-card.css";
+import "./rides/driver-card/driver-licence.css";
 import "./rides/ride-form";
 import "./watch/watch.css";
 

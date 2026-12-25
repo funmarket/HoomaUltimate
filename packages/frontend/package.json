@@ -78,6 +78,10 @@
       "types": "./src/entries/tournaments.ts",
       "default": "./dist/entries/tournaments.js"
     },
+    "./entries/driver-card": {
+      "types": "./src/entries/driver-card.ts",
+      "default": "./dist/entries/driver-card.js"
+    },
     "./entries/rides": {
       "types": "./src/entries/rides.ts",
       "default": "./dist/entries/rides.js"

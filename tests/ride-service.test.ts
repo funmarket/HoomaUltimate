@@ -1281,7 +1281,9 @@ function createServiceFixture(locationProvider: LocationProvider | null = null) 
     vehiclePhotos,
     storage,
   );
-  const requestService = new RideRequestService(requests, communityMemberships, journey, offers);
+  const requestService = new RideRequestService(requests, communityMemberships, journey, offers, {
+    findTripDriver: async (username) => (username === "sami" ? "driver-1" : null),
+  });
   const participationService = new RideParticipationService(offers, participations);
   const meetingPointService = new RideMeetingPointService(offers, meetingPoints);
   return {
@@ -1434,6 +1436,10 @@ class FakeRideRequestRepository implements RideRequestRepository {
   }
 
   async getPublic() {
+    return this.publicRequest;
+  }
+
+  async getForInvitedDriver() {
     return this.publicRequest;
   }
 
@@ -1841,7 +1847,7 @@ function publicRequest(): PublicRideRequest {
 }
 
 function ownerRequest(): RideRequestForOwner {
-  return { ...publicRequest(), requesterUserId: "requester-1" };
+  return { ...publicRequest(), requesterUserId: "requester-1", audience: { scope: "GLOBAL" } };
 }
 
 function participation(status: RideParticipationStatus): RideParticipation {

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   RIDE_DRIVER_DISPLAY_POLICY_VERSION,
+  RIDE_DRIVER_PASSENGER_POLICY_VERSIONS,
   RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,
   RIDE_DRIVER_REGISTRATION_SLOTS,
   RIDE_DRIVER_SAFETY_VERSION,
@@ -340,7 +341,8 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
           select: registrationSelect,
         });
         if (
-          current.displayPolicyVersion !== RIDE_DRIVER_DISPLAY_POLICY_VERSION ||
+          !current.displayPolicyVersion ||
+          !RIDE_DRIVER_PASSENGER_POLICY_VERSIONS.includes(current.displayPolicyVersion) ||
           !current.displayPolicyAcceptedAt
         ) {
           throw new RideError(

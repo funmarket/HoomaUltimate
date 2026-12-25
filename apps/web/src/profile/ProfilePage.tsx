@@ -15,8 +15,8 @@ import { useAccount } from "../account/AccountProvider";
 import { formatPassportLabel } from "./passport-labels";
 import { AthleteIdentityCard } from "./AthleteIdentityCard";
 import { ProfileEditor } from "./ProfileEditor";
-import { ProfileDrivePanel } from "./ProfileDrivePanel";
 import { FootballRecords } from "./passport/FootballRecords";
+import { PassportDriverCard } from "./passport/PassportDriverCard";
 import { PassportHead } from "./passport/PassportHead";
 import { PassportList } from "./passport/PassportList";
 import { PassportReferee } from "./passport/PassportReferee";
@@ -219,11 +219,11 @@ function OwnPassport({
         refereeHireAvailable={false}
         editRef={editRef}
       />
+      <PassportDriverCard username={presentation.username} owner />
       {status}
       {profile?.identities.includes("REFEREE") ? (
         <PassportReferee presentation={presentation} owner hireAvailable={false} />
       ) : null}
-      <ProfileDrivePanel />
       {records ? <FootballRecords records={records} /> : null}
       <ProfileContent me={me} />
       {profile?.identities.includes("ATHLETE") ? (

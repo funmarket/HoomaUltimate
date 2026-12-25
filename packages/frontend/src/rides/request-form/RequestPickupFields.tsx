@@ -22,7 +22,11 @@ export function RequestPickupFields({
   matchDayRide,
   hoomaPlaces,
   pickMeUp,
-}: PickupFieldsProps & { readonly part: "venue" | "ordinary" }) {
+  oneDriver,
+}: PickupFieldsProps & {
+  readonly part: "venue" | "ordinary";
+  readonly oneDriver: boolean;
+}) {
   /** The endpoint choices a journey direction offers. Ordinary rides offer none: they keep a private point. */
   const pickupOptions: readonly { readonly id: PickupMode; readonly title: string }[] =
     matchDayRide && direction === "FROM"
@@ -98,7 +102,9 @@ export function RequestPickupFields({
             Enter my own pickup area instead
           </button>
         ) : null}
-        {pickup.mode === "MANUAL" && !pickMeUp ? <PickupAreaField pickup={pickup} /> : null}
+        {pickup.mode === "MANUAL" && !pickMeUp ? (
+          <PickupAreaField pickup={pickup} oneDriver={oneDriver} />
+        ) : null}
       </>
     ) : null;
   return part === "venue" ? pickupVenue : ordinaryPickup;

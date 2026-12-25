@@ -19,13 +19,11 @@ import { errorHandler } from "../apps/api/src/http/errors/error-handler.js";
 import {
   createRideDriverCardAdminRouter,
   createRideDriverCardMemberRouter,
+  createRideDriverCardPublicRouter,
 } from "../apps/api/src/modules/rides/drivers/http/ride-driver-card.routes.js";
 import { PrismaRideDriverProfileRepository } from "../apps/api/src/modules/rides/drivers/infrastructure/prisma-ride-driver-profile.repository.js";
 import { createRideDriverProfilePhotoCleanupHandler } from "../apps/worker/src/rides/ride-driver-profile-photo-cleanup.js";
-import {
-  createRideDriverProfileMemberRouter,
-  createRideDriverProfilePublicRouter,
-} from "../apps/api/src/modules/rides/drivers/http/ride-driver-profile.routes.js";
+import { createRideDriverProfileMemberRouter } from "../apps/api/src/modules/rides/drivers/http/ride-driver-profile.routes.js";
 import type { AuthenticatedRequest } from "../apps/api/src/modules/identity/http/auth-request.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -181,7 +179,6 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       variant: "master",
     });
     assert.deepEqual(await service.privatePhoto(user.id).then((value) => value.key), firstKey);
-    await assert.rejects(service.publicPhoto(username), /not found/);
 
     const offer = await container.rideOfferService.createOffer(user.id, {
       context: "GENERAL",
@@ -219,7 +216,10 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       next();
     });
     app.use("/api/v1/rides", createRideDriverProfileMemberRouter(service));
-    app.use("/api/public/v1/rides", createRideDriverProfilePublicRouter(service));
+    app.use(
+      "/api/public/v1/rides",
+      createRideDriverCardPublicRouter(container.rideDriverCardService),
+    );
     app.use("/api/v1/rides", createRideDriverCardMemberRouter(container.rideDriverCardService));
     app.use(
       "/api/v1/admin/rides/driver-card",
@@ -240,26 +240,19 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
         privateBody.byteLength,
         firstPhoto.photoMediaId ? storage.objects.get(firstKey)?.sizeBytes : 0,
       );
-      const hiddenPublicRead = await fetch(
-        `${base}/api/public/v1/rides/driver-profile/${username}/photo`,
-      );
-      assert.notEqual(hiddenPublicRead.status, 200);
-      await db.userPresentation.update({
-        where: { userId: user.id },
-        data: {
-          showDriverStatusOnPublicProfile: true,
-          showDriverVehicleOnPublicProfile: true,
-        },
-      });
-      const visiblePublicRead = await fetch(
-        `${base}/api/public/v1/rides/driver-profile/${username}/photo`,
-      );
-      assert.notEqual(
-        visiblePublicRead.status,
-        200,
-        "the legacy photo cannot bypass display consent and review",
-      );
-      await visiblePublicRead.arrayBuffer();
+      /** The card on the driver's Passport, as a signed-out visitor or as a signed-in member. */
+      const passportCard = async (signedIn = false) => {
+        const response = await fetch(
+          `${base}/api/${signedIn ? "v1" : "public/v1"}/rides/drivers/${username.toUpperCase()}/card`,
+          { headers: { "x-test-user": "other" } },
+        );
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("cache-control"), "private, no-store");
+        return (await response.json()).card;
+      };
+      const publicFront = () =>
+        fetch(`${base}/api/public/v1/rides/drivers/${username}/card/photos/FRONT`);
+      assert.equal(await passportCard(), null, "a vehicle alone is not a Driver Card");
 
       const location = `${base}/api/v1/rides/driver-profile/registration`;
       const details = {
@@ -324,12 +317,43 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       assert.equal(done.complete, true);
       assert.equal(done.safetyVersion, RIDE_DRIVER_SAFETY_VERSION);
       assert.ok(done.safetyAcceptedAt);
-      await assert.rejects(service.publicPhoto(username), /not found/);
+      assert.equal(
+        await passportCard(),
+        null,
+        "a finished card stays hidden until its driver agrees",
+      );
+      assert.equal(await passportCard(true), null);
       const consent = await service.setDisplayPolicyConsent(
         user.id,
         RIDE_DRIVER_DISPLAY_POLICY_VERSION,
       );
       assert.equal(consent.displayPolicyVersion, RIDE_DRIVER_DISPLAY_POLICY_VERSION);
+      const visitorCard = await passportCard();
+      assert.equal(visitorCard.driver.username, username);
+      assert.equal(visitorCard.registrationPlate, null, "the plate is for signed-in members");
+      assert.deepEqual(visitorCard.displayPhotos, [], "no photo is approved yet");
+      const memberCard = await passportCard(true);
+      assert.equal(memberCard.registrationPlate, details.registrationPlate);
+      assert.deepEqual(
+        memberCard.displayPhotos.map((photo: { slot: string }) => photo.slot).sort(),
+        ["FACE", "FRONT"],
+      );
+      assert.equal(JSON.stringify([visitorCard, memberCard]).includes(details.contactPhone), false);
+      const memberFace = memberCard.displayPhotos.find(
+        (photo: { slot: string }) => photo.slot === "FACE",
+      );
+      const memberFaceRead = await fetch(`${base}${memberFace.url}`);
+      assert.equal(memberFaceRead.status, 200);
+      await memberFaceRead.arrayBuffer();
+      assert.equal((await publicFront()).status, 404);
+
+      // Agreeing to the older policy covered accepted passengers only, never a public page.
+      await db.rideDriverProfile.update({
+        where: { userId: user.id },
+        data: { displayPolicyVersion: "driver-display-v2" },
+      });
+      assert.equal(await passportCard(true), null);
+      await service.setDisplayPolicyConsent(user.id, RIDE_DRIVER_DISPLAY_POLICY_VERSION);
       const adminBase = `${base}/api/v1/admin/rides/driver-card`;
       const adminHeaders = { "x-test-user": "admin" };
       const passengerHeaders = { "x-test-user": "other" };
@@ -398,7 +422,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
         "card",
         "thumb",
       ]);
-      await assert.rejects(service.publicPhoto(username), /not found/);
+      assert.equal((await publicFront()).status, 404);
       assert.equal((await approve(await reviewRevision())).status, 201);
       const approvedFront = await db.rideDriverDisplayPhoto.findUniqueOrThrow({
         where: { userId_slot: { userId: user.id, slot: "FRONT" } },
@@ -410,13 +434,13 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
         mediaId: approvedFront.mediaId,
         variant: "card",
       });
-      assert.equal((await service.publicPhoto(username)).key, approvedCardKey);
-      const visibleApprovedRead = await fetch(
-        `${base}/api/public/v1/rides/driver-profile/${username}/photo`,
-      );
+      const visibleApprovedRead = await publicFront();
       assert.equal(visibleApprovedRead.status, 200);
       assert.match(visibleApprovedRead.headers.get("cache-control") ?? "", /private, no-store/);
-      await visibleApprovedRead.arrayBuffer();
+      assert.deepEqual(
+        new Uint8Array(await visibleApprovedRead.arrayBuffer()),
+        storage.objects.get(approvedCardKey)?.body,
+      );
       const completedAt = new Date();
       await db.rideOffer.update({
         where: { id: offer.id },
@@ -543,16 +567,10 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       assert.equal((await fetch(unknownContext, { headers: passengerHeaders })).status, 400);
 
       storage.beforeNextGet = async () => {
-        await db.userPresentation.update({
-          where: { userId: user.id },
-          data: { showDriverVehicleOnPublicProfile: false },
-        });
+        await service.setDisplayPolicyConsent(user.id, null);
       };
-      await assert.rejects(service.publicPhoto(username), /not found/);
-      await db.userPresentation.update({
-        where: { userId: user.id },
-        data: { showDriverVehicleOnPublicProfile: true },
-      });
+      assert.equal((await publicFront()).status, 404, "consent is checked again after the read");
+      await service.setDisplayPolicyConsent(user.id, RIDE_DRIVER_DISPLAY_POLICY_VERSION);
       storage.beforeNextGet = async () => {
         await service.setDisplayPolicyConsent(user.id, null);
       };
@@ -569,7 +587,7 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
         (await fetch(`${base}${approvedPhotoPath}`, { headers: passengerHeaders })).status,
         404,
       );
-      await assert.rejects(service.publicPhoto(username), /not found/);
+      assert.equal(await passportCard(true), null);
       await service.setDisplayPolicyConsent(user.id, RIDE_DRIVER_DISPLAY_POLICY_VERSION);
 
       await db.rideRequest.update({ where: { id: request.id }, data: { status: "COMPLETED" } });
@@ -610,9 +628,10 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       });
       assert.equal(reviewed.reviewedByUserId, admin.id);
 
-      const publicAfter = await service.publicProfile(username);
-      assert.equal("photos" in publicAfter, false);
-      assert.equal("registrationPlate" in (publicAfter.vehicle ?? {}), false);
+      const visitorAfter = await passportCard();
+      assert.equal(visitorAfter.registrationPlate, null);
+      assert.deepEqual(visitorAfter.statistics, (await passportCard(true)).statistics);
+      assert.equal(visitorAfter.statistics.completedRides, 2);
       await assert.rejects(
         container.rideVehiclePhotoService.getPublicOfferVehiclePhoto(offer.id),
         /not found/,
@@ -632,17 +651,6 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       );
     }
 
-    const approvedFront = await db.rideDriverDisplayPhoto.findUniqueOrThrow({
-      where: { userId_slot: { userId: user.id, slot: "FRONT" } },
-    });
-    const approvedCardKey = buildMediaObjectKey({
-      scope: "development",
-      namespace: "RIDE_VEHICLE",
-      ownerId: user.id,
-      mediaId: approvedFront.mediaId,
-      variant: "card",
-    });
-    assert.equal((await service.publicPhoto(username)).key, approvedCardKey);
     const secondPhoto = await service.uploadPhoto(user.id, {
       contentType: "image/png",
       body: png,
@@ -656,18 +664,6 @@ test("Ride default vehicle integrity, concurrent saves, private photo access and
       variant: "master",
     });
     assert.notEqual(firstKey, secondKey);
-    const publicProfile = await service.publicProfile(username);
-    assert.equal(publicProfile.driverStatus, "DRIVER");
-    assert.equal(
-      publicProfile.vehicle?.photoUrl,
-      `/api/public/v1/rides/driver-profile/${username}/photo`,
-    );
-    assert.equal(
-      publicProfile.vehicle && "photoMediaId" in publicProfile.vehicle,
-      false,
-      "public vehicle projection omits internal media identifiers",
-    );
-
     const events = await db.outboxEvent.findMany({
       where: {
         topic: RIDE_DRIVER_PROFILE_PHOTO_RECONCILE_TOPIC,

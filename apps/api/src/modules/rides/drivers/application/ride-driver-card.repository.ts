@@ -7,12 +7,9 @@ export interface RideDriverCardPhotoRecord {
   readonly approved: boolean;
 }
 
-export interface RideDriverCardRecord {
-  readonly context: RideDriverCardContext;
+/** The card itself, whoever looks at it. */
+export interface RideDriverCardContent {
   readonly driverUserId: string;
-  readonly completedCommitment: boolean;
-  readonly canWhistle: boolean;
-  readonly hasReported: boolean;
   readonly registrationComplete: boolean;
   readonly displayPolicyAccepted: boolean;
   readonly registrationPlate: string | null;
@@ -24,6 +21,14 @@ export interface RideDriverCardRecord {
     readonly color: string | null;
   };
   readonly displayPhotos: readonly RideDriverCardPhotoRecord[];
+}
+
+/** The card as the passenger of one Ride sees it. */
+export interface RideDriverCardRecord extends RideDriverCardContent {
+  readonly context: RideDriverCardContext;
+  readonly completedCommitment: boolean;
+  readonly canWhistle: boolean;
+  readonly hasReported: boolean;
 }
 
 export interface RideDriverCardStatistics {
@@ -68,6 +73,8 @@ export interface RideDriverCardRepository {
     viewerUserId: string,
     context: RideDriverCardContext,
   ): Promise<RideDriverCardRecord | null>;
+  /** The finished card its driver agreed to show on their own page; null otherwise. */
+  profileCard(driverUserId: string): Promise<RideDriverCardContent | null>;
   statistics(driverUserId: string): Promise<RideDriverCardStatistics>;
   submitReport(input: {
     readonly reporterUserId: string;

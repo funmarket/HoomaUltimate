@@ -93,6 +93,16 @@ export function createRideRequestMemberRouter({
   );
 
   router.get(
+    "/requests/:requestId/invitation",
+    asyncHandler(async (request, response) => {
+      response.set("cache-control", "private, no-store");
+      response.json(
+        await requests.getInvitedRequest(getAuth(request).userId, String(request.params.requestId)),
+      );
+    }),
+  );
+
+  router.get(
     "/requests/:requestId/manage",
     asyncHandler(async (request, response) => {
       response.set("cache-control", "private, no-store");

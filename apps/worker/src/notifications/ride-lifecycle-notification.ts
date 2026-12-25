@@ -78,11 +78,18 @@ async function isAuthorizedRideNotice(
     where: { id: event.contextId },
     select: {
       requesterUserId: true,
+      invitedDriverUserId: true,
       status: true,
       driverResponses: { select: { driverUserId: true, status: true } },
     },
   });
   if (!request) return false;
+  if (event.type === "RIDE_TRIP_REQUESTED")
+    return (
+      request.status === "OPEN" &&
+      event.actorUserId === request.requesterUserId &&
+      event.recipientUserId === request.invitedDriverUserId
+    );
   const expectedStatus =
     event.type === "RIDE_REQUEST_FULFILLED"
       ? "COMPLETED"

@@ -149,6 +149,17 @@ function ownerRequest(overrides: Record<string, unknown> = {}) {
 type SessionStub = { readonly status: number; readonly body: unknown };
 
 /** Stubs the HTTP surface the request page reads and records every write it makes. */
+const tripDriverCard = {
+  driver: { displayName: "Nadia", username: "nadia" },
+  vehicle: null,
+  registrationPlate: null,
+  verifiedDriver: false,
+  registrationComplete: true,
+  displayPolicyAccepted: true,
+  statistics: { completedRides: 0, confirmedReturningPassengers: 0, completionRate: null },
+  displayPhotos: [],
+};
+
 function transportRoutes(
   calls: RecordedCall[],
   manage: unknown,
@@ -175,6 +186,8 @@ function transportRoutes(
         : Response.json({ code: "INTERNAL", message: "lookup failed" }, { status: session.status });
     if (url.pathname.endsWith("/api/public/v1/rides/requests"))
       return Response.json({ items: [], nextCursor: null });
+    if (url.pathname.includes("/rides/drivers/"))
+      return Response.json({ card: url.pathname.endsWith("/nadia/card") ? tripDriverCard : null });
     if (url.pathname.endsWith("/manage")) return Response.json(manage);
     if (url.pathname.endsWith("/rides/locations/search")) return Response.json(searchResults);
     if (url.pathname.endsWith("/api/public/v1/places")) return Response.json([approvedPlace]);
@@ -1260,6 +1273,28 @@ async function waitForCommunityChoice(view: View, name: string) {
 function chooseShareWith(view: View, value: "GLOBAL" | "ONE" | "ALL_CURRENT") {
   rtl.fireEvent.change(view.getByLabelText("Share with"), { target: { value } });
 }
+
+test("Plan a Trip With Me asks one driver, with no audience to choose", async () => {
+  await withRequestPage({ search: "?driver=nadia" }, async (view, calls) => {
+    assert.ok(await view.findByText("Nadia"));
+    assert.ok(view.getByText("Only this driver sees your request and can accept it."));
+    assert.equal(view.queryByLabelText("Share with"), null);
+    assert.equal(view.queryByRole("link", { name: "Browse offers" }), null);
+    await fillDestination(view);
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.deepEqual(calls[0]?.body?.audience, { scope: "DRIVER", username: "nadia" });
+  });
+});
+
+test("a driver who cannot be asked is named as unavailable and nothing is sent", async () => {
+  await withRequestPage({ search: "?driver=gone" }, async (view, calls) => {
+    assert.ok(await view.findByText(/This driver cannot be asked for a trip right now/));
+    await fillDestination(view);
+    submitForm(view);
+    assert.equal(calls.length, 0);
+  });
+});
 
 test("Share with sends exactly the Everyone, one HOOMA and all-HOOMAs payloads", async () => {
   await withRequestPage(

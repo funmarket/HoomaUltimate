@@ -112,14 +112,19 @@ export function passengerLabel(participation: {
 }
 
 /**
- * Match Day, HOOMA Places and Pick Me Up Requests are matched by selecting a responding driver, read
- * from the stored journey identity. The server enforces the same rule; this only hides the manual action.
+ * Match Day, HOOMA Places, Pick Me Up and one-driver Requests are matched by selecting a responding
+ * driver, read from the stored journey identity and audience. The server enforces the same rule; this only hides the manual action.
  */
 export function isDriverSelectionRequest(request: {
   readonly matchDayLeg?: unknown;
   readonly endpointPolicy?: unknown;
+  readonly audience: { readonly scope: string };
 }): boolean {
-  return request.matchDayLeg != null || request.endpointPolicy != null;
+  return (
+    request.audience.scope === "DRIVER" ||
+    request.matchDayLeg != null ||
+    request.endpointPolicy != null
+  );
 }
 
 /**

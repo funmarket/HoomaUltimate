@@ -116,6 +116,7 @@ const inbox = {
   titlePitchUpdateRejected: "Pitch update not approved",
   titlePitchBookingNoShow: "Pitch no-show recorded",
   titleRideResponseReceived: "A driver responded",
+  titleRideTripRequested: "A trip request for you",
   titleRideDriverSelected: "You were selected for a Ride",
   titleRideResponseRejected: "Ride response declined",
   titleRideRequestFulfilled: "Ride request completed",
@@ -171,6 +172,7 @@ const inbox = {
   detailPitchSlotAvailable:
     "A time you watched may be available. Check the current venue schedule.",
   detailRideResponseReceived: "A driver replied to your request.",
+  detailRideTripRequested: "A member asked you to drive them. Only you can see it.",
   detailRideDriverSelected: "The Request owner selected you.",
   detailRideResponseRejected: "This response is no longer active.",
   detailRideRequestFulfilled: "This Ride request was completed.",

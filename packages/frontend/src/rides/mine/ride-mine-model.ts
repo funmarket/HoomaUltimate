@@ -23,6 +23,8 @@ export function rideContextLabel(context: "MATCHDAY" | "GENERAL"): string {
 
 export function requestAudienceLabel(request: RideRequestForOwner): string {
   if (request.audience.scope === "GLOBAL") return "Everyone";
+  if (request.audience.scope === "DRIVER")
+    return request.audience.driver?.displayName ?? "One driver";
   if (request.audience.communities.length === 1) {
     return request.audience.communities[0]?.name ?? "One HOOMA";
   }
