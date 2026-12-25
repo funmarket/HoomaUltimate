@@ -21,6 +21,7 @@ import {
 } from "./request-form/copy";
 import { CurrentLocationPickup } from "./request-form/CurrentLocationPickup";
 import { RecentRequests } from "./request-form/RecentRequests";
+import { PAST_ROUTE_ERROR, pastRouteFromQuery, readPastRoute } from "./request-form/past-route";
 import { RequestShareFields } from "./request-form/RequestShareFields";
 import { useRequestAudience } from "./request-form/useRequestAudience";
 import { RideStepFlow } from "./RideStepFlow";
@@ -76,7 +77,7 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
   const requestCopy = REQUEST_SHORTCUT_COPY.get(shortcut) ?? ORDINARY_REQUEST_COPY;
   const [direction, setDirection] = useState<"TO" | "FROM">("TO");
   const pickup = useRequestPickup({ editing });
-  const { load: loadPickup } = pickup;
+  const { load: loadPickup, suggestArea: suggestPickupArea } = pickup;
   function chooseDirection(next: "TO" | "FROM") {
     if (next === direction) return;
     setDirection(next);
@@ -105,7 +106,9 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
     journeyPolicy === "HOOMA_PLACE_DESTINATION" || journeyPolicy === "HOOMA_PLACE_PICKUP";
   const pickMeUp = journeyPolicy === "CURRENT_LOCATION_PICKUP";
   const [savedRequest, setSavedRequest] = useState<RideRequestForOwner | null>(null);
-  const [loadingExisting, setLoadingExisting] = useState(editing);
+  // A past Ride to repeat fills in its route only; time, seats and payment start fresh.
+  const [again] = useState(() => (editing ? null : pastRouteFromQuery()));
+  const [loadingExisting, setLoadingExisting] = useState(editing || again !== null);
   const [saving, setSaving] = useState(false);
   // A ref, not state: a second submit in the same tick must see the first one already in flight.
   const savingRef = useRef(false);
@@ -167,6 +170,30 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
       active = false;
     };
   }, [api, loadPickup, protectedError, requestId]);
+
+  useEffect(() => {
+    if (!again) return;
+    let active = true;
+    void readPastRoute(api, again)
+      .then(({ destination: past, direction: pastDirection, request, areaLabel }) => {
+        if (!active) return;
+        setDestination(past);
+        setDirection(pastDirection);
+        // Pick Me Up always asks for the passenger's position now, never the one of a past Ride.
+        if (shortcut === "pick-me-up") return;
+        if (request) loadPickup(request);
+        else suggestPickupArea(areaLabel);
+      })
+      .catch(() => {
+        if (active) setError(PAST_ROUTE_ERROR);
+      })
+      .finally(() => {
+        if (active) setLoadingExisting(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [again, api, loadPickup, shortcut, suggestPickupArea]);
 
   useEffect(() => {
     const expiresAt = existingRequest?.expiresAt;
@@ -291,10 +318,12 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
           : "OFF THE GAME"
       : null;
 
-  if (editing && loadingExisting) {
+  if (loadingExisting) {
     return (
       <div className="hooma-lane--content">
-        <p className="ride-state panel">Loading your Ride request...</p>
+        <p className="ride-state panel">
+          {editing ? "Loading your Ride request..." : "Filling in your route..."}
+        </p>
       </div>
     );
   }

@@ -544,7 +544,6 @@ try {
         ".hooma-community-row",
         ".hooma-discovery-card",
         ".whistle-room-shell",
-        ".ride-active-row__link",
         ".ride-button--primary",
       ],
       teams: [".team-discovery-grid", ".team-discovery-card-pro", ".whistle-room-shell"],

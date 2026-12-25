@@ -64,6 +64,47 @@
   pointer-events: none;
 }
 
+/* Back, HOOMA centred, one control: the bar of a page opened from another one. */
+.hooma-page-bar {
+  --hooma-notification-ring: transparent;
+  --hooma-notification-fill: transparent;
+  --hooma-notification-badge: var(--hooma-chrome-gold);
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  background: var(--hooma-palette-canvas);
+}
+
+.hooma-page-bar__back,
+.hooma-page-bar__brand {
+  display: grid;
+  min-width: 44px;
+  min-height: 44px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--hooma-palette-text);
+  padding: 0;
+  cursor: pointer;
+}
+
+.hooma-page-bar__back svg {
+  width: 26px;
+  height: 26px;
+}
+
+:dir(rtl) > .hooma-page-bar__back svg {
+  scale: -1 1;
+}
+
+.hooma-page-bar__brand {
+  justify-self: center;
+}
+
+.hooma-page-bar :is(.hooma-page-bar__back, .hooma-page-bar__brand):focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
 .hooma-wordmark {
   border: 0;
   padding: 0;
@@ -357,9 +398,13 @@
   height: 44px;
   display: grid;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 75%, transparent);
+  border: 1px solid
+    var(
+      --hooma-notification-ring,
+      color-mix(in srgb, var(--hooma-palette-outline) 75%, transparent)
+    );
   border-radius: 50%;
-  background: var(--hooma-palette-surface);
+  background: var(--hooma-notification-fill, var(--hooma-palette-surface));
   color: var(--hooma-palette-text);
   cursor: pointer;
 }
@@ -389,7 +434,7 @@
   padding: 0 5px;
   border: 2px solid var(--hooma-palette-canvas);
   border-radius: 999px;
-  background: var(--hooma-palette-danger);
+  background: var(--hooma-notification-badge, var(--hooma-palette-danger));
   color: var(--hooma-palette-canvas);
   font-size: 11px;
   font-weight: 900;

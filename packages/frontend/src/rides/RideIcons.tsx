@@ -72,7 +72,3 @@ export function RideRouteIcon(props: RideIconProps) {
 export function RideMapPinPlusIcon(props: RideIconProps) {
   return <RideExactIcon asset={RIDE_EXACT_ICON_ASSETS.requestFeature} {...props} />;
 }
-
-export function RideHistoryIcon(props: RideIconProps) {
-  return <RideExactIcon asset={RIDE_EXACT_ICON_ASSETS.myRides} {...props} />;
-}

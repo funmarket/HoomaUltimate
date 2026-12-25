@@ -41,8 +41,9 @@ const contextSelector = await readFile(
 );
 const rideApi = await readFile("packages/frontend/src/rides/api.ts", "utf8");
 const ridesCss = await readFile("packages/frontend/src/rides/rides.css", "utf8");
-const rideMobileCss = await readFile("packages/frontend/src/rides/rides-mobile.css", "utf8");
-const rideMinePage = await readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8");
+const rideMinePage =
+  (await readFile("packages/frontend/src/rides/mine/ride-mine-model.ts", "utf8")) +
+  (await readFile("packages/frontend/src/rides/mine/HistoryCards.tsx", "utf8"));
 const webRouter = await readFile("apps/web/src/app/router/HoomaRouter.tsx", "utf8");
 
 test("Ride create forms build explicit context compensation and audience contract input", () => {
@@ -87,10 +88,7 @@ test("Ride request Share with is one labelled select with four writable audience
     /type="radio"|ride-audience-choice|name="ride-request-audience"/,
   );
   // Both Ride stylesheets: the retired card rules must survive in neither the base nor the mobile sheet.
-  assert.doesNotMatch(
-    `${ridesCss}\n${rideMobileCss}`,
-    /ride-audience-choice|ride-request-audience/,
-  );
+  assert.doesNotMatch(ridesCss, /ride-audience-choice|ride-request-audience/);
   assert.match(requestCreatePage, /rideSharing.one/);
   assert.doesNotMatch(
     requestCreatePage,
@@ -206,23 +204,20 @@ test("Ride compensation presentation uses deterministic currency exponents", () 
   assert.match(offerCard, /RideCompensationBadge/);
 });
 
-test("On My Way is the only GENERAL offer preset; retired Split Gas and Ride Services are gone", () => {
-  assert.ok(
-    featureGrid.includes('href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way"'),
-    "On My Way must link to the existing offer create page with GENERAL context",
-  );
-  // Each shortcut states its purpose once, in the page header; no in-form guidance paragraph.
-  assert.ok(offerCreatePage.includes("OFFER_SHORTCUT_COPY"));
-  assert.ok(offerCreatePage.includes('"on-my-way",'));
-  assert.doesNotMatch(offerCreatePage, /shortcutGuide/);
+test("Share a Seat is the only driver offer entry; retired shortcuts leave nothing behind", () => {
+  assert.ok(featureGrid.includes("href: `/rides/offers/new${scopedQuery}`"));
+  assert.doesNotMatch(offerCreatePage, /shortcut/i);
   assert.doesNotMatch(offerCreatePage, /TRIP<\/p>/);
   assert.ok(offerCreatePage.includes("createAnotherHref"));
   assert.match(offerCreatePage, /<RideCompensationFields\s+mode="offer"/);
   // The Split the cost preset is form-only and offered on a new Share a Seat form alone.
-  assert.match(offerCreatePage, /splitTotal=\{!editing && shortcut === ""\}/);
+  assert.match(offerCreatePage, /splitTotal=\{!editing\}/);
   // Retired shortcuts leave no card, role switch, preset, copy or prompt behind in either form.
   for (const source of [featureGrid, offerCreatePage, requestCreatePage]) {
-    assert.doesNotMatch(source, /split-gas|ride-services|Split Gas|SPLIT_GAS|Ride Services/);
+    assert.doesNotMatch(
+      source,
+      /on-my-way|On My Way|split-gas|ride-services|Split Gas|SPLIT_GAS|Ride Services/,
+    );
   }
 });
 

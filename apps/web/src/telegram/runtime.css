@@ -40,7 +40,7 @@ body,
   );
 }
 
-:root[data-telegram-runtime="active"] .foundation-shell .shell-content {
+:root[data-telegram-runtime="active"] .foundation-shell:has(> .hooma-bottom-nav) .shell-content {
   padding-bottom: max(
     88px,
     calc(88px + var(--hooma-safe-area-inset-bottom)),

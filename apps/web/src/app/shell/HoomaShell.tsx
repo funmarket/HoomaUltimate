@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import {
   HoomaAccountHeader,
   HoomaBottomNav,
+  HoomaPageBar,
   PRIMARY_NAV_ITEMS,
   setInterfaceProduct,
   useHoomaTranslation,
@@ -14,16 +15,15 @@ import {
   useHoomaFrontend,
   useInterfaceLanguageControl,
 } from "@hooma/frontend/shell";
-import { matchPath, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAccount } from "../../account/AccountProvider";
-import { DRIVER_REGISTRATION_PATH } from "../../profile/driver-registration-path";
 import { UserNotificationControl } from "../../notifications/UserNotificationControl";
 import type { TelegramRuntime } from "../../telegram/runtime";
 import { useTelegramBackButton } from "../../telegram/useTelegramBackButton";
 import { interfaceProductForRoute } from "./interface-product-for-route";
 import { buildAccountMenuSections } from "./account-menu-model";
 import { useOpenPagesAtTop } from "./open-pages-at-top";
-import { shellPresentationForPath } from "./page-presentation";
+import { SHELL_PRESENTATION, shellPresentationForPath } from "./page-presentation";
 import {
   navigateWithPageBannerPrefetch,
   pageBannerPlacementForPath,
@@ -61,7 +61,7 @@ export function HoomaShell({
   }, [languageProduct, pathname]);
   useAccountInterfaceLanguage(me);
   const languageControl = useInterfaceLanguageControl(me?.id ?? null);
-  useTelegramBackButton(runtime);
+  const goBack = useTelegramBackButton(runtime);
   useOpenPagesAtTop();
 
   useEffect(() => runtime.connect(), [runtime]);
@@ -150,8 +150,9 @@ export function HoomaShell({
     const placementId = pageBannerPlacementForPath(navPathname, PRIMARY_NAV_ITEMS);
     if (placementId) void api.pageBanners.prefetch(placementId).catch(() => undefined);
   }, [api, navPathname]);
-  const driverRegistration = Boolean(matchPath(DRIVER_REGISTRATION_PATH, location.pathname));
   const shellPresentation = shellPresentationForPath(location.pathname);
+  const pageBar = shellPresentation === SHELL_PRESENTATION.PAGE_BAR;
+  const appChrome = !pageBar && shellPresentation !== SHELL_PRESENTATION.CHROME_FREE;
   const accountNotice = offlineOwnerId
     ? "No signal. You can still train in Arena. Everything else needs a signal."
     : error;
@@ -165,34 +166,41 @@ export function HoomaShell({
     onPlatformControlRoom: () => navigate("/admin"),
   });
 
+  const openPrimaryPage = (href: string) =>
+    navigateWithPageBannerPrefetch(
+      href,
+      PRIMARY_NAV_ITEMS,
+      (placementId) => api.pageBanners.prefetch(placementId),
+      navigate,
+    );
+  const notificationControl = (
+    <UserNotificationControl
+      key={me?.id ?? "anonymous"}
+      enabled={Boolean(me)}
+      telegramRuntime={hasTelegramIdentity}
+      onNavigate={navigate}
+    />
+  );
+
   return (
     <main
       className={`foundation-shell foundation-shell--${shellPresentation}`}
       data-chrome-hidden={chromeHidden || undefined}
     >
-      {!driverRegistration ? (
+      {pageBar ? (
+        <HoomaPageBar onBack={goBack} onHome={() => openPrimaryPage("/")}>
+          {notificationControl}
+        </HoomaPageBar>
+      ) : null}
+      {appChrome ? (
         <HoomaAccountHeader
           user={user}
           loading={loading}
           sections={accountSections}
           identityAction={{ label: "HOOMA Passport", onSelect: () => navigate("/profile") }}
           language={languageControl}
-          notificationControl={
-            <UserNotificationControl
-              key={me?.id ?? "anonymous"}
-              enabled={Boolean(me)}
-              telegramRuntime={hasTelegramIdentity}
-              onNavigate={navigate}
-            />
-          }
-          onHome={() =>
-            navigateWithPageBannerPrefetch(
-              "/",
-              PRIMARY_NAV_ITEMS,
-              (placementId) => api.pageBanners.prefetch(placementId),
-              navigate,
-            )
-          }
+          notificationControl={notificationControl}
+          onHome={() => openPrimaryPage("/")}
           onGuestProfile={() =>
             navigate(
               hasTelegramIdentity
@@ -224,19 +232,8 @@ export function HoomaShell({
         </div>
       ) : null}
       <section className="shell-content">{children}</section>
-      {!driverRegistration ? (
-        <HoomaBottomNav
-          hidden={chromeHidden}
-          pathname={navPathname}
-          onNavigate={(href) =>
-            navigateWithPageBannerPrefetch(
-              href,
-              PRIMARY_NAV_ITEMS,
-              (placementId) => api.pageBanners.prefetch(placementId),
-              navigate,
-            )
-          }
-        />
+      {appChrome ? (
+        <HoomaBottomNav hidden={chromeHidden} pathname={navPathname} onNavigate={openPrimaryPage} />
       ) : null}
     </main>
   );

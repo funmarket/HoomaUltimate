@@ -9,6 +9,7 @@ const rideSources = () =>
     "packages/frontend/src/rides/RideGatewayPage.tsx",
     "packages/frontend/src/rides/RideFeatureGrid.tsx",
     "packages/frontend/src/rides/home/RideHomeHeader.tsx",
+    "packages/frontend/src/rides/home/PastRides.tsx",
     "packages/frontend/src/rides/home/RideHomeFeeds.tsx",
     "packages/frontend/src/rides/RideCompensationBadge.tsx",
     "packages/frontend/src/rides/RideIcons.tsx",
@@ -25,29 +26,17 @@ function cssRule(css, selector) {
   return bodyEnd < 0 ? "" : css.slice(bodyStart, bodyEnd);
 }
 
-test("Ride displays managed RIDE_TOP only, with no retired ON MY WAY hero image", () => {
+test("the Drive home has no banner, header artwork or second hero", () => {
   const gateway = source("packages/frontend/src/rides/RideGatewayPage.tsx");
   const css = source("packages/frontend/src/rides/rides.css");
-  const shared = source("packages/frontend/src/page-banner/page-banner.css");
-  assert.match(gateway, /placementId="RIDE_TOP"/);
-  assert.doesNotMatch(gateway, /src="\/rides\/on-my-way-banner\.png"/);
-  assert.doesNotMatch(gateway, /page-banner__fallback/);
-  assert.doesNotMatch(css, /page-banner__fallback/);
-  assert.doesNotMatch(shared, /aspect-ratio:\s*18 \/ 13/);
-  assert.match(shared, /height:\s*auto/);
-  assert.doesNotMatch(css, /\.page-banner--ride\s*\{/);
-  assert.match(shared, /object-fit:\s*contain/);
+  assert.doesNotMatch(gateway, /PageBanner|RIDE_TOP/);
+  assert.doesNotMatch(css, /page-banner/);
   assert.match(css, /--ride-sky-silver:\s*var\(--hooma-palette-info\)/);
 });
 
-test("the Drive home leads with the question, My Rides, the live Ride and Where to", () => {
+test("the Drive home leads with the question, My Rides, Where to and the past routes", () => {
   const head = source("packages/frontend/src/rides/home/RideHomeHeader.tsx");
-  const order = [
-    't("whereGoing")',
-    'to="/rides/mine"',
-    "<ActiveRideRow",
-    'className="ride-where-to"',
-  ];
+  const order = ['t("whereGoing")', 'to="/rides/mine"', 'className="ride-where-to"', "<PastRides"];
   const positions = order.map((part) => head.indexOf(part));
   assert.ok(positions.every((position) => position >= 0));
   assert.deepEqual(
@@ -59,22 +48,15 @@ test("the Drive home leads with the question, My Rides, the live Ride and Where 
   assert.equal(rideEnglish.whereTo, "Where to?");
 });
 
-test("the Drive home shows six shortcuts in the approved order with shared icons", () => {
+test("the Drive home shows five shortcuts in the approved order with line icons", () => {
   const sources = rideSources();
   const grid = source("packages/frontend/src/rides/RideFeatureGrid.tsx");
   const ids = [...grid.matchAll(/\n\s+id: "([a-z]+)",/g)].map((match) => match[1]);
-  assert.deepEqual(ids, ["matchday", "seat", "request", "places", "pickmeup", "onmyway"]);
-  for (const icon of [
-    "FootballIcon",
-    "CarIcon",
-    "HandRaiseIcon",
-    "PinIcon",
-    "CrosshairIcon",
-    "NavigationIcon",
-  ]) {
+  assert.deepEqual(ids, ["matchday", "seat", "request", "places", "pickmeup"]);
+  for (const icon of ["StadiumIcon", "SedanIcon", "Hand", "MapPin", "TargetIcon"]) {
     assert.match(grid, new RegExp(`<${icon} />`));
   }
-  assert.doesNotMatch(grid, /rideIconAsset|Split Gas|Offer Ride Services|ANYWHERE RIDE/);
+  assert.doesNotMatch(grid, /rideIconAsset|Split Gas|Offer Ride Services|On My Way|ANYWHERE RIDE/);
   assert.doesNotMatch(sources, /⌂|▰|🔒/);
 });
 
@@ -84,7 +66,6 @@ test("Drive feeds keep offers, requests, their full lists and honest empty state
   assert.match(feeds, /href=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
   assert.match(feeds, /href=\{`\/rides\/requests\$\{scopedQuery\}`\}/);
   assert.match(feeds, /t\("noOffers"\)/);
-  assert.match(feeds, /t\("noRequests"\)/);
   assert.match(gateway, /photoUrl=\{api\.offerPhotoUrl\}/);
   assert.match(gateway, /t\("activityUnavailable"\)/);
   assert.equal(rideEnglish.leavingSoon, "Leaving soon");
@@ -96,10 +77,10 @@ test("Drive home styling: one stylesheet, palette roles only, phone targets and 
   const shared = source("packages/frontend/src/rides/rides.css");
   assert.doesNotMatch(shared, /\.ride-(feature|share-|trip|home-panel|where-to)/);
   assert.doesNotMatch(home, /#[0-9a-f]{3,8}\b|rgba?\(|!important|data-theme|data-appearance/i);
-  assert.match(cssRule(home, ".ride-where-to"), /min-height:\s*56px/);
-  assert.match(home, /min-height:\s*48px/);
+  assert.match(cssRule(home, ".ride-where-to"), /min-height:\s*48px/);
+  assert.match(cssRule(home, ".ride-past"), /overflow-x:\s*auto/);
   assert.match(home, /:focus-visible/);
-  assert.match(cssRule(home, ".ride-feature-grid"), /repeat\(6, minmax\(0, 1fr\)\)/);
+  assert.match(cssRule(home, ".ride-feature-grid"), /repeat\(2, minmax\(0, 1fr\)\)/);
 });
 
 test("Ride forms stay on the Play form surface", () => {

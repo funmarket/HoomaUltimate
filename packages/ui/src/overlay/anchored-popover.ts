@@ -138,6 +138,7 @@ export function useAnchoredPopover({
   const onPointerHoverOpenRef = useRef(onPointerHoverOpen);
   onPointerHoverOpenRef.current = onPointerHoverOpen;
   const pointerOpenedRef = useRef(false);
+  const pointerMovedRef = useRef(false);
   const geometryOptions = useMemo<AnchoredPopoverOptions>(
     () => ({
       ...(margin === undefined ? {} : { margin }),
@@ -162,12 +163,21 @@ export function useAnchoredPopover({
   }, []);
 
   useEffect(() => {
+    // An anchor that appears under a resting pointer, as after a page change, is not hovered on purpose.
+    const markMoved = () => {
+      pointerMovedRef.current = true;
+    };
+    document.addEventListener("pointermove", markMoved, { capture: true, once: true });
+    return () => document.removeEventListener("pointermove", markMoved, true);
+  }, []);
+
+  useEffect(() => {
     const anchorElement = anchorRef.current;
     if (!anchorElement || open || !onPointerHoverOpenRef.current) return;
 
     function openOnHover(event: Event) {
       const pointerEvent = event as PointerEvent;
-      if (!supportsFinePointerHover()) return;
+      if (!pointerMovedRef.current || !supportsFinePointerHover()) return;
       if (
         pointerEvent.pointerType &&
         pointerEvent.pointerType !== "mouse" &&

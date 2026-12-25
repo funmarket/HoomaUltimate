@@ -9,10 +9,11 @@ import { useHoomaFrontend } from "../context";
 import { PlayStep } from "../events/PlayStepFlow";
 import { PlayStepper } from "../events/PlayStepper";
 import { createRideApi } from "./api";
-import { OFFER_SHORTCUT_COPY, ORDINARY_OFFER_COPY, shortcutFromQuery } from "./offer-form/copy";
+import { OFFER_COPY } from "./offer-form/copy";
 import { OfferSaved } from "./offer-form/OfferSaved";
 import { OfferVehicleFields } from "./offer-form/OfferVehicleFields";
 import { useOfferVehicle } from "./offer-form/useOfferVehicle";
+import { PAST_ROUTE_ERROR } from "./request-form/past-route";
 import { RideStepFlow } from "./RideStepFlow";
 import { RideDriverReadiness } from "./RideDriverReadiness";
 import { RideCompensationBadge } from "./RideCompensationBadge";
@@ -47,24 +48,13 @@ export function RideOfferCreatePage(props: { readonly offerId?: string }) {
   return <RideOfferForm key={useLocation().key} {...props} />;
 }
 
-/**
- * Presentation-only copy from a Drive shortcut marker: each shortcut's title, eyebrow and purpose on
- * a new offer. It never changes the form rules or the server contract.
- */
 function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const editing = Boolean(offerId);
   const [rideContext, setRideContext] = useState(initialRideContext());
-  const [shortcut] = useState(shortcutFromQuery);
-  // Each shortcut names its own journey: its own copy and origin and destination prompts.
-  const offerCopy = OFFER_SHORTCUT_COPY.get(shortcut) ?? ORDINARY_OFFER_COPY;
-  const destinationPrompt = shortcut === "" ? "Address or approved place" : "Where are you going?";
-  // A fresh form for the same shortcut or scoped context, so "Create another" keeps the entry it came from.
-  const createAnotherHref = `/rides/offers/new?${new URLSearchParams({
-    ...(rideContext ? { context: rideContext } : {}),
-    ...(shortcut ? { shortcut } : {}),
-  }).toString()}`;
+  // A fresh form in the same scoped context, so "Create another" keeps the entry it came from.
+  const createAnotherHref = `/rides/offers/new${contextQuery(rideContext)}`;
   const [destination, setDestination] = useState(emptyDestination);
   const [originAreaLabel, setOriginAreaLabel] = useState("");
   const [originLocation, setOriginLocation] = useState<RidePrivateLocation | null>(null);
@@ -80,7 +70,11 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   const [stops, setStops] = useState<RideStopDraft[]>([]);
   const [existingOffer, setExistingOffer] = useState<RideOfferForOwner | null>(null);
   const [savedOffer, setSavedOffer] = useState<RideOfferForOwner | null>(null);
-  const [loadingExisting, setLoadingExisting] = useState(editing);
+  // A past offer to repeat fills in its route only; time, seats and payment start fresh.
+  const [again] = useState(() =>
+    editing ? null : new URLSearchParams(window.location.search).get("again"),
+  );
+  const [loadingExisting, setLoadingExisting] = useState(editing || Boolean(again));
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   /** One key per ride being posted, kept across retries so a lost answer never posts it twice. */
@@ -128,6 +122,28 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
       active = false;
     };
   }, [api, loadVehicle, offerId, protectedError]);
+
+  useEffect(() => {
+    if (!again) return;
+    let active = true;
+    void api
+      .manageOffer(again)
+      .then((offer) => {
+        if (!active) return;
+        setDestination(destinationFormState(offer.destination, offer.customDestinationLocation));
+        setOriginAreaLabel(offer.originAreaLabel);
+        setOriginLocation(offer.originLocation ?? null);
+      })
+      .catch(() => {
+        if (active) setError(PAST_ROUTE_ERROR);
+      })
+      .finally(() => {
+        if (active) setLoadingExisting(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [again, api]);
 
   const readOnly = Boolean(
     existingOffer &&
@@ -205,10 +221,12 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
     }
   }
 
-  if (editing && loadingExisting) {
+  if (loadingExisting) {
     return (
       <div className="hooma-lane--content">
-        <p className="ride-state panel">Loading your Ride offer...</p>
+        <p className="ride-state panel">
+          {editing ? "Loading your Ride offer..." : "Filling in your route..."}
+        </p>
       </div>
     );
   }
@@ -278,7 +296,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
         onChange={setDestination}
         footballScoped={rideContext === "MATCHDAY"}
         publicMapNotice
-        destinationLabel={destinationPrompt}
+        destinationLabel="Where are you going?"
       />
     </>
   );
@@ -300,7 +318,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
       mode="offer"
       value={compensation}
       onChange={setCompensation}
-      splitTotal={!editing && shortcut === ""}
+      splitTotal={!editing}
     />
   );
   const noteField = (
@@ -318,7 +336,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   if (!editing && !savedOffer) {
     return (
       <RideStepFlow
-        label={offerCopy.title}
+        label={OFFER_COPY.title}
         onSubmit={submit}
         alert={error}
         summary={
@@ -328,9 +346,9 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
         }
         publish={{ label: saving ? "Creating..." : "Publish offer", pending: saving }}
       >
-        <PlayStep id="route" title={offerCopy.title}>
+        <PlayStep id="route" title={OFFER_COPY.title}>
           <p className="play-hint">
-            {offerCopy.purpose}{" "}
+            {OFFER_COPY.purpose}{" "}
             <Link to={`/rides/offers${contextQuery(rideContext)}`}>View offers</Link>
           </p>
           <RideDriverReadiness />
@@ -361,12 +379,12 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
       <section className="ride-page ride-form-page">
         <RideSectionHeader
           showDriveBackLink={!editing}
-          eyebrow={editing ? "MY OFFERS" : offerCopy.eyebrow}
-          title={editing ? "Edit Ride offer" : offerCopy.title}
+          eyebrow={editing ? "MY OFFERS" : OFFER_COPY.eyebrow}
+          title={editing ? "Edit Ride offer" : OFFER_COPY.title}
           body={
             editing
               ? "Update your Ride offer. Passengers who have already joined stay attached to it."
-              : offerCopy.purpose
+              : OFFER_COPY.purpose
           }
           actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
           actionLabel={editing ? "Back to My Rides" : "View offers"}

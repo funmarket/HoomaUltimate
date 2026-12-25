@@ -4,18 +4,12 @@ import { useRideText } from "./use-ride-text";
 import * as React from "react";
 import type { ReactNode } from "react";
 import type { RideContext } from "@hooma/contracts/rides";
-import {
-  CarIcon,
-  CrosshairIcon,
-  FootballIcon,
-  HandRaiseIcon,
-  NavigationIcon,
-  PinIcon,
-} from "../ui/HoomaIcons";
+import { Hand, MapPin } from "lucide-react";
+import { SedanIcon, StadiumIcon, TargetIcon } from "./home/ShortcutIcons";
 import { contextQuery } from "./RideContextSelector";
 
 type Feature = {
-  readonly id: "matchday" | "seat" | "request" | "places" | "pickmeup" | "onmyway";
+  readonly id: "matchday" | "seat" | "request" | "places" | "pickmeup";
   readonly title: string;
   readonly copy: RideTextKey;
   readonly icon: ReactNode;
@@ -23,9 +17,9 @@ type Feature = {
 };
 
 /**
- * The six ways into the two ordinary Ride forms, in the order they are shown: Match Day Ride across
- * the page, Share a Seat beside Request a Ride, then HOOMA Places, Pick Me Up and On My Way. Seat and
- * request keep the page's scope; the other four each carry their own shortcut.
+ * The five ways into the two ordinary Ride forms, in the order they are shown: Match Day Ride across
+ * the page, Share a Seat beside Request a Ride, then HOOMA Places beside Pick Me Up. Seat and request
+ * keep the page's scope; the other three each carry their own shortcut.
  */
 function features(scopedQuery: string, t: RideText): readonly Feature[] {
   return [
@@ -34,42 +28,35 @@ function features(scopedQuery: string, t: RideText): readonly Feature[] {
       title: "Match Day Ride",
       copy: "toGame",
       href: "/rides/request?context=MATCHDAY&shortcut=match-day",
-      icon: <FootballIcon />,
+      icon: <StadiumIcon />,
     },
     {
       id: "seat",
       title: t("shareSeat"),
       copy: "shareSeatShort",
       href: `/rides/offers/new${scopedQuery}`,
-      icon: <CarIcon />,
+      icon: <SedanIcon />,
     },
     {
       id: "request",
       title: t("requestRide"),
       copy: "requestRideShort",
       href: `/rides/request${scopedQuery}`,
-      icon: <HandRaiseIcon />,
+      icon: <Hand />,
     },
     {
       id: "places",
       title: "HOOMA Places",
       copy: "localSpots",
       href: "/rides/request?context=GENERAL&shortcut=hooma-places",
-      icon: <PinIcon />,
+      icon: <MapPin />,
     },
     {
       id: "pickmeup",
       title: "Pick Me Up",
       copy: "needLift",
       href: "/rides/request?context=GENERAL&shortcut=pick-me-up",
-      icon: <CrosshairIcon />,
-    },
-    {
-      id: "onmyway",
-      title: "On My Way",
-      copy: "goingThatWay",
-      href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way",
-      icon: <NavigationIcon />,
+      icon: <TargetIcon />,
     },
   ];
 }
@@ -84,6 +71,15 @@ export function RideFeatureGrid({ context }: { readonly context?: RideContext })
           to={feature.href}
           key={feature.id}
         >
+          {feature.id === "matchday" ? (
+            <img
+              className="ride-feature-card__art"
+              src="/rides/match-day-football.webp"
+              width="607"
+              height="304"
+              alt=""
+            />
+          ) : null}
           <span className="ride-feature-card__icon" aria-hidden="true">
             {feature.icon}
           </span>

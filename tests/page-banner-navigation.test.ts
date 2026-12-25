@@ -26,7 +26,6 @@ test("initial route preparation resolves all canonical PageBanner roots and the 
     ["/places", "PLACES_TOP"],
     ["/requests", "REQUESTS_TOP"],
     ["/athletes/gear-up", "GEAR_UP_TOP"],
-    ["/rides", "RIDE_TOP"],
     ["/gamers", "ARENA_TOP"],
   ] as const) {
     assert.equal(pageBannerPlacementForPath(path, destinations), placement, path);
@@ -64,7 +63,7 @@ test("navigation starts the relevant prefetch before navigating and never awaits
 test("Home Gateway routes prefetch their canonical PageBanner placement before SPA navigation", () => {
   const events: string[] = [];
   navigateWithPageBannerPrefetch(
-    "/rides",
+    "/athletes",
     destinations,
     (placementId) => {
       events.push(`prefetch:${placementId}`);
@@ -72,7 +71,7 @@ test("Home Gateway routes prefetch their canonical PageBanner placement before S
     },
     (href) => events.push(`navigate:${href}`),
   );
-  assert.deepEqual(events, ["prefetch:RIDE_TOP", "navigate:/rides"]);
+  assert.deepEqual(events, ["prefetch:ATHLETES_TOP", "navigate:/athletes"]);
 });
 
 test("prefetch failure does not prevent navigation", async () => {

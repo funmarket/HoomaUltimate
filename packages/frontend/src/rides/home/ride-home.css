@@ -1,20 +1,13 @@
-/* Ride home: header, shortcuts and feeds. Colours come from the palette roles only. */
+/* Ride home: heading, search, past routes, services and the next Ride. Palette roles only. */
 
-.ride-page .page-banner--ride {
-  border: 0;
-  box-shadow: none;
+.ride-home {
+  gap: 16px;
 }
 
-.ride-home-head,
-.ride-home-feeds,
-.ride-home-feed {
+.ride-home-head {
   display: grid;
   gap: 12px;
   min-width: 0;
-}
-
-.ride-home-feeds {
-  gap: 24px;
 }
 
 .ride-home-head__top,
@@ -25,154 +18,266 @@
   gap: 12px;
 }
 
-.ride-home-head h1 {
+.ride-home-head h1,
+.ride-home-feed__head h2 {
   margin: 0;
   min-width: 0;
   color: var(--ride-text-strong);
   font-family: var(--ride-pridi);
-  font-size: 1.5rem;
-  line-height: 1.2;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.ride-home-head h1 {
+  font-size: clamp(1.25rem, 6.1vw, 1.625rem);
+  white-space: nowrap;
 }
 
 .ride-home-feed__head h2 {
-  margin: 0;
-  color: var(--ride-text-strong);
-  font-size: 1.05rem;
+  font-size: 1.25rem;
 }
 
 .ride-home-head__mine,
-.ride-home-feed__head .ride-link {
-  display: inline-flex;
-  flex: none;
-  min-height: 48px;
-  align-items: center;
+.ride-where-to,
+.ride-past__item {
+  border: 1px solid var(--ride-outline);
+  border-radius: 999px;
+  background: linear-gradient(var(--hooma-palette-raised), var(--ride-surface));
+  color: var(--ride-text-strong);
+  text-decoration: none;
 }
 
 .ride-home-head__mine {
-  border-radius: 999px;
-  background: var(--hooma-palette-raised);
-  color: var(--ride-text-strong);
+  display: inline-flex;
+  flex: none;
+  min-height: 44px;
+  align-items: center;
   padding-inline: 16px;
   font-size: 0.875rem;
-  font-weight: 700;
-  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .ride-where-to {
   display: flex;
-  min-height: 56px;
+  min-height: 48px;
   align-items: center;
-  gap: 12px;
-  border-radius: 16px;
-  background: var(--hooma-palette-raised);
-  color: var(--ride-text-strong);
-  padding-inline: 16px;
-  font-size: 1.05rem;
-  font-weight: 700;
-  text-decoration: none;
+  gap: 14px;
+  padding-inline: 20px;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
-.ride-where-to::before {
-  content: "";
-  width: 10px;
-  height: 10px;
+.ride-where-to svg {
+  width: 20px;
+  height: 20px;
   flex: none;
-  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-accent);
+}
+
+/* Past routes: one sideways row that reaches the screen edge, so it reads as scrollable. */
+.ride-past {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(-1 * var(--hooma-ui-page-inline));
+  overflow-x: auto;
+  padding: 2px var(--hooma-ui-page-inline);
+  list-style: none;
+  scroll-padding-inline: var(--hooma-ui-page-inline);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.ride-past::-webkit-scrollbar {
+  display: none;
+}
+
+.ride-past > li {
+  flex: none;
+  max-width: 240px;
+  scroll-snap-align: start;
+}
+
+.ride-past__item {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 14px 18px;
+}
+
+.ride-past__item svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--ride-text-muted);
+}
+
+.ride-past__text {
+  display: grid;
+  min-width: 0;
+  text-align: left;
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.ride-past__text > * {
+  overflow: hidden;
+  color: var(--ride-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ride-past__text > strong {
+  color: var(--ride-text-strong);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .ride-feature-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+  border: 0;
+  padding: 0;
+  font-size: 1rem;
 }
 
 .ride-feature-card {
   display: grid;
-  grid-column: span 2;
   align-content: start;
   justify-items: start;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  min-height: 48px;
-  border: 1px solid var(--hooma-palette-outline);
+  min-height: 88px;
+  border: 1px solid var(--ride-outline);
   border-radius: 16px;
-  background: var(--ride-surface);
+  background: linear-gradient(var(--hooma-palette-raised), var(--ride-surface));
   color: inherit;
-  padding: 12px 10px;
+  padding: 12px 16px;
   text-decoration: none;
 }
 
-.ride-feature-card--seat,
-.ride-feature-card--request {
-  grid-column: span 3;
+/* The match artwork stays dark in both themes, so its words use the artwork colours. */
+.ride-feature-card--matchday {
+  position: relative;
+  grid-column: 1 / -1;
+  align-content: center;
+  min-height: 128px;
+  padding-inline: 20px;
+  overflow: hidden;
+  border-color: var(--ride-gold);
+  background: var(--hooma-artwork-night);
+  isolation: isolate;
 }
 
-.ride-feature-card--matchday {
-  grid-column: 1 / -1;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
+.ride-feature-card__art {
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 74%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  mask-image: linear-gradient(to right, transparent, black 45%);
+}
+
+.ride-feature-card__art:dir(rtl) {
+  scale: -1 1;
 }
 
 .ride-feature-card__icon {
-  width: 24px;
-  aspect-ratio: 1;
+  height: 26px;
   color: var(--hooma-palette-accent);
 }
 
 .ride-feature-card__icon svg {
   display: block;
-  width: 100%;
+  width: auto;
   height: 100%;
+  stroke-width: 1.75;
 }
 
-.ride-feature-card--places .ride-feature-card__icon {
-  color: var(--hooma-palette-info);
+.ride-feature-card--matchday .ride-feature-card__icon {
+  height: 28px;
+  color: var(--hooma-artwork-gold);
 }
 
 .ride-feature-card--request .ride-feature-card__icon {
   color: var(--hooma-palette-violet);
 }
 
-.ride-feature-card--pickmeup .ride-feature-card__icon {
-  color: var(--hooma-palette-rose);
+.ride-feature-card--places .ride-feature-card__icon {
+  color: var(--hooma-palette-info);
 }
 
-.ride-feature-card--onmyway .ride-feature-card__icon {
-  rotate: 38deg;
+.ride-feature-card--pickmeup .ride-feature-card__icon {
+  color: var(--ride-gold);
 }
 
 .ride-feature-card__text {
   display: grid;
-  text-align: start;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
+  text-align: left;
 }
 
 .ride-feature-card__title {
   color: var(--ride-text-strong);
   font-size: 0.9375rem;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .ride-feature-card__copy {
   color: var(--ride-text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
+.ride-feature-card--matchday .ride-feature-card__title {
+  color: var(--hooma-on-artwork);
+  font-family: var(--ride-pridi);
+  font-size: 1.4375rem;
+}
+
+.ride-feature-card--matchday .ride-feature-card__copy {
+  color: color-mix(in srgb, var(--hooma-on-artwork) 78%, transparent);
+  font-size: 0.9375rem;
+}
+
+.ride-home-feed {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ride-home-feed__all {
+  display: inline-flex;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--hooma-palette-accent);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* One public Ride in a list, on the home page and in the offers and requests lists. */
 .ride-trip-card {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  border: 1px solid var(--hooma-palette-outline);
+  border: 1px solid var(--ride-outline);
   border-radius: 16px;
-  background: var(--ride-surface);
+  background: linear-gradient(var(--hooma-palette-raised), var(--ride-surface));
   color: inherit;
-  padding: 14px;
+  padding: 12px 16px;
   text-decoration: none;
 }
 
@@ -190,7 +295,7 @@
 
 .ride-trip-card__time {
   color: var(--ride-text-strong);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .ride-trip-card__head .ride-compensation {
@@ -200,15 +305,17 @@
 
 .ride-trip-card__route {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
+/* The layout never mirrors, so the route line stays on the left beside text of either direction. */
 .ride-trip-card__from,
 .ride-trip-card__to {
   position: relative;
   min-width: 0;
-  padding-inline-start: 20px;
+  padding-left: 20px;
+  text-align: left;
   overflow-wrap: anywhere;
 }
 
@@ -225,7 +332,7 @@
 .ride-trip-card__to::before {
   content: "";
   position: absolute;
-  inset-inline-start: 0;
+  left: 0;
   top: 0.35em;
   width: 8px;
   height: 8px;
@@ -239,6 +346,15 @@
 
 .ride-trip-card__to::before {
   background: var(--ride-text-strong);
+}
+
+.ride-trip-card__from::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: calc(0.35em + 10px);
+  bottom: calc(-4px - 0.2em);
+  border-left: 1px solid var(--ride-outline);
 }
 
 .ride-trip-card__photo {
@@ -264,18 +380,47 @@
 
 .ride-home-head__mine:focus-visible,
 .ride-where-to:focus-visible,
+.ride-past__item:focus-visible,
 .ride-feature-card:focus-visible,
+.ride-home-feed__all:focus-visible,
 .ride-trip-card:focus-visible {
   outline: 3px solid var(--hooma-palette-focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
-@media (max-width: 340px) {
+/* Three services share a row: on narrower phones the words step down instead of wrapping. */
+@media (max-width: 409px) {
+  .ride-feature-card {
+    padding-inline: 10px;
+  }
+
+  .ride-feature-card__title {
+    font-size: 0.875rem;
+  }
+
+  .ride-feature-card__copy {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .ride-home-head h1 {
+    font-size: 1.0625rem;
+  }
+
   .ride-feature-card {
     padding-inline: 8px;
   }
 
   .ride-feature-card__title {
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
+  }
+
+  .ride-feature-card__copy {
+    font-size: 0.6875rem;
+  }
+
+  .ride-feature-card--matchday .ride-feature-card__title {
+    font-size: 1.125rem;
   }
 }

@@ -63,7 +63,7 @@ test("Telegram protects viewport and safe areas without owning a horizontal page
   );
   assert.match(
     css,
-    /\.foundation-shell \.shell-content\s*\{[\s\S]*padding-bottom:\s*max\([\s\S]*88px/,
+    /\.foundation-shell:has\(> \.hooma-bottom-nav\) \.shell-content\s*\{[\s\S]*padding-bottom:\s*max\([\s\S]*88px/,
   );
   const navRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((match) =>
     match[1].trim().endsWith(".hooma-bottom-nav"),

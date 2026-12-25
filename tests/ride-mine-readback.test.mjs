@@ -5,7 +5,6 @@ import test from "node:test";
 const [
   contracts,
   apiClient,
-  minePage,
   routes,
   rideRepository,
   rideOfferOwnerRows,
@@ -16,7 +15,6 @@ const [
 ] = await Promise.all([
   readFile("packages/contracts/src/rides.ts", "utf8"),
   readFile("packages/frontend/src/rides/api.ts", "utf8"),
-  readFile("packages/frontend/src/rides/RideMinePage.tsx", "utf8"),
   readFile("apps/api/src/modules/rides/trip/http/ride-trip.routes.ts", "utf8"),
   readFile(
     "apps/api/src/modules/rides/offers/infrastructure/prisma-ride-offer.repository.ts",
@@ -34,6 +32,18 @@ const [
   readFile("apps/api/src/modules/rides/offers/infrastructure/ride-offer-public.ts", "utf8"),
   readFile("apps/api/src/modules/rides/trip/application/ride-mine.service.ts", "utf8"),
 ]);
+
+const minePage = (
+  await Promise.all(
+    [
+      "RideMinePage.tsx",
+      "mine/useRideMine.ts",
+      "mine/ride-mine-model.ts",
+      "mine/RideRecordCard.tsx",
+      "mine/HistoryCards.tsx",
+    ].map((file) => readFile(`packages/frontend/src/rides/${file}`, "utf8")),
+  )
+).join("\n");
 
 test("Ride My Rides has a bounded authenticated server contract", () => {
   assert.match(contracts, /rideMineQuerySchema/);
@@ -125,13 +135,12 @@ test("Ride Mine UI reconstructs from API readback and never persists Ride IDs lo
   assert.match(apiClient, /getMyRides/);
   assert.match(apiClient, /\/mine\?/);
   assert.match(minePage, /api\s*\.getMyRides\(\{ limit: 20 \}\)/);
-  assert.match(minePage, /MY RIDES/);
   assert.match(minePage, /My Offers/);
   assert.match(minePage, /My Requests/);
   assert.match(minePage, /My Trips/);
-  assert.match(minePage, /My Driver Responses/);
+  assert.match(minePage, /My Responses/);
   assert.match(minePage, /RideCompensationBadge/);
-  assert.match(minePage, /rideContextLabel\(participation\.offer\.context\)/);
+  assert.match(minePage, /rideContextLabel\(offer\.context\)/);
   assert.doesNotMatch(minePage + apiClient, /localStorage|sessionStorage/);
   assert.doesNotMatch(minePage, /meetingPoint|latitude|longitude|Secret Gate/);
 });

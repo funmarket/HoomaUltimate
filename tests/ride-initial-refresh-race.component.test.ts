@@ -98,7 +98,7 @@ async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
   });
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
-  const { cleanup, render, waitFor } = await import("@testing-library/react");
+  const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
   const components = await Promise.all([
     import("../packages/frontend/src/rides/RideGatewayPage"),
@@ -129,6 +129,13 @@ async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
       return responseStatus === 200
         ? json({ items: [], nextCursor: null })
         : json({ error: { message: "Driver response history unavailable" } }, responseStatus);
+    // The home page's past-route suggestions read the member's own history; none here.
+    if (kind === "gateway" && url.includes("/api/v1/rides/mine?"))
+      return json({
+        offers: { items: [], nextCursor: null },
+        requests: { items: [], nextCursor: null },
+        participations: { items: [], nextCursor: null },
+      });
     if (matchingRideReads(url)) {
       const count = (calls.get(url) ?? 0) + 1;
       calls.set(url, count);
@@ -163,6 +170,8 @@ async function renderWithDeferredInitial(kind: string, responseStatus = 200) {
       React.createElement(Component as React.ComponentType),
     ),
   );
+  // My Rides opens on Active Rides; these tests follow the offers history.
+  if (kind === "mine") fireEvent.click(view.getByRole("tab", { name: "My Offers" }));
   return {
     dom,
     view,
@@ -285,14 +294,14 @@ test("My Rides keeps existing history visible when driver responses fail on load
     context.initial.resolve(json(mine("Initial Airport")));
     await context.waitFor(() => assert.ok(context.view.getAllByText("Initial Airport").length));
     // The driver-response failure belongs to its own category and never hides the other history.
-    context.view.getByRole("tab", { name: /My Driver Responses/ }).click();
+    context.view.getByRole("tab", { name: /My Responses/ }).click();
     await context.waitFor(() =>
       assert.ok(context.view.getByText("Driver response history unavailable")),
     );
     context.refresh();
     context.view.getByRole("tab", { name: /My Offers/ }).click();
     await context.waitFor(() => assert.ok(context.view.getAllByText("Fresh Airport").length));
-    context.view.getByRole("tab", { name: /My Driver Responses/ }).click();
+    context.view.getByRole("tab", { name: /My Responses/ }).click();
     await context.waitFor(() =>
       assert.ok(context.view.getByText("Driver response history unavailable")),
     );
@@ -312,7 +321,7 @@ test("Ride discovery switches live to Arabic without refetching rides or changin
     context.initial.resolve(
       json({ items: [{ ...offer("La Marsa"), ...rideRequest("La Marsa") }], nextCursor: null }),
     );
-    await context.waitFor(() => assert.equal(context.view.getAllByText("La Marsa").length, 2));
+    await context.waitFor(() => assert.equal(context.view.getAllByText("La Marsa").length, 1));
     const reads = context.readCount;
     assert.ok(context.view.getByRole("heading", { name: "Where are you going?" }));
     await setInterfaceProduct("ride");
@@ -321,10 +330,9 @@ test("Ride discovery switches live to Arabic without refetching rides or changin
       assert.ok(context.view.getByRole("heading", { name: "إلى أين أنت ذاهب؟" })),
     );
     assert.equal(context.readCount, reads);
-    assert.equal(context.view.getAllByText("La Marsa").length, 2);
+    assert.equal(context.view.getAllByText("La Marsa").length, 1);
     assert.ok(context.view.getByText("من Tunis"));
-    assert.ok(context.view.getByText("الركوب من: Tunis"));
-    assert.equal(context.view.getAllByText("بلاش").length, 2);
+    assert.equal(context.view.getAllByText("بلاش").length, 1);
     assert.equal(
       context.view.getByRole("link", { name: /Match Day Ride/ }).getAttribute("href"),
       "/rides/request?context=MATCHDAY&shortcut=match-day",
