@@ -1,8 +1,8 @@
-import { Link } from "react-router-dom";
-import { useRideText, rideOfferStatusKey } from "./use-ride-text";
 import type { PublicRideOffer } from "@hooma/contracts/rides";
+import { RideTripCard } from "./home/RideTripCard";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, formatRideTime } from "./ride-view-model";
+import { rideOfferStatusKey, useRideText } from "./use-ride-text";
 
 export function RideOfferCard({
   offer,
@@ -12,24 +12,22 @@ export function RideOfferCard({
   readonly photoUrl: string;
 }) {
   const { t, language } = useRideText();
+  const seats = t(offer.availableSeats === 1 ? "seatOne" : "seats", {
+    count: offer.availableSeats,
+  });
+  const vehicle = [offer.vehicleColor, offer.vehicleMake, offer.vehicleModel]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <Link className="ride-offer-card panel" to={`/rides/offers/${offer.id}`}>
-      <div className="ride-offer-card__media">
-        {offer.hasVehiclePhoto ? <img src={photoUrl} alt="" loading="lazy" /> : <span>RIDE</span>}
-      </div>
-      <div>
-        <p className="eyebrow">{t(rideOfferStatusKey[offer.status])}</p>
-        <h2>{destinationLabel(offer.destination)}</h2>
-        <p>{formatRideTime(offer.departureAt, language)}</p>
-        <small dir="auto">
-          {t("seatsOpen", {
-            area: offer.originAreaLabel,
-            available: offer.availableSeats,
-            total: offer.totalSeats,
-          })}
-        </small>
-        <RideCompensationBadge terms={offer.compensationTerms} translate={t} />
-      </div>
-    </Link>
+    <RideTripCard
+      href={`/rides/offers/${offer.id}`}
+      time={formatRideTime(offer.departureAt, language)}
+      terms={<RideCompensationBadge terms={offer.compensationTerms} translate={t} />}
+      from={t("from", { area: offer.originAreaLabel })}
+      destination={destinationLabel(offer.destination)}
+      detail={vehicle ? `${seats} · ${vehicle}` : seats}
+      {...(offer.status === "OPEN" ? {} : { status: t(rideOfferStatusKey[offer.status]) })}
+      {...(offer.hasVehiclePhoto ? { photo: { src: photoUrl, label: t("vehiclePhoto") } } : {})}
+    />
   );
 }

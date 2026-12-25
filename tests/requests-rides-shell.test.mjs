@@ -70,10 +70,7 @@ test("Ride surface uses real Ride APIs and no longer ships the old fake shell", 
   );
   assert.match(rideGatewayPage, /api\.listOffers\(query, signal\)/);
   assert.match(rideGatewayPage, /api\.listRequests\(query, signal\)/);
-  assert.match(rideGatewayPage, /eyebrow=\{t\("offers"\)\}/);
-  assert.match(rideGatewayPage, /eyebrow=\{t\("requests"\)\}/);
-  assert.equal(rideEnglish.offers, "RIDE OFFERS");
-  assert.equal(rideEnglish.requests, "RIDE REQUESTS");
+  assert.match(rideGatewayPage, /<RideHomeFeeds/);
   assert.match(rideOfferDetailPage, /readOfferDetail/);
   assert.match(ridePrivate, /getMyParticipation/);
   assert.match(rideOfferDetailPage, /getMeetingPoint/);
@@ -96,7 +93,7 @@ test("Ride surface uses real Ride APIs and no longer ships the old fake shell", 
   assert.doesNotMatch(rideDestinationFields, /Event ID|Place ID/);
   assert.doesNotMatch(rideCss, /page-banner__fallback-image--ride/);
   assert.match(rideGatewayPage, /placementId="RIDE_TOP"/);
-  assert.match(rideGatewayPage, /<RidePageBannerActions copy=\{copy\} \/>/);
+  assert.match(rideGatewayPage, /<RideHomeHeader/);
   assert.match(rideCss, /\.ride-recent-card__media img \{[\s\S]*object-fit:\s*contain/);
   assert.match(rideApi, /\/api\/public\/v1\/rides\/\$\{kind\}/);
   assert.match(rideApi, /listPath\("offers"/);

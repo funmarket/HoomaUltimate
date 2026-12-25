@@ -314,11 +314,11 @@ test("Ride discovery switches live to Arabic without refetching rides or changin
     );
     await context.waitFor(() => assert.equal(context.view.getAllByText("La Marsa").length, 2));
     const reads = context.readCount;
-    assert.ok(context.view.getByRole("heading", { name: "Share a Ride" }));
+    assert.ok(context.view.getByRole("heading", { name: "Where are you going?" }));
     await setInterfaceProduct("ride");
     await changeInterfaceLanguage("ar", { explicit: false });
     await context.waitFor(() =>
-      assert.ok(context.view.getByRole("heading", { name: "نمشيوا مع بعضنا" })),
+      assert.ok(context.view.getByRole("heading", { name: "إلى أين أنت ذاهب؟" })),
     );
     assert.equal(context.readCount, reads);
     assert.equal(context.view.getAllByText("La Marsa").length, 2);
@@ -330,8 +330,8 @@ test("Ride discovery switches live to Arabic without refetching rides or changin
       "/rides/request?context=MATCHDAY&shortcut=match-day",
     );
     assert.equal(
-      context.view.getByRole("link", { name: "شوف العروض" }).getAttribute("href"),
-      "/rides/offers",
+      context.view.getByRole("link", { name: "إلى أين؟" }).getAttribute("href"),
+      "/rides/request",
     );
   } finally {
     context.close();
