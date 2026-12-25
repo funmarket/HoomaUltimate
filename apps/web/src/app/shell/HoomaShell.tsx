@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   HoomaAccountHeader,
   HoomaBottomNav,
@@ -8,6 +9,7 @@ import {
   useHoomaTranslation,
 } from "@hooma/ui/shell";
 import {
+  PageBannerBackSlot,
   clearInteractionNoticeState,
   readInteractionNotice,
   resolveCanonicalUserPhotoUrl,
@@ -63,6 +65,8 @@ export function HoomaShell({
   }, [languageProduct, pathname]);
   useAccountInterfaceLanguage(me);
   const languageControl = useInterfaceLanguageControl(me?.id ?? null);
+  const [bannerFrame, setBannerFrame] = useState<HTMLDivElement | null>(null);
+  const hasShellBack = showShellBack(pathname);
   const goBack = useTelegramBackButton(runtime);
   useOpenPagesAtTop();
 
@@ -225,12 +229,25 @@ export function HoomaShell({
           </p>
         </div>
       ) : null}
-      {showShellBack(pathname) ? (
-        <div className="hooma-lane--content hooma-shell-back">
-          <HoomaBackButton label={t("goBack")} onClick={goBack} />
-        </div>
+      {hasShellBack ? (
+        bannerFrame ? (
+          createPortal(
+            <div className="hooma-shell-back--banner">
+              <HoomaBackButton label={t("goBack")} onClick={goBack} />
+            </div>,
+            bannerFrame,
+          )
+        ) : (
+          <div className="hooma-lane--content hooma-shell-back">
+            <HoomaBackButton label={t("goBack")} onClick={goBack} />
+          </div>
+        )
       ) : null}
-      <section className="shell-content">{children}</section>
+      <section className="shell-content">
+        <PageBannerBackSlot.Provider value={hasShellBack ? setBannerFrame : null}>
+          {children}
+        </PageBannerBackSlot.Provider>
+      </section>
       {!driverRegistration ? (
         <HoomaBottomNav
           hidden={chromeHidden}

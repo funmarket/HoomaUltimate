@@ -1,3 +1,4 @@
+import "./watch-section-actions.css";
 import { CalendarIcon, CalendarPlusIcon, PinIcon } from "../ui/HoomaIcons";
 
 export type WatchSectionDestination = "events" | "spots";
