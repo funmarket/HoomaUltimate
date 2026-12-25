@@ -270,7 +270,7 @@
 }
 
 /* Back navigation: one SVG in one dimmed round chip, the header bell's language. It comes to full
-   strength on hover, press and focus. The control is the shell/step Back; the link is a page's own
+   strength on hover, press and focus. The control is the step Back; the link is a page's own
    named parent and draws the same glyph. */
 .hooma-back-control {
   display: inline-grid;
@@ -317,44 +317,6 @@
   border: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 55%, transparent);
   background: color-mix(in srgb, var(--hooma-palette-surface) 82%, transparent);
   color: var(--hooma-palette-muted);
-}
-
-/* Keep the compact flow layout only when the shell's standalone Back is visible. */
-.foundation-shell:has(> .hooma-shell-back):not(
-    :has(.shell-content :is(.hooma-back-control, .hooma-back-link):not([hidden], [hidden] *))
-  ) {
-  row-gap: 4px;
-}
-
-.foundation-shell:has(> .hooma-shell-back):not(
-    :has(.shell-content :is(.hooma-back-control, .hooma-back-link):not([hidden], [hidden] *))
-  )
-  > .shell-content {
-  padding-top: 4px;
-}
-
-/* Page-owned controls take precedence over the shell Back. */
-.hooma-shell-back {
-  margin-top: 4px;
-}
-
-.foundation-shell:has(
-    .shell-content
-      :is(.hooma-back-control, .hooma-back-link):not(
-        [hidden],
-        [hidden] *,
-        .hooma-shell-back--banner *
-      )
-  )
-  :is(.hooma-shell-back, .hooma-shell-back--banner) {
-  display: none;
-}
-
-.hooma-shell-back--banner {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 1;
 }
 
 .hooma-back-link svg {

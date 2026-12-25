@@ -21,7 +21,7 @@
 }
 
 /* The page underneath keeps its place but cannot be seen or reached. */
-:root[data-step-flow] :is(.shell-content, .hooma-shell-back, .hooma-bottom-nav) {
+:root[data-step-flow] :is(.shell-content, .hooma-bottom-nav) {
   visibility: hidden;
 }
 

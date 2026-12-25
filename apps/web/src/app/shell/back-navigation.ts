@@ -2,17 +2,10 @@ import { canPopAppHistory } from "@hooma/frontend/shell";
 
 // Router-owned presentation policy. Deep links have no guaranteed app history,
 // so their fallback must be a registered HOOMA route, never an external page.
-const primary = new Set(["/", "/telegram", "/play", "/watch", "/hooma", "/athletes"]);
 const normalPath = (path: string) => path.replace(/\/+$/, "") || "/";
 
 function profileSubview(path: string, query: URLSearchParams) {
   return path === "/profile" && (query.get("edit") === "1" || query.get("view") === "passport");
-}
-
-export function showShellBack(pathname: string): boolean {
-  const path = normalPath(pathname);
-  // Profile edit/passport and Driver registration also use the canonical top control.
-  return !primary.has(path);
 }
 
 export function backFallback(pathname: string, search: string): string {
