@@ -8,4 +8,3 @@ export { dismissTopDismissibleLayer, useDismissibleLayer } from "./navigation/di
 export * from "./user-photo";
 export * from "./interface-language";
 export { keepOfflineOwner, readOfflineOwner } from "./offline/offline-owner";
-export { PageBannerBackSlot } from "./page-banner/back-slot";
