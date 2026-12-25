@@ -11,6 +11,7 @@ import {
 } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { seedDriverCard } from "./helpers/ride-driver-card.js";
 import { PrismaRideCommunityInteractionRepository } from "../apps/api/src/modules/rides/requests/infrastructure/prisma-ride-community-interaction.repository.js";
 import { communityRequestAudienceWhere } from "../apps/api/src/modules/rides/shared/infrastructure/ride-community-audience.js";
 import { createRideApi } from "../packages/frontend/src/rides/api.js";
@@ -142,7 +143,9 @@ test("Community RideRequest audience targets one HOOMA without global public lea
     const founder = await register(base, `${suffix}_founder`);
     const requester = await register(base, `${suffix}_requester`);
     const viewer = await register(base, `${suffix}_viewer`);
+    await seedDriverCard(db, viewer.userId);
     const outsider = await register(base, `${suffix}_outsider`);
+    await seedDriverCard(db, outsider.userId);
     createdUserIds.push(founder.userId, requester.userId, viewer.userId, outsider.userId);
 
     const communityA = await createCommunity(base, founder.cookie, `${suffix} A`);
@@ -254,6 +257,7 @@ test("community Ride board orders departures before the 30-item cutoff and prese
   try {
     const requester = await register(base, `${suffix}_r`);
     const viewer = await register(base, `${suffix}_v`);
+    await seedDriverCard(db, viewer.userId);
     userIds.push(requester.userId, viewer.userId);
     const community = await createCommunity(base, requester.cookie, `${suffix} A`);
     const other = await createCommunity(base, requester.cookie, `${suffix} B`);
@@ -403,6 +407,7 @@ test("ALL_CURRENT resolves exact current HOOMAs and lifecycle removes the same r
     const founder = await register(base, `${suffix}_founder`);
     const requester = await register(base, `${suffix}_requester`);
     const viewer = await register(base, `${suffix}_viewer`);
+    await seedDriverCard(db, viewer.userId);
     createdUserIds.push(founder.userId, requester.userId, viewer.userId);
 
     const communityA = await createCommunity(base, founder.cookie, `${suffix} A`);
@@ -537,8 +542,11 @@ test("Community audience needs one shared targeted active HOOMA for feed, detail
     const founder = await register(base, `${suffix}_founder`);
     const requester = await register(base, `${suffix}_requester`);
     const inA = await register(base, `${suffix}_ina`);
+    await seedDriverCard(db, inA.userId);
     const inB = await register(base, `${suffix}_inb`);
+    await seedDriverCard(db, inB.userId);
     const stranger = await register(base, `${suffix}_stranger`);
+    await seedDriverCard(db, stranger.userId);
     createdUserIds.push(founder.userId, requester.userId, inA.userId, inB.userId, stranger.userId);
 
     const communityA = await createCommunity(base, founder.cookie, `${suffix} A`);
@@ -722,9 +730,13 @@ test("shared Ride eligibility: public board audience incl. owner, and exact acce
   try {
     const founder = await register(base, `${suffix}_founder`);
     const owner = await register(base, `${suffix}_owner`);
+    await seedDriverCard(db, owner.userId);
     const driverA = await register(base, `${suffix}_a`);
+    await seedDriverCard(db, driverA.userId);
     const driverB = await register(base, `${suffix}_b`);
+    await seedDriverCard(db, driverB.userId);
     const outsider = await register(base, `${suffix}_out`);
+    await seedDriverCard(db, outsider.userId);
     createdUserIds.push(
       founder.userId,
       owner.userId,
@@ -969,7 +981,9 @@ test("selected HOOMA and Athletes members get the existing offer, request and Wh
   const base = `http://127.0.0.1:${address.port}`;
   const suffix = `offers_${Date.now().toString(36)}`;
   const driver = await register(base, `${suffix}_driver`);
+  await seedDriverCard(db, driver.userId);
   const viewer = await register(base, `${suffix}_viewer`);
+  await seedDriverCard(db, viewer.userId);
   userIds.push(driver.userId, viewer.userId);
   const communities = await Promise.all(
     ["A", "B", "C"].map((letter) => createCommunity(base, driver.cookie, `${suffix} ${letter}`)),

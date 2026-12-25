@@ -6,13 +6,29 @@ import type { RideContactService } from "../application/ride-contact.service.js"
 
 const choiceSchema = z.object({ share: z.boolean() }).strict();
 
-/** Publishing an Offer and answering a Request are the two ways to become a driver. */
-export function createRideDriverPhoneGate(
-  contacts: RideContactService,
-  enabled: () => boolean,
+/**
+ * Publishing an Offer and answering a Request are the two ways to become a driver. Both need a
+ * finished Driver Card, and its confirmed number once phone verification is set up.
+ */
+export function createRideDriverGate(
+  cards: { requireDriverCard(driverUserId: string): Promise<void> },
+  contacts: Pick<RideContactService, "requireDriverPhone">,
+  phoneEnabled: () => boolean,
 ): RequestHandler {
   return asyncHandler(async (request, _response, next) => {
-    if (enabled()) await contacts.requireDriverPhone(getAuth(request).userId);
+    const { userId } = getAuth(request);
+    await cards.requireDriverCard(userId);
+    if (phoneEnabled()) await contacts.requireDriverPhone(userId);
+    next();
+  });
+}
+
+export function createRideDriverPhoneRequirement(
+  contacts: Pick<RideContactService, "requireDriverPhone">,
+  phoneEnabled: () => boolean,
+): RequestHandler {
+  return asyncHandler(async (request, _response, next) => {
+    if (phoneEnabled()) await contacts.requireDriverPhone(getAuth(request).userId);
     next();
   });
 }
@@ -38,10 +54,6 @@ export function createRideContactRouter(contacts: RideContactService): Router {
   router.get(
     "/requests/:rideId/contacts",
     read((viewer, id) => contacts.forRequest(viewer, id)),
-  );
-  router.put(
-    "/offers/:rideId/phone-visibility",
-    write((actor, id, share) => contacts.showOfferPhone(actor, id, share)),
   );
   router.put(
     "/offers/:rideId/phone-share",

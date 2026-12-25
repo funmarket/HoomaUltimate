@@ -8,6 +8,8 @@ const POLL_MS = 3000;
 type Props = {
   readonly reason: "driver" | "passenger";
   readonly onVerified?: () => void;
+  /** Writes the member's own confirmed number under the badge. */
+  readonly showNumber?: boolean;
 };
 
 /** Shown to a member whose number is verified. HOOMA's own number is never written in the app. */
@@ -21,7 +23,7 @@ export function RidePhoneVerify(props: Props) {
   return <VerifyCard key={accountId ?? "guest"} {...props} />;
 }
 
-function VerifyCard({ reason, onVerified }: Props) {
+function VerifyCard({ reason, onVerified, showNumber }: Props) {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createRidePhoneApi(transport), [transport]);
   const [status, setStatus] = useState<RidePhoneStatus | null>(null);
@@ -53,7 +55,15 @@ function VerifyCard({ reason, onVerified }: Props) {
   }, [api, link, onVerified]);
 
   if (!status?.available) return null;
-  if (status.phone) return <HoomaVerified />;
+  if (status.phone)
+    return showNumber ? (
+      <>
+        <HoomaVerified />
+        <p>Your call-back number: {status.phone}. Only accepted passengers see it.</p>
+      </>
+    ) : (
+      <HoomaVerified />
+    );
 
   const start = async () => {
     setError("");
@@ -69,7 +79,7 @@ function VerifyCard({ reason, onVerified }: Props) {
       <h3>Verify your WhatsApp number</h3>
       <p>
         {reason === "driver"
-          ? "Drivers need a verified number. An accepted passenger can see it."
+          ? "Drivers confirm a number once. Only accepted passengers can see it."
           : "Optional. Verify it if you want to share your number with your driver."}
       </p>
       {link ? (

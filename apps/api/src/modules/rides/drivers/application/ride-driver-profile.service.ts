@@ -75,6 +75,15 @@ export class RideDriverProfileService {
     return serializeRegistration(await this.repository.getRegistration(userId));
   }
 
+  async requireDriverCard(userId: string): Promise<void> {
+    const record = await this.repository.getRegistration(userId);
+    if (record && isCompleteRegistration(record)) return;
+    throw new RideError(
+      "RIDE_DRIVER_REGISTRATION_INCOMPLETE",
+      "Create your Driver Card before driving on HOOMA Ride",
+    );
+  }
+
   async saveRegistrationDraft(userId: string, input: RideDriverRegistrationDraft) {
     return serializeRegistration(
       await this.repository.saveRegistration(

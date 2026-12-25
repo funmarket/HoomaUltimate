@@ -7,6 +7,7 @@ import { getDatabaseClient } from "@hooma/database";
 import type { ObjectStorage, StoredObject, StoredObjectDescriptor } from "@hooma/storage";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { seedDriverCard } from "./helpers/ride-driver-card.js";
 import { createRideVehiclePhotoCleanupHandler } from "../apps/worker/src/rides/ride-vehicle-photo-cleanup.js";
 import { OutboxRepository } from "../apps/worker/src/outbox/outbox.repository.js";
 import { OutboxRunner } from "../apps/worker/src/outbox/outbox.runner.js";
@@ -134,6 +135,7 @@ test("Ride vehicle-photo upload, delivery, replacement and cleanup stay Ride-own
   try {
     const suffix = Date.now().toString(36);
     const driver = await register(base, `ride_photo_driver_${suffix}`);
+    await seedDriverCard(db, driver.userId);
     const outsider = await register(base, `ride_photo_outsider_${suffix}`);
     createdUserIds.push(driver.userId, outsider.userId);
     rideOfferId = await createRideOffer(base, driver.cookie);
@@ -610,6 +612,7 @@ test("Ride vehicle-photo upload fails honestly when object storage is not config
   try {
     const suffix = Date.now().toString(36);
     const driver = await register(base, `ride_photo_no_storage_${suffix}`);
+    await seedDriverCard(db, driver.userId);
     createdUserIds.push(driver.userId);
     rideOfferId = await createRideOffer(base, driver.cookie);
 

@@ -1,7 +1,10 @@
 import { createRideMemberRouter } from "../../modules/rides/ride-routers.js";
 import { createDiscoveryMemberRouter } from "../../modules/discovery/http/discovery.routes.js";
 import { createPhoneMemberRouter } from "../../modules/identity/http/phone.routes.js";
-import { createRideDriverPhoneGate } from "../../modules/rides/trip/http/ride-contact.routes.js";
+import {
+  createRideDriverGate,
+  createRideDriverPhoneRequirement,
+} from "../../modules/rides/trip/http/ride-contact.routes.js";
 import { asyncHandler } from "../middleware/async-handler.js";
 import {
   createRefereeInviteClaimRouter,
@@ -300,12 +303,19 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use("/geolocation", createLocationMemberRouter(container.locationProvider));
   router.use("/me/phone", createPhoneMemberRouter(container.phoneVerificationService));
-  const driverPhoneGate = createRideDriverPhoneGate(
+  const driverPhoneRequired = createRideDriverPhoneRequirement(
     container.rideContactService,
     () => container.phoneVerificationService.available,
   );
-  router.post("/rides/offers", driverPhoneGate);
-  router.post("/rides/requests/:requestId/responses", driverPhoneGate);
+  const driverGate = createRideDriverGate(
+    container.rideDriverProfileService,
+    container.rideContactService,
+    () => container.phoneVerificationService.available,
+  );
+  // Once verification is set up, a Driver Card cannot be completed without a confirmed number.
+  router.post("/rides/driver-profile/registration/complete", driverPhoneRequired);
+  router.post("/rides/offers", driverGate);
+  router.post("/rides/requests/:requestId/responses", driverGate);
   router.use("/rides", createRideMemberRouter(container));
   router.use(
     "/admin/notification-delivery",

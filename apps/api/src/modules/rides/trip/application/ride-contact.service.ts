@@ -6,7 +6,6 @@ export type RideOfferContactState = {
   readonly driverUserId: string;
   readonly status: string;
   readonly departureAt: Date;
-  readonly showPhone: boolean;
   readonly passengers: readonly { readonly userId: string; readonly shared: boolean }[];
 };
 
@@ -21,7 +20,6 @@ export type RideRequestContactState = {
 export interface RideContactRepository {
   getOffer(rideOfferId: string): Promise<RideOfferContactState | null>;
   getRequest(rideRequestId: string): Promise<RideRequestContactState | null>;
-  setOfferShowPhone(rideOfferId: string, driverUserId: string, show: boolean): Promise<boolean>;
   setOfferPassengerShare(
     rideOfferId: string,
     passengerUserId: string,
@@ -74,7 +72,7 @@ export class RideContactService {
       const sharing = offer.passengers.filter((item) => item.shared).map((item) => item.userId);
       return {
         viewer: "DRIVER" as const,
-        sharing: offer.showPhone,
+        sharing: false,
         contacts: live ? await this.contacts(sharing, "PASSENGER") : [],
       };
     }
@@ -86,9 +84,7 @@ export class RideContactService {
         contacts: live ? await this.contacts([offer.driverUserId], "DRIVER") : [],
       };
     }
-    const open =
-      offer.showPhone && ["OPEN", "FULL"].includes(offer.status) && offer.departureAt > now;
-    return { ...none, contacts: open ? await this.contacts([offer.driverUserId], "DRIVER") : [] };
+    return none;
   }
 
   async forRequest(viewerUserId: string, rideRequestId: string, now = new Date()) {
@@ -113,11 +109,6 @@ export class RideContactService {
       sharing: false,
       contacts: live && match.shared ? await this.contacts([requesterUserId], "PASSENGER") : [],
     };
-  }
-
-  async showOfferPhone(driverUserId: string, rideOfferId: string, show: boolean) {
-    if (show) await this.requirePhone(driverUserId);
-    this.requireChanged(await this.rides.setOfferShowPhone(rideOfferId, driverUserId, show));
   }
 
   async shareOnOffer(passengerUserId: string, rideOfferId: string, share: boolean) {

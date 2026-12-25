@@ -4,7 +4,6 @@ import {
   setResponsePhoneShared,
   setSeatPhoneShared,
 } from "../../matching/infrastructure/ride-phone-shares.js";
-import { setOfferPhoneShown } from "../../offers/infrastructure/ride-offer-phone.js";
 import type { RideContactRepository } from "../application/ride-contact.service.js";
 
 export class PrismaRideContactRepository implements RideContactRepository {
@@ -17,7 +16,6 @@ export class PrismaRideContactRepository implements RideContactRepository {
         driverUserId: true,
         status: true,
         departureAt: true,
-        showPhone: true,
         participations: {
           where: { status: { in: [...RIDING] } },
           select: { passengerUserId: true, requestedAt: true, passengerPhoneSharedAt: true },
@@ -63,10 +61,6 @@ export class PrismaRideContactRepository implements RideContactRepository {
           }
         : null,
     };
-  }
-
-  setOfferShowPhone(rideOfferId: string, driverUserId: string, show: boolean) {
-    return setOfferPhoneShown(this.db, rideOfferId, driverUserId, show);
   }
 
   setOfferPassengerShare(rideOfferId: string, passengerUserId: string, at: Date | null) {

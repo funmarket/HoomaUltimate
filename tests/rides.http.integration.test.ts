@@ -4,6 +4,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { seedDriverCard } from "./helpers/ride-driver-card.js";
 import { expireDueRides } from "../apps/worker/src/rides/ride-expiry.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -94,6 +95,7 @@ test("Ride HTTP APIs expose public/member flows without leaking private Ride sta
 
     const suffix = Date.now().toString(36);
     const driver = await register(base, `ride_driver_${suffix}`);
+    await seedDriverCard(db, driver.userId);
     const passenger = await register(base, `ride_passenger_${suffix}`);
     const outsider = await register(base, `ride_outsider_${suffix}`);
     const requester = await register(base, `ride_requester_${suffix}`);
@@ -626,7 +628,9 @@ test("Ride My Rides reconstructs authenticated actor activity without leaking pr
 
     const suffix = `mine_${Date.now().toString(36)}`;
     const driverA = await register(base, `ride_driver_a_${suffix}`);
+    await seedDriverCard(db, driverA.userId);
     const driverB = await register(base, `ride_driver_b_${suffix}`);
+    await seedDriverCard(db, driverB.userId);
     const requesterA = await register(base, `ride_requester_a_${suffix}`);
     const requesterB = await register(base, `ride_requester_b_${suffix}`);
     const passengerA = await register(base, `ride_passenger_a_${suffix}`);
@@ -1050,7 +1054,9 @@ test("shared geolocation retains member authorization, Ride compatibility and ow
       fetch(base + path, { method, headers: headers(cookie), body: JSON.stringify(body) });
     assert.equal((await send(endpoint, { query: "Public venue" })).status, 401);
     const owner = await register(base, `geo-owner-${suffix}`);
+    await seedDriverCard(db, owner.userId);
     const other = await register(base, `geo-other-${suffix}`);
+    await seedDriverCard(db, other.userId);
     users.push(owner.userId, other.userId);
     const result = await send(endpoint, { query: " Public venue " }, owner.cookie);
     assert.equal(result.status, 200);
@@ -1152,6 +1158,7 @@ test("a manual pickup's exact point stays private on public, Community and owner
   const base = `http://127.0.0.1:${address.port}`;
   const suffix = Date.now().toString(36);
   const owner = await register(base, `pickup-owner-${suffix}`);
+  await seedDriverCard(db, owner.userId);
   const member = await register(base, `pickup-member-${suffix}`);
   const outsider = await register(base, `pickup-outsider-${suffix}`);
   const exact = { label: "Stade Olympique, Gate 4", latitude: 36.8065, longitude: 10.1815 };
@@ -1271,7 +1278,9 @@ test("the saved pickup reaches the selected driver only through the owner's live
   const base = `http://127.0.0.1:${address.port}`;
   const suffix = Date.now().toString(36);
   const owner = await register(base, `share-owner-${suffix}`);
+  await seedDriverCard(db, owner.userId);
   const driver = await register(base, `share-driver-${suffix}`);
+  await seedDriverCard(db, driver.userId);
   const rival = await register(base, `share-rival-${suffix}`);
   const stranger = await register(base, `share-stranger-${suffix}`);
   const exact = { label: "Stade Olympique, Gate 9", latitude: 36.8065, longitude: 10.1815 };
@@ -1538,6 +1547,7 @@ test("one member cannot use up the shared address lookup for everyone else", asy
     const suffix = Date.now().toString(36);
     const busy = await register(base, `ride_busy_${suffix}`);
     const other = await register(base, `ride_other_${suffix}`);
+    await seedDriverCard(db, other.userId);
     userIds.push(busy.userId, other.userId);
     // An empty body is refused before the provider is called, so no lookup leaves this test.
     const lookup = async (cookie: string, path: string) =>
@@ -1572,7 +1582,9 @@ test("a resent ride publish returns the ride already posted, never a second one"
   const base = `http://127.0.0.1:${address.port}`;
   const suffix = Date.now().toString(36);
   const poster = await register(base, `ride_resend_${suffix}`);
+  await seedDriverCard(db, poster.userId);
   const other = await register(base, `ride_resend_other_${suffix}`);
+  await seedDriverCard(db, other.userId);
   const destination = { type: "CUSTOM", customDestinationLabel: "Stade Olympique de Rades" };
   const journeys = [
     {

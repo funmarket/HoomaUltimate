@@ -7,6 +7,7 @@ import { WHISTLE_NOTIFICATION_REQUESTED_TOPIC } from "@hooma/contracts/whistle";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createWhistleNotificationHandler } from "../apps/worker/src/notifications/whistle-notification.js";
+import { seedDriverCard } from "./helpers/ride-driver-card.js";
 
 if (!process.env.DATABASE_URL || !process.env.REDIS_URL)
   throw new Error("Disposable PostgreSQL and Redis required");
@@ -58,6 +59,7 @@ async function fixture() {
   const b = await register("driverb");
   const unrelated = await register("member");
   const outsider = await register("outsider");
+  for (const driver of [a, b, unrelated, outsider]) await seedDriverCard(db, driver.id);
   const community = await call("/api/v1/communities", owner.cookie, {
     name: `${prefix} community`,
   });

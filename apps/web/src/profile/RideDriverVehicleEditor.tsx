@@ -7,7 +7,12 @@ import {
   type RideDriverRegistration,
   type RideDriverRegistrationSlot,
 } from "@hooma/contracts/rides";
-import { CarIcon, type createProfileApi, type createRideApi } from "@hooma/frontend/profile";
+import {
+  CarIcon,
+  RidePhoneVerify,
+  type createProfileApi,
+  type createRideApi,
+} from "@hooma/frontend/profile";
 import { DriverRegistrationPhotoTile } from "./DriverRegistrationPhotoTile";
 import { DriverRegistrationProgress } from "./DriverRegistrationProgress";
 import { DriverRegistrationCamera } from "./DriverRegistrationCamera";
@@ -403,6 +408,7 @@ export function RideDriverVehicleEditor({
           I accept the Driver Safety Commitment
         </label>
       </fieldset>
+      <RidePhoneVerify reason="driver" showNumber />
       {status ? <p role="status">{status}</p> : null}
       <p className="driver-registration__disclaimer">
         Registration does not verify identity or a driving licence.

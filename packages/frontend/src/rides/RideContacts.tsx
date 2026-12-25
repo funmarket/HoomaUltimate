@@ -47,17 +47,15 @@ function Contacts({ kind, rideId, refreshKey }: Props) {
 
   if (!list) return null;
   const { viewer, sharing, contacts } = list;
-  // A driver chooses who sees their number on an Offer; a passenger chooses on either kind.
-  const canChoose =
-    available && (viewer === "PASSENGER" || (viewer === "DRIVER" && kind === "offers"));
+  // Only a passenger has a choice; a driver's number goes to accepted passengers and nobody else.
+  const canChoose = available && viewer === "PASSENGER";
   if (!contacts.length && !canChoose) return null;
 
   const choose = async (share: boolean) => {
     setBusy(true);
     setError("");
     try {
-      if (viewer === "DRIVER") await api.showToMembers(rideId, share);
-      else await api.shareWithDriver(kind, rideId, share);
+      await api.shareWithDriver(kind, rideId, share);
       reload();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to update your choice");
@@ -94,23 +92,12 @@ function Contacts({ kind, rideId, refreshKey }: Props) {
             disabled={busy}
             onClick={() => void choose(!sharing)}
           >
-            {viewer === "DRIVER"
-              ? sharing
-                ? "Hide my number from other members"
-                : "Show my number to all members"
-              : sharing
-                ? "Stop sharing my number"
-                : "Share my number with my driver"}
+            {sharing ? "Stop sharing my number" : "Share my number with my driver"}
           </button>
         ) : null}
         {error ? <p className="error">{error}</p> : null}
       </section>
-      {canChoose && !verified ? (
-        <RidePhoneVerify
-          reason={viewer === "DRIVER" ? "driver" : "passenger"}
-          onVerified={reload}
-        />
-      ) : null}
+      {canChoose && !verified ? <RidePhoneVerify reason="passenger" onVerified={reload} /> : null}
     </>
   );
 }
