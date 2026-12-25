@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PrismaClient } from "@hooma/database";
-import { PrismaRideReferenceReader } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-reference.readers.js";
+import { PrismaRideReferenceReader } from "../apps/api/src/modules/rides/shared/infrastructure/prisma-ride-reference.readers.js";
 
 const place = {
   name: "Canonical cafe",

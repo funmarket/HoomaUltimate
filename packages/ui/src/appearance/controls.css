@@ -270,7 +270,7 @@
 }
 
 /* Back navigation: one SVG in one dimmed round chip, the header bell's language. It comes to full
-   strength on hover, press and focus. The control is the shell/step Back; the link is a page's own
+   strength on hover, press and focus. The control is the step Back; the link is a page's own
    named parent and draws the same glyph. */
 .hooma-back-control {
   display: inline-grid;
@@ -317,25 +317,6 @@
   border: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 55%, transparent);
   background: color-mix(in srgb, var(--hooma-palette-surface) 82%, transparent);
   color: var(--hooma-palette-muted);
-}
-
-/* Secondary pages sit close under the top bar instead of the 32px shell gap. */
-.foundation-shell:has(> .hooma-shell-back) {
-  row-gap: 4px;
-}
-
-.foundation-shell:has(> .hooma-shell-back) > .shell-content {
-  padding-top: 4px;
-}
-
-/* One arrow per page: the shell only supplies one when the page does not draw its own. */
-.hooma-shell-back {
-  margin-top: 4px;
-}
-
-.foundation-shell:has(.shell-content :is(.hooma-back-control, .hooma-back-link))
-  > .hooma-shell-back {
-  display: none;
 }
 
 .hooma-back-link svg {

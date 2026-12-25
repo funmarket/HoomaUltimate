@@ -36,6 +36,65 @@ test("architecture check rejects deeper relative application imports into API HT
   assert.match(result.stderr, /nested\/service\.ts: application\/domain layer/);
 });
 
+const rideAreas = "apps/api/src/modules/rides";
+for (const [name, file, source, message] of [
+  [
+    "an Offer importing matching",
+    `${rideAreas}/offers/application/ride-offer.service.ts`,
+    'import type { Seats } from "../../matching/application/ride-participation.service.js";',
+    /Ride offers must not import matching\/application/,
+  ],
+  [
+    "a Request importing Offers",
+    `${rideAreas}/requests/application/ride-request.service.ts`,
+    'import type { Offers } from "../../offers/application/ride-offer.repository.js";',
+    /Ride requests must not import offers\/application/,
+  ],
+  [
+    "an area importing the module's own assembly",
+    `${rideAreas}/trip/application/ride-mine.service.ts`,
+    'import { createRideRepositories } from "../../ride-repositories.js";',
+    /Ride trip must not import ride-repositories/,
+  ],
+  [
+    "a write to another area's table",
+    `${rideAreas}/offers/infrastructure/prisma-ride-offer.repository.ts`,
+    "export const close = (tx) => tx.rideParticipation.updateMany({});",
+    /rideParticipation is written only by Ride matching, not offers/,
+  ],
+  [
+    "an unlisted area",
+    `${rideAreas}/payments/application/ride-payment.service.ts`,
+    "export const payment = null;",
+    /"payments" is not an area of the Ride module/,
+  ],
+  [
+    "persistence inside an area's HTTP layer",
+    `${rideAreas}/offers/http/ride-offer.routes.ts`,
+    'import type { PrismaClient } from "@hooma/database"; export type Db = PrismaClient;',
+    /HTTP layer must not access persistence directly/,
+  ],
+]) {
+  test(`architecture check rejects ${name}`, async () => {
+    const result = runArchitectureCheck(await createArchitectureFixture({ [file]: source }));
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, message);
+  });
+}
+
+test("architecture check allows Ride areas to build on the ones below them", async () => {
+  const root = await createArchitectureFixture({
+    [`${rideAreas}/trip/application/ride-mine.service.ts`]:
+      'import type { Seats } from "../../matching/application/ride-participation.repository.js";',
+    [`${rideAreas}/matching/infrastructure/prisma-ride-participation.repository.ts`]: `
+      import { lockRideOffer } from "../../offers/infrastructure/ride-offer-capacity.js";
+      export const accept = (tx) => [lockRideOffer, tx.rideParticipation.update({})];
+    `,
+  });
+  const result = runArchitectureCheck(root);
+  assert.equal(result.status, 0, result.stderr);
+});
+
 test("architecture check keeps exact legacy AppError debt passing", async () => {
   const root = await createArchitectureFixture({
     "apps/api/src/modules/communities/application/community.service.ts": `
@@ -115,12 +174,13 @@ const hardenedImports = [
       "../../events/application/event.service.js",
       "../../gamers/application/gamer.service.js",
       "../../notifications/application/user-notification.service.js",
-      "../../rides/application/ride-location.service.js",
-      "../../rides/application/ride-mine.service.js",
-      "../../rides/application/ride-offer.service.js",
-      "../../rides/application/ride-participation.service.js",
-      "../../rides/application/ride-request.service.js",
-      "../../rides/application/ride-vehicle-photo.service.js",
+      "../../rides/trip/application/ride-location.service.js",
+      "../../rides/trip/application/ride-mine.service.js",
+      "../../rides/offers/application/ride-offer.service.js",
+      "../../rides/trip/application/ride-meeting-point.service.js",
+      "../../rides/matching/application/ride-participation.service.js",
+      "../../rides/requests/application/ride-request.service.js",
+      "../../rides/offers/application/ride-vehicle-photo.service.js",
     ],
   ],
 ];
@@ -167,14 +227,14 @@ test("architecture check allows every hardened narrow capability and concrete co
       import type { EventMemberContentAuthorizer } from "../../events/application/event-member-content.authorizer.js";
       import type { GamerDirectWhistleContextResolver } from "../../gamers/application/gamer-direct-whistle-context.resolver.js";
       import type { WhistleNotificationNotifier } from "../../notifications/application/whistle-notification.notifier.js";
-      import type { RideWhistleAccessAuthorizer } from "../../rides/application/ride-whistle-access.authorizer.js";
+      import type { RideWhistleAccessAuthorizer } from "../../rides/trip/application/ride-whistle-access.authorizer.js";
     `,
     "apps/api/src/bootstrap/container.ts": `
       import { CommunityService } from "../modules/communities/application/community.service.js";
       import { PlaceService } from "../modules/places/application/place.service.js";
       import { EventService } from "../modules/events/application/event.service.js";
       import { GamerService } from "../modules/gamers/application/gamer.service.js";
-      import { RideRequestService } from "../modules/rides/application/ride-request.service.js";
+      import { RideRequestService } from "../modules/rides/requests/application/ride-request.service.js";
       import { UserNotificationService } from "../modules/notifications/application/user-notification.service.js";
     `,
   });

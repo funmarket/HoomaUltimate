@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { RideRequestResponse } from "@hooma/contracts/ride-request-responses";
-import type { RideRequestRepository } from "../apps/api/src/modules/rides/application/ride-request.repository.js";
+import type { RideRequestRepository } from "../apps/api/src/modules/rides/requests/application/ride-request.repository.js";
 import type { UserPresentationReader } from "../apps/api/src/modules/identity/application/user-presentation.reader.js";
 import type {
   RideRequestResponseRepository,
   RideRespondableRequest,
-} from "../apps/api/src/modules/rides/application/ride-request-response.repository.js";
-import { RideRequestResponseService } from "../apps/api/src/modules/rides/application/ride-request-response.service.js";
+} from "../apps/api/src/modules/rides/matching/application/ride-request-response.repository.js";
+import { RideRequestResponseService } from "../apps/api/src/modules/rides/matching/application/ride-request-response.service.js";
 
 const at = new Date("2026-08-30T12:00:00.000Z").toISOString();
 

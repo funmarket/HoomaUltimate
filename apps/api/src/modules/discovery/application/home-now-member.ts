@@ -3,7 +3,7 @@ import type { PlayShareGroup } from "@hooma/contracts/events";
 import type { ArenaChallengeService } from "../../arena/application/arena-challenge.service.js";
 import type { EventService } from "../../events/application/event.service.js";
 import type { PitchShareTargetService } from "../../pitch/application/pitch-share-target.service.js";
-import type { RideRequestService } from "../../rides/application/ride-request.service.js";
+import type { RideRequestService } from "../../rides/requests/application/ride-request.service.js";
 import {
   HOME_NOW_SOURCE_LIMIT,
   homeNowCard,

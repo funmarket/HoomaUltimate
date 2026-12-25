@@ -2,11 +2,11 @@
 // existing participation meeting-point read (stubbed), scoped to one participation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { RideError } from "../apps/api/src/modules/rides/domain/ride-error.js";
+import { RideError } from "../apps/api/src/modules/rides/shared/domain/ride-error.js";
 import {
   RideMeetingPointDirectionsService,
   type RideMeetingPointReader,
-} from "../apps/api/src/modules/rides/application/ride-meeting-point-directions.service.js";
+} from "../apps/api/src/modules/rides/trip/application/ride-meeting-point-directions.service.js";
 import type { RoutingProvider } from "../apps/api/src/modules/routing/application/routing-provider.js";
 
 type Point = {

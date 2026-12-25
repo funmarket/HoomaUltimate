@@ -21,7 +21,7 @@ import {
   RequestError,
   type RequestErrorCode,
 } from "../../modules/requests/domain/request-error.js";
-import { RideError, type RideErrorCode } from "../../modules/rides/domain/ride-error.js";
+import { RideError, type RideErrorCode } from "../../modules/rides/shared/domain/ride-error.js";
 import {
   TournamentError,
   type TournamentErrorCode,

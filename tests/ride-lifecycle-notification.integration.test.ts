@@ -1,3 +1,4 @@
+import { createRideRepositories } from "../apps/api/src/modules/rides/ride-repositories.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -8,9 +9,6 @@ import {
 import { getDatabaseClient } from "@hooma/database";
 import { PrismaUserNotificationRepository } from "../apps/api/src/modules/notifications/infrastructure/prisma-user-notification.repository.js";
 import { UserNotificationService } from "../apps/api/src/modules/notifications/application/user-notification.service.js";
-import { PrismaRideRequestResponseRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request-response.repository.js";
-import { PrismaRideRequestRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-request.repository.js";
-import { PrismaRideParticipationRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-participation.repository.js";
 import { expireDueRides } from "../apps/worker/src/rides/ride-expiry.js";
 import { createRideLifecycleNotificationHandler } from "../apps/worker/src/notifications/ride-lifecycle-notification.js";
 
@@ -145,9 +143,9 @@ test("Ride actions enqueue notices and delayed delivery follows the recorded att
     },
   });
   const deliver = createRideLifecycleNotificationHandler(db);
-  const responses = new PrismaRideRequestResponseRepository(db);
-  const requests = new PrismaRideRequestRepository(db);
-  const participations = new PrismaRideParticipationRepository(db);
+  const responses = createRideRepositories(db).responses;
+  const requests = createRideRepositories(db).requests;
+  const participations = createRideRepositories(db).participations;
   try {
     const response = await responses.submit({ rideRequestId: request.id, driverUserId: driver.id });
     await responses.submit({ rideRequestId: request.id, driverUserId: otherDriver.id });

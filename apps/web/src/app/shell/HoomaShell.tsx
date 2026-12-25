@@ -4,7 +4,6 @@ import {
   HoomaBottomNav,
   PRIMARY_NAV_ITEMS,
   setInterfaceProduct,
-  HoomaBackButton,
   useHoomaTranslation,
 } from "@hooma/ui/shell";
 import {
@@ -23,7 +22,6 @@ import type { TelegramRuntime } from "../../telegram/runtime";
 import { useTelegramBackButton } from "../../telegram/useTelegramBackButton";
 import { interfaceProductForRoute } from "./interface-product-for-route";
 import { buildAccountMenuSections } from "./account-menu-model";
-import { showShellBack } from "./back-navigation";
 import { useOpenPagesAtTop } from "./open-pages-at-top";
 import { shellPresentationForPath } from "./page-presentation";
 import {
@@ -63,7 +61,7 @@ export function HoomaShell({
   }, [languageProduct, pathname]);
   useAccountInterfaceLanguage(me);
   const languageControl = useInterfaceLanguageControl(me?.id ?? null);
-  const goBack = useTelegramBackButton(runtime);
+  useTelegramBackButton(runtime);
   useOpenPagesAtTop();
 
   useEffect(() => runtime.connect(), [runtime]);
@@ -223,11 +221,6 @@ export function HoomaShell({
           <p className="status" role="alert">
             {signOutError}
           </p>
-        </div>
-      ) : null}
-      {showShellBack(pathname) ? (
-        <div className="hooma-lane--content hooma-shell-back">
-          <HoomaBackButton label={t("goBack")} onClick={goBack} />
         </div>
       ) : null}
       <section className="shell-content">{children}</section>

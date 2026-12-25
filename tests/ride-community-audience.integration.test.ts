@@ -11,8 +11,8 @@ import {
 } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
-import { PrismaRideCommunityInteractionRepository } from "../apps/api/src/modules/rides/infrastructure/prisma-ride-community-interaction.repository.js";
-import { communityRequestAudienceWhere } from "../apps/api/src/modules/rides/infrastructure/ride-community-audience.js";
+import { PrismaRideCommunityInteractionRepository } from "../apps/api/src/modules/rides/requests/infrastructure/prisma-ride-community-interaction.repository.js";
+import { communityRequestAudienceWhere } from "../apps/api/src/modules/rides/shared/infrastructure/ride-community-audience.js";
 import { createRideApi } from "../packages/frontend/src/rides/api.js";
 
 const databaseUrl = process.env.DATABASE_URL;

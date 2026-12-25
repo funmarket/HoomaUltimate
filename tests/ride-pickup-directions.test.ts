@@ -5,7 +5,7 @@ import test from "node:test";
 import {
   RidePickupDirectionsService,
   type RideSharedPickupReader,
-} from "../apps/api/src/modules/rides/application/ride-pickup-directions.service.js";
+} from "../apps/api/src/modules/rides/trip/application/ride-pickup-directions.service.js";
 import type { RoutingProvider } from "../apps/api/src/modules/routing/application/routing-provider.js";
 
 type Pickup = { label: string; latitude: number; longitude: number; sharedAt: Date } | null;
@@ -128,7 +128,7 @@ test("HTTP: an unauthorized caller gets the uniform 404 body, no-store; an autho
   const [{ default: express }, { createRidePickupDirectionsRouter }, { errorHandler }] =
     await Promise.all([
       import("express"),
-      import("../apps/api/src/modules/rides/http/ride-pickup-directions.routes.js"),
+      import("../apps/api/src/modules/rides/trip/http/ride-pickup-directions.routes.js"),
       import("../apps/api/src/http/errors/error-handler.js"),
     ]);
   const service = new RidePickupDirectionsService(shares({ current: pickup }), provider());

@@ -661,7 +661,3 @@
 :root[data-theme="light"] :is(.watch-ticket__stub::before, .watch-ticket__stub::after) {
   background: var(--app-bg);
 }
-
-:root[data-theme="light"] .watch-section-action__icon {
-  color: currentcolor;
-}
