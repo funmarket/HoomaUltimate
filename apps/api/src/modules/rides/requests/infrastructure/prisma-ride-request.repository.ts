@@ -153,7 +153,11 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
         ...(input.selection === "active"
           ? {
               status: "MATCHED" as const,
-              OR: [{ matchDayLeg: { not: null } }, { endpointPolicy: { not: null } }],
+              OR: [
+                { matchDayLeg: { not: null } },
+                { endpointPolicy: { not: null } },
+                { audienceScope: "DRIVER" as const },
+              ],
             }
           : {}),
       },
@@ -221,6 +225,30 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
       : null;
   }
 
+  async getForInvitedDriver(
+    rideRequestId: string,
+    driverUserId: string,
+  ): Promise<PublicRideRequest | null> {
+    const row = await this.readDetailSnapshot((tx) =>
+      tx.rideRequest.findFirst({
+        where: {
+          id: rideRequestId,
+          audienceScope: "DRIVER",
+          invitedDriverUserId: driverUserId,
+          status: "OPEN",
+          expiresAt: { gt: new Date() },
+        },
+        select: publicRideRequestDetailSelect,
+      }),
+    );
+    return row
+      ? {
+          ...serializePublicRideRequest(row),
+          destinationLocation: rideRequestDestinationMapLocation(row),
+        }
+      : null;
+  }
+
   async getCommunityWhistleContext(input: {
     readonly viewerUserId: string;
     readonly rideRequestId: string;
@@ -279,6 +307,7 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
             ...rideCreationData(input.creation),
             expiresAt: new Date(input.expiresAt),
             audienceScope: audience.scope,
+            invitedDriverUserId: audience.invitedDriverUserId,
             athletesAudiences: {
               create: audience.athletesCommunityIds.map((athletesCommunityId) => ({
                 athletesCommunityId,
@@ -290,6 +319,19 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
           },
           select: ownerRideRequestSelect,
         });
+        if (audience.invitedDriverUserId) {
+          await enqueueRideNotices(tx, [
+            {
+              type: "RIDE_TRIP_REQUESTED",
+              contextType: "RIDE_REQUEST_RESPONSE",
+              contextId: created.id,
+              recipientUserId: audience.invitedDriverUserId,
+              actorUserId: requesterUserId,
+              transitionId: `request:${created.id}:INVITED`,
+              occurredAt: created.createdAt.toISOString(),
+            },
+          ]);
+        }
 
         return serializeOwnerRideRequest(created);
       }),
@@ -354,6 +396,8 @@ export class PrismaRideRequestRepository implements RideRequestRepository {
       if (!locked || locked.requesterUserId !== requesterUserId || locked.status !== "OPEN")
         return null;
       if (locked.expiresAt <= new Date()) return null;
+      // Who a one-driver Request is for is fixed when it is sent.
+      if (locked.audienceScope === "DRIVER" && input.audience) return null;
 
       const audience = input.audience
         ? await resolveAudienceForWrite(tx, requesterUserId, input.audience)

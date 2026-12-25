@@ -105,6 +105,7 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         expiresAt: true,
         desiredDepartureAt: true,
         audienceScope: true,
+        invitedDriverUserId: true,
         matchDayLeg: true,
         endpointPolicy: true,
       },
@@ -291,7 +292,11 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
 
       // Fresh time after the lock wait, so a response cannot land after expiry.
       const now = new Date();
-      if (request.requesterUserId === input.driverUserId || !isDriverSelectionRequest(request)) {
+      if (
+        request.requesterUserId === input.driverUserId ||
+        !isDriverSelectionRequest(request) ||
+        (request.audienceScope === "DRIVER" && request.invitedDriverUserId !== input.driverUserId)
+      ) {
         throw new RideError(
           "RIDE_REQUEST_RESPONSE_FORBIDDEN",
           "This Ride request does not accept your response",

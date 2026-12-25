@@ -1,0 +1,77 @@
+/* The Driver Card on a Passport and the button under it. Sizes come from the approved picture, where
+   both are 775 units wide. */
+.passport-driver {
+  container-type: inline-size;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.passport-trip {
+  --u: calc(100cqi / 775);
+  display: grid;
+  grid-template-columns: calc(var(--u) * 158) minmax(0, 1fr) calc(var(--u) * 34);
+  align-items: center;
+  min-height: max(var(--hooma-ui-touch-target), calc(var(--u) * 68));
+  padding-inline: calc(var(--u) * 54) calc(var(--u) * 20);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  /* A dark pill in both themes, like the card's own fixed paper. */
+  background:
+    radial-gradient(ellipse 45% 40% at 14% 100%, rgb(214 162 78 / 38%), transparent) padding-box,
+    linear-gradient(#121110, #050505) padding-box,
+    linear-gradient(100deg, #d6a24e, #7c5a2c 45%, #d9b27c) border-box;
+  color: #fff;
+  text-decoration: none;
+}
+
+.passport-trip:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus, var(--app-positive));
+  outline-offset: 2px;
+}
+
+.passport-trip__route {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 5);
+  height: calc(var(--u) * 42);
+  border-inline-end: 1px solid rgb(255 255 255 / 70%);
+  color: #6fe3a5;
+}
+
+.passport-trip__route svg {
+  width: calc(var(--u) * 46);
+  height: calc(var(--u) * 46);
+  fill: currentColor;
+}
+
+.passport-trip__route .passport-trip__path {
+  width: calc(var(--u) * 66);
+  height: calc(var(--u) * 42);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-dasharray: 7 5;
+}
+
+.passport-trip__path .passport-trip__pin {
+  fill: currentColor;
+  fill-rule: evenodd;
+  stroke: none;
+}
+
+.passport-trip strong {
+  font: italic 700 clamp(1rem, calc(var(--u) * 42), 2.6rem) / 1
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.passport-trip__arrow {
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 34);
+}
+
+[dir="rtl"] .passport-trip :is(.passport-trip__path, .passport-trip__arrow) {
+  transform: scaleX(-1);
+}

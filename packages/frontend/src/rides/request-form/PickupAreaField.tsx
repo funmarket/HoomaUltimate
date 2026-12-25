@@ -11,8 +11,11 @@ import { useTownName } from "./useTownName";
  */
 export function PickupAreaField({
   pickup,
+  oneDriver,
 }: {
   readonly pickup: ReturnType<typeof useRequestPickup>;
+  /** The request goes to one driver, not to a public list. */
+  readonly oneDriver: boolean;
 }) {
   const { places } = useApprovedPlaces("places", true);
   const town = useTownName();
@@ -76,7 +79,8 @@ export function PickupAreaField({
       ) : null}
       {pickup.location ? null : (
         <small>
-          Typed text is shown publicly. Use MAP or a HOOMA place to keep the exact spot private.
+          {oneDriver ? "The driver sees the text you type." : "Typed text is shown publicly."} Use
+          MAP or a HOOMA place to keep the exact spot private.
         </small>
       )}
     </>

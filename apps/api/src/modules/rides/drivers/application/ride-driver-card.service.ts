@@ -1,12 +1,19 @@
 import type {
   RideDriverCardContext,
   RideDriverDisplaySlot,
+  RideDriverProfileCard,
   RideDriverReportInput,
 } from "@hooma/contracts/rides";
-import type { UserPresentationReader } from "../../../identity/application/user-presentation.reader.js";
+import type {
+  UserPresentationReader,
+  UsernameReader,
+} from "../../../identity/application/user-presentation.reader.js";
 import type { PlatformAdminService } from "../../../platform-admin/application/platform-admin.service.js";
 import type { RideDriverProfileService } from "./ride-driver-profile.service.js";
-import type { RideDriverCardRepository } from "./ride-driver-card.repository.js";
+import type {
+  RideDriverCardContent,
+  RideDriverCardRepository,
+} from "./ride-driver-card.repository.js";
 import { isVerifiedDriver } from "../domain/verified-driver.js";
 import { RideError } from "../../shared/domain/ride-error.js";
 
@@ -16,6 +23,7 @@ export class RideDriverCardService {
     private readonly profile: RideDriverProfileService,
     private readonly presentations: UserPresentationReader,
     private readonly admins: PlatformAdminService,
+    private readonly members: UsernameReader,
     private readonly phones: {
       phonesOf(userIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
     },
@@ -24,6 +32,65 @@ export class RideDriverCardService {
   async card(viewerUserId: string, context: RideDriverCardContext) {
     const record = await this.repository.authorizedCard(viewerUserId, context);
     if (!record) throw new RideError("RIDE_DRIVER_CARD_NOT_FOUND", "Driver Card is unavailable");
+    const contextId =
+      context.kind === "OFFER_PARTICIPATION" ? context.participationId : context.responseId;
+    return {
+      ...(await this.present(
+        record,
+        `/api/v1/rides/driver-card/${context.kind}/${contextId}/photos`,
+      )),
+      canWhistle: record.canWhistle,
+      hasReported: record.hasReported,
+      canReport: record.completedCommitment,
+    };
+  }
+
+  /**
+   * The Driver Card on a member's own page. Signed-in members see all of it; a signed-out visitor sees
+   * no plate and only photos HOOMA approved, because the driver's own front photo shows the plate.
+   */
+  async profileCard(viewerUserId: string | null, username: string): Promise<RideDriverProfileCard> {
+    const record = await this.shownOnProfile(viewerUserId, username);
+    if (!record) return { card: null };
+    const api = viewerUserId === null ? "/api/public/v1" : "/api/v1";
+    return {
+      card: {
+        ...(await this.present(
+          record,
+          `${api}/rides/drivers/${encodeURIComponent(username)}/card/photos`,
+        )),
+        canWhistle: false,
+        hasReported: false,
+        canReport: false,
+      },
+    };
+  }
+
+  profilePhoto(viewerUserId: string | null, username: string, slot: RideDriverDisplaySlot) {
+    return this.readPhoto(slot, () => this.shownOnProfile(viewerUserId, username));
+  }
+
+  /** The driver a member may ask for a trip: one whose Driver Card is on their page. */
+  async findTripDriver(username: string): Promise<string | null> {
+    return (await this.shownOnProfile(null, username))?.driverUserId ?? null;
+  }
+
+  photo(viewerUserId: string, context: RideDriverCardContext, slot: RideDriverDisplaySlot) {
+    return this.readPhoto(slot, () => this.repository.authorizedCard(viewerUserId, context));
+  }
+
+  private async shownOnProfile(viewerUserId: string | null, username: string) {
+    const member = await this.members.findByUsername(username);
+    const record = member ? await this.repository.profileCard(member.userId) : null;
+    if (!record || viewerUserId !== null) return record;
+    return {
+      ...record,
+      registrationPlate: null,
+      displayPhotos: record.displayPhotos.filter((photo) => photo.approved),
+    };
+  }
+
+  private async present(record: RideDriverCardContent, photosPath: string) {
     const [identity, statistics, phones] = await Promise.all([
       this.presentations.findByUserIds([record.driverUserId]),
       record.displayPolicyAccepted
@@ -50,35 +117,33 @@ export class RideDriverCardService {
       registrationPlate: record.registrationPlate,
       displayPhotos: record.displayPhotos.map(({ slot }) => ({
         slot,
-        url: `/api/v1/rides/driver-card/${context.kind}/${context.kind === "OFFER_PARTICIPATION" ? context.participationId : context.responseId}/photos/${slot}`,
+        url: `${photosPath}/${slot}`,
       })),
-      canWhistle: record.canWhistle,
-      statistics: {
-        ...statistics,
-        safetyConfirmedRides: null,
-      },
-      hasReported: record.hasReported,
-      canReport: record.completedCommitment,
+      statistics: { ...statistics, safetyConfirmedRides: null },
     };
   }
 
-  async photo(viewerUserId: string, context: RideDriverCardContext, slot: RideDriverDisplaySlot) {
-    const record = await this.repository.authorizedCard(viewerUserId, context);
+  /** Reads a photo of a card the viewer may see, and checks again that they still may once it is read. */
+  private async readPhoto(
+    slot: RideDriverDisplaySlot,
+    authorize: () => Promise<RideDriverCardContent | null>,
+  ) {
+    const unavailable = () =>
+      new RideError("RIDE_DRIVER_CARD_PHOTO_NOT_FOUND", "Driver Card photo is unavailable");
+    const record = await authorize();
     const photo = record?.displayPhotos.find((candidate) => candidate.slot === slot);
-    if (!record || !photo) {
-      throw new RideError("RIDE_DRIVER_CARD_PHOTO_NOT_FOUND", "Driver Card photo is unavailable");
-    }
+    if (!record || !photo) throw unavailable();
     const stored = photo.approved
       ? await this.profile.approvedDisplayPhoto(record.driverUserId, slot, "card", photo.mediaId)
       : await this.profile.cardRegistrationPhoto(record.driverUserId, slot, photo.mediaId);
-    const current = await this.repository.authorizedCard(viewerUserId, context);
+    const current = await authorize();
     if (
       current?.driverUserId !== record.driverUserId ||
       !current.displayPhotos.some(
         (candidate) => candidate.slot === slot && candidate.mediaId === photo.mediaId,
       )
     ) {
-      throw new RideError("RIDE_DRIVER_CARD_PHOTO_NOT_FOUND", "Driver Card photo is unavailable");
+      throw unavailable();
     }
     return stored;
   }

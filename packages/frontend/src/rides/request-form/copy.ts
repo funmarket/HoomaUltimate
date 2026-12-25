@@ -40,6 +40,13 @@ export const ORDINARY_REQUEST_COPY = {
   purpose: "Find a lift to a destination.",
 } as const;
 
+/** "Plan a Trip With Me", opened from a driver's Passport. */
+export const TRIP_REQUEST_COPY = {
+  title: "Plan a Trip",
+  eyebrow: "PASSENGER REQUEST",
+  purpose: "Tell this driver where and when you want to go.",
+} as const;
+
 /**
  * The endpoint policy a create shortcut starts with. Only the three endpoint restrictions are
  * stored; every other shortcut is presentation only and stores nothing.

@@ -1,5 +1,6 @@
-import type { RideRequestCreateInput } from "@hooma/contracts/rides";
+import type { RideRequestAudienceScope } from "@hooma/contracts/rides";
 import type { Prisma } from "@hooma/database";
+import type { RideRequestAudienceRecord } from "../application/ride-request.repository.js";
 import { RideError } from "../../shared/domain/ride-error.js";
 import {
   activeMembershipCommunities,
@@ -7,7 +8,8 @@ import {
 } from "../../shared/infrastructure/ride-community-audience.js";
 
 type ResolvedRideRequestAudience = {
-  readonly scope: "GLOBAL" | "COMMUNITY";
+  readonly scope: RideRequestAudienceScope;
+  readonly invitedDriverUserId: string | null;
   readonly communityIds: readonly string[];
   readonly athletesCommunityIds: readonly string[];
 };
@@ -15,15 +17,21 @@ type ResolvedRideRequestAudience = {
 export async function resolveAudienceForWrite(
   tx: Prisma.TransactionClient,
   requesterUserId: string,
-  command: RideRequestCreateInput["audience"],
+  command: RideRequestAudienceRecord | undefined,
 ): Promise<ResolvedRideRequestAudience> {
   const audience = command ?? { scope: "GLOBAL" as const };
-  if (audience.scope === "GLOBAL")
-    return { scope: "GLOBAL", communityIds: [], athletesCommunityIds: [] };
+  if (audience.scope !== "COMMUNITY")
+    return {
+      scope: audience.scope,
+      invitedDriverUserId: audience.scope === "DRIVER" ? audience.driverUserId : null,
+      communityIds: [],
+      athletesCommunityIds: [],
+    };
 
   if (audience.selection === "SELECTED") {
     return {
       scope: "COMMUNITY",
+      invitedDriverUserId: null,
       ...(await requireSelectedCommunities(tx, requesterUserId, audience)),
     };
   }
@@ -37,6 +45,7 @@ export async function resolveAudienceForWrite(
     }
     return {
       scope: "COMMUNITY",
+      invitedDriverUserId: null,
       communityIds: memberships.map((membership) => membership.id),
       athletesCommunityIds: [],
     };
@@ -49,5 +58,10 @@ export async function resolveAudienceForWrite(
       "Community target is not available for this Ride request",
     );
   }
-  return { scope: "COMMUNITY", communityIds: [selected.id], athletesCommunityIds: [] };
+  return {
+    scope: "COMMUNITY",
+    invitedDriverUserId: null,
+    communityIds: [selected.id],
+    athletesCommunityIds: [],
+  };
 }

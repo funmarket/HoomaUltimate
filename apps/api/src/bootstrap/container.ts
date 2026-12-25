@@ -172,7 +172,6 @@ import { PrismaRequestRepository } from "../modules/requests/infrastructure/pris
 import { MediaProcessingRequestImageProcessor } from "../modules/requests/infrastructure/media-processing-request-image-processor.js";
 import { HelpTaxonomyService } from "../modules/help-taxonomy/application/help-taxonomy.service.js";
 import { PrismaHelpTaxonomyRepository } from "../modules/help-taxonomy/infrastructure/prisma-help-taxonomy.repository.js";
-import { PrismaPublicDriverVehicleVisibilityReader } from "../modules/identity/infrastructure/prisma-public-driver-vehicle-visibility.reader.js";
 import { OpenStreetMapLocationProvider } from "../modules/geolocation/infrastructure/openstreetmap-location.provider.js";
 import { WhistleService } from "../modules/whistle/application/whistle.service.js";
 import { WhistleBoardService } from "../modules/whistle/application/whistle-board.service.js";
@@ -681,9 +680,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     mediaStorageScope ?? null,
   );
   const helpTaxonomyService = new HelpTaxonomyService(helpTaxonomyRepository);
-  const publicDriverVehicleVisibilityReader = new PrismaPublicDriverVehicleVisibilityReader(
-    database,
-  );
   const locationProvider = new OpenStreetMapLocationProvider({
     baseUrl: config.RIDE_NOMINATIM_BASE_URL,
     userAgent: `HOOMA Ride (${config.WEB_ORIGIN})`,
@@ -712,7 +708,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     userPresentationReader,
     platformAdminService,
     phoneVerificationService,
-    publicDriverVehicleVisibilityReader,
   });
   const whistleRepository = new PrismaWhistleRepository(database);
   const whistleStore = new RedisWhistleStore(redis);

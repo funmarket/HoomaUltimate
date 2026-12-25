@@ -104,6 +104,7 @@ const categoryTypes = {
     "RIDE_REQUEST_CANCELLED",
     "RIDE_REQUEST_EXPIRED",
     "RIDE_OFFER_PARTICIPATION_CHANGED",
+    "RIDE_TRIP_REQUESTED",
   ],
   bookings: [
     "PITCH_BOOKING_CREATED",

@@ -1,6 +1,7 @@
 import type {
   RideCommunityBoardOffer,
   RideCommunityKind,
+  RideRequestAudienceCommand,
   RideRequestCreateInput,
   RideRequestStatus,
   RideRequestUpdateInput,
@@ -18,6 +19,7 @@ import type { RideJourneyValidator } from "../../shared/application/ride-journey
 import { type ResolvedRidePickup } from "../../shared/application/ride-journey.validator.js";
 import { normalizeLimit } from "../../shared/application/ride-list-limit.js";
 import type {
+  RideRequestAudienceRecord,
   RideRequestCreateRecord,
   RideRequestListInput,
   RideRequestRepository,
@@ -49,6 +51,11 @@ export interface CommunityBoardOffers {
   ): Promise<RideCommunityBoardOffer[]>;
 }
 
+/** Turns the username of a driver who can be asked for a trip into their account. */
+export interface TripDrivers {
+  findTripDriver(username: string): Promise<string | null>;
+}
+
 /** Ride Requests: the requester lifecycle, community audience and public/community reads. */
 export class RideRequestService {
   constructor(
@@ -56,6 +63,7 @@ export class RideRequestService {
     private readonly communityMemberships: RideCommunityMembershipReader,
     private readonly journey: RideJourneyValidator,
     private readonly offers: CommunityBoardOffers,
+    private readonly drivers: TripDrivers,
   ) {}
 
   listPublicRequests(input: PublicRideRequestListInput = {}) {
@@ -82,6 +90,12 @@ export class RideRequestService {
       rideRequestId,
       ...(kind ? { kind } : {}),
     });
+    if (!request) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
+    return request;
+  }
+
+  async getInvitedRequest(driverUserId: string, rideRequestId: string) {
+    const request = await this.requests.getForInvitedDriver(rideRequestId, driverUserId);
     if (!request) throw new RideError("RIDE_REQUEST_NOT_FOUND", "Ride request not found");
     return request;
   }
@@ -121,11 +135,12 @@ export class RideRequestService {
       { matchDayLeg: input.matchDayLeg ?? null, destination: input.destination, pickup },
       input.teams,
     );
-    await this.validateAudienceCommand(requesterUserId, input.audience);
+    const audience = await this.resolveAudience(requesterUserId, input.audience);
     return withRidePolicy(() =>
       this.requests.create(requesterUserId, {
         ...input,
         ...requestPickupWriteFields(pickup),
+        audience,
         teams: teams ?? null,
         creation,
       } satisfies RideRequestCreateRecord),
@@ -180,8 +195,8 @@ export class RideRequestService {
 
   async matchRequest(requesterUserId: string, rideRequestId: string) {
     const request = await this.requireRequestOwner(requesterUserId, rideRequestId);
-    // Match Day, HOOMA Places and Pick Me Up Requests are matched by selecting a responding driver.
-    if (isDriverSelectionRequest(request)) {
+    // Match Day, HOOMA Places, Pick Me Up and one-driver Requests are matched by selecting a responding driver.
+    if (isDriverSelectionRequest({ ...request, audienceScope: request.audience.scope })) {
       throw new RideError(
         "RIDE_REQUEST_DRIVER_SELECTION_REQUIRED",
         "This Ride request is matched by selecting a responding driver",
@@ -297,9 +312,28 @@ export class RideRequestService {
     return request;
   }
 
-  private async validateAudienceCommand(
+  /** A chosen driver must show their finished Driver Card, and nobody can ask themselves. */
+  private async resolveAudience(
     requesterUserId: string,
     audience: RideRequestCreateInput["audience"],
+  ): Promise<RideRequestAudienceRecord | undefined> {
+    if (audience?.scope !== "DRIVER") {
+      await this.validateAudienceCommand(requesterUserId, audience);
+      return audience;
+    }
+    const driverUserId = await this.drivers.findTripDriver(audience.username);
+    if (!driverUserId || driverUserId === requesterUserId) {
+      throw new RideError(
+        "RIDE_REQUEST_DRIVER_NOT_AVAILABLE",
+        "This driver cannot be asked for a trip right now",
+      );
+    }
+    return { scope: "DRIVER", driverUserId };
+  }
+
+  private async validateAudienceCommand(
+    requesterUserId: string,
+    audience: RideRequestAudienceCommand | undefined,
   ): Promise<void> {
     if (!audience || audience.scope === "GLOBAL") return;
     if (audience.selection === "ALL_CURRENT") {

@@ -9,12 +9,12 @@ import {
   type RideDriverRegistration,
   type RideDriverRegistrationSlot,
 } from "@hooma/contracts/rides";
-import { CarIcon, type createProfileApi, type createRideApi } from "@hooma/frontend/profile";
+import { CarIcon, type createRideApi } from "@hooma/frontend/profile";
 import { DriverRegistrationPhotoTile } from "./DriverRegistrationPhotoTile";
 import { DriverRegistrationProgress } from "./DriverRegistrationProgress";
 import { DriverRegistrationContact } from "./DriverRegistrationContact";
 import { DriverRegistrationCamera } from "./DriverRegistrationCamera";
-import { DriverRegistrationVisibility, LegacyVehiclePhoto } from "./DriverRegistrationPreferences";
+import { OfferVehiclePhoto } from "./OfferVehiclePhoto";
 import "@fontsource/saira-semi-condensed/latin-600.css";
 import "@fontsource/saira-semi-condensed/latin-700.css";
 import "./profile.css";
@@ -22,7 +22,6 @@ import "./driver-registration.css";
 import { ProfileCrest, ProfileIcon, ProfileStadiumHeading } from "./ProfileArtwork";
 
 type RideApi = ReturnType<typeof createRideApi>;
-type ProfileApi = ReturnType<typeof createProfileApi>;
 const labels: Record<RideDriverRegistrationSlot, string> = {
   FRONT: "Front",
   REAR: "Rear",
@@ -40,15 +39,7 @@ const blank = { make: "", model: "", year: "", color: "", country: "", plate: ""
 const message = (cause: unknown, fallback: string) =>
   cause instanceof Error ? cause.message : fallback;
 
-export function RideDriverVehicleEditor({
-  rideApi,
-  profileApi,
-  back,
-}: {
-  rideApi: RideApi;
-  profileApi: ProfileApi;
-  back?: ReactNode;
-}) {
+export function RideDriverVehicleEditor({ rideApi, back }: { rideApi: RideApi; back?: ReactNode }) {
   const [record, setRecord] = useState<RideDriverRegistration | null>(null);
   const [draft, setDraft] = useState(blank);
   const [loadError, setLoadError] = useState("");
@@ -297,7 +288,7 @@ export function RideDriverVehicleEditor({
       </section>
       <div className="driver-registration__trust">
         <ProfileIcon name="shield" />
-        <p>Your six registration photos and plate details stay private.</p>
+        <p>Nothing here is shown to anyone unless you choose to show your Driver Card.</p>
         <ProfileIcon name="info" />
       </div>
       {record ? (
@@ -379,7 +370,9 @@ export function RideDriverVehicleEditor({
           </select>
         </label>
         {field("plate", "Registration plate number", 32)}
-        <small className="driver-registration__note">Plate information stays private.</small>
+        <small className="driver-registration__note">
+          Shown only on your Driver Card, and only if you choose to show it.
+        </small>
         <button
           type="button"
           className="driver-registration__text-action"
@@ -452,15 +445,11 @@ export function RideDriverVehicleEditor({
           <ProfileIcon name="arrow" />
         </button>
       </footer>
-      <DriverRegistrationVisibility api={profileApi} />
       {record?.profile ? (
         <details className="driver-registration__legacy">
           <summary>Default vehicle and Offer photo</summary>
-          <p>
-            This separate photo can be used for new Ride offers or shown via existing Public Profile
-            preferences. None of your six registration photos are shared.
-          </p>
-          <LegacyVehiclePhoto
+          <p>This separate photo is only used for your new Ride offers.</p>
+          <OfferVehiclePhoto
             key={record.profile.photoMediaId ?? "none"}
             api={rideApi}
             hasPhoto={Boolean(record.profile.photoMediaId)}

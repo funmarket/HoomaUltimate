@@ -51,6 +51,9 @@ export const ownerRideRequestSelect = Prisma.validator<Prisma.RideRequestSelect>
   pickupLatitude: true,
   pickupLongitude: true,
   requesterUserId: true,
+  invitedDriver: {
+    select: { presentation: { select: { displayName: true, username: true } } },
+  },
   athletesAudiences: {
     orderBy: { athletesCommunityId: "asc" },
     select: { athletesCommunity: { select: { id: true, name: true, slug: true, status: true } } },
@@ -177,26 +180,28 @@ export function serializeOwnerRideRequest(row: OwnerRideRequestRow): RideRequest
     audience:
       row.audienceScope === "GLOBAL"
         ? { scope: "GLOBAL" }
-        : {
-            scope: "COMMUNITY",
-            communities: [
-              ...row.communityAudiences
-                .filter((audience) => audience.community.status === "ACTIVE")
-                .map((audience) => ({
-                  id: audience.community.id,
-                  name: audience.community.name,
-                  slug: audience.community.slug,
-                })),
-              ...row.athletesAudiences
-                .filter(({ athletesCommunity }) => athletesCommunity.status === "ACTIVE")
-                .map(({ athletesCommunity: { id, name, slug } }) => ({
-                  id,
-                  name,
-                  slug,
-                  kind: "ATHLETES" as const,
-                })),
-            ],
-          },
+        : row.audienceScope === "DRIVER"
+          ? { scope: "DRIVER", driver: row.invitedDriver?.presentation ?? null }
+          : {
+              scope: "COMMUNITY",
+              communities: [
+                ...row.communityAudiences
+                  .filter((audience) => audience.community.status === "ACTIVE")
+                  .map((audience) => ({
+                    id: audience.community.id,
+                    name: audience.community.name,
+                    slug: audience.community.slug,
+                  })),
+                ...row.athletesAudiences
+                  .filter(({ athletesCommunity }) => athletesCommunity.status === "ACTIVE")
+                  .map(({ athletesCommunity: { id, name, slug } }) => ({
+                    id,
+                    name,
+                    slug,
+                    kind: "ATHLETES" as const,
+                  })),
+              ],
+            },
   };
 }
 

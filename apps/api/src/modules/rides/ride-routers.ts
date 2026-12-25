@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { createRideDriverCardMemberRouter } from "./drivers/http/ride-driver-card.routes.js";
 import {
-  createRideDriverProfileMemberRouter,
-  createRideDriverProfilePublicRouter,
-} from "./drivers/http/ride-driver-profile.routes.js";
+  createRideDriverCardMemberRouter,
+  createRideDriverCardPublicRouter,
+} from "./drivers/http/ride-driver-card.routes.js";
+import { createRideDriverProfileMemberRouter } from "./drivers/http/ride-driver-profile.routes.js";
 import { createRideParticipationMemberRouter } from "./matching/http/ride-participation.routes.js";
 import { createRideRequestResponseRouter } from "./matching/http/ride-request-response.routes.js";
 import {
@@ -41,7 +41,7 @@ export function createRidePublicRouter(rides: RideModule): Router {
   router.use(createRideRequestPublicRouter({ requests: rides.rideRequestService }));
   router.use(createRideTripPublicRouter({ locations: rides.rideLocationService }));
   router.use(createRideDirectionsPublicRouter(rides.rideDirectionsService));
-  router.use(createRideDriverProfilePublicRouter(rides.rideDriverProfileService));
+  router.use(createRideDriverCardPublicRouter(rides.rideDriverCardService));
   return router;
 }
 

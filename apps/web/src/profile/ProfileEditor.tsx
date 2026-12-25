@@ -15,8 +15,6 @@ import {
   type createProfileApi,
 } from "@hooma/frontend/profile";
 import { formatFootballSkill } from "./passport-labels";
-import { DriverRegistrationVisibility } from "./DriverRegistrationPreferences";
-import { ProfileDrivePanel } from "./ProfileDrivePanel";
 import { AthleteIdentityCard } from "./AthleteIdentityCard";
 import { PitchOwnerProfileSection } from "./PitchOwnerProfileSection";
 import {
@@ -507,9 +505,6 @@ export function ProfileEditor({
       {profile.identities.includes("ATHLETE") ? (
         <AthleteIdentityCard presentation={profile.presentation} />
       ) : null}
-      <ProfileDrivePanel editing>
-        <DriverRegistrationVisibility api={profileApi} />
-      </ProfileDrivePanel>
       <PitchOwnerProfileSection />
       {status ? (
         <p className="success" role="status">

@@ -1,7 +1,7 @@
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useLayoutEffect, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { createProfileApi, createRideApi, useHoomaFrontend } from "@hooma/frontend/profile";
+import { createRideApi, useHoomaFrontend } from "@hooma/frontend/profile";
 import { useAccount } from "../account/AccountProvider";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 import { RideDriverVehicleEditor } from "./RideDriverVehicleEditor";
@@ -12,7 +12,6 @@ export function DriverRegistrationPage() {
   const { transport, authenticationHref } = useHoomaFrontend();
   const { me, loading, error, refresh } = useAccount();
   const rideApi = useMemo(() => createRideApi(transport), [transport]);
-  const profileApi = useMemo(() => createProfileApi(transport), [transport]);
   useLayoutEffect(() => {
     if (hash === "#vehicle-details" && me) {
       document.getElementById("vehicle-details")?.scrollIntoView({ block: "start" });
@@ -30,7 +29,6 @@ export function DriverRegistrationPage() {
           <RideDriverVehicleEditor
             key={me.id}
             rideApi={rideApi}
-            profileApi={profileApi}
             back={
               <Link className="hooma-back-control" to="/profile" aria-label="Back to My Passport">
                 <HoomaBackIcon />

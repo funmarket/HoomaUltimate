@@ -1,7 +1,7 @@
 import {
   RIDE_DRIVER_REGISTRATION_SLOTS,
   RIDE_DRIVER_SAFETY_VERSION,
-  RIDE_DRIVER_DISPLAY_POLICY_VERSION,
+  RIDE_DRIVER_PASSENGER_POLICY_VERSIONS,
   type RideDriverRegistration,
 } from "@hooma/contracts/rides";
 import type {
@@ -59,10 +59,11 @@ export function isCompleteRegistration(record: RideDriverRegistrationRecord): bo
   );
 }
 
-/** The driver agreed to the current policy on showing their vehicle photos to other members. */
+/** The driver agreed to show their Driver Card at least to the passengers they accept. */
 export function hasDisplayConsent(record: RideDriverRegistrationRecord): boolean {
   return !!(
-    record.displayPolicyVersion === RIDE_DRIVER_DISPLAY_POLICY_VERSION &&
+    record.displayPolicyVersion &&
+    RIDE_DRIVER_PASSENGER_POLICY_VERSIONS.includes(record.displayPolicyVersion) &&
     record.displayPolicyAcceptedAt
   );
 }

@@ -1,6 +1,7 @@
 import type {
   RideEndpointPolicy,
   RideMatchDayLeg,
+  RideRequestAudienceScope,
   RideRequestStatus,
 } from "@hooma/contracts/rides";
 import type {
@@ -17,7 +18,8 @@ export interface RideRespondableRequest {
   readonly status: RideRequestStatus;
   readonly expiresAt: Date;
   readonly desiredDepartureAt: Date;
-  readonly audienceScope: "GLOBAL" | "COMMUNITY";
+  readonly audienceScope: RideRequestAudienceScope;
+  readonly invitedDriverUserId: string | null;
   readonly matchDayLeg: RideMatchDayLeg | null;
   readonly endpointPolicy: RideEndpointPolicy | null;
 }

@@ -285,6 +285,7 @@ enum RideRequestStatus {
 enum RideRequestAudienceScope {
   GLOBAL
   COMMUNITY
+  DRIVER
 }
 
 enum RideParticipationStatus {
@@ -362,6 +363,7 @@ enum UserNotificationType {
   RIDE_REQUEST_CANCELLED
   RIDE_REQUEST_EXPIRED
   RIDE_OFFER_PARTICIPATION_CHANGED
+  RIDE_TRIP_REQUESTED
   MODERATION_YELLOW_CARD
   MODERATION_SECOND_YELLOW_CARD
   MODERATION_RED_CARD_BAN
@@ -546,6 +548,7 @@ model User {
   rideOffersDriven              RideOffer[]                    @relation("RideOfferDriver")
   rideDriverProfile             RideDriverProfile?
   rideRequestsCreated           RideRequest[]                  @relation("RideRequestRequester")
+  rideRequestsInvited           RideRequest[]                  @relation("RideRequestInvitedDriver")
   rideParticipations            RideParticipation[]            @relation("RideParticipationPassenger")
   rideRequestDriverResponses    RideRequestDriverResponse[]    @relation("RideRequestDriverResponseDriver")
   rideDriverReportsSubmitted   RideDriverReport[]             @relation("RideDriverReportReporter")
@@ -1676,6 +1679,8 @@ model RideRequest {
   note                   String?
   expiresAt              DateTime
   audienceScope          RideRequestAudienceScope @default(GLOBAL)
+  /// The only driver who may see and answer a DRIVER Request; null on every other scope.
+  invitedDriverUserId    String?
   status                 RideRequestStatus @default(OPEN)
   /// The publish attempt that created this row and a hash of its details; null when the client sent none.
   creationKey            String?  @db.VarChar(36)
@@ -1683,6 +1688,7 @@ model RideRequest {
   createdAt              DateTime          @default(now())
   updatedAt              DateTime          @updatedAt
   requester              User              @relation("RideRequestRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
+  invitedDriver          User?             @relation("RideRequestInvitedDriver", fields: [invitedDriverUserId], references: [id], onDelete: SetNull)
   destinationEvent       Event?            @relation("RideRequestDestinationEvent", fields: [eventId], references: [id], onDelete: Restrict)
   destinationPlace       Place?            @relation("RideRequestDestinationPlace", fields: [destinationPlaceId], references: [id], onDelete: Restrict)
   pickupPlace            Place?            @relation("RideRequestPickupPlace", fields: [pickupPlaceId], references: [id], onDelete: Restrict)
@@ -1700,6 +1706,7 @@ model RideRequest {
   @@index([expiresAt, status])
   @@index([pickupPlaceId])
   @@index([pickupEventId])
+  @@index([invitedDriverUserId])
 }
 
 model RideRequestCommunityAudience {

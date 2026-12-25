@@ -118,6 +118,7 @@ const inbox = {
   titlePitchUpdateRejected: "Actualización de Pitch no aprobada",
   titlePitchBookingNoShow: "Ausencia en Pitch registrada",
   titleRideResponseReceived: "Respondió un conductor",
+  titleRideTripRequested: "Una solicitud de viaje para ti",
   titleRideDriverSelected: "Te han seleccionado para un Ride",
   titleRideResponseRejected: "Respuesta de Ride rechazada",
   titleRideRequestFulfilled: "Solicitud de Ride completada",
@@ -174,6 +175,7 @@ const inbox = {
   detailPitchSlotAvailable:
     "Puede que esté libre un horario que seguías. Consulta la agenda actual del campo.",
   detailRideResponseReceived: "Un conductor respondió a tu solicitud.",
+  detailRideTripRequested: "Un miembro te pide que le lleves. Solo tú puedes verla.",
   detailRideDriverSelected: "La persona que hizo la solicitud te eligió.",
   detailRideResponseRejected: "Esta respuesta ya no está activa.",
   detailRideRequestFulfilled: "Se completó esta solicitud de Ride.",

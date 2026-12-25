@@ -587,6 +587,8 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "passport.css: .passport__foot",
     "page-banner.css: .page-banner__frame",
     "page-banner.css: .page-banner__controls",
+    // The approved "Plan a Trip With Me" pill is dark in both themes.
+    "passport-driver-card.css: .passport-trip",
     "pitch-detail-bookings.css: .pitch-booking-card__hero",
     "pitch-detail-bookings.css: .pitch-booking-card__crest::before",
     "pitch-detail-bookings.css: .pitch-booking-card__identity p",

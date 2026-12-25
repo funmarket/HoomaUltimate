@@ -11,7 +11,7 @@ registerHooks({
   },
 });
 
-test("Ride and visibility sections load and retry independently without replacing a vehicle draft", async () => {
+test("Ride details reload without replacing a vehicle draft", async () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/",
   });
@@ -56,18 +56,6 @@ test("Ride and visibility sections load and retry independently without replacin
     safetyAcceptedAt: null,
     complete: false,
   };
-  const visibility = {
-    showDriverStatusOnPublicProfile: false,
-    showDriverVehicleOnPublicProfile: true,
-    showPitchOwnershipOnPublicProfile: true,
-  };
-  const savedVisibility: unknown[] = [];
-  const profileApiBase = {
-    updateVisibility: async (value: Partial<typeof visibility>) => {
-      savedVisibility.push(value);
-      return { ...visibility, ...value };
-    },
-  };
   const rideApiBase = {
     saveDriverProfile: async () => vehicle,
     uploadDriverProfilePhoto: async () => vehicle,
@@ -85,18 +73,15 @@ test("Ride and visibility sections load and retry independently without replacin
         return registration;
       },
     };
-    const profileApi = { ...profileApiBase, visibility: async () => visibility };
     const first = render(
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://api.test" } },
         React.createElement(RideDriverVehicleEditor, {
           rideApi: rideApi as never,
-          profileApi: profileApi as never,
         }),
       ),
     );
-    await first.findByLabelText("Show my Ride Driver status");
     await first.findByText(/Ride details could not be loaded/);
     fireEvent.change(first.getByLabelText("Vehicle make"), {
       target: { value: "Unsaved vehicle draft" },
@@ -109,51 +94,6 @@ test("Ride and visibility sections load and retry independently without replacin
       ),
     );
     assert.equal(rideCalls, 2);
-    fireEvent.click(first.getByLabelText("Show my Ride Driver status"));
-    await first.findByText("Public Profile visibility saved.");
-    assert.deepEqual(savedVisibility, [
-      {
-        showDriverStatusOnPublicProfile: true,
-        showDriverVehicleOnPublicProfile: true,
-      },
-    ]);
-    cleanup();
-
-    let visibilityCalls = 0;
-    const secondProfileApi = {
-      ...profileApiBase,
-      visibility: async () => {
-        visibilityCalls += 1;
-        if (visibilityCalls === 1) throw new Error("Identity service unavailable");
-        return visibility;
-      },
-    };
-    const second = render(
-      React.createElement(
-        HoomaFrontendProvider,
-        { transport: { baseUrl: "http://api.test" } },
-        React.createElement(RideDriverVehicleEditor, {
-          rideApi: {
-            ...rideApiBase,
-            getDriverRegistration: async () => registration,
-          } as never,
-          profileApi: secondProfileApi as never,
-        }),
-      ),
-    );
-    await second.findByText(/Profile visibility could not be loaded/);
-    fireEvent.change(await second.findByLabelText("Vehicle make"), {
-      target: { value: "Another unsaved draft" },
-    });
-    fireEvent.click(second.getByRole("button", { name: "Retry visibility settings" }));
-    await second.findByLabelText("Show my Ride Driver status");
-    await waitFor(() =>
-      assert.equal(
-        (second.getByLabelText("Vehicle make") as HTMLInputElement).value,
-        "Another unsaved draft",
-      ),
-    );
-    assert.equal(visibilityCalls, 2);
     cleanup();
 
     const empty = render(
@@ -165,7 +105,6 @@ test("Ride and visibility sections load and retry independently without replacin
             ...rideApiBase,
             getDriverRegistration: async () => ({ ...registration, profile: null }),
           } as never,
-          profileApi: { ...profileApiBase, visibility: async () => visibility } as never,
         }),
       ),
     );

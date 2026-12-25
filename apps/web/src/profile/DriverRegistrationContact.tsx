@@ -51,7 +51,7 @@ export function DriverRegistrationContact({
               onChange={(event) => onShare(event.currentTarget.checked)}
             />
             <span>
-              <strong>Show my Driver Card to passengers I accept</strong>
+              <strong>Show my Driver Card on my Passport</strong>
               {DRIVER_DISPLAY_POLICY_TEXT}
             </span>
           </label>

@@ -13,7 +13,7 @@ import { PassportHead } from "./passport/PassportHead";
 import { PassportList } from "./passport/PassportList";
 import { PassportReferee } from "./passport/PassportReferee";
 import { PassportShortcuts } from "./passport/PassportShortcuts";
-import { PublicDrivePanel } from "./passport/PublicDrivePanel";
+import { PassportDriverCard } from "./passport/PassportDriverCard";
 import "./profile.css";
 import "@fontsource/saira-semi-condensed/latin-700.css";
 
@@ -97,6 +97,7 @@ function PublicProfile({ username }: { username: string }) {
           owner={false}
           refereeHireAvailable={!!profile.refereeHireAvailable}
         />
+        <PassportDriverCard username={normalizedUsername} owner={false} />
         {profile.identities.includes("REFEREE") ? (
           <PassportReferee
             presentation={presentation}
@@ -104,7 +105,6 @@ function PublicProfile({ username }: { username: string }) {
             hireAvailable={!!profile.refereeHireAvailable}
           />
         ) : null}
-        <PublicDrivePanel username={normalizedUsername} />
         {profile.teams.length ? (
           <PassportList title={t("teams")}>
             {profile.teams.map((team) => (

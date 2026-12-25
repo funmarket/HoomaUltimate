@@ -1,6 +1,7 @@
 import {
   RIDE_DRIVER_DISPLAY_POLICY_VERSION,
   RIDE_DRIVER_DISPLAY_SLOTS,
+  RIDE_DRIVER_PASSENGER_POLICY_VERSIONS,
   RIDE_DRIVER_SAFETY_VERSION,
   type RideDriverCardContext,
   type RideDriverReportCategory,
@@ -9,6 +10,7 @@ import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../../audit/application/audit-writer.js";
 import type {
   RideDriverAdminReportRecord,
+  RideDriverCardContent,
   RideDriverCardRecord,
   RideDriverCardRepository,
   RideDriverCardStatistics,
@@ -78,10 +80,23 @@ function isCompleteRegistration(row: RegistrationRow | null): row is Registratio
   );
 }
 
+/** The driver agreed that the passengers they accept see the card. */
 function displayConsent(row: RegistrationRow | null): boolean {
   return !!(
-    row?.displayPolicyVersion === RIDE_DRIVER_DISPLAY_POLICY_VERSION && row.displayPolicyAcceptedAt
+    row?.displayPolicyVersion &&
+    RIDE_DRIVER_PASSENGER_POLICY_VERSIONS.includes(row.displayPolicyVersion) &&
+    row.displayPolicyAcceptedAt
   );
+}
+
+function registeredVehicle(row: RegistrationRow) {
+  return {
+    source: "REGISTERED" as const,
+    make: row.vehicleMake,
+    model: row.vehicleModel,
+    year: row.vehicleYear,
+    color: row.vehicleColor,
+  };
 }
 
 function cardPhotos(row: RegistrationRow | null, consented: boolean) {
@@ -222,13 +237,7 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
             color: rideVehicle?.vehicleColor ?? null,
           }
         : registration
-          ? {
-              source: "REGISTERED" as const,
-              make: registration.vehicleMake,
-              model: registration.vehicleModel,
-              year: registration.vehicleYear,
-              color: registration.vehicleColor,
-            }
+          ? registeredVehicle(registration)
           : { source: "UNAVAILABLE" as const, make: null, model: null, year: null, color: null };
 
     return {
@@ -245,6 +254,27 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
           ? vehicle
           : { source: "UNAVAILABLE", make: null, model: null, year: null, color: null },
       displayPhotos: cardPhotos(registration, consented),
+    };
+  }
+
+  async profileCard(driverUserId: string): Promise<RideDriverCardContent | null> {
+    const registration = await this.db.rideDriverProfile.findUnique({
+      where: { userId: driverUserId },
+      select: registrationSelect,
+    });
+    if (
+      !isCompleteRegistration(registration) ||
+      registration.displayPolicyVersion !== RIDE_DRIVER_DISPLAY_POLICY_VERSION ||
+      !registration.displayPolicyAcceptedAt
+    )
+      return null;
+    return {
+      driverUserId,
+      registrationComplete: true,
+      displayPolicyAccepted: true,
+      registrationPlate: registration.registrationPlate,
+      vehicle: registeredVehicle(registration),
+      displayPhotos: cardPhotos(registration, true),
     };
   }
 
@@ -474,7 +504,7 @@ export class PrismaRideDriverCardRepository implements RideDriverCardRepository 
   async listDisplayReviewQueue(cursor: string | null, limit: number) {
     const rows = await this.db.rideDriverProfile.findMany({
       where: {
-        displayPolicyVersion: RIDE_DRIVER_DISPLAY_POLICY_VERSION,
+        displayPolicyVersion: { in: [...RIDE_DRIVER_PASSENGER_POLICY_VERSIONS] },
         displayPolicyAcceptedAt: { not: null },
         safetyAgreementVersion: RIDE_DRIVER_SAFETY_VERSION,
         safetyAcceptedAt: { not: null },

@@ -207,6 +207,25 @@
   color: var(--ride-text-strong);
 }
 
+.ride-asked-driver {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+.ride-asked-driver img {
+  flex: none;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+.ride-asked-driver span {
+  min-width: 0;
+  color: var(--hooma-palette-muted);
+}
+.ride-asked-driver strong {
+  display: block;
+  color: var(--hooma-palette-text);
+}
 .ride-audience-note {
   margin: 0;
   color: var(--ride-text-muted);
