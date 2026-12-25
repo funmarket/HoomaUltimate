@@ -29,7 +29,7 @@ function cssRule(css, selector) {
 test("the Drive home has no banner, header artwork or second hero", () => {
   const gateway = source("packages/frontend/src/rides/RideGatewayPage.tsx");
   const css = source("packages/frontend/src/rides/rides.css");
-  assert.doesNotMatch(gateway, /PageBanner|RIDE_TOP|on-my-way-banner/);
+  assert.doesNotMatch(gateway, /PageBanner|RIDE_TOP/);
   assert.doesNotMatch(css, /page-banner/);
   assert.match(css, /--ride-sky-silver:\s*var\(--hooma-palette-info\)/);
 });
@@ -48,15 +48,15 @@ test("the Drive home leads with the question, My Rides, Where to and the past ro
   assert.equal(rideEnglish.whereTo, "Where to?");
 });
 
-test("the Drive home shows six shortcuts in the approved order with line icons", () => {
+test("the Drive home shows five shortcuts in the approved order with line icons", () => {
   const sources = rideSources();
   const grid = source("packages/frontend/src/rides/RideFeatureGrid.tsx");
   const ids = [...grid.matchAll(/\n\s+id: "([a-z]+)",/g)].map((match) => match[1]);
-  assert.deepEqual(ids, ["matchday", "seat", "request", "places", "pickmeup", "onmyway"]);
-  for (const icon of ["StadiumIcon", "SedanIcon", "Hand", "MapPin", "TargetIcon", "Navigation"]) {
+  assert.deepEqual(ids, ["matchday", "seat", "request", "places", "pickmeup"]);
+  for (const icon of ["StadiumIcon", "SedanIcon", "Hand", "MapPin", "TargetIcon"]) {
     assert.match(grid, new RegExp(`<${icon} />`));
   }
-  assert.doesNotMatch(grid, /rideIconAsset|Split Gas|Offer Ride Services|ANYWHERE RIDE/);
+  assert.doesNotMatch(grid, /rideIconAsset|Split Gas|Offer Ride Services|On My Way|ANYWHERE RIDE/);
   assert.doesNotMatch(sources, /⌂|▰|🔒/);
 });
 
@@ -80,7 +80,7 @@ test("Drive home styling: one stylesheet, palette roles only, phone targets and 
   assert.match(cssRule(home, ".ride-where-to"), /min-height:\s*48px/);
   assert.match(cssRule(home, ".ride-past"), /overflow-x:\s*auto/);
   assert.match(home, /:focus-visible/);
-  assert.match(cssRule(home, ".ride-feature-grid"), /repeat\(6, minmax\(0, 1fr\)\)/);
+  assert.match(cssRule(home, ".ride-feature-grid"), /repeat\(2, minmax\(0, 1fr\)\)/);
 });
 
 test("Ride forms stay on the Play form surface", () => {

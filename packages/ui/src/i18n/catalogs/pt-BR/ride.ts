@@ -15,7 +15,6 @@ const ride = {
   toGame: "Bora pro jogo",
   localSpots: "Os points do bairro",
   needLift: "Preciso de carona",
-  goingThatWay: "Vai por ali?",
   comingSoon: "Em breve",
   shareRide: "Bora de carona",
   shareTagline: "Junto, o caminho fica melhor.",

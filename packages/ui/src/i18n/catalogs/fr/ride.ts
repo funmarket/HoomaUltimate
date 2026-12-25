@@ -15,7 +15,6 @@ const ride = {
   toGame: "Direction le stade",
   localSpots: "Tes spots du coin",
   needLift: "J’ai besoin d’un trajet",
-  goingThatWay: "Tu passes par là ?",
   comingSoon: "Bientôt",
   shareRide: "Partager un trajet",
   shareTagline: "La route est plus sympa à plusieurs.",

@@ -207,11 +207,13 @@
   gap: 8px;
 }
 
+/* The layout never mirrors, so the route line stays on the left beside text of either direction. */
 .ride-record__route > * {
   position: relative;
   min-width: 0;
   color: var(--ride-text-strong);
-  padding-inline-start: 30px;
+  padding-left: 30px;
+  text-align: left;
   font-size: 0.8125rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -220,7 +222,7 @@
 .ride-record__route > ::before {
   content: "";
   position: absolute;
-  inset-inline-start: 5px;
+  left: 5px;
   top: 0.25em;
   box-sizing: border-box;
   width: 12px;
@@ -232,10 +234,10 @@
 .ride-record__from::after {
   content: "";
   position: absolute;
-  inset-inline-start: 10px;
+  left: 10px;
   top: calc(0.25em + 15px);
   bottom: calc(-8px - 0.1em);
-  border-inline-start: 1px dashed var(--ride-outline);
+  border-left: 1px dashed var(--ride-outline);
 }
 
 /* The destination pin: a gold drop with the card showing through its centre. */

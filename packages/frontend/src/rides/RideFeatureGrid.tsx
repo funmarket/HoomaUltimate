@@ -4,12 +4,12 @@ import { useRideText } from "./use-ride-text";
 import * as React from "react";
 import type { ReactNode } from "react";
 import type { RideContext } from "@hooma/contracts/rides";
-import { Hand, MapPin, Navigation } from "lucide-react";
+import { Hand, MapPin } from "lucide-react";
 import { SedanIcon, StadiumIcon, TargetIcon } from "./home/ShortcutIcons";
 import { contextQuery } from "./RideContextSelector";
 
 type Feature = {
-  readonly id: "matchday" | "seat" | "request" | "places" | "pickmeup" | "onmyway";
+  readonly id: "matchday" | "seat" | "request" | "places" | "pickmeup";
   readonly title: string;
   readonly copy: RideTextKey;
   readonly icon: ReactNode;
@@ -17,9 +17,9 @@ type Feature = {
 };
 
 /**
- * The six ways into the two ordinary Ride forms, in the order they are shown: Match Day Ride across
- * the page, Share a Seat beside Request a Ride, then HOOMA Places, Pick Me Up and On My Way. Seat and
- * request keep the page's scope; the other four each carry their own shortcut.
+ * The five ways into the two ordinary Ride forms, in the order they are shown: Match Day Ride across
+ * the page, Share a Seat beside Request a Ride, then HOOMA Places beside Pick Me Up. Seat and request
+ * keep the page's scope; the other three each carry their own shortcut.
  */
 function features(scopedQuery: string, t: RideText): readonly Feature[] {
   return [
@@ -57,13 +57,6 @@ function features(scopedQuery: string, t: RideText): readonly Feature[] {
       copy: "needLift",
       href: "/rides/request?context=GENERAL&shortcut=pick-me-up",
       icon: <TargetIcon />,
-    },
-    {
-      id: "onmyway",
-      title: "On My Way",
-      copy: "goingThatWay",
-      href: "/rides/offers/new?context=GENERAL&shortcut=on-my-way",
-      icon: <Navigation />,
     },
   ];
 }
