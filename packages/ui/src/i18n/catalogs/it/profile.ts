@@ -88,7 +88,6 @@ const profile = {
   manageName: "Gestisci {{name}}",
   noCommunityMembershipsYet: "Non fai ancora parte di una community.",
   athletesCommunities: "Community Athletes",
-  manageGameProfiles: "Gestisci i profili di gioco",
   openPlatformControlRoom: "Apri Platform Control Room",
   unableToLoadHoomaProfile: "Impossibile caricare il profilo HOOMA",
   loadingHoomaProfile: "Caricamento profilo HOOMA…",
@@ -145,9 +144,6 @@ const profile = {
   chooseSkillLevel: "Scegli il livello",
   preferredPositions: "Ruoli preferiti",
   choosePositions: "Scegli i ruoli",
-  gamerProfile: "Profilo Gamer",
-  manageYourGameHandlesVisibilityAndChallenges:
-    "Gestisci i nomi in gioco, la visibilità e le sfide.",
   saving: "Salvataggio…",
   saveProfile: "Salva profilo",
   hoomaIdentitiesLabel: "Identità HOOMA",

@@ -3,6 +3,7 @@ import type {
   ArenaChallengeCounter,
   ArenaChallengeCreate,
   ArenaChallengePage,
+  ArenaChallengeVisibility,
   ArenaRivalrySummary,
   ArenaResultProposalCreate,
   ArenaResultProposalRespond,
@@ -31,7 +32,12 @@ export function createArenaChallengeApi(transport: HoomaTransport) {
       }),
     create: (input: ArenaChallengeCreate) =>
       request<ArenaChallenge>(transport, path, { method: "POST", body: JSON.stringify(input) }),
-    transition: (id: string, action: "accept" | "decline" | "cancel") =>
+    accept: (id: string, visibility: ArenaChallengeVisibility) =>
+      request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/accept`, {
+        method: "POST",
+        body: JSON.stringify({ visibility }),
+      }),
+    transition: (id: string, action: "decline" | "cancel" | "make-private") =>
       request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/${action}`, {
         method: "POST",
       }),

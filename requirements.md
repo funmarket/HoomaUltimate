@@ -1120,9 +1120,12 @@ Two athletes agree on a sporting contest, do it in real life and record one resu
 - An athlete who is refused because the sport is not among their own can add it in the form, keeping what they typed. An athlete whose challenge to that person is still unanswered can open it from the form. A refusal never says anything about the other athlete.
 - Counted challenges are won by the higher count, timed ones by the faster time, and matches by the named winner. Equal results are a draw.
 - Either athlete enters the result and the other confirms or disputes it. A disputed result has no winner.
-- Both athletes need that sport in their private Arena sports. One pair may have one unanswered challenge per sport. Challenges, results and head-to-head records are visible only to the two athletes.
+- Both athletes need that sport in their private Arena sports. One pair may have one unanswered challenge per sport. Challenges are private to the two athletes unless both make one public (below). Head-to-head records are visible only to the two athletes.
 - Every Arena form, My sports included, follows the form rule in §3.0.
 - Boxing and MMA forms say to fight only in a gym, with protection, and with a coach or referee in charge.
+- Whoever sends a challenge chooses who can see it: "Only us", already chosen, or "Everyone". It becomes public only when the invited athlete accepts it that way; they can also accept and keep it between the two. Either athlete can take a public challenge back to private at any time, and it stays private. A public challenge never shows its time or place (owner direction, 25 December 2026).
+- "Show me to athletes" in Gladiators is off until the athlete switches it on. Switched on, anyone, guests included, sees their name, photo, username, nickname and Arena sports. Switching it off or leaving Arena removes them at once. Banned and closed accounts are never listed.
+- Gladiators lists the athletes who chose to be shown, newest first, by sport. Each card offers Challenge and Whistle; a guest signs in first and returns to the athlete they chose.
 
 At signup a member may choose "I'm an Athlete", pick sports and agree to save them privately. They then land on Arena, and their profile shows that they are an Athlete but not their sports. Signup no longer offers a gamer choice.
 

@@ -1,10 +1,11 @@
-import { lazy, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { UserAvatar } from "@hooma/ui/media";
 import type { MeResponse } from "@hooma/contracts";
 import type { ArenaEnrollment } from "@hooma/contracts/arena";
 import { useHoomaFrontend } from "../context";
 import { PlayFlowBoundary } from "../events/PlayFlowOpening";
+import { PlaySwitch } from "../events/PlaySwitch";
 import { sportLabel } from "../athletes/sports";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import "../training/training-list.css";
@@ -16,8 +17,10 @@ const ArenaSportsForm = lazy(() =>
 
 export function ArenaEnrollmentPanel({
   presentation,
+  onLoaded,
 }: {
   readonly presentation: MeResponse["presentation"];
+  readonly onLoaded?: (enrollment: ArenaEnrollment) => void;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const enrollmentApi = useMemo(() => createArenaEnrollmentApi(transport), [transport]);
@@ -28,6 +31,10 @@ export function ArenaEnrollmentPanel({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (enrollment) onLoaded?.(enrollment);
+  }, [enrollment]);
 
   const requestScope = useRef(0);
   const writing = useRef(false);
@@ -61,6 +68,27 @@ export function ArenaEnrollmentPanel({
       abort.abort();
     };
   }, [enrollmentApi, loadAttempt, protectedError]);
+
+  async function show(shown: boolean) {
+    if (writing.current) return;
+    const scope = requestScope.current;
+    writing.current = true;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await enrollmentApi.show(shown);
+      if (requestScope.current === scope) setEnrollment(saved);
+    } catch (reason) {
+      if (requestScope.current === scope)
+        setError(protectedError(reason, "Unable to save this choice"));
+    } finally {
+      if (requestScope.current === scope) {
+        writing.current = false;
+        setSaving(false);
+      }
+    }
+  }
 
   async function withdraw() {
     if (loading || writing.current || !enrollment?.enrolled) return;
@@ -132,6 +160,22 @@ export function ArenaEnrollmentPanel({
             <span className="training-row__go">{enrollment.enrolled ? "Change" : "Choose"}</span>
           </button>
         </li>
+        {enrollment.enrolled ? (
+          <li>
+            <PlaySwitch
+              name="shown"
+              label="Show me to athletes"
+              help={
+                enrollment.shown
+                  ? "On. Everyone can see your name, photo, nickname and sports here."
+                  : "Off. Only people who know your username can challenge you."
+              }
+              checked={enrollment.shown ?? false}
+              disabled={saving}
+              onChange={(shown) => void show(shown)}
+            />
+          </li>
+        ) : null}
       </ul>
       {enrollment.enrolled ? (
         <div className="training-list__more">
@@ -161,7 +205,7 @@ export function ArenaEnrollmentPanel({
                   close();
                   setError("");
                   setEnrollment(saved);
-                  setNotice("Your sports are saved. Only you can see them.");
+                  setNotice("Your sports are saved.");
                 }}
               />
             </PlayFlowBoundary>,

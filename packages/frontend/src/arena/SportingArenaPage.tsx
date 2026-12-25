@@ -6,7 +6,10 @@ import { keepArena } from "../offline/keep-arena";
 import { ReadyTrainings } from "../training/ReadyTrainings";
 import type { ArenaChallenge } from "@hooma/contracts/arena";
 import { ArenaChallengeList } from "./ArenaChallengeList";
-import { ArenaEnrollmentPanel } from "./ArenaEnrollmentPanel";
+import type { WhistleWindow } from "./GladiatorsSection";
+const GladiatorsSection = lazy(() =>
+  import("./GladiatorsSection").then((module) => ({ default: module.GladiatorsSection })),
+);
 const ArenaChallengesPanel = lazy(() =>
   import("./ArenaChallengesPanel").then((module) => ({ default: module.ArenaChallengesPanel })),
 );
@@ -26,33 +29,20 @@ function readSectionFromLocation(): Section {
   return sections.find((item) => sectionSlugs[item] === slug) ?? "Arena";
 }
 
-function GladiatorEnrollment({
-  active,
-  presentation,
-}: {
-  readonly active: boolean;
-  readonly presentation: MeResponse["presentation"];
-}) {
-  const [opened, setOpened] = useState(active);
-  if (active && !opened) setOpened(true);
-  return opened ? (
-    <div className="hooma-lane--content" hidden={!active}>
-      <ArenaEnrollmentPanel presentation={presentation} />
-    </div>
-  ) : null;
-}
-
 export function SportingArenaPage({
   me,
   offlineOwnerId = null,
   accountLoading,
   accountError,
+  Whistle,
 }: {
   readonly me: MeResponse | null;
   /** Who may train here while HOOMA cannot be reached. */
   readonly offlineOwnerId?: string | null;
   readonly accountLoading: boolean;
   readonly accountError: string;
+  /** The app's own Whistle conversation with one person. */
+  readonly Whistle?: WhistleWindow;
 }) {
   const { authenticationHref } = useHoomaFrontend();
   const [section, setSection] = useState<Section>(readSectionFromLocation);
@@ -122,31 +112,34 @@ export function SportingArenaPage({
           ) : null}
         </div>
       </div>
-      {me ? (
-        <GladiatorEnrollment key={me.id} active={gladiators} presentation={me.presentation} />
+      {gladiators && !accountLoading ? (
+        <div className="hooma-lane--content">
+          {accountError ? <p role="alert">Unable to load your HOOMA account.</p> : null}
+          {me || accountError || !signInHref ? null : (
+            <a className="hooma-touch-action arena-join" href={signInHref}>
+              Sign in to join them
+            </a>
+          )}
+          <Suspense fallback={<p role="status">Loading athletes…</p>}>
+            <GladiatorsSection
+              key={me?.id ?? "guest"}
+              me={me}
+              Whistle={Whistle}
+              onSent={showChallenge}
+              onOpen={showChallenge}
+            />
+          </Suspense>
+        </div>
       ) : null}
       {me && section === "Challengers" ? (
         <Suspense fallback={<p role="status">Loading private challenges…</p>}>
           <ArenaChallengesPanel key={me.id} userId={me.id} />
         </Suspense>
       ) : null}
-      {me && (gladiators || section === "Challengers") ? null : (
+      {(gladiators && !accountLoading) || (me && section === "Challengers") ? null : (
         <div className="hooma-lane--content">
           {gladiators ? (
-            accountLoading ? (
-              <p role="status">Checking your HOOMA account…</p>
-            ) : accountError ? (
-              <p role="alert">Unable to load your HOOMA account.</p>
-            ) : (
-              <div className="state-card">
-                <strong>Save your sporting enrollment privately</strong>
-                {signInHref ? (
-                  <a className="button secondary" href={signInHref}>
-                    Create or sign in
-                  </a>
-                ) : null}
-              </div>
-            )
+            <p role="status">Checking your HOOMA account…</p>
           ) : section === "Arena" ? (
             <>
               <ReadyTrainings

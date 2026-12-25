@@ -230,8 +230,18 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
               const isViewerChallenger = challengeItem.viewerRole === "CHALLENGER";
               const challengeCanAct =
                 challengeItem.challenger.enrolled && challengeItem.challenged.enrolled;
+              const asked =
+                challengeItem.visibility === "PUBLIC" &&
+                challengeItem.status === "PENDING" &&
+                !isViewerChallenger;
               const actions = (
                 <div className="arena-challenge-actions">
+                  {asked ? (
+                    <p className="arena-challenge-ask">
+                      {challengeItem.challenger.nickname || challengeItem.challenger.displayName}{" "}
+                      wants everyone to see this one. You can keep it between you.
+                    </p>
+                  ) : null}
                   {challengeItem.status === "PENDING" &&
                   challengeItem.viewerRole === "CHALLENGED" ? (
                     <>
@@ -241,13 +251,28 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                         disabled={busy || !challengeCanAct}
                         onClick={() =>
                           void perform(
-                            () => api.transition(challengeItem.id, "accept"),
+                            () => api.accept(challengeItem.id, challengeItem.visibility),
                             "Challenge accepted.",
                           )
                         }
                       >
                         Accept
                       </button>
+                      {challengeItem.visibility === "PUBLIC" ? (
+                        <button
+                          type="button"
+                          className="arena-action arena-action--accept"
+                          disabled={busy || !challengeCanAct}
+                          onClick={() =>
+                            void perform(
+                              () => api.accept(challengeItem.id, "PRIVATE"),
+                              "Challenge accepted. Only you two see it.",
+                            )
+                          }
+                        >
+                          Accept, only us
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className="arena-action"
@@ -328,7 +353,32 @@ export function ArenaChallengesPanel({ userId }: { readonly userId: string }) {
                           <dt>When and where</dt>
                           <dd dir="auto">{whenText(challengeItem)}</dd>
                         </div>
+                        <div>
+                          <dt>Who can see it</dt>
+                          <dd>
+                            {challengeItem.visibility !== "PUBLIC"
+                              ? "Only you two"
+                              : challengeItem.status === "PENDING"
+                                ? "Everyone, once accepted"
+                                : "Everyone, without time and place"}
+                          </dd>
+                        </div>
                       </dl>
+                      {challengeItem.visibility === "PUBLIC" ? (
+                        <button
+                          type="button"
+                          className="arena-action"
+                          disabled={busy}
+                          onClick={() =>
+                            void perform(
+                              () => api.transition(challengeItem.id, "make-private"),
+                              "Only you two see this challenge now.",
+                            )
+                          }
+                        >
+                          Keep it between us
+                        </button>
+                      ) : null}
                       {challengeCanAct && challengeItem.status === "ACCEPTED" ? (
                         <button
                           type="button"

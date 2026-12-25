@@ -2,7 +2,7 @@ import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useProfileText } from "./use-profile-text";
 import { useEffect, useRef, useState, type FormEvent, type InvalidEvent } from "react";
 import { TEAM_POSITION_ROLES, skillLevelSchema } from "@hooma/contracts";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { UserAvatar } from "@hooma/ui/media";
 import {
   PROFILE_IDENTITIES,
@@ -506,16 +506,6 @@ export function ProfileEditor({
               </details>
             </div>
           </section>
-        ) : null}
-        {isGamer ? (
-          <Link to="/gamers?view=gaming" className="profile-gamer-link">
-            <ProfileIcon name="GAMER" />
-            <div>
-              <strong>{t("gamerProfile")}</strong>
-              <span>{t("manageYourGameHandlesVisibilityAndChallenges")}</span>
-            </div>
-            <ProfileIcon name="arrow" />
-          </Link>
         ) : null}
       </fieldset>
       {profile.identities.includes("ATHLETE") ? (

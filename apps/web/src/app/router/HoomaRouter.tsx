@@ -342,6 +342,9 @@ const WatchPage = lazyWithReload(() =>
     default: m.WatchPage,
   })),
 );
+const UserWhistleSheet = lazyWithReload(() =>
+  import("../../profile/UserWhistleSheet").then((m) => ({ default: m.UserWhistleSheet })),
+);
 const GamersPage = lazyWithReload(() =>
   import("@hooma/frontend/entries/gamers").then((m) => ({
     default: m.GamersPage,
@@ -418,6 +421,7 @@ function GamersRoute() {
       offlineOwnerId={offlineOwnerId}
       accountLoading={loading}
       accountError={error}
+      Whistle={UserWhistleSheet}
     />
   );
 }
