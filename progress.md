@@ -1189,5 +1189,5 @@ Engineering observation: registering a feature catalog must not make that catalo
 
 - Arena opens from Athletes under `/arena` with Gladiators, Challenges, Catalogue and Training, each with its own address. A Gladiator card opens the Athlete Passport; Gladiator Card on My Passport opens one's own (ADR-097).
 - All Gamers screens, API routes, the Worker timer, the dispute tool and gaming notices are removed. The gaming tables stay untouched, and a stored gaming identity survives a profile save without being shown.
-- PostgreSQL tests cover hiding, leaving, banning, age and measurements, the under-18 rule, accepted video links, picture cleanup and an inbox with old gaming notices. Component tests cover every address, Back, the cards and the Passport.
+- PostgreSQL tests cover hiding, leaving, banning, age and measurements, the under-18 notice, accepted video links, picture cleanup and an inbox with old gaming notices. Component tests cover every address, Back, the cards and the Passport.
 - In Chromium at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System and Light appearances: every Arena page, a Passport with a photo and one with very long and Arabic text; and once at 375 the path from Athletes to a sent challenge. Pictures were kept in memory there. Real phones, Telegram, hosted storage and the hosted migration remain unverified.

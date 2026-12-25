@@ -197,12 +197,7 @@ export function PassportForm({
           value={fields.birthDate}
           hint="Only you ever see the date."
         />
-        <PlaySwitch
-          name="showAge"
-          label="Show my age"
-          help="Never shown under 18."
-          defaultChecked={fields.showAge}
-        />
+        <PlaySwitch name="showAge" label="Show my age" defaultChecked={fields.showAge} />
         <div className="arena-form__time">
           <Field
             name="heightCm"
@@ -222,7 +217,6 @@ export function PassportForm({
         <PlaySwitch
           name="showMeasurements"
           label="Show my measurements"
-          help="Never shown under 18."
           defaultChecked={fields.showMeasurements}
         />
       </PlayStep>

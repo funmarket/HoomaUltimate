@@ -184,7 +184,7 @@ test("the birth date is never public, and age and measurements only when shown",
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
 
-test("nothing personal is shown of an athlete under 18, whatever is switched on", async () => {
+test("age never restricts: an athlete under 18 shows what they switched on", async () => {
   const { cookie, username } = await athlete("child");
   await write(cookie, {
     birthDate: born(16),
@@ -195,7 +195,7 @@ test("nothing personal is shown of an athlete under 18, whatever is switched on"
     showMeasurements: true,
   });
   const { age, heightCm, weightKg, city } = await seen(username);
-  assert.deepEqual([age, heightCm, weightKg, city], [null, null, null, null]);
+  assert.deepEqual([age !== null && age < 18, heightCm, weightKg, city], [true, 170, 60, "Tunis"]);
 });
 
 test("a hidden, banned, unknown or left athlete is not found, and neither are their pictures", async () => {

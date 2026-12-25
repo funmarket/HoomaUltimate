@@ -300,7 +300,7 @@ function AdditionalDetails({
   const { fields, onEdit } = owner;
   const child = fields.birthDate !== null && ageOn(fields.birthDate, new Date()) < ARENA_ADULT_AGE;
   const status = (given: boolean, shown: boolean, open: string) =>
-    !given ? "Optional" : shown && !child ? open : "Hidden";
+    !given ? "Optional" : shown ? open : "Hidden";
   const own = measurementsText(fields);
   return (
     <Card title="Additional details" onEdit={() => onEdit("details")}>
@@ -321,7 +321,7 @@ function AdditionalDetails({
       </Fold>
       {child ? (
         <p className="passport__hint">
-          Under {ARENA_ADULT_AGE}, HOOMA never shows your age, height, weight or city.
+          Under {ARENA_ADULT_AGE}? Everyone who sees your Passport sees what you show here.
         </p>
       ) : null}
     </Card>

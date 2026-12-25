@@ -1,5 +1,4 @@
 import {
-  ARENA_ADULT_AGE,
   ageOn,
   arenaOwnPassportSchema,
   arenaPassportSchema,
@@ -117,8 +116,6 @@ export class ArenaPassportService {
     const { birthDate, showAge, showMeasurements, ...fields } = record.fields;
     const sports = record.enrollment?.sports ?? [];
     const age = birthDate ? ageOn(birthDate, this.now()) : null;
-    const child = age !== null && age < ARENA_ADULT_AGE;
-    const measured = showMeasurements && !child;
     return arenaPassportSchema.parse({
       ...fields,
       username: person.username,
@@ -126,10 +123,9 @@ export class ArenaPassportService {
       photoUrl: record.photoMediaId ? `${picturePath}/${record.photoMediaId}` : person.photoUrl,
       nickname: record.enrollment?.nickname ?? null,
       sports,
-      city: child ? null : fields.city,
-      age: showAge && !child ? age : null,
-      heightCm: measured ? fields.heightCm : null,
-      weightKg: measured ? fields.weightKg : null,
+      age: showAge ? age : null,
+      heightCm: showMeasurements ? fields.heightCm : null,
+      weightKg: showMeasurements ? fields.weightKg : null,
       personalBests: fields.personalBests.filter(({ sport }) => sports.includes(sport)),
       highlights: record.highlights.map(({ id, title, link, coverMediaId }) => ({
         id,

@@ -132,7 +132,7 @@ test("your own Passport is edited part by part, and showing yourself is off unti
   await view.findByRole("button", { name: "EDIT PASSPORT" });
   assert.equal(view.queryByRole("button", { name: /^Challenge/ }), null, "never yourself");
   assert.equal(view.queryByRole("button", { name: "Share this Passport" }), null);
-  view.getByText(/Under 18, HOOMA never shows your age/);
+  view.getByText(/Under 18\? Everyone who sees your Passport/);
   const show = view.getByRole<HTMLInputElement>("switch", { name: /Show me to athletes/ });
   assert.equal(show.checked, false);
 

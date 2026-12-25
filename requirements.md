@@ -1145,7 +1145,7 @@ Arena is part of HOOMA and opens from Athletes (owner decision, 25 December 2026
 - Name, username and sports come from the account and My sports and are never typed again in the Passport.
 - Another athlete is offered "Contact athlete", which opens Whistle, and "Challenge", which opens the filled form. On their own Passport the athlete has "Edit Passport" instead, and edits one part at a time.
 - The birth date is optional and is only ever shown to the athlete. Age, and height and weight, are each shown only when the athlete switches them on.
-- When the birth date given is under 18, HOOMA never shows age, height, weight or city to others.
+- Age never restricts anything (Product Owner decision, 25 December 2026). An athlete whose birth date is under 18 sees a notice that others see what they show; nothing is hidden for them. No challenge asks for an age.
 - Results the athlete typed are marked "Self-reported". They are not Arena results and never rank anyone.
 - A highlight is a title, a cover picture and a link to YouTube, Instagram, TikTok or Facebook, up to four. HOOMA stores no video.
 - Leaving Arena hides the Passport and keeps it for a return.
