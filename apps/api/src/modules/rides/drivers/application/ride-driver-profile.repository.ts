@@ -42,6 +42,7 @@ export interface RideDriverRegistrationRecord {
   readonly displayReviewRevision: string;
   readonly registrationCountry: string | null;
   readonly registrationPlate: string | null;
+  readonly contactPhone: string | null;
   readonly safetyAgreementVersion: string | null;
   readonly safetyAcceptedAt: Date | null;
   readonly displayPolicyVersion: string | null;

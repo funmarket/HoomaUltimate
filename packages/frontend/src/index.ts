@@ -29,6 +29,7 @@ import "./fundraising/fundraising.css";
 import "./rides/rides.css";
 import "./rides/rides-mobile.css";
 import "./rides/home/ride-home.css";
+import "./rides/driver-card/driver-card.css";
 import "./rides/ride-form";
 import "./watch/watch.css";
 

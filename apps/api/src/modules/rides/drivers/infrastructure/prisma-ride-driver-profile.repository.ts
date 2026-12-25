@@ -40,6 +40,7 @@ const registrationSelect = {
   registeredVehicleKey: true,
   registrationCountry: true,
   registrationPlate: true,
+  contactPhone: true,
   safetyAgreementVersion: true,
   safetyAcceptedAt: true,
   displayPolicyVersion: true,
@@ -71,6 +72,7 @@ function serializeRegistration(
     displayReviewRevision: driverDisplayReviewRevision(row, row.registrationPhotos),
     registrationCountry: row.registrationCountry,
     registrationPlate: row.registrationPlate,
+    contactPhone: row.contactPhone,
     safetyAgreementVersion: row.safetyAgreementVersion,
     safetyAcceptedAt: row.safetyAcceptedAt,
     displayPolicyVersion: row.displayPolicyVersion,
@@ -148,10 +150,12 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
       registrationCountry: input.registrationCountry,
       registrationPlate: input.registrationPlate,
     };
+    // Not part of the vehicle's identity: a new number keeps the agreement and the approved photos.
+    const contact = input.contactPhone === undefined ? {} : { contactPhone: input.contactPhone };
     return this.db.$transaction(async (tx) => {
       if (!safetyVersion) {
         await tx.rideDriverProfile.createMany({
-          data: [{ userId, ...vehicle }],
+          data: [{ userId, ...vehicle, ...contact }],
           skipDuplicates: true,
         });
       }
@@ -187,6 +191,7 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
           where: { userId },
           data: {
             ...vehicle,
+            ...contact,
             ...(identityChanged ? resetRegistrationAuthority() : {}),
             ...(safetyVersion
               ? {
@@ -216,6 +221,7 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
       if (
         version === RIDE_DRIVER_DISPLAY_POLICY_VERSION &&
         (!current.registrationCountry ||
+          !current.contactPhone ||
           !current.registrationPlate ||
           current.vehicleYear === null ||
           !current.vehicleColor ||

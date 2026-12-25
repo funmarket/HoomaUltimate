@@ -150,6 +150,7 @@ export function createRideModule({
     rideDriverProfileService,
     userPresentationReader,
     platformAdminService,
+    { phonesOf: (userIds) => phoneVerificationService.phonesOf(userIds) },
   );
   const ridePickupDirectionsService = new RidePickupDirectionsService(
     repositories.responses,

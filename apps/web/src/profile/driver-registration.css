@@ -252,7 +252,8 @@
   white-space: nowrap;
 }
 
-.driver-registration__fields label {
+.driver-registration__fields label,
+.driver-registration__contact > label {
   display: grid;
   align-content: start;
   gap: 0.25rem;
@@ -260,7 +261,8 @@
   font-size: 0.93rem;
 }
 
-.driver-registration__fields :is(input, select) {
+.driver-registration__fields :is(input, select),
+.driver-registration__contact input[type="tel"] {
   box-sizing: border-box;
   min-width: 0;
   width: 100%;
@@ -426,6 +428,7 @@
   min-height: var(--hooma-ui-touch-target);
   min-width: var(--hooma-ui-touch-target);
 }
+.driver-registration__contact,
 .driver-registration__commitment {
   padding: 0.65rem;
   border: 1px solid var(--driver-card-edge);
@@ -448,6 +451,31 @@
 
 .driver-registration__commitment input {
   accent-color: var(--app-positive);
+}
+
+.driver-registration__contact {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.driver-registration__contact .driver-registration__share {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: var(--hooma-ui-touch-target);
+}
+
+.driver-registration__share input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--app-positive);
+}
+
+.driver-registration__share span {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
 }
 
 .driver-registration__footer {

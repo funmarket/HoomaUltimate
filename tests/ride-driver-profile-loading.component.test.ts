@@ -51,6 +51,7 @@ test("Ride and visibility sections load and retry independently without replacin
     photos: [],
     registrationCountry: null,
     registrationPlate: null,
+    contactPhone: null,
     safetyVersion: null,
     safetyAcceptedAt: null,
     complete: false,
