@@ -1462,7 +1462,7 @@ test("Ride Offers retains loaded cursor pages during automatic lifecycle refresh
     await waitFor(() => assert.ok(view.getByText("Destination 31")));
     fireEvent(document, new Event("visibilitychange"));
     await waitFor(() => assert.ok(view.getByText("Destination 31")));
-    assert.equal(view.container.querySelectorAll(".ride-offer-card").length, 31);
+    assert.equal(view.container.querySelectorAll(".ride-trip-card").length, 31);
     assert.equal(view.queryByText("Destination 32"), null);
   } finally {
     cleanup();
@@ -1592,11 +1592,11 @@ test("Ride Offers reconcile a Load more request that overlaps automatic refresh"
     fireEvent(document, new Event("visibilitychange"));
     await waitFor(() => assert.equal(pageTwoReads, 2));
     await waitFor(() =>
-      assert.equal(view.container.querySelectorAll(".ride-offer-card").length, 31),
+      assert.equal(view.container.querySelectorAll(".ride-trip-card").length, 31),
     );
     releaseFirstPageTwo();
     await waitFor(() => assert.equal(view.queryByText("Overlap destination 32"), null));
-    assert.equal(view.container.querySelectorAll(".ride-offer-card").length, 31);
+    assert.equal(view.container.querySelectorAll(".ride-trip-card").length, 31);
     assert.equal(view.queryByText("Load more offers"), null);
   } finally {
     releaseFirstPageTwo();

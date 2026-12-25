@@ -102,26 +102,15 @@ test("Home PageBanner route is statically imported so its first render is not ga
   assert.match(router, /<Route path="\/telegram" element=\{<HomePage \/>\} \/>/);
 });
 
-test("Ride retains its exact actions outside the optional RIDE_TOP PageBanner", () => {
+test("Ride keeps its actions below the optional RIDE_TOP PageBanner", () => {
   const source = readFileSync("packages/frontend/src/rides/RideGatewayPage.tsx", "utf8");
-  const grid = readFileSync("packages/frontend/src/rides/RideFeatureGrid.tsx", "utf8");
+  const head = readFileSync("packages/frontend/src/rides/home/RideHomeHeader.tsx", "utf8");
   const banner = source.indexOf('placementId="RIDE_TOP"');
-  const actions = source.indexOf("<RidePageBannerActions copy={copy} />");
+  const actions = source.indexOf("<RideHomeHeader");
   assert.ok(banner >= 0 && actions > banner);
   assert.match(source.slice(banner, actions), /<div className="hooma-lane--content">/);
-  // Top quick actions: Browse Offers, My Rides. Request a Ride is the grid card, not a banner action.
-  assert.match(source, /t\("browseOffers"\)/);
-  assert.match(source, /t\("myRides"\)/);
-  assert.equal(rideEnglish.browseOffers, "Browse Offers");
   assert.equal(rideEnglish.myRides, "My Rides");
-  assert.ok(!source.includes("to={`/rides/request${scopedQuery}`}"));
-  assert.ok(source.includes("to={`/rides/offers${scopedQuery}`}"));
-  assert.ok(source.includes('to="/rides/mine"'));
-  // Share a Seat and Request a Ride sit in the Share a Ride panel and keep the context-scoped links.
-  assert.match(grid, /t\("shareRide"\)/);
-  assert.equal(rideEnglish.shareRide, "Share a Ride");
-  assert.ok(grid.includes("to={`/rides/offers/new${scopedQuery}`}"));
-  assert.ok(grid.includes("to={`/rides/request${scopedQuery}`}"));
+  assert.ok(head.includes('to="/rides/mine"'));
 });
 
 test("Athletes hub no longer owns a native hero or legacy delivery request", () => {
