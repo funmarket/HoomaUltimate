@@ -13,6 +13,7 @@ import { OFFER_SHORTCUT_COPY, ORDINARY_OFFER_COPY, shortcutFromQuery } from "./o
 import { OfferSaved } from "./offer-form/OfferSaved";
 import { OfferVehicleFields } from "./offer-form/OfferVehicleFields";
 import { useOfferVehicle } from "./offer-form/useOfferVehicle";
+import { PAST_ROUTE_ERROR } from "./request-form/past-route";
 import { RideStepFlow } from "./RideStepFlow";
 import { RideDriverReadiness } from "./RideDriverReadiness";
 import { RideCompensationBadge } from "./RideCompensationBadge";
@@ -80,7 +81,11 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   const [stops, setStops] = useState<RideStopDraft[]>([]);
   const [existingOffer, setExistingOffer] = useState<RideOfferForOwner | null>(null);
   const [savedOffer, setSavedOffer] = useState<RideOfferForOwner | null>(null);
-  const [loadingExisting, setLoadingExisting] = useState(editing);
+  // A past offer to repeat fills in its route only; time, seats and payment start fresh.
+  const [again] = useState(() =>
+    editing ? null : new URLSearchParams(window.location.search).get("again"),
+  );
+  const [loadingExisting, setLoadingExisting] = useState(editing || Boolean(again));
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   /** One key per ride being posted, kept across retries so a lost answer never posts it twice. */
@@ -128,6 +133,28 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
       active = false;
     };
   }, [api, loadVehicle, offerId, protectedError]);
+
+  useEffect(() => {
+    if (!again) return;
+    let active = true;
+    void api
+      .manageOffer(again)
+      .then((offer) => {
+        if (!active) return;
+        setDestination(destinationFormState(offer.destination, offer.customDestinationLocation));
+        setOriginAreaLabel(offer.originAreaLabel);
+        setOriginLocation(offer.originLocation ?? null);
+      })
+      .catch(() => {
+        if (active) setError(PAST_ROUTE_ERROR);
+      })
+      .finally(() => {
+        if (active) setLoadingExisting(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [again, api]);
 
   const readOnly = Boolean(
     existingOffer &&
@@ -205,10 +232,12 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
     }
   }
 
-  if (editing && loadingExisting) {
+  if (loadingExisting) {
     return (
       <div className="hooma-lane--content">
-        <p className="ride-state panel">Loading your Ride offer...</p>
+        <p className="ride-state panel">
+          {editing ? "Loading your Ride offer..." : "Filling in your route..."}
+        </p>
       </div>
     );
   }

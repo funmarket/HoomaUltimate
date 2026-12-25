@@ -7,6 +7,7 @@ const ride = {
   shortcuts: "اختصارات المشاوير",
   whereGoing: "إلى أين أنت ذاهب؟",
   whereTo: "إلى أين؟",
+  pastRides: "مشاوير سابقة",
   leavingSoon: "تنطلق قريبًا",
   seatsWanted: "يبحثون عن مقعد",
   shareSeatShort: "أنا أقود",

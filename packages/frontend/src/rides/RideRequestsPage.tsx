@@ -1,12 +1,11 @@
-import { Link } from "react-router-dom";
 import { useRideText } from "./use-ride-text";
 import { useCallback, useMemo } from "react";
 import type { PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
+import { RideRequestTripCard } from "./home/RideRequestTripCard";
 import { RideSectionHeader } from "./RideSectionHeader";
 import { contextQuery, rideContextFromQuery } from "./RideContextSelector";
-import { destinationLabel, formatRideTime } from "./ride-view-model";
 import { useRideDiscoveryList } from "./useRideDiscoveryList";
 
 const cutoffOf = (item: PublicRideRequest) => item.expiresAt;
@@ -49,24 +48,9 @@ export function RideRequestsPage() {
             {language === "en" ? error : t("activityUnavailable")}
           </p>
         ) : null}
-        <div className="ride-recent-list">
+        <div className="ride-offer-list">
           {items.map((item) => (
-            <Link
-              className="ride-recent-card"
-              to={`/rides/requests/${encodeURIComponent(item.id)}`}
-              key={item.id}
-            >
-              <span className="ride-recent-card__body">
-                <strong>{destinationLabel(item.destination)}</strong>
-                <span dir="auto">{t("pickup", { area: item.pickupAreaLabel })}</span>
-                <span>{formatRideTime(item.desiredDepartureAt, language)}</span>
-                <span>
-                  {t(item.passengerCount === 1 ? "passengerOne" : "passengers", {
-                    count: item.passengerCount,
-                  })}
-                </span>
-              </span>
-            </Link>
+            <RideRequestTripCard key={item.id} request={item} />
           ))}
         </div>
         {!loading && !items.length ? (

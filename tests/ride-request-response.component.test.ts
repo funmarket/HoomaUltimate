@@ -30,8 +30,9 @@ async function setup() {
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const testing = await import("@testing-library/react");
   const { RoutedFrontendProvider } = await import("./helpers/routed-frontend.ts");
-  const { RideRequestResponsePanel, RideMineResponseCard } =
+  const { RideRequestResponsePanel } =
     await import("../packages/frontend/src/rides/RideRequestResponses");
+  const { MyResponseCard } = await import("../packages/frontend/src/rides/mine/HistoryCards");
   const wrap = (child: unknown, initialEntries?: string[]) =>
     React.createElement(
       RoutedFrontendProvider,
@@ -47,7 +48,7 @@ async function setup() {
       React.createElement(HoomaIdentityScope, { accountId: "test-member" }, child),
       initialEntries,
     );
-  return { React, wrap, wrapMember, RideRequestResponsePanel, RideMineResponseCard, ...testing };
+  return { React, wrap, wrapMember, RideRequestResponsePanel, MyResponseCard, ...testing };
 }
 
 type ResponsePanelProps = Parameters<
@@ -208,7 +209,7 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
     // A live selection outlasts the original expiry: the driver reopens it from My Rides.
     const selected = t.render(
       t.wrap(
-        t.React.createElement(t.RideMineResponseCard, {
+        t.React.createElement(t.MyResponseCard, {
           response: {
             ...response("ACCEPTED"),
             request: request("MATCHED", at),
@@ -218,7 +219,8 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
         }),
       ),
     );
-    assert.ok(selected.getByText(/Accepted · Request matched/));
+    assert.ok(selected.getByText("Accepted"));
+    assert.ok(selected.getByText("Request matched"));
     assert.equal(
       selected.container.querySelector("a")?.getAttribute("href"),
       "/rides/requests/request-1",
@@ -227,7 +229,7 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
     // Once the Request has actually expired, history stays visible without a link.
     const expired = t.render(
       t.wrap(
-        t.React.createElement(t.RideMineResponseCard, {
+        t.React.createElement(t.MyResponseCard, {
           response: {
             ...response("ACCEPTED"),
             request: request("EXPIRED", at),
@@ -237,12 +239,13 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
         }),
       ),
     );
-    assert.ok(expired.getByText(/Accepted · Request expired/));
+    assert.ok(expired.getByText("Accepted"));
+    assert.ok(expired.getByText("Request expired"));
     assert.equal(expired.container.querySelector("a"), null);
     t.cleanup();
     const open = t.render(
       t.wrap(
-        t.React.createElement(t.RideMineResponseCard, {
+        t.React.createElement(t.MyResponseCard, {
           response: {
             ...response("OFFERED"),
             request: request("OPEN", "2026-12-03T00:00:00.000Z"),
@@ -252,7 +255,8 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
         }),
       ),
     );
-    assert.ok(open.getByText(/Pending · Request open/));
+    assert.ok(open.getByText("Pending"));
+    assert.ok(open.getByText("Request open"));
     assert.equal(
       open.container.querySelector("a")?.getAttribute("href"),
       "/rides/requests/request-1",
@@ -262,7 +266,7 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
     // Community history opens only through the server-decided Community context.
     const community = t.render(
       t.wrap(
-        t.React.createElement(t.RideMineResponseCard, {
+        t.React.createElement(t.MyResponseCard, {
           response: {
             ...response("OFFERED"),
             request: request("OPEN", "2026-12-03T00:00:00.000Z"),
@@ -281,7 +285,7 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
     // No authorized context: the saved response stays visible without a broken link.
     const noContext = t.render(
       t.wrap(
-        t.React.createElement(t.RideMineResponseCard, {
+        t.React.createElement(t.MyResponseCard, {
           response: {
             ...response("OFFERED"),
             request: request("OPEN", "2026-12-03T00:00:00.000Z"),
@@ -291,14 +295,15 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
         }),
       ),
     );
-    assert.ok(noContext.getByText(/Pending · Request open/));
+    assert.ok(noContext.getByText("Pending"));
+    assert.ok(noContext.getByText("Request open"));
     assert.equal(noContext.container.querySelector("a"), null);
     t.cleanup();
 
     // The saved direction comes from stored enums, and a pending response on a closed Request says so.
     const closed = t.render(
       t.wrap(
-        t.React.createElement(t.RideMineResponseCard, {
+        t.React.createElement(t.MyResponseCard, {
           response: {
             ...response("OFFERED"),
             request: {
@@ -313,7 +318,8 @@ test("My Rides keeps the response outcome separate from the Request state", asyn
       ),
     );
     assert.ok(closed.getByText("Match Day · Ride to the game"));
-    assert.ok(closed.getByText(/No decision · Request cancelled/));
+    assert.ok(closed.getByText("No decision"));
+    assert.ok(closed.getByText("Request cancelled"));
     assert.equal(closed.queryByText(/Pending/) === null, true);
   } finally {
     t.cleanup();
@@ -940,13 +946,21 @@ function activeRideTransport(options: { passenger: boolean; driver: boolean }, c
 
 async function activeRideProbe(t: Awaited<ReturnType<typeof setup>>) {
   const { useActiveRides } = await import("../packages/frontend/src/rides/useActiveRides");
-  const { ActiveRideRow } = await import("../packages/frontend/src/rides/ActiveRideRow");
+  const { ActiveRideCard } = await import("../packages/frontend/src/rides/mine/ActiveRideCard");
   return function ActiveRideProbe() {
     const { rides } = useActiveRides();
     return t.React.createElement(
       t.React.Fragment,
       null,
-      ...rides.map((ride) => t.React.createElement(ActiveRideRow, { key: ride.requestId, ride })),
+      ...rides.map((ride) =>
+        t.React.createElement(ActiveRideCard, {
+          key: ride.requestId,
+          ride,
+          now: Date.parse(at) - 1,
+          busy: false,
+          onLifecycle: () => undefined,
+        }),
+      ),
     );
   };
 }
@@ -962,14 +976,21 @@ test("the Active Rides hook reads only the viewer's own live accepted Rides", as
     await view.findByText("Tunis Airport");
     await view.findByText("Stade Olympique");
     const links = view
-      .getAllByText("Open Ride")
+      .getAllByText("View Ride")
       .map((link) => link.closest("a")?.getAttribute("href"));
     assert.deepEqual(links.sort(), [
       "/rides/requests/request-driver",
       "/rides/requests/request-own",
     ]);
-    assert.ok(view.getByText(/YOUR RIDE · PASSENGER/));
-    assert.ok(view.getByText(/YOUR RIDE · DRIVER/));
+    assert.ok(view.getByText("Joining a Ride (Passenger)"));
+    assert.ok(view.getByText("Your Ride (Driver)"));
+    // Messages open the Ride at its private chat, for both roles.
+    for (const [label, href] of [
+      ["Message Driver", "/rides/requests/request-own#ride-chat"],
+      ["Message Rider", "/rides/requests/request-driver#ride-chat"],
+    ])
+      assert.equal(view.getByText(label!).closest("a")?.getAttribute("href"), href);
+    assert.ok(view.getByText("Add to Calendar"));
     // Both entries come from the existing My Rides reads with the active selection, never the public feed.
     assert.ok(
       calls.some((call) => call.startsWith("/rides/mine?") && call.includes("selection=active")),
@@ -987,14 +1008,14 @@ test("the Active Rides hook reads only the viewer's own live accepted Rides", as
     globalThis.fetch = activeRideTransport({ passenger: false, driver: false }, emptyCalls);
     const unrelated = t.render(t.wrapMember(t.React.createElement(ActiveRideProbe)));
     await t.waitFor(() => assert.equal(emptyCalls.length, 2));
-    assert.equal(unrelated.queryByText("Open Ride"), null);
+    assert.equal(unrelated.queryByText("View Ride"), null);
   } finally {
     t.cleanup();
     globalThis.fetch = original;
   }
 });
 
-test("My Rides shows each active Ride once above the category tabs and keeps every history record", async () => {
+test("My Rides opens on Active Rides, shows each once and keeps every history record", async () => {
   const t = await setup();
   const { RideMinePage } = await import("../packages/frontend/src/rides/RideMinePage");
   const original = globalThis.fetch;
@@ -1018,26 +1039,35 @@ test("My Rides shows each active Ride once above the category tabs and keeps eve
       return transport(input);
     };
     const view = t.render(t.wrap(t.React.createElement(RideMinePage)));
-    await view.findByText("Active Rides");
-    const tabs = view.getAllByRole("tab").map((tab) => tab.textContent);
-    assert.deepEqual(tabs, ["My Offers0", "My Requests1+", "My Driver Responses0", "My Trips0"]);
-    // Active Rides sit above the category line, once each, with the owner's lifecycle controls.
-    const active = view.container.querySelector(".ride-active-list");
-    const tablist = view.getByRole("tablist");
-    assert.ok(active && active.compareDocumentPosition(tablist) & 4);
-    assert.equal(view.getAllByText("Open Ride").length, 2);
+    await view.findAllByText("Ride to Tunis Airport");
+    const tabs = view.getAllByRole("tab");
+    assert.deepEqual(
+      tabs.map((tab) => tab.textContent),
+      ["Active Rides", "My Offers", "My Requests", "My Responses", "My Trips"],
+    );
+    assert.deepEqual(
+      tabs.map((tab) => tab.getAttribute("aria-selected")),
+      ["true", "false", "false", "false", "false"],
+    );
+    assert.equal(view.getAllByText("View Ride").length, 2);
     assert.ok(view.getByText("Cancel request"));
     assert.ok(view.getByText("Mark fulfilled"));
 
-    // Selecting a category shows only its records; the live Ride is not repeated, history is kept.
+    // Another section shows only its records; the live Ride is not repeated, history is kept.
     t.fireEvent.click(view.getByRole("tab", { name: /My Requests/ }));
     await view.findByText("Carthage");
-    assert.equal(view.getAllByText("Tunis Airport").length, 1);
+    assert.equal(view.queryByText("Tunis Airport"), null);
+    assert.equal(view.container.querySelector(".ride-mine-panel__count")?.textContent, "1+");
     assert.equal(view.queryByText("No Ride offers yet."), null);
     t.fireEvent.click(view.getByRole("tab", { name: /My Trips/ }));
     await view.findByText("No passenger trips yet.");
     assert.equal(view.queryByText("Carthage"), null);
-    assert.equal(view.getAllByText("Tunis Airport").length, 1);
+    t.fireEvent.click(view.getByRole("tab", { name: "My Offers" }));
+    await view.findByText("No Ride offers yet.");
+    t.fireEvent.click(view.getByRole("tab", { name: "My Responses" }));
+    await view.findByText("Your current Ride is in Active Rides.");
+    t.fireEvent.click(view.getByRole("tab", { name: "Active Rides" }));
+    await view.findByText("Tunis Airport");
   } finally {
     t.cleanup();
     globalThis.fetch = original;
@@ -1079,7 +1109,7 @@ test("Active Rides load every page and clear when authorization is lost", async 
     t.act(() => {
       globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange"));
     });
-    await t.waitFor(() => assert.equal(view.queryByText("Open Ride"), null));
+    await t.waitFor(() => assert.equal(view.queryByText("View Ride"), null));
   } finally {
     t.cleanup();
     globalThis.fetch = original;
@@ -1215,13 +1245,10 @@ test("the page-depth safety cap shows a lower bound instead of a complete Active
   };
   try {
     const capped = t.render(t.wrap(t.React.createElement(RideMinePage)));
-    await capped.findByText("Active Rides");
+    await capped.findByRole("tab", { name: "Active Rides" });
     // Ten pages are read, then the cap stops: the heading says "10+", never a bare "10".
     await t.waitFor(() =>
-      assert.equal(
-        capped.container.querySelector(".ride-active-heading .ride-count-badge")?.textContent,
-        "10+",
-      ),
+      assert.equal(capped.container.querySelector(".ride-mine-panel__count")?.textContent, "10+"),
     );
     t.cleanup();
 
@@ -1229,12 +1256,9 @@ test("the page-depth safety cap shows a lower bound instead of a complete Active
     truncatedFeed = false;
     activePages.length = 0;
     const complete = t.render(t.wrap(t.React.createElement(RideMinePage)));
-    await complete.findByText("Active Rides");
+    await complete.findByRole("tab", { name: "Active Rides" });
     await t.waitFor(() =>
-      assert.equal(
-        complete.container.querySelector(".ride-active-heading .ride-count-badge")?.textContent,
-        "3",
-      ),
+      assert.equal(complete.container.querySelector(".ride-mine-panel__count")?.textContent, "3"),
     );
   } finally {
     t.cleanup();

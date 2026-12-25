@@ -1,0 +1,380 @@
+/* My Rides: the section menu, its panel and the one Ride card. Palette roles only. */
+
+.ride-mine {
+  gap: 14px;
+}
+
+.ride-mine-tabs {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-inline: calc(-1 * var(--hooma-ui-page-inline));
+  border-bottom: 1px solid color-mix(in srgb, var(--ride-outline) 60%, transparent);
+  overflow-x: auto;
+  padding-inline: var(--hooma-ui-page-inline);
+  scroll-padding-inline: 32px;
+  scrollbar-width: none;
+}
+
+.ride-mine-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* The fade shows on each side that still has sections to reveal. */
+.ride-mine-tabs[data-more-end="true"] {
+  mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+}
+
+.ride-mine-tabs[data-more-start="true"] {
+  mask-image: linear-gradient(to left, black calc(100% - 40px), transparent);
+}
+
+.ride-mine-tabs[data-more-start="true"][data-more-end="true"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 40px,
+    black calc(100% - 40px),
+    transparent
+  );
+}
+
+.ride-mine-tab {
+  flex: none;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--ride-text-muted);
+  padding: 3px 0 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ride-mine-tab[aria-selected="true"] {
+  border-image: linear-gradient(var(--ride-gold), var(--ride-gold)) 1;
+  color: var(--ride-text-strong);
+  font-weight: 600;
+}
+
+.ride-mine-tab:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -4px;
+}
+
+.ride-mine-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-inline: -8px;
+  border: 1px solid var(--ride-outline);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ride-surface) 70%, var(--hooma-palette-canvas));
+  padding: 16px 12px 12px;
+}
+
+.ride-mine-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 4px;
+}
+
+.ride-mine-panel__head h2 {
+  margin: 0;
+  color: var(--ride-gold);
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ride-mine-panel__count,
+.ride-mine-panel__note {
+  color: var(--ride-text-muted);
+  font-size: 0.875rem;
+}
+
+.ride-mine-panel__note {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 4px;
+  line-height: 1.4;
+}
+
+.ride-mine-panel__note > p {
+  margin: 0;
+}
+
+.ride-record {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border: 1px solid var(--ride-outline);
+  border-radius: 12px;
+  background: linear-gradient(var(--hooma-palette-raised), var(--ride-surface));
+  padding: 12px;
+}
+
+.ride-record__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.ride-record__icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--ride-outline);
+  border-radius: 8px;
+  color: color-mix(in srgb, var(--ride-gold) 45%, var(--ride-text-strong));
+}
+
+.ride-record__icon svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.75;
+}
+
+.ride-record__title {
+  min-width: 0;
+}
+
+.ride-record__title > * {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ride-record__title h3 {
+  color: var(--ride-text-strong);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.ride-record__title p {
+  color: var(--ride-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.ride-record__status {
+  --tone: var(--ride-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--ride-text-strong);
+  padding: 3px 8px;
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+
+.ride-record__status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.ride-record__status[data-tone="good"] {
+  --tone: var(--hooma-palette-accent);
+}
+
+.ride-record__status[data-tone="wait"] {
+  --tone: var(--ride-gold);
+}
+
+.ride-record__route,
+.ride-record__facts {
+  border-top: 1px solid color-mix(in srgb, var(--ride-outline) 45%, transparent);
+  padding-top: 12px;
+}
+
+.ride-record__route {
+  display: grid;
+  gap: 8px;
+}
+
+.ride-record__route > * {
+  position: relative;
+  min-width: 0;
+  color: var(--ride-text-strong);
+  padding-inline-start: 30px;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ride-record__route > ::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 5px;
+  top: 0.25em;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ride-text-strong);
+  border-radius: 50%;
+}
+
+.ride-record__from::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 10px;
+  top: calc(0.25em + 15px);
+  bottom: calc(-8px - 0.1em);
+  border-inline-start: 1px dashed var(--ride-outline);
+}
+
+/* The destination pin: a gold drop with the card showing through its centre. */
+.ride-record__to::before {
+  border: 4px solid var(--ride-gold);
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+}
+
+.ride-record__facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 0;
+}
+
+.ride-record__facts > span {
+  display: inline-flex;
+  align-items: center;
+  flex: 1 0 auto;
+  gap: 8px;
+  color: var(--ride-text);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.ride-record__facts > span:not(:last-child) {
+  margin-inline-end: 10px;
+  border-inline-end: 1px solid color-mix(in srgb, var(--ride-outline) 60%, transparent);
+  padding-inline-end: 10px;
+}
+
+.ride-record__facts svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--ride-text-muted);
+  stroke-width: 1.75;
+}
+
+.ride-record__details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--ride-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ride-record__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 10px;
+}
+
+.ride-record__button {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--ride-outline);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ride-text-strong);
+  padding-inline: 10px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ride-record__button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.ride-record__button--main {
+  border-color: var(--hooma-artwork-gold);
+  background: var(--hooma-artwork-gold);
+  color: var(--hooma-artwork-night);
+}
+
+.ride-record__more {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 0 18px;
+  margin-block: -6px;
+}
+
+.ride-record__more > * {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ride-text-muted);
+  padding: 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ride-record button:disabled {
+  cursor: progress;
+  opacity: 0.55;
+}
+
+.ride-mine :is(.ride-record__button, .ride-record__more > *):focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 359px) {
+  .ride-record__facts > span {
+    gap: 5px;
+    font-size: 0.6875rem;
+  }
+
+  .ride-record__facts > span:not(:last-child) {
+    margin-inline-end: 6px;
+    padding-inline-end: 6px;
+  }
+
+  .ride-record__facts svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .ride-record__button {
+    gap: 6px;
+    padding-inline: 4px;
+    font-size: 0.75rem;
+  }
+}

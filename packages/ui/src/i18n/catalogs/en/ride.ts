@@ -5,6 +5,7 @@ const ride = {
   shortcuts: "Ride shortcuts",
   whereGoing: "Where are you going?",
   whereTo: "Where to?",
+  pastRides: "Past rides",
   leavingSoon: "Leaving soon",
   seatsWanted: "Looking for a seat",
   shareSeatShort: "I'm driving",

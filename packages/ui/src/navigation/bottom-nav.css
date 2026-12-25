@@ -172,7 +172,8 @@
   white-space: nowrap;
 }
 
-.foundation-shell .shell-content {
+/* Room for the bar, only on pages that show it. */
+.foundation-shell:has(> .hooma-bottom-nav) .shell-content {
   padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 

@@ -581,6 +581,12 @@ test("a fine pointer opens notifications on hover and dismisses after leaving bo
   try {
     await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
     const trigger = view.getByRole("button", { name: /Notifications, 1 unread/i });
+    // A page change can place the bell under a resting pointer: that alone never opens it.
+    await act(async () => {
+      trigger.parentElement!.dispatchEvent(new dom.window.Event("pointerenter"));
+    });
+    assert.equal(bellPopover(), null);
+    fireEvent.pointerMove(document.body, { pointerType: "mouse", clientX: 4, clientY: 520 });
     await act(async () => {
       trigger.parentElement!.dispatchEvent(new dom.window.Event("pointerenter"));
     });

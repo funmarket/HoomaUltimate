@@ -3,19 +3,11 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 export interface RideMineTab<K extends string> {
   readonly key: K;
   readonly label: string;
-  /** Loaded records in this category; `more` is true while another page can still be read. */
-  readonly count: number;
-  readonly more: boolean;
-}
-
-/** A partially loaded collection is never shown as a complete total. */
-export function rideMineCountLabel(count: number, more: boolean): string {
-  return more ? `${count}+` : String(count);
 }
 
 /**
- * One horizontal, scrollable category line for My Rides history. Only the selected category renders
- * its records; the page keeps every collection's loaded pages, so switching reloads nothing.
+ * The one menu line of My Rides: it scrolls sideways on narrow phones and never wraps. Only the
+ * selected section renders its records; the page keeps every loaded page, so switching reloads nothing.
  */
 export function RideMineTabs<K extends string>({
   tabs,
@@ -29,7 +21,7 @@ export function RideMineTabs<K extends string>({
   const list = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ start: false, end: false });
 
-  // Which sides still hide categories: drives the edge fade that signals "swipe for more".
+  // Which sides still hide sections: drives the edge fade that signals "swipe for more".
   const measure = useCallback(() => {
     const node = list.current;
     if (!node) return;
@@ -41,7 +33,7 @@ export function RideMineTabs<K extends string>({
   }, []);
 
   useEffect(() => {
-    // The selected category is always brought fully into view, clear of the edge fade.
+    // The selected section is always brought fully into view, clear of the edge fade.
     list.current
       ?.querySelector<HTMLElement>('[aria-selected="true"]')
       ?.scrollIntoView?.({ block: "nearest", inline: "center" });
@@ -68,7 +60,7 @@ export function RideMineTabs<K extends string>({
     <div
       className="ride-mine-tabs"
       role="tablist"
-      aria-label="Ride history"
+      aria-label="My Rides"
       ref={list}
       data-more-start={more.start}
       data-more-end={more.end}
@@ -87,8 +79,7 @@ export function RideMineTabs<K extends string>({
           tabIndex={tab.key === selected ? 0 : -1}
           onClick={() => onSelect(tab.key)}
         >
-          <span>{tab.label}</span>
-          <small>{rideMineCountLabel(tab.count, tab.more)}</small>
+          {tab.label}
         </button>
       ))}
     </div>

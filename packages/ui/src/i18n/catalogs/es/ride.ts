@@ -7,6 +7,7 @@ const ride = {
   shortcuts: "Atajos de viaje",
   whereGoing: "¿A dónde vas?",
   whereTo: "¿A dónde?",
+  pastRides: "Viajes anteriores",
   leavingSoon: "Salen pronto",
   seatsWanted: "Buscan asiento",
   shareSeatShort: "Yo conduzco",
