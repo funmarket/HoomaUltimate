@@ -11,7 +11,6 @@ import {
 } from "@hooma/contracts/rides";
 import {
   CarIcon,
-  RidePhoneVerify,
   type createProfileApi,
   type createRideApi,
 } from "@hooma/frontend/profile";
