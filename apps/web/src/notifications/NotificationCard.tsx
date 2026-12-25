@@ -59,6 +59,8 @@ function notificationTitle(item: UserNotificationItem, t: InboxText): string {
     return t("titlePitchUpdateRejected", "Pitch update not approved");
   if (item.type === "PITCH_BOOKING_NO_SHOW")
     return t("titlePitchBookingNoShow", "Pitch no-show recorded");
+  if (item.type === "RIDE_TRIP_REQUESTED")
+    return t("titleRideTripRequested", "A trip request for you");
   if (item.type === "RIDE_RESPONSE_RECEIVED")
     return t("titleRideResponseReceived", "A driver responded");
   if (item.type === "RIDE_DRIVER_SELECTED")
@@ -205,6 +207,8 @@ function notificationDetail(
       "A time you watched may be available. Check the current venue schedule.",
     );
   }
+  if (item.type === "RIDE_TRIP_REQUESTED")
+    return t("detailRideTripRequested", "A member asked you to drive them. Only you can see it.");
   if (item.type === "RIDE_RESPONSE_RECEIVED")
     return t("detailRideResponseReceived", "A driver replied to your request.");
   if (item.type === "RIDE_DRIVER_SELECTED")
@@ -416,7 +420,9 @@ export function NotificationCard({
               item.type.startsWith("ARENA_CHALLENGE_") ||
               item.type.startsWith("ARENA_RESULT_")
                 ? t("viewChallenge", "View challenge")
-                : item.type === "RIDE_RESPONSE_RECEIVED" || item.type === "RIDE_DRIVER_SELECTED"
+                : item.type === "RIDE_TRIP_REQUESTED" ||
+                    item.type === "RIDE_RESPONSE_RECEIVED" ||
+                    item.type === "RIDE_DRIVER_SELECTED"
                   ? t("viewRequest", "View request")
                   : item.type === "RIDE_RESPONSE_REJECTED" ||
                       item.type === "RIDE_REQUEST_FULFILLED" ||

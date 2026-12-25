@@ -38,5 +38,7 @@ export function writableAudienceChoice(
 
 export function savedAudienceLabel(request: RideRequestForOwner, everyone: string): string {
   if (request.audience.scope === "GLOBAL") return everyone;
+  if (request.audience.scope === "DRIVER")
+    return request.audience.driver?.displayName ?? "One driver";
   return request.audience.communities.map((community) => community.name).join(", ");
 }

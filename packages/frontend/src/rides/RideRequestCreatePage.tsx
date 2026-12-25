@@ -17,12 +17,14 @@ import { buildRideRequestAudience, writableAudienceChoice } from "./request-form
 import {
   ORDINARY_REQUEST_COPY,
   REQUEST_SHORTCUT_COPY,
+  TRIP_REQUEST_COPY,
   shortcutEndpointPolicy,
 } from "./request-form/copy";
 import { CurrentLocationPickup } from "./request-form/CurrentLocationPickup";
 import { RecentRequests } from "./request-form/RecentRequests";
 import { PAST_ROUTE_ERROR, pastRouteFromQuery, readPastRoute } from "./request-form/past-route";
 import { RequestShareFields } from "./request-form/RequestShareFields";
+import { TripDriverLine, useTripDriver } from "./request-form/TripDriver";
 import { useRequestAudience } from "./request-form/useRequestAudience";
 import { RideStepFlow } from "./RideStepFlow";
 import {
@@ -69,12 +71,20 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
     const requested = new URLSearchParams(window.location.search).get("shortcut") ?? "";
     return REQUEST_SHORTCUT_COPY.has(requested) ? requested : "";
   });
+  /** "Plan a Trip With Me": the one driver this new request is for. */
+  const [driverUsername] = useState(() =>
+    editing ? "" : (new URLSearchParams(window.location.search).get("driver") ?? "").trim(),
+  );
+  const tripDriver = useTripDriver(api, driverUsername);
   // A fresh form for the same shortcut; the new form starts with no confirmed pickup.
   const createAnotherHref = `/rides/request?${new URLSearchParams({
     ...(rideContext ? { context: rideContext } : {}),
     ...(shortcut ? { shortcut } : {}),
+    ...(driverUsername ? { driver: driverUsername } : {}),
   }).toString()}`;
-  const requestCopy = REQUEST_SHORTCUT_COPY.get(shortcut) ?? ORDINARY_REQUEST_COPY;
+  const requestCopy =
+    REQUEST_SHORTCUT_COPY.get(shortcut) ??
+    (driverUsername ? TRIP_REQUEST_COPY : ORDINARY_REQUEST_COPY);
   const [direction, setDirection] = useState<"TO" | "FROM">("TO");
   const pickup = useRequestPickup({ editing });
   const { load: loadPickup, suggestArea: suggestPickupArea } = pickup;
@@ -98,6 +108,7 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
   const [compensation, setCompensation] = useState(defaultRideCompensationState);
   const [note, setNote] = useState("");
   const [existingRequest, setExistingRequest] = useState<RideRequestForOwner | null>(null);
+  const oneDriver = driverUsername !== "" || existingRequest?.audience.scope === "DRIVER";
   // Specialized journeys are read from the stored endpoint policy on edit, and from the shortcut on create.
   const journeyPolicy = editing
     ? (existingRequest?.endpointPolicy ?? null)
@@ -211,6 +222,10 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
     event.preventDefault();
     if (editing && !requestIsEditable(existingRequest)) return;
     if (savingRef.current) return;
+    if (tripDriver && tripDriver.status !== "ready") {
+      setError("This driver cannot be asked for a trip right now.");
+      return;
+    }
     if (audience.invalid) {
       setError(audience.blockReason());
       return;
@@ -281,11 +296,13 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
             idempotencyKey,
             ...(matchDayRide ? { matchDayLeg: direction === "TO" ? "TO_GAME" : "OFF_GAME" } : {}),
             ...(journeyPolicy ? { endpointPolicy: journeyPolicy } : {}),
-            audience: buildRideRequestAudience(
-              writableAudienceChoice(audience.choice),
-              audience.selectedCommunityId,
-              audience.selectedCommunityIds,
-            ),
+            audience: driverUsername
+              ? { scope: "DRIVER", username: driverUsername }
+              : buildRideRequestAudience(
+                  writableAudienceChoice(audience.choice),
+                  audience.selectedCommunityId,
+                  audience.selectedCommunityIds,
+                ),
           } satisfies RideRequestCreateInput);
       creationKeyRef.current = "";
       setExistingRequest(saved);
@@ -386,6 +403,7 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
       ) : null}
       <RequestPickupFields
         part="venue"
+        oneDriver={oneDriver}
         pickup={pickup}
         direction={direction}
         matchDayRide={matchDayRide}
@@ -395,6 +413,7 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
       {venueShortcut ? null : (
         <RequestPickupFields
           part="ordinary"
+          oneDriver={oneDriver}
           pickup={pickup}
           direction={direction}
           matchDayRide={matchDayRide}
@@ -412,6 +431,7 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
       {venueShortcut ? (
         <RequestPickupFields
           part="ordinary"
+          oneDriver={oneDriver}
           pickup={pickup}
           direction={direction}
           matchDayRide={matchDayRide}
@@ -499,17 +519,20 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
         publish={{
           label: saving ? t("rideSharing.saving") : t("rideSharing.createRequest"),
           pending: saving,
-          disabled: audience.invalid,
+          disabled: tripDriver ? tripDriver.status !== "ready" : audience.invalid,
         }}
       >
         <PlayStep id="route" title={requestCopy.title}>
           <p className="play-hint">
             {requestCopy.purpose}{" "}
-            <Link to={`/rides/offers${contextQuery(rideContext)}`}>Browse offers</Link>
+            {tripDriver ? null : (
+              <Link to={`/rides/offers${contextQuery(rideContext)}`}>Browse offers</Link>
+            )}
           </p>
+          {tripDriver ? <TripDriverLine driver={tripDriver} username={driverUsername} /> : null}
           {switchFields}
           {routeFields}
-          <RecentRequests api={api} rideContext={rideContext} />
+          {tripDriver ? null : <RecentRequests api={api} rideContext={rideContext} />}
         </PlayStep>
         <PlayStep id="when" title="When and how many?">
           {departureField}
@@ -522,13 +545,15 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
           />
           {expiresField}
         </PlayStep>
-        <PlayStep id="share" title="Price and who sees it">
+        <PlayStep id="share" title={tripDriver ? "Price" : "Price and who sees it"}>
           {priceFields}
-          <RequestShareFields
-            audience={audience}
-            editing={editing}
-            existingRequest={existingRequest}
-          />
+          {tripDriver ? null : (
+            <RequestShareFields
+              audience={audience}
+              editing={editing}
+              existingRequest={existingRequest}
+            />
+          )}
           {noteField}
         </PlayStep>
       </RideStepFlow>
@@ -575,11 +600,14 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
               {passengerField}
             </section>
             {priceFields}
-            <RequestShareFields
-              audience={audience}
-              editing={editing}
-              existingRequest={existingRequest}
-            />
+            {/* The driver of a planned trip is fixed once they have been asked. */}
+            {oneDriver ? null : (
+              <RequestShareFields
+                audience={audience}
+                editing={editing}
+                existingRequest={existingRequest}
+              />
+            )}
             <section className="ride-group">
               <p className="eyebrow">DETAILS</p>
               {expiresField}

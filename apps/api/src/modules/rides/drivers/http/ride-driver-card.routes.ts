@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { Router, raw } from "express";
+import { Router, raw, type Request, type Response } from "express";
 import { z } from "zod";
 import {
   rideDriverCardContextSchema,
@@ -20,8 +20,54 @@ function context(kind: string, id: string) {
   );
 }
 
+type StoredPhoto = Awaited<ReturnType<RideDriverCardService["photo"]>>;
+
+function sendPhoto(res: Response, photo: StoredPhoto) {
+  res
+    .type(photo.contentType)
+    .set("cache-control", "private, no-store")
+    .set("x-content-type-options", "nosniff")
+    .set("content-length", String(photo.sizeBytes))
+    .send(Buffer.from(photo.body));
+}
+
+/** The Driver Card on a member's own page, for whoever `viewer` says is looking. */
+function createProfileCardRouter(
+  card: RideDriverCardService,
+  viewer: (req: Request) => string | null,
+): Router {
+  const router = Router();
+  router.get(
+    "/drivers/:username/card",
+    asyncHandler(async (req, res) => {
+      res
+        .set("cache-control", "private, no-store")
+        .json(await card.profileCard(viewer(req), String(req.params.username)));
+    }),
+  );
+  router.get(
+    "/drivers/:username/card/photos/:slot",
+    asyncHandler(async (req, res) => {
+      sendPhoto(
+        res,
+        await card.profilePhoto(
+          viewer(req),
+          String(req.params.username),
+          rideDriverDisplaySlotSchema.parse(req.params.slot),
+        ),
+      );
+    }),
+  );
+  return router;
+}
+
+export function createRideDriverCardPublicRouter(card: RideDriverCardService): Router {
+  return createProfileCardRouter(card, () => null);
+}
+
 export function createRideDriverCardMemberRouter(card: RideDriverCardService): Router {
   const router = Router();
+  router.use(createProfileCardRouter(card, (req) => getAuth(req).userId));
   router.get(
     "/driver-card/:kind/:contextId",
     asyncHandler(async (req, res) => {
@@ -43,12 +89,7 @@ export function createRideDriverCardMemberRouter(card: RideDriverCardService): R
         context(String(req.params.kind), String(req.params.contextId)),
         rideDriverDisplaySlotSchema.parse(req.params.slot),
       );
-      res
-        .type(photo.contentType)
-        .set("cache-control", "private, no-store")
-        .set("x-content-type-options", "nosniff")
-        .set("content-length", String(photo.sizeBytes))
-        .send(Buffer.from(photo.body));
+      sendPhoto(res, photo);
     }),
   );
   router.post(
@@ -119,12 +160,7 @@ export function createRideDriverCardAdminRouter(
         slot,
         reviewRevisionSchema.parse(req.query.revision),
       );
-      res
-        .type(photo.contentType)
-        .set("cache-control", "private, no-store")
-        .set("x-content-type-options", "nosniff")
-        .set("content-length", String(photo.sizeBytes))
-        .send(Buffer.from(photo.body));
+      sendPhoto(res, photo);
     }),
   );
   router.post(

@@ -89,7 +89,13 @@ export const rideDriverVehicleInputSchema = z
   .strict();
 
 export const RIDE_DRIVER_SAFETY_VERSION = "driver-safety-v1";
-export const RIDE_DRIVER_DISPLAY_POLICY_VERSION = "driver-display-v2";
+/** The current sharing policy: the Driver Card is shown on the driver's own Passport. */
+export const RIDE_DRIVER_DISPLAY_POLICY_VERSION = "driver-display-v3";
+/** Policies under which an accepted passenger sees the card. v2 covered passengers only, never a public page. */
+export const RIDE_DRIVER_PASSENGER_POLICY_VERSIONS: readonly string[] = [
+  "driver-display-v2",
+  RIDE_DRIVER_DISPLAY_POLICY_VERSION,
+];
 
 export const RIDE_DRIVER_DISPLAY_SLOTS = ["FRONT", "REAR", "LEFT", "RIGHT", "FACE"] as const;
 export const rideDriverDisplaySlotSchema = z.enum(RIDE_DRIVER_DISPLAY_SLOTS);
@@ -272,23 +278,13 @@ export const rideDriverDisplayReviewPageSchema = z.object({
 });
 export type RideDriverDisplayReviewPage = z.infer<typeof rideDriverDisplayReviewPageSchema>;
 
-export const rideDriverPublicProfileSchema = z.object({
-  driverStatus: z.literal("DRIVER").nullable(),
-  vehicle: z
-    .object({
-      make: z.string().min(1).max(80),
-      model: z.string().min(1).max(80),
-      year: z.number().int().min(1886).max(2200).nullable(),
-      color: z.string().max(40).nullable(),
-      photoUrl: z.string().startsWith("/").nullable(),
-    })
-    .nullable(),
-});
+/** The Driver Card on a member's own page; null when the member has none to show. */
+export const rideDriverProfileCardSchema = z.object({ card: rideDriverCardSchema.nullable() });
+export type RideDriverProfileCard = z.infer<typeof rideDriverProfileCardSchema>;
 
 export type RideDriverVehicleInput = z.infer<typeof rideDriverVehicleInputSchema>;
 export type RideDriverProfileResponse = z.infer<typeof rideDriverProfileResponseSchema>;
 export type RideDriverProfileMine = z.infer<typeof rideDriverProfileMineSchema>;
-export type RideDriverPublicProfile = z.infer<typeof rideDriverPublicProfileSchema>;
 
 export const rideVehiclePhotoCleanupPayloadSchema = z.union([
   z
@@ -519,7 +515,7 @@ export const rideCommunityTargetsSchema = z
 
 export type RideCommunityTargets = z.infer<typeof rideCommunityTargetsSchema>;
 
-export const rideRequestAudienceScopeSchema = z.enum(["GLOBAL", "COMMUNITY"]);
+export const rideRequestAudienceScopeSchema = z.enum(["GLOBAL", "COMMUNITY", "DRIVER"]);
 
 export const rideRequestAudienceCommandSchema = z
   .discriminatedUnion("scope", [
@@ -557,6 +553,11 @@ export const rideRequestAudienceCommandSchema = z
     { message: "Select at least one community" },
   );
 
+/** "Plan a Trip With Me": only this driver may see and answer the Request. Chosen once, at creation. */
+export const rideRequestDriverAudienceCommandSchema = z
+  .object({ scope: z.literal("DRIVER"), username: z.string().trim().min(1).max(64) })
+  .strict();
+
 const teamNameSchema = z.string().trim().min(1).max(RIDE_TEAM_NAME_MAX_LENGTH);
 
 /** The two teams of a Match Day stadium ride, as typed. Both names or none. */
@@ -584,7 +585,9 @@ export const rideRequestCreateSchema = z.object({
   compensationTerms: rideRequestCompensationTermsSchema.default({ type: "FREE" }),
   note: noteSchema,
   expiresAt: z.string().datetime(),
-  audience: rideRequestAudienceCommandSchema.default({ scope: "GLOBAL" }),
+  audience: z
+    .union([rideRequestDriverAudienceCommandSchema, rideRequestAudienceCommandSchema])
+    .default({ scope: "GLOBAL" }),
 });
 
 // Journey identity (matchDayLeg, endpointPolicy) is established at creation. Any update that sets, changes or removes it is rejected.
@@ -791,6 +794,13 @@ export const rideRequestOwnerAudienceSchema = z.discriminatedUnion("scope", [
     .object({
       scope: z.literal("COMMUNITY"),
       communities: z.array(rideRequestAudienceCommunitySchema),
+    })
+    .strict(),
+  z
+    .object({
+      scope: z.literal("DRIVER"),
+      /** Null once the invited driver's account is gone. */
+      driver: z.object({ displayName: z.string(), username: z.string() }).nullable(),
     })
     .strict(),
 ]);

@@ -1,6 +1,7 @@
 import type {
   RideEndpointPolicy,
   RideMatchDayLeg,
+  RideRequestAudienceScope,
   RideRequestStatus,
 } from "@hooma/contracts/rides";
 import { Prisma } from "@hooma/database";
@@ -15,7 +16,8 @@ export async function lockRideRequest(
   readonly requesterUserId: string;
   readonly status: RideRequestStatus;
   readonly expiresAt: Date;
-  readonly audienceScope: "GLOBAL" | "COMMUNITY";
+  readonly audienceScope: RideRequestAudienceScope;
+  readonly invitedDriverUserId: string | null;
   readonly matchDayLeg: RideMatchDayLeg | null;
   readonly endpointPolicy: RideEndpointPolicy | null;
 } | null> {
@@ -25,12 +27,13 @@ export async function lockRideRequest(
       requesterUserId: string;
       status: RideRequestStatus;
       expiresAt: Date;
-      audienceScope: "GLOBAL" | "COMMUNITY";
+      audienceScope: RideRequestAudienceScope;
+      invitedDriverUserId: string | null;
       matchDayLeg: RideMatchDayLeg | null;
       endpointPolicy: RideEndpointPolicy | null;
     }>
   >(
-    Prisma.sql`SELECT id, "requesterUserId" AS "requesterUserId", status, "expiresAt" AS "expiresAt", "audienceScope" AS "audienceScope", "matchDayLeg" AS "matchDayLeg", "endpointPolicy" AS "endpointPolicy" FROM "RideRequest" WHERE id = ${rideRequestId} FOR UPDATE`,
+    Prisma.sql`SELECT id, "requesterUserId" AS "requesterUserId", status, "expiresAt" AS "expiresAt", "audienceScope" AS "audienceScope", "invitedDriverUserId" AS "invitedDriverUserId", "matchDayLeg" AS "matchDayLeg", "endpointPolicy" AS "endpointPolicy" FROM "RideRequest" WHERE id = ${rideRequestId} FOR UPDATE`,
   );
   return rows[0] ?? null;
 }

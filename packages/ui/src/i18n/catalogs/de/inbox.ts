@@ -121,6 +121,7 @@ const inbox = {
   titlePitchUpdateRejected: "Pitch-Aktualisierung nicht genehmigt",
   titlePitchBookingNoShow: "Nichterscheinen bei Pitch erfasst",
   titleRideResponseReceived: "Ein Fahrer hat geantwortet",
+  titleRideTripRequested: "Eine Fahrtanfrage für dich",
   titleRideDriverSelected: "Du wurdest für einen Ride ausgewählt",
   titleRideResponseRejected: "Ride-Antwort abgelehnt",
   titleRideRequestFulfilled: "Ride-Anfrage abgeschlossen",
@@ -180,6 +181,7 @@ const inbox = {
   detailPitchSlotAvailable:
     "Ein beobachtetes Zeitfenster könnte frei sein. Prüfe den aktuellen Platzplan.",
   detailRideResponseReceived: "Ein Fahrer hat auf deine Anfrage geantwortet.",
+  detailRideTripRequested: "Ein Mitglied bittet dich um eine Fahrt. Nur du siehst sie.",
   detailRideDriverSelected: "Die Person, die die Anfrage gestellt hat, hat dich ausgewählt.",
   detailRideResponseRejected: "Diese Antwort ist nicht mehr aktiv.",
   detailRideRequestFulfilled: "Diese Ride-Anfrage wurde abgeschlossen.",

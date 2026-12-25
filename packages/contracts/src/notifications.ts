@@ -45,7 +45,12 @@ export const rideLifecycleNotificationTypes = [
   "RIDE_REQUEST_EXPIRED",
   "RIDE_OFFER_PARTICIPATION_CHANGED",
 ] as const;
-export const rideLifecycleNotificationTypeSchema = z.enum(rideLifecycleNotificationTypes);
+/** A passenger asked this driver, and only this driver, for a Ride. */
+export const rideTripNotificationTypes = ["RIDE_TRIP_REQUESTED"] as const;
+export const rideLifecycleNotificationTypeSchema = z.enum([
+  ...rideLifecycleNotificationTypes,
+  ...rideTripNotificationTypes,
+]);
 export const rideLifecycleNotificationSchema = z
   .object({
     type: rideLifecycleNotificationTypeSchema,
@@ -81,9 +86,12 @@ export const rideLifecycleNotificationSchema = z
       });
     }
     if (
-      ["RIDE_REQUEST_FULFILLED", "RIDE_REQUEST_CANCELLED", "RIDE_REQUEST_EXPIRED"].includes(
-        event.type,
-      ) &&
+      [
+        "RIDE_TRIP_REQUESTED",
+        "RIDE_REQUEST_FULFILLED",
+        "RIDE_REQUEST_CANCELLED",
+        "RIDE_REQUEST_EXPIRED",
+      ].includes(event.type) &&
       event.contextType !== "RIDE_REQUEST_RESPONSE"
     ) {
       context.addIssue({
@@ -296,6 +304,7 @@ const notificationTypesByView = [
   arenaChallengeNotificationTypes,
   rideLifecycleNotificationTypes,
   tournamentInvitationNotificationTypes,
+  rideTripNotificationTypes,
 ] as const;
 
 /**
@@ -352,6 +361,7 @@ type NotificationDestination = {
 
 function notificationDestinations(type: UserNotificationType): readonly NotificationDestination[] {
   switch (type) {
+    case "RIDE_TRIP_REQUESTED":
     case "RIDE_RESPONSE_RECEIVED":
     case "RIDE_DRIVER_SELECTED":
     case "RIDE_RESPONSE_REJECTED":

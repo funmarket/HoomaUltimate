@@ -1,0 +1,268 @@
+/* A physical card: it keeps its own light paper in both themes. Every size is taken from the approved
+   picture, which is 572 units wide, so the card keeps its proportions on any phone. */
+.driver-licence {
+  --licence-paper: #f6f4ef;
+  --licence-ink: #101c17;
+  --licence-soft: #35423c;
+  --licence-rule: #cfc9bb;
+  --licence-green: #12805a;
+  --licence-gold: #d9b878;
+  --licence-teal: #14433a;
+  container-type: inline-size;
+}
+
+.driver-licence__paper {
+  --u: calc(100cqi / 572);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--licence-gold);
+  border-radius: calc(var(--u) * 24);
+  color: var(--licence-ink);
+  background: radial-gradient(circle at 62% 38%, #fff, var(--licence-paper) 70%);
+  text-align: start;
+}
+
+/* The two corner stripes. */
+.driver-licence__paper::before,
+.driver-licence__paper::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: calc(var(--u) * 92);
+  height: calc(var(--u) * 92);
+  pointer-events: none;
+}
+
+.driver-licence__paper::before {
+  top: 0;
+  background: linear-gradient(
+    135deg,
+    var(--licence-teal) 0 30%,
+    var(--licence-paper) 30% 34%,
+    var(--licence-gold) 34% 45%,
+    transparent 45%
+  );
+}
+
+.driver-licence__paper::after {
+  bottom: 0;
+  background: linear-gradient(
+    45deg,
+    var(--licence-teal) 0 30%,
+    var(--licence-paper) 30% 34%,
+    var(--licence-gold) 34% 45%,
+    transparent 45%
+  );
+  z-index: 1;
+}
+
+.driver-licence__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 12);
+  padding: calc(var(--u) * 16) 0 calc(var(--u) * 6) calc(var(--u) * 70);
+}
+
+.driver-licence__brand {
+  display: grid;
+  font-size: calc(var(--u) * 42);
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.driver-licence__brand svg {
+  width: 100%;
+  height: calc(var(--u) * 12);
+  margin-top: calc(var(--u) * -3);
+  fill: var(--licence-green);
+}
+
+.driver-licence__kind {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 14);
+  font-size: calc(var(--u) * 24);
+  font-style: italic;
+  font-weight: 900;
+}
+
+.driver-licence__tab {
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 66);
+  height: calc(var(--u) * 42);
+  border-start-start-radius: calc(var(--u) * 20);
+  border-end-start-radius: calc(var(--u) * 6);
+  background: var(--licence-gold);
+}
+
+.driver-licence__tab svg {
+  width: calc(var(--u) * 32);
+  height: calc(var(--u) * 32);
+  fill: var(--licence-ink);
+}
+
+.driver-licence__identity {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 128) minmax(0, 1fr) calc(var(--u) * 196);
+  gap: calc(var(--u) * 18);
+  align-items: center;
+  padding: calc(var(--u) * 10) calc(var(--u) * 14) calc(var(--u) * 12) calc(var(--u) * 24);
+}
+
+.driver-licence__face {
+  width: 100%;
+  height: calc(var(--u) * 132);
+  border: calc(var(--u) * 3) solid #fff;
+  border-radius: calc(var(--u) * 14);
+  background: var(--licence-rule);
+  box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 8) rgb(0 0 0 / 18%);
+  object-fit: cover;
+}
+
+.driver-licence__person {
+  display: grid;
+  justify-items: start;
+  gap: calc(var(--u) * 8);
+  min-width: 0;
+}
+
+.driver-licence h2 {
+  margin: 0;
+  color: var(--licence-ink);
+  font-family: inherit;
+  font-size: calc(var(--u) * 31);
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.driver-licence__verified {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 6);
+  border-radius: 999px;
+  background: var(--licence-green);
+  color: #fff;
+  padding: calc(var(--u) * 6) calc(var(--u) * 12) calc(var(--u) * 6) calc(var(--u) * 7);
+  font-size: max(9px, calc(var(--u) * 16));
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.driver-licence__verified i {
+  display: grid;
+  place-items: center;
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--licence-green);
+  font-style: normal;
+  font-weight: 900;
+}
+
+.driver-licence__member {
+  color: var(--licence-soft);
+  font-size: max(9.5px, calc(var(--u) * 17));
+}
+
+.driver-licence__handle {
+  color: var(--licence-soft);
+  font-size: max(9px, calc(var(--u) * 13));
+  overflow-wrap: anywhere;
+}
+
+.driver-licence__car {
+  width: 100%;
+  height: calc(var(--u) * 126);
+  border-radius: calc(var(--u) * 12);
+  object-fit: cover;
+}
+
+.driver-licence__record {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) calc(var(--u) * 196);
+  margin: 0 calc(var(--u) * 14) 0 calc(var(--u) * 24);
+  padding-block: calc(var(--u) * 8) calc(var(--u) * 14);
+  border-top: 1px solid var(--licence-rule);
+}
+
+.driver-licence__stat {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: calc(var(--u) * 3);
+  border-inline-end: 1px solid var(--licence-rule);
+  text-align: center;
+}
+
+.driver-licence__stat svg {
+  width: calc(var(--u) * 36);
+  height: calc(var(--u) * 36);
+  fill: var(--licence-ink);
+}
+
+.driver-licence__tick {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+}
+
+.driver-licence__stat strong {
+  color: var(--licence-ink);
+  font-size: calc(var(--u) * 27);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.driver-licence__stat span {
+  color: var(--licence-soft);
+  font-size: max(9px, calc(var(--u) * 14));
+  line-height: 1.2;
+}
+
+.driver-licence__vehicle {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: calc(var(--u) * 3);
+  min-width: 0;
+  padding-inline-start: calc(var(--u) * 16);
+  color: var(--licence-soft);
+  font-size: max(9px, calc(var(--u) * 15));
+}
+
+.driver-licence__vehicle b {
+  color: var(--licence-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.driver-licence__plate {
+  max-width: 100%;
+  margin-top: calc(var(--u) * 8);
+  overflow: hidden;
+  border: 1px solid var(--licence-ink);
+  border-inline-start: calc(var(--u) * 18) solid #1b4fa0;
+  border-radius: calc(var(--u) * 8);
+  background: #fff;
+  color: var(--licence-ink);
+  padding: calc(var(--u) * 6) calc(var(--u) * 10);
+  font-size: max(11px, calc(var(--u) * 21));
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.driver-licence__foot {
+  margin: 0;
+  background: var(--licence-teal);
+  color: #fff;
+  padding: calc(var(--u) * 9) calc(var(--u) * 14) calc(var(--u) * 9) calc(var(--u) * 80);
+  font-size: max(8.5px, calc(var(--u) * 14));
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+}

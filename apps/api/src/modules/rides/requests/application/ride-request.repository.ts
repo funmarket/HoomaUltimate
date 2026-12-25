@@ -6,6 +6,7 @@ import type {
   RideContext,
   RideMineListQuery,
   RideCommunityBoardFeed,
+  RideRequestAudienceCommand,
   RideRequestCommunityFeed,
   RideDestinationInput,
   RideEndpointPolicy,
@@ -20,11 +21,16 @@ import type {
   RideTeams,
 } from "@hooma/contracts/rides";
 
+/** Who may see a Request, after the service has turned a chosen driver's username into their account. */
+export type RideRequestAudienceRecord =
+  RideRequestAudienceCommand | { readonly scope: "DRIVER"; readonly driverUserId: string };
+
 /** Create input after the service has resolved the pickup to its private location. */
 export type RideRequestCreateRecord = Omit<
   RideRequestCreateInput,
-  "pickupLocation" | "matchDayLeg" | "endpointPolicy" | "idempotencyKey" | "teams"
+  "pickupLocation" | "matchDayLeg" | "endpointPolicy" | "idempotencyKey" | "teams" | "audience"
 > & {
+  readonly audience?: RideRequestAudienceRecord | undefined;
   readonly teams?: RideTeams | null | undefined;
   readonly creation?: RideCreation | null;
   readonly pickupLocation?: RidePrivateLocation | null | undefined;
@@ -92,6 +98,11 @@ export interface RideRequestRepository {
     readonly viewerUserId: string;
     readonly rideRequestId: string;
   }): Promise<RideWhistleContextRecord | null>;
+  /** The open Request this driver was asked for; null for anyone else. */
+  getForInvitedDriver(
+    rideRequestId: string,
+    driverUserId: string,
+  ): Promise<PublicRideRequest | null>;
   getForRequester(
     rideRequestId: string,
     requesterUserId: string,

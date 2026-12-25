@@ -21,7 +21,7 @@ import type {
 } from "./ride-request-response.repository.js";
 
 /**
- * Driver responses to Match Day, HOOMA Places and Pick Me Up Requests. Ride owns the model; the actor
+ * Driver responses to Match Day, HOOMA Places, Pick Me Up and one-driver Requests. Ride owns the model; the actor
  * always comes from authentication, and the saved audience is the existing Request audience authority.
  */
 export class RideRequestResponseService {
@@ -191,6 +191,7 @@ export class RideRequestResponseService {
     if (request.requesterUserId === driverUserId || !isDriverSelectionRequest(request)) {
       return false;
     }
+    if (request.audienceScope === "DRIVER") return request.invitedDriverUserId === driverUserId;
     if (request.audienceScope === "GLOBAL") return true;
     // The existing Request visibility rule: a Community Request the driver can already see. The write
     // path applies the same rule again at save time.

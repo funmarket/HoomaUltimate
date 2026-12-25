@@ -1,3 +1,3 @@
-/** What a driver agrees to when sharing Driver Card details; display policy driver-display-v2. */
+/** What a driver agrees to when showing their Driver Card; display policy driver-display-v3. */
 export const DRIVER_DISPLAY_POLICY_TEXT =
-  "Only a passenger whose Ride you have accepted sees your Driver Card. It shows the selfie and front car photo you took at registration, your vehicle and your full plate. Your plate photo and other sides are not shared unless App Admin approves a separate copy. App Admin can review your registration evidence. Public views mask the plate and use only approved, plate-safe photos.";
+  "Your Driver Card appears on your HOOMA Passport. Signed-in members and the passengers you accept see your name, the selfie and front car photo you took, your vehicle, your full plate and your completed rides. Visitors who are not signed in do not see your plate, and see only photos App Admin approved. Your phone number is never on the card. App Admin can review your registration photos. You can stop showing the card at any time.";

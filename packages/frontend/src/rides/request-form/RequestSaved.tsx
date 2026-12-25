@@ -27,7 +27,9 @@ export function RequestSaved({
                 language === "ar" ? "ar-u-nu-latn" : language,
               ),
             })
-          : t("rideSharing.requestSaved")}
+          : request.audience.scope === "DRIVER"
+            ? `${request.audience.driver?.displayName ?? "The driver"} has been asked. Only they can see this request.`
+            : t("rideSharing.requestSaved")}
       </p>
       <p>
         {editing

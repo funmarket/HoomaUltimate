@@ -64,6 +64,8 @@ async function setup(
       | ((readNumber: number, requestId: string) => Response | Promise<Response>);
     readonly mutation?: Response | Promise<Response>;
     readonly ownResponse?: Response;
+    /** The read for the one driver a trip was asked from; everyone else is told there is nothing. */
+    readonly invitation?: Response;
     /** The Request never renders (a closed or failed read), so there is no header to wait for. */
     readonly noInitialRequest?: boolean;
   } = {},
@@ -116,6 +118,8 @@ async function setup(
       return json({ error: { message: "off" } }, 404);
     if (url.endsWith("/responses/me"))
       return options.ownResponse ?? json({ response: null, canRespond: false });
+    if (url.endsWith("/invitation"))
+      return options.invitation ?? failure(404, "RIDE_REQUEST_NOT_FOUND");
     if (requestId && method === "GET" && !url.endsWith("/manage")) {
       const expectedPath =
         community === "public"
@@ -494,6 +498,21 @@ test("a temporary owner-read failure keeps the public Request, hides private own
     await context.waitFor(() =>
       assert.ok(context.view.getByText("Private pickup: Private pickup")),
     );
+  } finally {
+    context.close();
+  }
+});
+
+test("the driver a trip was asked from opens it although it is not public", async () => {
+  const context = await setup("OPEN", {
+    initialAccountId: "driver-1",
+    initialPublic: failure(404, "RIDE_REQUEST_NOT_FOUND"),
+    initialOwner: failure(403, "RIDE_REQUEST_MANAGE_FORBIDDEN"),
+    invitation: json(request("OPEN", "request-1")),
+  });
+  try {
+    assert.ok(context.view.getByText("RIDE REQUEST · OPEN"));
+    assert.equal(context.view.queryByRole("link", { name: "Edit request" }), null);
   } finally {
     context.close();
   }

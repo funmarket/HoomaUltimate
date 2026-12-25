@@ -40,12 +40,10 @@ export interface RideModuleDependencies {
   readonly locationProvider: Dependency<typeof RideLocationService, 1>;
   readonly drivingRoutingProvider: Dependency<typeof RideDirectionsService, 1>;
   readonly approvedPitchReader: Dependency<typeof RideJourneyValidator, 2>;
-  readonly userPresentationReader: Dependency<typeof RideDriverCardService, 2>;
+  readonly userPresentationReader: Dependency<typeof RideDriverCardService, 2> &
+    Dependency<typeof RideDriverCardService, 4>;
   readonly platformAdminService: Dependency<typeof RideDriverCardService, 3>;
   readonly phoneVerificationService: Pick<Dependency<typeof RideContactService, 1>, "phonesOf">;
-  readonly publicDriverVehicleVisibilityReader: {
-    readonly forUsername: Dependency<typeof RideDriverProfileService, 2>["forPublicUsername"];
-  };
 }
 
 /** Builds the Ride module from the capabilities other modules lend it. */
@@ -60,7 +58,6 @@ export function createRideModule({
   userPresentationReader,
   platformAdminService,
   phoneVerificationService,
-  publicDriverVehicleVisibilityReader,
 }: RideModuleDependencies) {
   const repositories = createRideRepositories(database);
   const rideReferenceReader = new PrismaRideReferenceReader(database);
@@ -93,11 +90,34 @@ export function createRideModule({
     repositories.requests,
     repositories.participations,
   );
+  const rideDriverProfileRepository = new PrismaRideDriverProfileRepository(database, audit);
+  const rideDriverProfileService = new RideDriverProfileService(
+    rideDriverProfileRepository,
+    new RideDriverPhotoStore(rideDriverProfileRepository, storage, mediaStorageScope),
+    {
+      copy: async (driverUserId, offerId, photo) => {
+        await rideVehiclePhotoService.replaceOfferVehiclePhoto(driverUserId, offerId, {
+          contentType: photo.contentType,
+          body: photo.body,
+        });
+      },
+    },
+    platformAdminService,
+  );
+  const rideDriverCardService = new RideDriverCardService(
+    new PrismaRideDriverCardRepository(database, audit),
+    rideDriverProfileService,
+    userPresentationReader,
+    platformAdminService,
+    userPresentationReader,
+    { phonesOf: (userIds) => phoneVerificationService.phonesOf(userIds) },
+  );
   const rideRequestService = new RideRequestService(
     repositories.requests,
     rideReferenceReader,
     rideJourneyValidator,
     repositories.offers,
+    { findTripDriver: (username) => rideDriverCardService.findTripDriver(username) },
   );
   const rideParticipationService = new RideParticipationService(
     repositories.offers,
@@ -127,30 +147,6 @@ export function createRideModule({
         rideLocationService.getPublicOfferMapLocation(rideOfferId),
     },
     drivingRoutingProvider,
-  );
-  const rideDriverProfileRepository = new PrismaRideDriverProfileRepository(database, audit);
-  const rideDriverProfileService = new RideDriverProfileService(
-    rideDriverProfileRepository,
-    new RideDriverPhotoStore(rideDriverProfileRepository, storage, mediaStorageScope),
-    {
-      forPublicUsername: (username) => publicDriverVehicleVisibilityReader.forUsername(username),
-    },
-    {
-      copy: async (driverUserId, offerId, photo) => {
-        await rideVehiclePhotoService.replaceOfferVehiclePhoto(driverUserId, offerId, {
-          contentType: photo.contentType,
-          body: photo.body,
-        });
-      },
-    },
-    platformAdminService,
-  );
-  const rideDriverCardService = new RideDriverCardService(
-    new PrismaRideDriverCardRepository(database, audit),
-    rideDriverProfileService,
-    userPresentationReader,
-    platformAdminService,
-    { phonesOf: (userIds) => phoneVerificationService.phonesOf(userIds) },
   );
   const ridePickupDirectionsService = new RidePickupDirectionsService(
     repositories.responses,

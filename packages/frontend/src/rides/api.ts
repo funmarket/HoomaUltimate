@@ -15,7 +15,7 @@ import type {
   RideDriverRegistrationComplete,
   RideDriverRegistrationSlot,
   RideDriverProfileResponse,
-  RideDriverPublicProfile,
+  RideDriverProfileCard,
   RideDriverVehicleInput,
   PublicRideOfferList,
   PublicRideRequest,
@@ -283,11 +283,16 @@ export function createRideApi(transport: HoomaTransport) {
     getDriverRegistrationPhoto: (slot: RideDriverRegistrationSlot, signal: AbortSignal) =>
       requestBlob(transport, ridePath(`/driver-profile/registration/photos/${slot}`), { signal }),
     getDriverProfile: () => request<RideDriverProfileMine>(transport, ridePath("/driver-profile")),
-    getPublicDriverProfile: (username: string) =>
-      request<RideDriverPublicProfile>(
+    /** The Driver Card on a member's Passport; signed-out visitors get the public version. */
+    getProfileDriverCard: async (username: string, signedIn: boolean, signal: AbortSignal) => {
+      const path = `/drivers/${encodeURIComponent(username)}/card`;
+      const { card } = await request<RideDriverProfileCard>(
         transport,
-        publicRidePath(`/driver-profile/${encodeURIComponent(username)}`),
-      ),
+        signedIn ? ridePath(path) : publicRidePath(path),
+        { signal },
+      );
+      return card;
+    },
     saveDriverProfile: (input: RideDriverVehicleInput) =>
       request<RideDriverProfileResponse>(transport, ridePath("/driver-profile"), {
         method: "PUT",
@@ -542,6 +547,13 @@ export function createRideApi(transport: HoomaTransport) {
       request<PublicRideRequest>(
         transport,
         publicRidePath(`/requests/${encodeURIComponent(requestId)}`),
+        { signal: signal ?? null },
+      ),
+    /** An open Request that asks the signed-in driver, and only them. */
+    getInvitedRequest: (requestId: string, signal?: AbortSignal) =>
+      request<PublicRideRequest>(
+        transport,
+        ridePath(`/requests/${encodeURIComponent(requestId)}/invitation`),
         { signal: signal ?? null },
       ),
     manageRequest: (requestId: string, signal?: AbortSignal) =>

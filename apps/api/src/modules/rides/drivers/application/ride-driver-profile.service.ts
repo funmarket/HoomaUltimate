@@ -16,10 +16,7 @@ import {
   type RideDriverDisplaySlot,
 } from "@hooma/contracts/rides";
 import type { StoredObject } from "@hooma/storage";
-import type {
-  RideDriverProfileAccessReader,
-  RideDriverProfileRepository,
-} from "./ride-driver-profile.repository.js";
+import type { RideDriverProfileRepository } from "./ride-driver-profile.repository.js";
 import { RideError } from "../../shared/domain/ride-error.js";
 import type { PlatformAdminAccessPort } from "../../../../application/platform-admin-access.port.js";
 
@@ -32,7 +29,6 @@ export class RideDriverProfileService {
   constructor(
     private readonly repository: RideDriverProfileRepository,
     private readonly photos: RideDriverPhotoStore,
-    private readonly access: RideDriverProfileAccessReader,
     private readonly offerPhotoSnapshotWriter: RideOfferPhotoSnapshotWriter,
     private readonly platformAdmin?: PlatformAdminAccessPort,
   ) {}
@@ -261,60 +257,6 @@ export class RideDriverProfileService {
     if (!profile?.photo)
       throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
     return this.photos.readOriginal(profile);
-  }
-
-  async publicPhoto(username: string): Promise<StoredObject> {
-    const { userId, mediaId } = await this.publicDisplayPhotoAccess(username);
-    const stored = await this.approvedDisplayPhoto(userId, "FRONT", "card", mediaId);
-    const current = await this.publicDisplayPhotoAccess(username);
-    if (current.userId !== userId || current.mediaId !== mediaId)
-      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
-    return stored;
-  }
-
-  private async publicDisplayPhotoAccess(username: string) {
-    const access = await this.access.forPublicUsername(username);
-    if (!access?.showVehicle)
-      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
-    const registration = await this.repository.getRegistration(access.userId);
-    const photo = registration?.photos.find((item) => item.slot === "FRONT")?.display;
-    if (
-      !registration ||
-      !isCompleteRegistration(registration) ||
-      !hasDisplayConsent(registration) ||
-      !photo
-    )
-      throw new RideError("RIDE_DRIVER_PROFILE_PHOTO_NOT_FOUND", "Vehicle photo not found");
-    return { userId: access.userId, mediaId: photo.mediaId };
-  }
-
-  async publicProfile(username: string) {
-    const access = await this.access.forPublicUsername(username);
-    if (!access) return { driverStatus: null, vehicle: null } as const;
-    const [hasActivity, registration] = await Promise.all([
-      access.showStatus ? this.repository.hasQualifyingDriverActivity(access.userId) : false,
-      access.showVehicle ? this.repository.getRegistration(access.userId) : null,
-    ]);
-    const mayShowVehicle = !!(
-      registration &&
-      isCompleteRegistration(registration) &&
-      hasDisplayConsent(registration)
-    );
-    return {
-      driverStatus: hasActivity ? ("DRIVER" as const) : null,
-      vehicle:
-        mayShowVehicle && registration
-          ? {
-              make: registration.profile.vehicleMake,
-              model: registration.profile.vehicleModel,
-              year: registration.profile.vehicleYear,
-              color: registration.profile.vehicleColor,
-              photoUrl: registration.photos.some((photo) => photo.slot === "FRONT" && photo.display)
-                ? `/api/public/v1/rides/driver-profile/${encodeURIComponent(username)}/photo`
-                : null,
-            }
-          : null,
-    };
   }
 
   async copyPhotoToOffer(userId: string, offerId: string): Promise<{ copied: true }> {
