@@ -146,7 +146,6 @@ const profile = {
   gaming: "Gaming",
   athlete: "Athlet",
   referee: "Schiedsrichter",
-  gladiatorCard: "Gladiatorenkarte",
   refereeCenter: "Schiedsrichter-Center",
   refereeCard: "Schiedsrichterkarte",
   refereeDirectoryOptIn: "Mich in Play → Schiedsrichter anzeigen",

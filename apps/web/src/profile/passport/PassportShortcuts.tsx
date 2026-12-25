@@ -16,7 +16,6 @@ const labels = {
   player: "playerCard",
   driver: "driverCard",
   referee: "refereeCenter",
-  gladiator: "gladiatorCard",
 } as const satisfies Record<PassportCard["id"], string>;
 
 const icons: Record<PassportCard["id"], ReactNode> = {
@@ -24,7 +23,6 @@ const icons: Record<PassportCard["id"], ReactNode> = {
   player: <ProfileIcon name="card" />,
   driver: <CarIcon aria-hidden="true" />,
   referee: <ProfileIcon name="REFEREE" />,
-  gladiator: <ProfileIcon name="shield" />,
 };
 
 export function PassportShortcuts({

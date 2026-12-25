@@ -267,7 +267,7 @@
 /* The Passport's illustrated card buttons. */
 .profile-command-rail {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(0.24rem, 1.3vw, 0.65rem);
   margin: 0;
   padding: 0;

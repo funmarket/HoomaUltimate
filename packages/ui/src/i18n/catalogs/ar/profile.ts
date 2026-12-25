@@ -144,7 +144,6 @@ const profile = {
   gaming: "الألعاب",
   athlete: "رياضي",
   referee: "حكم",
-  gladiatorCard: "بطاقة المصارع",
   refereeCenter: "مركز الحكّام",
   refereeCard: "بطاقة الحكم",
   refereeDirectoryOptIn: "أظهرني في قسم الحكام في Play",

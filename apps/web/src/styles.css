@@ -349,27 +349,6 @@ nav a {
   display: grid;
   gap: 18px;
 }
-.profile-card {
-  display: flex;
-  gap: 18px;
-  align-items: center;
-}
-.profile-card img,
-.profile-avatar {
-  width: 88px;
-  height: 88px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid var(--app-gold-dim);
-}
-.profile-avatar {
-  display: grid;
-  place-items: center;
-  background: var(--app-bg-raised);
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 600;
-}
 .team-card span,
 .team-card small {
   color: var(--app-text-secondary);

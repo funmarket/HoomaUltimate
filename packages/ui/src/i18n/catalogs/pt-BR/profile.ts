@@ -145,7 +145,6 @@ const profile = {
   gaming: "Jogos",
   athlete: "Atleta",
   referee: "Árbitro",
-  gladiatorCard: "Cartão de gladiador",
   refereeCenter: "Central de árbitros",
   refereeCard: "Cartão de árbitro",
   refereeDirectoryOptIn: "Mostrar meu perfil em Play → Árbitros",

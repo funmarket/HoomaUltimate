@@ -148,7 +148,6 @@ const profile = {
   gaming: "Jeux vidéo",
   athlete: "Athlète",
   referee: "Arbitre",
-  gladiatorCard: "Carte gladiateur",
   refereeCenter: "Centre des arbitres",
   refereeCard: "Carte d’arbitre",
   refereeDirectoryOptIn: "M’afficher dans Play → Arbitres",
