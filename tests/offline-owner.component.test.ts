@@ -71,7 +71,8 @@ test("without a signal the last confirmed athlete trains, and nothing reaches an
   await view.findByText(/No signal\. You can still train/);
   const tap = async (name: string | RegExp) =>
     rtl.fireEvent.click(await view.findByRole("button", { name }));
-  await tap(/^Push-ups/);
+  await tap(/^At home/);
+  await tap("Start Upper body");
   await tap("All 15 done");
   await tap("End");
   await tap("Save training");

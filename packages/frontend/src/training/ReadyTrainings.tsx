@@ -2,13 +2,20 @@ import { useHoomaTranslation } from "@hooma/ui";
 import { prepareInterfaceOverlay } from "@hooma/ui/i18n";
 import { lazy, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { PlayFlowDialog } from "../events/PlayFlowDialog";
 import { PlayFlowBoundary } from "../events/PlayFlowOpening";
 import type { TrainingStart } from "./TrainingFlow";
-import { planLine, READY_TRAININGS } from "./training-plans";
+import { ExerciseFigure } from "./figure/ExerciseFigure";
+import { newThisWeek, routinePlan } from "./routines";
+import { readPreferences } from "./training-preferences";
+import { planLine } from "./training-plans";
 import "./training-list.css";
 
 const loadFlow = () => import("./TrainingFlow");
 const TrainingFlow = lazy(() => loadFlow().then((module) => ({ default: module.TrainingFlow })));
+const HomeTraining = lazy(() =>
+  import("./HomeTraining").then((module) => ({ default: module.HomeTraining })),
+);
 const loadRun = () => import("./RunFlow");
 const RunFlow = lazy(() => loadRun().then((module) => ({ default: module.RunFlow })));
 
@@ -92,7 +99,22 @@ function useRunFlow(userId: string | null, onSaved?: () => void) {
   };
 }
 
-/** Trainings that start with one tap. Nothing is requested until one is opened. */
+/** What a guest sees of training at home: everything but the start. */
+function useHomeLook(signInHref: string | null) {
+  const { open, opening, close, show, over } = useOverPage();
+  return {
+    begin: show,
+    flow: opening
+      ? over(
+          <PlayFlowDialog open={open} label="Training" onClose={close}>
+            <HomeTraining open={open} signInHref={signInHref} onClose={close} />
+          </PlayFlowDialog>,
+        )
+      : null,
+  };
+}
+
+/** Where a training begins: at home, outdoors, or one of this week's. */
 export function ReadyTrainings({
   userId,
   signInHref,
@@ -105,26 +127,29 @@ export function ReadyTrainings({
 }) {
   const { begin, flow } = useTrainingFlow(userId, onSaved);
   const run = useRunFlow(userId, onSaved);
+  const look = useHomeLook(signInHref);
+  const { person, minutes, level } = readPreferences();
+  const week = newThisWeek(new Date());
   return (
     <section className="training-list" aria-labelledby="ready-trainings">
       <h2 id="ready-trainings">Train now</h2>
       <ul>
-        {READY_TRAININGS.map((plan) => (
-          <li key={plan.name}>
-            <button
-              type="button"
-              className="training-row"
-              disabled={!userId}
-              onClick={() => begin({ plan })}
-            >
-              <span>
-                <strong>{plan.name}</strong>
-                <small>{planLine(plan)}</small>
-              </span>
-              <span className="training-row__go">Start</span>
-            </button>
-          </li>
-        ))}
+        <li>
+          <button
+            type="button"
+            className="training-row"
+            onClick={() => (userId ? begin({ home: true }) : look.begin())}
+          >
+            <span>
+              <strong>At home</strong>
+              <small>No equipment. Choose what for and how long.</small>
+            </span>
+            <span className="training-row__figure">
+              <ExerciseFigure exercise="LUNGES" person={person} moving={false} />
+            </span>
+            <span className="training-row__go">Open</span>
+          </button>
+        </li>
         <li>
           <button type="button" className="training-row" disabled={!userId} onClick={run.begin}>
             <span>
@@ -134,6 +159,35 @@ export function ReadyTrainings({
             <span className="training-row__go">Start</span>
           </button>
         </li>
+      </ul>
+      <h3>New this week</h3>
+      <ul>
+        {week.map((routine) => {
+          const plan = routinePlan(routine, minutes, level);
+          return (
+            <li key={routine.id}>
+              <button
+                type="button"
+                className="training-row"
+                disabled={!userId}
+                onClick={() => begin({ plan })}
+              >
+                <span>
+                  <strong>{plan.name}</strong>
+                  <small>{planLine(plan)}</small>
+                </span>
+                <span className="training-row__figure">
+                  <ExerciseFigure
+                    exercise={plan.items[0]!.exercise}
+                    person={person}
+                    moving={false}
+                  />
+                </span>
+                <span className="training-row__go">Start</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <div className="training-list__more">
         {userId ? (
@@ -159,6 +213,7 @@ export function ReadyTrainings({
       </div>
       {flow}
       {run.flow}
+      {look.flow}
     </section>
   );
 }

@@ -12,7 +12,9 @@ import { PlayChoices } from "../events/PlayChoices";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { PlayNumber, PlayStepper } from "../events/PlayStepper";
 import { PlaySwitch } from "../events/PlaySwitch";
-import { EXERCISES, MUSCLES } from "./exercises";
+import { EXERCISES, MUSCLES, nextSwap } from "./exercises";
+import { ExerciseFigure } from "./figure/ExerciseFigure";
+import { readPreferences } from "./training-preferences";
 import { autoName, DEFAULT_TARGET, itemName, newItem, planLine } from "./training-plans";
 
 const RESTS = [0, 30, 45, 60, 90];
@@ -31,24 +33,29 @@ const same = (a: Pick<Draft, "exercise" | "name">, b: Pick<Draft, "exercise" | "
 /** Build your own: which exercises, then how much. What it adds up to stays in view. */
 export function TrainingSetForm({
   set,
+  draft = null,
   open,
   onClose,
   onStart,
 }: {
   readonly set: TrainingSet | null;
+  /** What a new training begins with. */
+  readonly draft?: TrainingSetInput | null;
   readonly open: boolean;
   readonly onClose: () => void;
   /** `keepAs` is the id to save it under, or null to only train it now. */
   readonly onStart: (plan: TrainingSetInput, keepAs: string | null) => void;
 }) {
-  const [items, setItems] = useState<readonly Draft[]>(() => set?.items.map(toDraft) ?? []);
+  const from = set ?? draft;
+  const [{ person }] = useState(readPreferences);
+  const [items, setItems] = useState<readonly Draft[]>(() => from?.items.map(toDraft) ?? []);
   const [own, setOwn] = useState<readonly string[]>(
-    () => set?.items.flatMap(({ name }) => name ?? []) ?? [],
+    () => from?.items.flatMap(({ name }) => name ?? []) ?? [],
   );
   const [ownName, setOwnName] = useState("");
-  const [rounds, setRounds] = useState(String(set?.rounds ?? 3));
-  const [rest, setRest] = useState(String(set?.restSeconds ?? 45));
-  const [name, setName] = useState(set?.name ?? "");
+  const [rounds, setRounds] = useState(String(from?.rounds ?? 3));
+  const [rest, setRest] = useState(String(from?.restSeconds ?? 45));
+  const [name, setName] = useState(from?.name ?? "");
   const [error, setError] = useState("");
   const newId = useRef(set?.id ?? crypto.randomUUID());
   const full = items.length >= TRAINING_LIMITS.items;
@@ -78,6 +85,13 @@ export function TrainingSetForm({
     setItems((current) =>
       current.map((item, position) => (position === index ? { ...item, ...change } : item)),
     );
+  function move(index: number, by: 1 | -1) {
+    setItems((current) => {
+      const next = [...current];
+      [next[index], next[index + by]] = [next[index + by]!, next[index]!];
+      return next;
+    });
+  }
   function addOwn() {
     const label = ownName.trim();
     if (!label) return;
@@ -107,7 +121,7 @@ export function TrainingSetForm({
       <PlayStepFlow
         overlay={open}
         onExit={onClose}
-        initialStep={set ? "amounts" : undefined}
+        initialStep={from ? "amounts" : undefined}
         summaryOnEveryStep
         summary={items.length ? <p className="play-summary">{planLine(plan)}</p> : null}
         alert={error || null}
@@ -171,9 +185,16 @@ export function TrainingSetForm({
           <ul className="training-amounts">
             {items.map((item, index) => {
               const label = itemName(item);
+              const swap = nextSwap(
+                item.exercise,
+                items.map(({ exercise }) => exercise),
+              );
               return (
                 <li key={item.name ?? item.exercise}>
                   <div>
+                    <span className="training-amounts__figure">
+                      <ExerciseFigure exercise={item.exercise} person={person} moving={false} />
+                    </span>
                     <strong>{label}</strong>
                     {item.mode === "STOPWATCH" ? (
                       <span className="play-hint">Until you stop it</span>
@@ -209,6 +230,41 @@ export function TrainingSetForm({
                       { value: "STOPWATCH", label: "Stopwatch" },
                     ]}
                   />
+                  <div className="training-amounts__actions">
+                    <button
+                      type="button"
+                      aria-label={`Move ${label} up`}
+                      disabled={index === 0}
+                      onClick={() => move(index, -1)}
+                    >
+                      Up
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move ${label} down`}
+                      disabled={index === items.length - 1}
+                      onClick={() => move(index, 1)}
+                    >
+                      Down
+                    </button>
+                    {swap ? (
+                      <button
+                        type="button"
+                        aria-label={`Swap ${label} for ${EXERCISES[swap].name}`}
+                        onClick={() => edit(index, toDraft(newItem(swap)))}
+                      >
+                        Swap
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${label}`}
+                      disabled={items.length === 1}
+                      onClick={() => toggle(item)}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </li>
               );
             })}

@@ -64,6 +64,19 @@ async function newest(request, path) {
   }
 }
 
+/** Exercise pictures are kept once they were shown: nobody downloads those of the other person. */
+async function picture(request, path) {
+  const copy = await kept(path);
+  if (copy) return copy;
+  const answer = await fetch(request);
+  if (answer.ok && answer.headers.get("content-type")?.startsWith("image/")) {
+    const store = (await caches.open(CACHE)).put(path, answer.clone());
+    // A full phone still shows the picture.
+    await store.catch(() => undefined);
+  }
+  return answer;
+}
+
 /** Without a signal every other page leads to the part that works. */
 async function elsewhere(request) {
   try {
@@ -82,6 +95,8 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     const training = ["/gamers", "/gamers/training"].includes(url.pathname);
     event.respondWith(training ? newest(request, PAGE) : elsewhere(request));
+  } else if (/^\/training\/[a-z-]+\.webp$/.test(url.pathname)) {
+    event.respondWith(picture(request, url.pathname));
   } else if (BUILD.files.includes(url.pathname)) {
     event.respondWith(
       url.pathname.startsWith("/assets/")

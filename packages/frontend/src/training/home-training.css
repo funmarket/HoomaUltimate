@@ -1,0 +1,90 @@
+.home-training .play-step {
+  gap: 14px;
+}
+
+.home-training__sign-in {
+  min-block-size: 48px;
+}
+
+.home-training__sign-in {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+.home-routines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--play-line);
+}
+
+.home-routines > li {
+  position: relative;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--play-line);
+}
+
+.home-routines__about {
+  display: grid;
+  gap: 2px;
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--play-text);
+  font: inherit;
+  line-height: 1.35;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+button.home-routines__about {
+  cursor: pointer;
+}
+
+/* Room for Start, which lies over this row. */
+.home-routines__about > :not(.home-routines__figures) {
+  padding-inline-end: 88px;
+}
+
+.home-routines__about > strong {
+  font-size: 19px;
+}
+
+.home-routines__about > small,
+.home-routines__about > strong + span {
+  color: var(--play-muted);
+  font-size: 15px;
+}
+
+.home-routines__figures {
+  display: flex;
+  align-items: end;
+  margin-block-end: 4px;
+}
+
+.home-routines__figures:empty {
+  display: none;
+}
+
+.home-routines__figures > .exercise-figure {
+  flex: 0 1 25%;
+  inline-size: 25%;
+}
+
+.home-routines__start {
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-end: 0;
+  min-inline-size: 76px;
+  min-block-size: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--play-accent);
+  color: var(--play-on-accent);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}

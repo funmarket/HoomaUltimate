@@ -17,6 +17,7 @@ import {
   runSteps,
   startRun,
   stepDone,
+  swapItem,
   tickRun,
   toggleClock,
 } from "../packages/frontend/src/training/training-run";
@@ -103,4 +104,19 @@ test("ending early keeps the exercise in hand, and an abandoned training ends wh
   const left = finishRun(count(start([pushUps]), 1, T + 60_000), T + 3 * day);
   assert.equal(left.endedAt, T + 60_000);
   assert.equal(finishRun(start([run]), T - 5_000).endedAt, T);
+});
+
+test("an exercise can be swapped until something of it counted", () => {
+  const first = start([pushUps, plank], 2);
+  const swapped = swapItem(first, "SQUATS", T + 5_000);
+  assert.deepEqual(
+    swapped.plan.items.map(({ exercise }) => exercise),
+    ["SQUATS", "PLANK"],
+  );
+  assert.equal(elapsedMs(swapped.clock, T + 6_000), 1_000, "the new one starts from nothing");
+  const counted = count(swapped, 1, T);
+  assert.equal(swapItem(counted, "LUNGES", T), counted);
+  const secondRound = stepDone(stepDone(swapped, T), T + 40_000);
+  assert.equal(currentStep(secondRound)?.round, 1);
+  assert.equal(swapItem(secondRound, "LUNGES", T), secondRound);
 });

@@ -3,7 +3,7 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 import { HoomaApiError } from "../packages/frontend/src/http";
 import type { TrainingApi } from "../packages/frontend/src/training/training-api";
-import { newItem, READY_TRAININGS } from "../packages/frontend/src/training/training-plans";
+import { newItem } from "../packages/frontend/src/training/training-plans";
 import { finishRun, startRun } from "../packages/frontend/src/training/training-run";
 import {
   keepRun,
@@ -14,6 +14,8 @@ import {
   type TrainingSave,
 } from "../packages/frontend/src/training/training-store";
 
+const PLAN = { name: "Push-ups", items: [newItem("PUSH_UPS")], rounds: 3, restSeconds: 45 };
+
 const { window } = new JSDOM("", { url: "http://localhost/" });
 Object.defineProperty(globalThis, "localStorage", { value: window.localStorage });
 
@@ -22,7 +24,7 @@ const save = (key: string): TrainingSave => ({
   body: {
     idempotencyKey: key,
     name: "Morning",
-    items: READY_TRAININGS[0]!.items,
+    items: PLAN.items,
     rounds: 1,
     startedAt: "2026-12-24T18:00:00.000Z",
     endedAt: "2026-12-24T18:10:00.000Z",
@@ -56,7 +58,7 @@ test("a training finished offline is kept, then sent once", async () => {
 test("another account neither sees nor sends it", async () => {
   const { api, sent } = server(() => null);
   keepSave("ana", save("two"));
-  keepRun("ana", startRun(READY_TRAININGS[0]!, "run", 1));
+  keepRun("ana", startRun(PLAN, "run", 1));
   await sendWaiting("ben", api);
   assert.deepEqual(sent, []);
   assert.equal(readRun("ben"), null);

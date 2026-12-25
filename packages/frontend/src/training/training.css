@@ -1,5 +1,6 @@
 /* Build your own. Its lists can be long, so they pass behind the head. */
-.training-form .play-steps__top {
+.training-form .play-steps__top,
+.home-training .play-steps__top {
   background: var(--play-canvas);
 }
 
@@ -80,6 +81,10 @@
   min-block-size: 48px;
 }
 
+:is(.training-form, .training-message, .home-training) .play-options > .play-option {
+  min-block-size: 48px;
+}
+
 .training-own > .play-input {
   flex: 1;
 }
@@ -99,6 +104,7 @@
 
 .training-amounts > li > div {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -109,6 +115,37 @@
   min-inline-size: 0;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.training-amounts__figure {
+  flex: none;
+  inline-size: 64px;
+}
+
+.training-amounts__figure:empty {
+  display: none;
+}
+
+.training-amounts__figure + strong {
+  flex: 1 1 6.5em;
+}
+
+.training-amounts__actions > button {
+  flex: 1;
+  min-block-size: 48px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--play-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.training-amounts__actions > button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .training-amounts .play-hint {
@@ -127,6 +164,8 @@
 
 /* Finish and carry on. */
 .training-message {
+  --osm-live-height: 260px;
+
   justify-content: center;
 }
 
@@ -138,7 +177,7 @@
 
 .training-total strong {
   color: var(--play-text);
-  font: 700 88px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font: 700 min(88px, 22vw) / 1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
 }
 
 .training-done {
@@ -254,17 +293,102 @@
   font-size: min(26vw, 24dvh, 130px);
 }
 
+.training-run__figure {
+  flex: none;
+}
+
+.training-run__figure:empty {
+  display: none;
+}
+
+.training-run__figure > .exercise-figure {
+  inline-size: auto;
+  max-inline-size: 100%;
+  block-size: min(17dvh, 38vw, 190px);
+}
+
+.training-run__figure > .exercise-figure[data-standing="true"] {
+  block-size: min(27dvh, 70vw, 280px);
+}
+
+.training-run__figure > .exercise-figure[data-side="true"] {
+  inline-size: min(80vw, 320px);
+  block-size: auto;
+}
+
+.training-run__figure:not(:empty) ~ .training-run__number {
+  font-size: min(32vw, 17dvh, 150px);
+}
+
+/* A short phone puts the figure beside the number instead of above it. */
+@media (max-height: 700px) {
+  .training-run__pad:has(.exercise-figure) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+    gap: 4px 12px;
+  }
+
+  .training-run__pad:has(.exercise-figure) > :is(.training-run__name, small) {
+    grid-column: 1 / -1;
+  }
+
+  .training-run__pad:has(.exercise-figure) > .training-run__name {
+    order: -1;
+  }
+
+  .training-run__pad:has(.exercise-figure) > small {
+    order: 1;
+  }
+
+  .training-run__figure:not(:empty) {
+    grid-row: span 2;
+  }
+
+  .training-run__figure > .exercise-figure:not([data-side="true"]) {
+    inline-size: 100%;
+    max-inline-size: 170px;
+    block-size: auto;
+    margin-inline: auto;
+  }
+
+  .training-run__figure:not(:empty) ~ .training-run__number {
+    /* The number takes the width it needs, up to "10:00"; the figure takes the rest. */
+    font-size: min(22vw, 17dvh, 100px);
+  }
+}
+
 .training-run__pad small {
   color: var(--play-muted);
   font-size: 15px;
 }
 
 .training-run__next {
-  margin-block: 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 16px;
+  min-block-size: 48px;
+  margin-block: 0 4px;
   padding-inline: var(--play-gutter);
   color: var(--play-muted);
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+.training-run__next button {
+  min-block-size: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--play-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .training-run__foot {

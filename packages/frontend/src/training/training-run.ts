@@ -1,4 +1,4 @@
-import type { TrainingResult, TrainingSetInput } from "@hooma/contracts/training";
+import type { TrainingExercise, TrainingResult, TrainingSetInput } from "@hooma/contracts/training";
 import {
   elapsedMs,
   pauseClock,
@@ -6,6 +6,7 @@ import {
   startClock,
   type TrainingClock,
 } from "./training-clock";
+import { newItem } from "./training-plans";
 
 const DAY_SECONDS = 86_400;
 
@@ -128,6 +129,29 @@ export const addTime = (run: TrainingRunState, seconds: number, now: number): Tr
   extra: run.extra + seconds,
   lastAt: now,
 });
+
+/** Another exercise in this place, for every round. Once something counted, the training stays as it is. */
+export function swapItem(
+  run: TrainingRunState,
+  exercise: TrainingExercise,
+  now: number,
+): TrainingRunState {
+  const step = currentStep(run);
+  if (step?.kind !== "WORK" || !canSwap(run)) return run;
+  const items = run.plan.items.map((item, index) =>
+    index === step.itemIndex ? newItem(exercise) : item,
+  );
+  return { ...run, plan: { ...run.plan, items }, extra: 0, clock: startClock(now), lastAt: now };
+}
+
+export function canSwap(run: TrainingRunState): boolean {
+  const step = currentStep(run);
+  return (
+    step?.kind === "WORK" &&
+    run.count === 0 &&
+    !run.results.some(({ itemIndex }) => itemIndex === step.itemIndex)
+  );
+}
 
 export const toggleClock = (run: TrainingRunState, now: number): TrainingRunState => ({
   ...run,

@@ -1,7 +1,7 @@
-import { TrackDrawing } from "../maps/TrackDrawing";
 import type { TrainingApi } from "./training-api";
 import { partMissing, runName, runSession, type OutdoorRun } from "./run-session";
 import { averagePace, clockText, kilometres, paceText } from "./run-text";
+import { RouteMap } from "./RunRoute";
 import { TrainingSaveActions } from "./TrainingSaveActions";
 import { TrainingScreen } from "./TrainingScreen";
 
@@ -79,7 +79,7 @@ export function RunSummary({
             </p>
           ) : null}
           {segments.some((segment) => segment.length > 1) ? (
-            <TrackDrawing label="Your route" segments={segments} />
+            <RouteMap label="Your route" route={{ segments }} />
           ) : null}
           <p className="play-hint">{runName(run)}. The route stays on this phone.</p>
         </>

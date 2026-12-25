@@ -79,14 +79,3 @@ export const resultParts = ({ items, results }: Pick<TrainingSession, "items" | 
     ];
     return [{ name: itemName(item), done: done.join(", ") }];
   });
-
-/** Starts with one tap, no form. */
-export const READY_TRAININGS: readonly TrainingSetInput[] = [
-  { name: "Push-ups", items: [newItem("PUSH_UPS")], rounds: 3, restSeconds: 45 },
-  {
-    name: "Full body",
-    items: [newItem("PUSH_UPS"), newItem("SQUATS"), newItem("PLANK")],
-    rounds: 3,
-    restSeconds: 45,
-  },
-];
