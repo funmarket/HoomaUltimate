@@ -21,6 +21,12 @@ test("every picture named exists, is small, and none lies unused", () => {
     [...used].map((file) => file.slice("/training/".length)).sort(),
   );
   assert.equal(posesOf("EIGHT_COUNT", "MAN").length, 8);
+  for (const person of ["WOMAN", "MAN"] as const)
+    assert.deepEqual(
+      names.filter((name) => posesOf(name, person).length === 0).sort(),
+      ["JUMP_ROPE", "PULL_UPS", "RUN", "SPRINT", "STRETCH"],
+      "everything else is shown",
+    );
   assert.equal(isStanding(posesOf("SQUATS", "MAN")), true);
   assert.equal(isStanding(posesOf("PLANK", "WOMAN")), false);
 });

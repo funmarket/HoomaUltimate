@@ -324,7 +324,7 @@
 @media (max-height: 700px) {
   .training-run__pad:has(.exercise-figure) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-content: center;
     align-items: center;
     gap: 4px 12px;
@@ -354,7 +354,8 @@
   }
 
   .training-run__figure:not(:empty) ~ .training-run__number {
-    font-size: min(25vw, 17dvh, 110px);
+    /* The number takes the width it needs, up to "10:00"; the figure takes the rest. */
+    font-size: min(22vw, 17dvh, 100px);
   }
 }
 
