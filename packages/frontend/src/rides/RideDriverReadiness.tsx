@@ -47,7 +47,7 @@ function Readiness() {
           ? "Drivers need a Driver Card. You create it once."
           : "Confirm your number on your Driver Card. You do this once."}
       </p>
-      <Link className="ride-button" to="/profile/driver-card/register">
+      <Link className="ride-action hooma-touch-action" to="/profile/driver-card/register">
         {missing === "card" ? "Create your Driver Card" : "Confirm your number"}
       </Link>
     </section>
