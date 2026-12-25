@@ -1,0 +1,244 @@
+/* The Driver Card dialog and the licence-style card inside it. */
+
+.ride-driver-card-trigger {
+  margin-top: 0.5rem;
+}
+.ride-driver-card-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--hooma-palette-canvas) 78%, transparent);
+  backdrop-filter: blur(5px);
+}
+.ride-driver-card {
+  position: relative;
+  width: min(100%, 34rem);
+  max-height: min(88dvh, 48rem);
+  overflow: auto;
+  padding: 3.6rem 1rem 1rem;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 1.2rem;
+  color: var(--hooma-palette-text);
+  background: var(--hooma-palette-surface);
+  box-shadow: 0 1.5rem 5rem color-mix(in srgb, var(--hooma-palette-canvas) 48%, transparent);
+}
+.ride-driver-card-close {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 50%;
+  color: inherit;
+  background: var(--hooma-palette-raised);
+  font-size: 1.5rem;
+}
+.ride-driver-card-report {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--hooma-palette-outline);
+}
+.ride-driver-card-report label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+.ride-driver-card-report select,
+.ride-driver-card-report textarea {
+  width: 100%;
+  padding: 0.7rem;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 0.65rem;
+  color: inherit;
+  background: var(--hooma-palette-surface);
+}
+.ride-driver-card-report textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+@media (max-width: 360px) {
+  .ride-driver-card {
+    padding: 0.75rem;
+  }
+}
+
+/* A physical card: it keeps its own light paper in both themes. */
+.driver-licence {
+  --licence-paper: #f4f1ea;
+  --licence-ink: #10241c;
+  --licence-soft: #4c5a53;
+  --licence-rule: #c9c3b4;
+  --licence-green: #0f6b4a;
+  --licence-gold: #c9a45c;
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--licence-paper);
+  color: var(--licence-ink);
+  text-align: start;
+}
+
+.driver-licence__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 0 8px 14px;
+}
+
+.driver-licence__brand {
+  font-size: 1.3rem;
+  font-style: italic;
+  font-weight: 900;
+  border-bottom: 3px solid var(--licence-green);
+}
+
+.driver-licence__kind {
+  border-start-start-radius: 14px;
+  border-end-start-radius: 14px;
+  background: var(--licence-gold);
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.driver-licence__identity {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 0 14px 12px;
+}
+
+.driver-licence__face {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--licence-rule);
+  object-fit: cover;
+}
+
+.driver-licence__person {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  justify-items: start;
+}
+
+.driver-licence h2 {
+  margin: 0;
+  color: var(--licence-ink);
+  font-size: clamp(1.15rem, 7cqi, 1.6rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.driver-licence__verified {
+  border-radius: 999px;
+  background: var(--licence-green);
+  color: var(--licence-paper);
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.driver-licence__member {
+  color: var(--licence-soft);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.driver-licence__car {
+  width: 100%;
+  max-height: 110px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.driver-licence__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 14px;
+  border-top: 1px solid var(--licence-rule);
+}
+
+.driver-licence__stats > div {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  padding: 8px 2px;
+  text-align: center;
+}
+
+.driver-licence__stats > div + div {
+  border-inline-start: 1px solid var(--licence-rule);
+}
+
+.driver-licence__stats strong {
+  color: var(--licence-ink);
+  font-size: 1.35rem;
+}
+
+.driver-licence__stats span {
+  color: var(--licence-soft);
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.driver-licence__vehicle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 14px;
+  border-top: 1px solid var(--licence-rule);
+  padding: 10px 0 12px;
+  font-weight: 700;
+}
+
+.driver-licence__plate {
+  color: var(--licence-ink);
+  overflow: hidden;
+  border: 2px solid var(--licence-ink);
+  border-inline-start: 14px solid #1b4fa0;
+  border-radius: 6px;
+  background: #fff;
+  padding: 3px 12px;
+  font-size: 1.1rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.driver-licence__foot {
+  margin: 0;
+  background: var(--licence-ink);
+  color: var(--licence-paper);
+  padding: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.driver-licence-sides {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.driver-licence-sides img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  object-fit: cover;
+}

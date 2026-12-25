@@ -178,6 +178,7 @@ export type RideDriverReportInput = z.infer<typeof rideDriverReportInputSchema>;
 
 export const rideDriverCardSchema = z.object({
   driver: z.object({ displayName: z.string(), username: z.string() }),
+  verifiedDriver: z.boolean(),
   registrationComplete: z.boolean().nullable(),
   displayPolicyAccepted: z.boolean(),
   vehicle: z.object({

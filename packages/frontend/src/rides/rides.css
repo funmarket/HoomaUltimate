@@ -1,4 +1,6 @@
-.ride-page {
+/* Ride colours, shared by the page and by the Driver Card dialog that opens outside it. */
+.ride-page,
+.ride-driver-card-backdrop {
   --ride-bg: var(--app-bg);
   --ride-surface: var(--hooma-palette-surface);
   --ride-text: var(--app-text);
@@ -9,6 +11,9 @@
   --ride-lime: var(--hooma-palette-accent);
   --ride-sky-silver: var(--hooma-palette-info);
   --ride-pridi: "Pridi", Georgia, serif;
+}
+
+.ride-page {
   display: grid;
   gap: 16px;
   max-width: 980px;
@@ -842,136 +847,6 @@
     transparent
   );
 }
-.ride-driver-card-trigger {
-  margin-top: 0.5rem;
-}
-.ride-driver-card-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  background: color-mix(in srgb, var(--hooma-palette-canvas) 78%, transparent);
-  backdrop-filter: blur(5px);
-}
-.ride-driver-card {
-  position: relative;
-  width: min(100%, 34rem);
-  max-height: min(88dvh, 48rem);
-  overflow: auto;
-  padding: 1.35rem;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 1.2rem;
-  color: var(--hooma-palette-text);
-  background: var(--hooma-palette-surface);
-  box-shadow: 0 1.5rem 5rem color-mix(in srgb, var(--hooma-palette-canvas) 48%, transparent);
-}
-.ride-driver-card h2 {
-  margin: 0.25rem 2.5rem 0;
-  text-align: center;
-  font-size: clamp(1.35rem, 5vw, 1.9rem);
-}
-.ride-driver-card > .muted {
-  text-align: center;
-}
-.ride-driver-card-close {
-  position: absolute;
-  top: 0.7rem;
-  right: 0.7rem;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 50%;
-  color: inherit;
-  background: var(--hooma-palette-raised);
-  font-size: 1.5rem;
-}
-.ride-driver-card-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 1rem 0;
-  border-block: 1px solid var(--hooma-palette-outline);
-}
-.ride-driver-card-stats > div {
-  display: grid;
-  justify-items: center;
-  gap: 0.3rem;
-  padding: 0.8rem 0.3rem;
-  text-align: center;
-}
-.ride-driver-card-stats > div + div {
-  border-left: 1px solid var(--hooma-palette-outline);
-}
-.ride-driver-card-stats strong {
-  color: var(--hooma-palette-accent);
-  font-size: 1.5rem;
-}
-.ride-driver-card-stats span {
-  font-size: 0.78rem;
-}
-.ride-driver-card-vehicle {
-  margin: 1rem 0;
-  padding: 0.85rem;
-  border-radius: 0.8rem;
-  background: var(--hooma-palette-raised);
-  font-weight: 650;
-}
-.ride-driver-card-vehicle span {
-  color: var(--hooma-palette-muted);
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-.ride-driver-card-status {
-  color: var(--hooma-palette-accent);
-  font-weight: 650;
-}
-.ride-driver-card-photos {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
-}
-.ride-driver-card-photos img {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 0.7rem;
-  background: var(--hooma-palette-raised);
-}
-.ride-driver-card-report {
-  display: grid;
-  gap: 0.8rem;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--hooma-palette-outline);
-}
-.ride-driver-card-report label {
-  display: grid;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-}
-.ride-driver-card-report select,
-.ride-driver-card-report textarea {
-  width: 100%;
-  padding: 0.7rem;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 0.65rem;
-  color: inherit;
-  background: var(--hooma-palette-surface);
-}
-.ride-driver-card-report textarea {
-  min-height: 7rem;
-  resize: vertical;
-}
-@media (max-width: 360px) {
-  .ride-driver-card {
-    padding: 1rem;
-  }
-  .ride-driver-card-stats strong {
-    font-size: 1.25rem;
-  }
-}
-
 .ride-verified {
   margin: 0;
   color: var(--hooma-palette-accent);

@@ -21,6 +21,7 @@ function json(value: unknown, status = 200): Response {
 function card(name: string, plate: string): RideDriverCard {
   return {
     driver: { displayName: name, username: "fixture-driver" },
+    verifiedDriver: true,
     registrationComplete: true,
     displayPolicyAccepted: true,
     vehicle: { source: "REGISTERED", make: "Fixture", model: "Vehicle", year: 2020, color: "blue" },
@@ -131,7 +132,7 @@ test("account change closes the same private Driver Card and discards a delayed 
     const view = t.render(t.element(account));
     t.fireEvent.click(view.getByRole("button", { name: "Driver Card" }));
     await view.findByText("Driver A");
-    assert.ok(view.getByText("Plate · A-PRIVATE"));
+    assert.ok(view.getByText("A-PRIVATE"));
     assert.ok(view.getByAltText("front approved display"));
     t.fireEvent.click(view.getByRole("button", { name: "Close Driver Card" }));
     t.fireEvent.click(view.getByRole("button", { name: "Driver Card" }));
@@ -139,7 +140,7 @@ test("account change closes the same private Driver Card and discards a delayed 
     account = "account-b";
     view.rerender(t.element(account));
     assert.equal(view.queryByRole("dialog"), null);
-    assert.equal(view.queryByText("Plate · A-PRIVATE"), null);
+    assert.equal(view.queryByText("A-PRIVATE"), null);
     assert.ok(obsoleteSignal?.aborted);
     t.fireEvent.click(view.getByRole("button", { name: "Driver Card" }));
     await view.findByText("Not authorized");
@@ -148,7 +149,7 @@ test("account change closes the same private Driver Card and discards a delayed 
       await obsolete.promise;
     });
     assert.equal(view.queryByText("Obsolete Driver A"), null);
-    assert.equal(view.queryByText("Plate · A-STALE"), null);
+    assert.equal(view.queryByText("A-STALE"), null);
     assert.equal(view.queryByAltText("front approved display"), null);
     assert.ok(view.getByText("Not authorized"));
   } finally {
@@ -183,9 +184,9 @@ test("an aborted read cannot replace a fresh card when the same context is reope
       obsolete.resolve(json(card("Obsolete Driver", "OLD-PLATE")));
       await obsolete.promise;
     });
-    assert.ok(view.getByText("Plate · CURRENT-PLATE"));
+    assert.ok(view.getByText("CURRENT-PLATE"));
     assert.equal(view.queryByText("Obsolete Driver"), null);
-    assert.equal(view.queryByText("Plate · OLD-PLATE"), null);
+    assert.equal(view.queryByText("OLD-PLATE"), null);
   } finally {
     t.close();
   }
@@ -232,7 +233,7 @@ for (const scenario of [
       t.fireEvent.click(view.getByRole("button", { name: "Driver Card" }));
       await view.findByText("Driver B");
       assert.equal(view.queryByText("Driver A"), null);
-      assert.equal(view.queryByText("Plate · A-PRIVATE"), null);
+      assert.equal(view.queryByText("A-PRIVATE"), null);
       await t.act(async () => {
         obsoleteReport.resolve(json({ status: "SUBMITTED" }, 201));
         await obsoleteReport.promise;
@@ -251,7 +252,7 @@ for (const scenario of [
         { category: "DANGEROUS_DRIVING", description: "Current commitment report" },
       ]);
       assert.equal(view.queryByRole("button", { name: "Report driver" }), null);
-      assert.ok(view.getByText("Plate · B-PRIVATE"));
+      assert.ok(view.getByText("B-PRIVATE"));
     } finally {
       t.close();
     }
@@ -327,14 +328,14 @@ test("My Rides discards the previous card when a refreshed seat has a new commit
     t.fireEvent.click(await view.findByRole("tab", { name: /My Trips/ }));
     await view.findByText("First trip");
     t.fireEvent.click(view.getByRole("button", { name: "Driver Card" }));
-    await view.findByText("Plate · OLD-PLATE");
+    await view.findByText("OLD-PLATE");
     rebooked = true;
     t.dom.window.document.dispatchEvent(new t.dom.window.Event("visibilitychange"));
     await view.findByText("Rebooked trip");
     assert.equal(view.queryByRole("dialog"), null);
-    assert.equal(view.queryByText("Plate · OLD-PLATE"), null);
+    assert.equal(view.queryByText("OLD-PLATE"), null);
     t.fireEvent.click(view.getByRole("button", { name: "Driver Card" }));
-    await view.findByText("Plate · NEW-PLATE");
+    await view.findByText("NEW-PLATE");
   } finally {
     t.close();
   }
