@@ -9,11 +9,7 @@ import {
   type RideDriverRegistration,
   type RideDriverRegistrationSlot,
 } from "@hooma/contracts/rides";
-import {
-  CarIcon,
-  type createProfileApi,
-  type createRideApi,
-} from "@hooma/frontend/profile";
+import { CarIcon, type createProfileApi, type createRideApi } from "@hooma/frontend/profile";
 import { DriverRegistrationPhotoTile } from "./DriverRegistrationPhotoTile";
 import { DriverRegistrationProgress } from "./DriverRegistrationProgress";
 import { DriverRegistrationContact } from "./DriverRegistrationContact";
