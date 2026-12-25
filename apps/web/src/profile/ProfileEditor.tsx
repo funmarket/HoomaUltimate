@@ -14,7 +14,7 @@ import {
   useHoomaFrontend,
   type createProfileApi,
 } from "@hooma/frontend/profile";
-import { formatFootballSkill } from "./PassportHeader";
+import { formatFootballSkill } from "./passport-labels";
 import { DriverRegistrationVisibility } from "./DriverRegistrationPreferences";
 import { ProfileDrivePanel } from "./ProfileDrivePanel";
 import { AthleteIdentityCard } from "./AthleteIdentityCard";

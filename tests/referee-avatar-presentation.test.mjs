@@ -15,7 +15,7 @@ for (const [name, component, stylesheet, selector, avatarSize] of [
   ],
   [
     "Profile referee card",
-    "apps/web/src/profile/ProfilePage.tsx",
+    "apps/web/src/profile/passport/PassportReferee.tsx",
     "apps/web/src/profile/profile.css",
     ".referee-profile-card__identity",
     "3rem",

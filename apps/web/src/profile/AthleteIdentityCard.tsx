@@ -10,7 +10,7 @@ import {
   SportingHudPortrait,
   useHoomaFrontend,
 } from "@hooma/frontend/profile";
-import { formatPassportLabel } from "./PassportHeader";
+import { formatPassportLabel } from "./passport-labels";
 
 export function AthleteIdentityCard({
   presentation,

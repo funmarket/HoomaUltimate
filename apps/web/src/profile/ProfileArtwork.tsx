@@ -1,7 +1,7 @@
 import { useProfileText } from "./use-profile-text";
 import type { ReactNode } from "react";
 import type { ProfileIdentity } from "@hooma/contracts/profile";
-import { passportIdentityLabel } from "./PassportHeader";
+import { passportIdentityLabel } from "./passport-labels";
 
 type ProfileIconName =
   | ProfileIdentity
@@ -9,7 +9,6 @@ type ProfileIconName =
   | "identity"
   | "shield"
   | "card"
-  | "passport"
   | "rating"
   | "eye"
   | "plate"
@@ -27,8 +26,6 @@ const paths: Record<ProfileIconName, string> = {
   identity: "m12 2 10 5-10 5L2 7l10-5Zm10 10-10 5-10-5m20 5-10 5-10-5",
   shield: "m12 22 5-3a8 8 0 0 0 4-7V5l-9-3-9 3v7a8 8 0 0 0 4 7l5 3Zm-4-10 3 3 5-6",
   card: "M3 5h18v14H3V5Zm12 5h3m-3 4h3M7 15c0-3 5-3 5 0m-2.5-4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z",
-  passport:
-    "M5 2h14v20H5V2Zm7 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 0c-3 2-3 8 0 10 3-2 3-8 0-10Zm-5 5h10",
   rating: "M3 18a9 9 0 1 1 18 0H3Zm9-3 4-5",
   eye: "M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Zm10-2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z",
   plate: "M2 6h20v12H2V6Zm4 6h2m3 0h2m3 0h2",
@@ -59,7 +56,7 @@ export function ProfileStadiumHeading({
   back,
 }: {
   title: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   back?: ReactNode;
 }) {
   return (
@@ -74,7 +71,7 @@ export function ProfileStadiumHeading({
       {back}
       <div>
         {title}
-        <p>{children}</p>
+        {children ? <p>{children}</p> : null}
       </div>
     </header>
   );
@@ -82,28 +79,13 @@ export function ProfileStadiumHeading({
 
 export function ProfileCrest() {
   return (
-    <svg className="profile-crest" viewBox="0 0 72 76" aria-hidden="true" fill="none">
-      <path
-        d="M36 5 61 13v23c0 15-11 26-25 33C22 62 11 51 11 36V13L36 5Z"
-        fill="currentColor"
-        fillOpacity=".12"
-        stroke="currentColor"
-        strokeWidth="2"
-      />
-      <path d="m36 10 20 7v19c0 12-8 22-20 28-12-6-20-16-20-28V17l20-7Z" stroke="currentColor" />
-      <path
-        d="M29 36h14m-13-5v19m12-19v19m-15 0h6m6 0h6m-18-19h6m6 0h6"
-        stroke="currentColor"
-        strokeWidth="3"
-      />
-      <path d="m36 16 2 4 4 .6-3 3 .7 4-3.7-2-3.7 2 .7-4-3-3 4-.6 2-4Z" fill="currentColor" />
-      <path
-        d="M7 31c-5 17 4 34 20 38m38-38c5 17-4 34-20 38M5 41l5 4m-4 5 7 4m-3 4 8 4m49-21-5 4m4 5-7 4m3 4-8 4"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
+    <img
+      className="profile-crest"
+      src="/brand/hooma-play-more.webp"
+      width="239"
+      height="240"
+      alt=""
+    />
   );
 }
 

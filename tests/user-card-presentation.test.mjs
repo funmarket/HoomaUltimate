@@ -23,7 +23,10 @@ test("the HOOMA User Card contains scrolling without clipping modal content", as
     /\.user-card__actions\s*\{[^}]*grid-template-columns:\s*minmax\(0, 0.5fr\) minmax\(0, 1fr\)/s,
   );
   assert.match(css, /border-radius:\s*3px 12px 3px 12px/);
-  assert.match(sheet, /\{action \? \(\s*<p className="user-card__profile-link">/);
+  assert.match(
+    sheet,
+    /\{action && showProfileLink \? \(\s*<p className="user-card__profile-link">/,
+  );
   assert.match(sheet, /className="user-card__primary" to=\{profileHref\} onClick=\{onClose\}/);
   assert.match(css, /overscroll-behavior:\s*contain/);
   assert.doesNotMatch(
@@ -72,13 +75,9 @@ test("the approved card puts green Goals between Attended and No-shows without f
   assert.match(css, /\[data-stat="goals"\]\s*\{\s*--uc-ribbon:\s*#13633b;/);
 });
 
-test("all score surfaces display the canonical seed even before recorded outcomes", async () => {
-  const [full, privateProfile] = await Promise.all([
-    read("apps/web/src/profile/PublicProfilePage.tsx"),
-    read("apps/web/src/profile/ProfilePage.tsx"),
-  ]);
-  assert.match(full, /hoomaScore=\{profile\.player\?\.overallRating \?\? null\}/);
-  assert.match(privateProfile, /<strong>\{records\.hoomaScore\}<\/strong>/);
+test("the Passport shows the owner's canonical score", async () => {
+  const records = await read("apps/web/src/profile/passport/FootballRecords.tsx");
+  assert.match(records, /<strong>\{records\.hoomaScore\}<\/strong>/);
 });
 
 test("player-card labels live in the shared catalogs for all seven languages", async () => {

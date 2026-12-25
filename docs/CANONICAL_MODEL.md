@@ -1128,7 +1128,7 @@ packages/frontend/src/arena -> arena-path.ts writes every /arena address
 
 ## Athlete Passport
 
-- `ArenaAthletePassport` holds only what the athlete typed. Name, username and account photo are read from Identity and sports from `ArenaEnrollment`; they are never copied.
+- `ArenaAthletePassport` holds only what the athlete typed. Name, username and account photo are read from Identity and sports from `ArenaEnrollment`; they are never copied. The Gladiator card shows the Passport photo when there is one, otherwise the account photo.
 - `ArenaPassportService` is the only reader and writer. A public read needs `shownAt` and an account that is neither banned nor closed; the pictures are checked the same way on every request. Everything answers `no-store`.
 - `birthDate` never leaves the owner's own answer. Others receive `age` only when `showAge` is set, and height and weight only when `showMeasurements` is set. With a birth date under 18, age, height, weight and city are withheld whatever the switches say.
 - Personal bests are kept per sport and shown only for sports still in the enrollment. They are self-reported and separate from `ArenaChallengeResultProposal`.

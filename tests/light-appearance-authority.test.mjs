@@ -433,7 +433,7 @@ test("Shell chrome uses palette surfaces and unmigrated domains retain their Lig
     ".place-page",
     ".requests-page",
     ".gear-up-page",
-    ".public-profile-page",
+    ".profile-page",
     ".admin-control-room",
   ]) {
     assert.ok(light.includes(selector), `missing complete Light Mode owner: ${selector}`);
@@ -510,17 +510,12 @@ test("Hire adopts the Rev47 touch controls without changing legacy palette defau
   );
 });
 
-test("Light preserves the premium dark Passport card and stats treatment", async () => {
+test("the one Passport page follows the theme and leaves no old public card behind", async () => {
   const [profile, light] = await Promise.all([readFile(profileCss, "utf8"), lightSources]);
 
-  assert.doesNotMatch(profile, /\.public-profile-hero\b/);
-  assert.match(profile, /\.hooma-passport-card\s*\{[\s\S]*background:\s*#070808/);
-  assert.match(profile, /\.hooma-passport-card h1\s*\{[\s\S]*color:\s*#fff/);
-  assert.match(profile, /\.hooma-passport-card__handle\s*\{[\s\S]*color:\s*#5ce1ff/);
-  assert.match(profile, /\.hooma-passport-card__ovr\s*\{[\s\S]*color:\s*#ffd200/);
-  assert.match(profile, /\.hooma-passport-stats\s*\{[\s\S]*background:\s*#0b0b0b/);
-  assert.doesNotMatch(light, /\.hooma-passport-card\s*\{/);
-  assert.doesNotMatch(light, /\.hooma-passport-stats\s*[,\{]/);
+  assert.doesNotMatch(profile, /\.(public-profile-|hooma-passport-|profile-field-stage)/);
+  assert.match(profile, /:root\[data-theme="light"\] \.profile-home-identity__member\s*\{/);
+  assert.match(light, /\.profile-page/);
 });
 
 test("Light shared section titles retain HOOMA gold", async () => {
@@ -536,9 +531,6 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
   const light = await lightSources;
   const protectedMediaSurfaces = new Set([
     "hooma-membership.css: .hooma-member-avatar",
-    "profile.css: .hooma-passport-card",
-    "profile.css: .hooma-passport-card__photo",
-    "profile.css: .hooma-passport-stats",
     "athletes-photo-board.css: .athletes-photo-board__delete",
     "athletes-photo-board.css: .athletes-photo-board__delete-confirm",
     "athletes-photo-board.css: .athletes-photo-board__delete-error",

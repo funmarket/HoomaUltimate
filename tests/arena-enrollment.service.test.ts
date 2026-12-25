@@ -45,6 +45,7 @@ test("withdrawal clears private sports, and the same account can enroll again", 
     nickname: null,
     sports: [],
     shown: false,
+    photoUrl: null,
     updatedAt: null,
   });
   assert.equal(getRecord(), null);
