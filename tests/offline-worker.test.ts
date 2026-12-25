@@ -133,6 +133,10 @@ test("a signal too weak to open Arena counts as none; other pages wait for it", 
 test("an exercise picture is kept once it was shown, and no other", async () => {
   const { state, worker } = await kept();
   const picture = "/training/woman-stand.webp";
+  // The site answers a file it does not have with its page: that is not this picture.
+  state.network = () => new Response("page", { headers: { "content-type": "text/html" } });
+  assert.equal(await (await worker.ask(picture))!.text(), "page");
+  state.network = () => new Response("new", { headers: { "content-type": "image/webp" } });
   assert.equal(await (await worker.ask(picture))!.text(), "new");
   state.network = gone;
   assert.equal(await (await worker.ask(picture))!.text(), "new");

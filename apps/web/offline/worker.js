@@ -69,7 +69,7 @@ async function picture(request, path) {
   const copy = await kept(path);
   if (copy) return copy;
   const answer = await fetch(request);
-  if (answer.ok) {
+  if (answer.ok && answer.headers.get("content-type")?.startsWith("image/")) {
     const store = (await caches.open(CACHE)).put(path, answer.clone());
     // A full phone still shows the picture.
     await store.catch(() => undefined);
