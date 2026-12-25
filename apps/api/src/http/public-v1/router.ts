@@ -11,6 +11,7 @@ import { createDiscoveryPublicRouter } from "../../modules/discovery/http/discov
 import { createRefereeInvitePublicRouter } from "../../modules/officiating/http/referee-invite.routes.js";
 import { createEventSharePublicRouter } from "../../modules/events/http/event-share.routes.js";
 import { createEventPublicRouter } from "../../modules/events/http/event.routes.js";
+import { createArenaPublicRouter } from "../../modules/arena/http/arena-public.routes.js";
 import { createGamerPublicRouter } from "../../modules/gamers/http/gamer.routes.js";
 import {
   createIdentityProfilePublicRouter,
@@ -139,6 +140,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
       config,
     ),
   );
+  router.use("/arena", createArenaPublicRouter(container.arenaPublicService));
   router.use("/gamers", createGamerPublicRouter(container.gamerService));
   router.use("/play", createPlayPublicRouter(container.playService));
   router.use("/tournaments", createTournamentPublicRouter(container.tournamentService));

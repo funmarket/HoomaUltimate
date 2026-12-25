@@ -7,6 +7,7 @@ import type {
   ArenaEnrollmentRepository,
   ArenaEnrollmentRecord,
 } from "./arena-enrollment.repository.js";
+import { ArenaChallengeError } from "../domain/arena-challenge-error.js";
 
 function enrollmentResponse(record: ArenaEnrollmentRecord | null): ArenaEnrollment {
   return arenaEnrollmentSchema.parse(
@@ -15,9 +16,10 @@ function enrollmentResponse(record: ArenaEnrollmentRecord | null): ArenaEnrollme
           enrolled: true,
           nickname: record.nickname,
           sports: record.sports,
+          shown: record.shown,
           updatedAt: record.updatedAt.toISOString(),
         }
-      : { enrolled: false, nickname: null, sports: [], updatedAt: null },
+      : { enrolled: false, nickname: null, sports: [], shown: false, updatedAt: null },
   );
 }
 
@@ -32,6 +34,14 @@ export class ArenaEnrollmentService {
     const sports = [...new Set(input.sports)];
     const nickname = input.nickname?.trim() || null;
     return enrollmentResponse(await this.repository.saveSports(userId, sports, nickname));
+  }
+
+  async setShown(userId: string, shown: boolean): Promise<ArenaEnrollment> {
+    const record = await this.repository.setShown(userId, shown);
+    if (!record) {
+      throw new ArenaChallengeError(409, "ARENA_ENROLLMENT_REQUIRED", "Choose your sports first");
+    }
+    return enrollmentResponse(record);
   }
 
   async withdrawMine(userId: string): Promise<ArenaEnrollment> {

@@ -2,6 +2,7 @@ import type { AthletesSport } from "@hooma/contracts/athletes";
 import type {
   ArenaChallengeRuleSet,
   ArenaChallengeStatus,
+  ArenaChallengeVisibility,
   ArenaResultProposalStatus,
   ArenaRivalrySummary,
 } from "@hooma/contracts/arena";
@@ -28,6 +29,7 @@ export type ArenaChallengeRecord = {
   challengerUserId: string;
   challengedUserId: string;
   status: ArenaChallengeStatus;
+  visibility: ArenaChallengeVisibility;
   challengerNickname: string | null;
   challengedNickname: string | null;
   challengerEnrolled: boolean;
@@ -52,6 +54,7 @@ export interface ArenaChallengeRepository {
     sport: AthletesSport;
     ruleSet: ArenaChallengeRuleSet;
     amount: number | null;
+    visibility: ArenaChallengeVisibility;
     startsAt: Date | null;
     place: string | null;
     now: Date;
@@ -82,8 +85,12 @@ export interface ArenaChallengeRepository {
     challengeId: string;
     actorUserId: string;
     action: "ACCEPT" | "DECLINE" | "CANCEL";
+    /** Read when accepting: the challenge stays public only when this is PUBLIC too. */
+    visibility: ArenaChallengeVisibility;
     now: Date;
   }): Promise<ArenaChallengeRecord | null>;
+  /** One way, by either athlete, at any time. */
+  makePrivate(challengeId: string, actorUserId: string): Promise<ArenaChallengeRecord | null>;
   submitResult(input: {
     challengeId: string;
     actorUserId: string;

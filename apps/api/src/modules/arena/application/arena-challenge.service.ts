@@ -9,6 +9,7 @@ import {
   type ArenaChallengeCreate,
   type ArenaChallengePage,
   type ArenaChallengeStatus,
+  type ArenaChallengeVisibility,
   type ArenaResultProposalRespond,
 } from "@hooma/contracts/arena";
 import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
@@ -56,6 +57,7 @@ export class ArenaChallengeService {
       startsAt: record.startsAt?.toISOString() ?? null,
       place: record.place,
       status: record.status,
+      visibility: record.visibility,
       viewerRole: viewerId === record.challengerUserId ? "CHALLENGER" : "CHALLENGED",
       challenger: {
         username: challenger.username,
@@ -177,6 +179,7 @@ export class ArenaChallengeService {
       sport,
       ruleSet: input.ruleSet,
       amount: input.amount,
+      visibility: input.visibility,
       ...this.meeting(input),
     });
     if (record === "SPORT_MISSING") {
@@ -196,13 +199,30 @@ export class ArenaChallengeService {
     return this.serialize(record, viewerId);
   }
 
-  async transition(viewerId: string, challengeId: string, action: "ACCEPT" | "DECLINE" | "CANCEL") {
+  async transition(
+    viewerId: string,
+    challengeId: string,
+    action: "ACCEPT" | "DECLINE" | "CANCEL",
+    visibility: ArenaChallengeVisibility = "PRIVATE",
+  ) {
     const record = await this.repository.transitionPending({
       challengeId,
       actorUserId: viewerId,
       action,
+      visibility,
       now: this.now(),
     });
+    if (!record)
+      throw new ArenaChallengeError(
+        409,
+        "ARENA_CHALLENGE_STATE_CONFLICT",
+        "Challenge action is unavailable",
+      );
+    return this.serialize(record, viewerId);
+  }
+
+  async makePrivate(viewerId: string, challengeId: string) {
+    const record = await this.repository.makePrivate(challengeId, viewerId);
     if (!record)
       throw new ArenaChallengeError(
         409,

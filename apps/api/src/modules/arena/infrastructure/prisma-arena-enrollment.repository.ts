@@ -6,6 +6,21 @@ import type {
   ArenaEnrollmentRepository,
 } from "../application/arena-enrollment.repository.js";
 
+function mapEnrollment(enrollment: {
+  nickname: string | null;
+  sports: Array<{ sport: string }>;
+  shownAt: Date | null;
+  updatedAt: Date;
+}): ArenaEnrollmentRecord {
+  return {
+    enrolled: true,
+    nickname: enrollment.nickname,
+    sports: enrollment.sports.map(({ sport }) => sport as AthletesSport),
+    shown: enrollment.shownAt !== null,
+    updatedAt: enrollment.updatedAt,
+  };
+}
+
 export class PrismaArenaEnrollmentRepository implements ArenaEnrollmentRepository {
   constructor(private readonly database: PrismaClient) {}
 
@@ -14,13 +29,7 @@ export class PrismaArenaEnrollmentRepository implements ArenaEnrollmentRepositor
       where: { userId, withdrawnAt: null },
       include: { sports: { orderBy: { sport: "asc" } } },
     });
-    if (!enrollment) return null;
-    return {
-      enrolled: true,
-      nickname: enrollment.nickname,
-      sports: enrollment.sports.map(({ sport }) => sport as AthletesSport),
-      updatedAt: enrollment.updatedAt,
-    };
+    return enrollment && mapEnrollment(enrollment);
   }
 
   async saveSports(
@@ -44,12 +53,16 @@ export class PrismaArenaEnrollmentRepository implements ArenaEnrollmentRepositor
       });
     });
 
-    return {
-      enrolled: true,
-      nickname: enrollment.nickname,
-      sports: enrollment.sports.map(({ sport }) => sport as AthletesSport),
-      updatedAt: enrollment.updatedAt,
-    };
+    return mapEnrollment(enrollment);
+  }
+
+  async setShown(userId: string, shown: boolean): Promise<ArenaEnrollmentRecord | null> {
+    // Conditional, so a choice that meets a withdrawal cannot show someone who left.
+    await this.database.arenaEnrollment.updateMany({
+      where: { userId, withdrawnAt: null, shownAt: shown ? null : { not: null } },
+      data: { shownAt: shown ? new Date() : null },
+    });
+    return this.findActiveByUserId(userId);
   }
 
   async withdraw(userId: string): Promise<void> {
@@ -61,9 +74,18 @@ export class PrismaArenaEnrollmentRepository implements ArenaEnrollmentRepositor
       const now = new Date();
       await transaction.arenaEnrollment.update({
         where: { id: enrollment.id },
-        data: { withdrawnAt: now, nickname: null },
+        data: { withdrawnAt: now, nickname: null, shownAt: null },
       });
       await transaction.arenaEnrollmentSport.deleteMany({ where: { enrollmentId: enrollment.id } });
+      // In one order, so two rivals leaving together cannot block each other.
+      await transaction.$executeRaw`
+        UPDATE "ArenaChallenge" SET "visibility" = 'PRIVATE' WHERE "id" IN (
+          SELECT "id" FROM "ArenaChallenge"
+          WHERE "visibility" = 'PUBLIC'
+            AND (${userId} IN ("challengerUserId", "challengedUserId"))
+          ORDER BY "id" FOR UPDATE
+        )
+      `;
       const pending = await transaction.arenaChallenge.findMany({
         where: {
           status: "PENDING",

@@ -18,12 +18,39 @@ export const arenaEnrollmentSchema = z.object({
   enrolled: z.boolean(),
   nickname: z.string().max(100).nullable(),
   sports: z.array(athletesSportSchema).max(ATHLETES_SPORTS.length),
+  /** Listed in Gladiators for everyone. */
+  shown: z.boolean().default(false),
   updatedAt: z.string().datetime().nullable(),
 });
+
+export const arenaEnrollmentShownSchema = z.object({ shown: z.boolean() }).strict();
 
 export type ArenaEnrollmentUpdate = z.infer<typeof arenaEnrollmentUpdateSchema>;
 export type ArenaEnrollment = z.infer<typeof arenaEnrollmentSchema>;
 
+/** What anyone may know of an athlete who chose to be shown. */
+export const arenaAthleteSchema = z
+  .object({
+    username: z.string().min(1),
+    displayName: z.string().min(1),
+    photoUrl: z.string().nullable(),
+    nickname: z.string().max(100).nullable(),
+    sports: z.array(athletesSportSchema),
+  })
+  .strict();
+export const arenaAthletePageSchema = z.object({
+  items: z.array(arenaAthleteSchema),
+  nextCursor: z.string().min(1).max(512).nullable(),
+});
+export const arenaAthleteQuerySchema = z.object({
+  sport: athletesSportSchema.optional(),
+  cursor: z.string().max(512).optional(),
+});
+export type ArenaAthlete = z.infer<typeof arenaAthleteSchema>;
+export type ArenaAthletePage = z.infer<typeof arenaAthletePageSchema>;
+
+/** PUBLIC shows the two athletes, the challenge and its result. Never the time or place. */
+export const arenaChallengeVisibilitySchema = z.enum(["PRIVATE", "PUBLIC"]);
 export const arenaChallengeRuleSetSchema = z.enum(ARENA_RULE_SET_IDS);
 export const arenaChallengeStatusSchema = z.enum([
   "PENDING",
@@ -67,6 +94,7 @@ export const arenaChallengeSchema = z.object({
   startsAt: z.string().datetime().nullable(),
   place: z.string().max(120).nullable(),
   status: arenaChallengeStatusSchema,
+  visibility: arenaChallengeVisibilitySchema.default("PRIVATE"),
   viewerRole: z.enum(["CHALLENGER", "CHALLENGED"]),
   challenger: arenaChallengeParticipantSchema,
   challenged: arenaChallengeParticipantSchema,
@@ -105,6 +133,7 @@ export const arenaChallengeCreateSchema = z
     username: z.string().trim().min(1).max(32),
     ruleSet: arenaChallengeRuleSetSchema,
     amount: z.number().int().positive().nullable(),
+    visibility: arenaChallengeVisibilitySchema.default("PRIVATE"),
     ...arenaMeetingFields,
   })
   .refine(
@@ -114,6 +143,10 @@ export const arenaChallengeCreateSchema = z
     },
     { path: ["amount"], message: "Choose one of the offered distances or rounds" },
   );
+/** The invited athlete's own choice. Saying nothing keeps the challenge between the two. */
+export const arenaChallengeAcceptSchema = z.object({
+  visibility: arenaChallengeVisibilitySchema.default("PRIVATE"),
+});
 /** Another time or place for a challenge you received. Sport and amount stay as they were. */
 export const arenaChallengeCounterSchema = z
   .object(arenaMeetingFields)
@@ -130,6 +163,7 @@ export const arenaResultProposalRespondSchema = z.object({
 });
 
 export type ArenaChallengeRuleSet = z.infer<typeof arenaChallengeRuleSetSchema>;
+export type ArenaChallengeVisibility = z.infer<typeof arenaChallengeVisibilitySchema>;
 export type ArenaChallengeStatus = z.infer<typeof arenaChallengeStatusSchema>;
 export type ArenaResultProposalStatus = z.infer<typeof arenaResultProposalStatusSchema>;
 export type ArenaChallengeParticipant = z.infer<typeof arenaChallengeParticipantSchema>;
