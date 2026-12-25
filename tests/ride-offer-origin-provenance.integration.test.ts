@@ -4,6 +4,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { seedDriverCard } from "./helpers/ride-driver-card.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride origin provenance tests");
@@ -89,6 +90,7 @@ test("an unrelated Offer edit keeps a canonical Place or Event origin, and an ex
   const base = `http://127.0.0.1:${address.port}`;
 
   const driver = await register(base, driverName);
+  await seedDriverCard(db, driver.userId);
   const place = await db.place.create({
     data: {
       slug: `origin-place-${suffix}`,

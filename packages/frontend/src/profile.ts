@@ -1,5 +1,7 @@
 export * from "./profile-api";
 export * from "./rides/api";
+export { RidePhoneVerify } from "./rides/RidePhoneVerify";
+export { createRidePhoneApi } from "./rides/ride-phone-api";
 export * from "./teams/TeamOffersPanel";
 export * from "./pitch/PitchYellowCard";
 export * from "./user-photo";

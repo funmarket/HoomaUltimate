@@ -1214,13 +1214,14 @@ Approved requirements include:
 
 Phone numbers (owner decision, 24 December 2026):
 
-- a driver verifies a number before offering a Ride or answering a request; passengers may verify;
+- offering a Ride or answering a request needs a finished Driver Card (vehicle, agreement and the six registration photos);
+- the Driver Card cannot be completed without a confirmed number; a driver confirms it once, on the Driver Card, not before each Ride; it is shown on their own profile as the call-back number; passengers may verify;
 - verification is free for HOOMA: the member sends HOOMA a one-time code over WhatsApp;
 - after verifying, the member sees "HOOMA VERIFIED"; HOOMA's own number is not written in the app;
 - once a Ride is accepted the passenger sees the driver's number, and the driver sees the passenger's only if the passenger shares it;
-- a driver may choose to show the number to signed-in members while the Offer is open;
+- only an accepted passenger sees the driver's number; a driver cannot publish it;
 - a cancelled or expired Ride, or one more than a day past departure, shows no numbers;
-- nothing is enforced until the WhatsApp settings are configured.
+- the number is not enforced until the WhatsApp settings are configured; the Driver Card always is.
 
 Ride is explicitly authorized for a durable Rides-owned domain, persistence, API and frontend vertical slice. Ride has exactly one canonical domain: Matchday Ride and Anywhere Ride are user-facing contexts over the same Ride offers, requests, participation, meeting-point, waypoint and vehicle-photo model. The canonical context values are `MATCHDAY` and `GENERAL`; user-facing `GENERAL` wording is Anywhere Ride.
 

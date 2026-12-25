@@ -14,7 +14,7 @@ import { OfferSaved } from "./offer-form/OfferSaved";
 import { OfferVehicleFields } from "./offer-form/OfferVehicleFields";
 import { useOfferVehicle } from "./offer-form/useOfferVehicle";
 import { RideStepFlow } from "./RideStepFlow";
-import { RidePhoneVerify } from "./RidePhoneVerify";
+import { RideDriverReadiness } from "./RideDriverReadiness";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import {
   RideCompensationFields,
@@ -325,7 +325,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
             {offerCopy.purpose}{" "}
             <Link to={`/rides/offers${contextQuery(rideContext)}`}>View offers</Link>
           </p>
-          <RidePhoneVerify reason="driver" />
+          <RideDriverReadiness />
           {routeFields}
         </PlayStep>
         <PlayStep id="when" title="When and how many seats?">

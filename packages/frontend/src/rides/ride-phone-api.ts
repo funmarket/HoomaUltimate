@@ -32,8 +32,6 @@ export function createRidePhoneApi(transport: HoomaTransport) {
         `${ride(kind, id)}/contacts`,
         signal ? { signal } : undefined,
       ),
-    showToMembers: (offerId: string, share: boolean) =>
-      choose(`${ride("offers", offerId)}/phone-visibility`, share),
     shareWithDriver: (kind: "offers" | "requests", id: string, share: boolean) =>
       choose(`${ride(kind, id)}/phone-share`, share),
   };

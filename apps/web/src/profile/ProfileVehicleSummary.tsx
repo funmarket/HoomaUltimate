@@ -5,6 +5,7 @@ import {
   CarIcon,
   ChevronRightIcon,
   createRideApi,
+  createRidePhoneApi,
   useHoomaFrontend,
 } from "@hooma/frontend/profile";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
@@ -17,6 +18,18 @@ export function ProfileVehicleSummary({ showStatus }: { showStatus: boolean }) {
   const [error, setError] = useState(false);
   const [photo, setPhoto] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [phone, setPhone] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void createRidePhoneApi(transport)
+      .status(controller.signal)
+      .then(
+        (status) => setPhone(status.phone),
+        () => undefined,
+      );
+    return () => controller.abort();
+  }, [transport]);
 
   useEffect(() => {
     let active = true;
@@ -87,6 +100,7 @@ export function ProfileVehicleSummary({ showStatus }: { showStatus: boolean }) {
             </Link>
           )}
           {vehicle ? <p>{[vehicle.year, vehicle.color].filter(Boolean).join(" • ")}</p> : null}
+          {phone ? <p>Call-back number: {phone}</p> : null}
         </div>
       </div>
       {showStatus ? (

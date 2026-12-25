@@ -5,6 +5,7 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
+import { seedDriverCard } from "./helpers/ride-driver-card.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for Ride phone integration tests");
@@ -142,7 +143,11 @@ test("a driver must verify, and each number is shown only to the people entitled
       compensationTerms: { type: "FREE" },
     };
 
-    // Driving needs a verified number; asking for a Ride does not.
+    // Driving needs a finished Driver Card and then a confirmed number; asking for a Ride needs neither.
+    const cardless = await driver.call("POST", "rides/offers", offer);
+    assert.equal(cardless.status, 409);
+    assert.match(await cardless.text(), /RIDE_DRIVER_REGISTRATION_INCOMPLETE/);
+    await seedDriverCard(db, driver.userId);
     const refused = await driver.call("POST", "rides/offers", offer);
     assert.equal(refused.status, 403);
     assert.match(await refused.text(), /RIDE_DRIVER_PHONE_REQUIRED/);
@@ -153,6 +158,11 @@ test("a driver must verify, and each number is shown only to the people entitled
       (await driver.call("POST", `rides/requests/${requestId}/responses`, {})).status,
       403,
     );
+
+    // The Driver Card application itself cannot be completed without a confirmed number.
+    const completion = await driver.call("POST", "rides/driver-profile/registration/complete", {});
+    assert.equal(completion.status, 403);
+    assert.match(await completion.text(), /RIDE_DRIVER_PHONE_REQUIRED/);
 
     // A forged delivery proves nothing.
     const code = await startCode(driver);
@@ -167,13 +177,10 @@ test("a driver must verify, and each number is shown only to the people entitled
       termsVersion: number;
     };
 
-    // Hidden until the driver chooses otherwise.
+    // Only an accepted passenger ever sees the driver's number; there is no way to publish it.
     assert.deepEqual(await phones(outsider, `offers/${offerId}`), []);
     const visibility = `rides/offers/${offerId}/phone-visibility`;
-    assert.equal((await outsider.call("PUT", visibility, { share: true })).status, 409);
-    assert.equal((await driver.call("PUT", visibility, { share: true })).status, 204);
-    assert.deepEqual(await phones(outsider, `offers/${offerId}`), [`+${driverPhone}`]);
-    assert.equal((await driver.call("PUT", visibility, { share: false })).status, 204);
+    assert.equal((await driver.call("PUT", visibility, { share: true })).status, 404);
 
     // Offer flow: nothing while requested; the driver's on acceptance; the passenger's by choice.
     const joined = await passenger.call("POST", `rides/offers/${offerId}/participations`, {
@@ -185,7 +192,6 @@ test("a driver must verify, and each number is shown only to the people entitled
     assert.deepEqual(await phones(passenger, `offers/${offerId}`), []);
     assert.equal(await share(passenger, `offers/${offerId}/phone-share`), 409);
     await verify(passenger, passengerPhone);
-    assert.equal((await passenger.call("PUT", visibility, { share: true })).status, 403);
     assert.equal(await share(passenger, `offers/${offerId}/phone-share`), 403);
     const accepted = await driver.call(
       "POST",
