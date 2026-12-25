@@ -56,7 +56,12 @@ function Report({
       ) : (
         <p className="muted">{report.hasPhoto ? "Photo not loaded" : "No photo"}</p>
       )}
-      <button type="button" disabled={disabled} onClick={onAccept}>
+      <button
+        type="button"
+        className="hooma-touch-action hooma-touch-action--primary"
+        disabled={disabled}
+        onClick={onAccept}
+      >
         Accept this result
       </button>
     </section>
@@ -109,7 +114,7 @@ function DisputeCard({
       </label>
       <button
         type="button"
-        className="secondary"
+        className="hooma-touch-action hooma-touch-action--danger"
         disabled={busy || !moderatorNotes}
         onClick={() => onResolve({ decision: "VOID", moderatorNotes })}
       >
