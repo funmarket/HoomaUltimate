@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { arenaEnrollmentUpdateSchema } from "@hooma/contracts/arena";
+import { arenaEnrollmentShownSchema, arenaEnrollmentUpdateSchema } from "@hooma/contracts/arena";
 import {
+  arenaChallengeAcceptSchema,
   arenaChallengeCounterSchema,
   arenaChallengeCreateSchema,
   arenaResultProposalCreateSchema,
@@ -68,11 +69,24 @@ export function createArenaEnrollmentRouter(
             getAuth(request).userId,
             String(request.params.challengeId),
             action.toUpperCase() as "ACCEPT" | "DECLINE" | "CANCEL",
+            // An app from before this choice sends no body, which keeps the challenge private.
+            arenaChallengeAcceptSchema.parse(request.body ?? {}).visibility,
           ),
         );
       }),
     );
   }
+  router.post(
+    "/challenges/:challengeId/make-private",
+    asyncHandler(async (request, response) => {
+      response.json(
+        await challengeService.makePrivate(
+          getAuth(request).userId,
+          String(request.params.challengeId),
+        ),
+      );
+    }),
+  );
   router.post(
     "/challenges/:challengeId/counter",
     asyncHandler(async (request, response) => {
@@ -128,6 +142,17 @@ export function createArenaEnrollmentRouter(
         await service.saveMine(
           getAuth(request).userId,
           arenaEnrollmentUpdateSchema.parse(request.body),
+        ),
+      ),
+    ),
+  );
+  router.put(
+    "/enrollment/shown",
+    asyncHandler(async (request, response) =>
+      response.json(
+        await service.setShown(
+          getAuth(request).userId,
+          arenaEnrollmentShownSchema.parse(request.body).shown,
         ),
       ),
     ),

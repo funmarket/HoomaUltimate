@@ -4,6 +4,7 @@ import {
   arenaScoresAllowed,
   type ArenaChallenge,
   type ArenaChallengeParticipant,
+  type ArenaChallengeVisibility,
   type ArenaRuleSet,
 } from "@hooma/contracts/arena";
 import { sportLabel } from "../athletes/sports";
@@ -25,6 +26,9 @@ export type ArenaFormStart =
       readonly ruleSet: ArenaRuleSet;
       /** Filled in for a rematch. */
       readonly username?: string;
+      /** From an athlete's card: who they are, and the challenges to choose from. */
+      readonly name?: string;
+      readonly offers?: readonly ArenaRuleSet[];
       readonly amount?: number | null;
     }
   /** Another time or place, or how it ended. */
@@ -101,7 +105,9 @@ function ProposeForm({
   readonly onOpen: (challenge: ArenaChallenge) => void;
   readonly start: Extract<ArenaFormStart, { kind: "CHALLENGE" }>;
 }) {
-  const { ruleSet } = start;
+  const { offers } = start;
+  const [ruleSet, setRuleSet] = useState(start.ruleSet);
+  const [visibility, setVisibility] = useState<ArenaChallengeVisibility>("PRIVATE");
   const { amounts, unit, sport } = arenaRules(ruleSet);
   const { api, pending, error, setError, send } = useSend(onDone, "Unable to send this challenge");
   const [username, setUsername] = useState(start.username ?? "");
@@ -114,8 +120,16 @@ function ProposeForm({
   const fight = sport === "BOXING" || sport === "MMA";
   const chosen = username.trim().replace(/^@/, "");
 
+  function chooseRuleSet(next: ArenaRuleSet) {
+    setRuleSet(next);
+    setAmount(String(arenaRules(next).amounts[0] ?? ""));
+    setError("");
+    setFix(null);
+  }
+
   // People you already met in Arena are one tap away. Typing a username works without them.
   useEffect(() => {
+    if (offers) return;
     const abort = new AbortController();
     void api.list(abort.signal).then(
       ({ items }) => {
@@ -129,7 +143,7 @@ function ProposeForm({
       () => undefined,
     );
     return () => abort.abort();
-  }, [api]);
+  }, [api, offers]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,6 +159,7 @@ function ProposeForm({
           username: chosen,
           ruleSet,
           amount: amounts.length ? Number(amount) : null,
+          visibility,
           ...meeting,
         }),
       ({ code }) => {
@@ -234,37 +249,51 @@ function ProposeForm({
           pending: pending || fix === "ADDING",
         }}
       >
-        <PlayStep id="challenge" title={challengeName(ruleSet)}>
-          <div className="play-field">
-            <label htmlFor="arena-opponent">Who do you challenge?</label>
-            {opponents.length ? (
-              <div className="play-options play-options--rail arena-form__opponents">
-                {opponents.map((one) => (
-                  <button
-                    key={one.username}
-                    type="button"
-                    className="play-option"
-                    aria-pressed={chosen === one.username}
-                    onClick={() => setUsername(one.username)}
-                  >
-                    {nameOf(one)}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            <input
-              id="arena-opponent"
-              className="play-input"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={33}
-              required
-              placeholder="Their HOOMA username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
+        <PlayStep
+          id="challenge"
+          title={offers ? `Challenge ${start.name}` : challengeName(ruleSet)}
+        >
+          {offers ? (
+            <PlayChoices
+              legend="Which challenge?"
+              name="ruleSet"
+              layout="pills"
+              value={ruleSet}
+              onChange={(value) => chooseRuleSet(value as ArenaRuleSet)}
+              options={offers.map((value) => ({ value, label: challengeName(value) }))}
             />
-          </div>
+          ) : (
+            <div className="play-field">
+              <label htmlFor="arena-opponent">Who do you challenge?</label>
+              {opponents.length ? (
+                <div className="play-options play-options--rail arena-form__opponents">
+                  {opponents.map((one) => (
+                    <button
+                      key={one.username}
+                      type="button"
+                      className="play-option"
+                      aria-pressed={chosen === one.username}
+                      onClick={() => setUsername(one.username)}
+                    >
+                      {nameOf(one)}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <input
+                id="arena-opponent"
+                className="play-input"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={33}
+                required
+                placeholder="Their HOOMA username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+              />
+            </div>
+          )}
           {amounts.length ? (
             <PlayChoices
               legend={unit === "ROUNDS" ? "How many rounds?" : "How far?"}
@@ -291,6 +320,23 @@ function ProposeForm({
             ]}
           />
           {when === "now" ? <MeetingFields fight={fight} /> : null}
+          <PlayChoices
+            legend="Who can see it?"
+            name="visibility"
+            layout="switch"
+            value={visibility}
+            onChange={(value) => setVisibility(value as ArenaChallengeVisibility)}
+            options={[
+              { value: "PRIVATE", label: "Only us" },
+              { value: "PUBLIC", label: "Everyone" },
+            ]}
+          >
+            {visibility === "PUBLIC" ? (
+              <p className="play-hint">
+                Everyone sees the two of you and the result. Never the time or place.
+              </p>
+            ) : null}
+          </PlayChoices>
           {fight ? (
             <p className="play-hint">
               Fight only in a gym, with protection, and with a coach or referee in charge.

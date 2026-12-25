@@ -7,12 +7,17 @@ export function PlaySwitch({
   label,
   help,
   defaultChecked = false,
+  checked,
+  onChange,
   disabled = false,
 }: {
   readonly name: string;
   readonly label: string;
   readonly help?: string;
   readonly defaultChecked?: boolean;
+  /** With `onChange`, the page holds the value instead of the form. */
+  readonly checked?: boolean;
+  readonly onChange?: (checked: boolean) => void;
   readonly disabled?: boolean;
 }) {
   return (
@@ -25,7 +30,8 @@ export function PlaySwitch({
         type="checkbox"
         role="switch"
         name={name}
-        defaultChecked={defaultChecked}
+        {...(checked === undefined ? { defaultChecked } : { checked })}
+        onChange={(event) => onChange?.(event.target.checked)}
         disabled={disabled}
       />
     </label>

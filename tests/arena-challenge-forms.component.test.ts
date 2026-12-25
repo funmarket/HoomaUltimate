@@ -73,6 +73,7 @@ test("an athlete proposes a run on one screen, then sends how it ended", async (
     username: "bo",
     ruleSet: "RUN_V1",
     amount: 5000,
+    visibility: "PRIVATE",
     startsAt: eight.toISOString(),
     place: "The lake",
   });

@@ -56,7 +56,7 @@ test("private Arena enrollment isolates reads, updates and withdrawal across two
     }
 
     const [first, second] = await Promise.all(usernames.map(register));
-    const empty = { enrolled: false, nickname: null, sports: [], updatedAt: null };
+    const empty = { enrolled: false, nickname: null, sports: [], shown: false, updatedAt: null };
     const firstSaved = await enroll(first, "PUT", {
       privateConsent: true,
       nickname: "  Amine  ",

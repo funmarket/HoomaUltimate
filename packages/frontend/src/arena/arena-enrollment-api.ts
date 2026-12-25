@@ -12,6 +12,11 @@ export function createArenaEnrollmentApi(transport: HoomaTransport) {
         method: "PUT",
         body: JSON.stringify(input),
       }),
+    show: (shown: boolean) =>
+      request<ArenaEnrollment>(transport, `${path}/shown`, {
+        method: "PUT",
+        body: JSON.stringify({ shown }),
+      }),
     withdraw: () =>
       request<ArenaEnrollment>(transport, path, {
         method: "DELETE",

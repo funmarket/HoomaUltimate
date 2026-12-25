@@ -18,8 +18,12 @@ function createRepository() {
         enrolled: true,
         nickname,
         sports: [...sports],
+        shown: false,
         updatedAt: new Date("2026-12-12T12:00:00Z"),
       };
+      return record;
+    },
+    async setShown() {
       return record;
     },
     async withdraw() {
@@ -40,6 +44,7 @@ test("withdrawal clears private sports, and the same account can enroll again", 
     enrolled: false,
     nickname: null,
     sports: [],
+    shown: false,
     updatedAt: null,
   });
   assert.equal(getRecord(), null);

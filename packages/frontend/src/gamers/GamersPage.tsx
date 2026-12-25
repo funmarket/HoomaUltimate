@@ -8,6 +8,7 @@ import { createGamersApi } from "./api";
 import { GamerHudCard } from "./GamerHudCard";
 import { GamerMatchCard } from "./GamerMatchCard";
 import { createGamerOnboardingApi } from "./onboarding";
+import type { WhistleWindow } from "../arena/GladiatorsSection";
 import { SportingArenaPage } from "../arena/SportingArenaPage";
 
 type GamersHomeTab = "GAMERS" | "GAMING_MATCHES" | "CATALOG";
@@ -22,6 +23,7 @@ type GamersAccount = {
   readonly offlineOwnerId?: string | null;
   readonly accountLoading: boolean;
   readonly accountError: string;
+  readonly Whistle?: WhistleWindow;
 };
 
 export function GamersPage(account: GamersAccount) {

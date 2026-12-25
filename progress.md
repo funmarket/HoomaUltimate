@@ -1177,3 +1177,10 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Training at home offers sixteen routines by goal, length and level, shown by pictures of one woman and one man, with swap and reorder. The run outdoors opens on the street map, and its finished route is shown on it. In Chromium at the seven phone widths in both appearances, with a simulated position and stand-in map tiles: started, changed, swapped, ran, paused and finished. The pictures of a started training were still shown with the server stopped. Not proven: real phones outdoors, Telegram, real map tiles, and a coach's review of the exercises. Every built-in exercise that needs no equipment or distance has pictures of both people; pull-ups, jump rope, run, sprint and the free-named stretch have none. Bench dips show one picture, because the two supplied drew the bench at different heights.
 - A refused challenge can be put right in the form, and an invited athlete can suggest another time. The browser check found that a challenge could be sent before the added sport was saved; sending now waits for it.
 - Real iPhone, Android and Telegram devices remain unverified.
+
+## Gladiators: finding athletes and choosing what is public
+
+- Gladiators lists the athletes who switched on "Show me to athletes", with Challenge and Whistle on each card. Challenges carry a private or public choice that both athletes must make (ADR-096). No screen shows public challenges yet.
+- PostgreSQL tests cover both choices, hiding, leaving, banned accounts, paging of athletes shown at one instant, a suggested other time, and making a challenge private. Component tests cover the list, the form, the guest's return and accepting privately.
+- The flow was driven in Chromium with two accounts at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System appearance, and the guest's list in Light too. Real phones, Telegram and the hosted migration remain unverified.
+- The gaming profile links left the profile page. The old gaming pages stay reachable from Arena until they are removed.

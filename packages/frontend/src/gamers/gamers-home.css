@@ -109,6 +109,10 @@
 }
 
 .sporting-arena-primary button {
+  /* Condensed and in sentence case, so four names stay readable across a 320px phone. */
+  font: 700 clamp(13px, 4vw, 17px) / 1.1
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: none;
   border: 0;
   border-bottom: 2px solid var(--gamers-line);
   background: none;

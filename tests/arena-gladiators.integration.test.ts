@@ -1,0 +1,219 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test, { after, before } from "node:test";
+import { loadApiConfig } from "@hooma/config";
+import { getDatabaseClient } from "@hooma/database";
+import { createApp } from "../apps/api/src/bootstrap/app.js";
+import { createContainer } from "../apps/api/src/bootstrap/container.js";
+
+const config = loadApiConfig({
+  ...process.env,
+  NODE_ENV: "test",
+  WEB_ORIGIN: "http://localhost:5173",
+  TELEGRAM_ORIGIN: "http://localhost:5174",
+  TELEGRAM_BOT_TOKEN: "integration-test-token",
+});
+const db = getDatabaseClient();
+const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+const json = { "content-type": "application/json", origin: config.WEB_ORIGIN };
+const suffix = randomUUID().slice(0, 8);
+let base = "";
+
+type Athlete = { cookie: string; username: string; userId: string };
+type Page = { items: Array<Record<string, unknown>>; nextCursor: string | null };
+
+before(async () => {
+  if (!server.listening) await new Promise<void>((done) => server.once("listening", done));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  base = `http://127.0.0.1:${address.port}`;
+});
+after(async () => {
+  await db.user.deleteMany({ where: { presentation: { username: { endsWith: suffix } } } });
+  server.close();
+});
+
+function call(cookie: string | null, path: string, method = "GET", body?: unknown) {
+  return fetch(`${base}${path}`, {
+    method,
+    headers: { ...json, ...(cookie ? { cookie } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+async function athlete(name: string, sports: readonly string[] = []): Promise<Athlete> {
+  const username = `${name}_${suffix}`;
+  const response = await call(null, "/api/public/v1/auth/register", "POST", {
+    loginUsername: username,
+    password: "correct horse battery staple",
+    displayUsername: username,
+    displayName: `Athlete ${name}`,
+  });
+  assert.equal(response.status, 201, await response.clone().text());
+  const cookie = response.headers.get("set-cookie")?.split(";")[0] ?? "";
+  if (sports.length) await save(cookie, sports);
+  const { userId } = await db.userPresentation.findUniqueOrThrow({ where: { username } });
+  return { cookie, username, userId };
+}
+
+async function save(cookie: string, sports: readonly string[]) {
+  const body = { privateConsent: true, nickname: "Lion", sports };
+  const response = await call(cookie, "/api/v1/arena/enrollment", "PUT", body);
+  assert.equal(response.status, 200, await response.clone().text());
+}
+const shown = async (cookie: string) =>
+  ((await (await call(cookie, "/api/v1/arena/enrollment")).json()) as { shown: boolean }).shown;
+const show = (cookie: string, value: unknown) =>
+  call(cookie, "/api/v1/arena/enrollment/shown", "PUT", { shown: value });
+/** Every listed athlete of this run, over all pages. */
+async function listed(sport?: string) {
+  const items: Page["items"] = [];
+  let cursor: string | null = null;
+  do {
+    const query = new URLSearchParams({ ...(sport && { sport }), ...(cursor && { cursor }) });
+    const response = await call(null, `/api/public/v1/arena/athletes?${query}`);
+    assert.equal(response.status, 200, await response.clone().text());
+    const page = (await response.json()) as Page;
+    assert.ok(page.items.length <= 24);
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return items.filter((item) => String(item.username).endsWith(suffix));
+}
+
+test("an athlete is shown only after choosing it, and leaving Arena hides them", async () => {
+  const [ana, bo, none] = await Promise.all([
+    athlete("ana", ["RUNNING"]),
+    athlete("bo", ["BOXING", "RUNNING"]),
+    athlete("none"),
+  ]);
+  assert.equal(await shown(ana.cookie), false);
+  assert.deepEqual(await listed(), []);
+  assert.equal((await show(ana.cookie, "yes")).status, 400);
+  assert.equal((await show(none.cookie, true)).status, 409);
+  assert.equal(await shown(none.cookie), false);
+  assert.equal((await call(null, "/api/v1/arena/enrollment/shown", "PUT", {})).status, 401);
+
+  assert.equal((await show(ana.cookie, true)).status, 200);
+  assert.equal(await shown(ana.cookie), true);
+  assert.equal(await shown(bo.cookie), false, "nobody else changed");
+  assert.deepEqual(await listed(), [
+    {
+      username: ana.username,
+      displayName: "Athlete ana",
+      photoUrl: null,
+      nickname: "Lion",
+      sports: ["RUNNING"],
+    },
+  ]);
+
+  await save(ana.cookie, ["RUNNING", "TENNIS"]);
+  assert.equal(await shown(ana.cookie), true, "changing sports keeps the choice");
+  assert.equal((await show(bo.cookie, true)).status, 200);
+  assert.deepEqual(
+    (await listed("BOXING")).map((item) => item.username),
+    [bo.username],
+  );
+  assert.equal((await call(null, "/api/public/v1/arena/athletes?sport=CHESS")).status, 400);
+
+  await db.userSanction.create({
+    data: {
+      targetUserId: bo.userId,
+      actorUserId: ana.userId,
+      actionType: "RED_CARD_BAN",
+      reason: "test",
+    },
+  });
+  assert.deepEqual(await listed("BOXING"), [], "a banned member is not shown");
+  await db.userSanction.deleteMany({ where: { targetUserId: bo.userId } });
+
+  assert.equal((await show(bo.cookie, false)).status, 200);
+  assert.equal((await call(ana.cookie, "/api/v1/arena/enrollment", "DELETE")).status, 200);
+  assert.deepEqual(await listed(), []);
+  await save(ana.cookie, ["RUNNING"]);
+  assert.equal(await shown(ana.cookie), false, "coming back starts hidden");
+});
+
+test("athletes who chose at the same instant are each listed once", async () => {
+  const shownAt = new Date();
+  const names = Array.from({ length: 30 }, (_, index) => `many${index}_${suffix}`);
+  for (const username of names) {
+    await db.user.create({
+      data: {
+        presentation: { create: { username, displayName: username } },
+        arenaEnrollment: { create: { shownAt, sports: { create: { sport: "SWIMMING" } } } },
+      },
+    });
+  }
+  const found = (await listed("SWIMMING")).map((item) => String(item.username));
+  assert.deepEqual([...found].sort(), [...names].sort());
+  const broken = await call(null, "/api/public/v1/arena/athletes?cursor=nonsense");
+  assert.deepEqual(await broken.json(), { items: [], nextCursor: null });
+});
+
+test("a challenge is public only when both athletes chose it", async () => {
+  const [cleo, dan, eve] = await Promise.all([
+    athlete("cleo", ["GYM_FITNESS"]),
+    athlete("dan", ["GYM_FITNESS"]),
+    athlete("eve", ["GYM_FITNESS"]),
+  ]);
+  const path = "/api/v1/arena/challenges";
+  async function send(visibility?: string, place: string | null = null) {
+    const response = await call(cleo.cookie, path, "POST", {
+      username: dan.username,
+      ruleSet: "PULL_UPS_V1",
+      amount: null,
+      startsAt: null,
+      place,
+      ...(visibility && { visibility }),
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    return (await response.json()) as { id: string; visibility: string };
+  }
+  const answer = async (cookie: string, id: string, action: string, body?: unknown) => {
+    const response = await call(cookie, `${path}/${id}/${action}`, "POST", body);
+    const value = (await response.json()) as { id: string; visibility: string };
+    return { ...value, status: response.status };
+  };
+
+  assert.equal((await send()).visibility, "PRIVATE");
+  const [first] = await db.arenaChallenge.findMany({ where: { challengerUserId: cleo.userId } });
+  assert.ok(first);
+  await answer(cleo.cookie, first.id, "cancel");
+
+  for (const [sent, accepted, result] of [
+    ["PUBLIC", { visibility: "PUBLIC" }, "PUBLIC"],
+    ["PUBLIC", { visibility: "PRIVATE" }, "PRIVATE"],
+    // An open app from before this choice accepts without saying anything.
+    ["PUBLIC", undefined, "PRIVATE"],
+    ["PRIVATE", { visibility: "PUBLIC" }, "PRIVATE"],
+  ] as const) {
+    const { id, visibility } = await send(sent);
+    assert.equal(visibility, sent);
+    const reply = await answer(dan.cookie, id, "accept", accepted);
+    assert.equal(reply.status, 200);
+    assert.equal(reply.visibility, result, `${sent} ${JSON.stringify(accepted)}`);
+  }
+
+  const offered = await send("PUBLIC");
+  const countered = await answer(dan.cookie, offered.id, "counter", {
+    startsAt: null,
+    place: "Gym",
+  });
+  assert.equal(countered.visibility, "PUBLIC", "another time keeps what was chosen");
+  assert.equal(
+    (await answer(cleo.cookie, countered.id, "accept", { visibility: "PUBLIC" })).visibility,
+    "PUBLIC",
+  );
+  assert.equal((await answer(eve.cookie, countered.id, "make-private")).status, 409);
+  for (let twice = 0; twice < 2; twice++) {
+    const closed = await answer(dan.cookie, countered.id, "make-private");
+    assert.deepEqual([closed.status, closed.visibility], [200, "PRIVATE"]);
+  }
+
+  const isPublic = () =>
+    db.arenaChallenge.count({ where: { challengerUserId: cleo.userId, visibility: "PUBLIC" } });
+  assert.equal(await isPublic(), 1 + 1, "one accepted, one answered with another time");
+  await call(dan.cookie, "/api/v1/arena/enrollment", "DELETE");
+  assert.equal(await isPublic(), 0, "leaving Arena closes them for good");
+});

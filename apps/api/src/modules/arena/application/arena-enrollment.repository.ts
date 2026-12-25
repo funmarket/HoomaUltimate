@@ -4,6 +4,7 @@ export type ArenaEnrollmentRecord = {
   enrolled: true;
   nickname: string | null;
   sports: AthletesSport[];
+  shown: boolean;
   updatedAt: Date;
 };
 
@@ -14,5 +15,7 @@ export interface ArenaEnrollmentRepository {
     sports: readonly AthletesSport[],
     nickname: string | null,
   ): Promise<ArenaEnrollmentRecord>;
+  /** Null when the member is not in Arena. */
+  setShown(userId: string, shown: boolean): Promise<ArenaEnrollmentRecord | null>;
   withdraw(userId: string): Promise<void>;
 }

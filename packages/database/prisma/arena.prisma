@@ -21,6 +21,11 @@ enum ArenaChallengeStatus {
   DISPUTED
 }
 
+enum ArenaChallengeVisibility {
+  PRIVATE
+  PUBLIC
+}
+
 enum ArenaResultProposalStatus {
   PENDING_CONFIRMATION
   CONFIRMED
@@ -34,10 +39,14 @@ model ArenaEnrollment {
   nickname    String?
   consentedAt DateTime                @default(now())
   withdrawnAt DateTime?
+  /// Set when the athlete chose to be listed for everyone; empty means hidden.
+  shownAt     DateTime?
   createdAt   DateTime                @default(now())
   updatedAt   DateTime                @updatedAt
   user        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   sports      ArenaEnrollmentSport[]
+
+  @@index([shownAt, id])
 }
 
 model ArenaEnrollmentSport {
@@ -64,6 +73,8 @@ model ArenaChallenge {
   challengedUserId   String
   pairKey            String
   status             ArenaChallengeStatus    @default(PENDING)
+  /// PUBLIC only while both athletes agree; it never returns from PRIVATE.
+  visibility         ArenaChallengeVisibility @default(PRIVATE)
   expiresAt          DateTime
   respondedAt        DateTime?
   cancelledAt        DateTime?
@@ -76,6 +87,7 @@ model ArenaChallenge {
   @@index([challengerUserId, status, createdAt])
   @@index([challengedUserId, status, createdAt])
   @@index([sport, pairKey, status])
+  @@index([visibility, respondedAt, id])
 }
 
 // Immutable revisions preserve exactly which proposed scores a participant confirmed or disputed.

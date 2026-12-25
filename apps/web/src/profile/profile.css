@@ -1294,33 +1294,6 @@
 .profile-football-field summary strong {
   display: block;
 }
-.profile-gamer-link {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.65rem;
-  min-height: var(--hooma-ui-touch-target);
-  border: 1px solid var(--app-outline);
-  border-radius: var(--hooma-ui-radius-card);
-  color: var(--app-text-strong);
-  background: var(--hooma-palette-raised) url("/brand/profile/S04-gold.webp") right center / auto
-    100% no-repeat;
-  text-decoration: none;
-}
-.profile-gamer-link svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--profile-positive, var(--app-positive));
-}
-.profile-gamer-link strong {
-  display: block;
-  font: 700 1.12rem / 1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-}
-.profile-gamer-link span {
-  color: var(--app-text-secondary);
-  font-size: 0.83rem;
-}
 
 :is(.profile-page, .driver-registration)
   :is(a, button, summary, input, select, textarea):focus-visible,

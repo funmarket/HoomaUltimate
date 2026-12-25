@@ -20,12 +20,12 @@ test("the existing Gamers route exposes the live Arena experience", async () => 
   assert.doesNotMatch(home, /ArenaFoundationPreview/);
   assert.match(
     router,
-    /<GamersPage\s+me=\{me\}\s+offlineOwnerId=\{offlineOwnerId\}\s+accountLoading=\{loading\}\s+accountError=\{error\}\s+\/>/,
+    /<GamersPage\s+me=\{me\}\s+offlineOwnerId=\{offlineOwnerId\}\s+accountLoading=\{loading\}\s+accountError=\{error\}\s+Whistle=\{UserWhistleSheet\}\s+\/>/,
   );
   assert.match(gamers, /legacy \? \(/);
   assert.match(gamers, /<LegacyGamersPage key=\{account.me\?\.id\}/);
   assert.match(arena, /"Gladiators", "Challengers", "Arena", "Champions Board"/);
-  assert.match(arena, /<GladiatorEnrollment key=\{me.id\} active=\{gladiators\}/);
+  assert.match(arena, /<GladiatorsSection\s+key=\{me\?\.id/);
   assert.match(arena, /HOOMA Arena<\/span>[\s\S]*Sports Venues<\/span>[\s\S]*HOOMA Stream<\/span>/);
   assert.doesNotMatch(arena, /meOptional|fetch\(/);
   assert.match(arena, /authenticationHref\(`\/gamers\?section=\$\{sectionSlugs\.Gladiators\}`\)/);

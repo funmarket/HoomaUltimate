@@ -578,16 +578,6 @@ export function ProfileContent({
         </section>
       ) : null}
       <div className="profile-utility-actions">
-        {profile?.identities.includes("GAMER") ? (
-          <Link
-            className={
-              featured ? "profile-text-link" : "hooma-outline-control profile-utility-link"
-            }
-            to="/gamers?view=gaming"
-          >
-            {t("manageGameProfiles")}
-          </Link>
-        ) : null}
         {canEnterPlatformControlRoom ? (
           <a className={featured ? "profile-text-link" : "admin-link"} href="/admin">
             {t("openPlatformControlRoom")}

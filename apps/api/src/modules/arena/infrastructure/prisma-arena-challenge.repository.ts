@@ -1,5 +1,5 @@
 import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
-import type { ArenaRivalrySummary } from "@hooma/contracts/arena";
+import type { ArenaChallengeVisibility, ArenaRivalrySummary } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
@@ -7,6 +7,7 @@ import type {
   ArenaChallengeRecord,
   ArenaChallengeRepository,
 } from "../application/arena-challenge.repository.js";
+import { decodeCursor, encodeCursor } from "./arena-cursor.js";
 
 const PAGE_SIZE = 25;
 const EXPIRY_BATCH_SIZE = 100;
@@ -59,6 +60,7 @@ function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
     challengerUserId: row.challengerUserId,
     challengedUserId: row.challengedUserId,
     status: row.status,
+    visibility: row.visibility,
     challengerNickname: currentNickname(row.challenger.arenaEnrollment),
     challengedNickname: currentNickname(row.challenged.arenaEnrollment),
     challengerEnrolled: isEnrolled(row.challenger.arenaEnrollment, row.sport),
@@ -127,29 +129,6 @@ async function lockActiveEnrollments(
     FOR UPDATE OF enrollment
   `);
   return rows.map(({ userId }) => userId);
-}
-
-function encodeCursor(createdAt: Date, id: string): string {
-  return Buffer.from(JSON.stringify([createdAt.toISOString(), id])).toString("base64url");
-}
-
-function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
-    if (
-      Array.isArray(parsed) &&
-      parsed.length === 2 &&
-      typeof parsed[0] === "string" &&
-      typeof parsed[1] === "string" &&
-      !Number.isNaN(Date.parse(parsed[0])) &&
-      parsed[1].length > 0
-    ) {
-      return { createdAt: new Date(parsed[0]), id: parsed[1] };
-    }
-  } catch {
-    // Invalid and stale cursors share the same empty result response at the service boundary.
-  }
-  return null;
 }
 
 type PendingChallenge = Parameters<ArenaChallengeRepository["createPending"]>[0];
@@ -235,6 +214,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
           sport: true,
           ruleSet: true,
           amount: true,
+          visibility: true,
         },
       });
       if (!current || current.challengedUserId !== actorUserId) return null;
@@ -256,6 +236,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         sport,
         ruleSet: current.ruleSet,
         amount: current.amount,
+        visibility: current.visibility,
         challengerUserId: actorUserId,
         challengedUserId: current.challengerUserId,
       });
@@ -309,8 +290,8 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
               ? [
                   {
                     OR: [
-                      { createdAt: { lt: decoded.createdAt } },
-                      { createdAt: decoded.createdAt, id: { lt: decoded.id } },
+                      { createdAt: { lt: decoded.at } },
+                      { createdAt: decoded.at, id: { lt: decoded.id } },
                     ],
                   },
                 ]
@@ -480,6 +461,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
     challengeId: string;
     actorUserId: string;
     action: "ACCEPT" | "DECLINE" | "CANCEL";
+    visibility: ArenaChallengeVisibility;
     now: Date;
   }): Promise<ArenaChallengeRecord | null> {
     return this.database.$transaction(async (tx) => {
@@ -547,6 +529,9 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         where: { id: input.challengeId, status: "PENDING", expiresAt: { gt: input.now } },
         data: {
           status,
+          ...(input.action === "ACCEPT" && input.visibility !== "PUBLIC"
+            ? { visibility: "PRIVATE" as const }
+            : {}),
           ...(input.action === "CANCEL" ? { cancelledAt: input.now } : { respondedAt: input.now }),
           updatedAt: input.now,
         },
@@ -567,6 +552,16 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         occurredAt: input.now,
       });
       return this.getById(tx, input.challengeId);
+    });
+  }
+
+  async makePrivate(challengeId: string, actorUserId: string) {
+    return this.database.$transaction(async (tx) => {
+      const changed = await tx.arenaChallenge.updateMany({
+        where: { id: challengeId, ...participantWhere(actorUserId) },
+        data: { visibility: "PRIVATE" },
+      });
+      return changed.count === 1 ? this.getById(tx, challengeId) : null;
     });
   }
 

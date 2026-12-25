@@ -966,3 +966,13 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **Alternatives:** keeping whatever a phone happened to load was refused, because files of two versions could mix. Keeping the whole application was refused for its size and because the other products need live data. A ready-made library was not needed for one page.
 
 **Consequences:** the build fails when a needed file is no longer found or the Telegram script tag in `index.html` changes. The kept page asks for Telegram's script only inside Telegram, where opening without a signal is not yet proven. Building with `HOOMA_OFFLINE=off` publishes a worker that makes every phone forget what it kept. New exercise ids are part of the contract, so the API is released before or together with the web app.
+
+## ADR-096 — Athletes choose what is public, and both must agree on a challenge
+
+**Decision (25 December 2026; Product Owner):** a Gladiator chooses for each challenge whether it is public or private, and separately whether to be listed for others to find.
+
+**How:** `ArenaEnrollment.shownAt` and `ArenaChallenge.visibility` both start closed, for existing rows too. A challenge is public only when the sender offered it and the invited athlete accepted it that way. An accept without a choice, as from an app opened before this release, keeps it private. Making it private is one way and either athlete may do it.
+
+**Alternatives:** one switch per athlete was refused because the owner asked for the choice on each challenge. Letting the sender decide alone was refused because the other athlete's name and result would be published without their agreement.
+
+**Consequences:** public reads have their own service and answer `no-store`, so someone who hides is gone from the next look. The migration only adds; it is applied before the API, and the API before the web app.

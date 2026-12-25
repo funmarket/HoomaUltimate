@@ -5,10 +5,9 @@ import type {
   ArenaChallengeIdentityReader,
 } from "../application/arena-challenge-identity.reader.js";
 
-/**
- * Internal Identity projection for Arena's private direct-challenge flow. The Arena application
- * calls `readAuthorizedParticipants` only after its repository has verified the viewer is a party.
- */
+const card = { userId: true, username: true, displayName: true, photoUrl: true } as const;
+
+/** Identity's projection for Arena: who may be read is documented on the port. */
 export class PrismaArenaChallengeIdentityReader implements ArenaChallengeIdentityReader {
   constructor(private readonly database: PrismaClient) {}
 
@@ -24,7 +23,26 @@ export class PrismaArenaChallengeIdentityReader implements ArenaChallengeIdentit
     if (!userIds.length) return [];
     return this.database.userPresentation.findMany({
       where: { userId: { in: [...new Set(userIds)] } },
-      select: { userId: true, username: true, displayName: true, photoUrl: true },
+      select: card,
+    });
+  }
+
+  async readPublicAthletes(userIds: readonly string[]): Promise<ArenaChallengeIdentity[]> {
+    if (!userIds.length) return [];
+    return this.database.userPresentation.findMany({
+      where: {
+        userId: { in: [...new Set(userIds)] },
+        user: {
+          sanctionsReceived: {
+            none: {
+              actionType: { in: ["RED_CARD_BAN", "TEMPORARY_BAN", "ACCOUNT_DISABLED"] },
+              clearedAt: null,
+              OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+            },
+          },
+        },
+      },
+      select: card,
     });
   }
 }

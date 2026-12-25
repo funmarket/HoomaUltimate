@@ -5,8 +5,11 @@ export type ArenaChallengeIdentity = {
   readonly photoUrl: string | null;
 };
 
-/** Identity-owned, minimal lookup used internally by Arena after participant authorization. */
+/** Identity-owned, minimal lookups for Arena. */
 export interface ArenaChallengeIdentityReader {
   findUserIdByUsername(username: string): Promise<string | null>;
+  /** For a party to the challenge; Arena checks that first. */
   readAuthorizedParticipants(userIds: readonly string[]): Promise<ArenaChallengeIdentity[]>;
+  /** For anyone. Members who are banned or whose account is closed are left out. */
+  readPublicAthletes(userIds: readonly string[]): Promise<ArenaChallengeIdentity[]>;
 }
