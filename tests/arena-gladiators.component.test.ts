@@ -128,12 +128,15 @@ test("a guest sees athletes, and signing in returns to the one they chose", asyn
 
   const back = await open(me, "/arena?challenge=bo");
   await back.view.findByLabelText("Boxing match");
-  assert.equal(back.path(), "/arena", "opens once, not on every visit");
+  // The address is cleared in a router transition, which can land after the form is drawn.
+  await back.rtl.waitFor(() =>
+    assert.equal(back.path(), "/arena", "opens once, not on every visit"),
+  );
   back.rtl.cleanup();
 
   const whistle = await open(me, "/arena?whistle=bo");
   await whistle.view.findByRole("button", { name: "Whistle window bo" });
-  assert.equal(whistle.path(), "/arena");
+  await whistle.rtl.waitFor(() => assert.equal(whistle.path(), "/arena"));
   whistle.rtl.cleanup();
 });
 
