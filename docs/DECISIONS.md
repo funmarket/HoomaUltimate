@@ -1002,3 +1002,11 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **Alternatives:** keeping confirm-or-dispute was refused because a silent opponent blocked the result and a dispute ended with no winner. The EA FC room code was not carried over because only video games use it.
 
 **Consequences:** one additive migration (`20261226100000_arena_result_reports`) and object storage is now needed to report a result. The API is released before the web app; an app left open needs one reload.
+
+## ADR-099 — Driving directions come from openrouteservice
+
+**Decision (26 December 2026; Product Owner):** Directions use openrouteservice and the route stays inside HOOMA. This replaces the plan to host OSRM, which is paused.
+
+**How:** one adapter behind the existing `RoutingProvider` port, switched on by `OPENROUTESERVICE_API_KEY` on the API only. The key never reaches the app. Route points are sent to openrouteservice; no account or member data is. Screens that show a route credit openrouteservice and OpenStreetMap. Without a key, directions report unavailable, as before.
+
+**Limits and open checks:** the free plan allows about 2,000 routes a day and 40 a minute, shared by all of HOOMA. Its terms for commercial use are to be confirmed by the Product Owner at sign-up. The local OSRM gateway stays for development and stays refused in production.
