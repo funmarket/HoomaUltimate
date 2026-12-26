@@ -21,7 +21,7 @@ function isStadiumJourney(journey: RideTeamsJourney): boolean {
  */
 export function resolveRideRequestTeams(
   journey: RideTeamsJourney,
-  teams: RideTeams | undefined,
+  teams: RideTeams | null | undefined,
 ): RideTeams | null | undefined {
   if (isStadiumJourney(journey)) return teams;
   if (teams) {

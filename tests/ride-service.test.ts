@@ -953,10 +953,10 @@ test("the teams contract needs two different, readable names", () => {
     { teamA: "Espérance", teamB: "   " },
     { teamA: "Espérance", teamB: "espérance " },
     { teamA: "Espérance", teamB: "x".repeat(61) },
-    null,
   ]) {
     assert.equal(parse(invalid).success, false, JSON.stringify(invalid));
   }
+  assert.equal(parse(null).data?.teams, null, "an edit may take the names away");
 });
 
 test("ordinary rides keep client coordinates and skip Match Day and pitch checks", async () => {

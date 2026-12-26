@@ -66,6 +66,7 @@ test("the response state offers a lift only to eligible drivers and returns a sa
     requestedDepartureAt: null,
     matchDayLeg: null,
     endpointPolicy: null,
+    teams: null,
     sharedPickup: null,
   });
 });

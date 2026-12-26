@@ -4,6 +4,7 @@ import {
   ridePassengerPresentationSchema,
   rideEndpointPolicySchema,
   rideMatchDayLegSchema,
+  rideTeamsSchema,
 } from "./rides.js";
 
 const idSchema = z.string().trim().min(1);
@@ -65,6 +66,8 @@ export const rideRequestResponseStateSchema = z.object({
    */
   matchDayLeg: rideMatchDayLegSchema.nullable().optional(),
   endpointPolicy: rideEndpointPolicySchema.nullable().optional(),
+  /** The two teams of a stadium ride, only while `selectionLive`; null when the passenger added none. */
+  teams: rideTeamsSchema.nullable().optional(),
   /**
    * The owner's saved pickup, only while the selection is live AND the owner has shared it. Null in
    * every other state, so a revoked or closed share clears on the next read.
