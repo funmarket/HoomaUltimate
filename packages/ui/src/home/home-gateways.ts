@@ -13,7 +13,7 @@ export interface HomeGatewayItem {
 export const HOME_GATEWAYS: readonly HomeGatewayItem[] = [
   {
     id: "hooma",
-    label: "HOOMA",
+    label: "THE HOOD",
     subtitle: "Community",
     href: "/hooma",
     availability: "available",

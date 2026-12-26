@@ -8,9 +8,9 @@ export interface PrimaryNavigationDestination {
 const placementByLabel: Readonly<Record<string, PageBannerPlacementId>> = {
   Home: "HOME_TOP",
   Play: "PLAY_TOP",
-  Watch: "WATCH_TOP",
-  HOOMA: "HOOMA_TOP",
+  ARENA: "ARENA_TOP",
   Athletes: "ATHLETES_TOP",
+  Watch: "WATCH_TOP",
 };
 
 const placementByCanonicalPath: Readonly<Record<string, PageBannerPlacementId>> = {

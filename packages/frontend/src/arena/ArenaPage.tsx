@@ -1,5 +1,5 @@
 import { Suspense, useEffect, type ReactNode } from "react";
-import { Link, NavLink, Outlet, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { NavLink, Outlet, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import type { ArenaChallenge } from "@hooma/contracts/arena";
 import { lazyWithReload } from "@hooma/ui/lazy";
@@ -127,9 +127,6 @@ function ArenaFrame() {
     <div className="page arena-page">
       <PageBanner placementId="ARENA_TOP" className="page-banner--arena" />
       <div className="hooma-lane--nav">
-        <Link className="hooma-back-link" to="/athletes">
-          Athletes
-        </Link>
         <h1 className="arena-page__title">HOOMA Arena</h1>
         <nav className="arena-tabs" aria-label="Arena sections">
           {tabs.map(({ label, to }) => (

@@ -4,7 +4,6 @@ import { LiveIcon } from "./nav-icons.js";
 
 type NavVisual =
   | { readonly kind: "mask"; readonly src: string; readonly className?: string }
-  | { readonly kind: "image"; readonly src: string; readonly className?: string }
   | { readonly kind: "icon"; readonly className?: string };
 
 export const PRIMARY_NAV_ITEMS = [
@@ -26,14 +25,13 @@ export const PRIMARY_NAV_ITEMS = [
       className: "hooma-bottom-nav__mask--play",
     },
   },
-  { label: "Watch", href: "/watch", visual: { kind: "icon" } },
   {
-    label: "HOOMA",
-    href: "/hooma",
+    label: "ARENA",
+    href: "/arena",
     visual: {
-      kind: "image",
-      src: "/navigation/hoomab.svg",
-      className: "hooma-bottom-nav__artwork--hooma",
+      kind: "mask",
+      src: "/navigation/arena.svg",
+      className: "hooma-bottom-nav__mask--arena",
     },
   },
   {
@@ -45,6 +43,7 @@ export const PRIMARY_NAV_ITEMS = [
       className: "hooma-bottom-nav__mask--athletes",
     },
   },
+  { label: "Watch", href: "/watch", visual: { kind: "icon" } },
 ] as const;
 
 export interface HoomaBottomNavProps {
@@ -56,24 +55,12 @@ export interface HoomaBottomNavProps {
 
 function isCurrent(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
-  // Arena belongs to Athletes and is entered from there.
-  const roots = href === "/athletes" ? [href, "/arena"] : [href];
-  return roots.some((root) => pathname === root || pathname.startsWith(`${root}/`));
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function NavVisualView({ visual }: { readonly visual: NavVisual }) {
   if (visual.kind === "icon") {
     return <LiveIcon className="hooma-bottom-nav__icon" size={26} />;
-  }
-
-  if (visual.kind === "image") {
-    return (
-      <img
-        src={visual.src}
-        alt=""
-        className={`hooma-bottom-nav__artwork${visual.className ? ` ${visual.className}` : ""}`}
-      />
-    );
   }
 
   const style = { "--hooma-nav-mask": `url(${visual.src})` } as CSSProperties;
