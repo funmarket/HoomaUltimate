@@ -115,3 +115,14 @@ test("HEAD and unchanged-file answers carry no body", async () => {
   assert.equal(unchanged.status, 304);
   assert.equal(unchanged.body.length, 0);
 });
+
+test("a shared cache may hold public files while browsers still check for a newer one", async () => {
+  const picturePath = path.join(root, "arena.svg");
+  await writeFile(picturePath, "<svg/>");
+  const icon = await get("/arena.svg");
+  assert.equal(icon.headers["cache-control"], "public, max-age=0, s-maxage=86400, must-revalidate");
+  const page = await get("/");
+  assert.equal(page.headers["cache-control"], "no-cache");
+  const built = await get("/assets/photo-1.png");
+  assert.equal(built.headers["cache-control"], "public, max-age=31536000, immutable");
+});
