@@ -24,15 +24,23 @@ export function HoomaFrontendProvider({
   readonly children: ReactNode;
 }) {
   const api = useMemo(() => createHoomaApi(transport), [transport]);
+  // The page banner follows the interface language: one choice drives both. It opens in the
+  // language this device will show, so it starts following only once that language is on screen;
+  // before then the interface still reads English and would fetch an English banner for nothing.
   useEffect(() => {
-    void api.pageBanners.prepareSession();
-  }, [api]);
-  // The page banner follows the interface language: one choice drives both.
-  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let ended = false;
     const follow = () => api.pageBanners.setLocale(currentInterfaceLanguage());
-    const unsubscribe = subscribeInterfaceLanguage(follow);
-    void startInterfaceLanguage().then(follow, follow);
-    return unsubscribe;
+    const start = () => {
+      if (ended) return;
+      unsubscribe = subscribeInterfaceLanguage(follow);
+      follow();
+    };
+    void startInterfaceLanguage().then(start, start);
+    return () => {
+      ended = true;
+      unsubscribe?.();
+    };
   }, [api]);
   const value = useMemo<FrontendContextValue>(
     () => ({

@@ -108,6 +108,13 @@ async function flushReact() {
   });
 }
 
+/** Gives any stray background request time to start. */
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+}
+
 function findImage(view: ReturnType<typeof render>, fragment: string) {
   const image = [...view.container.querySelectorAll("img")].find((node) =>
     node.src.includes(fragment),
@@ -130,7 +137,16 @@ test("only a decoded mounted image becomes visible and preserves semantics", asy
   await flushReact();
   const actual = findImage(view, "slide-1");
   assert.equal(actual.getAttribute("fetchpriority"), "high");
-  assert.ok(view.container.querySelector(".hooma-lane--media")?.hasAttribute("hidden"));
+  // The page keeps the banner's space from its known size, so nothing jumps when it lands.
+  assert.equal(view.container.querySelector(".hooma-lane--media")?.hasAttribute("hidden"), false);
+  assert.equal(
+    view.container.querySelector("[data-page-banner]")?.getAttribute("data-state"),
+    "loading",
+  );
+  assert.equal(actual.getAttribute("height"), "520");
+  assert.equal(actual.style.position, "", "the loading image must take up its own space");
+  assert.equal(actual.closest("a")?.style.position, "");
+  assert.equal(actual.style.visibility, "hidden");
   await loadImage(actual);
   await waitFor(() => assert.equal(view.getByRole("img", { name: "Athletes training" }), actual));
   assert.ok(!view.container.querySelector(".hooma-lane--media")?.hasAttribute("hidden"));
@@ -302,7 +318,7 @@ test("a failed mounted image invalidates metadata before remounting the same pla
   assert.ok(findImage(view, "slide-2"));
 });
 
-test("provider preparation is once per API instance even under StrictMode effect replay", async () => {
+test("opening a page reads only its own banner, once, even under StrictMode effect replay", async () => {
   const origin = "https://strict-session.example.test";
   const placements: string[] = [];
   globalThis.fetch = async (input) => {
@@ -323,8 +339,8 @@ test("provider preparation is once per API instance even under StrictMode effect
       ),
     ),
   );
-  await waitFor(() => assert.equal(placements.length, 12));
-  assert.equal(new Set(placements).size, 12);
+  await settle();
+  assert.deepEqual(placements, ["HOME_TOP"]);
 });
 
 test("direct entry starts metadata reads for all approved placements before passive effects", () => {
@@ -838,7 +854,7 @@ test("late decode of a superseded size does not replace the current slide", asyn
   }
 });
 
-test("background placements wait for the mounted image decode and visible frame", async () => {
+test("a banner that has appeared does not start loading the other pages' banners", async () => {
   const requests: string[] = [];
   let decoded!: () => void;
   const originalDecode = dom.window.HTMLImageElement.prototype.decode;
@@ -869,10 +885,7 @@ test("background placements wait for the mounted image decode and visible frame"
     await waitFor(() => assert.ok(view.container.querySelector("img")));
     assert.deepEqual(requests, ["HOME_TOP"]);
     fireEvent.load(view.container.querySelector("img")!);
-    await act(async () => {
-      await Promise.resolve();
-    });
-    assert.deepEqual(requests, ["HOME_TOP"], "An unresolved decode cannot release preparation");
+    await flushReact();
     await act(async () => {
       decoded();
     });
@@ -882,7 +895,8 @@ test("background placements wait for the mounted image decode and visible frame"
         "ready",
       ),
     );
-    await waitFor(() => assert.equal(requests.length, 12));
+    await settle();
+    assert.deepEqual(requests, ["HOME_TOP"]);
   } finally {
     Object.defineProperty(dom.window.HTMLImageElement.prototype, "decode", {
       configurable: true,
@@ -891,7 +905,7 @@ test("background placements wait for the mounted image decode and visible frame"
   }
 });
 
-test("an expired first variant cannot release background work while its forced refresh is pending", async () => {
+test("an expired first variant is refreshed once and then shown", async () => {
   const requests: string[] = [];
   let finishRefresh!: (response: Response) => void;
   let reads = 0;
@@ -921,11 +935,13 @@ test("an expired first variant cannot release background work while its forced r
   );
   await waitFor(() => assert.ok(view.container.querySelector("img")));
   await loadImage(view.container.querySelector("img")!);
-  await waitFor(() => assert.equal(requests.length, 13));
+  await waitFor(() => assert.ok(view.container.querySelector('[data-state="ready"]')));
+  await settle();
+  assert.deepEqual(requests, ["HOME_TOP", "HOME_TOP"]);
 });
 
 for (const failure of ["metadata", "image", "decode"] as const) {
-  test(`terminal ${failure} failure releases optional preparation without retrying the active placement`, async () => {
+  test(`terminal ${failure} failure closes the banner without retrying it or loading others`, async () => {
     const requests: string[] = [];
     const decode = dom.window.HTMLImageElement.prototype.decode;
     if (failure === "decode")
@@ -954,9 +970,10 @@ for (const failure of ["metadata", "image", "decode"] as const) {
         if (failure === "image") fireEvent.error(view.container.querySelector("img")!);
         else await loadImage(view.container.querySelector("img")!);
       }
-      await waitFor(() => assert.equal(requests.length, 12));
-      assert.equal(requests.filter((id) => id === "HOME_TOP").length, 1);
-      assert.equal(view.container.querySelector('[data-state="ready"]'), null);
+      await settle();
+      assert.deepEqual(requests, ["HOME_TOP"]);
+      // No space stays held for a banner that will not appear.
+      assert.equal(view.container.querySelector(".hooma-lane--media"), null);
     } finally {
       Object.defineProperty(dom.window.HTMLImageElement.prototype, "decode", {
         configurable: true,
@@ -965,3 +982,14 @@ for (const failure of ["metadata", "image", "decode"] as const) {
     }
   });
 }
+
+test("a waiting next slide is stacked over the shown one, so the page keeps its height", async () => {
+  const view = mount(response([slide("slide-1"), slide("slide-2")]));
+  await flushReact();
+  await loadImage(findImage(view, "slide-1"));
+  fireEvent.click(view.getByRole("button", { name: "Next banner" }));
+  await flushReact();
+  assert.equal(findImage(view, "slide-2").style.position, "absolute");
+  await loadImage(findImage(view, "slide-2"));
+  await waitFor(() => assert.equal(findImage(view, "slide-2").style.position, ""));
+});

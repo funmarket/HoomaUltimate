@@ -69,24 +69,21 @@ function images() {
   };
 }
 
-test("preparation deduplicates one URL, serializes background work and starts active artwork immediately", async () => {
+test("preparation deduplicates one URL and starts every requested page at high priority", async () => {
   const fake = images();
   const resources = createArtworkPreparation({ createImage: fake.createImage });
-  const home = resources.prepare(response(), 390, "background");
-  assert.equal(resources.prepare(response(), 390, "background"), home);
-  const play = resources.prepare(response("PLAY_TOP"), 390, "background");
-  const watch = resources.prepare(response("WATCH_TOP"), 390, "active");
+  const home = resources.prepare(response(), 390);
+  assert.equal(resources.prepare(response(), 390), home);
+  const watch = resources.prepare(response("WATCH_TOP"), 390);
   assert.deepEqual(fake.requests, [
     "https://media.test/HOME_TOP-one.webp",
     "https://media.test/WATCH_TOP-one.webp",
   ]);
-  fake.created[2]!.onload?.(new Event("load"));
+  assert.equal(fake.created[0]!.fetchPriority, "high");
+  fake.created[1]!.onload?.(new Event("load"));
   await watch;
   fake.created[0]!.onload?.(new Event("load"));
   await home;
-  assert.equal(fake.requests[2], "https://media.test/PLAY_TOP-one.webp");
-  fake.created[1]!.onload?.(new Event("load"));
-  await play;
   resources.clear();
 });
 
@@ -95,7 +92,7 @@ test("decoded prepared artwork can be synchronously looked up only while its res
   const resources = createArtworkPreparation({ createImage: fake.createImage });
   const data = response();
   const url = data.slides[0]!.variants[0]!.contentUrl;
-  const pending = resources.prepare(data, 390, "active");
+  const pending = resources.prepare(data, 390);
   assert.equal(resources.isDecoded("HOME_TOP", url), false);
   fake.created[0]!.complete = true;
   Object.defineProperty(fake.created[0]!, "naturalWidth", { value: 720, configurable: true });
@@ -107,42 +104,34 @@ test("decoded prepared artwork can be synchronously looked up only while its res
   resources.clear();
 });
 
-test("invalidation settles queued work and late decoding cannot revive replaced resources", async () => {
+test("invalidation settles pending work and late decoding cannot revive replaced resources", async () => {
   const fake = images();
   const resources = createArtworkPreparation({ createImage: fake.createImage });
   let finishDecode!: () => void;
-  const first = resources.prepare(response(), 390, "background");
+  const first = resources.prepare(response(), 390);
   fake.created[0]!.decode = () =>
     new Promise<void>((resolve) => {
       finishDecode = resolve;
     });
   fake.created[0]!.onload?.(new Event("load"));
-  const queued = resources.prepare(response("PLAY_TOP"), 390, "background");
-  resources.invalidate("PLAY_TOP");
-  await queued;
   resources.invalidate("HOME_TOP");
   await first;
-  const next = resources.prepare(response("HOME_TOP", "two", "media-two"), 390, "active");
+  const next = resources.prepare(response("HOME_TOP", "two", "media-two"), 390);
   finishDecode();
   await Promise.resolve();
   assert.equal(fake.requests.length, 2);
-  fake.created[2]!.onload?.(new Event("load"));
+  fake.created[1]!.onload?.(new Event("load"));
   await next;
   resources.clear();
 });
 
-test("failed artwork is retried and background timeout releases the next image", async () => {
+test("artwork that never arrives times out and can be tried again", async () => {
   const fake = images();
   const resources = createArtworkPreparation({ createImage: fake.createImage, timeoutMs: 20 });
-  const first = resources.prepare(response(), 390, "background");
-  const failed = assert.rejects(first, /timed out/);
-  const next = resources.prepare(response("PLAY_TOP"), 390, "background");
-  await failed;
+  await assert.rejects(resources.prepare(response(), 390), /timed out/);
+  const retry = resources.prepare(response(), 390);
   assert.equal(fake.requests.length, 2);
   fake.created[1]!.onload?.(new Event("load"));
-  await next;
-  const retry = resources.prepare(response(), 390, "active");
-  fake.created[2]!.onload?.(new Event("load"));
   await retry;
   resources.clear();
 });
@@ -162,16 +151,6 @@ test("URL reuse does not guess missing versions, cross variants, or extend origi
     reuseArtworkUrls(old, next, Date.now() + 240_000).slides[0]!.variants[0]!.contentUrl,
     next.slides[0]!.variants[0]!.contentUrl,
   );
-});
-
-test("clearing resources cancels queued images without starting their network requests", async () => {
-  const fake = images();
-  const resources = createArtworkPreparation({ createImage: fake.createImage });
-  const active = resources.prepare(response(), 390, "background");
-  const queued = resources.prepare(response("PLAY_TOP"), 390, "background");
-  resources.clear();
-  await Promise.all([active, queued]);
-  assert.equal(fake.requests.length, 1);
 });
 
 test("reused URLs require matching artwork identity, placement and complete variant descriptors", () => {
@@ -208,32 +187,17 @@ test("reused URLs require matching artwork identity, placement and complete vari
   }
 });
 
-test("a queued image is promoted immediately when it becomes the active placement", async () => {
-  const fake = images();
-  const resources = createArtworkPreparation({ createImage: fake.createImage });
-  const home = resources.prepare(response(), 390, "background");
-  const play = resources.prepare(response("PLAY_TOP"), 390, "background");
-  assert.equal(fake.requests.length, 1);
-  assert.equal(resources.prepare(response("PLAY_TOP"), 390, "active"), play);
-  assert.equal(fake.requests.length, 2);
-  assert.equal(fake.created[1]!.fetchPriority, "high");
-  fake.created[1]!.onload?.(new Event("load"));
-  fake.created[0]!.onload?.(new Event("load"));
-  await Promise.all([home, play]);
-  resources.clear();
-});
-
 test("decode rejection releases preparation and permits a later attempt", async () => {
   const fake = images();
   const resources = createArtworkPreparation({ createImage: fake.createImage });
-  const first = resources.prepare(response(), 390, "active");
+  const first = resources.prepare(response(), 390);
   fake.created[0]!.decode = async () => {
     throw new Error("bad bytes");
   };
   const rejected = assert.rejects(first, /decode failed/);
   fake.created[0]!.onload?.(new Event("load"));
   await rejected;
-  const next = resources.prepare(response(), 390, "active");
+  const next = resources.prepare(response(), 390);
   assert.equal(fake.requests.length, 2);
   fake.created[1]!.onload?.(new Event("load"));
   await next;
@@ -244,24 +208,10 @@ test("retention evicts and settles the oldest preparation beyond one per placeme
   const fake = images();
   const resources = createArtworkPreparation({ createImage: fake.createImage });
   const pending = Array.from({ length: PAGE_BANNER_PLACEMENT_IDS.length + 1 }, (_, index) =>
-    resources.prepare(response(`PLACEMENT_${index}`), 390, "background"),
+    resources.prepare(response(`PLACEMENT_${index}`), 390),
   );
   await pending[0];
   assert.equal(fake.created[0]!.onload, null);
-  assert.equal(fake.requests.length, 2);
   resources.clear();
   await Promise.all(pending);
-});
-
-test("a running background image promoted to active receives high priority without a duplicate request", async () => {
-  const fake = images();
-  const resources = createArtworkPreparation({ createImage: fake.createImage });
-  const pending = resources.prepare(response(), 390, "background");
-  assert.equal(fake.created[0]!.fetchPriority, "low");
-  assert.equal(resources.prepare(response(), 390, "active"), pending);
-  assert.equal(fake.created[0]!.fetchPriority, "high");
-  assert.equal(fake.requests.length, 1);
-  fake.created[0]!.onload?.(new Event("load"));
-  await pending;
-  resources.clear();
 });

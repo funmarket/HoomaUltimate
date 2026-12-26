@@ -66,18 +66,14 @@ export function reuseArtworkUrls(
   };
 }
 
-export type ArtworkPriority = "active" | "background";
 type Preparation = {
   readonly placementId: PageBannerPlacementId;
   readonly url: string;
   readonly variant: PageBannerPublicVariant;
   readonly image: HTMLImageElement;
   readonly promise: Promise<void>;
-  priority: ArtworkPriority;
-  started: boolean;
   settled: boolean;
   cancel: () => void;
-  start: () => void;
 };
 
 export function requiredArtworkWidth() {
@@ -86,27 +82,14 @@ export function requiredArtworkWidth() {
     : Math.ceil(window.innerWidth * (window.devicePixelRatio || 1));
 }
 
-/** One retained first-frame resource per placement; active work never waits on the background slot. */
+/** One retained first-frame resource per placement, for a page about to open. */
 export function createArtworkPreparation(
   options: {
     readonly createImage?: () => HTMLImageElement | null;
     readonly timeoutMs?: number;
-    readonly canStartBackground?: () => boolean;
   } = {},
 ) {
   const records = new Map<PageBannerPlacementId, Preparation>();
-  const queue: Preparation[] = [];
-  let backgroundBusy = false;
-
-  function pump() {
-    if (backgroundBusy || options.canStartBackground?.() === false) return;
-    while (queue.length) {
-      const record = queue.shift()!;
-      if (record.settled || record.started || records.get(record.placementId) !== record) continue;
-      record.start();
-      return;
-    }
-  }
 
   function invalidate(placementId: PageBannerPlacementId) {
     const record = records.get(placementId);
@@ -114,11 +97,7 @@ export function createArtworkPreparation(
     if (record) record.cancel();
   }
 
-  function prepare(
-    data: PageBannerPublicResponse,
-    width: number,
-    priority: ArtworkPriority,
-  ): Promise<void> {
+  function prepare(data: PageBannerPublicResponse, width: number): Promise<void> {
     const slide = data.enabled ? data.slides[0] : undefined;
     const variant = slide ? selectArtworkVariant(slide, width) : null;
     if (!variant || !isArtworkFresh(variant, Date.now())) {
@@ -126,14 +105,8 @@ export function createArtworkPreparation(
       return Promise.resolve();
     }
     const existing = records.get(data.placementId);
-    if (existing?.url === variant.contentUrl && isArtworkFresh(existing.variant, Date.now())) {
-      if (priority === "active") {
-        existing.priority = "active";
-        existing.image.fetchPriority = "high";
-        if (!existing.started) existing.start();
-      }
+    if (existing?.url === variant.contentUrl && isArtworkFresh(existing.variant, Date.now()))
       return existing.promise;
-    }
     invalidate(data.placementId);
     const image = options.createImage
       ? options.createImage()
@@ -147,45 +120,14 @@ export function createArtworkPreparation(
       resolve = ok;
       reject = fail;
     });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let ownsBackgroundSlot = false;
     const record: Preparation = {
       placementId: data.placementId,
       url: variant.contentUrl,
       variant,
       image,
       promise,
-      priority,
-      started: false,
       settled: false,
       cancel: () => finish(),
-      start: () => {
-        if (record.started || record.settled) return;
-        if (!isArtworkFresh(variant, Date.now())) {
-          finish();
-          return;
-        }
-        record.started = true;
-        ownsBackgroundSlot = record.priority === "background";
-        if (ownsBackgroundSlot) backgroundBusy = true;
-        image.decoding = "async";
-        image.loading = "eager";
-        image.fetchPriority = record.priority === "active" ? "high" : "low";
-        image.onload = () => {
-          const decoded = typeof image.decode === "function" ? image.decode() : Promise.resolve();
-          void decoded.then(
-            () => finish(undefined, true),
-            () => finish(new Error("PageBanner artwork decode failed")),
-          );
-        };
-        image.onerror = () => finish(new Error("PageBanner artwork load failed"));
-        timer = setTimeout(
-          () => finish(new Error("PageBanner artwork preparation timed out")),
-          options.timeoutMs ?? 30_000,
-        );
-        image.src = record.url;
-        if (image.complete && image.naturalWidth > 0) image.onload(new Event("load"));
-      },
     };
     function finish(error?: Error, loaded = false) {
       if (record.settled) return;
@@ -197,12 +139,8 @@ export function createArtworkPreparation(
         record.image.removeAttribute("src");
         if (records.get(record.placementId) === record) records.delete(record.placementId);
       }
-      const index = queue.indexOf(record);
-      if (index >= 0) queue.splice(index, 1);
-      if (ownsBackgroundSlot) backgroundBusy = false;
       if (error) reject(error);
       else resolve();
-      pump();
     }
     records.set(data.placementId, record);
     while (records.size > PAGE_BANNER_PLACEMENT_IDS.length) {
@@ -210,11 +148,23 @@ export function createArtworkPreparation(
       if (oldest === undefined) break;
       invalidate(oldest);
     }
-    if (priority === "active") record.start();
-    else {
-      queue.push(record);
-      pump();
-    }
+    image.decoding = "async";
+    image.loading = "eager";
+    image.fetchPriority = "high";
+    image.onload = () => {
+      const decoded = typeof image.decode === "function" ? image.decode() : Promise.resolve();
+      void decoded.then(
+        () => finish(undefined, true),
+        () => finish(new Error("PageBanner artwork decode failed")),
+      );
+    };
+    image.onerror = () => finish(new Error("PageBanner artwork load failed"));
+    const timer = setTimeout(
+      () => finish(new Error("PageBanner artwork preparation timed out")),
+      options.timeoutMs ?? 30_000,
+    );
+    image.src = record.url;
+    if (image.complete && image.naturalWidth > 0) image.onload(new Event("load"));
     return promise;
   }
 
@@ -232,7 +182,6 @@ export function createArtworkPreparation(
         isArtworkFresh(record.variant, Date.now()),
       );
     },
-    resumeBackground: pump,
     reconcile(data: PageBannerPublicResponse, width: number) {
       const existing = records.get(data.placementId);
       const variant =
@@ -246,7 +195,6 @@ export function createArtworkPreparation(
     clear() {
       const pending = [...records.values()];
       records.clear();
-      queue.length = 0;
       for (const record of pending) record.cancel();
     },
   };
