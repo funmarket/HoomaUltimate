@@ -66,17 +66,19 @@ function Contacts({ kind, rideId, refreshKey }: Props) {
 
   return (
     <>
-      <section className="ride-form panel" aria-label="Phone numbers">
-        <h3>Phone numbers</h3>
+      <section className="ride-card" aria-label="Phone numbers">
+        <h2 className="ride-heading">Phone numbers</h2>
         {verified ? <HoomaVerified /> : null}
         {contacts.map((contact) => (
-          <p key={`${contact.role}:${contact.phone}`}>
-            {contact.role === "DRIVER" ? "Driver" : "Passenger"}: {contact.name}{" "}
-            <a className="ride-phone-link" href={`tel:${contact.phone}`}>
+          <p className="ride-card__contact" key={`${contact.role}:${contact.phone}`}>
+            <span>
+              {contact.role === "DRIVER" ? "Driver" : "Passenger"}: {contact.name}
+            </span>
+            <a className="ride-link" href={`tel:${contact.phone}`}>
               {contact.phone}
-            </a>{" "}
+            </a>
             <a
-              className="ride-phone-link"
+              className="ride-link"
               href={`https://wa.me/${contact.phone.slice(1)}`}
               target="_blank"
               rel="noopener"

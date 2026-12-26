@@ -439,13 +439,9 @@ test("custom destination keeps its text, saves a point, and clears it when desti
   try {
     const mapsBeforeOpen = maps.length;
     fireEvent.click(view.getByRole("button", { name: "MAP" }));
-    await view.findByText("Confirm location");
-    await waitFor(() => {
-      assert.ok(maps.length > mapsBeforeOpen);
-      assert.equal(view.getByText("Select map center").disabled, false);
-    });
-    await choose(view, "click");
-    fireEvent.click(view.getByText("Confirm location"));
+    await view.findByRole("button", { name: "Hide map" });
+    await waitFor(() => assert.ok(maps.length > mapsBeforeOpen));
+    act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
     assert.equal(destination.customDestinationLabel, "Entered venue");
     assert.deepEqual(destination.customDestinationLocation, { latitude: 36, longitude: 10 });
     fireEvent.change(view.getByLabelText("Address or approved place"), {

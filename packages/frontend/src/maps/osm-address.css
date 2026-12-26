@@ -1,0 +1,186 @@
+/* The one-box address picker: its map, the sheet under it and the address input. Create-form roles only. */
+.osm-address {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.osm-address__map {
+  position: relative;
+  flex: 1 0 240px;
+  overflow: hidden;
+  background: var(--play-card);
+}
+
+/* --osm-address-drop lowers the map centre, and so the pin, below whatever covers the top. */
+.osm-address__map > .osm-map-canvas {
+  position: absolute;
+  inset: 0;
+  block-size: calc(100% + var(--osm-address-drop, 0px));
+}
+
+/* The tiles take the theme; the pin stays true. */
+.osm-address__map .maplibregl-canvas {
+  filter: var(--play-map-filter);
+}
+
+.osm-address__map .maplibregl-marker {
+  color: var(--play-accent);
+}
+
+.osm-address__map .maplibregl-marker > svg {
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--play-accent) 55%, transparent));
+}
+
+/* The address under the pin. */
+.osm-address__map .maplibregl-marker::after {
+  content: attr(data-label);
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: calc(50% - 85px);
+  display: -webkit-box;
+  inline-size: 170px;
+  overflow: hidden;
+  color: var(--play-text);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+  text-shadow:
+    0 0 3px var(--play-canvas),
+    0 0 6px var(--play-canvas);
+  pointer-events: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.osm-address__sheet {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 13px 8px;
+  margin-block-start: -20px;
+  padding: 34px var(--play-gutter) 13px;
+  border-radius: 20px 20px 0 0;
+  background: var(--play-canvas);
+}
+
+/* The map's credit is the first line under it. */
+.osm-address__sheet > .osm-credit {
+  flex-basis: 100%;
+  margin: -12px 0 0;
+  color: var(--play-muted);
+}
+
+/* Grab mark. */
+.osm-address__sheet::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: calc(50% - 22px);
+  inline-size: 44px;
+  block-size: 5px;
+  border-radius: 3px;
+  background: var(--play-off);
+}
+
+.osm-address__sheet > * {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.osm-address__query {
+  position: relative;
+}
+
+.osm-address__query > svg {
+  position: absolute;
+  inset-block-start: 13px;
+  inset-inline-start: 14px;
+  inline-size: 20px;
+  block-size: 20px;
+  fill: none;
+  stroke: var(--play-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.osm-address__input {
+  inline-size: 100%;
+  min-block-size: 46px;
+  padding: 10px 14px 10px 44px;
+  border: 1px solid var(--play-line);
+  border-radius: 8px;
+  background: var(--play-field);
+  color: var(--play-text);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.osm-address__input::placeholder {
+  color: var(--play-muted);
+  opacity: 1;
+}
+
+.osm-address__results {
+  max-block-size: 190px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.osm-address__results button {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 9px 4px;
+  border: 0;
+  border-block-end: 1px solid var(--play-line);
+  background: transparent;
+  color: var(--play-text);
+  font: inherit;
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.osm-address__locate {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 37px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--play-tint);
+  color: var(--play-accent);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.osm-address__locate::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.osm-address__locate:disabled {
+  opacity: 0.55;
+}
+
+.osm-address__locate > svg {
+  inline-size: 17px;
+  block-size: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+/* A map that cannot load takes only the room its message needs. */
+.osm-address__map:has(> .osm-map-recovery) {
+  flex-basis: auto;
+}

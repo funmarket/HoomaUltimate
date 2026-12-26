@@ -9,15 +9,11 @@ export function CurrentLocationPickup({
   readonly pickupLocation: RidePrivateLocation | null;
 }) {
   return (
-    <section className="ride-private-location" aria-label="Current location pickup">
-      <p className="eyebrow">PICKUP — CURRENT LOCATION</p>
+    <section className="ride-group" aria-label="Current location pickup">
+      <h2 className="ride-heading">Pickup — current location</h2>
       <p>Your pickup is your current device location. Your exact point stays private to you.</p>
       <div className="ride-actions">
-        <button
-          type="button"
-          className="ride-action ride-action--primary"
-          onClick={pickMeUp.locate}
-        >
+        <button type="button" className="ride-button ride-button--main" onClick={pickMeUp.locate}>
           {pickupLocation ? "Use my current location again" : "Use my current location"}
         </button>
         {pickMeUp.status === "locating" ? <span role="status">Finding your location…</span> : null}
@@ -31,7 +27,7 @@ export function CurrentLocationPickup({
           <div className="ride-actions">
             <button
               type="button"
-              className="ride-action ride-action--primary"
+              className="ride-button ride-button--main"
               onClick={pickMeUp.confirm}
             >
               Confirm this pickup point

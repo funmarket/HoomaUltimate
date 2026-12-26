@@ -32,6 +32,7 @@ const destinationFields = await readFile(
   "utf8",
 );
 const gatewayPage = await readFile("packages/frontend/src/rides/RideGatewayPage.tsx", "utf8");
+const addressField = await readFile("packages/frontend/src/rides/AddressField.tsx", "utf8");
 const offersPage = await readFile("packages/frontend/src/rides/RideOffersPage.tsx", "utf8");
 const offerCard = await readFile("packages/frontend/src/rides/RideOfferCard.tsx", "utf8");
 const moneyHelper = await readFile("packages/frontend/src/rides/ride-money.ts", "utf8");
@@ -173,21 +174,21 @@ test("Ride offer list reads explicit context query while generic offers stay unf
   assert.match(offersPage, /const rideContext = rideContextFromQuery\(\)/);
   assert.match(offersPage, /listOffers\(\s*\{\s*limit: 30,/);
   assert.match(offersPage, /\.\.\.\(rideContext \? \{ context: rideContext \} : \{\}\)/);
-  assert.match(offersPage, /actionHref=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
+  assert.match(offersPage, /to=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
 });
 
 test("an ordinary destination is one Address or approved place field; Event choice stays policy-scoped", () => {
   // Ordinary destinations offer no Event type choice and no type dropdown.
   assert.match(destinationFields, /function OrdinaryDestination/);
   assert.match(destinationFields, /destinationLabel = "Address or approved place"/);
-  assert.match(destinationFields, /export function AddressField/);
+  assert.match(destinationFields, /<AddressField/);
   assert.doesNotMatch(destinationFields, /<span>Destination type<\/span>/);
   assert.doesNotMatch(destinationFields, /eventDestinationEnabled/);
   assert.doesNotMatch(destinationFields, /<datalist/);
   // The suggestion panel reads the approved place list; the map picker is the existing one.
   assert.match(destinationFields, /useApprovedPlaces\("places"\)/);
-  assert.match(destinationFields, /Search entered address/);
-  assert.match(destinationFields, /import\("\.\.\/maps\/OsmLocationPicker"\)/);
+  assert.match(addressField, /useAddressSearch\(/);
+  assert.match(addressField, /import\("\.\.\/maps\/OsmLocationPicker"\)/);
   // Football-scoped Watch events remain a Match Day policy choice.
   assert.match(destinationFields, /pitchOrStadium \? "Watch football event"|Watch football event/);
   assert.match(destinationFields, /source="watch"/);

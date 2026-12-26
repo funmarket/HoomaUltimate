@@ -15,10 +15,17 @@ const requestCard = await readFile("packages/frontend/src/requests/RequestCard.t
 const hoomaRouter = await readFile("apps/web/src/app/router/HoomaRouter.tsx", "utf8");
 const ridesPage = await readFile("packages/frontend/src/rides/RidesPage.tsx", "utf8");
 const rideGatewayPage = await readFile("packages/frontend/src/rides/RideGatewayPage.tsx", "utf8");
-const rideOfferDetailPage = await readFile(
-  "packages/frontend/src/rides/RideOfferDetailPage.tsx",
-  "utf8",
-);
+const rideOfferDetailPage = (
+  await Promise.all(
+    [
+      "RideOfferDetailPage.tsx",
+      "offer-detail/useOfferDetail.ts",
+      "offer-detail/PassengerPanel.tsx",
+      "offer-detail/MeetingPointForm.tsx",
+    ].map((file) => readFile(`packages/frontend/src/rides/${file}`, "utf8")),
+  )
+).join("\n");
+const rideHomeFeeds = await readFile("packages/frontend/src/rides/home/RideHomeFeeds.tsx", "utf8");
 const ridePrivate = await readFile("packages/frontend/src/rides/ride-private.ts", "utf8");
 const rideApprovedPlaceSelect = await readFile(
   "packages/frontend/src/rides/RideApprovedPlaceSelect.tsx",
@@ -64,11 +71,8 @@ test("Requests shell composes the current Help surface without payment pretence"
 });
 test("Ride surface uses real Ride APIs and no longer ships the old fake shell", () => {
   assert.match(ridesPage, /export \{ RideGatewayPage, RidesPage \}/);
-  assert.match(
-    rideGatewayPage,
-    /const query = \{ limit: 3, \.\.\.\(context \? \{ context \} : \{\}\) \}/,
-  );
-  assert.match(rideGatewayPage, /api\.listOffers\(query, signal\)/);
+  assert.match(rideHomeFeeds, /limit: 3,\s*\.\.\.\(context \? \{ context \} : \{\}\)/);
+  assert.match(rideHomeFeeds, /api\.listOffers\(nextRides\(context\), signal\)/);
   assert.match(rideGatewayPage, /<RideHomeFeeds/);
   assert.match(rideOfferDetailPage, /readOfferDetail/);
   assert.match(ridePrivate, /getMyParticipation/);

@@ -15,7 +15,7 @@ const CATEGORIES: readonly { value: RideDriverReportCategory; label: string }[] 
 
 export function RideDriverCardButton({
   context,
-  className = "ride-button ride-driver-card-trigger",
+  className = "ride-button",
 }: {
   readonly context: RideDriverCardContext;
   /** The button style of the card that shows it. */
@@ -156,7 +156,7 @@ function RideDriverCardContent({
                 </button>
                 {loading ? <p role="status">Loading Driver Card…</p> : null}
                 {error ? (
-                  <p className="ride-state panel error" role="alert">
+                  <p className="ride-state error" role="alert">
                     {error}
                   </p>
                 ) : null}
@@ -215,7 +215,7 @@ function RideDriverCardContent({
                           automatically penalize a driver.
                         </p>
                         <button
-                          className="ride-button ride-button--primary"
+                          className="ride-button ride-button--main"
                           type="button"
                           disabled={description.trim().length < 10}
                           onClick={() => void submitReport()}

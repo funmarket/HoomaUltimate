@@ -1,0 +1,326 @@
+/* The Ride card: every Ride page is built from it. Palette roles only. */
+
+.ride-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border: 1px solid var(--ride-outline);
+  border-radius: 12px;
+  background: linear-gradient(var(--hooma-palette-raised), var(--ride-surface));
+  color: var(--ride-text);
+  margin: 0;
+  padding: 12px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.ride-card :is(h2, h3, p) {
+  margin: 0;
+}
+
+.ride-card h2:not(.ride-heading) {
+  color: var(--ride-text-strong);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.ride-card__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.ride-card__head--plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ride-card__icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--ride-outline);
+  border-radius: 8px;
+  color: color-mix(in srgb, var(--ride-gold) 45%, var(--ride-text-strong));
+}
+
+.ride-card__icon svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.75;
+}
+
+.ride-card__title {
+  min-width: 0;
+}
+
+.ride-card__title > * {
+  overflow-wrap: anywhere;
+}
+
+.ride-card__title h3 {
+  color: var(--ride-text-strong);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.ride-card__title p {
+  color: var(--ride-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.ride-card__status {
+  --tone: var(--ride-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--ride-text-strong);
+  padding: 3px 8px;
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+
+.ride-card__status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.ride-card__status[data-tone="good"] {
+  --tone: var(--hooma-palette-accent);
+}
+
+.ride-card__status[data-tone="wait"] {
+  --tone: var(--ride-gold);
+}
+
+.ride-card__route,
+.ride-card__facts {
+  border-top: 1px solid color-mix(in srgb, var(--ride-outline) 45%, transparent);
+  padding-top: 12px;
+}
+
+.ride-card__route {
+  display: grid;
+  gap: 8px;
+}
+
+/* The layout never mirrors, so the route line stays on the left beside text of either direction. */
+.ride-card__route > * {
+  position: relative;
+  min-width: 0;
+  color: var(--ride-text-strong);
+  padding-left: 30px;
+  text-align: left;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ride-card__route > ::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 0.25em;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ride-text-strong);
+  border-radius: 50%;
+}
+
+.ride-card__from::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: calc(0.25em + 15px);
+  bottom: calc(-8px - 0.1em);
+  border-left: 1px dashed var(--ride-outline);
+}
+
+/* The destination pin: a gold drop with the card showing through its centre. */
+.ride-card__to::before {
+  border: 4px solid var(--ride-gold);
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+}
+
+.ride-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 0;
+}
+
+.ride-card__facts > span {
+  display: inline-flex;
+  align-items: center;
+  flex: 1 0 auto;
+  gap: 8px;
+  color: var(--ride-text);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.ride-card__facts > span:not(:last-child) {
+  margin-inline-end: 10px;
+  border-inline-end: 1px solid color-mix(in srgb, var(--ride-outline) 60%, transparent);
+  padding-inline-end: 10px;
+}
+
+.ride-card__facts svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--ride-text-muted);
+  stroke-width: 1.75;
+}
+
+.ride-card__details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--ride-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ride-card > p,
+.ride-card__details > p {
+  font-size: inherit;
+}
+
+.ride-card__details > p {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}
+
+/* A person's name, then the ways to reach them. */
+.ride-card__contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.ride-card__contact > span {
+  flex: 1 1 100%;
+}
+
+.ride-card__photo {
+  width: 100%;
+  max-height: 220px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+/* One public Ride as a line inside a card. */
+.ride-card__row {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--ride-outline) 45%, transparent);
+  color: var(--ride-text-muted);
+  padding-top: 12px;
+  text-decoration: none;
+}
+
+.ride-card__row strong {
+  color: var(--ride-text-strong);
+  font-weight: 600;
+}
+
+/* What two people share on one Ride (RideCoordinationCard): a part of its card, not a second box. */
+.ride-coordination {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border-top: 1px solid color-mix(in srgb, var(--ride-outline) 45%, transparent);
+  padding-top: 12px;
+}
+
+.ride-coordination__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.ride-coordination__facts dt {
+  color: var(--ride-text-muted);
+  font-size: 0.75rem;
+}
+
+.ride-coordination__facts dd {
+  margin: 0;
+  color: var(--ride-text-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ride-coordination__section {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ride-text-strong);
+}
+
+.ride-coordination__section svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ride-coordination .hooma-whistle-board {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--ride-outline) 45%, transparent);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 12px 0 0;
+}
+
+.ride-card__more {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 0 18px;
+  margin-block: -6px;
+}
+
+.ride-card__more > * {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ride-text-muted);
+  padding: 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+@media (max-width: 359px) {
+  .ride-card__facts > span {
+    gap: 5px;
+    font-size: 0.6875rem;
+  }
+
+  .ride-card__facts > span:not(:last-child) {
+    margin-inline-end: 6px;
+    padding-inline-end: 6px;
+  }
+
+  .ride-card__facts svg {
+    width: 14px;
+    height: 14px;
+  }
+}

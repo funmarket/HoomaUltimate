@@ -840,9 +840,9 @@ test("ordinary and denied scoped Ride details expose no driver response actions"
   for (const options of [{ ordinary: true }, { denied: true }]) {
     const card = await openCommunityRide(options);
     try {
-      await card.view.findByText(
-        options.denied ? "This Ride request is no longer open to view." : "Sousse",
-      );
+      if (options.denied)
+        await card.view.findByText("This Ride request is no longer open to view.");
+      else await card.view.findByRole("heading", { name: "Sousse" });
       assert.ok(!card.view.queryByText("Offer a lift"));
       assert.ok(!card.view.queryByText("Edit request"));
       if (options.denied) assert.ok(!card.calls.some((call) => /interaction|whistles/.test(call)));
@@ -1120,7 +1120,7 @@ test("accepting a driver keeps the owner on the authorized Ride while the public
   const card = await openCommunityRide({ owner: true });
   try {
     card.t.fireEvent.click(await card.view.findByText("Accept"));
-    await card.view.findByText("RIDE REQUEST · MATCHED");
+    await card.view.findByText("Matched");
     assert.ok(card.view.getByRole("heading", { name: "Sousse" }));
     assert.ok(card.view.getByRole("link", { name: "My Rides" }));
     assert.ok(card.view.getByText("Mark fulfilled"));
@@ -1145,7 +1145,7 @@ test("the owner retains access to the Ride while driver acceptance is in flight"
     assert.ok(card.view.getByRole("heading", { name: "Sousse" }));
     assert.ok(card.view.getByRole("link", { name: "My Rides" }));
     finish();
-    await card.view.findByText("RIDE REQUEST · MATCHED");
+    await card.view.findByText("Matched");
     assert.ok(card.view.getByRole("heading", { name: "Sousse" }));
   } finally {
     finish();

@@ -223,11 +223,12 @@ test("Ride form actions and selectors pair foregrounds and surfaces from the sam
     new URL("../packages/frontend/src/rides/rides.css", import.meta.url),
     "utf8",
   );
-  const action = css
-    .split(".ride-form-page .ride-button:not(.ride-button--primary) {")[1]
-    ?.split("}")[0];
+  const action = css.split("\n.ride-button {")[1]?.split("}")[0];
   assert.match(action, /background: transparent;/);
-  assert.match(action, /color: var\(--hooma-palette-text\);/);
+  assert.match(action, /color: var\(--ride-text-strong\);/);
+  const main = css.split("\n.ride-button--main {")[1]?.split("}")[0];
+  assert.match(main, /background: var\(--hooma-artwork-gold\);/);
+  assert.match(main, /color: var\(--hooma-artwork-night\);/);
 });
 
 test("verified search and form owners use the same canvas rather than their enclosing panel", () => {

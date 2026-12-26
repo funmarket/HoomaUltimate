@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./osm-raster-map.css";
 import type { OsmRasterMapProps } from "./DeferredOsmRasterMap";
 import { observeOsmMapFailure } from "./observe-osm-map-failure";
-import { osmMapOptions, osmRasterStyle, tileFreeRouteStyle } from "./osm-raster-style";
+import { osmMapOptions, osmRasterStyle } from "./osm-raster-style";
 
 function routeFeature(routeGeometry: NonNullable<OsmRasterMapProps["routeGeometry"]>) {
   return {
@@ -23,7 +23,6 @@ function routeFeature(routeGeometry: NonNullable<OsmRasterMapProps["routeGeometr
 export function OsmRasterMap(props: OsmRasterMapProps) {
   const { latitude, longitude, label, routeGeometry } = props;
   const routeMode = Boolean(routeGeometry);
-  const tileFree = routeMode || props.tileFree === true;
   const latestProps = useRef(props);
   latestProps.current = props;
   const container = useRef<HTMLDivElement>(null);
@@ -41,9 +40,8 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
     try {
       map = new MapLibreMap({
         container: container.current,
-        // A personal route can reveal the user's origin through third-party tile URLs.
         ...osmMapOptions,
-        style: tileFree ? tileFreeRouteStyle : osmRasterStyle,
+        style: osmRasterStyle,
         center: [initial.longitude, initial.latitude],
         zoom: 14,
         minZoom: 0,
@@ -103,7 +101,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       if (mapInstance.current === map) map.remove();
       mapInstance.current = null;
     };
-  }, [routeMode, tileFree, retryKey, props.markerSrc]);
+  }, [routeMode, retryKey, props.markerSrc]);
 
   useEffect(() => {
     const marker = markerInstance.current;
@@ -114,7 +112,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
     element.setAttribute("aria-label", label);
     element.title = label;
     if (typeof map.jumpTo === "function") map.jumpTo({ center: [longitude, latitude] });
-  }, [latitude, longitude, label, routeMode, tileFree]);
+  }, [latitude, longitude, label, routeMode]);
 
   useEffect(() => {
     const geometry = routeGeometry;
@@ -164,7 +162,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
       active = false;
       activeMap.off("load", updateRoute);
     };
-  }, [routeGeometry, routeMode, tileFree, latitude, longitude, retryKey]);
+  }, [routeGeometry, routeMode, latitude, longitude, retryKey]);
 
   if (mapError) {
     return (

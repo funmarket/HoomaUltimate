@@ -9,7 +9,12 @@ import type { RideMineResponse } from "../api";
 import { RideCompensationBadge } from "../RideCompensationBadge";
 import { RideDriverCardButton } from "../RideDriverCardButton";
 import { DRIVER_OUTCOME } from "../RideRequestResponses";
-import { destinationLabel, isDriverSelectionRequest, rideDirectionLabel } from "../ride-view-model";
+import {
+  destinationLabel,
+  isDriverSelectionRequest,
+  rideDirectionLabel,
+  teamsLabel,
+} from "../ride-view-model";
 import {
   canEditOffer,
   canEditRequest,
@@ -19,13 +24,13 @@ import {
   statusLabel,
   statusTone,
 } from "./ride-mine-model";
-import { RideRecordCard } from "./RideRecordCard";
+import { RideCard } from "../card/RideCard";
 
 export type RequestLifecycleAction = "match" | "complete" | "cancel";
 
 export function MyOfferCard({ offer }: { readonly offer: RideMine["offers"]["items"][number] }) {
   return (
-    <RideRecordCard
+    <RideCard
       role="DRIVER"
       title="Your Offer (Driver)"
       status={{ label: statusLabel(offer.status), tone: statusTone(offer.status) }}
@@ -46,14 +51,11 @@ export function MyOfferCard({ offer }: { readonly offer: RideMine["offers"]["ite
       actions={
         <>
           {canEditOffer(offer) ? (
-            <Link className="ride-record__button" to={`/rides/offers/${offer.id}/edit`}>
+            <Link className="ride-button" to={`/rides/offers/${offer.id}/edit`}>
               Edit offer
             </Link>
           ) : null}
-          <Link
-            className="ride-record__button ride-record__button--main"
-            to={`/rides/offers/${offer.id}`}
-          >
+          <Link className="ride-button ride-button--main" to={`/rides/offers/${offer.id}`}>
             Manage offer
           </Link>
         </>
@@ -79,7 +81,7 @@ export function MyRequestCard({
     editable ||
     (request.status === "MATCHED" && (Date.parse(request.expiresAt) > now || driverSelection));
   return (
-    <RideRecordCard
+    <RideCard
       role="PASSENGER"
       title="Your Request (Passenger)"
       status={{
@@ -97,6 +99,7 @@ export function MyRequestCard({
         <>
           <RideCompensationBadge terms={request.compensationTerms} mode="request" />
           <span>{rideContextLabel(request.context)}</span>
+          {request.teams ? <span dir="auto">Match: {teamsLabel(request.teams)}</span> : null}
           <span>Shared with: {requestAudienceLabel(request)}</span>
           {closable ? null : <span>Read-only</span>}
         </>
@@ -104,18 +107,18 @@ export function MyRequestCard({
       actions={
         <>
           {editable ? (
-            <Link className="ride-record__button" to={`/rides/requests/${request.id}/edit`}>
+            <Link className="ride-button" to={`/rides/requests/${request.id}/edit`}>
               Edit request
             </Link>
           ) : null}
           <Link
-            className="ride-record__button ride-record__button--main"
+            className="ride-button ride-button--main"
             to={`/rides/requests/${encodeURIComponent(request.id)}`}
           >
             View request
           </Link>
           {closable ? (
-            <div className="ride-record__more">
+            <div className="ride-card__more">
               {editable && !driverSelection ? (
                 <button type="button" disabled={busy} onClick={() => onLifecycle("match")}>
                   Mark as matched
@@ -165,7 +168,7 @@ export function MyResponseCard({
   // A pending response on a Request that has closed needs nothing from the driver any more.
   const closedPending = response.status === "OFFERED" && !open;
   return (
-    <RideRecordCard
+    <RideCard
       role="DRIVER"
       title="Your Response (Driver)"
       status={
@@ -181,13 +184,14 @@ export function MyResponseCard({
         <>
           <span>{requestStateLabel(request, now, selected)}</span>
           {direction ? <span>{direction}</span> : null}
+          {request.teams ? <span dir="auto">Match: {teamsLabel(request.teams)}</span> : null}
         </>
       }
       // The server decides where this Request can be opened for this driver (null when nowhere), and
       // a closed Request has left the detail route, so history stays visible without a broken link.
       actions={
         (open || selected) && response.detailHref ? (
-          <Link className="ride-record__button ride-record__button--main" to={response.detailHref}>
+          <Link className="ride-button ride-button--main" to={response.detailHref}>
             View request
           </Link>
         ) : undefined
@@ -203,7 +207,7 @@ export function MyTripCard({
 }) {
   const { offer, status, seatCount } = participation;
   return (
-    <RideRecordCard
+    <RideCard
       role="PASSENGER"
       title="Your Trip (Passenger)"
       status={{ label: statusLabel(status), tone: statusTone(status) }}
@@ -222,14 +226,11 @@ export function MyTripCard({
           {status === "ACCEPTED" || status === "COMPLETED" ? (
             <RideDriverCardButton
               key={`${participation.requestedAt}:${status}`}
-              className="ride-record__button"
+              className="ride-button"
               context={{ kind: "OFFER_PARTICIPATION", participationId: participation.id }}
             />
           ) : null}
-          <Link
-            className="ride-record__button ride-record__button--main"
-            to={`/rides/offers/${offer.id}`}
-          >
+          <Link className="ride-button ride-button--main" to={`/rides/offers/${offer.id}`}>
             View Ride
           </Link>
         </>

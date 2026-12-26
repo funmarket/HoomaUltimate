@@ -1,18 +1,9 @@
-import { Suspense, useMemo, useState } from "react";
-import { lazyWithReload } from "@hooma/ui/lazy";
 import type { RideDestinationInput } from "@hooma/contracts/rides";
-import type { PublicPlaceSummary } from "@hooma/contracts/places";
-import { useHoomaFrontend } from "../context";
+import { AddressField } from "./AddressField";
 import { placeLabel, RideApprovedPlaceSelect, useApprovedPlaces } from "./RideApprovedPlaceSelect";
 import { RideChoiceSwitch } from "./RideChoiceSwitch";
 import { RideEventSelect } from "./RideEventSelect";
-import { reverseLocation } from "../maps/location-api";
-import { createRideApi } from "./api";
 import { emptyDestination, type DestinationFormState } from "./ride-view-model";
-
-const OsmLocationPicker = lazyWithReload(() =>
-  import("../maps/OsmLocationPicker").then((module) => ({ default: module.OsmLocationPicker })),
-);
 
 type DestinationChange = (destination: DestinationFormState) => void;
 
@@ -26,9 +17,6 @@ function switchVenue(
 ): DestinationFormState {
   return current.type === next ? current : { ...emptyDestination, type: next };
 }
-
-/** A map point confirmed with the existing picker. Destinations and stadium pickups both store this. */
-type ConfirmedMapPoint = { readonly latitude: number; readonly longitude: number };
 
 /**
  * The one destination control for a Ride request or offer. Its policy selects the endpoint rules:
@@ -210,7 +198,6 @@ function PitchOrStadiumDestination({
       {destination.type === "CUSTOM" ? (
         <AddressField
           label="Stadium name or location"
-          describePoints
           text={destination.customDestinationLabel}
           location={destination.customDestinationLocation}
           onTextChange={(value) =>
@@ -235,9 +222,8 @@ function PitchOrStadiumDestination({
 }
 
 /**
- * The single "Address or approved place" field with its MAP action. Focusing it lists the approved
- * HOOMA places that match the text; choosing one stores that canonical Place. "Search entered
- * address" opens the existing map picker, and any other typed text is a custom address.
+ * The single "Address or approved place" box. Choosing a listed HOOMA place stores that canonical
+ * Place; a listed address or a map point stores its point; any other typed text is a custom address.
  */
 function OrdinaryDestination({
   destination,
@@ -264,7 +250,7 @@ function OrdinaryDestination({
         />
         <button
           type="button"
-          className="ride-action"
+          className="ride-button"
           onClick={() => onChange({ ...emptyDestination })}
         >
           Use an address or approved place instead
@@ -286,7 +272,6 @@ function OrdinaryDestination({
     <>
       <AddressField
         label={label}
-        describePoints
         text={text}
         location={destination.type === "PLACE" ? null : destination.customDestinationLocation}
         onTextChange={(value) =>
@@ -312,169 +297,11 @@ function OrdinaryDestination({
         showMap={destination.type !== "PLACE"}
       />
       {publicMapNotice && destination.type === "CUSTOM" ? (
-        <p>
+        <p className="play-hint">
           The confirmed destination is visible on the public map. Pickup and meeting points remain
           private.
         </p>
       ) : null}
     </>
-  );
-}
-
-/**
- * One text field with its MAP action, shared by destinations and stadium pickups. Optional approved
- * places appear as suggestions while the field is focused. The map picker is the existing one,
- * prefilled with the typed text; a failed address search never blocks choosing a map point.
- */
-export function AddressField({
-  label,
-  text,
-  location,
-  onTextChange,
-  onLocationConfirm,
-  places,
-  onSelectPlace,
-  showMap = true,
-  describePoints = false,
-  required = true,
-  prefillSearch = true,
-  preserveLabelOnMove = true,
-}: {
-  readonly label: string;
-  readonly text: string;
-  readonly location: ConfirmedMapPoint | null | undefined;
-  readonly onTextChange: (value: string) => void;
-  readonly onLocationConfirm: (point: ConfirmedMapPoint, confirmedLabel: string) => void;
-  readonly places?: readonly PublicPlaceSummary[];
-  readonly onSelectPlace?: (place: PublicPlaceSummary) => void;
-  readonly showMap?: boolean;
-  /** A point picked on the map is described with its address. */
-  readonly describePoints?: boolean;
-  readonly required?: boolean;
-  /** Public destinations keep their text as the search and their label on a pin move; a private point passes false for both. */
-  readonly prefillSearch?: boolean;
-  readonly preserveLabelOnMove?: boolean;
-}) {
-  const { transport, protectedError } = useHoomaFrontend();
-  const rideApi = useMemo(() => createRideApi(transport), [transport]);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const query = text.trim().toLowerCase();
-  const matches = (places ?? [])
-    .filter((place) => !query || placeLabel(place).toLowerCase().includes(query))
-    .slice(0, 6);
-
-  function changeText(value: string) {
-    setPickerOpen(false);
-    setSuggestionsOpen(true);
-    onTextChange(value);
-  }
-
-  return (
-    <div
-      className="ride-address-field"
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-          setSuggestionsOpen(false);
-      }}
-    >
-      <label className="play-field">
-        <span>{label}</span>
-        <div className="ride-address-field__row">
-          <input
-            className="play-input"
-            value={text}
-            onFocus={() => setSuggestionsOpen(true)}
-            onChange={(event) => changeText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setSuggestionsOpen(false);
-            }}
-            placeholder="Address, landmark or approved place"
-            required={required}
-          />
-          {showMap ? (
-            <button
-              type="button"
-              className="ride-action ride-address-field__map"
-              onClick={() => {
-                setSuggestionsOpen(false);
-                setPickerOpen(true);
-              }}
-            >
-              MAP
-            </button>
-          ) : null}
-        </div>
-      </label>
-      {suggestionsOpen && places ? (
-        <div className="ride-place-suggestions">
-          {matches.length ? <p className="eyebrow">HOOMA PLACES</p> : null}
-          {matches.map((place) => (
-            <button
-              type="button"
-              className="ride-place-suggestion"
-              key={place.id}
-              // Keeps focus in the field until the choice is made, so the list does not close first.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                setSuggestionsOpen(false);
-                onSelectPlace?.(place);
-              }}
-            >
-              <strong>{place.name}</strong>
-              <span>
-                {[place.houma ?? place.city, "Approved place"].filter(Boolean).join(" · ")}
-              </span>
-            </button>
-          ))}
-          {text.trim() ? (
-            <button
-              type="button"
-              className="ride-place-suggestion"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                setSuggestionsOpen(false);
-                setPickerOpen(true);
-              }}
-            >
-              <strong>Search entered address</strong>
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {showMap && location ? (
-        <p>Map location confirmed. Changing the address clears it. Please choose it again.</p>
-      ) : null}
-      {pickerOpen ? (
-        <Suspense fallback={<p>Loading map…</p>}>
-          <OsmLocationPicker
-            initial={location ?? null}
-            initialLabel={text}
-            prefillSearch={prefillSearch}
-            searchLocations={rideApi.searchLocations}
-            {...(describePoints
-              ? {
-                  lookupAddress: (point: ConfirmedMapPoint, signal: AbortSignal) =>
-                    reverseLocation(transport, point, signal),
-                  automaticAddressByDefault: true,
-                }
-              : {})}
-            preserveLabelOnMove={preserveLabelOnMove}
-            labelMaxLength={160}
-            searchErrorMessage={(reason) =>
-              protectedError(
-                reason,
-                "Address search is unavailable. Choose a map point or use GPS.",
-              )
-            }
-            onCancel={() => setPickerOpen(false)}
-            onConfirm={(point, confirmedLabel) => {
-              onLocationConfirm(point, confirmedLabel);
-              setPickerOpen(false);
-            }}
-          />
-        </Suspense>
-      ) : null}
-    </div>
   );
 }

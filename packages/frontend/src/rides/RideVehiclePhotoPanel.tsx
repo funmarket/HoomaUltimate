@@ -69,10 +69,10 @@ export function RideVehiclePhotoPanel({
   }
 
   return (
-    <section className="ride-photo-panel play-form">
-      <form onSubmit={upload}>
+    <section className="ride-card">
+      <form className="play-form ride-group" onSubmit={upload}>
         {previewUrl ? (
-          <img className="ride-photo-preview" src={previewUrl} alt="Selected vehicle preview" />
+          <img className="ride-card__photo" src={previewUrl} alt="Selected vehicle preview" />
         ) : null}
         <label className="play-field">
           <span>{hasVehiclePhoto ? "Replace vehicle photo" : "Vehicle photo"}</span>
@@ -87,7 +87,7 @@ export function RideVehiclePhotoPanel({
         </label>
         <div className="ride-actions">
           <button
-            className="ride-action ride-action--primary"
+            className="ride-button ride-button--main"
             type="submit"
             disabled={!file || busy || disabled}
           >
@@ -95,7 +95,7 @@ export function RideVehiclePhotoPanel({
           </button>
           {hasVehiclePhoto ? (
             <button
-              className="ride-action"
+              className="ride-button"
               type="button"
               disabled={busy || disabled}
               onClick={() => void removePhoto()}
@@ -105,8 +105,8 @@ export function RideVehiclePhotoPanel({
           ) : null}
         </div>
       </form>
-      {message ? <p className="success">{message}</p> : null}
-      {error ? <p className="error">{error}</p> : null}
+      {message ? <p className="ride-state success">{message}</p> : null}
+      {error ? <p className="ride-state error">{error}</p> : null}
     </section>
   );
 }

@@ -27,6 +27,7 @@ import "./requests/requests.css";
 import "./donations/donations.css";
 import "./fundraising/fundraising.css";
 import "./rides/rides.css";
+import "./rides/card/ride-card.css";
 import "./rides/home/ride-home.css";
 import "./rides/mine/ride-mine.css";
 import "./rides/driver-card/driver-card.css";

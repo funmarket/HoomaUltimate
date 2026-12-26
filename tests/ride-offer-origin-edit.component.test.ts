@@ -154,8 +154,8 @@ test("editing an unrelated field keeps a canonical origin: the save does not sen
 
 test("an explicit origin change is sent, so the server replaces the origin", async () => {
   await withOfferEditPage(async (view, calls) => {
-    await view.findByText(/Exact driver origin: Origin venue/);
-    rtl.fireEvent.click(view.getByRole("button", { name: "Clear private location" }));
+    const origin = await view.findByLabelText("Where are you leaving from?");
+    rtl.fireEvent.change(origin, { target: { value: "Lac 2" } });
     rtl.fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
     await rtl.waitFor(() => {
       if (calls.length === 0) throw new Error("no save was sent");
@@ -168,5 +168,6 @@ test("an explicit origin change is sent, so the server replaces the origin", asy
       "an explicit origin change must be sent",
     );
     assert.equal(patch.body?.originLocation, null);
+    assert.equal(patch.body?.originAreaLabel, "Lac 2");
   });
 });

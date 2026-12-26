@@ -1,10 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type {
-  RidePrivateLocation,
-  RideOfferCreateInput,
-  RideOfferForOwner,
-} from "@hooma/contracts/rides";
+import type { RideOfferCreateInput, RideOfferForOwner } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { PlayStep } from "../events/PlayStepFlow";
 import { PlayStepper } from "../events/PlayStepper";
@@ -25,8 +21,9 @@ import {
 } from "./RideCompensationFields";
 import { contextQuery, initialRideContext } from "./RideContextSelector";
 import { RideDestinationFields } from "./RideDestinationFields";
-import { RideSectionHeader } from "./RideSectionHeader";
-import { RidePrivateLocationSelector } from "./RidePrivateLocationSelector";
+import { RidePageHead } from "./RidePageHead";
+import { PublicAreaField, type AreaSpot } from "./PublicAreaField";
+import { useApprovedPlaces } from "./RideApprovedPlaceSelect";
 import {
   RideStopsEditor,
   stopDraftsFromStops,
@@ -43,6 +40,17 @@ import {
   toIsoDateTime,
 } from "./ride-view-model";
 
+const noOrigin: AreaSpot = { addressText: "", areaLabel: "", location: null };
+
+function originOf(offer: RideOfferForOwner): AreaSpot {
+  const location = offer.originLocation ?? null;
+  return {
+    addressText: location?.label ?? offer.originAreaLabel,
+    areaLabel: offer.originAreaLabel,
+    location,
+  };
+}
+
 /** Every opening is a fresh form, also when "Create another" leads to the page already shown. */
 export function RideOfferCreatePage(props: { readonly offerId?: string }) {
   return <RideOfferForm key={useLocation().key} {...props} />;
@@ -56,8 +64,8 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   // A fresh form in the same scoped context, so "Create another" keeps the entry it came from.
   const createAnotherHref = `/rides/offers/new${contextQuery(rideContext)}`;
   const [destination, setDestination] = useState(emptyDestination);
-  const [originAreaLabel, setOriginAreaLabel] = useState("");
-  const [originLocation, setOriginLocation] = useState<RidePrivateLocation | null>(null);
+  const [origin, setOrigin] = useState<AreaSpot>(noOrigin);
+  const { places: originPlaces } = useApprovedPlaces("places", true);
   // Only an origin the user changes is sent on edit; an unchanged canonical origin keeps its reference.
   const [originLocationEdited, setOriginLocationEdited] = useState(false);
   const [departureAt, setDepartureAt] = useState(dateTimeInputValue(90));
@@ -104,8 +112,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
         setExistingOffer(offer);
         setRideContext(offer.context);
         setDestination(destinationFormState(offer.destination, offer.customDestinationLocation));
-        setOriginAreaLabel(offer.originAreaLabel);
-        setOriginLocation(offer.originLocation ?? null);
+        setOrigin(originOf(offer));
         setDepartureAt(dateTimeInputValueFromIso(offer.departureAt));
         setTotalSeats(String(offer.totalSeats));
         setCompensation(compensationFormStateFromTerms(offer.compensationTerms));
@@ -131,8 +138,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
       .then((offer) => {
         if (!active) return;
         setDestination(destinationFormState(offer.destination, offer.customDestinationLocation));
-        setOriginAreaLabel(offer.originAreaLabel);
-        setOriginLocation(offer.originLocation ?? null);
+        setOrigin(originOf(offer));
       })
       .catch(() => {
         if (active) setError(PAST_ROUTE_ERROR);
@@ -163,7 +169,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
       const sharedInput: Omit<RideOfferCreateInput, "matchDayLeg" | "originLocation"> = {
         context: rideContext,
         destination: destinationInput(destination),
-        originAreaLabel: originAreaLabel.trim(),
+        originAreaLabel: origin.areaLabel.trim(),
         departureAt: toIsoDateTime(departureAt),
         totalSeats: Number(totalSeats),
         compensationTerms: buildRideOfferCompensationTerms(compensation),
@@ -180,12 +186,14 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
       const saved = offerId
         ? await api.updateOffer(
             offerId,
-            originLocationEdited ? { ...sharedInput, originLocation } : sharedInput,
+            originLocationEdited
+              ? { ...sharedInput, originLocation: origin.location }
+              : sharedInput,
           )
         : await api.createOffer({
             ...sharedInput,
             idempotencyKey,
-            originLocation,
+            originLocation: origin.location,
             registeredVehicleReviewedAt: vehicle.reviewedAt,
           });
       const shouldCopyPhoto = vehicle.copyDefaultPhoto && !vehicle.photoFile;
@@ -224,7 +232,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   if (loadingExisting) {
     return (
       <div className="hooma-lane--content">
-        <p className="ride-state panel">
+        <p className="ride-state">
           {editing ? "Loading your Ride offer..." : "Filling in your route..."}
         </p>
       </div>
@@ -234,7 +242,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   if (editing && !existingOffer && error) {
     return (
       <div className="hooma-lane--content">
-        <p className="ride-state panel error">{error}</p>
+        <p className="ride-state error">{error}</p>
       </div>
     );
   }
@@ -242,21 +250,19 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   if (editing && existingOffer && readOnly) {
     return (
       <div className="hooma-lane--content">
-        <section className="ride-page ride-form-page">
-          <RideSectionHeader
-            eyebrow="MY OFFERS"
+        <section className="ride-page">
+          <RidePageHead
             title="Ride offer"
             body="Completed, expired and cancelled Ride offers remain visible in My Rides but cannot be edited."
-            actionHref="/rides/mine"
-            actionLabel="Back to My Rides"
+            backTo="/rides/mine"
           />
-          <section className="ride-created panel">
-            <p className="eyebrow">{existingOffer.status}</p>
+          <section className="ride-card">
+            <p className="ride-heading">{existingOffer.status}</p>
             <h2>{destinationLabel(existingOffer.destination)}</h2>
             <RideCompensationBadge terms={existingOffer.compensationTerms} />
             <p>This Ride offer is read-only.</p>
             <Link
-              className="ride-action ride-action--primary"
+              className="ride-button ride-button--main"
               to={`/rides/offers/${existingOffer.id}`}
             >
               View offer
@@ -269,26 +275,14 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
 
   const routeFields = (
     <>
-      <label className="play-field">
-        <span>Where are you leaving from?</span>
-        <input
-          className="play-input"
-          value={originAreaLabel}
-          onChange={(event) => setOriginAreaLabel(event.target.value)}
-          placeholder="Lac 2, downtown, north gate..."
-          required
-        />
-      </label>
-      <small>
-        Only a general area appears in public Ride discovery. Keep exact addresses in the private
-        selector below.
-      </small>
-      <RidePrivateLocationSelector
-        title="Exact driver origin"
-        value={originLocation}
-        onChange={(location) => {
-          setOriginLocationEdited(true);
-          setOriginLocation(location);
+      <PublicAreaField
+        label="Where are you leaving from?"
+        spot={origin}
+        places={originPlaces}
+        hint="Typed text is shown publicly. Choose an address, a HOOMA place or a MAP point to keep the exact spot private."
+        onChange={(change) => {
+          if (change.location !== undefined) setOriginLocationEdited(true);
+          setOrigin((current) => ({ ...current, ...change }));
         }}
       />
       <RideDestinationFields
@@ -312,7 +306,13 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
       />
     </label>
   );
-  const stopsFields = <RideStopsEditor stops={stops} onChange={setStops} />;
+  const stopsFields = (
+    <RideStopsEditor
+      stops={stops}
+      near={origin.location ?? destination.customDestinationLocation}
+      onChange={setStops}
+    />
+  );
   const priceFields = (
     <RideCompensationFields
       mode="offer"
@@ -376,19 +376,22 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
 
   return (
     <div className="hooma-lane--content">
-      <section className="ride-page ride-form-page">
-        <RideSectionHeader
-          showDriveBackLink={!editing}
-          eyebrow={editing ? "MY OFFERS" : OFFER_COPY.eyebrow}
+      <section className="ride-page">
+        <RidePageHead
           title={editing ? "Edit Ride offer" : OFFER_COPY.title}
           body={
             editing
               ? "Update your Ride offer. Passengers who have already joined stay attached to it."
               : OFFER_COPY.purpose
           }
-          actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
-          actionLabel={editing ? "Back to My Rides" : "View offers"}
-        />
+          backTo={editing ? "/rides/mine" : "/rides"}
+        >
+          {editing ? null : (
+            <Link className="ride-head__action" to={`/rides/offers${contextQuery(rideContext)}`}>
+              View offers
+            </Link>
+          )}
+        </RidePageHead>
 
         {savedOffer ? (
           <OfferSaved
@@ -414,7 +417,6 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
             </section>
             {stopsFields}
             <section className="ride-group">
-              <p className="eyebrow">SEATS</p>
               <label className="play-field">
                 <span>Available seats</span>
                 <input
@@ -431,16 +433,11 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
             {priceFields}
             <OfferVehicleFields vehicle={vehicle} editing={editing} saving={saving} />
             <section className="ride-group">
-              <p className="eyebrow">DETAILS</p>
+              <h2 className="ride-heading">Details</h2>
               {noteField}
             </section>
             {error ? <p className="error">{error}</p> : null}
-            <button
-              className="ride-action ride-action--primary"
-              data-light-action="positive"
-              type="submit"
-              disabled={saving}
-            >
+            <button className="ride-button ride-button--main" type="submit" disabled={saving}>
               {saving
                 ? editing
                   ? "Saving..."

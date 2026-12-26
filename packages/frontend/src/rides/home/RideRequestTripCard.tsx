@@ -1,6 +1,6 @@
 import type { PublicRideRequest } from "@hooma/contracts/rides";
 import { RideCompensationBadge } from "../RideCompensationBadge";
-import { destinationLabel, formatRideTime } from "../ride-view-model";
+import { destinationLabel, formatRideTime, teamsLabel } from "../ride-view-model";
 import { useRideText } from "../use-ride-text";
 import { RideTripCard } from "./RideTripCard";
 
@@ -9,7 +9,7 @@ export function RideRequestTripCard({ request }: { readonly request: PublicRideR
   const passengers = t(request.passengerCount === 1 ? "passengerOne" : "passengers", {
     count: request.passengerCount,
   });
-  const teams = request.teams ? `${request.teams.teamA} – ${request.teams.teamB}` : null;
+  const teams = request.teams ? teamsLabel(request.teams) : null;
   return (
     <RideTripCard
       href={`/rides/requests/${encodeURIComponent(request.id)}`}

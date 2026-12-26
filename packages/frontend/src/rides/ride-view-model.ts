@@ -144,3 +144,8 @@ export function rideDirectionLabel(request: {
     return "Pick Me Up · From the passenger";
   return null;
 }
+
+/** The match of a stadium ride, as the driver reads it. */
+export function teamsLabel(teams: { readonly teamA: string; readonly teamB: string }): string {
+  return `${teams.teamA} vs ${teams.teamB}`;
+}

@@ -98,7 +98,6 @@ export function MeetingPointDirections({
       summary="Meeting point map and directions"
       load={load}
       routeFrom={routeFrom}
-      tileFree
       revalidateWhileOpen
       onAccessLost={onAccessLost}
     />

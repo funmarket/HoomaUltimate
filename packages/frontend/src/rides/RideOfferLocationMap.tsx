@@ -10,7 +10,7 @@ export interface RideOfferLocationMapProps {
 export function RideOfferLocationMap({ label, location, fallbackUrl }: RideOfferLocationMapProps) {
   const fallback = (
     <img
-      className="ride-map-preview__image"
+      className="ride-map__image"
       src={fallbackUrl}
       alt={`Public Ride map preview for ${label}`}
     />

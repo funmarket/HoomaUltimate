@@ -9,7 +9,9 @@ const athletes = await frontend("athletes/AthletesPages.tsx");
 const model = await frontend("discovery/community-now-model.ts");
 const sources = await frontend("discovery/useCommunityNowSources.ts");
 const cards = await frontend("discovery/CommunityNowCard.tsx");
-const detail = await frontend("rides/RideRequestDetailPage.tsx");
+const detail =
+  (await frontend("rides/RideRequestDetailPage.tsx")) +
+  (await frontend("rides/request-detail/useRequestDetail.ts"));
 const roomApi = await frontend("rides/community-interaction-api.ts");
 const room = await frontend("whistle/HoomaWhistleBoard.tsx");
 const frontendApi = await frontend("api.ts");
@@ -81,7 +83,7 @@ test("only scoped Ride detail checks fresh community interaction permission", as
 
 test("scoped Ride detail uses the canonical request Whistle context", () => {
   assert.match(detail, /rideRequestId=\{requestId\}/);
-  assert.match(detail, /canCompose=\{communityRoom\.interaction\.canWhistle\}/);
+  assert.match(detail, /canCompose=\{detail\.whistleRoom\.canWhistle\}/);
   assert.match(room, /contextType="RIDE"/);
   assert.match(room, /api\.whistles\.ride\(contextId\)/);
   assert.match(room, /api\.whistles\.sendToRide\(contextId, body\)/);

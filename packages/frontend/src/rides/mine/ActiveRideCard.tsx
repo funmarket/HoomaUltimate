@@ -4,7 +4,7 @@ import { RIDE_CHAT_HASH } from "../ride-chat";
 import type { ActiveRide } from "../useActiveRides";
 import { addRideToCalendar } from "./ride-calendar";
 import { seatsLabel } from "./ride-mine-model";
-import { RideRecordCard } from "./RideRecordCard";
+import { RideCard } from "../card/RideCard";
 
 /**
  * A live accepted Ride. Messages and private details stay on the Ride itself; the passenger who asked
@@ -25,7 +25,7 @@ export function ActiveRideCard({
   const upcoming = Date.parse(ride.departureAt) > now;
   const seats = seatsLabel(ride.passengerCount);
   return (
-    <RideRecordCard
+    <RideCard
       role={ride.role}
       title={driver ? "Your Ride (Driver)" : "Joining a Ride (Passenger)"}
       status={
@@ -35,29 +35,26 @@ export function ActiveRideCard({
       destination={ride.destination}
       departureAt={ride.departureAt}
       seats={driver ? seats : `${seats} (You)`}
+      {...(ride.match ? { details: <span dir="auto">Match: {ride.match}</span> } : {})}
       actions={
         <>
-          <Link className="ride-record__button" to={`${ride.href}${RIDE_CHAT_HASH}`}>
+          <Link className="ride-button" to={`${ride.href}${RIDE_CHAT_HASH}`}>
             <MessageCircle aria-hidden="true" />
             {driver ? "Message Rider" : "Message Driver"}
           </Link>
           {driver || !upcoming ? (
-            <Link className="ride-record__button ride-record__button--main" to={ride.href}>
+            <Link className="ride-button ride-button--main" to={ride.href}>
               <Navigation aria-hidden="true" />
               View Ride
             </Link>
           ) : (
-            <button
-              className="ride-record__button"
-              type="button"
-              onClick={() => addRideToCalendar(ride)}
-            >
+            <button className="ride-button" type="button" onClick={() => addRideToCalendar(ride)}>
               <CalendarPlus aria-hidden="true" />
               Add to Calendar
             </button>
           )}
           {driver ? null : (
-            <div className="ride-record__more">
+            <div className="ride-card__more">
               {upcoming ? <Link to={ride.href}>View Ride</Link> : null}
               <button type="button" disabled={busy} onClick={() => onLifecycle("complete")}>
                 Mark fulfilled

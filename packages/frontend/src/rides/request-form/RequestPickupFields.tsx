@@ -98,7 +98,7 @@ export function RequestPickupFields({
       <>
         {pickupSelectors}
         {pickup.mode !== "MANUAL" ? (
-          <button type="button" className="ride-action" onClick={() => pickup.chooseMode("MANUAL")}>
+          <button type="button" className="ride-button" onClick={() => pickup.chooseMode("MANUAL")}>
             Enter my own pickup area instead
           </button>
         ) : null}

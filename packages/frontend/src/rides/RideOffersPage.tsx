@@ -1,11 +1,12 @@
 import { useRideText } from "./use-ride-text";
 import { useCallback, useMemo } from "react";
+import { Link } from "react-router-dom";
 import type { PublicRideOffer } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
 import { RideOfferCard } from "./RideOfferCard";
 import { contextQuery, rideContextFromQuery } from "./RideContextSelector";
-import { RideSectionHeader } from "./RideSectionHeader";
+import { RidePageHead } from "./RidePageHead";
 import { useRideDiscoveryList } from "./useRideDiscoveryList";
 
 const cutoffOf = (item: PublicRideOffer) => item.departureAt;
@@ -40,20 +41,16 @@ export function RideOffersPage() {
   return (
     <div className="hooma-lane--content">
       <section className="ride-page">
-        <RideSectionHeader
-          eyebrow={t("offers")}
-          title={t("drivers")}
-          body={t("offersBody")}
-          actionHref={`/rides/offers/new${scopedQuery}`}
-          actionLabel={t("offerRide")}
-        />
-        {loading ? <p className="ride-state panel">{t("loadingOffers")}</p> : null}
+        <RidePageHead title={t("drivers")} body={t("offersBody")} backTo="/rides">
+          <Link className="ride-head__action" to={`/rides/offers/new${scopedQuery}`}>
+            {t("offerRide")}
+          </Link>
+        </RidePageHead>
+        {loading ? <p className="ride-state">{t("loadingOffers")}</p> : null}
         {error ? (
-          <p className="ride-state panel error">
-            {language === "en" ? error : t("activityUnavailable")}
-          </p>
+          <p className="ride-state error">{language === "en" ? error : t("activityUnavailable")}</p>
         ) : null}
-        <div className="ride-offer-list">
+        <div className="ride-list">
           {offers.map((offer) => (
             <RideOfferCard key={offer.id} offer={offer} photoUrl={api.offerPhotoUrl(offer.id)} />
           ))}
@@ -69,7 +66,7 @@ export function RideOffersPage() {
           </button>
         ) : null}
         {!loading && !error && !offers.length ? (
-          <p className="ride-state panel muted">{t("noOffers")}</p>
+          <p className="ride-state">{t("noOffers")}</p>
         ) : null}
       </section>
     </div>

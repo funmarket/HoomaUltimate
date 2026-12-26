@@ -1,20 +1,32 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
-export interface RideMineTab<K extends string> {
+export interface RideTab<K extends string> {
   readonly key: K;
   readonly label: string;
 }
 
+export const rideTabPanel = (id: string, selected: string) =>
+  ({
+    id: `${id}-panel`,
+    role: "tabpanel",
+    "aria-labelledby": `${id}-tab-${selected}`,
+  }) as const;
+
 /**
- * The one menu line of My Rides: it scrolls sideways on narrow phones and never wraps. Only the
- * selected section renders its records; the page keeps every loaded page, so switching reloads nothing.
+ * The one tab line of the Ride pages: it scrolls sideways on narrow phones and never wraps. Its panel
+ * carries `rideTabPanel(id, selected)`.
  */
-export function RideMineTabs<K extends string>({
+export function RideTabs<K extends string>({
+  id,
+  label,
   tabs,
   selected,
   onSelect,
 }: {
-  readonly tabs: readonly RideMineTab<K>[];
+  /** Unique on the page: the tabs and their panel are named after it. */
+  readonly id: string;
+  readonly label: string;
+  readonly tabs: readonly RideTab<K>[];
   readonly selected: K;
   readonly onSelect: (key: K) => void;
 }) {
@@ -53,14 +65,14 @@ export function RideMineTabs<K extends string>({
     if (!next) return;
     event.preventDefault();
     onSelect(next.key);
-    list.current?.querySelector<HTMLElement>(`#ride-mine-tab-${next.key}`)?.focus();
+    list.current?.querySelector<HTMLElement>(`#${id}-tab-${next.key}`)?.focus();
   }
 
   return (
     <div
-      className="ride-mine-tabs"
+      className="ride-tabs"
       role="tablist"
-      aria-label="My Rides"
+      aria-label={label}
       ref={list}
       data-more-start={more.start}
       data-more-end={more.end}
@@ -70,12 +82,12 @@ export function RideMineTabs<K extends string>({
       {tabs.map((tab) => (
         <button
           key={tab.key}
-          id={`ride-mine-tab-${tab.key}`}
-          className="ride-mine-tab"
+          id={`${id}-tab-${tab.key}`}
+          className="ride-tab"
           type="button"
           role="tab"
           aria-selected={tab.key === selected}
-          aria-controls="ride-mine-panel"
+          aria-controls={`${id}-panel`}
           tabIndex={tab.key === selected ? 0 : -1}
           onClick={() => onSelect(tab.key)}
         >

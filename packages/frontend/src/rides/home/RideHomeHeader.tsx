@@ -2,6 +2,7 @@ import type { RideContext } from "@hooma/contracts/rides";
 import { Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import { contextQuery } from "../RideContextSelector";
+import { RidePageHead } from "../RidePageHead";
 import { useRideText } from "../use-ride-text";
 import { PastRides } from "./PastRides";
 
@@ -10,12 +11,11 @@ export function RideHomeHeader({ context }: { readonly context?: RideContext }) 
   const { t } = useRideText();
   return (
     <div className="ride-home-head">
-      <div className="ride-home-head__top">
-        <h1>{t("whereGoing")}</h1>
-        <Link className="ride-home-head__mine" to="/rides/mine">
+      <RidePageHead title={t("whereGoing")} backTo="/">
+        <Link className="ride-head__action" to="/rides/mine">
           {t("myRides")}
         </Link>
-      </div>
+      </RidePageHead>
       <Link className="ride-where-to" to={`/rides/request${contextQuery(context)}`}>
         <Search aria-hidden="true" />
         {t("whereTo")}
