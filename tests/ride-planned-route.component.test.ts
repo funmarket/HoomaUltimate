@@ -71,13 +71,14 @@ test("a changed journey key drops the route; the destination comes with the rout
     assert.ok(paths.some((path) => path.endsWith("/offers/o1/planned-route")));
     assert.ok(!paths.some((path) => path.endsWith("/directions-venue")));
     assert.ok(view.getByText(/not your live position/));
-    assert.ok(drawn.at(-1), "the route is handed to the page's map");
+    // The metrics render first; the route reaches the map in the effect that follows.
+    await testing.waitFor(() => assert.ok(drawn.at(-1), "the route is handed to the page's map"));
     view.rerender(tree("a"));
     assert.ok(view.queryByText("Road distance"));
     view.rerender(tree("b"));
     await testing.waitFor(() => assert.equal(view.queryByText("Road distance"), null));
     assert.equal(view.queryByText(/not your live position/), null);
-    assert.equal(drawn.at(-1), null);
+    await testing.waitFor(() => assert.equal(drawn.at(-1), null));
     testing.cleanup();
   } finally {
     globalThis.fetch = originalFetch;
