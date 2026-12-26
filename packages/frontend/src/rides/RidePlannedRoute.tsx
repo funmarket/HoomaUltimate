@@ -3,7 +3,6 @@ import type { DrivingRoute } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { RideDepartureBasis } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
-import type { JourneyPoint } from "../maps/DeferredOsmRasterMap";
 import { DrivingJourney } from "../maps/DrivingJourney";
 import { createRideApi } from "./api";
 
@@ -25,11 +24,11 @@ const PLANNED_ROUTE_TTL_MS = 5 * 60_000;
 export function RidePlannedRoute({
   offerId,
   journeyKey,
-  points,
+  onRoute,
 }: {
   readonly offerId: string;
-  /** The start and stops the route passes, marked on its map. */
-  readonly points?: readonly JourneyPoint[];
+  /** Draws the calculated route on the Ride page's own map. */
+  readonly onRoute: (geometry: DrivingRoute["geometry"] | null) => void;
   /**
    * Changes whenever the Offer's journey inputs (status, departure, origin, stops, destination) change in the
    * page's own state, so an obsolete route is dropped without polling or a second state authority.
@@ -61,6 +60,12 @@ export function RidePlannedRoute({
     const timeout = window.setTimeout(() => setPlanned(null), PLANNED_ROUTE_TTL_MS);
     return () => window.clearTimeout(timeout);
   }, [planned]);
+
+  useEffect(() => {
+    if (!planned) return;
+    onRoute(planned.route.geometry);
+    return () => onRoute(null);
+  }, [planned, onRoute]);
 
   async function calculate() {
     if (request.current) return;
@@ -118,8 +123,7 @@ export function RidePlannedRoute({
           {...(planned.basis.kind === "SCHEDULED"
             ? { departureAt: Date.parse(planned.basis.departureAt) }
             : {})}
-          presentation="lite"
-          points={points}
+          presentation="metrics"
         />
       ) : null}
       {planned?.basis.kind === "IMMEDIATE" ? (

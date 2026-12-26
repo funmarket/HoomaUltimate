@@ -1,6 +1,5 @@
 import type { RideOfferForOwner } from "@hooma/contracts/rides";
 import { RideOfferCommunitySharing } from "../RideCommunityChoices";
-import { RidePlannedRoute } from "../RidePlannedRoute";
 import { RideVehiclePhotoPanel } from "../RideVehiclePhotoPanel";
 import { MeetingPointForm } from "./MeetingPointForm";
 import { ParticipationRequests } from "./ParticipationRequests";
@@ -21,20 +20,6 @@ export function DriverControls({
       <section className="ride-card">
         <h2 className="ride-heading">Manage this Ride</h2>
         <LifecycleActions detail={detail} endedEarly={Boolean(ownerOffer.endedEarlyAt)} />
-        {["OPEN", "FULL", "DEPARTED"].includes(offer.status) ? (
-          <RidePlannedRoute
-            offerId={offer.id}
-            points={detail.journeyPoints}
-            journeyKey={JSON.stringify([
-              offer.status,
-              offer.departureAt,
-              offer.destination,
-              ownerOffer.originLocation ?? null,
-              ownerOffer.customDestinationLocation ?? null,
-              detail.journeyPoints,
-            ])}
-          />
-        ) : null}
       </section>
       <ParticipationRequests detail={detail} ownerOffer={ownerOffer} />
       {meetingPoint.passengers.length ? <MeetingPointForm detail={detail} /> : null}

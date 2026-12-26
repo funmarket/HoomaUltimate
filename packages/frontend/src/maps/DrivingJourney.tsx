@@ -17,7 +17,8 @@ export function DrivingJourney({
   readonly label: string;
   /** Milliseconds since Unix epoch supplied by the owning journey workflow. */
   readonly departureAt?: number;
-  readonly presentation?: "full" | "lite";
+  /** "metrics" leaves the drawing to the map the page already shows. */
+  readonly presentation?: "full" | "lite" | "metrics";
   /** The start and stops the route passes, when the viewer may see them. */
   readonly points?: readonly JourneyPoint[] | undefined;
 }) {
@@ -56,7 +57,7 @@ export function DrivingJourney({
         </a>
         . Map data © OpenStreetMap contributors.
       </p>
-      {presentation === "full" ? (
+      {presentation === "metrics" ? null : presentation === "full" ? (
         <JourneyRouteMap route={route} destination={destination} label={label} points={points} />
       ) : (
         <details onToggle={(event) => setExpanded(event.currentTarget.open)}>

@@ -1,3 +1,4 @@
+import type { DrivingRoute } from "@hooma/contracts/geolocation";
 import type { PublicRideMapLocation } from "@hooma/contracts/rides";
 import { DeferredOsmRasterMap, type JourneyPoint } from "../maps/DeferredOsmRasterMap";
 
@@ -7,6 +8,8 @@ export interface RideOfferLocationMapProps {
   readonly fallbackUrl: string;
   /** The start and stops, for a viewer who may see them. */
   readonly points?: readonly JourneyPoint[];
+  /** A calculated route to draw. It ends at the destination. */
+  readonly routeGeometry?: DrivingRoute["geometry"] | undefined;
 }
 
 export function RideOfferLocationMap({
@@ -14,6 +17,7 @@ export function RideOfferLocationMap({
   location,
   fallbackUrl,
   points,
+  routeGeometry,
 }: RideOfferLocationMapProps) {
   const fallback = (
     <img
@@ -23,13 +27,20 @@ export function RideOfferLocationMap({
     />
   );
 
-  if (!hasValidCoordinates(location)) return fallback;
+  const end = routeGeometry?.coordinates.at(-1);
+  const center = hasValidCoordinates(location)
+    ? location
+    : end
+      ? { longitude: end[0], latitude: end[1] }
+      : null;
+  if (!center) return fallback;
 
   return (
     <DeferredOsmRasterMap
-      latitude={location.latitude}
-      longitude={location.longitude}
+      latitude={center.latitude}
+      longitude={center.longitude}
       label={label}
+      {...(routeGeometry ? { routeGeometry } : {})}
       failureFallback={fallback}
       journeyPoints={points}
     />

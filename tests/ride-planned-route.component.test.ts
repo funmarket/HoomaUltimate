@@ -57,11 +57,13 @@ test("a changed journey key drops the route; the destination comes with the rout
     const { RidePlannedRoute } =
       await import("../packages/frontend/src/rides/RidePlannedRoute.tsx");
     const transport = { baseUrl: "http://localhost" };
+    const drawn: unknown[] = [];
+    const onRoute = (geometry: unknown) => void drawn.push(geometry);
     const tree = (journeyKey: string) =>
       React.createElement(
         HoomaFrontendProvider,
         { transport },
-        React.createElement(RidePlannedRoute, { offerId: "o1", journeyKey }),
+        React.createElement(RidePlannedRoute, { offerId: "o1", journeyKey, onRoute }),
       );
     const view = testing.render(tree("a"));
     testing.fireEvent.click(view.getByRole("button", { name: "Show my planned route" }));
@@ -69,11 +71,13 @@ test("a changed journey key drops the route; the destination comes with the rout
     assert.ok(paths.some((path) => path.endsWith("/offers/o1/planned-route")));
     assert.ok(!paths.some((path) => path.endsWith("/directions-venue")));
     assert.ok(view.getByText(/not your live position/));
+    assert.ok(drawn.at(-1), "the route is handed to the page's map");
     view.rerender(tree("a"));
     assert.ok(view.queryByText("Road distance"));
     view.rerender(tree("b"));
     await testing.waitFor(() => assert.equal(view.queryByText("Road distance"), null));
     assert.equal(view.queryByText(/not your live position/), null);
+    assert.equal(drawn.at(-1), null);
     testing.cleanup();
   } finally {
     globalThis.fetch = originalFetch;
