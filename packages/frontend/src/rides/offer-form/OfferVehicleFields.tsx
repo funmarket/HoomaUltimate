@@ -20,7 +20,7 @@ export function OfferVehicleFields({
       >
         {vehicle.loadingDefault ? "Loading saved vehicle…" : "Use my saved vehicle"}
       </button>
-      {vehicle.defaultAvailable ? (
+      {vehicle.defaultPhotoAvailable ? (
         <label className="ride-check">
           <input
             type="checkbox"

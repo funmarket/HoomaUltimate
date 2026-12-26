@@ -50,7 +50,7 @@ function storedOffer(compensationTerms: unknown, overrides: Record<string, unkno
  * A stateful stand-in for the Ride API: every write is recorded, a publish echoes the saved terms,
  * and a stored offer is read back through its manage route.
  */
-function transportRoutes(writes: OfferWrite[], stored: unknown) {
+function transportRoutes(writes: OfferWrite[], stored: unknown, savedVehicle: unknown) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/api/public/v1/auth/session")) return Response.json(null);
@@ -60,6 +60,8 @@ function transportRoutes(writes: OfferWrite[], stored: unknown) {
     if (method === "POST" && url.pathname === "/api/v1/rides/offers")
       return Response.json(storedOffer(body.compensationTerms));
     if (method === "PATCH") return Response.json(storedOffer(body.compensationTerms));
+    if (savedVehicle && url.pathname === "/api/v1/rides/driver-profile")
+      return Response.json({ profile: savedVehicle, driverStatus: true });
     if (stored && url.pathname.endsWith("/manage")) return Response.json(stored);
     return Response.json({ items: [], nextCursor: null });
   };
@@ -72,6 +74,7 @@ async function withOfferCreatePage(
     readonly offerId?: string;
     readonly writes?: OfferWrite[];
     readonly stored?: unknown;
+    readonly savedVehicle?: unknown;
   } = {},
 ) {
   const { JSDOM } = await import("jsdom");
@@ -95,7 +98,11 @@ async function withOfferCreatePage(
     writable: true,
     value: { userAgent: "ride-offer-shortcut-test" },
   });
-  globalThis.fetch = transportRoutes(options.writes ?? [], options.stored ?? null) as typeof fetch;
+  globalThis.fetch = transportRoutes(
+    options.writes ?? [],
+    options.stored ?? null,
+    options.savedVehicle ?? null,
+  ) as typeof fetch;
   try {
     const React = await import("react");
     Object.defineProperty(globalThis, "React", {
@@ -358,4 +365,34 @@ test("retrying a publish whose answer was lost sends the same attempt, so the ri
     },
     { writes },
   );
+});
+
+test("copying the saved vehicle photo is offered only when a photo is saved", async () => {
+  for (const photoMediaId of [null, "photo-1"]) {
+    const savedVehicle = {
+      make: "Kia",
+      model: "Rio",
+      year: null,
+      color: null,
+      photoMediaId,
+      photoUrl: photoMediaId ? "/api/v1/rides/driver-profile/photo" : null,
+      createdAt: future,
+      updatedAt: future,
+    };
+    await withOfferCreatePage(
+      "",
+      async (view) => {
+        await rtl.waitFor(() =>
+          assert.equal((view.getByLabelText("Vehicle make") as HTMLInputElement).value, "Kia"),
+        );
+        const copy = view.queryByRole("checkbox", {
+          name: "Copy the saved vehicle photo into this offer",
+          hidden: true,
+        }) as HTMLInputElement | null;
+        assert.equal(copy !== null, photoMediaId !== null);
+        if (copy) assert.equal(copy.checked, true);
+      },
+      { savedVehicle },
+    );
+  }
 });

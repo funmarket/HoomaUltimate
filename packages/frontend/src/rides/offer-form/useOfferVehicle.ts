@@ -15,7 +15,7 @@ export function useOfferVehicle(
   const [vehicleColor, setVehicleColor] = useState("");
   const [registeredVehicleReviewedAt, setRegisteredVehicleReviewedAt] = useState<string>();
   const [copyDefaultVehiclePhoto, setCopyDefaultVehiclePhoto] = useState(false);
-  const [defaultVehicleAvailable, setDefaultVehicleAvailable] = useState(false);
+  const [defaultPhotoAvailable, setDefaultPhotoAvailable] = useState(false);
   const [loadingDefaultVehicle, setLoadingDefaultVehicle] = useState(false);
   const [vehiclePhotoFile, setVehiclePhotoFile] = useState<File | null>(null);
   const vehiclePhotoInput = useRef<HTMLInputElement>(null);
@@ -32,7 +32,7 @@ export function useOfferVehicle(
   const typed = useRef(false);
 
   const fill = useCallback((profile: RideDriverProfileResponse) => {
-    setDefaultVehicleAvailable(true);
+    setDefaultPhotoAvailable(Boolean(profile.photoMediaId));
     setRegisteredVehicleReviewedAt(profile.updatedAt);
     setVehicleMake(profile.make);
     setVehicleModel(profile.model);
@@ -60,7 +60,7 @@ export function useOfferVehicle(
     try {
       const saved = await api.getDriverProfile();
       if (!saved.profile) {
-        setDefaultVehicleAvailable(false);
+        setDefaultPhotoAvailable(false);
         setError("Save a default vehicle in Profile before reusing it here.");
         return;
       }
@@ -101,7 +101,7 @@ export function useOfferVehicle(
     reviewedAt: registeredVehicleReviewedAt,
     copyDefaultPhoto: copyDefaultVehiclePhoto,
     setCopyDefaultPhoto: setCopyDefaultVehiclePhoto,
-    defaultAvailable: defaultVehicleAvailable,
+    defaultPhotoAvailable,
     loadingDefault: loadingDefaultVehicle,
     useDefault: useDefaultVehicle,
     photoFile: vehiclePhotoFile,
