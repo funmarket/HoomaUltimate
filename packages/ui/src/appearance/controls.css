@@ -311,9 +311,9 @@
   transition: background-color 120ms ease;
 }
 
-/* The chip. The Create Match wizard keeps the bare arrow of its approved reference. */
+/* The chip. The Create Match wizard and the Ride heads keep the bare arrow of their approved references. */
 .hooma-back-link,
-.hooma-back-control:not(.play-steps__top > *) {
+.hooma-back-control:not(.play-steps__top > *, .ride-head > *) {
   border: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 55%, transparent);
   background: color-mix(in srgb, var(--hooma-palette-surface) 82%, transparent);
   color: var(--hooma-palette-muted);

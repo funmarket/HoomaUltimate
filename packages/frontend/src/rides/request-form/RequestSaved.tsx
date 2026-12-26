@@ -16,8 +16,8 @@ export function RequestSaved({
 }) {
   const { t, language } = useHoomaTranslation();
   return (
-    <section className="ride-created panel">
-      <p className="eyebrow">{editing ? "RIDE REQUEST UPDATED" : "RIDE REQUEST CREATED"}</p>
+    <section className="ride-card">
+      <p className="ride-heading">{editing ? "Ride request updated" : "Ride request created"}</p>
       <h2>{destinationLabel(request.destination)}</h2>
       <RideCompensationBadge terms={request.compensationTerms} mode="request" />
       <p>
@@ -37,11 +37,11 @@ export function RequestSaved({
           : `Your request is live from ${request.pickupAreaLabel}. You can review or edit it in My Rides.`}
       </p>
       <div className="ride-actions">
-        <Link className="ride-action ride-action--primary" to="/rides/mine">
+        <Link className="ride-button ride-button--main" to="/rides/mine">
           Back to My Rides
         </Link>
         {!editing ? (
-          <Link className="ride-action" to={createAnotherHref}>
+          <Link className="ride-button" to={createAnotherHref}>
             Create another
           </Link>
         ) : null}

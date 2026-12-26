@@ -179,6 +179,7 @@ function transportRoutes(
         longitude: body?.longitude,
         external: { provider: "openstreetmap", names: {}, address: { locality: "Ariana" } },
       });
+    if (url.pathname.endsWith("/api/v1/geolocation/search")) return Response.json(searchResults);
     if (method !== "GET") calls.push({ method, path: url.pathname, body });
     if (url.pathname.endsWith("/api/public/v1/auth/session"))
       return session.status === 200
@@ -189,7 +190,6 @@ function transportRoutes(
     if (url.pathname.includes("/rides/drivers/"))
       return Response.json({ card: url.pathname.endsWith("/nadia/card") ? tripDriverCard : null });
     if (url.pathname.endsWith("/manage")) return Response.json(manage);
-    if (url.pathname.endsWith("/rides/locations/search")) return Response.json(searchResults);
     if (url.pathname.endsWith("/api/public/v1/places")) return Response.json([approvedPlace]);
     if (url.pathname.endsWith("/api/public/v1/pitch"))
       return Response.json([{ place: pitchPlace }]);
@@ -705,17 +705,10 @@ test("a Match Day stadium pickup keeps the typed location private and sends the 
         "typing the stadium never overwrites the public area",
       );
 
-      // MAP opens the existing picker for the stadium pickup, the first MAP in the form.
+      // Typing lists the matching addresses under the same box; choosing one sets the private point.
       rtl.fireEvent.click(
-        view.getAllByRole("button", { name: "MAP", hidden: true })[0] as HTMLElement,
+        await view.findByRole("button", { name: stadium.label, hidden: true }, { timeout: 5000 }),
       );
-      // The private picker's search starts empty, so the owner enters the search text explicitly.
-      rtl.fireEvent.change(await view.findByLabelText("Address or place"), {
-        target: { value: "Stade Olympique" },
-      });
-      rtl.fireEvent.click(await view.findByRole("button", { name: "Search", hidden: true }));
-      rtl.fireEvent.click(await view.findByRole("button", { name: stadium.label, hidden: true }));
-      rtl.fireEvent.click(view.getByRole("button", { name: "Confirm location", hidden: true }));
 
       await fillDestination(view);
       submitForm(view);
@@ -857,7 +850,7 @@ const pickMeUpEdit = {
 test("editing a Pick Me Up request shows its stored point, and an unrelated edit sends no pickup or policy", async () => {
   const manage = ownerRequest(pickMeUpEdit);
   await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
-    await view.findByText("PICKUP — CURRENT LOCATION");
+    await view.findByText("Pickup — current location");
     assert.ok(view.getByRole("button", { name: "Use my current location again", hidden: true }));
     assert.equal(view.queryByLabelText("Pickup area"), null);
     submitForm(view);
@@ -1062,7 +1055,7 @@ test("specialized journeys name themselves and drop the generic TRIP heading", a
   await withRequestPage({ search: "?context=GENERAL&shortcut=pick-me-up" }, async (view) => {
     assert.ok(view.getByRole("button", { name: "Back" }), "the step screen has its own way out");
     assert.equal(view.queryByText("TRIP"), null, "Pick Me Up has no generic TRIP heading");
-    assert.ok(view.getByText("PICKUP — CURRENT LOCATION"));
+    assert.ok(view.getByText("Pickup — current location"));
   });
 });
 
@@ -1098,41 +1091,35 @@ test("Off The Game lists its pickup venue before the ordinary destination; Stadi
   });
 });
 
-test("the pickup and destination pickers both name a point picked on the map", async () => {
+test("the pickup and destination boxes both open their own map, with the search in the same box", async () => {
   await withRequestPage({ search: "?context=MATCHDAY&shortcut=match-day" }, async (view) => {
     clickButton(view, "Off The Game");
     clickButton(view, "Stadium");
-    const automatic = "Look up addresses automatically as I move the point";
-    for (const index of [0, 1]) {
+    for (const [index, label] of [
+      [0, "Stadium name or location"],
+      [1, "Address or approved place"],
+    ] as const) {
       rtl.fireEvent.click(
         view.getAllByRole("button", { name: "MAP", hidden: true })[index] as HTMLElement,
       );
-      await view.findByRole("button", {
-        name: "Look up address for selected point",
-        hidden: true,
-      });
-      assert.equal((view.getByLabelText(automatic) as HTMLInputElement).checked, true);
-      rtl.fireEvent.click(view.getByRole("button", { name: "Cancel", hidden: true }));
+      await view.findByRole("button", { name: "Use my location", hidden: true });
+      assert.ok(view.getByRole("textbox", { name: label, hidden: true }));
+      rtl.fireEvent.click(view.getByRole("button", { name: "Hide map", hidden: true }));
     }
   });
 });
 
-test("a pickup picked on the map keeps the spot private and shares only its town", async () => {
+test("a pickup chosen from the address list keeps the spot private and shares only its town", async () => {
   const spot = { label: "12 Rue du Lac, Ariana", latitude: 36.86, longitude: 10.19 };
   await withRequestPage(
     { search: "?context=GENERAL", searchResults: [spot] },
     async (view, calls) => {
-      await fillDestination(view);
+      rtl.fireEvent.change(view.getByLabelText("Pickup area"), { target: { value: "Rue du Lac" } });
       rtl.fireEvent.click(
-        view.getAllByRole("button", { name: "MAP", hidden: true })[0] as HTMLElement,
+        await view.findByRole("button", { name: spot.label, hidden: true }, { timeout: 5000 }),
       );
-      rtl.fireEvent.change(await view.findByLabelText("Address or place"), {
-        target: { value: "Rue du Lac" },
-      });
-      rtl.fireEvent.click(view.getByRole("button", { name: "Search", hidden: true }));
-      rtl.fireEvent.click(await view.findByRole("button", { name: spot.label, hidden: true }));
-      rtl.fireEvent.click(view.getByRole("button", { name: "Confirm location", hidden: true }));
       await view.findByText("Others see only: Ariana");
+      await fillDestination(view);
       submitForm(view);
       await waitForRequest(calls);
       const body = calls.find((call) => call.path.endsWith("/api/v1/rides/requests"))?.body;
@@ -1140,6 +1127,53 @@ test("a pickup picked on the map keeps the spot private and shares only its town
       assert.deepEqual(body?.pickupLocation, spot);
     },
   );
+});
+
+test("the two teams of a stadium ride are optional: named they are sent, unfinished they never block", async () => {
+  const stadium = { label: "Stade Olympique, Rades", latitude: 36.75, longitude: 10.27 };
+  for (const [teamB, expected] of [
+    ["Club Africain", { teamA: "Espérance", teamB: "Club Africain" }],
+    ["", undefined],
+  ] as const) {
+    await withRequestPage(
+      { search: "?context=MATCHDAY&shortcut=match-day", searchResults: [stadium] },
+      async (view, calls) => {
+        assert.equal(view.queryByLabelText("Team A"), null, "a pitch ride asks for no teams");
+        rtl.fireEvent.change(view.getByLabelText("Destination"), { target: { value: "CUSTOM" } });
+        rtl.fireEvent.change(await view.findByLabelText("Stadium name or location"), {
+          target: { value: "Stade" },
+        });
+        rtl.fireEvent.click(
+          await view.findByRole("button", { name: stadium.label, hidden: true }, { timeout: 5000 }),
+        );
+        rtl.fireEvent.change(view.getByLabelText("Team A"), { target: { value: "Espérance" } });
+        rtl.fireEvent.change(view.getByLabelText("Team B"), { target: { value: teamB } });
+        rtl.fireEvent.change(view.getByLabelText("Pickup area"), { target: { value: "Lac 2" } });
+        submitForm(view);
+        await waitForRequest(calls);
+        assert.deepEqual(calls[0]?.body?.teams, expected);
+      },
+    );
+  }
+});
+
+test("clearing the teams of a stored stadium ride removes them", async () => {
+  const manage = ownerRequest({
+    context: "MATCHDAY",
+    matchDayLeg: "TO_GAME",
+    destination: { type: "CUSTOM", label: "Stade Olympique" },
+    customDestinationLocation: { latitude: 36.75, longitude: 10.27 },
+    teams: { teamA: "Espérance", teamB: "Club Africain" },
+  });
+  await withRequestPage({ search: "", requestId: "req-1", manage }, async (view, calls) => {
+    const teamA = (await view.findByLabelText("Team A")) as HTMLInputElement;
+    assert.equal(teamA.value, "Espérance");
+    rtl.fireEvent.change(teamA, { target: { value: "" } });
+    rtl.fireEvent.change(view.getByLabelText("Team B"), { target: { value: "" } });
+    submitForm(view);
+    await waitForRequest(calls);
+    assert.equal(calls[0]?.body?.teams, null);
+  });
 });
 
 test("a typed pickup area is shared as written, with no private point", async () => {
@@ -1438,7 +1472,7 @@ test("a chosen HOOMA that is no longer eligible is cleared and never replaced by
 
 const savedStadium = { label: "Stade Olympique, Gate 4", latitude: 36.8065, longitude: 10.1815 };
 
-test("a confirmed Stadium pickup opens its private picker with an empty search, and Cancel keeps the saved point", async () => {
+test("opening and hiding the map of a saved Stadium pickup keeps the saved point", async () => {
   const manage = ownerRequest({
     context: "MATCHDAY",
     matchDayLeg: "OFF_GAME",
@@ -1455,14 +1489,9 @@ test("a confirmed Stadium pickup opens its private picker with an empty search, 
     rtl.fireEvent.click(
       view.getAllByRole("button", { name: "MAP", hidden: true })[0] as HTMLElement,
     );
-    await view.findByLabelText("Address or place");
-    assert.equal(
-      (view.getByLabelText("Address or place") as HTMLInputElement).value,
-      "",
-      "the private search starts empty, not with the saved description",
-    );
-    assert.equal(calls.length, 0, "opening the picker writes nothing");
-    rtl.fireEvent.click(view.getByRole("button", { name: "Cancel", hidden: true }));
+    await view.findByRole("button", { name: "Hide map", hidden: true });
+    assert.equal(calls.length, 0, "opening the map writes nothing");
+    rtl.fireEvent.click(view.getByRole("button", { name: "Hide map", hidden: true }));
     assert.equal(
       (view.getByLabelText("Stadium name or location") as HTMLInputElement).value,
       savedStadium.label,
@@ -1472,7 +1501,7 @@ test("a confirmed Stadium pickup opens its private picker with an empty search, 
     assert.equal(
       "pickupLocation" in (calls[0]?.body ?? {}),
       false,
-      "a cancelled picker keeps the previously saved point",
+      "an unused map keeps the previously saved point",
     );
   });
 });

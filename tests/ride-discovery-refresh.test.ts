@@ -106,7 +106,10 @@ test("an older meeting-point save preserves a newer draft through refresh and la
 });
 
 test("Offer refresh identity is checked before authorization-state mutation and after its private read", async () => {
-  const source = await readFile("packages/frontend/src/rides/RideOfferDetailPage.tsx", "utf8");
+  const source = await readFile(
+    "packages/frontend/src/rides/offer-detail/useOfferDetail.ts",
+    "utf8",
+  );
   const initialGuard = source.indexOf("if (!isCurrentRefresh()) return;");
   const authorizationMutation = source.indexOf("privateAuthorizationKey.current = authKey;");
   const privateRead = source.indexOf(".getMeetingPoint(restoredParticipation.id)");

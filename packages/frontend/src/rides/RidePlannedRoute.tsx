@@ -17,7 +17,7 @@ const PLANNED_ROUTE_TTL_MS = 5 * 60_000;
 
 /**
  * The Offer owner's own planned route, saved origin to the public destination, through the shared
- * journey (always drawn without background tiles). The arrival time is based on the Offer's own
+ * journey. The arrival time is based on the Offer's own
  * scheduled departure when it is still ahead, never on the moment of calculation; otherwise the
  * journey says it is estimated from now. Nothing is shown when no provider or route is available.
  */
@@ -94,7 +94,7 @@ export function RidePlannedRoute({
   }
 
   return (
-    <div className="ride-planned-route">
+    <div className="ride-group">
       <button
         type="button"
         className="ride-button"
@@ -118,9 +118,13 @@ export function RidePlannedRoute({
         />
       ) : null}
       {planned?.basis.kind === "IMMEDIATE" ? (
-        <p className="muted">Estimated from your saved start point, not your live position.</p>
+        <p className="ride-state">Estimated from your saved start point, not your live position.</p>
       ) : null}
-      {message ? <p role="alert">{message}</p> : null}
+      {message ? (
+        <p className="ride-state" role="alert">
+          {message}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,13 @@
-/* Ride form layout. Controls themselves are the Play form controls; only Ride's grouping lives here. */
+/* Ride forms. The controls are the Create Match controls; only what a Ride form adds lives here. */
+
+/* Scrolled content passes behind the step bar, never through it. */
+.ride-flow .play-steps__top {
+  background: var(--play-canvas);
+}
+
 .ride-group {
   display: grid;
-  gap: var(--play-group-gap);
+  gap: 14px;
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -9,44 +15,204 @@
 }
 
 .ride-group > :is(p, small),
-.ride-group__header > p {
+.ride-heading + p {
   margin: 0;
-  color: var(--play-muted);
+  color: var(--ride-text-muted);
   font-size: 14px;
   line-height: 18px;
 }
 
-.ride-action {
-  display: inline-flex;
-  min-block-size: 46px;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 16px;
-  border: 1px solid var(--play-line);
-  border-radius: 8px;
-  background: var(--play-card);
-  color: var(--play-text);
-  font: inherit;
-  font-weight: 600;
-  text-align: center;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.ride-action--primary {
-  border-color: var(--play-accent);
-  background: var(--play-accent);
-  color: var(--play-on-accent);
-}
-
-.ride-action:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 .play-form .play-hint a {
-  display: inline-flex;
+  display: flex;
+  inline-size: fit-content;
   min-block-size: 44px;
   align-items: center;
   color: var(--play-accent);
+}
+
+.ride-field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 14px 12px;
+}
+
+/* A checkbox and its words on one line, the whole line tappable. */
+.ride-checks {
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.ride-checks legend {
+  color: var(--ride-text-muted);
+  padding: 0;
+}
+
+.ride-check {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  min-block-size: 44px;
+  align-items: center;
+  gap: 10px;
+  color: var(--ride-text-strong);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.ride-check input {
+  inline-size: 20px;
+  block-size: 20px;
+  margin: 0;
+  accent-color: var(--hooma-palette-accent);
+}
+
+/* One address box: typed, chosen from the list under it, or picked on the map. */
+.ride-address-field {
+  display: grid;
+  gap: 6px;
+}
+
+/* The label while the map stands in for the box; the same as the box's own. */
+.ride-address-field__label {
+  margin: 0;
+  color: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.ride-address-field__row {
+  display: flex;
+  gap: 8px;
+}
+
+.ride-address-field__row input {
+  flex: 1 1 auto;
+}
+
+.ride-address-field__map {
+  flex: none;
+  min-inline-size: 64px;
+}
+
+.ride-suggestions {
+  display: grid;
+  border: 1px solid var(--ride-outline);
+  border-radius: 12px;
+  background: var(--hooma-palette-raised);
+  overflow: hidden;
+}
+
+.ride-suggestions .ride-heading {
+  padding: 10px 14px 4px;
+  font-size: 0.6875rem;
+}
+
+.ride-suggestion {
+  display: grid;
+  gap: 2px;
+  min-block-size: 48px;
+  align-content: center;
+  border: 0;
+  border-block-start: 1px solid color-mix(in srgb, var(--ride-outline) 45%, transparent);
+  background: transparent;
+  color: inherit;
+  padding: 8px 14px;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ride-heading + .ride-suggestion {
+  border-block-start: 0;
+}
+
+.ride-suggestion:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -2px;
+}
+
+.ride-suggestion span {
+  color: var(--ride-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ride-area-seen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* The optional match of a stadium ride. */
+.ride-teams {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.ride-teams legend {
+  margin-block-end: 11px;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.ride-teams__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.ride-teams small {
+  display: block;
+  margin-block-start: 8px;
+  color: var(--ride-text-muted);
+}
+
+.ride-stops {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ride-stops > li {
+  display: grid;
+  gap: 10px;
+}
+
+.ride-stops__head {
+  display: flex;
+  align-items: center;
+}
+
+.ride-stops__head strong {
+  flex: 1;
+  color: var(--ride-text-strong);
+}
+
+.ride-icon-action {
+  display: inline-grid;
+  inline-size: 44px;
+  block-size: 44px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ride-text-muted);
+  padding: 0;
+  cursor: pointer;
+}
+
+.ride-icon-action svg {
+  inline-size: 20px;
+  block-size: 20px;
 }

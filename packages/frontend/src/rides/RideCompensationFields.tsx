@@ -101,11 +101,11 @@ export function RideCompensationFields({
   }
 
   return (
-    <section className="ride-group ride-compensation-fields" aria-labelledby="ride-terms-title">
-      <div className="ride-group__header">
-        <p className="eyebrow" id="ride-terms-title">
-          {mode === "offer" ? "RIDE TERMS" : "RIDE BUDGET"}
-        </p>
+    <section className="ride-group" aria-labelledby="ride-terms-title">
+      <div>
+        <h2 className="ride-heading" id="ride-terms-title">
+          {mode === "offer" ? "Ride terms" : "Ride budget"}
+        </h2>
         <p>
           {mode === "offer"
             ? "Choose how riders should read your seat offer."
@@ -145,7 +145,7 @@ export function RideCompensationFields({
         </button>
       </div>
       {value.type === "CASH" ? (
-        <div className="ride-form__grid ride-compensation-fields__cash">
+        <div className="ride-field-row">
           <label className="play-field">
             <span>Amount</span>
             <input

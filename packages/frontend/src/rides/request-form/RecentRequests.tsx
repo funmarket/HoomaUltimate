@@ -64,16 +64,16 @@ export function RecentRequests({
   );
 
   return (
-    <section className="ride-request-preview panel">
-      <p className="eyebrow">PUBLIC RIDE REQUESTS</p>
-      {loadingRequests ? <p className="muted">Loading recent Ride requests...</p> : null}
+    <section className="ride-card">
+      <h2 className="ride-heading">Public Ride requests</h2>
+      {loadingRequests ? <p className="ride-state">Loading recent Ride requests...</p> : null}
       {previewError ? <p className="error">{previewError}</p> : null}
       {!loadingRequests && !publicRequests.length ? (
-        <p className="muted">No public Ride requests yet.</p>
+        <p className="ride-state">No public Ride requests yet.</p>
       ) : null}
       {publicRequests.map((requestItem) => (
         <Link
-          className="ride-request-row"
+          className="ride-card__row"
           to={`/rides/requests/${encodeURIComponent(requestItem.id)}`}
           key={requestItem.id}
         >

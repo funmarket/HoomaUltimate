@@ -32,12 +32,12 @@ export function RideCommunityChoices({
 }) {
   const { t } = useHoomaTranslation();
   return (
-    <fieldset className="ride-group" disabled={disabled}>
+    <fieldset className="ride-checks" disabled={disabled}>
       <legend>{t("rideSharing.choose")}</legend>
       {communities.map((community) => {
         const key = rideCommunityKey(community);
         return (
-          <label className="hooma-touch-action" key={key}>
+          <label className="ride-check" key={key}>
             <input
               type="checkbox"
               checked={selected.includes(key)}
@@ -49,8 +49,10 @@ export function RideCommunityChoices({
                 )
               }
             />
-            <bdi>{community.name}</bdi> ·{" "}
-            {t(community.kind === "ATHLETES" ? "rideSharing.athletes" : "rideSharing.hooma")}
+            <span>
+              <bdi>{community.name}</bdi> ·{" "}
+              {t(community.kind === "ATHLETES" ? "rideSharing.athletes" : "rideSharing.hooma")}
+            </span>
           </label>
         );
       })}
@@ -119,8 +121,8 @@ export function RideOfferCommunitySharing({ offerId }: { offerId: string }) {
   }
 
   return (
-    <section className="ride-group ride-share-with">
-      <h3>{t("rideSharing.shareWith")}</h3>
+    <section className="ride-card">
+      <h2 className="ride-heading">{t("rideSharing.shareWith")}</h2>
       {communities?.length ? (
         <>
           <RideCommunityChoices
@@ -131,7 +133,7 @@ export function RideOfferCommunitySharing({ offerId }: { offerId: string }) {
           />
           <button
             type="button"
-            className="ride-action"
+            className="ride-button"
             disabled={saving}
             onClick={() => void save()}
           >

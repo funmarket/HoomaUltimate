@@ -4,7 +4,7 @@ import { HoomaApiError } from "../http";
 import { useIdentityScope } from "../identity-scope";
 import { createRideApi } from "./api";
 import { loadRideDiscoveryPages, startRideLifecycleRefresh } from "./ride-discovery-refresh";
-import { destinationLabel } from "./ride-view-model";
+import { destinationLabel, teamsLabel } from "./ride-view-model";
 
 /** One live accepted Ride the signed-in member takes part in, as passenger or as selected driver. */
 export interface ActiveRide {
@@ -15,6 +15,8 @@ export interface ActiveRide {
   readonly destination: string;
   readonly departureAt: string;
   readonly passengerCount: number;
+  /** "A vs B" when the passenger named the match of a stadium ride. */
+  readonly match?: string;
   readonly href: string;
 }
 
@@ -103,6 +105,7 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
         destination: destinationLabel(request.destination),
         departureAt: request.desiredDepartureAt,
         passengerCount: request.passengerCount,
+        ...(request.teams ? { match: teamsLabel(request.teams) } : {}),
         href: `/rides/requests/${encodeURIComponent(request.id)}`,
       }));
       const driver = responses.items.flatMap((response): ActiveRide[] =>
@@ -115,6 +118,7 @@ export function useActiveRides(options: { readonly poll?: boolean } = {}): {
                 destination: destinationLabel(response.request.destination),
                 departureAt: response.request.desiredDepartureAt,
                 passengerCount: response.request.passengerCount,
+                ...(response.request.teams ? { match: teamsLabel(response.request.teams) } : {}),
                 href: response.detailHref,
               },
             ]

@@ -15,12 +15,9 @@ export function RequestShareFields({
 }) {
   const { t } = useHoomaTranslation();
   return (
-    <section className="ride-group ride-share-with">
-      <div className="ride-group__header">
-        <p className="eyebrow">{t("rideSharing.shareWith")}</p>
-      </div>
+    <section className="ride-group">
       {editing && audience.choice === "SAVED" && existingRequest ? (
-        <p className="ride-audience-current">
+        <p className="ride-state">
           {t("rideSharing.retained")}{" "}
           <strong>{savedAudienceLabel(existingRequest, t("rideSharing.everyone"))}</strong>
         </p>
@@ -61,7 +58,7 @@ export function RequestShareFields({
         />
       ) : null}
       {audience.choice === "ONE" ? (
-        <label className="play-field ride-community-select">
+        <label className="play-field">
           <span>{t("rideSharing.one")}</span>
           <select
             className="play-input"
@@ -82,7 +79,7 @@ export function RequestShareFields({
           </select>
         </label>
       ) : null}
-      <p className="ride-audience-note" id="ride-audience-help">
+      <p className="ride-state" id="ride-audience-help">
         {audience.help}
       </p>
     </section>

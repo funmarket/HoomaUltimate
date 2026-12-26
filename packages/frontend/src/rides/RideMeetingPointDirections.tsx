@@ -6,7 +6,7 @@ import { createRideApi } from "./api";
 
 /**
  * A participant's own driving route to their participation's agreed meeting point, through the shared
- * journey. The point is private: drawn without map tiles and revalidated while open, so cancellation,
+ * journey. The point is private and revalidated while open, so cancellation,
  * completion or a changed meeting point clears the map and any calculated route. The coordination
  * card already previews the point, so the panel adds a map only for a calculated route.
  * `revision` is the meeting point's own last write: when it changes the open panel drops its venue and
@@ -37,7 +37,6 @@ export function RideMeetingPointDirections({
       summary="Meeting point map and directions"
       load={load}
       routeFrom={routeFrom}
-      tileFree
       previewShown
       revalidateWhileOpen
     />

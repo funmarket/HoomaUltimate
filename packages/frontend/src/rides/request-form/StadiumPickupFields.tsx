@@ -1,7 +1,7 @@
 import { useRef } from "react";
-import { AddressField } from "../RideDestinationFields";
+import { AddressField } from "../AddressField";
 import type { useRequestPickup } from "./useRequestPickup";
-import { useTownName } from "./useTownName";
+import { useTownName } from "../useTownName";
 
 /** A Match Day stadium pickup: its private location, and the public area on its own. */
 export function StadiumPickupFields({
@@ -28,9 +28,7 @@ export function StadiumPickupFields({
         label="Stadium name or location"
         text={pickup.addressText}
         location={pickup.location}
-        describePoints
-        prefillSearch={false}
-        preserveLabelOnMove={false}
+        keepTypedName={false}
         onTextChange={(value) => {
           pickup.setAddressText(value);
           pickup.setLocation(null);

@@ -1,5 +1,5 @@
 import type { PublicRideOffer } from "@hooma/contracts/rides";
-import { RideTripCard } from "./home/RideTripCard";
+import { RideTripCard } from "./card/RideTripCard";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import { destinationLabel, formatRideTime } from "./ride-view-model";
 import { rideOfferStatusKey, useRideText } from "./use-ride-text";

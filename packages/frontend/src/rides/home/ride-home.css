@@ -1,43 +1,11 @@
 /* Ride home: heading, search, past routes, services and the next Ride. Palette roles only. */
 
-.ride-home {
-  gap: 16px;
-}
-
 .ride-home-head {
   display: grid;
   gap: 12px;
   min-width: 0;
 }
 
-.ride-home-head__top,
-.ride-home-feed__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.ride-home-head h1,
-.ride-home-feed__head h2 {
-  margin: 0;
-  min-width: 0;
-  color: var(--ride-text-strong);
-  font-family: var(--ride-pridi);
-  font-weight: 600;
-  line-height: 1.15;
-}
-
-.ride-home-head h1 {
-  font-size: clamp(1.25rem, 6.1vw, 1.625rem);
-  white-space: nowrap;
-}
-
-.ride-home-feed__head h2 {
-  font-size: 1.25rem;
-}
-
-.ride-home-head__mine,
 .ride-where-to,
 .ride-past__item {
   border: 1px solid var(--ride-outline);
@@ -45,17 +13,6 @@
   background: linear-gradient(var(--hooma-palette-raised), var(--ride-surface));
   color: var(--ride-text-strong);
   text-decoration: none;
-}
-
-.ride-home-head__mine {
-  display: inline-flex;
-  flex: none;
-  min-height: 44px;
-  align-items: center;
-  padding-inline: 16px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .ride-where-to {
@@ -249,141 +206,35 @@
   font-size: 0.9375rem;
 }
 
+.ride-banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+}
+
 .ride-home-feed {
   display: grid;
-  gap: 4px;
+  gap: 10px;
   min-width: 0;
 }
 
-.ride-home-feed__all {
-  display: inline-flex;
-  flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  align-items: center;
-  justify-content: flex-end;
-  color: var(--hooma-palette-accent);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-/* One public Ride in a list, on the home page and in the offers and requests lists. */
-.ride-trip-card {
+/* The two lists share one line with the way to the full list. */
+.ride-home-feed__head {
   display: grid;
-  gap: 8px;
-  min-width: 0;
-  border: 1px solid var(--ride-outline);
-  border-radius: 16px;
-  background: linear-gradient(var(--hooma-palette-raised), var(--ride-surface));
-  color: inherit;
-  padding: 12px 16px;
-  text-decoration: none;
-}
-
-.ride-trip-card__head,
-.ride-trip-card__body {
-  display: flex;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ride-outline) 60%, transparent);
 }
 
-.ride-trip-card__head {
-  flex-wrap: wrap;
+.ride-home-feed__head > .ride-tabs {
+  border-bottom: 0;
 }
 
-.ride-trip-card__time {
-  color: var(--ride-text-strong);
-  font-weight: 600;
-}
-
-.ride-trip-card__head .ride-compensation {
-  color: var(--hooma-palette-accent);
-  font-weight: 800;
-}
-
-.ride-trip-card__route {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-/* The layout never mirrors, so the route line stays on the left beside text of either direction. */
-.ride-trip-card__from,
-.ride-trip-card__to {
-  position: relative;
-  min-width: 0;
-  padding-left: 20px;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.ride-trip-card__from {
-  color: var(--ride-text-muted);
-  font-size: 0.875rem;
-}
-
-.ride-trip-card__to {
-  color: var(--ride-text-strong);
-}
-
-.ride-trip-card__from::before,
-.ride-trip-card__to::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.35em;
-  width: 8px;
-  height: 8px;
-}
-
-.ride-trip-card__from::before {
-  border: 2px solid var(--hooma-palette-accent);
-  border-radius: 999px;
-  box-sizing: border-box;
-}
-
-.ride-trip-card__to::before {
-  background: var(--ride-text-strong);
-}
-
-.ride-trip-card__from::after {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: calc(0.35em + 10px);
-  bottom: calc(-4px - 0.2em);
-  border-left: 1px solid var(--ride-outline);
-}
-
-.ride-trip-card__photo {
-  width: 64px;
-  height: 64px;
-  flex: none;
-  border-radius: 12px;
-  object-fit: contain;
-}
-
-.ride-trip-card__detail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: var(--ride-text-muted);
-  font-size: 0.8rem;
-}
-
-.ride-trip-card__status {
-  color: var(--ride-text-strong);
-  font-weight: 700;
-}
-
-.ride-home-head__mine:focus-visible,
 .ride-where-to:focus-visible,
 .ride-past__item:focus-visible,
-.ride-feature-card:focus-visible,
-.ride-home-feed__all:focus-visible,
-.ride-trip-card:focus-visible {
+.ride-feature-card:focus-visible {
   outline: 3px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
@@ -404,10 +255,6 @@
 }
 
 @media (max-width: 359px) {
-  .ride-home-head h1 {
-    font-size: 1.0625rem;
-  }
-
   .ride-feature-card {
     padding-inline: 8px;
   }

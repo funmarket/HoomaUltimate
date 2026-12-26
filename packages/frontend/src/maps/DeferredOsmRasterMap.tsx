@@ -6,7 +6,6 @@ export interface OsmRasterMapProps {
   readonly latitude: number;
   readonly longitude: number;
   readonly label: string;
-  readonly tileFree?: boolean;
   /** Governed pin artwork (under /brand). Omitted: the plain marker. */
   readonly markerSrc?: string | undefined;
   readonly failureFallback?: ReactNode;
@@ -71,8 +70,7 @@ export function DeferredOsmRasterMap(props: OsmRasterMapProps) {
           />
         )}
       </div>
-      {/* Route and tile-free maps request no street tiles, so they have nothing to credit. */}
-      {visible && Map && !props.tileFree && !props.routeGeometry ? <OsmCredit /> : null}
+      {visible && Map ? <OsmCredit /> : null}
     </section>
   );
 }

@@ -605,6 +605,8 @@ export const rideRequestUpdateSchema = rideRequestCreateSchema
     context: rideContextSchema.optional(),
     compensationTerms: rideRequestCompensationTermsSchema.optional(),
     audience: rideRequestAudienceCommandSchema.optional(),
+    /** Null takes the teams off the ride again. */
+    teams: rideTeamsSchema.nullable().optional(),
     matchDayLeg: z.never().optional(),
     endpointPolicy: z.never().optional(),
   })

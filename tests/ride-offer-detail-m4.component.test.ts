@@ -87,7 +87,7 @@ async function setup(initialAccount = "account-1") {
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
-  const { HoomaFrontendProvider } = await import("../packages/frontend/src/context");
+  const { RoutedFrontendProvider } = await import("./helpers/routed-frontend");
   const { HoomaIdentityScope } = await import("../packages/frontend/src/identity-scope");
   const { RideOfferDetailPage } =
     await import("../packages/frontend/src/rides/RideOfferDetailPage");
@@ -97,7 +97,7 @@ async function setup(initialAccount = "account-1") {
   let view: ReturnType<typeof render>;
   const renderPage = (id: string) => {
     const page = React.createElement(
-      HoomaFrontendProvider,
+      RoutedFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
       React.createElement(
         HoomaIdentityScope,
@@ -180,7 +180,7 @@ test("drop-off selection is Offer-scoped and a delayed previous Offer response c
     await context.waitFor(() =>
       assert.ok(context.view.getByRole("button", { name: "Request participation" })),
     );
-    assert.equal(context.view.queryByText("YOUR RIDE REQUEST"), null);
+    assert.equal(context.view.queryByText("Your seat request"), null);
     context.fireEvent.submit(
       context.view.getByRole("button", { name: "Request participation" }).closest("form")!,
     );
@@ -216,7 +216,7 @@ test("a delayed booking response from the prior account cannot populate the next
       assert.ok(context.view.getByRole("button", { name: "Request participation" })),
     );
     oldRequest.finish.resolve(json(participation("old-account", "Old account stop"), 201));
-    await context.waitFor(() => assert.equal(context.view.queryByText("YOUR RIDE REQUEST"), null));
+    await context.waitFor(() => assert.equal(context.view.queryByText("Your seat request"), null));
     assert.ok(context.view.getByRole("button", { name: "Request participation" }));
     assert.equal((context.view.getByLabelText("Drop-off") as HTMLSelectElement).value, "");
   } finally {

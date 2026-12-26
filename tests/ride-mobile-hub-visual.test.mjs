@@ -12,7 +12,6 @@ const rideSources = () =>
     "packages/frontend/src/rides/home/PastRides.tsx",
     "packages/frontend/src/rides/home/RideHomeFeeds.tsx",
     "packages/frontend/src/rides/RideCompensationBadge.tsx",
-    "packages/frontend/src/rides/RideIcons.tsx",
   ]
     .map(source)
     .join("\n");
@@ -26,12 +25,23 @@ function cssRule(css, selector) {
   return bodyEnd < 0 ? "" : css.slice(bodyStart, bodyEnd);
 }
 
-test("the Drive home has no banner, header artwork or second hero", () => {
+test("the Drive home shows its road banner once, between the services and the feeds", () => {
   const gateway = source("packages/frontend/src/rides/RideGatewayPage.tsx");
   const css = source("packages/frontend/src/rides/rides.css");
   assert.doesNotMatch(gateway, /PageBanner|RIDE_TOP/);
   assert.doesNotMatch(css, /page-banner/);
-  assert.match(css, /--ride-sky-silver:\s*var\(--hooma-palette-info\)/);
+  const order = [
+    "<RideHomeHeader",
+    "<RideFeatureGrid",
+    'className="ride-banner"',
+    "<RideHomeFeeds",
+  ];
+  const positions = order.map((part) => gateway.indexOf(part));
+  assert.ok(positions.every((position) => position >= 0));
+  assert.deepEqual(
+    positions,
+    [...positions].sort((a, b) => a - b),
+  );
 });
 
 test("the Drive home leads with the question, My Rides, Where to and the past routes", () => {
@@ -62,19 +72,21 @@ test("the Drive home shows five shortcuts in the approved order with line icons"
 
 test("Drive feeds keep offers, requests, their full lists and honest empty states", () => {
   const feeds = source("packages/frontend/src/rides/home/RideHomeFeeds.tsx");
-  const gateway = source("packages/frontend/src/rides/RideGatewayPage.tsx");
-  assert.match(feeds, /href=\{`\/rides\/offers\$\{scopedQuery\}`\}/);
-  assert.match(feeds, /href=\{`\/rides\/requests\$\{scopedQuery\}`\}/);
+  assert.match(feeds, /to=\{`\/rides\/\$\{feed\}\$\{contextQuery\(context\)\}`\}/);
+  assert.match(feeds, /useState<Feed>\("offers"\)/, "Leaving soon opens first");
   assert.match(feeds, /t\("noOffers"\)/);
-  assert.match(gateway, /photoUrl=\{api\.offerPhotoUrl\}/);
-  assert.match(gateway, /t\("activityUnavailable"\)/);
+  assert.match(feeds, /t\("noPublicRequests"\)/);
+  assert.match(feeds, /t\("activityUnavailable"\)/);
   assert.equal(rideEnglish.leavingSoon, "Leaving soon");
   assert.equal(rideEnglish.seatsWanted, "Looking for a seat");
 });
 
 test("Drive home styling: one stylesheet, palette roles only, phone targets and focus", () => {
   const home = source("packages/frontend/src/rides/home/ride-home.css");
+  const tripCard = source("packages/frontend/src/rides/card/ride-trip-card.css");
   const shared = source("packages/frontend/src/rides/rides.css");
+  assert.doesNotMatch(home, /\.ride-trip-card/);
+  assert.doesNotMatch(tripCard, /#[0-9a-f]{3,8}\b|rgba?\(|!important|data-theme|data-appearance/i);
   assert.doesNotMatch(shared, /\.ride-(feature|share-|trip|home-panel|where-to)/);
   assert.doesNotMatch(home, /#[0-9a-f]{3,8}\b|rgba?\(|!important|data-theme|data-appearance/i);
   assert.match(cssRule(home, ".ride-where-to"), /min-height:\s*48px/);

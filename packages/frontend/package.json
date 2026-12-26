@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@fontsource/figtree": "^6.0.0",
     "@hooma/contracts": "0.1.0",
     "@hooma/ui": "0.1.0",
     "lucide-react": "^0.468.0",

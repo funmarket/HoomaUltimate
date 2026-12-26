@@ -1,8 +1,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { Lock, Route } from "lucide-react";
 import type { RideMeetingPoint } from "@hooma/contracts/rides";
 import { RIDE_CHAT_HASH } from "./ride-chat";
 import { formatRideTime } from "./ride-view-model";
-import { RideLockIcon, RideRouteIcon } from "./RideIcons";
+import { RideStatus } from "./card/RideCard";
 import { RidePrivateMeetingPointMap } from "./RidePrivateMeetingPointMap";
 
 /**
@@ -52,17 +53,17 @@ export function RideCoordinationCard({
   }, []);
   return (
     <section className="ride-coordination" aria-label="Ride coordination">
-      <header className="ride-coordination__header">
-        <span className="ride-coordination__icon" aria-hidden="true">
-          <RideRouteIcon />
+      <header className="ride-card__head">
+        <span className="ride-card__icon" aria-hidden="true">
+          <Route />
         </span>
-        <div>
-          <h2>Ride Coordination</h2>
-          <p className="muted">
+        <div className="ride-card__title">
+          <h3>Ride Coordination</h3>
+          <p>
             {product} · {viewer} view
           </p>
         </div>
-        <span className="ride-coordination__status">{statusLabel}</span>
+        <RideStatus label={statusLabel} tone="good" />
       </header>
       {time || counterpartName ? (
         <dl className="ride-coordination__facts">
@@ -102,9 +103,9 @@ export function RideCoordinationMeetingPoint({
   readonly notSharedText: string;
 }) {
   return (
-    <div className="ride-meeting-point">
+    <div className="ride-group">
       <strong className="ride-coordination__section">
-        <RideLockIcon aria-hidden="true" /> {sharedLabel}
+        <Lock aria-hidden="true" /> {sharedLabel}
       </strong>
       {meetingPoint ? (
         <>

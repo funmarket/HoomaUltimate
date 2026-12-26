@@ -10,12 +10,10 @@ const OsmLocationPicker = lazyWithReload(() =>
 
 export function RidePrivateLocationSelector({
   title,
-  localOnly = false,
   value,
   onChange,
 }: {
   readonly title: string;
-  readonly localOnly?: boolean;
   readonly value: RidePrivateLocation | null;
   readonly onChange: (value: RidePrivateLocation | null) => void;
 }) {
@@ -23,18 +21,18 @@ export function RidePrivateLocationSelector({
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [open, setOpen] = useState(false);
   return (
-    <section className="ride-private-location">
+    <section className="ride-group">
       <p>{value ? `${title}: ${value.label}` : `${title}: not selected`}</p>
       <div className="ride-actions">
         <button
           type="button"
-          className="ride-action"
+          className="ride-button"
           onClick={() => setOpen((current) => !current)}
         >
           {value ? `Change ${title.toLowerCase()}` : `Choose ${title.toLowerCase()}`}
         </button>
         {value ? (
-          <button type="button" className="ride-action" onClick={() => onChange(null)}>
+          <button type="button" className="ride-button" onClick={() => onChange(null)}>
             Clear private location
           </button>
         ) : null}
@@ -44,8 +42,7 @@ export function RidePrivateLocationSelector({
           <OsmLocationPicker
             initial={value ? { latitude: value.latitude, longitude: value.longitude } : null}
             initialLabel={value?.label ?? null}
-            localOnly={localOnly}
-            {...(localOnly ? {} : { searchLocations: api.searchLocations })}
+            searchLocations={api.searchLocations}
             searchErrorMessage={(reason) =>
               protectedError(
                 reason,

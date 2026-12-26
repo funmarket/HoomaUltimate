@@ -20,7 +20,6 @@ type VenueDirectionsProps = {
     origin: GeographicCoordinates,
     signal: AbortSignal,
   ) => Promise<DrivingDirectionsResult>;
-  readonly tileFree?: boolean;
   readonly markerSrc?: string | undefined;
   readonly revalidateWhileOpen?: boolean;
   /** The caller already shows this venue's map; the panel then draws a map only for a calculated route. */
@@ -47,7 +46,6 @@ export function VenueDirections(props: VenueDirectionsProps) {
 function VenueDirectionsPanel({
   load,
   routeFrom,
-  tileFree,
   markerSrc,
   externalHref,
   revalidateWhileOpen,
@@ -202,8 +200,6 @@ function VenueDirectionsPanel({
         >
           Open venue in OpenStreetMap
         </a>
-      ) : tileFree && !route && !previewShown ? (
-        <p>Meeting-point preview without background tiles.</p>
       ) : null}
       {route ? (
         <DrivingJourney
@@ -216,10 +212,11 @@ function VenueDirectionsPanel({
         <DeferredOsmRasterMap
           {...venue.coordinates}
           label={venue.label}
-          tileFree={tileFree === true}
           markerSrc={markerSrc}
           failureFallback={
-            tileFree ? <p className="osm-map-message">Meeting-point map unavailable.</p> : undefined
+            externalHref ? undefined : (
+              <p className="osm-map-message">Meeting-point map unavailable.</p>
+            )
           }
         />
       )}

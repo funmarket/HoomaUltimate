@@ -16,7 +16,7 @@ export function RideRequestDestinationMap({
   const [expanded, setExpanded] = useState(false);
   if (!location || !isGeographicCoordinates(location)) return null;
   return (
-    <figure className={`ride-request-map${expanded ? "" : " ride-request-map--compact"}`}>
+    <figure className={`ride-map${expanded ? "" : " ride-map--compact"}`}>
       {/* The shared map does not resize with its container, so a size change remounts it. */}
       <DeferredOsmRasterMap
         key={expanded ? "expanded" : "compact"}

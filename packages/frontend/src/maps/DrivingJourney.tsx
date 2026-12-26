@@ -70,23 +70,15 @@ function JourneyRouteMap({
   readonly label: string;
 }) {
   return (
-    <>
-      <p>
-        Route preview without a background map.{" "}
-        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-          © OpenStreetMap contributors
-        </a>
-      </p>
-      <DeferredOsmRasterMap
-        {...destination}
-        label={label}
-        routeGeometry={route.geometry}
-        failureFallback={
-          <p className="osm-map-message">
-            Route map unavailable. The driving estimates are shown above.
-          </p>
-        }
-      />
-    </>
+    <DeferredOsmRasterMap
+      {...destination}
+      label={label}
+      routeGeometry={route.geometry}
+      failureFallback={
+        <p className="osm-map-message">
+          Route map unavailable. The driving estimates are shown above.
+        </p>
+      }
+    />
   );
 }

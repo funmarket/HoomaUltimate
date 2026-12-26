@@ -75,8 +75,8 @@ function VerifyCard({ reason, onVerified, showNumber }: Props) {
   };
 
   return (
-    <section className="ride-form panel" aria-label="Verify your WhatsApp number">
-      <h3>Verify your WhatsApp number</h3>
+    <section className="ride-card" aria-label="Verify your WhatsApp number">
+      <h2 className="ride-heading">Verify your WhatsApp number</h2>
       <p>
         {reason === "driver"
           ? "Drivers confirm a number once. Only accepted passengers can see it."
@@ -84,12 +84,7 @@ function VerifyCard({ reason, onVerified, showNumber }: Props) {
       </p>
       {link ? (
         <>
-          <a
-            className="ride-button ride-button--primary"
-            href={link}
-            target="_blank"
-            rel="noopener"
-          >
+          <a className="ride-button ride-button--main" href={link} target="_blank" rel="noopener">
             Open WhatsApp
           </a>
           <p role="status">Send the message as written, then come back here.</p>

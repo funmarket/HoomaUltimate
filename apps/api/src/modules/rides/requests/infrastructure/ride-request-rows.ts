@@ -87,7 +87,7 @@ export function rideTeamsData(teams: RideTeams | null) {
   return { teamAName: teams?.teamA ?? null, teamBName: teams?.teamB ?? null };
 }
 
-function rideTeamsFromRow(
+export function rideTeamsFromRow(
   row: Pick<PublicRideRequestRow, "teamAName" | "teamBName">,
 ): RideTeams | null {
   return row.teamAName && row.teamBName ? { teamA: row.teamAName, teamB: row.teamBName } : null;

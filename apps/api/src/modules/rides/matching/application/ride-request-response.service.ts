@@ -62,6 +62,7 @@ export class RideRequestResponseService {
         requestedDepartureAt: selectionLive ? request.desiredDepartureAt.toISOString() : null,
         matchDayLeg: selectionLive ? request.matchDayLeg : null,
         endpointPolicy: selectionLive ? request.endpointPolicy : null,
+        teams: selectionLive ? request.teams : null,
       };
     }
     const open = request.status === "OPEN" && request.expiresAt.getTime() > Date.now();
@@ -72,6 +73,7 @@ export class RideRequestResponseService {
       requestedDepartureAt: null,
       matchDayLeg: null,
       endpointPolicy: null,
+      teams: null,
       sharedPickup: null,
     };
   }

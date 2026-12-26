@@ -58,6 +58,7 @@ export function RideVenueDirections({ target }: { readonly target: RideDirection
     <VenueDirections
       key={`${kind}:${id}`}
       summary="Destination map and directions"
+      summaryClassName="ride-button"
       load={load}
       routeFrom={routeFrom}
       externalHref={destinationHref}

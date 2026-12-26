@@ -7,10 +7,32 @@ function Icon({ children }: { readonly children: React.ReactNode }) {
   );
 }
 
+const CAR =
+  "M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11a2 2 0 0 1 1.5 1.9V18a1 1 0 0 1-1 1h-1.3a1 1 0 0 1-1-1v-1H6.8v1a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-5.1A2 2 0 0 1 5 11zm2.2 0h9.6l-1.3-3.5h-7zM7 15.2a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6zm10 0a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z";
+
 export const CarIcon = () => (
   <Icon>
-    <path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11a2 2 0 0 1 1.5 1.9V18a1 1 0 0 1-1 1h-1.3a1 1 0 0 1-1-1v-1H6.8v1a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-5.1A2 2 0 0 1 5 11zm2.2 0h9.6l-1.3-3.5h-7zM7 15.2a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6zm10 0a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z" />
+    <path d={CAR} />
   </Icon>
+);
+
+/** The line under the HOOMA name, with its ball. */
+export const Swoosh = () => (
+  <svg viewBox="0 0 114 14" aria-hidden="true" focusable="false">
+    <path d="M1 12C20 5 36 4 50 7c20 4 42 5 63-3-18 12-44 12-64 7C33 7 18 8 1 12z" />
+    <circle cx="51" cy="7.500" r="4.200" />
+  </svg>
+);
+
+/** The gold tab on the card's edge, with the car on it. */
+export const CardTab = () => (
+  <svg className="driver-licence__tab" viewBox="0 0 54 32" aria-hidden="true" focusable="false">
+    <path
+      className="driver-licence__gold"
+      d="M17 0h24q3 0 5 2l6 6q2 2 1 5l-6 15q-1.500 4-6 4H0L11 4q1.500-4 6-4z"
+    />
+    <path transform="translate(13.500 2.500) scale(1.12)" d={CAR} />
+  </svg>
 );
 
 export const WheelIcon = () => (
@@ -25,9 +47,23 @@ export const PeopleIcon = () => (
   </Icon>
 );
 
-export const ShieldIcon = () => (
-  <Icon>
-    <path d="M12 2.500l8 3v6c0 5-3.4 8.6-8 10-4.600-1.400-8-5-8-10v-6z" />
-    <path className="driver-licence__tick" d="M8 12l2.800 2.800L16.300 9.300" />
-  </Icon>
+/** Two shields: the record, and what was kept of it. */
+export const ShieldsIcon = () => (
+  <svg viewBox="0 0 36 24" aria-hidden="true" focusable="false">
+    <path d="M9.500 1l8 2.800V12c0 5-3.200 8.700-8 11-4.800-2.300-8-6-8-11V3.800z" />
+    <path className="driver-licence__tick" d="M6 12l2.500 2.500 4.500-5" stroke="#dfe3e2" />
+    <path
+      className="driver-licence__mint"
+      d="M26 1l8.500 2.800V12c0 5-3.500 8.700-8.500 11-5-2.300-7.500-6-7.500-11V3.800z"
+    />
+    <path className="driver-licence__tick" d="M22 12l3 3 5.500-6" stroke="#0c1712" />
+  </svg>
+);
+
+/** The two small marks on the plate's blue strip. */
+export const PlateMarks = () => (
+  <svg viewBox="0 0 15 35" aria-hidden="true" focusable="false">
+    <circle cx="7.500" cy="11" r="3.200" strokeDasharray="1.200 .8" />
+    <path d="M4.800 26.500v-4.200l2.700-2.100 2.700 2.100v4.200z" />
+  </svg>
 );

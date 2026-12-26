@@ -41,13 +41,13 @@ function Readiness() {
 
   if (!missing) return null;
   return (
-    <section className="ride-form panel" aria-label="Before you drive">
+    <section className="ride-card" aria-label="Before you drive">
       <p>
         {missing === "card"
           ? "Drivers need a Driver Card. You create it once."
           : "Confirm your number on your Driver Card. You do this once."}
       </p>
-      <Link className="ride-action" to="/profile/driver-card/register">
+      <Link className="ride-button" to="/profile/driver-card/register">
         {missing === "card" ? "Create your Driver Card" : "Confirm your number"}
       </Link>
     </section>

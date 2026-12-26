@@ -39,7 +39,7 @@ const minePage = (
       "RideMinePage.tsx",
       "mine/useRideMine.ts",
       "mine/ride-mine-model.ts",
-      "mine/RideRecordCard.tsx",
+      "card/RideCard.tsx",
       "mine/HistoryCards.tsx",
     ].map((file) => readFile(`packages/frontend/src/rides/${file}`, "utf8")),
   )

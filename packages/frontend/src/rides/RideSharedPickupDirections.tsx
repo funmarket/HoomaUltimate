@@ -6,7 +6,7 @@ import { createRideApi } from "./api";
 
 /**
  * The selected driver's own driving route to the passenger's shared pickup, through the shared
- * journey. The private point is tile-free and revalidated while open, so a revoked share, a cancelled
+ * journey. The private point is revalidated while open, so a revoked share, a cancelled
  * or completed Request or any lost authorization clears the map and any calculated route.
  */
 export function RideSharedPickupDirections({
@@ -33,7 +33,6 @@ export function RideSharedPickupDirections({
       summary="Pickup map and directions"
       load={load}
       routeFrom={routeFrom}
-      tileFree
       revalidateWhileOpen
       onAccessLost={onAccessLost}
     />

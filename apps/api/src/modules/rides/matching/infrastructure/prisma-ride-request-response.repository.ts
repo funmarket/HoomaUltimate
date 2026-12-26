@@ -15,6 +15,7 @@ import type {
   RideRespondableRequest,
   RideSharedPickup,
 } from "../application/ride-request-response.repository.js";
+import { rideTeamsFromRow } from "../../requests/infrastructure/ride-request-rows.js";
 import { RideError } from "../../shared/domain/ride-error.js";
 import {
   canTransitionRideRequestResponseStatus,
@@ -96,7 +97,7 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
   constructor(private readonly db: PrismaClient) {}
 
   async getRespondableRequest(rideRequestId: string): Promise<RideRespondableRequest | null> {
-    return this.db.rideRequest.findUnique({
+    const row = await this.db.rideRequest.findUnique({
       where: { id: rideRequestId },
       select: {
         id: true,
@@ -108,8 +109,13 @@ export class PrismaRideRequestResponseRepository implements RideRequestResponseR
         invitedDriverUserId: true,
         matchDayLeg: true,
         endpointPolicy: true,
+        teamAName: true,
+        teamBName: true,
       },
     });
+    if (!row) return null;
+    const { teamAName, teamBName, ...request } = row;
+    return { ...request, teams: rideTeamsFromRow({ teamAName, teamBName }) };
   }
 
   async canUseCoordination(input: {

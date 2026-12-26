@@ -20,6 +20,9 @@ const requestCreatePage = (
       "request-form/RequestShareFields.tsx",
       "request-form/RequestSaved.tsx",
       "request-form/RequestPickupFields.tsx",
+      "request-form/RequestDirection.tsx",
+      "request-form/RequestRoute.tsx",
+      "request-form/request-problem.ts",
     ].map((file) => readFile(`packages/frontend/src/rides/${file}`, "utf8")),
   )
 ).join("\n");
@@ -32,6 +35,7 @@ const destinationFields = await readFile(
   "utf8",
 );
 const gatewayPage = await readFile("packages/frontend/src/rides/RideGatewayPage.tsx", "utf8");
+const addressField = await readFile("packages/frontend/src/rides/AddressField.tsx", "utf8");
 const offersPage = await readFile("packages/frontend/src/rides/RideOffersPage.tsx", "utf8");
 const offerCard = await readFile("packages/frontend/src/rides/RideOfferCard.tsx", "utf8");
 const moneyHelper = await readFile("packages/frontend/src/rides/ride-money.ts", "utf8");
@@ -173,21 +177,21 @@ test("Ride offer list reads explicit context query while generic offers stay unf
   assert.match(offersPage, /const rideContext = rideContextFromQuery\(\)/);
   assert.match(offersPage, /listOffers\(\s*\{\s*limit: 30,/);
   assert.match(offersPage, /\.\.\.\(rideContext \? \{ context: rideContext \} : \{\}\)/);
-  assert.match(offersPage, /actionHref=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
+  assert.match(offersPage, /to=\{`\/rides\/offers\/new\$\{scopedQuery\}`\}/);
 });
 
 test("an ordinary destination is one Address or approved place field; Event choice stays policy-scoped", () => {
   // Ordinary destinations offer no Event type choice and no type dropdown.
   assert.match(destinationFields, /function OrdinaryDestination/);
   assert.match(destinationFields, /destinationLabel = "Address or approved place"/);
-  assert.match(destinationFields, /export function AddressField/);
+  assert.match(destinationFields, /<AddressField/);
   assert.doesNotMatch(destinationFields, /<span>Destination type<\/span>/);
   assert.doesNotMatch(destinationFields, /eventDestinationEnabled/);
   assert.doesNotMatch(destinationFields, /<datalist/);
   // The suggestion panel reads the approved place list; the map picker is the existing one.
   assert.match(destinationFields, /useApprovedPlaces\("places"\)/);
-  assert.match(destinationFields, /Search entered address/);
-  assert.match(destinationFields, /import\("\.\.\/maps\/OsmLocationPicker"\)/);
+  assert.match(addressField, /useAddressSearch\(/);
+  assert.match(addressField, /import\("\.\.\/maps\/OsmLocationPicker"\)/);
   // Football-scoped Watch events remain a Match Day policy choice.
   assert.match(destinationFields, /pitchOrStadium \? "Watch football event"|Watch football event/);
   assert.match(destinationFields, /source="watch"/);
@@ -229,7 +233,7 @@ test("HOOMA Places is a GENERAL request shortcut with Ride To and Pick Up From m
   assert.ok(requestCreatePage.includes('"Ride To HOOMA Places"'));
   assert.ok(requestCreatePage.includes('"Pick Up From HOOMA Places"'));
   // Ride To: destination is preset to an approved place and the type selector is hidden.
-  assert.ok(requestCreatePage.includes("destinationPolicy={destinationPolicy}"));
+  assert.ok(requestCreatePage.includes("destinationPolicy={"));
   assert.ok(requestCreatePage.includes('"placeOrEvent"'));
   assert.ok(destinationFields.includes('destinationPolicy === "placeOrEvent"'));
   // Pick Up From: one approved-place pickup selector replaces the free pickup area and map picker.
@@ -250,9 +254,8 @@ test("Match Day Ride offers To The Game and Off The Game with restricted place c
     featureGrid.includes('href: "/rides/request?context=MATCHDAY&shortcut=match-day"'),
     "Match Day Ride must link to the existing MATCHDAY request form with its shortcut",
   );
-  assert.ok(requestCreatePage.includes('label="Match Day direction"'));
-  assert.ok(requestCreatePage.includes('{ id: "TO", title: "To The Game" }'));
-  assert.ok(requestCreatePage.includes('{ id: "FROM", title: "Off The Game" }'));
+  assert.ok(requestCreatePage.includes('"Match Day direction"'));
+  assert.ok(requestCreatePage.includes('{ TO: "To The Game", FROM: "Off The Game" }'));
   assert.ok(requestCreatePage.includes('{ id: "PLACE", title: "HOOMA Pitches" }'));
   assert.ok(requestCreatePage.includes('{ id: "EVENT", title: "Watch football event" }'));
   assert.ok(requestCreatePage.includes('{ id: "MANUAL", title: "Stadium" }'));

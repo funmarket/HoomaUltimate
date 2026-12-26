@@ -9,8 +9,6 @@ export const osmMapOptions = {
   cooperativeGestures: true,
 } satisfies Partial<MapOptions>;
 
-export const tileFreeRouteStyle: StyleSpecification = { version: 8, sources: {}, layers: [] };
-
 export const osmRasterSourceId = "openstreetmap";
 
 export const osmRasterStyle: StyleSpecification = {

@@ -1,8 +1,5 @@
 /* The Driver Card dialog around the licence-style card. */
 
-.ride-driver-card-trigger {
-  margin-top: 0.5rem;
-}
 .ride-driver-card-backdrop {
   position: fixed;
   inset: 0;

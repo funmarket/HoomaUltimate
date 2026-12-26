@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { useIdentityScope } from "../identity-scope";
 import { ActiveRideCard } from "./mine/ActiveRideCard";
 import { MyOfferCard, MyRequestCard, MyResponseCard, MyTripCard } from "./mine/HistoryCards";
-import { RideMineTabs } from "./mine/RideMineTabs";
+import { RideTabs, rideTabPanel } from "./RideTabs";
+import { RidePageHead } from "./RidePageHead";
 import {
   MINE_SECTIONS,
   rideMineCountLabel,
@@ -23,19 +24,21 @@ function RideMineContent() {
   const [section, setSection] = useState<MineSection>("active");
   return (
     <div className="hooma-lane--content">
-      <section className="ride-page ride-mine" aria-label="My Rides">
-        <RideMineTabs tabs={MINE_SECTIONS} selected={section} onSelect={setSection} />
+      <section className="ride-page" aria-label="My Rides">
+        <RidePageHead title="My Rides" />
+        <RideTabs
+          id="ride-mine"
+          label="My Rides"
+          tabs={MINE_SECTIONS}
+          selected={section}
+          onSelect={setSection}
+        />
         {state.error ? (
-          <p className="ride-state panel error" role="alert">
+          <p className="ride-state error" role="alert">
             {state.error}
           </p>
         ) : null}
-        <div
-          className="ride-mine-panel"
-          id="ride-mine-panel"
-          role="tabpanel"
-          aria-labelledby={`ride-mine-tab-${section}`}
-        >
+        <div className="ride-mine-panel" {...rideTabPanel("ride-mine", section)}>
           {section === "active" ? (
             <ActiveRides state={state} />
           ) : (
@@ -56,7 +59,7 @@ function PanelHeading({
 }) {
   return (
     <div className="ride-mine-panel__head">
-      <h2>{MINE_SECTIONS.find(({ key }) => key === section)?.label}</h2>
+      <h2 className="ride-heading">{MINE_SECTIONS.find(({ key }) => key === section)?.label}</h2>
       {count ? <span className="ride-mine-panel__count">{count}</span> : null}
     </div>
   );
@@ -79,18 +82,16 @@ function ActiveRides({ state }: { readonly state: RideMineState }) {
           onLifecycle={(action) => void state.updateRequestLifecycle(ride.requestId, action)}
         />
       ))}
-      {status === "loading" ? (
-        <p className="ride-mine-panel__note">Loading Active Rides...</p>
-      ) : null}
+      {status === "loading" ? <p className="ride-state">Loading Active Rides...</p> : null}
       {status === "error" ? (
-        <p className="ride-mine-panel__note" role="alert">
+        <p className="ride-state" role="alert">
           Active Rides could not be loaded. Try again shortly.
         </p>
       ) : null}
       {status === "ready" && !rides.length ? (
-        <div className="ride-mine-panel__note">
+        <div className="ride-state">
           <p>No active Rides. A Ride appears here once a driver is accepted.</p>
-          <Link className="ride-record__button" to="/rides/request">
+          <Link className="ride-button" to="/rides/request">
             Request a Ride
           </Link>
         </div>
@@ -121,7 +122,7 @@ function History({
     return (
       <>
         <PanelHeading section={collection} count="" />
-        <p className="ride-mine-panel__note">Loading My Rides...</p>
+        <p className="ride-state">Loading My Rides...</p>
       </>
     );
   return (
@@ -131,13 +132,13 @@ function History({
         count={failed ? "" : rideMineCountLabel(items.length, Boolean(nextCursor))}
       />
       {failed ? (
-        <p className="ride-state panel error" role="alert">
+        <p className="ride-state error" role="alert">
           {state.responsesError}
         </p>
       ) : null}
       {historyCards(state, collection)}
       {!failed && !items.length ? (
-        <p className="ride-mine-panel__note">
+        <p className="ride-state">
           {state.active.rides.some((ride) => ride.role === activeRole)
             ? "Your current Ride is in Active Rides."
             : EMPTY_TEXT[collection]}
@@ -145,8 +146,7 @@ function History({
       ) : null}
       {nextCursor ? (
         <button
-          className="ride-record__button"
-          data-light-action="neutral"
+          className="ride-button"
           type="button"
           disabled={loadingMore}
           onClick={() => void state.loadMore(collection)}

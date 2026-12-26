@@ -246,19 +246,12 @@ test("Community artwork keeps stable foregrounds while visibility controls read 
   assert.ok(contrastRatio("#f7f7f7", "#070808") >= 4.5);
 });
 
-test("HOOMA Now Ride detail uses the same readable roles in each theme", async () => {
+test("HOOMA Now cards use the same readable roles in each theme", async () => {
   const css = await featureCss("discovery/hooma-now.css");
   for (const [selector, prop, role] of [
     [".hooma-now-card", "--now-accent", "--hooma-palette-accent"],
     ['.hooma-now-card[data-tone="green"]', "--now-accent", "--app-positive"],
     ['.hooma-now-card[data-tone="orange"]', "--now-accent", "--app-warning"],
-    [".hooma-now-ride-detail__avatar", "background", "--hooma-palette-raised"],
-    [".hooma-now-ride-detail__requester small", "color", "--hooma-palette-muted"],
-    [".hooma-now-ride-detail__state.is-error", "color", "--hooma-palette-danger"],
-    [".hooma-now-ride-detail__state.is-success", "color", "--app-positive"],
-    [".hooma-now-ride-detail__whistle label > span", "color", "--hooma-palette-text"],
-    [".hooma-now-ride-detail__whistle > small", "color", "--hooma-palette-muted"],
-    [".hooma-now-ride-detail__whistle > small.is-over", "color", "--hooma-palette-danger"],
   ]) {
     assertLightRole(css, selector, prop, `var(${role})`);
   }
@@ -589,6 +582,8 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "page-banner.css: .page-banner__controls",
     // The approved "Plan a Trip With Me" pill is dark in both themes.
     "passport-driver-card.css: .passport-trip",
+    // The Driver Card is a printed card: its number plate keeps the blue strip in both themes.
+    "driver-licence.css: .driver-licence__plate svg",
     "pitch-detail-bookings.css: .pitch-booking-card__hero",
     "pitch-detail-bookings.css: .pitch-booking-card__crest::before",
     "pitch-detail-bookings.css: .pitch-booking-card__identity p",
@@ -600,9 +595,6 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "pitch-search-discovery.css: .pitch-ticket__resource-strip img",
     "place-gallery.css: .place-gallery__arrow",
     "places.css: .place-venue-badge",
-    "rides.css: .ride-detail-card__photo",
-    "rides.css: .ride-map-preview",
-    "rides.css: .ride-map-preview__image",
     "TeamLineupPitch.css: .team-lineup-field",
     "TeamLineupPitch.css: .team-lineup-field::after",
     "TeamLineupPitch.css: .team-lineup-avatar",

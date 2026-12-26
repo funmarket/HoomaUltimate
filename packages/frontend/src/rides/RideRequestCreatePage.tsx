@@ -10,7 +10,9 @@ import { HoomaApiError } from "../http";
 import { PlayStep } from "../events/PlayStepFlow";
 import { PlayStepper } from "../events/PlayStepper";
 import { createRideApi } from "./api";
-import { RequestPickupFields } from "./request-form/RequestPickupFields";
+import { RequestDirection } from "./request-form/RequestDirection";
+import { RequestRoute } from "./request-form/RequestRoute";
+import { requestProblem } from "./request-form/request-problem";
 import { RequestSaved } from "./request-form/RequestSaved";
 import { useRequestPickup } from "./request-form/useRequestPickup";
 import { buildRideRequestAudience, writableAudienceChoice } from "./request-form/audience";
@@ -20,9 +22,9 @@ import {
   TRIP_REQUEST_COPY,
   shortcutEndpointPolicy,
 } from "./request-form/copy";
-import { CurrentLocationPickup } from "./request-form/CurrentLocationPickup";
 import { RecentRequests } from "./request-form/RecentRequests";
 import { PAST_ROUTE_ERROR, pastRouteFromQuery, readPastRoute } from "./request-form/past-route";
+import { NO_TEAMS, RideTeamsFields, completeTeams } from "./request-form/RideTeamsFields";
 import { RequestShareFields } from "./request-form/RequestShareFields";
 import { TripDriverLine, useTripDriver } from "./request-form/TripDriver";
 import { useRequestAudience } from "./request-form/useRequestAudience";
@@ -33,10 +35,8 @@ import {
   compensationFormStateFromTerms,
   defaultRideCompensationState,
 } from "./RideCompensationFields";
-import { RideChoiceSwitch } from "./RideChoiceSwitch";
 import { contextQuery, initialRideContext } from "./RideContextSelector";
-import { RideDestinationFields } from "./RideDestinationFields";
-import { RideSectionHeader } from "./RideSectionHeader";
+import { RidePageHead } from "./RidePageHead";
 import {
   dateTimeInputValue,
   dateTimeInputValueFromIso,
@@ -107,6 +107,7 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
   const [passengerCount, setPassengerCount] = useState("1");
   const [compensation, setCompensation] = useState(defaultRideCompensationState);
   const [note, setNote] = useState("");
+  const [teams, setTeams] = useState(NO_TEAMS);
   const [existingRequest, setExistingRequest] = useState<RideRequestForOwner | null>(null);
   const oneDriver = driverUsername !== "" || existingRequest?.audience.scope === "DRIVER";
   // Specialized journeys are read from the stored endpoint policy on edit, and from the shortcut on create.
@@ -133,14 +134,8 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
   const matchDayRide = editing
     ? existingRequest?.matchDayLeg !== undefined && existingRequest?.matchDayLeg !== null
     : shortcut === "match-day";
-  const destinationPolicy =
-    direction === "TO"
-      ? hoomaPlaces
-        ? ("placeOrEvent" as const)
-        : matchDayRide
-          ? ("pitchOrStadium" as const)
-          : undefined
-      : undefined;
+  const stadiumRide =
+    matchDayRide && (direction === "TO" ? destination.type === "CUSTOM" : pickup.mode === "MANUAL");
   useEffect(() => {
     if (!requestId) return;
     let active = true;
@@ -167,6 +162,7 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
         setPassengerCount(String(request.passengerCount));
         setCompensation(compensationFormStateFromTerms(request.compensationTerms));
         setNote(request.note ?? "");
+        setTeams(request.teams ?? NO_TEAMS);
         audience.setChoice(request.audience.scope === "GLOBAL" ? "GLOBAL" : "SAVED");
         audience.setDirty(false);
         // A saved audience is not a new choice: the community picker stays blank until the owner picks one.
@@ -222,41 +218,17 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
     event.preventDefault();
     if (editing && !requestIsEditable(existingRequest)) return;
     if (savingRef.current) return;
-    if (tripDriver && tripDriver.status !== "ready") {
-      setError("This driver cannot be asked for a trip right now.");
-      return;
-    }
-    if (audience.invalid) {
-      setError(audience.blockReason());
-      return;
-    }
-    if (pickup.mode !== "MANUAL" && pickup.submission() === null) {
-      setError("Choose the pickup before saving this Ride request.");
-      return;
-    }
-    // A Match Day stadium, as destination or Off The Game pickup, needs a confirmed map point.
-    if (
-      matchDayRide &&
-      direction === "TO" &&
-      destination.type === "CUSTOM" &&
-      !destination.customDestinationLocation
-    ) {
-      setError("Confirm the stadium on the map before saving this Match Day Ride request.");
-      return;
-    }
-    if (matchDayRide && direction === "FROM" && pickup.mode === "MANUAL" && !pickup.location) {
-      setError("Confirm the stadium pickup on the map before saving this Match Day Ride request.");
-      return;
-    }
-    if (
-      pickMeUp &&
-      (pickup.currentPosition.status === "locating" ||
-        pickup.currentPosition.candidate ||
-        !pickup.location)
-    ) {
-      setError(
-        "Confirm your current location as the pickup point before sharing this Ride request.",
-      );
+    const problem = requestProblem({
+      tripDriver,
+      audience,
+      pickup,
+      destination,
+      direction,
+      matchDayRide,
+      pickMeUp,
+    });
+    if (problem) {
+      setError(problem);
       return;
     }
     savingRef.current = true;
@@ -277,10 +249,12 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
         note: note.trim() || null,
         expiresAt: toIsoDateTime(expiresAt),
       };
+      const namedTeams = stadiumRide ? completeTeams(teams) : null;
 
       const saved = requestId
         ? await api.updateRequest(requestId, {
             ...baseInput,
+            ...(stadiumRide ? { teams: namedTeams } : {}),
             ...(audience.dirty
               ? {
                   audience: buildRideRequestAudience(
@@ -294,6 +268,7 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
         : await api.createRequest({
             ...baseInput,
             idempotencyKey,
+            ...(namedTeams ? { teams: namedTeams } : {}),
             ...(matchDayRide ? { matchDayLeg: direction === "TO" ? "TO_GAME" : "OFF_GAME" } : {}),
             ...(journeyPolicy ? { endpointPolicy: journeyPolicy } : {}),
             audience: driverUsername
@@ -321,24 +296,10 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
     }
   }
 
-  const venueShortcut = hoomaPlaces || matchDayRide;
-  // A venue journey names its direction; Pick Me Up and the ordinary request need no journey heading.
-  const journeyEyebrow = pickMeUp
-    ? null
-    : venueShortcut
-      ? direction === "TO"
-        ? hoomaPlaces
-          ? "RIDE TO HOOMA PLACES"
-          : "TO THE GAME"
-        : hoomaPlaces
-          ? "PICK UP FROM HOOMA PLACES"
-          : "OFF THE GAME"
-      : null;
-
   if (loadingExisting) {
     return (
       <div className="hooma-lane--content">
-        <p className="ride-state panel">
+        <p className="ride-state">
           {editing ? "Loading your Ride request..." : "Filling in your route..."}
         </p>
       </div>
@@ -348,160 +309,78 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
   if (editing && !existingRequest && error) {
     return (
       <div className="hooma-lane--content">
-        <p className="ride-state panel error">{error}</p>
+        <p className="ride-state error">{error}</p>
       </div>
     );
   }
 
-  const switchFields = (
-    <>
-      {hoomaPlaces && !editing ? (
-        <RideChoiceSwitch
-          label="HOOMA Places direction"
-          selectedId={direction}
-          options={[
-            { id: "TO", title: "Ride To HOOMA Places" },
-            { id: "FROM", title: "Pick Up From HOOMA Places" },
-          ]}
-          onSelect={(id) => chooseDirection(id === "FROM" ? "FROM" : "TO")}
-        />
-      ) : null}
-      {hoomaPlaces && editing ? (
-        <p className="ride-shortcut-guidance">
-          HOOMA Places direction:{" "}
-          <strong>
-            {direction === "TO" ? "Ride To HOOMA Places" : "Pick Up From HOOMA Places"}
-          </strong>
-          . It is fixed once this Ride request is created.
-        </p>
-      ) : null}
-      {matchDayRide && !editing ? (
-        <RideChoiceSwitch
-          label="Match Day direction"
-          selectedId={direction}
-          options={[
-            { id: "TO", title: "To The Game" },
-            { id: "FROM", title: "Off The Game" },
-          ]}
-          onSelect={(id) => chooseDirection(id === "FROM" ? "FROM" : "TO")}
-        />
-      ) : null}
-      {matchDayRide && editing ? (
-        <p className="ride-shortcut-guidance">
-          Match Day direction:{" "}
-          <strong>{direction === "TO" ? "To The Game" : "Off The Game"}</strong>. It is fixed once
-          this Ride request is created.
-        </p>
-      ) : null}
-    </>
+  const journey = { direction, hoomaPlaces, matchDayRide, pickMeUp };
+  const directionField = (
+    <RequestDirection {...journey} fixed={editing} onChoose={chooseDirection} />
   );
   const routeFields = (
-    <>
-      {journeyEyebrow ? <p className="eyebrow">{journeyEyebrow}</p> : null}
-      {pickMeUp ? (
-        <CurrentLocationPickup pickMeUp={pickup.currentPosition} pickupLocation={pickup.location} />
-      ) : null}
-      <RequestPickupFields
-        part="venue"
-        oneDriver={oneDriver}
-        pickup={pickup}
-        direction={direction}
-        matchDayRide={matchDayRide}
-        hoomaPlaces={hoomaPlaces}
-        pickMeUp={pickMeUp}
-      />
-      {venueShortcut ? null : (
-        <RequestPickupFields
-          part="ordinary"
-          oneDriver={oneDriver}
-          pickup={pickup}
-          direction={direction}
-          matchDayRide={matchDayRide}
-          hoomaPlaces={hoomaPlaces}
-          pickMeUp={pickMeUp}
-        />
-      )}
-      <RideDestinationFields
-        destination={destination}
-        onChange={setDestination}
-        destinationPolicy={destinationPolicy}
-        footballScoped={rideContext === "MATCHDAY" && !matchDayRide && !hoomaPlaces && !pickMeUp}
-        destinationLabel={shortcut === "pick-me-up" ? "Where are you going?" : undefined}
-      />
-      {venueShortcut ? (
-        <RequestPickupFields
-          part="ordinary"
-          oneDriver={oneDriver}
-          pickup={pickup}
-          direction={direction}
-          matchDayRide={matchDayRide}
-          hoomaPlaces={hoomaPlaces}
-          pickMeUp={pickMeUp}
-        />
-      ) : null}
-    </>
+    <RequestRoute
+      journey={journey}
+      pickup={pickup}
+      oneDriver={oneDriver}
+      destination={destination}
+      onDestination={setDestination}
+      destinationLabel={shortcut === "pick-me-up" ? "Where are you going?" : undefined}
+      footballScoped={rideContext === "MATCHDAY"}
+      teams={stadiumRide ? <RideTeamsFields teams={teams} onChange={setTeams} /> : null}
+    />
   );
   const departureField = (
-    <>
-      <label className="play-field">
-        <span>Desired departure</span>
-        <input
-          className="play-input"
-          type="datetime-local"
-          value={desiredDepartureAt}
-          onChange={(event) => setDesiredDepartureAt(event.target.value)}
-          required
-        />
-      </label>
-    </>
+    <label className="play-field">
+      <span>Desired departure</span>
+      <input
+        className="play-input"
+        type="datetime-local"
+        value={desiredDepartureAt}
+        onChange={(event) => setDesiredDepartureAt(event.target.value)}
+        required
+      />
+    </label>
   );
   const passengerField = (
-    <>
-      <label className="play-field">
-        <span>Passengers</span>
-        <input
-          className="play-input"
-          type="number"
-          min="1"
-          inputMode="numeric"
-          value={passengerCount}
-          onChange={(event) => setPassengerCount(event.target.value)}
-          required
-        />
-      </label>
-    </>
+    <label className="play-field">
+      <span>Passengers</span>
+      <input
+        className="play-input"
+        type="number"
+        min="1"
+        inputMode="numeric"
+        value={passengerCount}
+        onChange={(event) => setPassengerCount(event.target.value)}
+        required
+      />
+    </label>
   );
   const priceFields = (
-    <>
-      <RideCompensationFields mode="request" value={compensation} onChange={setCompensation} />
-    </>
+    <RideCompensationFields mode="request" value={compensation} onChange={setCompensation} />
   );
   const expiresField = (
-    <>
-      <label className="play-field">
-        <span>Request expires</span>
-        <input
-          className="play-input"
-          type="datetime-local"
-          value={expiresAt}
-          onChange={(event) => setExpiresAt(event.target.value)}
-          required
-        />
-      </label>
-    </>
+    <label className="play-field">
+      <span>Request expires</span>
+      <input
+        className="play-input"
+        type="datetime-local"
+        value={expiresAt}
+        onChange={(event) => setExpiresAt(event.target.value)}
+        required
+      />
+    </label>
   );
   const noteField = (
-    <>
-      <label className="play-field">
-        <span>Note</span>
-        <textarea
-          className="play-input"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          rows={3}
-        />
-      </label>
-    </>
+    <label className="play-field">
+      <span>Note</span>
+      <textarea
+        className="play-input"
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        rows={3}
+      />
+    </label>
   );
 
   if (!editing && !savedRequest) {
@@ -530,7 +409,7 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
             )}
           </p>
           {tripDriver ? <TripDriverLine driver={tripDriver} username={driverUsername} /> : null}
-          {switchFields}
+          {directionField}
           {routeFields}
           {tripDriver ? null : <RecentRequests api={api} rideContext={rideContext} />}
         </PlayStep>
@@ -562,22 +441,25 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
 
   return (
     <div className="hooma-lane--content">
-      <section className="ride-page ride-form-page">
-        <RideSectionHeader
-          showDriveBackLink={!editing}
-          eyebrow={editing ? "MY REQUESTS" : requestCopy.eyebrow}
+      <section className="ride-page">
+        <RidePageHead
           title={editing ? "Edit Ride request" : requestCopy.title}
           body={
             editing
               ? "Update your Ride request. Changes appear wherever this request is shown."
               : requestCopy.purpose
           }
-          actionHref={editing ? "/rides/mine" : `/rides/offers${contextQuery(rideContext)}`}
-          actionLabel={editing ? "Back to My Rides" : "Browse offers"}
-        />
+          backTo={editing ? "/rides/mine" : "/rides"}
+        >
+          {editing ? null : (
+            <Link className="ride-head__action" to={`/rides/offers${contextQuery(rideContext)}`}>
+              Browse offers
+            </Link>
+          )}
+        </RidePageHead>
 
         {readOnly ? (
-          <p className="ride-state panel">
+          <p className="ride-state">
             This Ride request is {existingRequest?.status.toLowerCase()} and is read-only.
           </p>
         ) : null}
@@ -590,15 +472,12 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
           />
         ) : readOnly ? null : (
           <form className="play-form play-form--page" onSubmit={submit}>
-            {switchFields}
+            {directionField}
             <section className="ride-group">
               {routeFields}
               {departureField}
             </section>
-            <section className="ride-group">
-              <p className="eyebrow">SEATS</p>
-              {passengerField}
-            </section>
+            <section className="ride-group">{passengerField}</section>
             {priceFields}
             {/* The driver of a planned trip is fixed once they have been asked. */}
             {oneDriver ? null : (
@@ -609,15 +488,14 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
               />
             )}
             <section className="ride-group">
-              <p className="eyebrow">DETAILS</p>
+              <h2 className="ride-heading">Details</h2>
               {expiresField}
               {noteField}
             </section>
             {error ? <p className="error">{error}</p> : null}
             <button
-              className="ride-action ride-action--primary"
+              className="ride-button ride-button--main"
               type="submit"
-              data-light-action="positive"
               disabled={saving || audience.invalid}
             >
               {saving

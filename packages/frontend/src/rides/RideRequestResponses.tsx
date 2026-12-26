@@ -8,7 +8,10 @@ import {
   type RideRequestResponseForOwner,
   type RideRequestResponseState,
 } from "./api";
-import { errorMessage, rideDirectionLabel } from "./ride-view-model";
+import { errorMessage, rideDirectionLabel, teamsLabel } from "./ride-view-model";
+import { RideStatus } from "./card/RideCard";
+import { RidePersonCard } from "./card/RidePersonCard";
+import { statusTone } from "./mine/ride-mine-model";
 import { loadRideDiscoveryPages } from "./ride-discovery-refresh";
 import { RideCoordinationCard, RideCoordinationMeetingPoint } from "./RideCoordinationCard";
 import { RideSharedPickupDirections } from "./RideSharedPickupDirections";
@@ -195,64 +198,65 @@ export function RideRequestResponsePanel({
   const errors = (
     <>
       {loadError ? (
-        <div className="ride-state panel error" role="alert">
+        <div className="ride-state error" role="alert">
           <p>{loadError}</p>
           <button className="ride-button" type="button" onClick={onChanged}>
             Retry
           </button>
         </div>
       ) : null}
-      {actionError ? <p className="ride-state panel error">{actionError}</p> : null}
+      {actionError ? <p className="ride-state error">{actionError}</p> : null}
     </>
   );
 
   if (owner) {
     return (
-      <section className="ride-form panel">
-        <p className="eyebrow">DRIVER RESPONSES</p>
+      <section className="ride-section">
+        <h2 className="ride-heading">Driver responses</h2>
         {errors}
         {responses.map((response) => (
-          <article className="ride-participation" key={response.id}>
-            <div>
-              <strong>{OWNER_OUTCOME[response.status]}</strong>
-              <span>{driverLabel(response)}</span>
-              {response.status === "ACCEPTED" ? (
+          <RidePersonCard
+            key={response.id}
+            name={driverLabel(response)}
+            status={{ label: OWNER_OUTCOME[response.status], tone: statusTone(response.status) }}
+            actions={
+              response.status === "ACCEPTED" ? (
                 <RideDriverCardButton
                   context={{ kind: "REQUEST_RESPONSE", responseId: response.id }}
                 />
-              ) : null}
-            </div>
-            {response.status === "OFFERED" && canDecide && loaded && !loadError ? (
-              <div className="ride-actions">
-                <button
-                  className="ride-button ride-button--primary"
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      () => api.acceptRequestResponse(requestId, response.id),
-                      "Unable to accept this driver",
-                      true,
-                    )
-                  }
-                >
-                  Accept
-                </button>
-                <button
-                  className="ride-button"
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      () => api.rejectRequestResponse(requestId, response.id),
-                      "Unable to decline this driver",
-                    )
-                  }
-                >
-                  Decline
-                </button>
-              </div>
-            ) : null}
+              ) : response.status === "OFFERED" && canDecide && loaded && !loadError ? (
+                <div className="ride-actions">
+                  <button
+                    className="ride-button ride-button--main"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        () => api.acceptRequestResponse(requestId, response.id),
+                        "Unable to accept this driver",
+                        true,
+                      )
+                    }
+                  >
+                    Accept
+                  </button>
+                  <button
+                    className="ride-button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        () => api.rejectRequestResponse(requestId, response.id),
+                        "Unable to decline this driver",
+                      )
+                    }
+                  >
+                    Decline
+                  </button>
+                </div>
+              ) : null
+            }
+          >
             {response.status === "ACCEPTED" && !selectionLive && openRideHref ? (
               <Link className="ride-link" to={openRideHref}>
                 Open Ride
@@ -310,10 +314,10 @@ export function RideRequestResponsePanel({
                 whistle={<RideRequestResponseWhistleBoard responseId={response.id} />}
               />
             ) : null}
-          </article>
+          </RidePersonCard>
         ))}
         {loaded && !responses.length && !loadError ? (
-          <p className="muted">No drivers have responded yet.</p>
+          <p className="ride-state">No drivers have responded yet.</p>
         ) : null}
         {nextCursor && !loadError ? (
           <button
@@ -343,12 +347,15 @@ export function RideRequestResponsePanel({
         ? { label: SAVED_RESPONSE_LABEL, detail: CLOSED_PENDING_DETAIL }
         : DRIVER_OUTCOME[driverState.response.status];
     return (
-      <section className="ride-form panel">
+      <section className="ride-card">
         {notice}
-        <p className="eyebrow">YOUR RESPONSE</p>
-        <h2>{outcome.label}</h2>
+        <div className="ride-card__head ride-card__head--plain">
+          <h2 className="ride-heading">Your response</h2>
+          <RideStatus label={outcome.label} tone={statusTone(driverState.response.status)} />
+        </div>
         <p>{outcome.detail}</p>
-        <p className="muted">
+        {driverState.teams ? <p dir="auto">Match: {teamsLabel(driverState.teams)}</p> : null}
+        <p className="ride-state">
           Exact pickup details stay private until the passenger chooses to share them.
         </p>
         {driverState.selectionLive === true ? (
@@ -411,19 +418,23 @@ export function RideRequestResponsePanel({
       </>
     ) : null;
   return (
-    <section className="ride-form panel">
+    <>
       <RideDriverReadiness />
-      <p className="eyebrow">GIVE A LIFT</p>
-      <p className="muted">The passenger chooses one driver. Exact pickup details stay private.</p>
-      {errors}
-      <button
-        className="ride-button ride-button--primary"
-        type="button"
-        disabled={busy}
-        onClick={() => void run(() => api.respondToRequest(requestId), "Unable to offer a lift")}
-      >
-        Offer a lift
-      </button>
-    </section>
+      <section className="ride-card">
+        <h2 className="ride-heading">Give a lift</h2>
+        <p className="ride-state">
+          The passenger chooses one driver. Exact pickup details stay private.
+        </p>
+        {errors}
+        <button
+          className="ride-button ride-button--main"
+          type="button"
+          disabled={busy}
+          onClick={() => void run(() => api.respondToRequest(requestId), "Unable to offer a lift")}
+        >
+          Offer a lift
+        </button>
+      </section>
+    </>
   );
 }

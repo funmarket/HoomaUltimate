@@ -51,7 +51,6 @@ test("a new onAccessLost callback does not restart loading", async () => {
           summary: "Pickup map and directions",
           load,
           routeFrom,
-          tileFree: true,
           onAccessLost: () => void tag,
         }),
       );

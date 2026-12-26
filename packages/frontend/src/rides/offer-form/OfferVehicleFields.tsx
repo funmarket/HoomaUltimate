@@ -11,9 +11,9 @@ export function OfferVehicleFields({
 }) {
   return (
     <section className="ride-group">
-      <p className="eyebrow">VEHICLE</p>
+      <h2 className="ride-heading">Vehicle</h2>
       <button
-        className="ride-action"
+        className="ride-button"
         type="button"
         disabled={saving || vehicle.loadingDefault}
         onClick={() => void vehicle.useDefault()}
@@ -21,7 +21,7 @@ export function OfferVehicleFields({
         {vehicle.loadingDefault ? "Loading saved vehicle…" : "Use my saved vehicle"}
       </button>
       {vehicle.defaultAvailable ? (
-        <label className="play-field">
+        <label className="ride-check">
           <input
             type="checkbox"
             checked={vehicle.copyDefaultPhoto}
@@ -30,7 +30,7 @@ export function OfferVehicleFields({
           Copy the saved vehicle photo into this offer
         </label>
       ) : null}
-      <div className="ride-form__grid">
+      <div className="ride-field-row">
         <label className="play-field">
           <span>Vehicle make</span>
           <input
@@ -84,14 +84,14 @@ export function OfferVehicleFields({
           {vehicle.photoFile ? <span>{vehicle.photoFile.name} selected</span> : null}
           {vehicle.photoPreview ? (
             <img
-              className="ride-photo-preview"
+              className="ride-card__photo"
               src={vehicle.photoPreview}
               alt="Selected vehicle preview"
             />
           ) : null}
           {vehicle.photoFile ? (
             <button
-              className="ride-action"
+              className="ride-button"
               type="button"
               disabled={saving}
               onClick={() => {

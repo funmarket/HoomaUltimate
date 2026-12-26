@@ -3,6 +3,7 @@ import type {
   RideMatchDayLeg,
   RideRequestAudienceScope,
   RideRequestStatus,
+  RideTeams,
 } from "@hooma/contracts/rides";
 import type {
   RideMineResponseList,
@@ -22,6 +23,7 @@ export interface RideRespondableRequest {
   readonly invitedDriverUserId: string | null;
   readonly matchDayLeg: RideMatchDayLeg | null;
   readonly endpointPolicy: RideEndpointPolicy | null;
+  readonly teams: RideTeams | null;
 }
 
 /** A response with its driver identity, for the Request owner's read. */

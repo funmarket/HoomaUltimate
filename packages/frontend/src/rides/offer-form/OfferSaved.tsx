@@ -28,18 +28,18 @@ export function OfferSaved({
 }) {
   const [photoRevision, setPhotoRevision] = useState(0);
   return (
-    <section className="ride-created panel">
-      <p className="eyebrow">{editing ? "RIDE OFFER UPDATED" : "RIDE OFFER CREATED"}</p>
+    <section className="ride-card">
+      <p className="ride-heading">{editing ? "Ride offer updated" : "Ride offer created"}</p>
       <h2>{destinationLabel(offer.destination)}</h2>
       <RideCompensationBadge terms={offer.compensationTerms} />
       {offer.hasVehiclePhoto ? (
         <img
-          className="ride-photo-preview"
+          className="ride-card__photo"
           src={`${api.offerPhotoUrl(offer.id)}?v=${photoRevision}`}
           alt="Vehicle photo"
         />
       ) : null}
-      {error ? <p className="ride-state panel error">{error}</p> : null}
+      {error ? <p className="ride-state error">{error}</p> : null}
       <p>
         {editing
           ? "Your existing Ride offer was updated. Passenger activity stays attached to this same offer."
@@ -59,10 +59,10 @@ export function OfferSaved({
         />
       )}
       <div className="ride-actions">
-        <Link className="ride-action ride-action--primary" to={`/rides/offers/${offer.id}`}>
+        <Link className="ride-button ride-button--main" to={`/rides/offers/${offer.id}`}>
           Manage offer
         </Link>
-        <Link className="ride-action" to={editing ? "/rides/mine" : createAnotherHref}>
+        <Link className="ride-button" to={editing ? "/rides/mine" : createAnotherHref}>
           {editing ? "Back to My Rides" : "Create another"}
         </Link>
       </div>
