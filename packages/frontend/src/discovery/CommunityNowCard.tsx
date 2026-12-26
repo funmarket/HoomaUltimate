@@ -81,10 +81,10 @@ const typeLabel = {
 } as const;
 
 const bannerArtwork = {
-  PLAY_MATCH: "/community-now/hooma-match-day-banner.png",
-  PITCH_RENTAL: "/community-now/hooma-pitch-fallback.png",
-  RIDE_NEEDED: "/community-now/hooma-ride-banner.png",
-  RIDE_OFFERED: "/community-now/hooma-ride-banner.png",
+  PLAY_MATCH: "/community-now/hooma-match-day-banner.webp",
+  PITCH_RENTAL: "/community-now/hooma-pitch-fallback.webp",
+  RIDE_NEEDED: "/community-now/hooma-ride-banner.webp",
+  RIDE_OFFERED: "/community-now/hooma-ride-banner.webp",
 } satisfies Record<Card["kind"], string>;
 
 function PlayDetails({

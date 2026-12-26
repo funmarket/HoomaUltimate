@@ -12,7 +12,7 @@ import {
   NowCardVenueTitle,
 } from "./NowCardPresentation";
 
-const match = "/community-now/hooma-match-day-banner.png";
+const match = "/community-now/hooma-match-day-banner.webp";
 const ride = "/home-now/ride.webp";
 const arena = "/home-now/arena.webp";
 const cards = {
@@ -22,7 +22,7 @@ const cards = {
   ARENA_CHALLENGE: { label: "Arena", artwork: arena, kind: "ARENA_CHALLENGE" },
   PITCH_RENTAL: {
     label: null,
-    artwork: "/community-now/hooma-pitch-fallback.png",
+    artwork: "/community-now/hooma-pitch-fallback.webp",
     kind: "PITCH_RENTAL",
   },
   RIDE_OFFERED: { label: null, artwork: ride, kind: "RIDE_OFFERED" },
