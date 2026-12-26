@@ -225,6 +225,15 @@
   margin-top: 12px;
 }
 
+/* The route fold takes the panel's width; left to its button, its map was as narrow as the button. */
+.osm-event-directions__body > details {
+  justify-self: stretch;
+}
+
+.osm-journey-metrics + .osm-credit {
+  text-align: start;
+}
+
 .osm-journey-metrics {
   display: flex;
   flex-wrap: wrap;

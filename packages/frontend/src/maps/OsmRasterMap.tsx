@@ -5,6 +5,7 @@ import "./osm-raster-map.css";
 import type { OsmRasterMapProps } from "./DeferredOsmRasterMap";
 import { observeOsmMapFailure } from "./observe-osm-map-failure";
 import { osmMapOptions, osmRasterStyle } from "./osm-raster-style";
+import { mapRouteColor } from "./map-route-color";
 
 function routeFeature(routeGeometry: NonNullable<OsmRasterMapProps["routeGeometry"]>) {
   return {
@@ -29,7 +30,8 @@ function fitTo(map: MapLibreMap, points: readonly (readonly [number, number])[])
       [Math.min(...longitudes), Math.min(...latitudes)],
       [Math.max(...longitudes), Math.max(...latitudes)],
     ],
-    { padding: 35, maxZoom: 15, duration: 0 },
+    // Room for the pin above its point and for the zoom buttons at the right.
+    { padding: { top: 55, right: 75, bottom: 35, left: 35 }, maxZoom: 15, duration: 0 },
   );
 }
 
@@ -169,15 +171,12 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
         activeMap.addSource("hooma-driving-route", { type: "geojson", data: feature });
       }
       if (!hasLayer) {
-        const lineColor = getComputedStyle(activeMap.getContainer())
-          .getPropertyValue("--hooma-palette-info")
-          .trim();
         activeMap.addLayer({
           id: "hooma-driving-route",
           type: "line",
           source: "hooma-driving-route",
           layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": lineColor || "#afcfe6", "line-width": 5 },
+          paint: { "line-color": mapRouteColor, "line-width": 5 },
         });
       }
 

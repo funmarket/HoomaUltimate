@@ -206,7 +206,9 @@ function VenueDirectionsPanel({
           route={route}
           destination={venue.coordinates}
           label={venue.label}
-          presentation="lite"
+          // The member asked for this route, so it takes the place of the venue map. Where a page
+          // already shows a map of its own, the route stays folded.
+          presentation={previewShown ? "lite" : "full"}
         />
       ) : previewShown ? null : (
         <DeferredOsmRasterMap
