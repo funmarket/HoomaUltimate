@@ -68,6 +68,7 @@ import { PitchSearchService } from "../modules/pitch/application/pitch-search.se
 import { GearUpDirectionsService } from "../modules/gear-up/application/gear-up-directions.service.js";
 import { PlaceDirectionsService } from "../modules/places/application/place-directions.service.js";
 import { PitchDirectionsService } from "../modules/pitch/application/pitch-directions.service.js";
+import { createOpenRouteServiceProvider } from "../modules/routing/infrastructure/openrouteservice/openrouteservice-provider.js";
 import { createOsrmGatewayClient } from "../modules/routing/infrastructure/osrm/osrm-gateway-client.js";
 import { PitchBookingService } from "../modules/pitch/application/pitch-booking.service.js";
 import { PitchBookingShareService } from "../modules/pitch/application/pitch-booking-share.service.js";
@@ -375,10 +376,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
   const pitchSearchService = new PitchSearchService(new PrismaPitchSearchRepository(database));
-  // One local authenticated GM52 adapter is shared by the existing eligible directions
-  // consumers. Hosted routing remains disabled until separately approved.
-  const drivingRoutingProvider =
-    config.HOOMA_OSRM_GATEWAY_URL && config.HOOMA_OSRM_TOKEN
+  // One provider is shared by every directions consumer: openrouteservice when hosted, or the
+  // authenticated GM52 gateway for local work. Without either, directions report unavailable.
+  const drivingRoutingProvider = config.OPENROUTESERVICE_API_KEY
+    ? createOpenRouteServiceProvider(config.OPENROUTESERVICE_API_KEY)
+    : config.HOOMA_OSRM_GATEWAY_URL && config.HOOMA_OSRM_TOKEN
       ? createOsrmGatewayClient(config.HOOMA_OSRM_GATEWAY_URL, config.HOOMA_OSRM_TOKEN)
       : undefined;
   const placeDirectionsService = new PlaceDirectionsService(placeService, drivingRoutingProvider);

@@ -49,6 +49,13 @@ export function DrivingJourney({
           </div>
         ) : null}
       </dl>
+      <p className="osm-credit">
+        Route by{" "}
+        <a href="https://openrouteservice.org" target="_blank" rel="noreferrer">
+          © openrouteservice.org by HeiGIT
+        </a>
+        . Map data © OpenStreetMap contributors.
+      </p>
       {presentation === "full" ? (
         <JourneyRouteMap route={route} destination={destination} label={label} points={points} />
       ) : (

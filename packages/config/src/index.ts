@@ -63,6 +63,11 @@ const apiEnvironmentSchema = z
     TELEGRAM_CONFIGURE_MENU: booleanEnvironmentSchema,
     TELEGRAM_INIT_DATA_MAX_AGE_SECONDS: z.coerce.number().int().positive().default(86400),
     RIDE_NOMINATIM_BASE_URL: z.string().url().default("https://nominatim.openstreetmap.org"),
+    OPENROUTESERVICE_API_KEY: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9._=+/-]{16,512}$/)
+      .optional(),
     HOOMA_OSRM_GATEWAY_URL: z.string().url().optional(),
     HOOMA_OSRM_TOKEN: z
       .string()
@@ -79,6 +84,13 @@ const apiEnvironmentSchema = z
         code: z.ZodIssueCode.custom,
         path: [hasOsrmGatewayUrl ? "HOOMA_OSRM_TOKEN" : "HOOMA_OSRM_GATEWAY_URL"],
         message: "HOOMA_OSRM_GATEWAY_URL and HOOMA_OSRM_TOKEN must be configured together",
+      });
+    }
+    if (value.OPENROUTESERVICE_API_KEY && (hasOsrmGatewayUrl || hasOsrmToken)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["OPENROUTESERVICE_API_KEY"],
+        message: "Configure one routing provider: openrouteservice or the local OSRM gateway",
       });
     }
     if (hasOsrmGatewayUrl || hasOsrmToken) {

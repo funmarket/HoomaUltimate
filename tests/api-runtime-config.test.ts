@@ -76,6 +76,22 @@ test("Ride location configuration defaults to the OpenStreetMap geocoder and can
   );
 });
 
+test("openrouteservice is allowed in production and excludes the local gateway", () => {
+  const key = "test-key-0123456789";
+  const hosted = loadApiConfig(productionEnvironment({ OPENROUTESERVICE_API_KEY: ` ${key}\n` }));
+  assert.equal(hosted.OPENROUTESERVICE_API_KEY, key);
+  assert.throws(
+    () =>
+      loadApiConfig({
+        DATABASE_URL: "postgresql://local",
+        OPENROUTESERVICE_API_KEY: key,
+        HOOMA_OSRM_GATEWAY_URL: "http://127.0.0.1:18952",
+        HOOMA_OSRM_TOKEN: "local_test_credential_for_public_fixtures",
+      }),
+    /one routing provider/,
+  );
+});
+
 test("local OSRM gateway is opt-in, paired, loopback-only and rejected in production", () => {
   const token = "local_test_credential_for_public_fixtures";
   const disabled = loadApiConfig({ DATABASE_URL: "postgresql://local" });
