@@ -5,6 +5,11 @@
   color: var(--text-primary, #f7f7f7);
 }
 
+/* The space is kept for the coming image without painting an empty box. */
+.page-banner[data-state="loading"] {
+  visibility: hidden;
+}
+
 .page-banner__frame {
   position: relative;
   width: 100%;

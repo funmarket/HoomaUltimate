@@ -82,41 +82,7 @@ export function createPageBannerApi(
   const generations = new Map<ReadKey, number>();
   let locale = initialLocale;
   const localeListeners = new Set<() => void>();
-  let activeOwner: { placementId: PageBannerPlacementId; settled: boolean } | null = null;
-  let backgroundAllowed = false;
-  const backgroundWaiters = new Set<() => void>();
-  const artwork = createArtworkPreparation({
-    ...artworkOptions,
-    canStartBackground: () => backgroundAllowed,
-  });
-
-  function beginActive(placementId: PageBannerPlacementId) {
-    const owner = { placementId, settled: false };
-    activeOwner = owner;
-    backgroundAllowed = false;
-    return {
-      settle() {
-        if (activeOwner !== owner || owner.settled) return;
-        owner.settled = true;
-        backgroundAllowed = true;
-        const waiters = [...backgroundWaiters];
-        backgroundWaiters.clear();
-        for (const resume of waiters) resume();
-        artwork.resumeBackground();
-      },
-      release() {
-        if (activeOwner !== owner) return;
-        activeOwner = null;
-        backgroundAllowed = false;
-      },
-    };
-  }
-
-  async function waitForBackground() {
-    while (!backgroundAllowed) await new Promise<void>((resolve) => backgroundWaiters.add(resolve));
-  }
-  const requestedReads = new Set<ReadKey>();
-  let sessionPreparation: Promise<void> | null = null;
+  const artwork = createArtworkPreparation(artworkOptions);
 
   function getLocale(): PageBannerLocale {
     return locale;
@@ -167,7 +133,6 @@ export function createPageBannerApi(
   ): Promise<PageBannerPublicResponse> {
     const language = locale;
     const key = readKey(placementId, language);
-    requestedReads.add(key);
     const forced = options.forceFresh === true;
     const now = Date.now();
     const cached = cache.get(key);
@@ -270,28 +235,22 @@ export function createPageBannerApi(
   }
 
   function prefetch(placementId: PageBannerPlacementId) {
-    // Navigation hints pause new unrelated work before a lazy route mounts.
-    if (activeOwner?.placementId !== placementId) beginActive(placementId);
     const key = readKey(placementId, locale);
     const read = publicRead(placementId);
     const generation = generations.get(key);
     void read
       .then((data) => {
         if (generations.get(key) === generation && key === readKey(placementId, locale))
-          return prepareArtwork(data, "active", key);
+          return prepareArtwork(data, key);
       })
       .catch(() => undefined);
     return read;
   }
 
-  function prepareArtwork(
-    data: PageBannerPublicResponse,
-    priority: "active" | "background",
-    key: ReadKey,
-  ) {
+  function prepareArtwork(data: PageBannerPublicResponse, key: ReadKey) {
     const slide = data.slides[0];
     const variant = slide ? selectArtworkVariant(slide, requiredArtworkWidth()) : null;
-    return artwork.prepare(data, requiredArtworkWidth(), priority).catch(() => {
+    return artwork.prepare(data, requiredArtworkWidth()).catch(() => {
       const current = artworkReads.get(key);
       if (
         variant &&
@@ -306,36 +265,11 @@ export function createPageBannerApi(
     });
   }
 
-  /** Warms each placement for the visitor's current language only, never the other six. */
-  function prepareSession(): Promise<void> {
-    if (sessionPreparation) return sessionPreparation;
-    sessionPreparation = (async () => {
-      for (const placementId of PAGE_BANNER_PLACEMENT_IDS) {
-        while (!backgroundAllowed) await waitForBackground();
-        const key = readKey(placementId, locale);
-        if (requestedReads.has(key)) continue;
-        try {
-          const read = publicRead(placementId);
-          const generation = generations.get(key);
-          const data = await read;
-          while (!backgroundAllowed) await waitForBackground();
-          if (generations.get(key) === generation && key === readKey(placementId, locale))
-            void prepareArtwork(data, "background", key);
-        } catch {
-          // Preparation is optional and never restarts a failed active request.
-        }
-      }
-    })();
-    return sessionPreparation;
-  }
-
   return {
     publicRead,
     peek,
     isDecoded: artwork.isDecoded,
-    beginActive,
     prefetch,
-    prepareSession,
     invalidate,
     getLocale,
     setLocale,

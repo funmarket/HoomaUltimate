@@ -349,30 +349,6 @@ test("metadata revalidates after 15 seconds while unchanged artwork retains its 
   }
 });
 
-test("session preparation is one serial pass and never retries the already requested active placement", async () => {
-  const requests: string[] = [];
-  globalThis.fetch = async (input) => {
-    const id = new URL(String(input)).pathname.split("/").at(-1)!;
-    requests.push(id);
-    if (id === "ATHLETES_TOP") throw new Error("active offline");
-    return response(id);
-  };
-  try {
-    const api = createPageBannerApi({ baseUrl: "http://api.test" });
-    await assert.rejects(api.publicRead("ATHLETES_TOP"));
-    api.beginActive("ATHLETES_TOP").settle();
-    const first = api.prepareSession();
-    assert.equal(first, api.prepareSession());
-    await first;
-    assert.equal(requests.length, 12);
-    assert.equal(new Set(requests).size, 12);
-    await api.prepareSession();
-    assert.equal(requests.length, 12);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
 test("navigation prefetch starts the selected artwork before a component mounts", async () => {
   const requests: string[] = [];
   const image = {
@@ -496,58 +472,6 @@ test("failure of a retained image invalidates refreshed metadata still referenci
       retried.slides[0]?.variants[0]?.contentUrl,
       initial.slides[0]?.variants[0]?.contentUrl,
     );
-  } finally {
-    Date.now = originalNow;
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("replacement metadata cancels queued artwork before its background slot opens", async () => {
-  let clock = Date.now();
-  let replaced = false;
-  const images: HTMLImageElement[] = [];
-  const started: string[] = [];
-  globalThis.fetch = async (input) => {
-    const id = new URL(String(input)).pathname.split("/").at(-1)!;
-    const data = await response(id, new Date(clock + 300_000).toISOString()).json();
-    data.enabled = id === "HOME_TOP" || id === "PLAY_TOP";
-    data.slides[0].artworkVersion = replaced && id === "PLAY_TOP" ? "new-media" : "old-media";
-    data.slides[0].variants[0].contentUrl = `https://media.test/${id}-${data.slides[0].artworkVersion}`;
-    return new Response(JSON.stringify(data), { headers: { "content-type": "application/json" } });
-  };
-  Date.now = () => clock;
-  try {
-    const api = createPageBannerApi(
-      { baseUrl: "http://api.test" },
-      {
-        createImage: () => {
-          const image = {
-            complete: false,
-            naturalWidth: 0,
-            onload: null,
-            onerror: null,
-            removeAttribute() {},
-            decode: async () => {},
-            set src(url: string) {
-              started.push(url);
-            },
-          } as unknown as HTMLImageElement;
-          images.push(image);
-          return image;
-        },
-      },
-    );
-    api.beginActive("WATCH_TOP").settle();
-    await api.prepareSession();
-    clock += 15_001;
-    replaced = true;
-    await api.publicRead("PLAY_TOP");
-    images[0]!.onload?.(new Event("load"));
-    await Promise.resolve();
-    await Promise.resolve();
-    api.invalidate("HOME_TOP");
-    api.invalidate("PLAY_TOP");
-    assert.deepEqual(started, ["https://media.test/HOME_TOP-old-media"]);
   } finally {
     Date.now = originalNow;
     globalThis.fetch = originalFetch;
