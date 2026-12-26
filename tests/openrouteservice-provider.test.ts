@@ -38,7 +38,7 @@ test("asks openrouteservice for a driving route in longitude, latitude order", a
   assert.equal(result.route.durationSeconds, 240);
   assert.deepEqual(result.route.geometry, geometry);
   const [url, init] = calls[0]!;
-  assert.equal(url, "https://api.openrouteservice.org/v2/directions/driving-car/geojson");
+  assert.equal(url, "https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson");
   assert.equal(new Headers(init.headers).get("authorization"), "test-key-0123456789");
   assert.deepEqual(JSON.parse(String(init.body)).coordinates, [
     [10.18, 36.8],
