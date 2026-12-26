@@ -79,3 +79,26 @@ test("an athlete pastes their link, sees it, then says they are live", async () 
   ]);
   await view.findByRole("button", { name: "Watch Ana" });
 });
+
+test("one camera for both: the second athlete joins the first one's video in one tap", async () => {
+  const sent: string[] = [];
+  let own: unknown = null;
+  let streams: unknown[] = [{ ...challenger, role: "CHALLENGED" }];
+  const { view, rtl } = await openArena(me, "/arena/live/c1", (url, init) => {
+    if (url.includes("/public/")) return live(streams);
+    if (init?.method) sent.push(`${init.method} ${url} ${String(init.body ?? "")}`.trim());
+    if (init?.method === "POST") {
+      own = { provider: "YOUTUBE", ref: "dQw4w9WgXcQ", liveAt };
+      streams = [challenger, { ...challenger, role: "CHALLENGED" }];
+    }
+    return { viewerRole: "CHALLENGER", stream: own };
+  });
+  rtl.fireEvent.click(await view.findByRole("button", { name: "I'm in Bo's video too" }));
+  await view.findByRole("button", { name: "Watch Ana and Bo" });
+  assert.ok(view.getByRole("region", { name: "Ana and Bo" }), "one camera is labelled with both");
+  assert.equal(view.queryByRole("button", { name: "I'm in Bo's video too" }), null);
+  assert.deepEqual(sent, [
+    'PUT /api/v1/arena/challenges/c1/stream {"link":"https://youtu.be/dQw4w9WgXcQ"}',
+    "POST /api/v1/arena/challenges/c1/stream/live",
+  ]);
+});

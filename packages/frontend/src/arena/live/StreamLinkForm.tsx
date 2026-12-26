@@ -1,17 +1,26 @@
 import { useState, type FormEvent } from "react";
-import type { ArenaOwnStream } from "@hooma/contracts/arena-live";
+import {
+  streamLinkAddress,
+  type ArenaOwnStream,
+  type ArenaStreamLink,
+} from "@hooma/contracts/arena-live";
 import { ARENA_ADULT_AGE } from "@hooma/contracts/arena-passport";
 import { StreamPlayer } from "./StreamPlayer";
 
 /** The athlete's own part of the page: paste the link, check the picture, say when live. */
 export function StreamLinkForm({
   own,
+  other,
   busy,
+  onJoin,
   onSave,
   onLive,
   onRemove,
 }: {
   readonly own: ArenaOwnStream;
+  /** The opponent, once live: one camera may be showing both of them. */
+  readonly other: { readonly name: string; readonly stream: ArenaStreamLink } | null;
+  readonly onJoin: (link: string) => void;
   readonly busy: boolean;
   readonly onSave: (link: string) => void;
   readonly onLive: () => void;
@@ -26,6 +35,19 @@ export function StreamLinkForm({
   return (
     <section className="arena-live__mine" aria-label="Your stream">
       {stream?.liveAt ? <p role="status">You are live.</p> : null}
+      {!stream && other ? (
+        <>
+          <button
+            type="button"
+            className="hooma-solid-action"
+            disabled={busy}
+            onClick={() => onJoin(streamLinkAddress(other.stream))}
+          >
+            I'm in {other.name}'s video too
+          </button>
+          <p className="muted">One camera at the same venue? Use this. Or add your own below.</p>
+        </>
+      ) : null}
       {stream ? null : (
         <ol>
           <li>
@@ -40,6 +62,7 @@ export function StreamLinkForm({
             .
           </li>
           <li>Copy its share link and paste it here.</li>
+          <li>Both of you on one camera? Only one of you needs to do this.</li>
         </ol>
       )}
       <form onSubmit={save}>

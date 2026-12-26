@@ -35,6 +35,11 @@ export function parseStreamLink(value: string): ArenaStreamLink | null {
   return id && VIDEO_ID.test(id) ? { provider: "YOUTUBE", ref: id } : null;
 }
 
+/** The address a stored stream came from, so a second athlete can name the same one. */
+export function streamLinkAddress({ provider, ref }: ArenaStreamLink): string {
+  return provider === "YOUTUBE" ? `https://youtu.be/${ref}` : `https://www.twitch.tv/${ref}`;
+}
+
 export const arenaStreamUpdateSchema = z.object({ link: z.string().max(300) }).strict();
 
 const role = z.enum(["CHALLENGER", "CHALLENGED"]);

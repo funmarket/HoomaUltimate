@@ -78,6 +78,13 @@ export function LiveChallengePage({ me }: { readonly me: MeResponse | null }) {
         {view && own ? (
           <StreamLinkForm
             own={own}
+            other={opponentStream(view, own.viewerRole)}
+            onJoin={(link) =>
+              change(async () => {
+                await api.save(challengeId, link);
+                return api.goLive(challengeId);
+              })
+            }
             busy={busy}
             onSave={(link) => change(() => api.save(challengeId, link))}
             onLive={() => change(() => api.goLive(challengeId))}
@@ -87,6 +94,12 @@ export function LiveChallengePage({ me }: { readonly me: MeResponse | null }) {
       </div>
     </div>
   );
+}
+
+function opponentStream(view: ArenaLiveChallenge, viewer: ArenaOwnStream["viewerRole"]) {
+  const stream = view.streams.find(({ role }) => role !== viewer);
+  if (!stream) return null;
+  return { name: athleteName(viewer === "CHALLENGER" ? view.challenged : view.challenger), stream };
 }
 
 function Streams({
@@ -101,6 +114,7 @@ function Streams({
     name: athleteName(role === "CHALLENGER" ? view.challenger : view.challenged),
     stream: view.streams.find((stream) => stream.role === role),
   }));
+  const both = sides.map((side) => side.name).join(" and ");
   const [first, second] = view.streams;
   // Both pasted the same address: one camera shows them both.
   const shared =
@@ -123,7 +137,12 @@ function Streams({
         </>
       ) : null}
       {shared ? (
-        <StreamPlayer link={shared} who={sides.map((side) => side.name).join(" and ")} />
+        <section className="arena-live__side" aria-label={both}>
+          <h2 dir="auto">
+            {both} <small>LIVE</small>
+          </h2>
+          <StreamPlayer key={shared.ref} link={shared} who={both} />
+        </section>
       ) : (
         sides.map(({ role, name, stream }) =>
           stream ? (
