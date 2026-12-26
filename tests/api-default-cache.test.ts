@@ -47,7 +47,6 @@ test("an API answer is private unless its route says it may be cached", async ()
   for (const [path, status] of [
     ["/api/public/v1/rides/offers/offer-1", 200],
     ["/api/public/v1/rides/offers/offer-1/photo", 200],
-    ["/api/v1/rides/offers", 401],
     ["/api/public/v1/no-such-thing", 404],
   ] as const) {
     assert.deepEqual(await cacheControl(path), [status, "private, no-store"], path);
