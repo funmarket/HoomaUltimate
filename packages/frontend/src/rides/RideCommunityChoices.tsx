@@ -31,31 +31,38 @@ export function RideCommunityChoices({
   disabled: boolean;
 }) {
   const { t } = useHoomaTranslation();
+  const chosen = communities.filter((one) => selected.includes(rideCommunityKey(one)));
   return (
-    <fieldset className="ride-checks" disabled={disabled}>
-      <legend>{t("rideSharing.choose")}</legend>
-      {communities.map((community) => {
-        const key = rideCommunityKey(community);
-        return (
-          <label className="ride-check" key={key}>
-            <input
-              type="checkbox"
-              checked={selected.includes(key)}
-              onChange={(event) =>
-                onChange(
-                  event.target.checked
-                    ? [...selected, key]
-                    : selected.filter((item) => item !== key),
-                )
-              }
-            />
-            <span>
-              <bdi>{community.name}</bdi> ·{" "}
-              {t(community.kind === "ATHLETES" ? "rideSharing.athletes" : "rideSharing.hooma")}
-            </span>
-          </label>
-        );
-      })}
+    <fieldset className="ride-checks" disabled={disabled} aria-label={t("rideSharing.choose")}>
+      <details className="ride-dropdown">
+        <summary>
+          <bdi>{chosen.map((one) => one.name).join(", ") || t("rideSharing.choose")}</bdi>
+        </summary>
+        <div className="ride-dropdown__list">
+          {communities.map((community) => {
+            const key = rideCommunityKey(community);
+            return (
+              <label className="ride-check" key={key}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(key)}
+                  onChange={(event) =>
+                    onChange(
+                      event.target.checked
+                        ? [...selected, key]
+                        : selected.filter((item) => item !== key),
+                    )
+                  }
+                />
+                <span>
+                  <bdi>{community.name}</bdi> ·{" "}
+                  {t(community.kind === "ATHLETES" ? "rideSharing.athletes" : "rideSharing.hooma")}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </details>
     </fieldset>
   );
 }

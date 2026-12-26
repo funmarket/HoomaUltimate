@@ -38,16 +38,61 @@
 
 /* A checkbox and its words on one line, the whole line tappable. */
 .ride-checks {
-  display: grid;
   min-inline-size: 0;
   margin: 0;
   border: 0;
   padding: 0;
 }
 
-.ride-checks legend {
-  color: var(--ride-text-muted);
-  padding: 0;
+/* A closed line naming what is chosen; the list opens under it and scrolls when long. */
+.ride-dropdown {
+  border: 1px solid var(--ride-outline);
+  border-radius: 12px;
+}
+
+.ride-dropdown summary {
+  display: flex;
+  min-block-size: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-inline: 12px;
+  color: var(--ride-text-strong);
+  list-style: none;
+  cursor: pointer;
+}
+
+.ride-dropdown summary::-webkit-details-marker {
+  display: none;
+}
+
+.ride-dropdown summary bdi {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ride-dropdown summary::after {
+  content: "";
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border: solid currentcolor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.ride-dropdown[open] summary::after {
+  transform: rotate(225deg);
+}
+
+.ride-dropdown__list {
+  display: grid;
+  max-block-size: 40vh;
+  overflow-y: auto;
+  border-block-start: 1px solid var(--ride-outline);
+  padding-inline: 12px;
 }
 
 .ride-check {
