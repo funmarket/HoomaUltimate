@@ -17,6 +17,7 @@ export function OfferSummary({ detail }: { readonly detail: OfferDetail }) {
       title="Ride offer"
       status={{ label: statusLabel(offer.status), tone: statusTone(offer.status) }}
       origin={offer.originAreaLabel}
+      stops={offer.waypoints.map((stop) => stop.areaLabel)}
       destination={destinationLabel(offer.destination)}
       departureAt={offer.departureAt}
       seats={`${offer.availableSeats} / ${offer.totalSeats} open`}

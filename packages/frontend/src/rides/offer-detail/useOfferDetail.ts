@@ -17,6 +17,7 @@ import {
   startRideLifecycleRefresh,
 } from "../ride-discovery-refresh";
 import { readMeetingAccess } from "./meeting-access";
+import { useJourneyPoints } from "./useJourneyPoints";
 import { useOfferActions } from "./useOfferActions";
 import { useOfferMapLocation } from "./useOfferMapLocation";
 import { useOfferPhoto } from "./useOfferPhoto";
@@ -63,6 +64,15 @@ export function useOfferDetail(offerId: string) {
   const refresh = () => setRefreshToken((value) => value + 1);
   const feedback = { setBusy, setMemberError, setNotice };
   const mapLocation = useOfferMapLocation(api, offerId, refreshToken);
+  const journeyPoints = useJourneyPoints({
+    api,
+    offerId,
+    origin: privateOrigin,
+    readStops: Boolean(
+      offer?.waypoints.length && (ownerOffer || myParticipation?.status === "ACCEPTED"),
+    ),
+    refreshToken,
+  });
   const photo = useOfferPhoto({ api, offer, setOffer, authorized: hasAuthorizedHistory });
   const seatRequest = useSeatRequest({
     api,
@@ -372,6 +382,7 @@ export function useOfferDetail(offerId: string) {
     changeVehiclePhoto: photo.change,
     privateOrigin,
     mapLocation,
+    journeyPoints,
     mapPreviewUrl: api.offerMapPreviewUrl(offerId),
     ...actions,
     meetingPoint: {

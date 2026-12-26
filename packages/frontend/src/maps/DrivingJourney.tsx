@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { DrivingRoute } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
-import { DeferredOsmRasterMap } from "./DeferredOsmRasterMap";
+import { DeferredOsmRasterMap, type JourneyPoint } from "./DeferredOsmRasterMap";
 import { formatArrival } from "../time/arrival-time";
 
 export function DrivingJourney({
@@ -10,6 +10,7 @@ export function DrivingJourney({
   label,
   departureAt,
   presentation = "full",
+  points,
 }: {
   readonly route: DrivingRoute;
   readonly destination: GeographicCoordinates;
@@ -17,6 +18,8 @@ export function DrivingJourney({
   /** Milliseconds since Unix epoch supplied by the owning journey workflow. */
   readonly departureAt?: number;
   readonly presentation?: "full" | "lite";
+  /** The start and stops the route passes, when the viewer may see them. */
+  readonly points?: readonly JourneyPoint[] | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
   const arrival = new Date((departureAt ?? route.calculatedAt) + route.durationSeconds * 1000);
@@ -54,12 +57,17 @@ export function DrivingJourney({
         . Map data © OpenStreetMap contributors.
       </p>
       {presentation === "full" ? (
-        <JourneyRouteMap route={route} destination={destination} label={label} />
+        <JourneyRouteMap route={route} destination={destination} label={label} points={points} />
       ) : (
         <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
           <summary className="hooma-outline-control hooma-action">View driving route</summary>
           {expanded ? (
-            <JourneyRouteMap route={route} destination={destination} label={label} />
+            <JourneyRouteMap
+              route={route}
+              destination={destination}
+              label={label}
+              points={points}
+            />
           ) : null}
         </details>
       )}
@@ -71,16 +79,19 @@ function JourneyRouteMap({
   route,
   destination,
   label,
+  points,
 }: {
   readonly route: DrivingRoute;
   readonly destination: GeographicCoordinates;
   readonly label: string;
+  readonly points: readonly JourneyPoint[] | undefined;
 }) {
   return (
     <DeferredOsmRasterMap
       {...destination}
       label={label}
       routeGeometry={route.geometry}
+      journeyPoints={points}
       failureFallback={
         <p className="osm-map-message">
           Route map unavailable. The driving estimates are shown above.

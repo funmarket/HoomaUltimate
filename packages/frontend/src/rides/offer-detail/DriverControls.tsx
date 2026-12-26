@@ -24,12 +24,14 @@ export function DriverControls({
         {["OPEN", "FULL", "DEPARTED"].includes(offer.status) ? (
           <RidePlannedRoute
             offerId={offer.id}
+            points={detail.journeyPoints}
             journeyKey={JSON.stringify([
               offer.status,
               offer.departureAt,
               offer.destination,
               ownerOffer.originLocation ?? null,
               ownerOffer.customDestinationLocation ?? null,
+              detail.journeyPoints,
             ])}
           />
         ) : null}

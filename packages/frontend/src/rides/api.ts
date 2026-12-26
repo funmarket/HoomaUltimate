@@ -77,6 +77,8 @@ export type RideListQuery = {
   readonly context?: RideContext;
   readonly eventId?: string;
   readonly destinationPlaceId?: string;
+  /** Offers whose public destination is around this point. */
+  readonly near?: GeographicCoordinates;
   readonly from?: string;
   readonly limit?: number;
 };
@@ -112,6 +114,7 @@ function listPath(kind: "offers" | "requests", query: RideListQuery = {}): strin
   if (query.context) params.set("context", query.context);
   if (query.eventId) params.set("eventId", query.eventId);
   if (query.destinationPlaceId) params.set("destinationPlaceId", query.destinationPlaceId);
+  if (query.near) params.set("near", `${query.near.latitude},${query.near.longitude}`);
   if (query.from) params.set("from", query.from);
   return `/api/public/v1/rides/${kind}?${params.toString()}`;
 }

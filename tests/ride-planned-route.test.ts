@@ -23,6 +23,13 @@ const payload = {
     ],
   },
 };
+type Stop = {
+  sequence: number;
+  placeId: null;
+  areaLabel: string;
+  latitude: number | null;
+  longitude: number | null;
+};
 type Offer = { status: string; departureAt: string; originLocation: typeof origin | null };
 const future = "2026-12-11T12:00:00.000Z";
 const signal = () => new AbortController().signal;
@@ -32,6 +39,7 @@ const provider = (calculate?: RoutingProvider["calculate"]): RoutingProvider => 
 function reader(state: {
   offer: Offer;
   destination: typeof destination | null;
+  stops?: Stop[];
 }): RidePlannedRouteReader {
   return {
     getMyOffer: async (driver) => {
@@ -39,6 +47,7 @@ function reader(state: {
         throw new RideError("RIDE_OFFER_MANAGE_FORBIDDEN", "Ride offer owner access required");
       return state.offer;
     },
+    getOfferStops: async () => ({ items: state.stops ?? [] }),
     getPublicOfferMapLocation: async () => state.destination,
   };
 }
@@ -70,6 +79,38 @@ test("only the owner has a route, from their saved origin to the public destinat
   ]);
   await assert.rejects(s.getPlannedRoute("passenger", "o1", signal()), {
     code: "RIDE_OFFER_MANAGE_FORBIDDEN",
+  });
+});
+
+test("the route passes through every stop that has a point, in order, and a moved stop discards it", async () => {
+  const stop = (sequence: number, latitude: number | null): Stop => ({
+    sequence,
+    placeId: null,
+    areaLabel: `Stop ${sequence}`,
+    latitude,
+    longitude: latitude === null ? null : 10.1,
+  });
+  const state = {
+    offer: open(),
+    destination,
+    stops: [stop(0, 36.95), stop(1, null), stop(2, 36.9)],
+  };
+  const latitudes: number[][] = [];
+  let move = false;
+  const s = service(
+    state,
+    provider(async ({ points }) => {
+      latitudes.push(points.map((point) => point.latitude));
+      if (move) state.stops = [stop(0, 36.96)];
+      return { ok: true, payload };
+    }),
+  );
+  assert.equal((await s.getPlannedRoute("owner", "o1", signal())).ok, true);
+  assert.deepEqual(latitudes, [[37, 36.95, 36.9, 36.8]]);
+  move = true;
+  assert.deepEqual(await s.getPlannedRoute("owner", "o1", signal()), {
+    ok: false,
+    reason: "UNAVAILABLE",
   });
 });
 

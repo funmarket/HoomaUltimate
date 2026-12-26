@@ -46,6 +46,7 @@ import {
   toIsoDateTime,
   type DestinationFormState,
 } from "./ride-view-model";
+import { destinationFromQuery } from "./where/destination-query";
 
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 
@@ -100,7 +101,8 @@ function RideRequestForm({ requestId }: { readonly requestId?: string }) {
     (shortcut === "match-day" ||
       shortcutEndpointPolicy(shortcut, "TO") === "HOOMA_PLACE_DESTINATION")
       ? { ...emptyDestination, type: "PLACE" }
-      : emptyDestination,
+      : ((editing ? null : destinationFromQuery(new URLSearchParams(window.location.search))) ??
+        emptyDestination),
   );
   const [desiredDepartureAt, setDesiredDepartureAt] = useState(dateTimeInputValue(90));
   const [expiresAt, setExpiresAt] = useState(dateTimeInputValue(24 * 60));

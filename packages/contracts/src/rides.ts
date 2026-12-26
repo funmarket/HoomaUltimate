@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { locationSearchInputSchema, type DrivingRoute } from "./geolocation.js";
-import type { GeographicCoordinates } from "./geolocation/coordinates.js";
+import { isGeographicCoordinates, type GeographicCoordinates } from "./geolocation/coordinates.js";
 import { cashCurrencySchema } from "./money.js";
 import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
 export { ISO_3166_ALPHA_2_CODES as RIDE_REGISTRATION_COUNTRY_CODES } from "./iso-3166-alpha-2.js";
@@ -434,6 +434,16 @@ export const rideDestinationColumnsSchema = z
       });
     }
   });
+
+/** `near=latitude,longitude`: Rides whose public destination is around that point. */
+export const rideNearQuerySchema = z
+  .string()
+  .regex(/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/)
+  .transform((value) => {
+    const [latitude = NaN, longitude = NaN] = value.split(",").map(Number);
+    return { latitude, longitude };
+  })
+  .refine(isGeographicCoordinates);
 
 /** At most this many declared stops per Offer: the product limit, below the routing gateway's technical capacity. */
 export const RIDE_MAX_WAYPOINTS = 20;

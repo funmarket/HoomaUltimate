@@ -13,9 +13,12 @@ function closedOfferNotice(status: string): string {
   return "This Ride is closed. Authorized history remains available.";
 }
 
-/** The public destination map while the Ride can still be booked, and the reason once it cannot. */
+/**
+ * The destination map, with the start and stops for those who may see them, while the
+ * Ride can still be booked, and the reason once it cannot.
+ */
 export function OfferMap({ detail }: { readonly detail: OfferDetail }) {
-  const { offer, beforeDeparture, mapLocation, mapPreviewUrl } = detail;
+  const { offer, beforeDeparture, mapLocation, mapPreviewUrl, journeyPoints } = detail;
   if (!offer) return null;
   if (!beforeDeparture) return <p className="ride-state">{closedOfferNotice(offer.status)}</p>;
   return (
@@ -25,8 +28,13 @@ export function OfferMap({ detail }: { readonly detail: OfferDetail }) {
           label={destinationLabel(offer.destination)}
           location={mapLocation}
           fallbackUrl={mapPreviewUrl}
+          points={journeyPoints}
         />
-        <figcaption>Approximate destination only. Exact meeting points stay private.</figcaption>
+        <figcaption>
+          {journeyPoints.length
+            ? "The start and stops show only to the driver and accepted passengers."
+            : "Approximate destination only. Exact meeting points stay private."}
+        </figcaption>
       </figure>
       <RideVenueDirections target={{ kind: "offer", id: offer.id }} />
     </div>

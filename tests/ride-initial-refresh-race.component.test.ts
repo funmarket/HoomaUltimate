@@ -339,7 +339,7 @@ test("Ride discovery switches live to Arabic without refetching rides or changin
     );
     assert.equal(
       context.view.getByRole("link", { name: "إلى أين؟" }).getAttribute("href"),
-      "/rides/request",
+      "/rides/where",
     );
   } finally {
     context.close();

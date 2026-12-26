@@ -53,7 +53,7 @@ test("the Drive home leads with the question, My Rides, Where to and the past ro
     positions,
     [...positions].sort((a, b) => a - b),
   );
-  assert.match(head, /to=\{`\/rides\/request\$\{contextQuery\(context\)\}`\}/);
+  assert.match(head, /to=\{`\/rides\/where\$\{contextQuery\(context\)\}`\}/);
   assert.equal(rideEnglish.whereGoing, "Where are you going?");
   assert.equal(rideEnglish.whereTo, "Where to?");
 });

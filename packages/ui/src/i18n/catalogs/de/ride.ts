@@ -7,6 +7,10 @@ const ride = {
   shortcuts: "Fahrt-Shortcuts",
   whereGoing: "Wohin gehst du?",
   whereTo: "Wohin?",
+  goingThere: "Fahren dorthin",
+  nobodyGoing: "Noch fährt niemand dorthin. Frag eine Mitfahrt an, Fahrer sehen sie.",
+  wherePick:
+    "Wähle eine Adresse, einen Ort oder einen Punkt auf der Karte, um zu sehen, wer dorthin fährt.",
   pastRides: "Frühere Fahrten",
   leavingSoon: "Fahren bald ab",
   seatsWanted: "Suchen einen Platz",

@@ -10,9 +10,11 @@ export function useOfferMapLocation(
 ) {
   const [mapLocation, setMapLocation] = useState<PublicRideMapLocation | null>(null);
 
+  // Another Ride starts without a point; a refresh of the same one keeps its map on screen.
+  useEffect(() => setMapLocation(null), [api, offerId]);
+
   useEffect(() => {
     let active = true;
-    setMapLocation(null);
     void api
       .getOfferMapLocation(offerId)
       .then((location) => {

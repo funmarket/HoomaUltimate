@@ -162,6 +162,11 @@ const RideRequestDetailPage = lazyWithReload(() =>
     default: m.RideRequestDetailPage,
   })),
 );
+const RideWherePage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/rides").then((m) => ({
+    default: m.RideWherePage,
+  })),
+);
 const RideRequestsPage = lazyWithReload(() =>
   import("@hooma/frontend/entries/rides").then((m) => ({
     default: m.RideRequestsPage,
@@ -828,6 +833,7 @@ function HoomaRoutes() {
               <Route path="/requests/:requestId" element={<RequestDetailRoute />} />
               <Route path="/fundme" element={<Navigate to="/requests/fundme" replace />} />
               <Route path="/rides" element={<RidesPage />} />
+              <Route path="/rides/where" element={<RideWherePage />} />
               <Route path="/rides/matchday" element={<MatchdayRideRoute />} />
               <Route path="/rides/anywhere" element={<AnywhereRideRoute />} />
               <Route path="/rides/requests" element={<RideRequestsPage />} />
