@@ -1,5 +1,9 @@
 import { useCallback, useMemo } from "react";
-import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
+import type {
+  DirectionsVenue,
+  DrivingDirectionsResult,
+  DrivingRoute,
+} from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
@@ -20,7 +24,14 @@ function destinationHref(venue: DirectionsVenue) {
  * Driving directions to a Ride's public destination through the shared journey. The viewer's own
  * device position is the origin; private pickup, origin and meeting points are never involved.
  */
-export function RideVenueDirections({ target }: { readonly target: RideDirectionsTarget }) {
+export function RideVenueDirections({
+  target,
+  onRoute,
+}: {
+  readonly target: RideDirectionsTarget;
+  /** Draws the calculated route on the Ride page's own map. */
+  readonly onRoute: (geometry: DrivingRoute["geometry"] | null) => void;
+}) {
   const { transport, api: hoomaApi } = useHoomaFrontend();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const { kind, id } = target;
@@ -57,12 +68,12 @@ export function RideVenueDirections({ target }: { readonly target: RideDirection
   return (
     <VenueDirections
       key={`${kind}:${id}`}
-      summary="Destination map and directions"
+      summary="Destination directions"
       summaryClassName="ride-button"
       load={load}
       routeFrom={routeFrom}
       externalHref={destinationHref}
-      markerSrc="/brand/map-pin-drive.svg"
+      onRoute={onRoute}
     />
   );
 }

@@ -3,13 +3,22 @@ import type { RoutingProvider, RoutingProviderResult } from "../../application/r
 import { readBoundedJson } from "../osrm/read-bounded-json.js";
 
 const endpoint = "https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson";
-/** A point further than this from a road has no route, as with the OSRM provider. */
-const snapRadiusMeters = 100;
+/**
+ * The largest snapping radius the service allows. A Ride's start or stop is often a town or
+ * neighbourhood name, whose point can be well away from the nearest road.
+ */
+const maximumSnapRadius = -1;
 /** openrouteservice: no route between the points (2009), or no road near one of them (2010). */
 const noRouteCodes: readonly unknown[] = [2009, 2010];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+/** Only numbers are logged: never the key, the route points or the response's text. */
+function logRefusal(status: number, code?: unknown) {
+  const detail = typeof code === "number" ? `, code ${code}` : "";
+  console.warn(`openrouteservice directions answered ${status}${detail}`);
 }
 
 /**
@@ -26,7 +35,7 @@ export function createOpenRouteServiceProvider(apiKey: string, request = fetch):
           headers: { authorization: apiKey, "content-type": "application/json" },
           body: JSON.stringify({
             coordinates: input.points.map(toGeoJsonPosition),
-            radiuses: input.points.map(() => snapRadiusMeters),
+            radiuses: input.points.map(() => maximumSnapRadius),
             options: { avoid_features: ["ferries"] },
             instructions: false,
           }),
@@ -38,11 +47,9 @@ export function createOpenRouteServiceProvider(apiKey: string, request = fetch):
         return { ok: false, reason: "UNAVAILABLE" };
       }
 
-      // Only the status is logged: never the key, the route points or the response body.
-      if (!response.ok) console.warn(`openrouteservice directions answered ${response.status}`);
-
       // The free plan answers 429 over the minute limit and 403 once the day's allowance is used.
       if (response.status === 429 || response.status === 403) {
+        logRefusal(response.status);
         await response.body?.cancel().catch(() => {});
         return { ok: false, reason: "RATE_LIMITED" };
       }
@@ -51,10 +58,12 @@ export function createOpenRouteServiceProvider(apiKey: string, request = fetch):
       try {
         body = await readBoundedJson(response);
       } catch {
+        if (!response.ok) logRefusal(response.status);
         return { ok: false, reason: response.ok ? "INVALID_RESPONSE" : "UNAVAILABLE" };
       }
       if (!response.ok) {
         const code = isRecord(body) && isRecord(body.error) ? body.error.code : undefined;
+        logRefusal(response.status, code);
         return { ok: false, reason: noRouteCodes.includes(code) ? "NO_ROUTE" : "UNAVAILABLE" };
       }
 

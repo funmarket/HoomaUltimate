@@ -25,6 +25,8 @@ type VenueDirectionsProps = {
   /** The caller already shows this venue's map; the panel then draws a map only for a calculated route. */
   readonly previewShown?: boolean;
   readonly onAccessLost?: () => void;
+  /** The caller's own map draws the route: the panel then shows no map at all. */
+  readonly onRoute?: ((geometry: DrivingRoute["geometry"] | null) => void) | undefined;
   readonly externalHref?: (venue: DirectionsVenue) => string;
 };
 
@@ -51,6 +53,7 @@ function VenueDirectionsPanel({
   revalidateWhileOpen,
   previewShown,
   onAccessLost,
+  onRoute,
 }: VenueDirectionsProps) {
   const { protectedError } = useHoomaFrontend();
   const [venue, setVenue] = useState<DirectionsVenue | null>();
@@ -127,6 +130,12 @@ function VenueDirectionsPanel({
       request.current = null;
     };
   }, [load, protectedError, revalidateWhileOpen]);
+
+  useEffect(() => {
+    if (!route || !onRoute) return;
+    onRoute(route.geometry);
+    return () => onRoute(null);
+  }, [route, onRoute]);
 
   useEffect(() => {
     if (!route) return;
@@ -208,9 +217,9 @@ function VenueDirectionsPanel({
           label={venue.label}
           // The member asked for this route, so it takes the place of the venue map. Where a page
           // already shows a map of its own, the route stays folded.
-          presentation={previewShown ? "lite" : "full"}
+          presentation={onRoute ? "metrics" : previewShown ? "lite" : "full"}
         />
-      ) : previewShown ? null : (
+      ) : previewShown || onRoute ? null : (
         <DeferredOsmRasterMap
           {...venue.coordinates}
           label={venue.label}

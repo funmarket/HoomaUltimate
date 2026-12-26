@@ -5,11 +5,13 @@ import { RideCompensationBadge } from "../RideCompensationBadge";
 import { RideRequestDestinationMap } from "../RideRequestDestinationMap";
 import { RideVenueDirections } from "../RideVenueDirections";
 import { destinationLabel, rideDirectionLabel, teamsLabel } from "../ride-view-model";
+import { useRideMapRoute } from "../useRideMapRoute";
 import type { RequestDetail } from "./useRequestDetail";
 
 /** What the passenger asked for; the passenger also sees their own private pickup. */
 export function RequestSummary({ detail }: { readonly detail: RequestDetail }) {
   const { item, ownerItem, privatePickupPoint } = detail;
+  const route = useRideMapRoute();
   if (!item) return null;
   const direction = rideDirectionLabel(item);
   return (
@@ -44,8 +46,14 @@ export function RequestSummary({ detail }: { readonly detail: RequestDetail }) {
       ) : null}
       {item.destinationLocation ? (
         <div className="ride-card">
-          <RideRequestDestinationMap location={item.destinationLocation} />
-          <RideVenueDirections target={{ kind: "request", id: item.id }} />
+          <RideRequestDestinationMap
+            location={item.destinationLocation}
+            routeGeometry={route.geometry}
+          />
+          <RideVenueDirections
+            target={{ kind: "request", id: item.id }}
+            onRoute={route.showDestination}
+          />
         </div>
       ) : null}
     </>
