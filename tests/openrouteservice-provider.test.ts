@@ -46,6 +46,21 @@ test("asks openrouteservice for a driving route in longitude, latitude order", a
   ]);
 });
 
+test("lets a town or neighbourhood point reach its nearest road", async () => {
+  const calls: [string, RequestInit][] = [];
+  await route(200, found, calls);
+  // -1 is the largest snapping radius the service allows.
+  assert.deepEqual(JSON.parse(String(calls[0]![1].body)).radiuses, [-1, -1]);
+});
+
+test("logs the status and error number of a refusal, and nothing else", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  await route(404, { error: { code: 2010, message: "point 36.8,10.18" } });
+  assert.deepEqual(warn.mock.calls[0]!.arguments, [
+    "openrouteservice directions answered 404, code 2010",
+  ]);
+});
+
 test("reports limits, missing roads and provider faults as the shared routing failures", async () => {
   const cases = [
     [429, {}, "RATE_LIMITED"],
