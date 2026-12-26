@@ -6,6 +6,7 @@ import type { LiveTrackMapProps } from "./LiveTrackMap";
 import { observeOsmMapFailure } from "./observe-osm-map-failure";
 import { osmMapOptions, osmRasterStyle } from "./osm-raster-style";
 import { headingDegrees, kilometrePoints, trackEnds } from "./track-geometry";
+import { mapRouteColor } from "./map-route-color";
 
 const TRACK = "hooma-live-track";
 const ACCURACY = "hooma-live-accuracy";
@@ -64,10 +65,6 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
     if (!map || !loaded.current) return;
     const { segments, current, follow, finished } = latest.current;
     const { points, start, finish } = trackEnds(segments);
-    const color = () =>
-      getComputedStyle(map.getContainer()).getPropertyValue("--hooma-palette-info").trim() ||
-      "#afcfe6";
-
     for (const [id, data] of [
       [ACCURACY, accuracyFeature(current)],
       [TRACK, trackFeature(segments)],
@@ -81,7 +78,7 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
         id: ACCURACY,
         type: "fill",
         source: ACCURACY,
-        paint: { "fill-color": color(), "fill-opacity": 0.25 },
+        paint: { "fill-color": mapRouteColor, "fill-opacity": 0.25 },
       });
     // A light edge under the line keeps the route readable over streets of any colour.
     if (!map.getLayer(`${TRACK}-casing`))
@@ -98,7 +95,7 @@ export function LiveTrackMapCanvas(props: LiveTrackMapProps) {
         type: "line",
         source: TRACK,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": color(), "line-width": 5 },
+        paint: { "line-color": mapRouteColor, "line-width": 5 },
       });
 
     const wanted = {

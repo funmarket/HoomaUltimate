@@ -225,6 +225,15 @@
   margin-top: 12px;
 }
 
+/* The route fold takes the panel's width; left to its button, its map was as narrow as the button. */
+.osm-event-directions__body > details {
+  justify-self: stretch;
+}
+
+.osm-journey-metrics + .osm-credit {
+  text-align: start;
+}
+
 .osm-journey-metrics {
   display: flex;
   flex-wrap: wrap;
@@ -285,13 +294,26 @@
 .osm-track-mark--km,
 .osm-track-mark--stop {
   display: grid;
+  place-items: center;
+  font-family: sans-serif;
+  font-weight: 700;
+  line-height: 1;
+}
+.osm-track-mark--km {
   width: 22px;
   height: 22px;
-  place-items: center;
   border-width: 2px;
   color: #222;
   background: #fff;
-  font: 700 11px/1 sans-serif;
+  font-size: 11px;
+}
+/* A stop is picked out at a glance: larger than a kilometre, white on the route's blue. */
+.osm-track-mark--stop {
+  width: 32px;
+  height: 32px;
+  color: #fff;
+  background: #005fcc;
+  font-size: 16px;
 }
 .osm-track-mark--here[data-heading]::before {
   content: "";
