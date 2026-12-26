@@ -10,6 +10,7 @@ import { createPublicV1Router } from "../http/public-v1/router.js";
 import { createMemberV1Router } from "../http/v1/router.js";
 import { errorHandler } from "../http/errors/error-handler.js";
 import { createApiRateLimitMiddleware } from "../http/rate-limit/api-rate-limit.middleware.js";
+import { defaultPrivateCache } from "../http/middleware/default-private-cache.js";
 
 export function createApp(config: ApiConfig, container: AppContainer) {
   const app = express();
@@ -22,6 +23,7 @@ export function createApp(config: ApiConfig, container: AppContainer) {
       credentials: true,
     }),
   );
+  app.use("/api", defaultPrivateCache);
   app.use(
     "/api/public/v1/webhooks/whatsapp",
     createWhatsAppWebhookRouter(container.phoneVerificationService),
