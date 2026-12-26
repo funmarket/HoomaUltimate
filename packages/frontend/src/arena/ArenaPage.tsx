@@ -32,6 +32,9 @@ const ChallengeTypeRoute = lazyWithReload(() =>
 const TrainingSection = lazyWithReload(() =>
   import("../training/TrainingSection").then((module) => ({ default: module.TrainingSection })),
 );
+const LiveChallengePage = lazyWithReload(() =>
+  import("./live/LiveChallengePage").then((module) => ({ default: module.LiveChallengePage })),
+);
 const AthletePassportPage = lazyWithReload(() =>
   import("./passport/AthletePassportPage").then((module) => ({
     default: module.AthletePassportPage,
@@ -105,6 +108,19 @@ export function ArenaPage({
       <Route element={<PassportLane {...account} />}>
         <Route path="athletes/:username" element={<PassportRoute {...visit} />} />
       </Route>
+      {/* The two videos fill the screen; anyone may watch, signed in or not. */}
+      <Route
+        path="live/:challengeId"
+        element={
+          accountLoading ? (
+            <AccountStatus {...account} />
+          ) : (
+            <Suspense fallback={<p role="status">Loading…</p>}>
+              <LiveChallengePage me={me} />
+            </Suspense>
+          )
+        }
+      />
       <Route path="*" element={notFound} />
     </Routes>
   );

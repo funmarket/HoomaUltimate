@@ -21,6 +21,11 @@ enum ArenaChallengeStatus {
   DISPUTED
 }
 
+enum ArenaStreamProvider {
+  YOUTUBE
+  TWITCH
+}
+
 enum ArenaChallengeVisibility {
   PRIVATE
   PUBLIC
@@ -144,6 +149,7 @@ model ArenaChallenge {
   challenger         User                    @relation("ArenaChallengeChallenger", fields: [challengerUserId], references: [id], onDelete: Cascade)
   challenged         User                    @relation("ArenaChallengeChallenged", fields: [challengedUserId], references: [id], onDelete: Cascade)
   resultProposals    ArenaChallengeResultProposal[]
+  streams            ArenaChallengeStream[]
 
   @@index([challengerUserId, status, createdAt])
   @@index([challengedUserId, status, createdAt])
@@ -174,4 +180,22 @@ model ArenaChallengeResultProposal {
 
   @@unique([challengeId, revision])
   @@index([challengeId, status, revision])
+}
+
+/// Where an athlete says their live video is. HOOMA stores the address, never the video.
+model ArenaChallengeStream {
+  challengeId String
+  userId      String
+  provider    ArenaStreamProvider
+  /// A YouTube video id or a Twitch channel name.
+  ref         String
+  /// Empty until the athlete says they are live; until then only they see the link.
+  liveAt      DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  challenge   ArenaChallenge      @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([challengeId, userId])
+  @@index([userId])
 }

@@ -9,7 +9,9 @@ export type ArenaChallengeErrorCode =
   | "ARENA_RESULT_INVALID"
   | "ARENA_RESULT_PHOTO_INVALID"
   | "ARENA_RESULT_PHOTO_UNAVAILABLE"
-  | "ARENA_RIVALRY_NOT_AVAILABLE";
+  | "ARENA_RIVALRY_NOT_AVAILABLE"
+  | "ARENA_STREAM_LINK_INVALID"
+  | "ARENA_LIVE_UNAVAILABLE";
 
 export class ArenaChallengeError extends Error {
   override readonly name = "ArenaChallengeError";

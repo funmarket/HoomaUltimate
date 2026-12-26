@@ -36,6 +36,10 @@
       "types": "./src/arena.ts",
       "default": "./dist/arena.js"
     },
+    "./arena-live": {
+      "types": "./src/arena-live.ts",
+      "default": "./dist/arena-live.js"
+    },
     "./arena-passport": {
       "types": "./src/arena-passport.ts",
       "default": "./dist/arena-passport.js"
