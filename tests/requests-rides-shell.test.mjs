@@ -71,8 +71,8 @@ test("Requests shell composes the current Help surface without payment pretence"
 });
 test("Ride surface uses real Ride APIs and no longer ships the old fake shell", () => {
   assert.match(ridesPage, /export \{ RideGatewayPage, RidesPage \}/);
-  assert.match(rideHomeFeeds, /limit: 3,\s*\.\.\.\(context \? \{ context \} : \{\}\)/);
-  assert.match(rideHomeFeeds, /api\.listOffers\(nextRides\(context\), signal\)/);
+  assert.match(rideHomeFeeds, /limit: 10,\s*\.\.\.\(context \? \{ context \} : \{\}\)/);
+  assert.match(rideHomeFeeds, /api\.listOffers\(homeRides\(context\), signal\)/);
   assert.match(rideGatewayPage, /<RideHomeFeeds/);
   assert.match(rideOfferDetailPage, /readOfferDetail/);
   assert.match(ridePrivate, /getMyParticipation/);

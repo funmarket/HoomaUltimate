@@ -16,7 +16,7 @@ export function RideHomeHeader({ context }: { readonly context?: RideContext }) 
           {t("myRides")}
         </Link>
       </RidePageHead>
-      <Link className="ride-where-to" to={`/rides/request${contextQuery(context)}`}>
+      <Link className="ride-where-to" to={`/rides/where${contextQuery(context)}`}>
         <Search aria-hidden="true" />
         {t("whereTo")}
       </Link>

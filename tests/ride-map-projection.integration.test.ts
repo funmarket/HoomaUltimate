@@ -283,3 +283,72 @@ test("Request reads project only the authorized public destination point and nev
     await db.user.delete({ where: { id: owner.id } });
   }
 });
+
+test("near lists an Offer by its public destination only: a hidden venue or a far one never answers", async () => {
+  const db = getDatabaseClient();
+  const user = await db.user.create({ data: {} });
+  const offers = createRideRepositories(db).offers;
+  // A spot of its own for every run, so other Offers in the database stay out of the answer.
+  const near = { latitude: -40 - Math.random() * 20, longitude: -100 - Math.random() * 20 };
+  const venue = await db.place.create({
+    data: {
+      slug: `ride-near-${user.id}`,
+      name: "Venue",
+      address: "Public venue address",
+      suggestedByUserId: user.id,
+      moderationStatus: "APPROVED",
+      latitude: near.latitude + 0.005,
+      longitude: near.longitude,
+    },
+  });
+  const event = await db.event.create({
+    data: {
+      timezone: "Africa/Tunis",
+      createdByUserId: user.id,
+      type: "PLAY",
+      title: "Game",
+      startsAt: new Date(Date.now() + 3600000),
+      placeId: venue.id,
+      playDetails: {
+        create: { pitchType: "FUTSAL", format: "FIVE_V_FIVE", visibility: "PRIVATE" },
+      },
+    },
+  });
+  const post = async (destination: Parameters<typeof offers.create>[1]["destination"]) =>
+    (
+      await offers.create(user.id, {
+        destination,
+        originAreaLabel: "Area",
+        departureAt: new Date(Date.now() + 3600000).toISOString(),
+        totalSeats: 1,
+      })
+    ).id;
+  const custom = (latitude: number) =>
+    post({
+      type: "CUSTOM",
+      customDestinationLabel: "Address",
+      latitude,
+      longitude: near.longitude,
+    });
+  const found = async () =>
+    (await offers.listPublic({ limit: 20, near })).items.map(({ id }) => id).sort();
+  try {
+    const address = await custom(near.latitude + 0.01);
+    await custom(near.latitude + 0.05);
+    const place = await post({ type: "PLACE", placeId: venue.id });
+    const game = await post({ type: "EVENT", eventId: event.id });
+    assert.deepEqual(await found(), [address, place].sort(), "a private game is not located");
+    await db.playEventDetails.update({
+      where: { eventId: event.id },
+      data: { visibility: "OPEN" },
+    });
+    assert.deepEqual(await found(), [address, place, game].sort());
+    await db.place.update({ where: { id: venue.id }, data: { archivedAt: new Date() } });
+    assert.deepEqual(await found(), [address]);
+  } finally {
+    await db.rideOffer.deleteMany({ where: { driverUserId: user.id } });
+    await db.event.delete({ where: { id: event.id } });
+    await db.place.delete({ where: { id: venue.id } });
+    await db.user.delete({ where: { id: user.id } });
+  }
+});

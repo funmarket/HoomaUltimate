@@ -219,19 +219,6 @@
   min-width: 0;
 }
 
-/* The two lists share one line with the way to the full list. */
-.ride-home-feed__head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--ride-outline) 60%, transparent);
-}
-
-.ride-home-feed__head > .ride-tabs {
-  border-bottom: 0;
-}
-
 .ride-where-to:focus-visible,
 .ride-past__item:focus-visible,
 .ride-feature-card:focus-visible {

@@ -36,6 +36,7 @@ export function RideCard({
   photoUrl,
   status,
   origin,
+  stops = [],
   destination,
   departureAt,
   seats,
@@ -49,6 +50,8 @@ export function RideCard({
   readonly photoUrl?: string;
   readonly status: { readonly label: string; readonly tone: StatusTone };
   readonly origin: string;
+  /** The areas passed on the way, in order. */
+  readonly stops?: readonly string[];
   readonly destination: string;
   readonly departureAt: string;
   readonly seats: string;
@@ -72,6 +75,11 @@ export function RideCard({
         <span className="ride-card__from" dir="auto">
           {origin}
         </span>
+        {stops.map((stop, index) => (
+          <span key={index} className="ride-card__stop" dir="auto">
+            {stop}
+          </span>
+        ))}
         <span className="ride-card__to" dir="auto">
           {destination}
         </span>

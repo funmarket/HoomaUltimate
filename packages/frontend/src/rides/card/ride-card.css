@@ -137,13 +137,18 @@
   border-radius: 50%;
 }
 
-.ride-card__from::after {
+.ride-card__from::after,
+.ride-card__stop::after {
   content: "";
   position: absolute;
   left: 10px;
   top: calc(0.25em + 15px);
   bottom: calc(-8px - 0.1em);
   border-left: 1px dashed var(--ride-outline);
+}
+
+.ride-card__stop::before {
+  scale: 0.7;
 }
 
 /* The destination pin: a gold drop with the card showing through its centre. */

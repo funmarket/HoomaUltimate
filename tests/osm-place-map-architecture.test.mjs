@@ -100,5 +100,6 @@ test("shared OSM renderer keeps one map instance for coordinate and route update
   assert.match(renderer, /Retry map/);
   assert.match(renderer, /marker\.setLngLat\(\[longitude, latitude\]\)/);
   assert.match(renderer, /GeoJSONSource\)\.setData\(/);
-  assert.match(renderer, /activeMap\.fitBounds\(/);
+  assert.match(renderer, /fitTo\(activeMap, /);
+  assert.match(renderer, /map\.fitBounds\(/);
 });

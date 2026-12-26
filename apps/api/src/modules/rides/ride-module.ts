@@ -143,6 +143,8 @@ export function createRideModule({
     {
       getMyOffer: (driverUserId, rideOfferId) =>
         rideOfferService.getMyOffer(driverUserId, rideOfferId),
+      getOfferStops: (driverUserId, rideOfferId) =>
+        rideOfferService.getOfferStops(driverUserId, rideOfferId),
       getPublicOfferMapLocation: (rideOfferId) =>
         rideLocationService.getPublicOfferMapLocation(rideOfferId),
     },

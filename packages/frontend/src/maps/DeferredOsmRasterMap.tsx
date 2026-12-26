@@ -1,6 +1,13 @@
 import type { DrivingRoute } from "@hooma/contracts/geolocation";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { OsmCredit } from "./OsmCredit";
+
+/** A named point of a journey before its destination: the start, or a numbered stop. */
+export interface JourneyPoint extends GeographicCoordinates {
+  readonly label: string;
+  readonly stopNumber?: number;
+}
 
 export interface OsmRasterMapProps {
   readonly latitude: number;
@@ -10,6 +17,8 @@ export interface OsmRasterMapProps {
   readonly markerSrc?: string | undefined;
   readonly failureFallback?: ReactNode;
   readonly routeGeometry?: DrivingRoute["geometry"];
+  /** Shown beside the marker, and the map opens on all of them. */
+  readonly journeyPoints?: readonly JourneyPoint[] | undefined;
 }
 
 export function DeferredOsmRasterMap(props: OsmRasterMapProps) {
