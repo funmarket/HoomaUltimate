@@ -618,6 +618,8 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "coach-control-room.css: .team-manage-header__profile",
     "teams.css: .team-discovery-visibility",
     "teams.css: .team-discovery-stack b",
+    // A marker on the map tiles, which are light in every appearance.
+    "osm-raster-map.css: .osm-track-mark--stop",
     "referee-board-card.css: .referee-board-card__hero",
     "team-match-card.css: .team-match-card",
     "team-match-card.css: .team-match-card__status",
