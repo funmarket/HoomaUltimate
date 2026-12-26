@@ -296,16 +296,15 @@ async function capture(page) {
       })),
   }));
 }
-function assertActiveFirst(row) {
-  const unrelated = row.lab.resources.filter((entry) => {
-    const path = new URL(entry.url).pathname;
-    return !path.includes("HOME_TOP") && entry.startTime < row.coldReadyMs;
-  });
-  assert.deepEqual(
-    unrelated,
-    [],
-    "Unrelated banner request started before mounted active visibility",
+/** Opening a page may read and download that page's banner only, however long it stays open. */
+function assertOnlyOpenPage(requests, placementId) {
+  const unrelated = requests.filter((entry) =>
+    entry.type === "metadata"
+      ? entry.placementId !== placementId
+      : !entry.path.includes(`/${placementId}/`),
   );
+  assert.deepEqual(unrelated, [], "Another page's banner was requested before it was opened");
+  assert.equal(requests.filter((entry) => entry.type === "metadata").length, 1);
 }
 
 // Timing policy (ENG-037). A timing gate cannot see changes smaller than its own noise (one animation
@@ -393,17 +392,19 @@ try {
     for (let iteration = 1; iteration <= 3; iteration += 1) {
       const { page, context } = await newPage();
       const row = { label, iteration, scenario: "unconstrained" };
+      const firstRequest = server.state.requests.length;
       await page.goto(server.origin, { waitUntil: "domcontentloaded" });
       row.coldReadyMs = await ready(page, "HOME_TOP");
-      // Equal observation window for the unchanged serial preparation pass in both builds.
+      // Equal observation window in both builds, long enough for any stray banner request.
       await page.waitForTimeout(5000);
+      if (label === "candidate")
+        assertOnlyOpenPage(server.state.requests.slice(firstRequest), "HOME_TOP");
       row.watchNavigationMs = await navigate(page, "/watch", "WATCH_TOP");
       row.homeNavigationMs = await navigate(page, "/", "HOME_TOP");
       // Exceed the unchanged 15-second metadata TTL in both builds.
       await page.waitForTimeout(16_000);
       row.watchAfterMetadataTtlMs = await navigate(page, "/watch", "WATCH_TOP");
       row.lab = await capture(page);
-      if (label === "candidate") assertActiveFirst(row);
       await page.screenshot({
         path: resolve(out, `${label}-${iteration}-watch.png`),
         fullPage: true,
@@ -416,22 +417,14 @@ try {
     for (let iteration = 1; iteration <= 3; iteration += 1) {
       const { page, context } = await newPage();
       const row = { label, iteration, scenario: "shared-artwork-bandwidth" };
+      const firstRequest = server.state.requests.length;
       await page.goto(server.origin, { waitUntil: "domcontentloaded" });
       row.coldReadyMs = await ready(page, "HOME_TOP");
-      // Wait for completed timing records, not as a substitute for active readiness.
-      await page.waitForFunction(
-        () =>
-          new Set(
-            performance
-              .getEntriesByType("resource")
-              .filter((entry) => new URL(entry.name).pathname.startsWith("/fixture/"))
-              .map((entry) => entry.name),
-          ).size === 11,
-        undefined,
-        { timeout: 30_000 },
-      );
+      // Requests are counted when they start, so slow artwork cannot hide a stray one.
+      await page.waitForTimeout(2000);
+      if (label === "candidate")
+        assertOnlyOpenPage(server.state.requests.slice(firstRequest), "HOME_TOP");
       row.lab = await capture(page);
-      if (label === "candidate") assertActiveFirst(row);
       assert.deepEqual(row.lab.errors, []);
       report.runs.push(row);
       await context.close();
