@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { RideDriverCard } from "@hooma/contracts/rides";
-import { CardTab, PeopleIcon, ShieldsIcon, Swoosh, WheelIcon } from "./LicenceIcons";
+import { CardTab, PeopleIcon, PlateMarks, ShieldsIcon, Swoosh, WheelIcon } from "./LicenceIcons";
 import { nameSize, oneLineSize } from "./licence-print";
 
 /** The car photo printed on the card: the front, or another side when there is no front. */
@@ -20,6 +20,7 @@ export function DriverLicence({
   readonly titleId: string;
 }) {
   const name = card.driver.displayName;
+  const plate = card.registrationPlate ?? "—";
   const face = card.displayPhotos.find((photo) => photo.slot === "FACE");
   const car = licenceCar(card);
   const known = card.vehicle.source !== "UNAVAILABLE";
@@ -87,14 +88,10 @@ export function DriverLicence({
               {["Vehicle", known ? card.vehicle.color : null].filter(Boolean).join(" · ")}
             </span>
             <span className="driver-licence__model">{model}</span>
-            {card.registrationPlate ? (
-              <span
-                className="driver-licence__plate"
-                style={printSize(oneLineSize(card.registrationPlate, 118, 22))}
-              >
-                {card.registrationPlate}
-              </span>
-            ) : null}
+            <span className="driver-licence__plate">
+              <PlateMarks />
+              <b style={printSize(oneLineSize(plate, 118, 23))}>{plate}</b>
+            </span>
           </div>
         </div>
         <p className="driver-licence__foot">HOOMA MEMBER CARD • NOT A DRIVING LICENSE</p>

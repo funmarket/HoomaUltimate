@@ -59,3 +59,11 @@ export const ShieldsIcon = () => (
     <path className="driver-licence__tick" d="M22 12l3 3 5.500-6" stroke="#0c1712" />
   </svg>
 );
+
+/** The two small marks on the plate's blue strip. */
+export const PlateMarks = () => (
+  <svg viewBox="0 0 15 35" aria-hidden="true" focusable="false">
+    <circle cx="7.500" cy="11" r="3.200" strokeDasharray="1.200 .8" />
+    <path d="M4.800 26.500v-4.200l2.700-2.100 2.700 2.100v4.200z" />
+  </svg>
+);
