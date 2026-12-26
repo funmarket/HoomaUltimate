@@ -105,22 +105,10 @@ export function ArenaPage({
           <Route path="catalogue/:challenge" element={<ChallengeTypeRoute {...visit} />} />
         </Route>
       </Route>
-      <Route element={<PassportLane {...account} />}>
+      <Route element={<BareLane {...account} />}>
         <Route path="athletes/:username" element={<PassportRoute {...visit} />} />
+        <Route path="live/:challengeId" element={<LiveChallengePage me={me} />} />
       </Route>
-      {/* The two videos fill the screen; anyone may watch, signed in or not. */}
-      <Route
-        path="live/:challengeId"
-        element={
-          accountLoading ? (
-            <AccountStatus {...account} />
-          ) : (
-            <Suspense fallback={<p role="status">Loading…</p>}>
-              <LiveChallengePage me={me} />
-            </Suspense>
-          )
-        }
-      />
       <Route path="*" element={notFound} />
     </Routes>
   );
@@ -171,8 +159,8 @@ function WithAccount(account: Account) {
   );
 }
 
-/** A Passport fills the screen, without the banner and the tabs. */
-function PassportLane(account: Account) {
+/** A Passport or a live challenge fills the screen, without the banner and the tabs. */
+function BareLane(account: Account) {
   const loading = (
     <div className="hooma-lane--content">
       <p role="status">Loading…</p>
