@@ -1,3 +1,4 @@
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { CreatedRide, RideCreation } from "../../shared/application/ride-create-once.js";
 import type {
   PublicRideOffer,
@@ -25,6 +26,8 @@ export interface RideOfferListInput {
   readonly context?: RideContext;
   readonly eventId?: string;
   readonly destinationPlaceId?: string;
+  /** Only Rides whose public destination is around this point. */
+  readonly near?: GeographicCoordinates;
   readonly from?: Date;
 }
 

@@ -3,6 +3,7 @@ import type { DrivingRoute } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { RideDepartureBasis } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
+import type { JourneyPoint } from "../maps/DeferredOsmRasterMap";
 import { DrivingJourney } from "../maps/DrivingJourney";
 import { createRideApi } from "./api";
 
@@ -16,18 +17,21 @@ type Planned = {
 const PLANNED_ROUTE_TTL_MS = 5 * 60_000;
 
 /**
- * The Offer owner's own planned route, saved origin to the public destination, through the shared
- * journey. The arrival time is based on the Offer's own
+ * The Offer owner's own planned route, saved origin through their stops to the public
+ * destination, in the shared journey. The arrival time is based on the Offer's own
  * scheduled departure when it is still ahead, never on the moment of calculation; otherwise the
  * journey says it is estimated from now. Nothing is shown when no provider or route is available.
  */
 export function RidePlannedRoute({
   offerId,
   journeyKey,
+  points,
 }: {
   readonly offerId: string;
+  /** The start and stops the route passes, marked on its map. */
+  readonly points?: readonly JourneyPoint[];
   /**
-   * Changes whenever the Offer's journey inputs (status, departure, origin, destination) change in the
+   * Changes whenever the Offer's journey inputs (status, departure, origin, stops, destination) change in the
    * page's own state, so an obsolete route is dropped without polling or a second state authority.
    */
   readonly journeyKey: string;
@@ -115,6 +119,7 @@ export function RidePlannedRoute({
             ? { departureAt: Date.parse(planned.basis.departureAt) }
             : {})}
           presentation="lite"
+          points={points}
         />
       ) : null}
       {planned?.basis.kind === "IMMEDIATE" ? (

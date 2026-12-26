@@ -20,9 +20,24 @@ function routeFeature(routeGeometry: NonNullable<OsmRasterMapProps["routeGeometr
   };
 }
 
+/** Opens the map on everything it shows. */
+function fitTo(map: MapLibreMap, points: readonly (readonly [number, number])[]) {
+  const longitudes = points.map(([longitude]) => longitude);
+  const latitudes = points.map(([, latitude]) => latitude);
+  map.fitBounds(
+    [
+      [Math.min(...longitudes), Math.min(...latitudes)],
+      [Math.max(...longitudes), Math.max(...latitudes)],
+    ],
+    { padding: 35, maxZoom: 15, duration: 0 },
+  );
+}
+
 export function OsmRasterMap(props: OsmRasterMapProps) {
   const { latitude, longitude, label, routeGeometry } = props;
   const routeMode = Boolean(routeGeometry);
+  /** A refresh brings the same points in a new list, which must not move the map again. */
+  const journeyKey = JSON.stringify(props.journeyPoints ?? []);
   const latestProps = useRef(props);
   latestProps.current = props;
   const container = useRef<HTMLDivElement>(null);
@@ -115,6 +130,27 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
   }, [latitude, longitude, label, routeMode]);
 
   useEffect(() => {
+    const map = mapInstance.current;
+    const points = latestProps.current.journeyPoints ?? [];
+    if (!map || !points.length) return;
+    const markers = points.map((point) => {
+      const element = document.createElement("span");
+      element.className = `osm-track-mark osm-track-mark--${point.stopNumber ? "stop" : "start"}`;
+      if (point.stopNumber) element.textContent = String(point.stopNumber);
+      element.setAttribute("role", "img");
+      element.setAttribute("aria-label", point.label);
+      element.title = point.label;
+      return new Marker({ element }).setLngLat([point.longitude, point.latitude]).addTo(map);
+    });
+    if (!routeMode)
+      fitTo(map, [
+        [longitude, latitude],
+        ...points.map((point) => [point.longitude, point.latitude] as const),
+      ]);
+    return () => markers.forEach((marker) => marker.remove());
+  }, [journeyKey, latitude, longitude, routeMode, retryKey, props.markerSrc]);
+
+  useEffect(() => {
     const geometry = routeGeometry;
     if (!geometry) return;
     const currentMap = mapInstance.current;
@@ -145,15 +181,7 @@ export function OsmRasterMap(props: OsmRasterMapProps) {
         });
       }
 
-      const lower: [number, number] = [longitude, latitude];
-      const upper: [number, number] = [longitude, latitude];
-      for (const [lng, lat] of geometry.coordinates) {
-        lower[0] = Math.min(lower[0], lng);
-        lower[1] = Math.min(lower[1], lat);
-        upper[0] = Math.max(upper[0], lng);
-        upper[1] = Math.max(upper[1], lat);
-      }
-      activeMap.fitBounds([lower, upper], { padding: 35, maxZoom: 15, duration: 0 });
+      fitTo(activeMap, [[longitude, latitude], ...geometry.coordinates]);
     };
 
     if (activeMap.isStyleLoaded()) updateRoute();

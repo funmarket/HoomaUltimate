@@ -49,6 +49,7 @@ import type {
 import { assertRideOfferStatusTransition } from "../../shared/domain/ride-policy.js";
 import { RideError } from "../../shared/domain/ride-error.js";
 import { requireSelectedCommunities } from "../../shared/infrastructure/ride-community-audience.js";
+import { offerDestinationNear } from "./offer-destination-near.js";
 import { readOfferStops } from "./ride-agreed-dropoff.js";
 
 export class PrismaRideOfferRepository implements RideOfferRepository {
@@ -184,6 +185,7 @@ export class PrismaRideOfferRepository implements RideOfferRepository {
         ...(input.context ? { context: input.context } : {}),
         ...(input.eventId ? { eventId: input.eventId } : {}),
         ...(input.destinationPlaceId ? { destinationPlaceId: input.destinationPlaceId } : {}),
+        ...(input.near ? offerDestinationNear(input.near) : {}),
       },
       orderBy: [{ departureAt: "asc" }, { id: "asc" }],
       take: input.limit + 1,

@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import {
   rideCommunityTargetsSchema,
+  rideNearQuerySchema,
   rideOfferCompleteSchema,
   rideOfferCreateSchema,
   rideOfferUpdateSchema,
@@ -27,7 +28,14 @@ export function createRideOfferPublicRouter({
   router.get(
     "/offers",
     asyncHandler(async (request, response) => {
-      response.json(await offers.listPublicOffers(rideListQuery(request.query)));
+      response.json(
+        await offers.listPublicOffers({
+          ...rideListQuery(request.query),
+          ...(request.query.near === undefined
+            ? {}
+            : { near: rideNearQuerySchema.parse(request.query.near) }),
+        }),
+      );
     }),
   );
 

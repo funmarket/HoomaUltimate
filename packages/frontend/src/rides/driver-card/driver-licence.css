@@ -167,12 +167,13 @@
   font-size: calc(var(--u) * 12);
 }
 
-/* The whole car, never cropped or boxed: its photo's edges dissolve into the paper. */
+/* The car fills its spot from side to side, so a tall photo gives up only its sky and ground, never the
+   car's ends. No box: the photo's edges dissolve into the paper. */
 .driver-licence__car {
   --fade: transparent, #000 5%, #000 95%, transparent;
-  justify-self: center;
-  max-width: 100%;
-  max-height: calc(var(--u) * 122);
+  width: 100%;
+  max-height: calc(var(--u) * 124);
+  object-fit: cover;
   mask:
     linear-gradient(to right, var(--fade)) intersect,
     linear-gradient(var(--fade));
