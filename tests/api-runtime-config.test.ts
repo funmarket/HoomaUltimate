@@ -78,7 +78,7 @@ test("Ride location configuration defaults to the OpenStreetMap geocoder and can
 
 test("openrouteservice is allowed in production and excludes the local gateway", () => {
   const key = "test-key-0123456789";
-  const hosted = loadApiConfig(productionEnvironment({ OPENROUTESERVICE_API_KEY: key }));
+  const hosted = loadApiConfig(productionEnvironment({ OPENROUTESERVICE_API_KEY: ` ${key}\n` }));
   assert.equal(hosted.OPENROUTESERVICE_API_KEY, key);
   assert.throws(
     () =>

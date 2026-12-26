@@ -65,6 +65,7 @@ const apiEnvironmentSchema = z
     RIDE_NOMINATIM_BASE_URL: z.string().url().default("https://nominatim.openstreetmap.org"),
     OPENROUTESERVICE_API_KEY: z
       .string()
+      .trim()
       .regex(/^[A-Za-z0-9._=+/-]{16,512}$/)
       .optional(),
     HOOMA_OSRM_GATEWAY_URL: z.string().url().optional(),
