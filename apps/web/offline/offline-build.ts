@@ -16,9 +16,9 @@ const PARTS = [
 const SHELL = [
   "/hooma-appearance.js",
   "/brand/hooma-wordmark.webp",
+  "/navigation/arena.svg",
   "/navigation/athletes-jumping-man.svg",
   "/navigation/home.svg",
-  "/navigation/hoomab.svg",
   "/navigation/play.svg",
 ];
 const FONT = /-latin(-ext)?-\d+-normal-[^/]+\.woff2$/;

@@ -139,7 +139,7 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
     assert.equal(document.documentElement.dataset.hoomaTextDirection, "rtl");
     assert.notEqual(document.documentElement.dir, "rtl", "the layout is never mirrored");
     assert.deepEqual(navLabels(), navBefore, "bottom menu keeps its labels and order");
-    assert.deepEqual(navBefore, ["Home", "Play", "Watch", "HOOMA", "Athletes"]);
+    assert.deepEqual(navBefore, ["Home", "Play", "ARENA", "Athletes", "Watch"]);
     assert.equal(Intl.DateTimeFormat().resolvedOptions().timeZone, timeZone);
     // Gateway names are BOSS's product names and stay as written.
     assert.ok(view.getByText("Teams"));

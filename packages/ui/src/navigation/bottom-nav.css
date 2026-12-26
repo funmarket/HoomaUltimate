@@ -112,31 +112,14 @@
   height: 30px;
 }
 
+.hooma-bottom-nav__mask--arena {
+  width: 30px;
+  height: 30px;
+}
+
 .hooma-bottom-nav__mask--athletes {
   width: 33px;
   height: 29px;
-}
-
-.hooma-bottom-nav__artwork {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  pointer-events: none;
-  user-select: none;
-}
-
-.hooma-bottom-nav__artwork--hooma {
-  width: 40px;
-  height: 40px;
-}
-
-.hooma-bottom-nav__item--hooma .hooma-bottom-nav__icon-shell {
-  width: 42px;
-  height: 40px;
-  color: #d0a54b;
-  border-color: transparent;
-  background: transparent;
 }
 
 .hooma-bottom-nav__item--active {
@@ -145,13 +128,6 @@
 
 .hooma-bottom-nav__item--active .hooma-bottom-nav__icon-shell {
   background: color-mix(in srgb, var(--hooma-palette-accent) 10%, transparent);
-}
-
-.hooma-bottom-nav__item--active.hooma-bottom-nav__item--hooma .hooma-bottom-nav__icon-shell {
-  color: #d0a54b;
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
 }
 
 .hooma-bottom-nav__item--active::after {
@@ -194,11 +170,6 @@
   .hooma-bottom-nav__icon-shell {
     width: 35px;
     height: 33px;
-  }
-
-  .hooma-bottom-nav__item--hooma .hooma-bottom-nav__icon-shell {
-    width: 39px;
-    height: 37px;
   }
 }
 

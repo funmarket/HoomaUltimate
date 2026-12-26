@@ -54,7 +54,7 @@ test("the four parts are pages of their own, and Back goes through them", async 
   const tabs = view.getByRole("navigation", { name: "Arena sections" });
   const current = () => tabs.querySelector('[aria-current="page"]')?.textContent;
   assert.equal(current(), "Gladiators");
-  assert.equal(view.getByRole("link", { name: "Athletes" }).getAttribute("href"), "/athletes");
+  assert.equal(view.queryByRole("link", { name: "Athletes" }), null, "Arena is a primary page");
   for (const [name, address] of [
     ["Challenges", "/arena/challenges"],
     ["Catalogue", "/arena/catalogue"],
