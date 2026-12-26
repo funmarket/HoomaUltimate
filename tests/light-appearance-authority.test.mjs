@@ -582,6 +582,8 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "page-banner.css: .page-banner__controls",
     // The approved "Plan a Trip With Me" pill is dark in both themes.
     "passport-driver-card.css: .passport-trip",
+    // The Driver Card is a printed card: its number plate keeps the blue strip in both themes.
+    "driver-licence.css: .driver-licence__plate svg",
     "pitch-detail-bookings.css: .pitch-booking-card__hero",
     "pitch-detail-bookings.css: .pitch-booking-card__crest::before",
     "pitch-detail-bookings.css: .pitch-booking-card__identity p",
