@@ -1,11 +1,15 @@
+import type { CSSProperties } from "react";
 import type { RideDriverCard } from "@hooma/contracts/rides";
-import { CarIcon, PeopleIcon, ShieldIcon, WheelIcon } from "./LicenceIcons";
+import { CardTab, PeopleIcon, ShieldsIcon, Swoosh, WheelIcon } from "./LicenceIcons";
+import { nameSize, oneLineSize } from "./licence-print";
 
 /** The car photo printed on the card: the front, or another side when there is no front. */
 export function licenceCar(card: RideDriverCard) {
   const cars = card.displayPhotos.filter((photo) => photo.slot !== "FACE");
   return cars.find((photo) => photo.slot === "FRONT") ?? cars[0];
 }
+
+const printSize = (size: number) => ({ "--size": size.toFixed(1) }) as CSSProperties;
 
 /** The HOOMA Driver Card itself. Anything unknown is shown as unknown. */
 export function DriverLicence({
@@ -15,6 +19,7 @@ export function DriverLicence({
   readonly card: RideDriverCard;
   readonly titleId: string;
 }) {
+  const name = card.driver.displayName;
   const face = card.displayPhotos.find((photo) => photo.slot === "FACE");
   const car = licenceCar(card);
   const known = card.vehicle.source !== "UNAVAILABLE";
@@ -28,26 +33,23 @@ export function DriverLicence({
     { Icon: WheelIcon, value: completedRides, label: "Completed rides" },
     { Icon: PeopleIcon, value: confirmedReturningPassengers, label: "Returning passengers" },
     {
-      Icon: ShieldIcon,
+      Icon: ShieldsIcon,
       value: completionRate === null ? null : `${completionRate}%`,
       label: "Completion rate",
     },
   ];
   return (
     <article className="driver-licence">
-      <div className="driver-licence__paper">
+      {/* A printed card reads the same way round in every language. */}
+      <div className="driver-licence__paper" dir="ltr">
         <header className="driver-licence__head">
           <span className="driver-licence__brand">
             HOOMA
-            <svg viewBox="0 0 120 14" aria-hidden="true" focusable="false">
-              <path d="M2 11C30 2 74 1 118 4C78 4 40 7 2 13Z" />
-            </svg>
+            <Swoosh />
           </span>
           <span className="driver-licence__kind">
             DRIVER CARD
-            <span className="driver-licence__tab">
-              <CarIcon />
-            </span>
+            <CardTab />
           </span>
         </header>
         <div className="driver-licence__identity">
@@ -57,14 +59,18 @@ export function DriverLicence({
             <span className="driver-licence__face" aria-hidden="true" />
           )}
           <div className="driver-licence__person">
-            <h2 id={titleId}>{card.driver.displayName}</h2>
+            <h2 id={titleId} dir="auto" style={printSize(nameSize(name))}>
+              {name}
+            </h2>
             {card.verifiedDriver ? (
               <span className="driver-licence__verified">
                 <i aria-hidden="true">✓</i> Verified Driver
               </span>
             ) : null}
             <span className="driver-licence__member">HOOMA Member</span>
-            <span className="driver-licence__handle">@{card.driver.username}</span>
+            <span className="driver-licence__handle driver-licence__line">
+              @{card.driver.username}
+            </span>
           </div>
           {car ? <img className="driver-licence__car" src={car.url} alt="Driver's car" /> : null}
         </div>
@@ -77,11 +83,17 @@ export function DriverLicence({
             </div>
           ))}
           <div className="driver-licence__vehicle">
-            <span>Vehicle</span>
-            <b>{model}</b>
-            {known && card.vehicle.color ? <span>{card.vehicle.color}</span> : null}
+            <span className="driver-licence__line">
+              {["Vehicle", known ? card.vehicle.color : null].filter(Boolean).join(" · ")}
+            </span>
+            <span className="driver-licence__model">{model}</span>
             {card.registrationPlate ? (
-              <span className="driver-licence__plate">{card.registrationPlate}</span>
+              <span
+                className="driver-licence__plate"
+                style={printSize(oneLineSize(card.registrationPlate, 118, 22))}
+              >
+                {card.registrationPlate}
+              </span>
             ) : null}
           </div>
         </div>
