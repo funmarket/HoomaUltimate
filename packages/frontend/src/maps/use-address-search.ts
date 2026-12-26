@@ -11,7 +11,7 @@ export type AddressSearch = (
   signal: AbortSignal,
 ) => Promise<readonly GeographicLocationCandidate[]>;
 
-export interface AddressSearchMessages {
+interface AddressSearchMessages {
   readonly noResults?: string | undefined;
   readonly failed?: ((reason: unknown) => string) | undefined;
 }

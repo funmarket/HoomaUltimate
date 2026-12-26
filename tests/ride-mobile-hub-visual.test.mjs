@@ -83,7 +83,10 @@ test("Drive feeds keep offers, requests, their full lists and honest empty state
 
 test("Drive home styling: one stylesheet, palette roles only, phone targets and focus", () => {
   const home = source("packages/frontend/src/rides/home/ride-home.css");
+  const tripCard = source("packages/frontend/src/rides/card/ride-trip-card.css");
   const shared = source("packages/frontend/src/rides/rides.css");
+  assert.doesNotMatch(home, /\.ride-trip-card/);
+  assert.doesNotMatch(tripCard, /#[0-9a-f]{3,8}\b|rgba?\(|!important|data-theme|data-appearance/i);
   assert.doesNotMatch(shared, /\.ride-(feature|share-|trip|home-panel|where-to)/);
   assert.doesNotMatch(home, /#[0-9a-f]{3,8}\b|rgba?\(|!important|data-theme|data-appearance/i);
   assert.match(cssRule(home, ".ride-where-to"), /min-height:\s*48px/);

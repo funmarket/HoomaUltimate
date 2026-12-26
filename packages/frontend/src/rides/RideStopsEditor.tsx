@@ -14,7 +14,7 @@ export interface RideStopDraft extends AreaSpot {
 let draftCounter = 0;
 const nextKey = () => `stop-${++draftCounter}`;
 
-export function emptyStopDraft(sequence = 0): RideStopDraft {
+function emptyStopDraft(sequence = 0): RideStopDraft {
   return {
     key: nextKey(),
     sequence,

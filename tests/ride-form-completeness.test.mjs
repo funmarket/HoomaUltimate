@@ -20,6 +20,9 @@ const requestCreatePage = (
       "request-form/RequestShareFields.tsx",
       "request-form/RequestSaved.tsx",
       "request-form/RequestPickupFields.tsx",
+      "request-form/RequestDirection.tsx",
+      "request-form/RequestRoute.tsx",
+      "request-form/request-problem.ts",
     ].map((file) => readFile(`packages/frontend/src/rides/${file}`, "utf8")),
   )
 ).join("\n");
@@ -230,7 +233,7 @@ test("HOOMA Places is a GENERAL request shortcut with Ride To and Pick Up From m
   assert.ok(requestCreatePage.includes('"Ride To HOOMA Places"'));
   assert.ok(requestCreatePage.includes('"Pick Up From HOOMA Places"'));
   // Ride To: destination is preset to an approved place and the type selector is hidden.
-  assert.ok(requestCreatePage.includes("destinationPolicy={destinationPolicy}"));
+  assert.ok(requestCreatePage.includes("destinationPolicy={"));
   assert.ok(requestCreatePage.includes('"placeOrEvent"'));
   assert.ok(destinationFields.includes('destinationPolicy === "placeOrEvent"'));
   // Pick Up From: one approved-place pickup selector replaces the free pickup area and map picker.
@@ -251,9 +254,8 @@ test("Match Day Ride offers To The Game and Off The Game with restricted place c
     featureGrid.includes('href: "/rides/request?context=MATCHDAY&shortcut=match-day"'),
     "Match Day Ride must link to the existing MATCHDAY request form with its shortcut",
   );
-  assert.ok(requestCreatePage.includes('label="Match Day direction"'));
-  assert.ok(requestCreatePage.includes('{ id: "TO", title: "To The Game" }'));
-  assert.ok(requestCreatePage.includes('{ id: "FROM", title: "Off The Game" }'));
+  assert.ok(requestCreatePage.includes('"Match Day direction"'));
+  assert.ok(requestCreatePage.includes('{ TO: "To The Game", FROM: "Off The Game" }'));
   assert.ok(requestCreatePage.includes('{ id: "PLACE", title: "HOOMA Pitches" }'));
   assert.ok(requestCreatePage.includes('{ id: "EVENT", title: "Watch football event" }'));
   assert.ok(requestCreatePage.includes('{ id: "MANUAL", title: "Stadium" }'));

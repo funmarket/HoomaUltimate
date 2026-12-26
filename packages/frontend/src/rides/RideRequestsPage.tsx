@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import type { PublicRideRequest } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
 import { createRideApi } from "./api";
-import { RideRequestTripCard } from "./home/RideRequestTripCard";
+import { RideRequestTripCard } from "./card/RideRequestTripCard";
 import { RidePageHead } from "./RidePageHead";
 import { contextQuery, rideContextFromQuery } from "./RideContextSelector";
 import { useRideDiscoveryList } from "./useRideDiscoveryList";

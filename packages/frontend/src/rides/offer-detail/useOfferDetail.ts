@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   PublicRideOffer,
-  PublicRideMapLocation,
   RideMeetingPoint,
   RideOfferForOwner,
   RideParticipation,
@@ -9,7 +8,6 @@ import type {
 } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../../context";
 import { useIdentityScope } from "../../identity-scope";
-import { HoomaApiError } from "../../http";
 import { createRideApi } from "../api";
 import { readOfferDetail, isExpectedMeetingPointMiss } from "../ride-private";
 import { errorMessage } from "../ride-view-model";
@@ -18,6 +16,11 @@ import {
   isCurrentRideOperation,
   startRideLifecycleRefresh,
 } from "../ride-discovery-refresh";
+import { readMeetingAccess } from "./meeting-access";
+import { useOfferActions } from "./useOfferActions";
+import { useOfferMapLocation } from "./useOfferMapLocation";
+import { useOfferPhoto } from "./useOfferPhoto";
+import { useSeatRequest } from "./useSeatRequest";
 
 export type OfferDetail = ReturnType<typeof useOfferDetail>;
 
@@ -27,7 +30,6 @@ export function useOfferDetail(offerId: string) {
   const accountId = useIdentityScope();
   const api = useMemo(() => createRideApi(transport), [transport]);
   const [offer, setOffer] = useState<PublicRideOffer | null>(null);
-  const [mapLocation, setMapLocation] = useState<PublicRideMapLocation | null>(null);
   const [ownerOffer, setOwnerOffer] = useState<RideOfferForOwner | null>(null);
   const [hasAuthorizedHistory, setHasAuthorizedHistory] = useState(false);
   const [canJoin, setCanJoin] = useState(false);
@@ -36,14 +38,6 @@ export function useOfferDetail(offerId: string) {
   const [passengerMeetingPoint, setPassengerMeetingPoint] = useState<RideMeetingPoint | null>(null);
   const [driverMeetingPoint, setDriverMeetingPoint] = useState<RideMeetingPoint | null>(null);
   const [privateOrigin, setPrivateOrigin] = useState<RidePrivateLocation | null>(null);
-  const [seatCount, setSeatCount] = useState("1");
-  // "" is the Ride destination; otherwise the sequence of a declared stop.
-  const [dropoffSelection, setDropoffSelection] = useState<{
-    readonly offerId: string;
-    readonly accountId: string | null | undefined;
-    readonly termsVersion: number;
-    readonly sequence: string;
-  } | null>(null);
   const [meetingParticipationId, setMeetingParticipationId] = useState("");
   const selectedMeetingParticipationId = useRef("");
   const offerContextId = useRef(offerId);
@@ -52,20 +46,6 @@ export function useOfferDetail(offerId: string) {
   liveAccountId.current = accountId;
   const privateOperationGeneration = useRef(0);
   const offerRefreshGeneration = useRef(0);
-  const bookingOperationGeneration = useRef(0);
-  const bookingScope = `${offerId}:${accountId ?? "anonymous"}:${offer?.id === offerId ? offer.termsVersion : "loading"}`;
-  const bookingScopeRef = useRef(bookingScope);
-  if (bookingScopeRef.current !== bookingScope) {
-    bookingScopeRef.current = bookingScope;
-    bookingOperationGeneration.current++;
-  }
-  const dropoff =
-    offer?.id === offerId &&
-    dropoffSelection?.offerId === offerId &&
-    dropoffSelection.accountId === accountId &&
-    dropoffSelection.termsVersion === offer.termsVersion
-      ? dropoffSelection.sequence
-      : "";
   const privateAuthorizationKey = useRef("");
   const driverDraftDirty = useRef(false);
   const passengerMeetingPointParticipationId = useRef("");
@@ -80,18 +60,21 @@ export function useOfferDetail(offerId: string) {
   const [memberError, setMemberError] = useState("");
   const [notice, setNotice] = useState("");
   const [refreshToken, setRefreshToken] = useState(0);
-  const [photoRevision, setPhotoRevision] = useState(0);
-  const [authorizedPhotoUrl, setAuthorizedPhotoUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDropoffSelection((current) =>
-      current?.offerId === offerId &&
-      current.accountId === accountId &&
-      current.termsVersion === offer?.termsVersion
-        ? current
-        : null,
-    );
-  }, [accountId, offer?.termsVersion, offerId]);
+  const refresh = () => setRefreshToken((value) => value + 1);
+  const feedback = { setBusy, setMemberError, setNotice };
+  const mapLocation = useOfferMapLocation(api, offerId, refreshToken);
+  const photo = useOfferPhoto({ api, offer, setOffer, authorized: hasAuthorizedHistory });
+  const seatRequest = useSeatRequest({
+    api,
+    offer,
+    offerId,
+    accountId,
+    canJoin,
+    feedback,
+    refresh,
+    onRequested: setMyParticipation,
+  });
+  const actions = useOfferActions({ api, offer, ownerOffer, offerId, feedback, refresh });
 
   useEffect(() => startRideLifecycleRefresh(() => setRefreshToken((value) => value + 1)), []);
 
@@ -101,45 +84,6 @@ export function useOfferDetail(offerId: string) {
     const timer = window.setTimeout(() => setRefreshToken((value) => value + 1), delay);
     return () => window.clearTimeout(timer);
   }, [offer?.departureAt, offer?.status]);
-
-  useEffect(() => {
-    if (!hasAuthorizedHistory || !offer?.hasVehiclePhoto) {
-      setAuthorizedPhotoUrl(null);
-      return;
-    }
-    let active = true;
-    let objectUrl: string | null = null;
-    void api
-      .getAuthorizedOfferPhoto(offer.id)
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setAuthorizedPhotoUrl(objectUrl);
-      })
-      .catch(() => {
-        if (active) setAuthorizedPhotoUrl(null);
-      });
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [api, hasAuthorizedHistory, offer?.hasVehiclePhoto, offer?.id, photoRevision]);
-
-  useEffect(() => {
-    let active = true;
-    setMapLocation(null);
-    void api
-      .getOfferMapLocation(offerId)
-      .then((location) => {
-        if (active) setMapLocation(location);
-      })
-      .catch(() => {
-        if (active) setMapLocation(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [api, offerId, refreshToken]);
 
   useEffect(() => {
     let active = true;
@@ -160,7 +104,6 @@ export function useOfferDetail(offerId: string) {
       offerContextId.current = offerId;
       offerContextAccountId.current = accountId;
       privateOperationGeneration.current++;
-      bookingOperationGeneration.current++;
       privateAuthorizationKey.current = "";
       driverReadAllowed.current = false;
       driverWriteAllowed.current = false;
@@ -171,8 +114,6 @@ export function useOfferDetail(offerId: string) {
       setCanJoin(false);
       setSignedOut(false);
       setMyParticipation(null);
-      setDropoffSelection(null);
-      setSeatCount("1");
       setBusy(false);
       setHasAuthorizedHistory(false);
       passengerMeetingPointParticipationId.current = "";
@@ -215,24 +156,12 @@ export function useOfferDetail(offerId: string) {
           setError(readError || "Ride offer not found or unavailable");
           return;
         }
-        const departureFuture = Date.parse(visibleOffer.departureAt) > Date.now();
-        const activeStatus = ["OPEN", "FULL"].includes(visibleOffer.status);
-        // Same rule as the API: an accepted seat keeps its private coordination while the Offer is
-        // OPEN/FULL/DEPARTED, whatever the clock says. Only writing the meeting point needs a future pickup.
-        const meetingReadEligible = activeStatus || visibleOffer.status === "DEPARTED";
-        const accepted =
-          privateOffer?.participations.filter(
-            (participation) => participation.status === "ACCEPTED",
-          ) ?? [];
-        const previousSelection = selectedMeetingParticipationId.current;
-        const selected = previousSelection
-          ? (accepted.find((participation) => participation.id === previousSelection) ?? null)
-          : (accepted[0] ?? null);
-        const canDriverRead = Boolean(privateOffer && meetingReadEligible && selected);
-        const canDriverWrite = Boolean(privateOffer && activeStatus && departureFuture && selected);
-        const canPassengerRead = Boolean(
-          restoredParticipation?.status === "ACCEPTED" && meetingReadEligible,
-        );
+        const { selected, canDriverRead, canDriverWrite, canPassengerRead } = readMeetingAccess({
+          offer: visibleOffer,
+          ownerOffer: privateOffer,
+          participation: restoredParticipation,
+          previousSelection: selectedMeetingParticipationId.current,
+        });
         const authKey = [
           offerId,
           privateOffer ? "driver" : "viewer",
@@ -350,97 +279,6 @@ export function useOfferDetail(offerId: string) {
     };
   }, [api, meetingParticipationId, refreshToken]);
 
-  async function requestSeat(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (
-      !offer ||
-      !canJoin ||
-      offer.status !== "OPEN" ||
-      Date.parse(offer.departureAt) <= Date.now() ||
-      !Number.isInteger(Number(seatCount)) ||
-      Number(seatCount) < 1 ||
-      Number(seatCount) > offer.availableSeats
-    )
-      return;
-    const requestScope = bookingScopeRef.current;
-    const requestGeneration = ++bookingOperationGeneration.current;
-    const isCurrentRequest = () =>
-      bookingScopeRef.current === requestScope &&
-      bookingOperationGeneration.current === requestGeneration;
-    setBusy(true);
-    setMemberError("");
-    setNotice("");
-    try {
-      const participation = await api.requestParticipation(offerId, {
-        seatCount: Number(seatCount),
-        termsVersion: offer.termsVersion,
-        ...(dropoff !== "" ? { dropoffSequence: Number(dropoff) } : {}),
-      });
-      if (!isCurrentRequest()) return;
-      setMyParticipation(participation);
-      setNotice(
-        "Ride participation requested. The driver must accept before exact meeting details are visible.",
-      );
-    } catch (reason) {
-      if (!isCurrentRequest()) return;
-      if (reason instanceof HoomaApiError && reason.code === "RIDE_OFFER_TERMS_CHANGED") {
-        // The Ride changed after it was opened: show the new terms and let the passenger choose again.
-        setDropoffSelection(null);
-        setRefreshToken((value) => value + 1);
-      }
-      setMemberError(protectedError(reason, "Unable to request this Ride"));
-    } finally {
-      if (isCurrentRequest()) setBusy(false);
-    }
-  }
-
-  function selectDropoff(sequence: string) {
-    if (!offer || offer.id !== offerId || sequence === "") {
-      setDropoffSelection(null);
-      return;
-    }
-    setDropoffSelection({ offerId, accountId, termsVersion: offer.termsVersion, sequence });
-  }
-
-  async function setParticipationStatus(
-    participation: RideParticipation,
-    action: "accept" | "reject" | "cancel" | "pickup" | "clear-pickup" | "complete",
-  ) {
-    if (
-      action === "accept" &&
-      (!offer ||
-        offer.status !== "OPEN" ||
-        Date.parse(offer.departureAt) <= Date.now() ||
-        participation.seatCount > offer.availableSeats)
-    )
-      return;
-    setBusy(true);
-    setMemberError("");
-    setNotice("");
-    try {
-      if (action === "accept") await api.acceptParticipation(offerId, participation.id);
-      if (action === "reject") await api.rejectParticipation(offerId, participation.id);
-      if (action === "cancel") await api.cancelParticipation(offerId, participation.id);
-      if (action === "pickup") await api.confirmPickup(offerId, participation.id);
-      if (action === "clear-pickup") await api.clearPickup(offerId, participation.id);
-      if (action === "complete") await api.completeJourney(offerId, participation.id);
-      setRefreshToken((value) => value + 1);
-      setNotice(
-        action === "pickup"
-          ? "Pickup confirmed."
-          : action === "clear-pickup"
-            ? "Pickup confirmation removed."
-            : action === "complete"
-              ? "Your journey has ended."
-              : `Participation ${action === "accept" ? "accepted" : action === "reject" ? "rejected" : "cancelled"}.`,
-      );
-    } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to update participation"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function saveMeetingPoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
@@ -487,60 +325,6 @@ export function useOfferDetail(offerId: string) {
     }
   }
 
-  // Before pickup the driver may confirm or cancel an open Offer. After pickup time only an Offer that
-  // still carries an accepted seat stays open for that (the Worker expires the others).
-  const driverCanActOnOpenOffer = Boolean(
-    offer &&
-    ownerOffer &&
-    ["OPEN", "FULL"].includes(offer.status) &&
-    (Date.parse(offer.departureAt) > Date.now() ||
-      ownerOffer.participations.some((participation) => participation.status === "ACCEPTED")),
-  );
-
-  async function cancelOffer() {
-    if (!driverCanActOnOpenOffer) return;
-    setBusy(true);
-    setMemberError("");
-    setNotice("");
-    try {
-      await api.cancelOffer(offerId);
-      setRefreshToken((value) => value + 1);
-      setNotice("Ride offer cancelled.");
-    } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to cancel Ride offer"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function changeOfferStatus(action: "depart" | "complete" | "end-early") {
-    if (
-      !offer ||
-      (action === "depart" && !driverCanActOnOpenOffer) ||
-      (action !== "depart" && (!ownerOffer || offer.status !== "DEPARTED"))
-    )
-      return;
-    setBusy(true);
-    setMemberError("");
-    setNotice("");
-    try {
-      if (action === "depart") await api.departOffer(offerId);
-      else await api.completeOffer(offerId, { early: action === "end-early" });
-      setRefreshToken((value) => value + 1);
-      setNotice(
-        action === "depart"
-          ? "Departure confirmed."
-          : action === "end-early"
-            ? "Ride ended early."
-            : "Ride marked completed.",
-      );
-    } catch (reason) {
-      setMemberError(protectedError(reason, "Unable to update Ride status"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const acceptedParticipations =
     ownerOffer?.participations.filter((participation) => participation.status === "ACCEPTED") ?? [];
   /** Before pickup time: the Offer still takes bookings, a photo and a changed meeting point. */
@@ -573,11 +357,6 @@ export function useOfferDetail(offerId: string) {
     setMeetingLabel(location?.label ?? "");
   }
 
-  function changeVehiclePhoto(hasPhoto: boolean) {
-    setOffer((current) => (current ? { ...current, hasVehiclePhoto: hasPhoto } : current));
-    setPhotoRevision((value) => value + 1);
-  }
-
   return {
     accountId,
     offer,
@@ -587,22 +366,14 @@ export function useOfferDetail(offerId: string) {
     error,
     notice,
     memberError,
-    retry: () => setRefreshToken((value) => value + 1),
+    retry: refresh,
     beforeDeparture,
-    vehiclePhotoUrl:
-      offer && offer.hasVehiclePhoto
-        ? hasAuthorizedHistory
-          ? authorizedPhotoUrl
-          : `${api.offerPhotoUrl(offer.id)}?v=${photoRevision}`
-        : null,
-    changeVehiclePhoto,
+    vehiclePhotoUrl: photo.url,
+    changeVehiclePhoto: photo.change,
     privateOrigin,
     mapLocation,
     mapPreviewUrl: api.offerMapPreviewUrl(offerId),
-    driverCanActOnOpenOffer,
-    changeOfferStatus,
-    cancelOffer,
-    setParticipationStatus,
+    ...actions,
     meetingPoint: {
       passengers: acceptedParticipations,
       participationId: meetingParticipationId,
@@ -619,11 +390,7 @@ export function useOfferDetail(offerId: string) {
       canJoin,
       signedOut,
       signInHref: authenticationHref(`/rides/offers/${encodeURIComponent(offerId)}`),
-      seatCount,
-      setSeatCount,
-      dropoff,
-      selectDropoff,
-      requestSeat,
+      ...seatRequest,
     },
   };
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
-export interface RideTab<K extends string> {
+interface RideTab<K extends string> {
   readonly key: K;
   readonly label: string;
 }

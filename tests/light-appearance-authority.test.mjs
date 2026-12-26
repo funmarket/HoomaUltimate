@@ -246,19 +246,12 @@ test("Community artwork keeps stable foregrounds while visibility controls read 
   assert.ok(contrastRatio("#f7f7f7", "#070808") >= 4.5);
 });
 
-test("HOOMA Now Ride detail uses the same readable roles in each theme", async () => {
+test("HOOMA Now cards use the same readable roles in each theme", async () => {
   const css = await featureCss("discovery/hooma-now.css");
   for (const [selector, prop, role] of [
     [".hooma-now-card", "--now-accent", "--hooma-palette-accent"],
     ['.hooma-now-card[data-tone="green"]', "--now-accent", "--app-positive"],
     ['.hooma-now-card[data-tone="orange"]', "--now-accent", "--app-warning"],
-    [".hooma-now-ride-detail__avatar", "background", "--hooma-palette-raised"],
-    [".hooma-now-ride-detail__requester small", "color", "--hooma-palette-muted"],
-    [".hooma-now-ride-detail__state.is-error", "color", "--hooma-palette-danger"],
-    [".hooma-now-ride-detail__state.is-success", "color", "--app-positive"],
-    [".hooma-now-ride-detail__whistle label > span", "color", "--hooma-palette-text"],
-    [".hooma-now-ride-detail__whistle > small", "color", "--hooma-palette-muted"],
-    [".hooma-now-ride-detail__whistle > small.is-over", "color", "--hooma-palette-danger"],
   ]) {
     assertLightRole(css, selector, prop, `var(${role})`);
   }

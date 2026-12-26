@@ -7,7 +7,7 @@ import { contextQuery } from "../RideContextSelector";
 import { RideOfferCard } from "../RideOfferCard";
 import { RideTabs, rideTabPanel } from "../RideTabs";
 import { useRideText } from "../use-ride-text";
-import { RideRequestTripCard } from "./RideRequestTripCard";
+import { RideRequestTripCard } from "../card/RideRequestTripCard";
 import { useNextRide } from "./useNextRide";
 
 type Feed = "offers" | "requests";

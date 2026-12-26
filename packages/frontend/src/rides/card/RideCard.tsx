@@ -3,7 +3,7 @@ import { Calendar, CarFront, Clock, UsersRound } from "lucide-react";
 import type { StatusTone } from "../mine/ride-mine-model";
 
 /** "Today, Jan 27", or the weekday when it is another day. */
-export function rideDayLabel(value: string, now = Date.now()): string {
+function rideDayLabel(value: string, now = Date.now()): string {
   const date = new Date(value);
   const day = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
   return date.toDateString() === new Date(now).toDateString()
