@@ -75,10 +75,10 @@
 
 .driver-licence__identity {
   display: grid;
-  grid-template-columns: calc(var(--u) * 118) minmax(0, 1fr) calc(var(--u) * 164);
-  gap: calc(var(--u) * 16);
+  grid-template-columns: calc(var(--u) * 118) minmax(0, 1fr) calc(var(--u) * 174);
+  gap: calc(var(--u) * 14);
   align-items: center;
-  padding-inline: calc(var(--u) * 22) calc(var(--u) * 14);
+  padding-inline: calc(var(--u) * 22) calc(var(--u) * 8);
 }
 
 .driver-licence__face {
@@ -167,11 +167,15 @@
   font-size: calc(var(--u) * 12);
 }
 
+/* The whole car, never cropped or boxed: its photo's edges dissolve into the paper. */
 .driver-licence__car {
-  width: 100%;
-  height: calc(var(--u) * 108);
-  border-radius: calc(var(--u) * 12);
-  object-fit: cover;
+  --fade: transparent, #000 5%, #000 95%, transparent;
+  justify-self: center;
+  max-width: 100%;
+  max-height: calc(var(--u) * 122);
+  mask:
+    linear-gradient(to right, var(--fade)) intersect,
+    linear-gradient(var(--fade));
 }
 
 .driver-licence__record {
