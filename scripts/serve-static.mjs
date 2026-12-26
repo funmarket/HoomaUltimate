@@ -67,7 +67,9 @@ function cacheControlFor(file) {
     return "public, max-age=31536000, immutable";
   }
 
-  return "public, max-age=0, must-revalidate";
+  // Browsers check every time; a CDN may answer that check itself for a day. Its copy is
+  // also cleared by the Web service's "purge all on deploy" setting.
+  return "public, max-age=0, s-maxage=86400, must-revalidate";
 }
 
 function proxyApi(request, response) {
