@@ -208,7 +208,9 @@ export function HoomaShell({
                 : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`,
             )
           }
-          onMenuOpen={() => void loadAccountAuthority()}
+          onMenuOpen={() => {
+            if (me) void loadAccountAuthority();
+          }}
           {...(!hasTelegramIdentity ? { onSignOut: () => void signOut() } : {})}
         />
       ) : null}
