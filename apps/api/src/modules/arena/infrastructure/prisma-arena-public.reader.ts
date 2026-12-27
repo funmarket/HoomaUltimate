@@ -1,55 +1,143 @@
 import type { AthletesSport } from "@hooma/contracts/athletes";
-import type { PrismaClient } from "@hooma/database";
+import { ARENA_RULE_SET_IDS, arenaRules } from "@hooma/contracts/arena";
+import { Prisma, type PrismaClient } from "@hooma/database";
 import type { ArenaPublicReader } from "../application/arena-public.reader.js";
 import { decodeCursor, encodeCursor } from "./arena-cursor.js";
+
+/** Everything a Gladiator card shows of an athlete that Arena owns. */
+const CARD = {
+  userId: true,
+  nickname: true,
+  sports: { select: { sport: true }, orderBy: { sport: "asc" } },
+  user: {
+    select: {
+      arenaAthletePassport: {
+        select: { photoMediaId: true, publishedAt: true, cardLinked: true },
+      },
+    },
+  },
+} satisfies Prisma.ArenaEnrollmentSelect;
+
+const cardOf = (row: Prisma.ArenaEnrollmentGetPayload<{ select: typeof CARD }>) => ({
+  userId: row.userId,
+  nickname: row.nickname,
+  sports: row.sports.map((one) => one.sport as AthletesSport),
+  photoMediaId: row.user.arenaAthletePassport?.photoMediaId ?? null,
+  passportOpen: Boolean(
+    row.user.arenaAthletePassport?.publishedAt && row.user.arenaAthletePassport.cardLinked,
+  ),
+});
+
+const SHOWN = { withdrawnAt: null, shownAt: { not: null } } as const;
+/** A result everyone may know: both made it public, and it is confirmed. */
+const PUBLIC_RESULT = {
+  visibility: "PUBLIC",
+  status: "COMPLETED",
+  resultProposals: { some: { status: "CONFIRMED" } },
+} satisfies Prisma.ArenaChallengeWhereInput;
+/** Where the lower score wins. */
+const TIMED = ARENA_RULE_SET_IDS.filter((ruleSet) => arenaRules(ruleSet).measure === "TIME");
 
 export class PrismaArenaPublicReader implements ArenaPublicReader {
   constructor(private readonly database: PrismaClient) {}
 
-  async listAthletes({ sport, cursor, limit }: Parameters<ArenaPublicReader["listAthletes"]>[0]) {
+  async listAthletes({
+    sport,
+    search,
+    cursor,
+    limit,
+  }: Parameters<ArenaPublicReader["listAthletes"]>[0]) {
     const after = cursor ? decodeCursor(cursor) : null;
     if (cursor && !after) return { rows: [], nextCursor: null };
     const found = await this.database.arenaEnrollment.findMany({
       where: {
-        withdrawnAt: null,
-        shownAt: { not: null },
+        ...SHOWN,
         ...(sport && { sports: { some: { sport } } }),
-        ...(after && {
-          OR: [{ shownAt: { lt: after.at } }, { shownAt: after.at, id: { lt: after.id } }],
-        }),
+        AND: [
+          search
+            ? {
+                OR: [
+                  { userId: { in: [...search.userIds] } },
+                  { nickname: { contains: search.text, mode: "insensitive" } },
+                ],
+              }
+            : {},
+          after
+            ? { OR: [{ shownAt: { lt: after.at } }, { shownAt: after.at, id: { lt: after.id } }] }
+            : {},
+        ],
       },
       orderBy: [{ shownAt: "desc" }, { id: "desc" }],
       take: limit + 1,
-      select: {
-        id: true,
-        userId: true,
-        nickname: true,
-        shownAt: true,
-        sports: { select: { sport: true }, orderBy: { sport: "asc" } },
-        user: {
-          select: {
-            arenaAthletePassport: {
-              select: { photoMediaId: true, publishedAt: true, cardLinked: true },
-            },
-          },
-        },
-      },
+      select: { ...CARD, id: true, shownAt: true },
     });
     const page = found.slice(0, limit);
     const last = page.at(-1);
     return {
-      rows: page.map((row) => ({
-        userId: row.userId,
-        nickname: row.nickname,
-        sports: row.sports.map((one) => one.sport as AthletesSport),
-        photoMediaId: row.user.arenaAthletePassport?.photoMediaId ?? null,
-        passportOpen: Boolean(
-          row.user.arenaAthletePassport?.publishedAt && row.user.arenaAthletePassport.cardLinked,
-        ),
-      })),
+      rows: page.map(cardOf),
       nextCursor:
         found.length > limit && last?.shownAt ? encodeCursor(last.shownAt, last.id) : null,
     };
+  }
+
+  async listWinners({ since, limit }: Parameters<ArenaPublicReader["listWinners"]>[0]) {
+    const totals = await this.database.$queryRaw<
+      { userId: string; wins: number; losses: number; played: number }[]
+    >(Prisma.sql`
+      WITH result AS (
+        SELECT DISTINCT ON (c."id")
+          c."challengerUserId", c."challengedUserId",
+          COALESCE(p."respondedAt", p."createdAt") AS "at",
+          SIGN(p."challengerRepetitions" - p."challengedRepetitions")
+            * CASE WHEN c."ruleSet"::text IN (${Prisma.join(TIMED)}) THEN -1 ELSE 1 END AS "lead"
+        FROM "ArenaChallenge" c
+        JOIN "ArenaChallengeResultProposal" p
+          ON p."challengeId" = c."id" AND p."status" = 'CONFIRMED'
+        WHERE c."visibility" = 'PUBLIC' AND c."status" = 'COMPLETED'
+        ORDER BY c."id", p."revision" DESC
+      ), side AS (
+        SELECT "challengerUserId" AS "userId", "lead", "at" FROM result
+        UNION ALL
+        SELECT "challengedUserId", -"lead", "at" FROM result
+      )
+      SELECT s."userId",
+        COUNT(*) FILTER (WHERE s."lead" > 0)::int AS "wins",
+        COUNT(*) FILTER (WHERE s."lead" < 0)::int AS "losses",
+        COUNT(*)::int AS "played"
+      FROM side s
+      JOIN "ArenaEnrollment" e
+        ON e."userId" = s."userId" AND e."withdrawnAt" IS NULL AND e."shownAt" IS NOT NULL
+      ${since ? Prisma.sql`WHERE s."at" >= ${since}` : Prisma.empty}
+      GROUP BY s."userId"
+      HAVING COUNT(*) FILTER (WHERE s."lead" > 0) > 0
+      ORDER BY COUNT(*) FILTER (WHERE s."lead" > 0)::numeric / COUNT(*) DESC, "wins" DESC, s."userId"
+      LIMIT ${limit}
+    `);
+    const found = await this.database.arenaEnrollment.findMany({
+      where: { ...SHOWN, userId: { in: totals.map(({ userId }) => userId) } },
+      select: CARD,
+    });
+    const cards = new Map(found.map((row) => [row.userId, cardOf(row)]));
+    return totals.flatMap((total) => {
+      const card = cards.get(total.userId);
+      return card ? [{ ...card, ...total }] : [];
+    });
+  }
+
+  async listUnranked(limit: number) {
+    const found = await this.database.arenaEnrollment.findMany({
+      where: {
+        ...SHOWN,
+        user: {
+          arenaChallengesCreated: { none: PUBLIC_RESULT },
+          arenaChallengesReceived: { none: PUBLIC_RESULT },
+        },
+      },
+      orderBy: [{ shownAt: "desc" }, { id: "desc" }],
+      take: limit,
+      select: CARD,
+    });
+    return found.map(cardOf);
   }
 
   async listPassports({

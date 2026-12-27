@@ -1,4 +1,4 @@
-/* What the lists inside Arena share: headings, rows, the sport filter and plain notes. */
+/* What the lists inside Arena share: headings, rows, chips and plain notes. */
 .arena-heading {
   margin: 0 0 8px;
   color: var(--hooma-palette-text);
@@ -47,23 +47,6 @@
 
 .arena-join {
   margin-inline-start: -12px;
-}
-
-/* Sports to look for, on one line that slides. */
-.arena-filter {
-  display: flex;
-  gap: 4px;
-  margin: 0 -12px 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.arena-filter::-webkit-scrollbar {
-  display: none;
-}
-
-.arena-filter > .hooma-touch-action {
-  flex: none;
 }
 
 .arena-note {

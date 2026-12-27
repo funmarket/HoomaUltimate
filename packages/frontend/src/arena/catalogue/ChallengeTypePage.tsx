@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ARENA_RULE_SET_IDS, arenaRules, type ArenaRuleSet } from "@hooma/contracts/arena";
-import { sportLabel } from "../../athletes/sports";
 import { useHoomaFrontend } from "../../context";
 import { arenaPath, challengeSlug } from "../arena-path";
+import { arenaSport } from "../arena-sport";
 import { amountsText, challengeName, challengeRule } from "../challenges/arena-challenge-text";
 import { PublicChallenges } from "../challenges/PublicChallenges";
 import { GladiatorWall } from "../gladiators/GladiatorWall";
@@ -17,12 +17,12 @@ export function ChallengeTypeRoute(visit: ArenaVisit) {
   const ruleSet = ARENA_RULE_SET_IDS.find((id) => challengeSlug(id) === challenge);
   if (ruleSet) return <ChallengeTypePage key={ruleSet} ruleSet={ruleSet} {...visit} />;
   return (
-    <>
-      <p role="alert">This challenge is not in the Catalogue.</p>
+    <div className="arena-canvas">
+      <p role="alert">Arena has no such challenge.</p>
       <Link className="hooma-back-link" to={arenaPath.catalogue()}>
         All challenges
       </Link>
-    </>
+    </div>
   );
 }
 
@@ -44,9 +44,9 @@ function ChallengeTypePage({ ruleSet, ...visit }: ArenaVisit & { readonly ruleSe
       sport={sport}
       mySports={[sport]}
       ruleSet={ruleSet}
-      empty={`No one shown for ${sportLabel(sport)} yet.`}
+      empty={`No one shown for ${arenaSport(sport)} yet.`}
       above={(begin) => (
-        <>
+        <div className="arena-canvas">
           <section className="challenge-type" aria-labelledby="challenge-title">
             <Link className="hooma-back-link" to={arenaPath.catalogue()}>
               All challenges
@@ -71,9 +71,13 @@ function ChallengeTypePage({ ruleSet, ...visit }: ArenaVisit & { readonly ruleSe
             )}
           </section>
           <h2 className="arena-heading">Athletes</h2>
-        </>
+        </div>
       )}
-      below={<PublicChallenges title="Public challenges" ruleSet={ruleSet} />}
+      below={
+        <div className="arena-canvas">
+          <PublicChallenges title="Public challenges" ruleSet={ruleSet} />
+        </div>
+      }
     />
   );
 }

@@ -10,7 +10,7 @@ export function CatalogueSection() {
   return (
     <section aria-labelledby="catalogue-title">
       <h2 className="arena-heading" id="catalogue-title">
-        Catalogue
+        {ARENA_RULE_SET_IDS.length} types
       </h2>
       <ul className="arena-rows">
         {ARENA_RULE_SET_IDS.map((ruleSet) => (

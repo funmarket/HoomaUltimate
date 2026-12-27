@@ -68,8 +68,8 @@ test("Challenges shows yours first, then everyone's without yours again", async 
   assert.deepEqual(
     view
       .getByRole("navigation", { name: "Arena sections" })
-      .textContent?.match(/Gladiators|Challenges|Catalogue|Training/g),
-    ["Gladiators", "Challenges", "Catalogue", "Training"],
+      .textContent?.match(/Gladiators|Battles|Ranks|Train/g),
+    ["Gladiators", "Battles", "Ranks", "Train"],
   );
   const mine = await view.findByRole("region", { name: "My challenges" });
   await rtl.within(mine).findByText("BO");
@@ -104,7 +104,7 @@ test("a guest sees only what is public, and a failed public list leaves yours wo
 
 test("a challenge has its own page, and Back returns to the catalogue", async () => {
   const { view, rtl, asked, path, back } = await open(me, "/arena/catalogue");
-  const list = await view.findByRole("region", { name: "Catalogue" });
+  const list = await view.findByRole("region", { name: "8 types" });
   assert.equal(rtl.within(list).getAllByRole("link").length, 8);
   rtl.fireEvent.click(rtl.within(list).getByRole("link", { name: /^Run/ }));
   assert.equal(path(), "/arena/catalogue/run");
@@ -115,7 +115,7 @@ test("a challenge has its own page, and Back returns to the catalogue", async ()
   assert.ok(asked.some((url) => url.includes("/athletes?sport=RUNNING")));
   assert.ok(asked.some((url) => url.includes("/challenges?ruleSet=RUN_V1")));
 
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Challenge BO" }));
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Duel BO" }));
   assert.equal(
     ((await view.findByRole("radio", { name: "Run" })) as HTMLInputElement).checked,
     true,
@@ -128,20 +128,20 @@ test("a challenge has its own page, and Back returns to the catalogue", async ()
   rtl.fireEvent.click(view.getByRole("button", { name: "Back" }));
 
   back();
-  await view.findByRole("region", { name: "Catalogue" });
+  await view.findByRole("region", { name: "8 types" });
   assert.equal(path(), "/arena/catalogue");
   rtl.cleanup();
 });
 
 test("a guest's challenge from the catalogue comes back to that challenge", async () => {
   const { view, rtl } = await open(null, "/arena/catalogue/run");
-  const link = await view.findByRole("link", { name: "Challenge BO" });
+  const link = await view.findByRole("link", { name: "Duel BO" });
   assert.equal(
     decodeURIComponent(link.getAttribute("href") ?? ""),
     "/signin?returnTo=/arena/catalogue/run?challenge=bo",
   );
   rtl.cleanup();
   const odd = await open(me, "/arena/catalogue/chess");
-  await odd.view.findByText("This challenge is not in the Catalogue.");
+  await odd.view.findByText("Arena has no such challenge.");
   odd.rtl.cleanup();
 });

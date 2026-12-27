@@ -1,8 +1,72 @@
-/* Arena's page: the managed banner, four tabs on one line, and the open part below. */
+/* Arena is pitch black behind everything, whatever the theme; the theme colours what stands on it. */
+body:has(.arena-page) {
+  background: var(--hooma-artwork-night);
+}
+
 .arena-page {
+  --hooma-ui-lane-media-inline: 10px;
+  --hooma-ui-lane-nav-inline: 6px;
+  --hooma-ui-lane-content-inline: 12px;
   display: grid;
-  gap: 20px;
+  gap: 10px;
+  padding-block-start: 10px;
+}
+
+/* The roles for words and lines that stand on the black itself. Dark themes already suit it. */
+:root[data-theme="light"] .arena-canvas {
+  --hooma-palette-canvas: var(--hooma-artwork-night);
+  --hooma-palette-surface: #111212;
+  --hooma-palette-raised: #1b1d1c;
+  --hooma-palette-text: var(--hooma-on-artwork);
+  --hooma-palette-text-strong: var(--hooma-on-artwork);
+  --hooma-palette-muted: color-mix(in srgb, var(--hooma-on-artwork) 68%, #000);
+  --hooma-palette-outline: #707973;
+  --hooma-palette-accent: var(--hooma-accent-on-artwork);
+  --hooma-palette-on-primary: var(--hooma-artwork-night);
+  --hooma-palette-focus: #b4ddff;
+  --hooma-palette-danger: #ff9494;
+  --app-text: var(--hooma-on-artwork);
+  --app-text-strong: var(--hooma-on-artwork);
+  --app-text-secondary: var(--hooma-palette-muted);
+}
+
+.arena-canvas {
   color: var(--hooma-palette-text);
+}
+
+.arena-battles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.arena-top {
+  position: relative;
+  min-block-size: 42px;
+}
+
+.page-banner--arena {
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border-radius: 18px;
+}
+
+.arena-top__corner {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+.arena-theme {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: radial-gradient(circle, var(--hooma-artwork-scrim) 15px, transparent 15.5px);
+  color: #fff;
+  cursor: pointer;
 }
 
 /* The managed banner is the only page-top picture, so the title is for screen readers. */
@@ -16,35 +80,126 @@
   white-space: nowrap;
 }
 
+/* Both stand in a <nav>, and the app styles bare <nav>: they state their own box. */
 .arena-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(4px, 1vw, 14px);
-  /* Not the line and space of the app's plain nav. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: none;
+  gap: 0;
   padding: 0;
   border: 0;
 }
 
 .arena-tabs > a {
-  display: grid;
-  place-items: center;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-inline-size: 0;
-  min-block-size: 48px;
-  border-block-end: 2px solid var(--hooma-palette-outline);
-  color: var(--hooma-palette-text);
-  /* Condensed, so four names stay readable across a 320px phone. */
-  font: 700 clamp(13px, 4vw, 17px) / 1.1
-    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-  text-align: center;
+  block-size: 58px;
+  color: color-mix(in srgb, var(--hooma-on-artwork) 68%, #000);
+  font: 700 13.5px/1.3 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   text-decoration: none;
+  text-transform: uppercase;
 }
 
 .arena-tabs > a[aria-current] {
-  border-color: var(--hooma-palette-accent);
-  color: var(--hooma-palette-accent);
+  color: var(--hooma-accent-on-artwork);
 }
 
-.arena-tabs > a:focus-visible {
-  outline: 2px solid var(--hooma-palette-focus);
-  outline-offset: 2px;
+.arena-tabs > a[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inline-size: min(76px, 84%);
+  block-size: 3.5px;
+  border-radius: 4px;
+  background: currentColor;
+}
+
+/* Two to four parts of a tab, side by side. */
+.arena-seg {
+  display: flex;
+  box-sizing: border-box;
+  block-size: 40px;
+  margin-inline: 2px;
+  padding: 2px;
+  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border-radius: 30px;
+  background: var(--hooma-palette-surface);
+}
+
+.arena-seg > * {
+  flex: 1;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 30px;
+  background: none;
+  color: var(--hooma-palette-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.arena-seg > [aria-pressed="true"] {
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 18%, var(--hooma-palette-surface));
+  color: var(--hooma-palette-text);
+}
+
+/* Choices on one line that slides: 32px to see, 44px to touch. */
+.arena-chips {
+  display: flex;
+  gap: 8px;
+  margin-inline: calc(-1 * var(--hooma-ui-lane-content-inline));
+  padding: 6px 16px;
+  overflow-x: auto;
+  border: 0;
+  scrollbar-width: none;
+}
+
+.arena-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.arena-chips > * {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-inline-size: 52px;
+  block-size: 32px;
+  padding: 0 15px;
+  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border-radius: 30px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.arena-chips > *::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.arena-chips > :is([aria-pressed="true"], [aria-current="page"]) {
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 18%, var(--hooma-palette-surface));
+}
+
+.arena-page :is(.arena-theme, .arena-tabs > a, .arena-seg > *, .arena-chips > *):focus-visible {
+  outline: 3px solid var(--hooma-palette-focus);
+  outline-offset: -3px;
 }

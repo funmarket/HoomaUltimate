@@ -48,9 +48,26 @@ export const arenaAthletePageSchema = z.object({
 });
 export const arenaAthleteQuerySchema = z.object({
   sport: athletesSportSchema.optional(),
+  /** Part of a name, a username or the name an athlete uses in Arena. */
+  q: z.string().trim().max(60).optional(),
   cursor: z.string().max(512).optional(),
 });
+/** `top` counts every result, `rising` the last 30 days; `new` has none yet. */
+export const arenaRankListSchema = z.enum(["top", "rising", "new"]);
+export const arenaRankQuerySchema = z.object({ list: arenaRankListSchema.default("top") });
+/** What an athlete did in public challenges whose result is confirmed. */
+export const arenaRankSchema = arenaAthleteSchema.extend({
+  wins: z.number().int().nonnegative(),
+  losses: z.number().int().nonnegative(),
+  /** Won, of all of them, draws included. Null without a result. */
+  winPercent: z.number().int().min(0).max(100).nullable(),
+});
+export const arenaRanksSchema = z.object({ items: z.array(arenaRankSchema) });
+export type ArenaRankList = z.infer<typeof arenaRankListSchema>;
+export type ArenaRank = z.infer<typeof arenaRankSchema>;
+export type ArenaRanks = z.infer<typeof arenaRanksSchema>;
 export type ArenaAthlete = z.infer<typeof arenaAthleteSchema>;
+export type ArenaAthleteQuery = z.infer<typeof arenaAthleteQuerySchema>;
 export type ArenaAthletePage = z.infer<typeof arenaAthletePageSchema>;
 
 /** PUBLIC shows the two athletes, the challenge and its result. Never the time or place. */

@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { MeResponse } from "@hooma/contracts";
+import type { ArenaAppearance } from "../../packages/frontend/src/arena/ArenaThemeButton";
 import { openFlowDom } from "./flow-dom";
 
 /** Arena as the app mounts it: at one address, inside the router, with the app's own not-found page. */
@@ -13,6 +14,7 @@ export async function openArena(
     onClose: () => void;
     tone?: "passport";
   }>,
+  appearance?: ArenaAppearance,
 ) {
   const { React, rtl } = await openFlowDom(respond);
   window.history.replaceState(null, "", address);
@@ -54,6 +56,7 @@ export async function openArena(
             accountLoading: false,
             accountError: "",
             Whistle,
+            appearance,
             notFound: React.createElement("p", null, "Page not found"),
           }),
         }),

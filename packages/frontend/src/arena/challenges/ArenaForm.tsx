@@ -7,7 +7,6 @@ import {
   type ArenaChallengeVisibility,
   type ArenaRuleSet,
 } from "@hooma/contracts/arena";
-import { sportLabel } from "../../athletes/sports";
 import { useHoomaFrontend } from "../../context";
 import { PlayChoices } from "../../events/PlayChoices";
 import { PlayFlowDialog } from "../../events/PlayFlowDialog";
@@ -26,8 +25,9 @@ export type ArenaFormStart =
       readonly ruleSet: ArenaRuleSet;
       /** Filled in for a rematch. */
       readonly username?: string;
-      /** From an athlete's card: who they are, and the challenges to choose from. */
+      /** From an athlete's card: who they are. Without it the form asks. */
       readonly name?: string;
+      /** The challenges to choose from, when it is not one already. */
       readonly offers?: readonly ArenaRuleSet[];
       readonly amount?: number | null;
     }
@@ -100,7 +100,7 @@ function ProposeForm({
 }: FormProps & {
   readonly start: Extract<ArenaFormStart, { kind: "CHALLENGE" }>;
 }) {
-  const { offers } = start;
+  const { offers, name } = start;
   const [ruleSet, setRuleSet] = useState(start.ruleSet);
   const [visibility, setVisibility] = useState<ArenaChallengeVisibility>("PRIVATE");
   const { amounts, unit, sport } = arenaRules(ruleSet);
@@ -124,7 +124,7 @@ function ProposeForm({
 
   // People you already met in Arena are one tap away. Typing a username works without them.
   useEffect(() => {
-    if (offers) return;
+    if (name) return;
     const abort = new AbortController();
     void api.list(abort.signal).then(
       ({ items }) => {
@@ -138,7 +138,7 @@ function ProposeForm({
       () => undefined,
     );
     return () => abort.abort();
-  }, [api, offers]);
+  }, [api, name]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -224,7 +224,7 @@ function ProposeForm({
       >
         <PlayStep
           id="challenge"
-          title={offers ? `Challenge ${start.name}` : challengeName(ruleSet)}
+          title={name ? `Challenge ${name}` : offers ? TITLES.CHALLENGE : challengeName(ruleSet)}
         >
           {offers ? (
             <PlayChoices
@@ -235,7 +235,8 @@ function ProposeForm({
               onChange={(value) => chooseRuleSet(value as ArenaRuleSet)}
               options={offers.map((value) => ({ value, label: challengeName(value) }))}
             />
-          ) : (
+          ) : null}
+          {name ? null : (
             <div className="play-field">
               <label htmlFor="arena-opponent">Who do you challenge?</label>
               {opponents.length ? (
@@ -316,8 +317,7 @@ function ProposeForm({
             </p>
           ) : null}
           <p className="play-hint">
-            They see all of this before they accept. You both need {sportLabel(sport)} in your Arena
-            sports.
+            They see all of this before they accept. You both need to be in Arena.
           </p>
         </PlayStep>
       </PlayStepFlow>

@@ -1,4 +1,4 @@
-import type { ArenaRuleSet } from "@hooma/contracts/arena";
+import type { ArenaAthleteQuery, ArenaRuleSet } from "@hooma/contracts/arena";
 import type { ArenaAthleteLevel, ArenaPassportListQuery } from "@hooma/contracts/arena-passport";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 
@@ -10,6 +10,14 @@ export type ArenaPublicAthleteRecord = {
   readonly photoMediaId: string | null;
   /** Published and linked from the card. */
   readonly passportOpen: boolean;
+};
+
+/** An athlete with what they did in public challenges whose result is confirmed. */
+export type ArenaRankRecord = ArenaPublicAthleteRecord & {
+  readonly wins: number;
+  readonly losses: number;
+  /** Draws included. */
+  readonly played: number;
 };
 
 type Party = Pick<ArenaPublicAthleteRecord, "userId" | "nickname">;
@@ -27,6 +35,8 @@ export type ArenaPublicChallengeRecord = {
 
 type Page<T> = { readonly rows: readonly T[]; readonly nextCursor: string | null };
 type PageOf<F> = F & { readonly cursor?: string | undefined; readonly limit: number };
+/** A typed search: the text, and the members whose account name or username holds it. */
+type Search = { readonly text: string; readonly userIds: readonly string[] } | null;
 
 /** A published Passport, without the name, which Identity owns. */
 export type ArenaPublicPassportRecord = {
@@ -43,15 +53,28 @@ export type ArenaPublicPassportRecord = {
 /** Only what athletes chose to make public. Nothing here can change Arena data. */
 export interface ArenaPublicReader {
   listAthletes(
-    input: PageOf<{ readonly sport?: AthletesSport | undefined }>,
+    input: PageOf<
+      Omit<ArenaAthleteQuery, "cursor" | "q"> & {
+        /** The name used in Arena is matched here. */
+        readonly search: Search;
+      }
+    >,
   ): Promise<Page<ArenaPublicAthleteRecord>>;
+  /** Shown athletes with a win, the highest share of wins first, then the most wins. */
+  listWinners(input: {
+    /** Only results confirmed after this moment count. */
+    readonly since: Date | null;
+    readonly limit: number;
+  }): Promise<readonly ArenaRankRecord[]>;
+  /** Shown athletes without a confirmed public result, the latest shown first. */
+  listUnranked(limit: number): Promise<readonly ArenaPublicAthleteRecord[]>;
   /** Published Passports, the latest published first. */
   listPassports(
     input: PageOf<
       Omit<ArenaPassportListQuery, "cursor" | "open" | "q"> & {
         readonly open: boolean;
-        /** Members whose name matches the text; club and city are matched here. */
-        readonly search: { readonly text: string; readonly userIds: readonly string[] } | null;
+        /** Club and city are matched here. */
+        readonly search: Search;
       }
     >,
   ): Promise<Page<ArenaPublicPassportRecord>>;
