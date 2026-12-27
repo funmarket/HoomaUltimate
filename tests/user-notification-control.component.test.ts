@@ -453,7 +453,7 @@ test("bell reports the server unread total and the panel is a viewport-placed to
 const bellPopover = () => document.querySelector(".hooma-notification-popover");
 
 // prettier-ignore
-test("booking notification marks read before following its server supplied deep link", async () => {
+test("booking notification opens its server supplied deep link immediately and marks read without waiting", async () => {
   const dom = installDom();
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
@@ -461,7 +461,8 @@ test("booking notification marks read before following its server supplied deep 
   const { HoomaFrontendProvider } = await import("@hooma/frontend");
   const { UserNotificationControl } = await import("../apps/web/src/notifications/UserNotificationControl");
   const originalFetch = globalThis.fetch;
-  const sequence: string[] = [];
+  let resolveRead!: (response: Response) => void;
+  let readCalls = 0;
   const navigations: string[] = [];
 
   try {
@@ -475,8 +476,8 @@ test("booking notification marks read before following its server supplied deep 
         }] });
       }
       if (init?.method === "POST" && url.pathname === "/api/v1/notifications/booking-notification-1/read") {
-        sequence.push("read");
-        return json({ ok: true });
+        readCalls += 1;
+        return await new Promise<Response>((resolve) => { resolveRead = resolve; });
       }
       return json({ error: { message: "unexpected" } }, 500);
     };
@@ -485,18 +486,18 @@ test("booking notification marks read before following its server supplied deep 
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
       React.createElement(UserNotificationControl, { enabled: true, onNavigate: (href: string) => {
-        sequence.push("navigate");
         navigations.push(href);
       } }),
     ));
 
     await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
     fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
-    assert.equal(view.queryByRole("button", { name: /New Pitch booking/i }), null);
-    fireEvent.click(view.getByRole("button", { name: "View booking", exact: true }));
-    await waitFor(() => assert.deepEqual(sequence, ["read", "navigate"]));
+    assert.equal(view.queryByRole("button", { name: "View booking", exact: true }), null);
+    fireEvent.click(view.getByRole("button", { name: "New Pitch booking, unread" }));
     assert.deepEqual(navigations, ["/pitch/bookings/booking_1"]);
     assert.equal(bellPopover(), null, "destination navigation dismisses the notification menu");
+    await waitFor(() => assert.equal(readCalls, 1));
+    resolveRead(json({ ok: true }));
   } finally {
     globalThis.fetch = originalFetch;
     cleanup();
@@ -928,15 +929,15 @@ test("a pending mark-read cannot navigate or change the next account after switc
     const { view, act, fireEvent, waitFor } = testUi;
     await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 1 unread/i })));
     fireEvent.click(view.getByRole("button", { name: /Notifications, 1 unread/i }));
-    const notice = view.getByRole("button", { name: "View booking", exact: true });
-    fireEvent.click(notice);
+    const notice = view.getByRole("button", { name: "New Pitch booking, unread" });
     fireEvent.click(notice);
     await waitFor(() => assert.equal(readCalls, 1));
+    assert.deepEqual(navigations, ["/pitch/bookings/account-a"]);
     view.rerender(testUi.tree("b"));
     await waitFor(() => assert.ok(view.getByRole("button", { name: /Notifications, 4 unread/i })));
     fireEvent.click(view.getByRole("button", { name: /Notifications, 4 unread/i }));
     await act(async () => resolveRead(json({ ok: true })));
-    assert.deepEqual(navigations, []);
+    assert.deepEqual(navigations, ["/pitch/bookings/account-a"]);
     assert.ok(view.getByRole("button", { name: /Notifications, 4 unread/i }));
     assert.equal(readCalls, 1);
   } finally {
@@ -1202,7 +1203,7 @@ test("opening a direct notice shows history and reply together, retries safely a
   try {
     const { view, fireEvent, waitFor, act } = ui;
     fireEvent.click(await view.findByRole("button", { name: /Notifications, 1 unread/ }));
-    fireEvent.click(await view.findByRole("button", { name: "Open Whistle", exact: true }));
+    fireEvent.click(await view.findByRole("button", { name: "New whistle, unread" }));
     await waitFor(() => assert.ok(view.getByRole("dialog", { name: "Whistle conversation" })));
     assert.equal(bellPopover(), null, "opening the conversation dismisses the notification menu");
     fireEvent.click(await view.findByRole("button", { name: "Retry conversation" }));
@@ -1251,7 +1252,7 @@ for (const ending of ["close", "account", "expiry"] as const) {
     try {
       const { view, fireEvent, waitFor, act, tree } = ui;
       fireEvent.click(await view.findByRole("button", { name: /Notifications, 1 unread/ }));
-      fireEvent.click(await view.findByRole("button", { name: "Open Whistle", exact: true }));
+      fireEvent.click(await view.findByRole("button", { name: "New whistle, unread" }));
       await waitFor(() => assert.ok(finishHistory));
       if (ending === "close") fireEvent.click(view.getByRole("button", { name: "Close conversation" }));
       if (ending === "account") view.rerender(tree("different-account"));
@@ -1346,7 +1347,7 @@ for (const contextType of ["RIDE", "RIDE_REQUEST_RESPONSE"] as const) {
     try {
       const { view, fireEvent, waitFor } = ui;
       fireEvent.click(await view.findByRole("button", { name: /Notifications, 1 unread/ }));
-      fireEvent.click(await view.findByRole("button", { name: "Open Whistle", exact: true }));
+      fireEvent.click(await view.findByRole("button", { name: "New ride whistle, unread" }));
       await view.findByText(message.body);
       const input = view.getByLabelText("Reply to this conversation");
       fireEvent.change(input, { target: { value: "Ready at the gate" } });
@@ -1363,7 +1364,7 @@ for (const contextType of ["RIDE", "RIDE_REQUEST_RESPONSE"] as const) {
       revoked = true;
       fireEvent.click(view.getByRole("button", { name: "Close conversation" }));
       fireEvent.click(view.getByRole("button", { name: /Notifications, 0 unread/ }));
-      fireEvent.click(view.getByRole("button", { name: "Open Whistle", exact: true }));
+      fireEvent.click(view.getByRole("button", { name: "New ride whistle" }));
       await view.findByText("This Whistle conversation is unavailable.");
       assert.equal(view.queryByText(message.body), null);
       assert.equal(view.queryByLabelText("Reply to this conversation"), null);
