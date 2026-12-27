@@ -19,4 +19,5 @@ export const CHALLENGE_SPORTS: readonly AthletesSport[] = [
   "SWIMMING",
   "TENNIS",
   "GYM_FITNESS",
+  "DANCE",
 ];

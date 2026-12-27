@@ -124,8 +124,8 @@ test("a visitor reads a professional Passport: no Challenge on the page, Whistle
   assert.ok(!rtl.within(card).queryByRole("link"), "already on this Passport");
   rtl.fireEvent.click(rtl.within(card).getByRole("button", { name: "Duel BO THE BRAVE" }));
   assert.ok(!view.queryByRole("article", { name: "BO THE BRAVE" }), "one window at a time");
-  const boxing = await view.findByLabelText<HTMLInputElement>("Boxing match");
-  assert.equal(boxing.checked, true, "a sport you share comes first");
+  const [first] = await view.findAllByRole("radio");
+  assert.equal(first?.closest("label")?.textContent, "Boxing", "a sport you share comes first");
   rtl.cleanup();
 });
 

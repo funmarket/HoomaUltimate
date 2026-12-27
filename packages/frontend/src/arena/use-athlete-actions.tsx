@@ -11,7 +11,7 @@ import {
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { useHoomaFrontend } from "../context";
 import { CHALLENGE_SPORTS } from "./arena-sport";
-import { athleteName } from "./athlete-name";
+import { athleteName, shortName } from "./athlete-name";
 import { useArenaForm } from "./challenges/use-arena-form";
 
 export type WhistleWindow = ComponentType<{
@@ -83,14 +83,11 @@ export function useAthleteActions({
   }
 
   function challenge(athlete: ArenaAthlete) {
-    const offers = offersFor(athlete);
-    const first = offers[0]!;
     begin({
       kind: "CHALLENGE",
-      ruleSet: first,
-      offers,
-      username: athlete.username,
-      name: athleteName(athlete),
+      ...(ruleSet ? { ruleSet } : {}),
+      offers: offersFor(athlete),
+      opponent: { username: athlete.username, name: shortName(athlete) },
     });
   }
 

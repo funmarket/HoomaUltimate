@@ -10,7 +10,7 @@ import { PublicListFoot } from "../PublicListFoot";
 import { useArenaEnrollment } from "../use-arena-enrollment";
 import { useAthleteActions, type ArenaVisit } from "../use-athlete-actions";
 import { usePublicList } from "../use-public-list";
-import "../arena-list.css";
+import "../arena-parts.css";
 import "./ranks.css";
 
 const LISTS: readonly { id: ArenaRankList; label: string; empty: string }[] = [
@@ -54,19 +54,19 @@ export function RanksSection(visit: ArenaVisit) {
           </button>
         ))}
       </div>
-      <header className="ranks__head arena-canvas">
+      <header className="arena-head arena-canvas">
         <h2 id="arena-ranks">Ranks</h2>
         <small>CONFIRMED RESULTS ONLY</small>
       </header>
       {list.items?.length ? (
-        <ol className="ranks gladiator-tones">
+        <ol className="arena-rows gladiator-tones">
           {list.items.map((athlete, index) => {
             const name = athleteName(athlete);
             return (
               <li key={athlete.username} aria-label={name}>
                 <b className="ranks__place">{athlete.winPercent === null ? "–" : index + 1}</b>
                 <GladiatorFace athlete={athlete} />
-                <div className="ranks__who">
+                <div className="arena-rows__who">
                   <b dir="auto">{name}</b>
                   <small>{recordText(athlete)}</small>
                 </div>

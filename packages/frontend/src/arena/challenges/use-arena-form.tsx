@@ -4,12 +4,12 @@ import type { ArenaChallenge } from "@hooma/contracts/arena";
 import { PlayFlowBoundary } from "../../events/PlayFlowOpening";
 import type { ArenaFormStart } from "./ArenaForm";
 
-const ArenaForm = lazy(() =>
-  import("./ArenaForm").then((module) => ({ default: module.ArenaForm })),
+const ArenaForms = lazy(() =>
+  import("./ArenaForms").then((module) => ({ default: module.ArenaForms })),
 );
 
 /** Opens a challenge form over the page it was started from; Back returns there. */
-export function useArenaForm(onDone: (challenge: ArenaChallenge, start: ArenaFormStart) => void) {
+export function useArenaForm(onDone: (challenge: ArenaChallenge) => void) {
   const [start, setStart] = useState<ArenaFormStart | null>(null);
   // Counts openings, so every form starts clean.
   const [opening, setOpening] = useState(0);
@@ -23,14 +23,13 @@ export function useArenaForm(onDone: (challenge: ArenaChallenge, start: ArenaFor
     form: start
       ? createPortal(
           <PlayFlowBoundary onExit={close} overlay>
-            <ArenaForm
+            <ArenaForms
               key={opening}
               start={start}
-              open
               onClose={close}
               onDone={(challenge) => {
                 close();
-                onDone(challenge, start);
+                onDone(challenge);
               }}
             />
           </PlayFlowBoundary>,

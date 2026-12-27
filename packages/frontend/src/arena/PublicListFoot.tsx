@@ -1,4 +1,5 @@
 import type { usePublicList } from "./use-public-list";
+import "./arena-parts.css";
 
 /** What stands under a public list: still loading, failed, more to show, or nothing at all. */
 export function PublicListFoot({
@@ -16,7 +17,7 @@ export function PublicListFoot({
     return (
       <div className="arena-canvas arena-note" role="alert">
         <p>Unable to load {what}.</p>
-        <button type="button" className="hooma-touch-action" onClick={list.retry}>
+        <button type="button" className="arena-link" onClick={list.retry}>
           Try again
         </button>
       </div>
@@ -32,7 +33,7 @@ export function PublicListFoot({
       <div className="arena-canvas arena-note">
         <button
           type="button"
-          className="hooma-touch-action"
+          className="arena-link"
           disabled={list.loadingMore}
           onClick={list.more}
         >

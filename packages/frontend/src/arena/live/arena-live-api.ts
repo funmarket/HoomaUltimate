@@ -25,16 +25,19 @@ export function createArenaLiveApi(transport: HoomaTransport) {
     ownVote: (id: string, signal: AbortSignal) => ownVote(id, { signal }),
     vote: (id: string, choice: ArenaSide) =>
       ownVote(id, { method: "PUT", body: JSON.stringify({ choice }) }),
+    report: (id: string, role: ArenaSide) =>
+      request<{ reported: true }>(transport, `/api/v1${challenge(id)}/stream/report`, {
+        method: "POST",
+        body: JSON.stringify({ role }),
+      }),
     finish: (id: string) => own(id, { method: "POST" }, "/finished"),
     watch: (id: string, signal: AbortSignal) =>
       request<ArenaLiveChallenge>(transport, `/api/public/v1${challenge(id)}/live`, {
         signal,
         cache: "no-store",
       }),
-    own: (id: string, signal: AbortSignal) => own(id, { signal }),
     save: (id: string, link: string) => own(id, { method: "PUT", body: JSON.stringify({ link }) }),
     goLive: (id: string) => own(id, { method: "POST" }, "/live"),
-    remove: (id: string) => own(id, { method: "DELETE" }),
   };
 }
 

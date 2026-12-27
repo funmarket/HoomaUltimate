@@ -20,7 +20,7 @@ export function StreamPlayer({
 }) {
   const [wanted, setWanted] = useState(false);
   return (
-    <div className="arena-live__player" data-provider={link.provider}>
+    <div className="live-player" data-provider={link.provider}>
       {wanted ? (
         <iframe
           title={`${who}, live`}
@@ -30,7 +30,7 @@ export function StreamPlayer({
           referrerPolicy="strict-origin-when-cross-origin"
         />
       ) : (
-        <button type="button" className="hooma-touch-action" onClick={() => setWanted(true)}>
+        <button type="button" className="arena-quiet" onClick={() => setWanted(true)}>
           Watch {who}
         </button>
       )}

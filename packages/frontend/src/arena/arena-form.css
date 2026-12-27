@@ -12,37 +12,6 @@
   min-block-size: 48px;
 }
 
-.arena-form__opponents {
-  margin-block-end: 8px;
-}
-
-.arena-form .play-options--rail > .play-option {
-  min-block-size: 48px;
-}
-
-/* The winner is a whole row to tap. */
-.arena-form .play-options--levels {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-
-.arena-form .play-options--levels > .play-option {
-  min-block-size: 60px;
-  padding-inline: 18px;
-  font-size: 18px;
-}
-
-.arena-form .play-stepper > button {
-  inline-size: 48px;
-  block-size: 48px;
-}
-
-.arena-form .play-stepper > input {
-  inline-size: 96px;
-  block-size: 48px;
-}
-
 .arena-form__sports {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

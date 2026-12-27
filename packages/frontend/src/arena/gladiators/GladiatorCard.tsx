@@ -6,6 +6,7 @@ import { arenaSport } from "../arena-sport";
 import { athleteName } from "../athlete-name";
 import type { AthleteAction, AthleteActions } from "../use-athlete-actions";
 import { useArenaPicture } from "../use-arena-picture";
+import "../arena-parts.css";
 import "./gladiator-card.css";
 
 /** One athlete in Arena, in short. The face opens the same card, whole. */
@@ -42,7 +43,7 @@ export function GladiatorCard({
     >
       <DuelButton name={name} action={actions.challenge} />
       {actions.whistle ? (
-        <CardAction className="gladiator-card__quiet" name={name} {...actions.whistle}>
+        <CardAction className="arena-quiet" name={name} {...actions.whistle}>
           <AccountMenuWhistleIcon />
         </CardAction>
       ) : null}
@@ -88,7 +89,7 @@ export function OwnGladiatorCard({
         </div>
       }
     >
-      <Link className="gladiator-card__quiet" to={passportHref}>
+      <Link className="arena-quiet" to={passportHref}>
         My Passport
       </Link>
     </GladiatorFrame>
@@ -116,7 +117,11 @@ export function JoinGladiatorCard({ children }: { readonly children: ReactNode }
 
 const sportsText = (athlete: ArenaAthlete) => athlete.sports.map(arenaSport).join(", ");
 
-export function GladiatorFace({ athlete }: { readonly athlete: ArenaAthlete }) {
+export function GladiatorFace({
+  athlete,
+}: {
+  readonly athlete: Pick<ArenaAthlete, "displayName" | "nickname" | "photoUrl">;
+}) {
   const photoUrl = useArenaPicture(athlete.photoUrl);
   return photoUrl ? (
     <img className="gladiator-card__face" src={photoUrl} alt="" loading="lazy" />

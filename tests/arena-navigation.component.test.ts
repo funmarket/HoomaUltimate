@@ -13,6 +13,12 @@ const challenge = (id: string) => ({
   sport: "GYM_FITNESS",
   ruleSet: "PULL_UPS_V1",
   amount: null,
+  decidedBy: "ATHLETES",
+  settle: null,
+  viewerStream: null,
+  resolution: "MATCHED_REPORTS",
+  winner: "CHALLENGER",
+  tally: null,
   startsAt: null,
   place: null,
   status: "COMPLETED",
@@ -37,7 +43,9 @@ const respond = (url: string) => {
     return { enrolled: true, nickname: null, sports: ["BOXING"], shown: false, updatedAt: null };
   if (url.endsWith("/arena/challenges"))
     return { items: [challenge("c1"), challenge("c2")], nextCursor: null };
-  if (url.endsWith("/challenges/old")) return challenge("old");
+  const one = /\/challenges\/(c1|c2|old)$/.exec(url)?.[1];
+  if (one) return challenge(one);
+  if (url.endsWith("/rivalry")) return { meetings: 0, wins: 0, draws: 0, losses: 0 };
   if (url.includes("/challenges/gone"))
     return Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
   return { items: [], nextCursor: null };
@@ -57,7 +65,10 @@ test("the four tabs and the parts of Battles are pages of their own, and Back go
   assert.equal(view.queryByRole("link", { name: "Athletes" }), null, "Arena is a primary page");
   for (const [name, address, tab] of [
     ["Battles", "/arena/challenges", "Battles"],
-    ["8 types", "/arena/catalogue", "Battles"],
+    ["9 types", "/arena/catalogue", "Battles"],
+    ["Mine", "/arena/challenges/mine", "Battles"],
+    ["Results", "/arena/challenges/results", "Battles"],
+    ["Live", "/arena/live", "Battles"],
     ["Challenges", "/arena/challenges", "Battles"],
     ["Ranks", "/arena/ranks", "Ranks"],
     ["Train", "/arena/training", "Train"],
@@ -85,23 +96,25 @@ test("an address that is nothing in Arena says so, and is never sent elsewhere",
 });
 
 test("a notice opens its challenge, even one further back, and a missing one says so", async () => {
+  const rows = (view: Awaited<ReturnType<typeof openArena>>["view"]) =>
+    [...view.container.querySelectorAll("[data-challenge]")].map((one) =>
+      one.getAttribute("data-challenge"),
+    );
   const opened = await openArena(me, "/arena/challenges/c2", respond);
-  const region = await opened.view.findByRole("region", { name: "My challenges" });
-  await opened.rtl.waitFor(() =>
-    assert.equal(region.querySelectorAll('[aria-expanded="true"]').length, 1),
-  );
-  assert.ok(region.querySelector('[data-challenge="c2"] [aria-expanded="true"]'));
+  const sheet = await opened.view.findByRole("dialog", { name: "Result" });
+  opened.rtl.fireEvent.click(opened.rtl.within(sheet).getByRole("button", { name: "Close" }));
+  assert.equal(opened.path(), "/arena/challenges/mine");
+  assert.ok(opened.view.queryByRole("dialog") === null);
   opened.rtl.cleanup();
 
   const old = await openArena(me, "/arena/challenges/old", respond);
-  await old.rtl.waitFor(() =>
-    assert.ok(old.view.container.querySelector('[data-challenge="old"] [aria-expanded="true"]')),
-  );
+  await old.view.findByRole("dialog", { name: "Result" });
+  assert.deepEqual(rows(old.view).sort(), ["c1", "c2", "old"]);
   old.rtl.cleanup();
 
   const gone = await openArena(me, "/arena/challenges/gone", respond);
   await gone.view.findByText("That challenge is not here any more, or it is not yours.");
-  assert.equal(gone.view.container.querySelectorAll("[data-challenge]").length, 2);
+  assert.equal(rows(gone.view).length, 2);
   gone.rtl.cleanup();
 });
 

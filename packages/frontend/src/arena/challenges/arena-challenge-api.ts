@@ -5,13 +5,19 @@ import type {
   ArenaChallengePage,
   ArenaChallengeVisibility,
   ArenaRivalrySummary,
-  ArenaResultProposalCreate,
+  ArenaResultAnswer,
+  ArenaScores,
 } from "@hooma/contracts/arena";
-import { request, requestBinary, type HoomaTransport } from "../../http";
+import { request, type HoomaTransport } from "../../http";
 
 const path = "/api/v1/arena/challenges";
 
 export function createArenaChallengeApi(transport: HoomaTransport) {
+  const post = (id: string, step: string, body?: unknown) =>
+    request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/${step}`, {
+      method: "POST",
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
   return {
     list: (signal: AbortSignal, cursor?: string) =>
       request<ArenaChallengePage>(
@@ -19,9 +25,9 @@ export function createArenaChallengeApi(transport: HoomaTransport) {
         `${path}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
         { signal, cache: "no-store" },
       ),
-    get: (id: string, signal: AbortSignal) =>
+    get: (id: string, signal?: AbortSignal) =>
       request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}`, {
-        signal,
+        ...(signal ? { signal } : {}),
         cache: "no-store",
       }),
     rivalry: (id: string, signal: AbortSignal) =>
@@ -32,34 +38,16 @@ export function createArenaChallengeApi(transport: HoomaTransport) {
     create: (input: ArenaChallengeCreate) =>
       request<ArenaChallenge>(transport, path, { method: "POST", body: JSON.stringify(input) }),
     accept: (id: string, visibility: ArenaChallengeVisibility) =>
-      request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/accept`, {
-        method: "POST",
-        body: JSON.stringify({ visibility }),
-      }),
-    transition: (id: string, action: "decline" | "cancel" | "make-private") =>
-      request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/${action}`, {
-        method: "POST",
-      }),
-    counter: (id: string, input: ArenaChallengeCounter) =>
-      request<ArenaChallenge>(transport, `${path}/${encodeURIComponent(id)}/counter`, {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    /** The scores travel as headers, the photo that shows them as the body. */
-    submitResult: (id: string, scores: ArenaResultProposalCreate, photo: File) =>
-      requestBinary<ArenaChallenge>(
-        transport,
-        `${path}/${encodeURIComponent(id)}/results`,
-        photo,
-        photo.type,
-        {
-          method: "POST",
-          headers: {
-            "x-hooma-challenger-score": String(scores.challengerScore),
-            "x-hooma-challenged-score": String(scores.challengedScore),
-          },
-        },
-      ),
+      post(id, "accept", { visibility }),
+    transition: (id: string, action: "decline" | "cancel" | "make-private") => post(id, action),
+    counter: (id: string, input: ArenaChallengeCounter) => post(id, "counter", input),
+    /** One athlete writes both scores; the other says whether they are right. */
+    report: (id: string, scores: ArenaScores) => post(id, "results", scores),
+    answer: (id: string, answer: ArenaResultAnswer) => post(id, "results/answer", answer),
+    /** Settling a score they do not agree on live, or leaving it without a result. */
+    settle: (id: string, startsAt: string) => post(id, "settle", { startsAt }),
+    acceptSettle: (id: string, startsAt: string) => post(id, "settle/accept", { startsAt }),
+    leaveUnsettled: (id: string) => post(id, "settle/leave"),
   };
 }
 

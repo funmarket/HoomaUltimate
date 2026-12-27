@@ -11,165 +11,304 @@ const athlete = (username: string, displayName: string) => ({
   nickname: null,
   enrolled: true,
 });
-
 const me = {
   id: "u1",
   presentation: { username: "ana", displayName: "Ana", photoUrl: null, bio: null },
 } as never;
 
-test("an athlete proposes a run on one screen, then sends how it ended", async () => {
-  const posts: { url: string; body: unknown }[] = [];
-  const saved = {
+const challenge = (change: Partial<ArenaChallenge>) =>
+  ({
     id: "c1",
     sport: "RUNNING",
     ruleSet: "RUN_V1",
     amount: 5000,
+    decidedBy: "ATHLETES",
     startsAt: null,
-    place: "The lake",
+    place: null,
     challenger: athlete("ana", "Ana"),
     challenged: athlete("bo", "Bo"),
     viewerRole: "CHALLENGER",
     status: "ACCEPTED",
-    expiresAt: "2030-01-01T00:00:00.000Z",
+    visibility: "PUBLIC",
+    settle: null,
+    viewerStream: null,
+    resolution: null,
+    winner: null,
+    tally: null,
+    resultDueAt: null,
+    resultProposals: [],
+    expiresAt: "2099-01-01T00:00:00.000Z",
     respondedAt: null,
     cancelledAt: null,
     createdAt: "2030-01-01T00:00:00.000Z",
-    resultProposals: [],
-  } as unknown as ArenaChallenge;
-  const { view, rtl, path, state } = await openArena(me, "/arena/catalogue/run", (url, init) => {
-    if (init?.method === "POST")
-      posts.push({
-        url,
-        // A result report sends its scores as headers and its photo as the body.
-        body:
-          typeof init.body === "string"
-            ? JSON.parse(init.body)
-            : ["challenger", "challenged"].map((side) =>
-                Number(new Headers(init.headers).get(`x-hooma-${side}-score`)),
-              ),
-      });
-    if (url.includes("/public/")) return { items: [], nextCursor: null };
-    return url.endsWith("/challenges") && init?.method !== "POST"
-      ? { items: [saved], nextCursor: null }
-      : saved;
+    ...change,
+  }) as ArenaChallenge;
+const invited = { viewerRole: "CHALLENGED" as const, status: "PENDING" as const };
+const reported = (submittedByRole: "CHALLENGER" | "CHALLENGED") =>
+  challenge({
+    status: "RESULT_PENDING",
+    resultProposals: [
+      {
+        id: "p1",
+        revision: 2,
+        submittedByRole,
+        status: "PENDING_CONFIRMATION",
+        challengerScore: 1500,
+        challengedScore: 1600,
+        createdAt: "2030-01-02T00:00:00.000Z",
+      },
+    ],
   });
+const tomorrowAt = (hour: number) => {
+  const time = new Date();
+  time.setDate(time.getDate() + 1);
+  time.setHours(hour, 0, 0, 0);
+  return time.toISOString();
+};
+
+type Sent = { readonly url: string; readonly body: unknown };
+
+/** Arena with one challenge of the member's; `answer` says what each request that writes gets. */
+async function open(
+  address: string,
+  shown: ArenaChallenge | null,
+  answer: (sent: Sent, method: string) => unknown = () => undefined,
+) {
+  const sent: Sent[] = [];
+  let now = shown;
+  const page = await openArena(me, address, (url, init) => {
+    if (init?.method) {
+      const one = { url, body: init.body ? JSON.parse(String(init.body)) : null };
+      sent.push(one);
+      const reply = answer(one, init.method);
+      if (reply instanceof Response) return reply;
+      if (reply && typeof reply === "object" && "status" in reply) now = reply as ArenaChallenge;
+      return reply ?? now;
+    }
+    if (url.includes("/public/")) return { items: [], nextCursor: null };
+    if (url.endsWith("/challenges")) return { items: now ? [now] : [], nextCursor: null };
+    if (url.endsWith("/enrollment"))
+      return { enrolled: true, nickname: "Ann", sports: ["BOXING"], updatedAt: null };
+    if (url.endsWith("/rivalry")) return { meetings: 0, wins: 0, draws: 0, losses: 0 };
+    return now;
+  });
+  const { view, rtl } = page;
   const tap = async (name: string | RegExp) =>
     rtl.fireEvent.click(await view.findByRole("button", { name }));
+  const pick = async (label: string) => rtl.fireEvent.click(await view.findByLabelText(label));
   const type = async (label: string | RegExp, value: string) =>
     rtl.fireEvent.change(await view.findByLabelText(label), { target: { value } });
+  const pickTomorrow = async (hour: string) => {
+    await tap(/^Tomorrow/);
+    await tap(hour);
+  };
+  return { ...page, sent, tap, pick, type, pickTomorrow };
+}
 
-  await tap("Challenge by username");
-  assert.equal(view.queryByRole("button", { name: "Next" }), null, "one screen, no steps");
-  await tap("Bo");
-  assert.equal((view.getByLabelText("Who do you challenge?") as HTMLInputElement).value, "bo");
-  rtl.fireEvent.click(await view.findByLabelText("5 km"));
-  rtl.fireEvent.click(await view.findByLabelText("Pick now"));
-  await tap(/^Tomorrow/);
-  await tap("20:00");
-  await type(/^Place/, "The lake");
+test("a live challenge goes out one question at a time, and opens where it now stands", async () => {
+  const created = challenge({ id: "new", status: "PENDING", decidedBy: "CROWD" });
+  const { view, rtl, sent, path, tap, pick, type, pickTomorrow } = await open(
+    "/arena/catalogue/run",
+    null,
+    () => created,
+  );
+  await tap("CHALLENGE SOMEONE");
+  await type("Their HOOMA username", "@Bo");
+  await tap("Next");
+  assert.equal((await view.findByLabelText<HTMLInputElement>("Run")).checked, true);
+  await pick("5 km");
+  await tap("Next");
+  await pick("The crowd, live");
+  assert.equal(view.queryByLabelText("Only us"), null, "live is always public");
+  await tap("Next");
+  assert.equal(view.queryByLabelText(/^Place/), null, "a live one never asks for a place");
+  await pickTomorrow("20:00");
   await tap("Send challenge");
-  await rtl.waitFor(() => assert.equal(path(), "/arena/challenges/c1"));
-  assert.match(JSON.stringify(state()), /Challenge sent to @bo\./);
-  const eight = new Date();
-  eight.setDate(eight.getDate() + 1);
-  eight.setHours(20, 0, 0, 0);
-  assert.deepEqual(posts[0]?.body, {
-    username: "bo",
+  await view.findByRole("dialog", { name: "You vs Bo" });
+  assert.equal(path(), "/arena/challenges/new");
+  assert.deepEqual(sent[0]?.body, {
+    username: "Bo",
     ruleSet: "RUN_V1",
     amount: 5000,
-    visibility: "PRIVATE",
-    startsAt: eight.toISOString(),
-    place: "The lake",
+    decidedBy: "CROWD",
+    visibility: "PUBLIC",
+    startsAt: tomorrowAt(20),
+    place: null,
   });
-
-  await tap("Enter the result");
-  await type("Ana, minutes", "25");
-  await type("Ana, seconds", "0");
-  await type("Bo, minutes", "26");
-  await type("Bo, seconds", "40");
-  rtl.fireEvent.change(await view.findByLabelText("Photo that shows the result"), {
-    target: { files: [new window.File(["x"], "finish.jpg", { type: "image/jpeg" })] },
-  });
-  await tap("Send result");
-  await view.findByText("Result sent.");
-  assert.deepEqual(posts[1]?.body, [1500, 1600]);
   rtl.cleanup();
 });
 
-test("a refused challenge is fixed in place, and an invitation can get another time", async () => {
-  const calls: { url: string; body: unknown }[] = [];
-  const waiting = {
-    id: "w1",
-    sport: "RUNNING",
-    ruleSet: "RUN_V1",
-    amount: 5000,
-    startsAt: "2030-01-05T18:00:00.000Z",
-    place: "The lake",
-    challenger: athlete("bo", "Bo"),
-    challenged: athlete("ana", "Ana"),
-    viewerRole: "CHALLENGED",
-    status: "PENDING",
-    expiresAt: "2030-01-01T00:00:00.000Z",
-    respondedAt: null,
-    cancelledAt: null,
-    createdAt: "2030-01-01T00:00:00.000Z",
-    resultProposals: [],
-  } as unknown as ArenaChallenge;
-  let sports = ["GYM_FITNESS"];
-  const { view, rtl, path, state } = await openArena(me, "/arena/catalogue/run", (url, init) => {
-    const answer = (body: unknown, status = 200) => Response.json(body, { status });
-    if (init?.method) calls.push({ url, body: JSON.parse(String(init.body)) });
-    if (url.includes("/public/")) return answer({ items: [], nextCursor: null });
-    if (url.endsWith("/enrollment")) {
-      if (init?.method === "PUT")
-        sports = (JSON.parse(String(init.body)) as typeof enrolled).sports;
-      const enrolled = { enrolled: true, nickname: "Ann", sports, updatedAt: null };
-      return answer(enrolled);
-    }
-    if (url.endsWith("/counter")) return answer({ ...waiting, id: "w2" }, 201);
-    if (init?.method !== "POST") return answer({ items: [waiting], nextCursor: null });
-    return sports.includes("RUNNING")
-      ? answer(waiting, 201)
-      : answer({ error: { code: "ARENA_SPORT_MISSING", message: "Join Arena first." } }, 409);
-  });
-  const tap = async (name: string | RegExp) =>
-    rtl.fireEvent.click(await view.findByRole("button", { name }));
-
-  await tap("Challenge by username");
-  rtl.fireEvent.change(await view.findByLabelText("Who do you challenge?"), {
-    target: { value: "@Bo" },
-  });
+test("a refused challenge is fixed in place, and nothing is sent without a tap", async () => {
+  let joined = false;
+  const { view, rtl, sent, tap, pick, type } = await open(
+    "/arena/catalogue/run",
+    null,
+    ({ url }) => {
+      if (url.endsWith("/enrollment")) {
+        joined = true;
+        return { enrolled: true, nickname: "Ann", sports: ["BOXING", "RUNNING"], updatedAt: null };
+      }
+      return joined
+        ? challenge({ status: "PENDING" })
+        : Response.json(
+            { error: { code: "ARENA_SPORT_MISSING", message: "Join Arena first." } },
+            { status: 409 },
+          );
+    },
+  );
+  await tap("CHALLENGE SOMEONE");
+  await type("Their HOOMA username", "bo");
+  await tap("Next");
+  await view.findByLabelText("Run");
+  await tap("Next");
+  await pick("You two");
+  await tap("Next");
   await tap("Send challenge");
-  const add = await view.findByRole("button", { name: "Join Arena" });
-  rtl.fireEvent.click(add);
-  const send = view.getByRole("button", { name: "Send challenge" }) as HTMLButtonElement;
-  assert.equal(send.disabled, true, "a challenge waits until they have joined");
+  await tap("Join Arena");
   await view.findByText(/You are in Arena now/);
-  assert.deepEqual(calls.at(-1)?.body, {
+  assert.deepEqual(sent.at(-1)?.body, {
     privateConsent: true,
     nickname: "Ann",
-    sports: ["GYM_FITNESS", "RUNNING"],
+    sports: ["BOXING", "RUNNING"],
   });
-  const typed = view.getByLabelText("Who do you challenge?") as HTMLInputElement;
-  assert.equal(typed.value, "@Bo", "nothing typed is lost");
-  const before = calls.length;
+  const before = sent.length;
   await tap("Send challenge");
-  await rtl.waitFor(() => assert.equal(path(), "/arena/challenges/w1"));
-  assert.match(JSON.stringify(state()), /Challenge sent to/);
-  assert.equal(calls.length, before + 1, "nothing is sent without a tap");
+  await view.findByRole("dialog", { name: "You vs Bo" });
+  assert.equal(sent.length, before + 1);
+  assert.equal((sent.at(-1)?.body as { username: string }).username, "bo", "nothing typed is lost");
+  rtl.cleanup();
+});
 
-  await tap("Suggest another time");
-  assert.equal((await view.findByLabelText<HTMLInputElement>(/^Place/)).value, "The lake");
-  await tap(/^Tomorrow/);
-  await tap("21:00");
-  await tap("Send suggestion");
-  await view.findByText("Suggestion sent to @ana.");
-  const nine = new Date();
-  nine.setDate(nine.getDate() + 1);
-  nine.setHours(21, 0, 0, 0);
-  assert.deepEqual(calls.at(-1), {
-    url: "/api/v1/arena/challenges/w1/counter",
-    body: { startsAt: nine.toISOString(), place: "The lake" },
+test("one athlete writes both scores, and the other is asked whether they are right", async () => {
+  const mine = await open("/arena/challenges/c1", challenge({}), () => reported("CHALLENGER"));
+  await mine.tap("ADD SCORE");
+  assert.equal(mine.view.queryByLabelText(/photo/i), null, "no photo proof");
+  await mine.type("You, minutes", "25");
+  await mine.type("You, seconds", "0");
+  await mine.type("Bo, minutes", "26");
+  await mine.type("Bo, seconds", "40");
+  await mine.tap("Send score");
+  await mine.view.findByText(/Bo has 24 hours to confirm\. With no answer/);
+  assert.deepEqual(mine.sent[0], {
+    url: "/api/v1/arena/challenges/c1/results",
+    body: { challengerScore: 1500, challengedScore: 1600 },
   });
+  mine.rtl.cleanup();
+
+  const theirs = await open("/arena/challenges/c1", reported("CHALLENGED"), () =>
+    challenge({ status: "DISPUTED" }),
+  );
+  await theirs.view.findByRole("heading", { name: "Bo says this is the score. Right?" });
+  await theirs.tap("No, it's wrong");
+  await theirs.view.findByRole("heading", { name: "You don't agree. Settle it live." });
+  assert.deepEqual(theirs.sent[0]?.body, { revision: 2, correct: false });
+  theirs.rtl.cleanup();
+});
+
+test("a disagreement gets a live time, and the other athlete agrees to exactly that time", async () => {
+  const startsAt = tomorrowAt(21);
+  const proposed = (proposedByRole: "CHALLENGER" | "CHALLENGED") =>
+    challenge({ status: "DISPUTED", settle: { startsAt, proposedByRole } });
+  const mine = await open("/arena/challenges/c1", challenge({ status: "DISPUTED" }), () =>
+    proposed("CHALLENGER"),
+  );
+  await mine.tap("PICK A TIME");
+  await mine.pickTomorrow("21:00");
+  await mine.tap("Send to Bo");
+  await mine.view.findByText(/Bo has to agree to the time/);
+  assert.deepEqual(mine.sent[0]?.body, { startsAt });
+  mine.rtl.cleanup();
+
+  const theirs = await open("/arena/challenges/c1", proposed("CHALLENGED"), () =>
+    challenge({ decidedBy: "CROWD", startsAt }),
+  );
+  await theirs.tap("AGREE");
+  await theirs.view.findByText("It's on. Go live when it starts.");
+  assert.deepEqual(theirs.sent[0]?.body, { startsAt });
+  theirs.rtl.cleanup();
+});
+
+test("an invitation can be kept between the two, or get another time", async () => {
+  const keep = await open("/arena/challenges/c1", challenge(invited), () => challenge({}));
+  await keep.view.findByRole("dialog", { name: "Ana called you out" });
+  await keep.tap("Accept, but only us two see it");
+  await keep.view.findByRole("button", { name: "ADD SCORE" });
+  assert.deepEqual(keep.sent[0], {
+    url: "/api/v1/arena/challenges/c1/accept",
+    body: { visibility: "PRIVATE" },
+  });
+  keep.rtl.cleanup();
+
+  const place = "The lake";
+  const move = await open("/arena/challenges/c1", challenge({ ...invited, place }), () =>
+    challenge({ id: "c2", status: "PENDING", place }),
+  );
+  await move.tap("Other time");
+  assert.equal((await move.view.findByLabelText<HTMLInputElement>(/^Place/)).value, place);
+  await move.pickTomorrow("21:00");
+  await move.tap("Send suggestion");
+  await move.rtl.waitFor(() => assert.equal(move.path(), "/arena/challenges/c2"));
+  assert.deepEqual(move.sent[0], {
+    url: "/api/v1/arena/challenges/c1/counter",
+    body: { startsAt: tomorrowAt(21), place },
+  });
+  move.rtl.cleanup();
+});
+
+test("an athlete adds their live link, goes live, and says when they finished", async () => {
+  const soon = new Date(Date.now() + 60_000).toISOString();
+  const live = { decidedBy: "CROWD" as const, startsAt: soon };
+  let stream: ArenaChallenge["viewerStream"] = null;
+  const sent: string[] = [];
+  const { view, rtl } = await openArena(me, "/arena/challenges/c1", (url, init) => {
+    if (init?.method) {
+      sent.push(`${init.method} ${url} ${String(init.body ?? "")}`.trim());
+      if (url.endsWith("/live")) stream = "LIVE";
+      if (url.endsWith("/finished")) stream = "FINISHED";
+      return {};
+    }
+    const now = challenge({ ...live, viewerStream: stream });
+    return url.endsWith("/challenges") ? { items: [now], nextCursor: null } : now;
+  });
+  rtl.fireEvent.click(await view.findByRole("button", { name: "GO LIVE" }));
+  rtl.fireEvent.change(await view.findByLabelText("Your live link"), {
+    target: { value: "https://youtu.be/dQw4w9WgXcQ" },
+  });
+  rtl.fireEvent.click(view.getByRole("button", { name: "I'm live" }));
+  const sheet = await view.findByRole("dialog", { name: "You are live" });
+  rtl.fireEvent.click(rtl.within(sheet).getByRole("button", { name: "I'M FINISHED" }));
+  await view.findByText(/Voting closes 10 minutes after you both finish/);
+  assert.deepEqual(sent, [
+    'PUT /api/v1/arena/challenges/c1/stream {"link":"https://youtu.be/dQw4w9WgXcQ"}',
+    "POST /api/v1/arena/challenges/c1/stream/live",
+    "POST /api/v1/arena/challenges/c1/stream/finished",
+  ]);
+  rtl.cleanup();
+});
+
+test("a result says who won and why, how the two stand, and offers a rematch", async () => {
+  const won = challenge({
+    status: "COMPLETED",
+    decidedBy: "CROWD",
+    resolution: "CROWD_VOTE",
+    winner: "CHALLENGED",
+    viewerRole: "CHALLENGED",
+    challenger: athlete("bo", "Bo"),
+    challenged: athlete("ana", "Ana"),
+    tally: { challenger: 1, challenged: 3 },
+  });
+  const { view, rtl } = await openArena(me, "/arena/challenges/c1", (url) => {
+    if (url.endsWith("/rivalry")) return { meetings: 4, wins: 2, draws: 1, losses: 1 };
+    return url.endsWith("/challenges") ? { items: [won], nextCursor: null } : won;
+  });
+  await view.findByRole("img", { name: "Ana against Bo, You won · Run" });
+  view.getByRole("img", { name: "Ana 75%, Bo 25%" });
+  view.getByText("Golazo!");
+  view.getByText("The crowd decided. This is final.");
+  const rivalry = await view.findByRole("region", { name: "Between you two" });
+  assert.match(rivalry.textContent ?? "", /2–1.*Between you two, and 1 tie/);
+  rtl.fireEvent.click(view.getByRole("button", { name: "REMATCH" }));
+  await view.findByRole("heading", { name: "Challenge Bo" });
+  assert.equal(view.getByLabelText<HTMLInputElement>("5 km").checked, true);
   rtl.cleanup();
 });

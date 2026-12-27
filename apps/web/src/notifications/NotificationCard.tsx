@@ -36,6 +36,9 @@ function notificationTitle(item: UserNotificationItem, t: InboxText): string {
     return t("titleArenaResultConfirmed", "Arena result confirmed");
   if (item.type === "ARENA_RESULT_DISPUTED")
     return t("titleArenaResultDisputed", "Arena result disputed");
+  if (item.type === "ARENA_SETTLE_PROPOSED")
+    return t("titleArenaSettleProposed", "Settle it live?");
+  if (item.type === "ARENA_NO_RESULT") return t("titleArenaNoResult", "Arena: no result");
   if (item.type === "TEAM_MEMBERSHIP_REMOVED")
     return t("titleTeamMembershipRemoved", "Team membership ended");
   if (item.type === "TEAM_OFFER_RECEIVED")
@@ -191,11 +194,18 @@ function notificationDetail(
   if (item.type === "ARENA_CHALLENGE_LIVE")
     return t("detailArenaLive", "Two athletes are going live. Watch them and vote.");
   if (item.type === "ARENA_RESULT_PROPOSED")
-    return t("detailArenaResultProposed", "The other athlete sent a result. Send yours.");
+    return t("detailArenaResultProposed", "The other athlete added the score. Is it right?");
   if (item.type === "ARENA_RESULT_CONFIRMED")
     return t("detailArenaResultConfirmed", "The result of your challenge is confirmed.");
   if (item.type === "ARENA_RESULT_DISPUTED")
-    return t("detailArenaResultDisputed", "The two results differ. A HOOMA admin will decide.");
+    return t("detailArenaResultDisputed", "You two don't agree on the score. Settle it live.");
+  if (item.type === "ARENA_SETTLE_PROPOSED")
+    return t(
+      "detailArenaSettleProposed",
+      "The other athlete picked a time to settle it live. Do you agree?",
+    );
+  if (item.type === "ARENA_NO_RESULT")
+    return t("detailArenaNoResult", "Your challenge ended without a result.");
   if (item.type === "TEAM_MEMBERSHIP_REMOVED")
     return t("detailTeamMembershipRemoved", "A Team manager ended your membership.");
   if (item.type === "MODERATION_SANCTION_CLEARED") {
@@ -416,9 +426,7 @@ export function NotificationCard({
           ) : null}
           {item.actionHref ? (
             <button className="hooma-inbox-action" type="button" onClick={onSelect}>
-              {item.type.startsWith("TEAM_CHALLENGE_") ||
-              item.type.startsWith("ARENA_CHALLENGE_") ||
-              item.type.startsWith("ARENA_RESULT_")
+              {item.type.startsWith("TEAM_CHALLENGE_") || item.type.startsWith("ARENA_")
                 ? t("viewChallenge", "View challenge")
                 : item.type === "RIDE_TRIP_REQUESTED" ||
                     item.type === "RIDE_RESPONSE_RECEIVED" ||

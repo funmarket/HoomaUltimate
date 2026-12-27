@@ -575,6 +575,10 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "directory.css: .athlete-row__open",
     // DUEL is a white mark carved into dark metal in every theme.
     "gladiator-card.css: .gladiator-card__duel",
+    // A live challenge keeps the approved pink and blue sides, and a dark video, in every theme.
+    "live-event.css: .live-player",
+    "live-event.css: .live-locked",
+    'live-event.css: .live-support__one[data-role="CHALLENGED"]',
     "passport.css: .passport",
     "passport.css: .passport__notice",
     "passport.css: .passport__photo",

@@ -1,78 +1,49 @@
-import { useCallback, useId, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useMemo } from "react";
 import type { ArenaPublicChallenge, ArenaRuleSet } from "@hooma/contracts/arena";
 import { useHoomaFrontend } from "../../context";
-import { PublicListFoot } from "../PublicListFoot";
-import { VersusCard } from "./VersusCard";
-import { agreedText, crowdText, scoresText } from "./arena-challenge-text";
-import { arenaPath } from "../arena-path";
 import { createArenaPublicApi } from "../arena-public-api";
+import { PublicListFoot } from "../PublicListFoot";
+import type { ArenaVisit } from "../use-athlete-actions";
 import { usePublicList } from "../use-public-list";
-import "./arena-challenges.css";
-import "../arena-list.css";
+import { PosterCard } from "./PosterCard";
+import { useDuel } from "./use-duel";
 
-/** The challenges both athletes made public. */
+/** Challenges anyone may see: the decided ones, or every one of a type. */
 export function PublicChallenges({
   title,
+  state,
   ruleSet = null,
-  without,
-}: {
+  empty,
+  address,
+  ...visit
+}: ArenaVisit & {
   readonly title: string;
+  readonly state: "COMPLETED" | null;
   readonly ruleSet?: ArenaRuleSet | null;
-  /** The member whose challenges already stand above. */
-  readonly without?: string | undefined;
+  readonly empty: string;
+  readonly address: string;
 }) {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createArenaPublicApi(transport), [transport]);
   const load = useCallback(
     (cursor: string | undefined, signal: AbortSignal) =>
-      api.challenges({ ruleSet, cursor }, signal),
-    [api, ruleSet],
+      api.challenges({ ruleSet, state, cursor }, signal),
+    [api, ruleSet, state],
   );
   const list = usePublicList<ArenaPublicChallenge>(load);
-  const titleId = useId();
-  const shown =
-    list.items?.filter(
-      (one) => ![one.challenger.username, one.challenged.username].includes(without ?? ""),
-    ) ?? [];
+  const { duel, form } = useDuel(visit, address);
   return (
-    <section className="arena-challenges" aria-labelledby={titleId}>
-      <h2 id={titleId}>{title}</h2>
-      {shown.length ? (
-        <div className="arena-challenge-list">
-          {shown.map((one) => (
-            <VersusCard
-              key={one.id}
-              agreed={agreedText(one)}
-              status={one.state === "COMPLETED" ? "Confirmed result" : "Accepted"}
-              challenger={one.challenger}
-              challenged={one.challenged}
-              result={
-                one.crowdWinner
-                  ? crowdText(one, one.crowdWinner)
-                  : one.result
-                    ? scoresText(one, one.result)
-                    : undefined
-              }
-            >
-              <Link className="hooma-touch-action" to={arenaPath.live(one.id)}>
-                Watch
-              </Link>
-            </VersusCard>
-          ))}
-        </div>
-      ) : null}
-      <PublicListFoot
-        list={list}
-        what="challenges"
-        empty={
-          shown.length
-            ? null
-            : without
-              ? "No other public challenges yet."
-              : "No public challenges yet. Both athletes choose to show one."
-        }
-      />
+    <section aria-label={title}>
+      {form}
+      <header className="arena-head arena-canvas">
+        <h2>{title}</h2>
+      </header>
+      {list.items?.map((one) => (
+        <PosterCard key={one.id} challenge={one}>
+          {one.winner ? duel(one.winner === "CHALLENGER" ? one.challenger : one.challenged) : null}
+        </PosterCard>
+      ))}
+      <PublicListFoot list={list} what="challenges" empty={list.items?.length ? null : empty} />
     </section>
   );
 }

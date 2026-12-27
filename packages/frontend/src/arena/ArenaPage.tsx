@@ -21,10 +21,14 @@ const GladiatorsSection = lazyWithReload(() =>
 const BattlesFrame = lazyWithReload(() =>
   import("./BattlesFrame").then((module) => ({ default: module.BattlesFrame })),
 );
-const ChallengesSection = lazyWithReload(() =>
-  import("./challenges/ChallengesSection").then((module) => ({
-    default: module.ChallengesSection,
-  })),
+const FightCard = lazyWithReload(() =>
+  import("./challenges/FightCard").then((module) => ({ default: module.FightCard })),
+);
+const MyChallenges = lazyWithReload(() =>
+  import("./challenges/MyChallenges").then((module) => ({ default: module.MyChallenges })),
+);
+const PublicChallenges = lazyWithReload(() =>
+  import("./challenges/PublicChallenges").then((module) => ({ default: module.PublicChallenges })),
 );
 const CatalogueSection = lazyWithReload(() =>
   import("./catalogue/CatalogueSection").then((module) => ({ default: module.CatalogueSection })),
@@ -40,8 +44,8 @@ const RanksSection = lazyWithReload(() =>
 const TrainingSection = lazyWithReload(() =>
   import("../training/TrainingSection").then((module) => ({ default: module.TrainingSection })),
 );
-const LiveChallengePage = lazyWithReload(() =>
-  import("./live/LiveChallengePage").then((module) => ({ default: module.LiveChallengePage })),
+const LiveSection = lazyWithReload(() =>
+  import("./live/LiveSection").then((module) => ({ default: module.LiveSection })),
 );
 const AthletePassportPage = lazyWithReload(() =>
   import("./passport/AthletePassportPage").then((module) => ({
@@ -50,10 +54,15 @@ const AthletePassportPage = lazyWithReload(() =>
 );
 
 const tabs = [
-  { label: "Gladiators", Icon: GladiatorsIcon, to: arenaPath.gladiators(), also: null },
-  { label: "Battles", Icon: SwordsIcon, to: arenaPath.challenges(), also: arenaPath.catalogue() },
-  { label: "Ranks", Icon: TrophyIcon, to: arenaPath.ranks(), also: null },
-  { label: "Train", Icon: DumbbellIcon, to: arenaPath.training(), also: null },
+  { label: "Gladiators", Icon: GladiatorsIcon, to: arenaPath.gladiators(), also: [] },
+  {
+    label: "Battles",
+    Icon: SwordsIcon,
+    to: arenaPath.challenges(),
+    also: [arenaPath.catalogue(), arenaPath.live()],
+  },
+  { label: "Ranks", Icon: TrophyIcon, to: arenaPath.ranks(), also: [] },
+  { label: "Train", Icon: DumbbellIcon, to: arenaPath.training(), also: [] },
 ];
 
 type Account = {
@@ -91,7 +100,8 @@ export function ArenaPage({
     onSent: (challenge) => show(challenge, `Challenge sent to @${challenge.challenged.username}.`),
   };
   const account = { me, accountLoading, accountError };
-  const challenges = <ChallengesSection key={me?.id ?? "guest"} {...visit} />;
+  const mine = <MyChallenges signedIn={me !== null} />;
+  const live = <LiveSection {...visit} />;
 
   return (
     <Routes>
@@ -112,9 +122,24 @@ export function ArenaPage({
         <Route element={<WithAccount {...account} />}>
           <Route index element={<GladiatorsSection key={me?.id ?? "guest"} {...visit} />} />
           <Route path="ranks" element={<RanksSection {...visit} />} />
-          <Route element={<BattlesFrame />}>
-            <Route path="challenges" element={challenges} />
-            <Route path="challenges/:challengeId" element={challenges} />
+          <Route element={<BattlesFrame userId={me?.id ?? null} />}>
+            <Route path="challenges" element={<FightCard />} />
+            <Route path="challenges/mine" element={mine} />
+            <Route
+              path="challenges/results"
+              element={
+                <PublicChallenges
+                  {...visit}
+                  title="Results"
+                  state="COMPLETED"
+                  address={arenaPath.results()}
+                  empty="No public result yet. The first one shows here."
+                />
+              }
+            />
+            <Route path="challenges/:challengeId" element={mine} />
+            <Route path="live" element={live} />
+            <Route path="live/:challengeId" element={live} />
             <Route path="catalogue" element={<CatalogueSection />} />
           </Route>
           <Route path="catalogue/:challenge" element={<ChallengeTypeRoute {...visit} />} />
@@ -122,7 +147,6 @@ export function ArenaPage({
       </Route>
       <Route element={<BareLane {...account} />}>
         <Route path="athletes/:username" element={<PassportRoute {...visit} />} />
-        <Route path="live/:challengeId" element={<LiveChallengePage me={me} />} />
       </Route>
       <Route path="*" element={notFound} />
     </Routes>
@@ -165,7 +189,7 @@ function ArenaFrame({ appearance }: { readonly appearance: ArenaAppearance | und
         <nav className="arena-tabs" aria-label="Arena sections">
           {tabs.map(({ label, Icon, to, also }) => {
             const open = to === arenaPath.gladiators() ? pathname === to : under(to);
-            const here = open || (also !== null && under(also));
+            const here = open || also.some(under);
             return (
               <Link key={to} to={to} aria-current={here ? "page" : undefined}>
                 <Icon size={22} />
@@ -194,7 +218,7 @@ function WithAccount(account: Account) {
   );
 }
 
-/** A Passport or a live challenge fills the screen, without the banner and the tabs. */
+/** A Passport fills the screen, without the banner and the tabs. */
 function BareLane(account: Account) {
   return (
     <>

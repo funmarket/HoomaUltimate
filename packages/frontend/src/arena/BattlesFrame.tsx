@@ -1,18 +1,51 @@
 import { Suspense } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ARENA_RULE_SET_IDS } from "@hooma/contracts/arena";
 import { arenaPath } from "./arena-path";
+import { challengeRow } from "./challenges/challenge-stage";
+import { useMyChallenges } from "./challenges/use-my-challenges";
 
-/** Battles: the challenges, and the types two athletes can agree on. */
-export function BattlesFrame() {
+/** Battles: the challenges and who is live. The member's own are read once for all its pages. */
+export function BattlesFrame({ userId }: { readonly userId: string | null }) {
+  const { pathname } = useLocation();
+  const mine = useMyChallenges(userId);
+  const live = pathname.startsWith(arenaPath.live());
+  const waiting = mine.items?.filter((one) => challengeRow(one).mine).length ?? 0;
+  const inMine =
+    pathname.startsWith(`${arenaPath.challenges()}/`) && pathname !== arenaPath.results();
   return (
-    <div className="arena-canvas arena-battles">
-      <nav className="arena-chips" aria-label="Battles">
-        <NavLink to={arenaPath.challenges()}>Challenges</NavLink>
-        <NavLink to={arenaPath.catalogue()}>{ARENA_RULE_SET_IDS.length} types</NavLink>
+    <div className="arena-battles">
+      <nav className="arena-seg" aria-label="Battles">
+        <Link to={arenaPath.challenges()} aria-current={live ? undefined : "page"}>
+          Challenges
+        </Link>
+        <NavLink to={arenaPath.live()}>Live</NavLink>
       </nav>
-      <Suspense fallback={<p role="status">Loading…</p>}>
-        <Outlet />
+      {live ? null : (
+        <nav className="arena-chips" aria-label="Challenges">
+          <NavLink end to={arenaPath.challenges()}>
+            Fight card
+          </NavLink>
+          <Link to={arenaPath.mine()} aria-current={inMine ? "page" : undefined}>
+            Mine
+            {waiting ? (
+              <b className="arena-chips__count" aria-label={`${waiting} waiting for you`}>
+                {waiting}
+              </b>
+            ) : null}
+          </Link>
+          <NavLink to={arenaPath.results()}>Results</NavLink>
+          <NavLink to={arenaPath.catalogue()}>{ARENA_RULE_SET_IDS.length} types</NavLink>
+        </nav>
+      )}
+      <Suspense
+        fallback={
+          <p className="arena-canvas" role="status">
+            Loading…
+          </p>
+        }
+      >
+        <Outlet context={mine} />
       </Suspense>
     </div>
   );

@@ -155,37 +155,16 @@ button.gladiator-card__photo {
   block-size: 48px;
 }
 
-.gladiator-card__quiet {
-  display: grid;
+.gladiator-card__row > .arena-quiet:not(:only-child) {
   flex: 0 1 auto;
-  place-items: center;
-  box-sizing: border-box;
-  min-inline-size: 44px;
-  block-size: 46px;
-  padding: 0 10px;
-  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
-  border-radius: 13px;
-  background: var(--hooma-palette-surface);
-  color: var(--hooma-palette-text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
 }
 
-.gladiator-card__quiet:only-child {
-  flex: 1;
-}
-
-.gladiator-card__quiet > svg {
+.gladiator-card__row > .arena-quiet > svg {
   inline-size: 25px;
   block-size: 25px;
 }
 
-.gladiator-card :focus-visible,
-.gladiator-card__quiet:focus-visible {
+.gladiator-card :focus-visible {
   outline: 3px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }
@@ -223,7 +202,7 @@ button.gladiator-card__photo {
     block-size: 25px;
   }
 
-  .gladiator-card__quiet {
+  .gladiator-card__row > .arena-quiet {
     padding-inline: 8px;
   }
 }

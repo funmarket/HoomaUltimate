@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { ARENA_RULE_SET_IDS } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { useHoomaFrontend } from "../../context";
 import { arenaPath } from "../arena-path";
@@ -11,7 +10,6 @@ import type { ArenaVisit } from "../use-athlete-actions";
 import { JoinGladiatorCard, OwnGladiatorCard } from "./GladiatorCard";
 import { GladiatorSearch } from "./GladiatorSearch";
 import { GladiatorWall } from "./GladiatorWall";
-import "../arena-list.css";
 
 /** How long typing must pause before the names are searched. */
 const TYPING_PAUSE_MS = 300;
@@ -92,18 +90,12 @@ export function GladiatorsSection(visit: ArenaVisit) {
               sport={sport}
               onSport={setSport}
               signInHref={signInHref}
-              onNew={() =>
-                begin({
-                  kind: "CHALLENGE",
-                  ruleSet: ARENA_RULE_SET_IDS[0],
-                  offers: ARENA_RULE_SET_IDS,
-                })
-              }
+              onNew={() => begin({ kind: "CHALLENGE" })}
             />
             {error ? (
               <div className="arena-canvas arena-note" role="alert">
                 <p>{error}</p>
-                <button type="button" className="hooma-touch-action" onClick={retry}>
+                <button type="button" className="arena-link" onClick={retry}>
                   Try again
                 </button>
               </div>

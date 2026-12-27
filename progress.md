@@ -1198,3 +1198,11 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Arena is pitch black in every theme with four tabs (Gladiators, Battles, Ranks, Train), a palette button for HOOMA's themes, search by name, sport chips, cards two beside each other with DUEL, and one opened card shared with the Passport. The old card, its window and the sport filter are deleted.
 - `GET /api/public/v1/arena/athletes` takes an optional `q` and finds shown athletes by account name, username or nickname; a PostgreSQL test covers it. `GET /api/public/v1/arena/ranks` orders athletes by the share of public confirmed challenges they won, also covered by a PostgreSQL test. Component tests cover search, the plus, the opened card, the tabs and the theme button. Phone widths were checked in Chromium with stand-in data. Real phones, Telegram and the hosted release remain unverified.
 - Not built: the v8 Battles, Train and result rule (steps 2 to 4).
+
+## Arena battles: who decides, live and results (step 2)
+
+- Battles holds Challenges (Fight card, Mine, Results, 9 types) and Live. A challenge asks one question per screen and is decided by the crowd, live, or by the two athletes (ADR-102). Each of your own opens on its one next step. Dance is a sport and Dance battle a challenge.
+- Removed with their replacements: result photos, admin disputes, the open vote count, the old challenge cards, lists and live page.
+- PostgreSQL tests cover scores, refusals, settling live, no-shows, silence, hidden votes, video reports and Ranks. Component tests cover sending, answering, scoring, settling, going live, voting, the reveal and the rematch. Phone widths 320 to 430 were checked in Chromium with stand-in data in the dark and light themes.
+- Not verified: real YouTube and Twitch playback, a real phone, Telegram and the hosted migration.
+- Not built: training lives, public call-outs, friend links, sharing and Jam Cypher.

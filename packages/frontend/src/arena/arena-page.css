@@ -123,6 +123,7 @@ body:has(.arena-page) {
 /* Two to four parts of a tab, side by side. */
 .arena-seg {
   display: flex;
+  gap: 0;
   box-sizing: border-box;
   block-size: 40px;
   margin-inline: 2px;
@@ -133,7 +134,10 @@ body:has(.arena-page) {
 }
 
 .arena-seg > * {
+  position: relative;
+  display: grid;
   flex: 1;
+  place-items: center;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 30px;
@@ -142,16 +146,17 @@ body:has(.arena-page) {
   font: inherit;
   font-size: 14px;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.arena-seg > [aria-pressed="true"] {
+.arena-seg > :is([aria-pressed="true"], [aria-current="page"]) {
   border-color: var(--hooma-palette-accent);
   background: color-mix(in srgb, var(--hooma-palette-accent) 18%, var(--hooma-palette-surface));
   color: var(--hooma-palette-text);
 }
 
-/* Choices on one line that slides: 32px to see, 44px to touch. */
+/* Choices on one line that slides. */
 .arena-chips {
   display: flex;
   gap: 8px;
@@ -188,7 +193,8 @@ body:has(.arena-page) {
   cursor: pointer;
 }
 
-.arena-chips > *::after {
+/* Seen small, touched at 44px. */
+:is(.arena-seg, .arena-chips) > *::after {
   content: "";
   position: absolute;
   inset: -6px 0;
@@ -197,6 +203,19 @@ body:has(.arena-page) {
 .arena-chips > :is([aria-pressed="true"], [aria-current="page"]) {
   border-color: var(--hooma-palette-accent);
   background: color-mix(in srgb, var(--hooma-palette-accent) 18%, var(--hooma-palette-surface));
+}
+
+.arena-chips__count {
+  min-inline-size: 20px;
+  margin-inline-start: 6px;
+  padding-inline: 6px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  background: var(--app-danger);
+  color: var(--hooma-palette-on-primary);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
 }
 
 .arena-page :is(.arena-theme, .arena-tabs > a, .arena-seg > *, .arena-chips > *):focus-visible {

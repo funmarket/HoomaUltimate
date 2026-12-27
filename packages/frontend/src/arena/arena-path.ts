@@ -13,9 +13,12 @@ export const arenaPath = {
   athlete: (username: string) => `/arena/athletes/${encodeURIComponent(username)}`,
   challenges: (id?: string) =>
     id ? `/arena/challenges/${encodeURIComponent(id)}` : "/arena/challenges",
+  /** The member's own challenges, and everyone's decided ones. */
+  mine: () => "/arena/challenges/mine",
+  results: () => "/arena/challenges/results",
   catalogue: (ruleSet?: ArenaRuleSet) =>
     ruleSet ? `/arena/catalogue/${challengeSlug(ruleSet)}` : "/arena/catalogue",
   ranks: () => "/arena/ranks",
   training: () => "/arena/training",
-  live: (id: string) => `/arena/live/${encodeURIComponent(id)}`,
+  live: (id?: string) => (id ? `/arena/live/${encodeURIComponent(id)}` : "/arena/live"),
 };

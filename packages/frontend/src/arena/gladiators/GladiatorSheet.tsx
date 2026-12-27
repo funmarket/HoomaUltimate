@@ -38,7 +38,7 @@ export function GladiatorSheet({
         />
         <p>@{athlete.username}</p>
         {passportHref ? (
-          <Link className="gladiator-card__quiet" to={passportHref}>
+          <Link className="arena-quiet" to={passportHref}>
             Athlete Passport
           </Link>
         ) : null}

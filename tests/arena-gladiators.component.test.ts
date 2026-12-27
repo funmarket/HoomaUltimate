@@ -107,13 +107,17 @@ test("an athlete finds another, whistles them and challenges them from their car
   await rtl.waitFor(() => assert.equal(view.queryByRole("article", { name: "CY" }), null));
 
   rtl.fireEvent.click(view.getByRole("button", { name: "Duel BO" }));
-  const boxing = await view.findByLabelText("Boxing match");
-  assert.equal((boxing as HTMLInputElement).checked, true, "a sport you share comes first");
-  assert.equal(view.queryByLabelText("Who do you challenge?"), null);
+  const first = (await view.findAllByRole("radio")) as HTMLInputElement[];
+  assert.equal(first[0]!.closest("label")?.textContent, "Boxing", "a sport you share comes first");
+  assert.equal(view.queryByLabelText("Their HOOMA username"), null);
+  const next = () => rtl.fireEvent.click(view.getByRole("button", { name: "Next" }));
   rtl.fireEvent.click(view.getByLabelText("Run"));
   rtl.fireEvent.click(view.getByLabelText("5 km"));
-  rtl.fireEvent.click(view.getByLabelText("Everyone"));
-  view.getByText("Everyone sees the two of you and the result. Never the time or place.");
+  next();
+  rtl.fireEvent.click(await view.findByLabelText("You two"));
+  view.getByText("It goes on the fight card, and the result counts in Ranks.");
+  next();
+  await view.findByText("Leave both empty to agree later. Only you two ever see the place.");
   rtl.fireEvent.click(view.getByRole("button", { name: "Send challenge" }));
   await rtl.waitFor(() =>
     assert.deepEqual(
@@ -122,6 +126,7 @@ test("an athlete finds another, whistles them and challenges them from their car
         username: "bo",
         ruleSet: "RUN_V1",
         amount: 5000,
+        decidedBy: "ATHLETES",
         visibility: "PUBLIC",
         startsAt: null,
         place: null,
@@ -145,7 +150,7 @@ test("a guest sees athletes, and signing in returns to the one they chose", asyn
   guest.rtl.cleanup();
 
   const back = await open(me, "/arena?challenge=bo");
-  await back.view.findByLabelText("Boxing match");
+  await back.view.findByRole("dialog", { name: "New challenge" });
   // The address is cleared in a router transition, which can land after the form is drawn.
   await back.rtl.waitFor(() =>
     assert.equal(back.path(), "/arena", "opens once, not on every visit"),
@@ -160,7 +165,7 @@ test("a guest sees athletes, and signing in returns to the one they chose", asyn
 
 test("a guest who chose someone further down the list still gets the form", async () => {
   const { view, rtl } = await open(me, "/arena?challenge=zed");
-  await view.findByText("Challenge @zed");
+  await view.findByRole("heading", { name: "Challenge @zed" });
   rtl.cleanup();
 });
 
@@ -198,11 +203,16 @@ test("typing a name asks HOOMA for it, and nobody found says what to do", async 
 test("the plus starts a challenge with anyone, in any type", async () => {
   const { view, rtl, calls } = await open(me, "/arena");
   rtl.fireEvent.click(await view.findByRole("button", { name: "New challenge" }));
-  rtl.fireEvent.change(await view.findByLabelText("Who do you challenge?"), {
+  const next = () => rtl.fireEvent.click(view.getByRole("button", { name: "Next" }));
+  rtl.fireEvent.change(await view.findByLabelText("Their HOOMA username"), {
     target: { value: "@zed" },
   });
-  rtl.fireEvent.click(view.getByLabelText("Pull-ups"));
-  rtl.fireEvent.click(view.getByRole("button", { name: "Send challenge" }));
+  next();
+  rtl.fireEvent.click(await view.findByLabelText("Pull-ups"));
+  next();
+  rtl.fireEvent.click(await view.findByLabelText("You two"));
+  next();
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Send challenge" }));
   await rtl.waitFor(() => {
     const sent = calls.find((call) => call.method === "POST" && call.url.endsWith("/challenges"));
     const { username, ruleSet } = sent?.body as { username: string; ruleSet: string };
@@ -235,43 +245,6 @@ test("an empty or failed list says so plainly", async () => {
   failed.rtl.fireEvent.click(again);
   await failed.view.findByRole("article", { name: "BO" });
   failed.rtl.cleanup();
-});
-
-test("the invited athlete can keep a public challenge between the two", async () => {
-  const challenge = {
-    id: "c1",
-    sport: "GYM_FITNESS",
-    ruleSet: "PULL_UPS_V1",
-    amount: null,
-    startsAt: null,
-    place: null,
-    status: "PENDING",
-    visibility: "PUBLIC",
-    viewerRole: "CHALLENGED",
-    challenger: { ...person("bo", []), enrolled: true },
-    challenged: { ...person("ana", []), enrolled: true },
-    resultProposals: [],
-    createdAt: "2030-01-01T00:00:00.000Z",
-    expiresAt: "2030-01-08T00:00:00.000Z",
-    respondedAt: null,
-    cancelledAt: null,
-  };
-  const { view, rtl, calls } = await open(me, "/arena/challenges/c1", (url) =>
-    url.endsWith("/accept")
-      ? { ...challenge, status: "ACCEPTED", visibility: "PRIVATE" }
-      : url.endsWith("/challenges")
-        ? { items: [challenge], nextCursor: null }
-        : undefined,
-  );
-  await view.findByRole("button", { name: "Accept" });
-  view.getByText("BO wants everyone to see this one. You can keep it between you.");
-  rtl.fireEvent.click(view.getByRole("button", { name: "Accept, only us" }));
-  await rtl.waitFor(() =>
-    assert.deepEqual(calls.find((call) => call.url.endsWith("/accept"))?.body, {
-      visibility: "PRIVATE",
-    }),
-  );
-  rtl.cleanup();
 });
 
 test("every sport with a challenge can be picked, once", () => {

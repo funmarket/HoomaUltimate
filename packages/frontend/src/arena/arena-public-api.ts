@@ -35,7 +35,12 @@ export function createArenaPublicApi(transport: HoomaTransport) {
     ranks: (list: ArenaRankList, signal: AbortSignal) =>
       read<ArenaRanks>("ranks", { list }, signal),
     challenges: (
-      choice: { readonly ruleSet: ArenaRuleSet | null; readonly cursor?: string | undefined },
+      choice: {
+        readonly ruleSet: ArenaRuleSet | null;
+        /** Agreed and still to come, or decided. */
+        readonly state: "ACCEPTED" | "COMPLETED" | null;
+        readonly cursor?: string | undefined;
+      },
       signal: AbortSignal,
     ) => read<ArenaPublicChallengePage>("challenges", choice, signal),
   };

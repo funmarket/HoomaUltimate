@@ -1026,3 +1026,11 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 - **Context:** the Passport was reachable only by athletes shown in Arena, and not every athlete wants challenges.
 - **Decision:** a Passport needs no Arena enrollment. Two choices, both off at first: publish it, and link it with the Gladiator card (needs publishing). Athletes lists published Passports.
 - **Consequences:** one additive migration (`20261228000000_athlete_passport_publish`) that also publishes and links the athletes shown before it. The API is released before the web app. An athlete who hides themselves through the old API between the migration and the new API stays published; this is checked right after the release.
+
+## ADR-102 — The crowd or the two athletes decide an Arena challenge
+
+**Date:** 27 December 2026. **Status:** accepted by the Product Owner. Replaces the reported photo and the admin decision of ADR-098, and the open vote of ADR-100.
+
+- **Context:** photos prove little, admins should not judge athletes, and a running count made the vote follow itself.
+- **Decision:** the sender chooses who decides. Live: the crowd votes, the split stays hidden until voting closes, and the result is final. Otherwise one athlete writes the score and the other confirms it. A score they do not agree on can only be settled live. Not showing up loses; silence, refusing to settle, and fewer than three votes are no result. A crowd win counts in Ranks.
+- **Consequences:** one additive migration (`20261229000000_arena_who_decides`). `ArenaChallenge` has one winner however it was decided. The admin dispute tool and the photo upload are gone; earlier photos stay in storage until the Product Owner decides about them. The API is released first, then the Worker, then the web app: an earlier API or Worker writing a result between the migration and its own release would leave out the winner.
