@@ -352,3 +352,37 @@
     transition: none;
   }
 }
+
+/* A small popup over the page (PromptDialog). */
+.hooma-prompt {
+  box-sizing: border-box;
+  inline-size: min(360px, calc(100% - 32px));
+  padding: 20px;
+  border: 1px solid var(--hooma-palette-border, var(--hooma-ui-border));
+  border-radius: 16px;
+  background: var(--hooma-palette-surface, var(--hooma-ui-bg));
+  color: var(--hooma-palette-text);
+  text-align: center;
+}
+
+.hooma-prompt::backdrop {
+  background: color-mix(in srgb, var(--hooma-palette-canvas) 78%, transparent);
+}
+
+.hooma-prompt h2 {
+  margin: 0 0 8px;
+}
+
+.hooma-prompt p {
+  margin: 0 0 16px;
+}
+
+.hooma-prompt__actions {
+  display: grid;
+  gap: 8px;
+}
+
+.hooma-prompt__actions > * {
+  min-block-size: 48px;
+  justify-content: center;
+}

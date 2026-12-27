@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { createRideApi } from "./api";
+import { PromptDialog } from "../dialogs/PromptDialog";
 import { createRidePhoneApi } from "./ride-phone-api";
 
 type Missing = "card" | "phone" | null;
@@ -11,16 +12,17 @@ type Missing = "card" | "phone" | null;
  * Points a driver to the Driver Card when something needed for driving is missing. It shows nothing
  * to a ready driver: the card and number are confirmed once, not before each Ride.
  */
-export function RideDriverReadiness() {
+export function RideDriverReadiness({ popup = false }: { readonly popup?: boolean }) {
   const accountId = useIdentityScope();
-  return <Readiness key={accountId ?? "guest"} />;
+  return <Readiness key={accountId ?? "guest"} popup={popup} />;
 }
 
-function Readiness() {
+function Readiness({ popup }: { readonly popup: boolean }) {
   const { transport } = useHoomaFrontend();
   const ride = useMemo(() => createRideApi(transport), [transport]);
   const phones = useMemo(() => createRidePhoneApi(transport), [transport]);
   const [missing, setMissing] = useState<Missing>(null);
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -40,16 +42,29 @@ function Readiness() {
   }, [ride, phones]);
 
   if (!missing) return null;
+  const message =
+    missing === "card"
+      ? "Drivers need a Driver Card. You create it once."
+      : "Confirm your number on your Driver Card. You do this once.";
+  const action = missing === "card" ? "Create your Driver Card" : "Confirm your number";
+  const to = "/profile/driver-card/register";
   return (
-    <section className="ride-card" aria-label="Before you drive">
-      <p>
-        {missing === "card"
-          ? "Drivers need a Driver Card. You create it once."
-          : "Confirm your number on your Driver Card. You do this once."}
-      </p>
-      <Link className="ride-button" to="/profile/driver-card/register">
-        {missing === "card" ? "Create your Driver Card" : "Confirm your number"}
-      </Link>
-    </section>
+    <>
+      {popup && !dismissed ? (
+        <PromptDialog
+          title={action}
+          message={message}
+          action={{ label: action, to }}
+          closeLabel="Cancel"
+          onClose={() => setDismissed(true)}
+        />
+      ) : null}
+      <section className="ride-card" aria-label="Before you drive">
+        <p>{message}</p>
+        <Link className="ride-button" to={to}>
+          {action}
+        </Link>
+      </section>
+    </>
   );
 }
