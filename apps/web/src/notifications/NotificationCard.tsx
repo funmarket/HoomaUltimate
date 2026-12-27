@@ -29,6 +29,7 @@ function notificationTitle(item: UserNotificationItem, t: InboxText): string {
     return t("titleArenaChallengeCancelled", "Arena challenge cancelled");
   if (item.type === "ARENA_CHALLENGE_EXPIRED")
     return t("titleArenaChallengeExpired", "Arena challenge expired");
+  if (item.type === "ARENA_CHALLENGE_LIVE") return t("titleArenaLive", "Live now in the Arena");
   if (item.type === "ARENA_RESULT_PROPOSED")
     return t("titleArenaResultProposed", "Arena result submitted");
   if (item.type === "ARENA_RESULT_CONFIRMED")
@@ -187,6 +188,8 @@ function notificationDetail(
     return t("detailArenaChallengeCancelled", "A pending sporting challenge was cancelled.");
   if (item.type === "ARENA_CHALLENGE_EXPIRED")
     return t("detailArenaChallengeExpired", "A pending sporting challenge expired.");
+  if (item.type === "ARENA_CHALLENGE_LIVE")
+    return t("detailArenaLive", "Two athletes are going live. Watch them and vote.");
   if (item.type === "ARENA_RESULT_PROPOSED")
     return t("detailArenaResultProposed", "The other athlete sent a result. Send yours.");
   if (item.type === "ARENA_RESULT_CONFIRMED")

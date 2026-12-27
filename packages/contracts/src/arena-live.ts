@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { arenaAthleteSchema, arenaChallengeRuleSetSchema } from "./arena.js";
+import { arenaSideSchema } from "./arena-vote.js";
 
 export const arenaStreamProviderSchema = z.enum(["YOUTUBE", "TWITCH"]);
 export type ArenaStreamProvider = z.infer<typeof arenaStreamProviderSchema>;
@@ -42,7 +43,7 @@ export function streamLinkAddress({ provider, ref }: ArenaStreamLink): string {
 
 export const arenaStreamUpdateSchema = z.object({ link: z.string().max(300) }).strict();
 
-const role = z.enum(["CHALLENGER", "CHALLENGED"]);
+const role = arenaSideSchema;
 const stream = z
   .object({ provider: arenaStreamProviderSchema, ref: z.string().min(1).max(64) })
   .strict();
@@ -51,7 +52,12 @@ const stream = z
 export const arenaOwnStreamSchema = z
   .object({
     viewerRole: role,
-    stream: stream.extend({ liveAt: z.string().datetime().nullable() }).nullable(),
+    stream: stream
+      .extend({
+        liveAt: z.string().datetime().nullable(),
+        finishedAt: z.string().datetime().nullable(),
+      })
+      .nullable(),
   })
   .strict();
 
@@ -64,8 +70,40 @@ export const arenaLiveChallengeSchema = z
     challenger: arenaAthleteSchema.omit({ sports: true }),
     challenged: arenaAthleteSchema.omit({ sports: true }),
     streams: z.array(stream.extend({ role, liveAt: z.string().datetime() })).max(2),
+    /** Null until both athletes are live. */
+    vote: z
+      .object({
+        challenger: z.number().int().nonnegative(),
+        challenged: z.number().int().nonnegative(),
+        closesAt: z.string().datetime(),
+        open: z.boolean(),
+        winner: role.nullable(),
+      })
+      .strict()
+      .nullable(),
   })
   .strict();
+
+const athlete = arenaAthleteSchema.omit({ sports: true });
+
+/** Public challenges somebody is live on right now. */
+export const arenaLiveListSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          id: z.string().min(1),
+          ruleSet: arenaChallengeRuleSetSchema,
+          amount: z.number().int().positive().nullable(),
+          challenger: athlete,
+          challenged: athlete,
+          voting: z.boolean(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type ArenaLiveList = z.infer<typeof arenaLiveListSchema>;
 
 export type ArenaOwnStream = z.infer<typeof arenaOwnStreamSchema>;
 export type ArenaLiveChallenge = z.infer<typeof arenaLiveChallengeSchema>;

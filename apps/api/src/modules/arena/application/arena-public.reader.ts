@@ -19,6 +19,7 @@ export type ArenaPublicChallengeRecord = {
   readonly challenged: Party;
   /** Set once both athletes confirmed it. */
   readonly result: { readonly challengerScore: number; readonly challengedScore: number } | null;
+  readonly crowdWinner: "CHALLENGER" | "CHALLENGED" | null;
 };
 
 type Page<T> = { readonly rows: readonly T[]; readonly nextCursor: string | null };

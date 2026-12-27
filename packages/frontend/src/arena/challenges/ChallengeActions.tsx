@@ -82,7 +82,7 @@ export function ChallengeActions({
           Cancel
         </button>
       ) : null}
-      {canAct && status === "ACCEPTED" ? (
+      {canAct && status === "ACCEPTED" && !challenge.liveVotePending ? (
         <button
           type="button"
           className={primary}

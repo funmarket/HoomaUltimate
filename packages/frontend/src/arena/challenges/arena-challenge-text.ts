@@ -72,9 +72,18 @@ type Named = Pick<ArenaChallenge["challenger"], "nickname" | "displayName">;
 export function resultText(challenge: ArenaChallenge): string | undefined {
   // Two different reports are no result until an admin accepts one.
   if (challenge.status === "DISPUTED" || challenge.status === "CANCELLED") return undefined;
+  if (challenge.crowdWinner) return crowdText(challenge, challenge.crowdWinner);
   const reports = challenge.resultProposals;
   const counted = reports.find(({ status }) => status === "CONFIRMED") ?? reports.at(-1);
   return counted && scoresText(challenge, counted);
+}
+
+export function crowdText(
+  challenge: { readonly challenger: Named; readonly challenged: Named },
+  side: "CHALLENGER" | "CHALLENGED",
+): string {
+  const winner = side === "CHALLENGER" ? challenge.challenger : challenge.challenged;
+  return `Crowd's pick: ${winner.nickname || winner.displayName}`;
 }
 
 /** Both results in one line, with who won. */

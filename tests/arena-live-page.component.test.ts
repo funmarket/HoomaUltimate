@@ -18,6 +18,7 @@ const live = (streams: unknown[]) => ({
   challenger: athlete("ana", "Ana"),
   challenged: athlete("bo", "Bo"),
   streams,
+  vote: null as unknown,
 });
 const me = {
   id: "u1",
@@ -101,4 +102,64 @@ test("one camera for both: the second athlete joins the first one's video in one
     'PUT /api/v1/arena/challenges/c1/stream {"link":"https://youtu.be/dQw4w9WgXcQ"}',
     "POST /api/v1/arena/challenges/c1/stream/live",
   ]);
+});
+
+test("a member supports one athlete under their video and can switch", async () => {
+  let choice: string | null = null;
+  const sent: string[] = [];
+  const member = { id: "u9", presentation: { username: "fan", displayName: "Fan" } } as never;
+  const { view, rtl } = await openArena(member, "/arena/live/c1", (url, init) => {
+    if (url.includes("/public/")) {
+      const vote = {
+        challenger: choice === "CHALLENGER" ? 3 : 2,
+        challenged: choice === "CHALLENGED" ? 2 : 1,
+        closesAt: "2099-01-01T12:00:00.000Z",
+        open: true,
+        winner: null,
+      };
+      return { ...live([challenger, challenged]), vote };
+    }
+    if (init?.method === "PUT") {
+      choice = (JSON.parse(String(init.body)) as { choice: string }).choice;
+      sent.push(choice);
+    }
+    return { choice, refusal: null };
+  });
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Support Ana" }));
+  await view.findByRole("button", { name: "You support Ana", pressed: true });
+  await view.findByText("3 votes");
+  rtl.fireEvent.click(view.getByRole("button", { name: "Support Bo" }));
+  await view.findByRole("button", { name: "You support Bo", pressed: true });
+  assert.deepEqual(sent, ["CHALLENGER", "CHALLENGED"]);
+  // Leaving the page stops the vote refresh.
+  rtl.cleanup();
+});
+
+test("a closed vote names the crowd's pick and takes no more support", async () => {
+  const closed = {
+    ...live([challenger, challenged]),
+    vote: {
+      challenger: 1,
+      challenged: 4,
+      closesAt: "2027-01-01T13:00:00.000Z",
+      open: false,
+      winner: "CHALLENGED",
+    },
+  };
+  const { view } = await openArena(null, "/arena/live/c1", () => closed);
+  await view.findByText("Crowd's pick: Bo");
+  assert.equal(view.queryByRole("button", { name: /Support/ }), null);
+});
+
+test("challenges somebody is live on stand first, each with a way to watch", async () => {
+  const { view } = await openArena(null, "/arena/challenges", (url) => {
+    if (url.includes("/public/v1/arena/live")) {
+      const { streams: _streams, vote: _vote, ...card } = live([]);
+      return { items: [{ ...card, voting: true }] };
+    }
+    return { items: [], nextCursor: null };
+  });
+  await view.findByRole("heading", { name: "Live now" });
+  const link = await view.findByRole("link", { name: "Watch and vote" });
+  assert.equal(link.getAttribute("href"), "/arena/live/c1");
 });

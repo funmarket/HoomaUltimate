@@ -162,6 +162,8 @@ import { ArenaResultService } from "../modules/arena/application/arena-result.se
 import { PrismaArenaResultRepository } from "../modules/arena/infrastructure/prisma-arena-result.repository.js";
 import { ArenaLiveService } from "../modules/arena/application/arena-live.service.js";
 import { PrismaArenaLiveRepository } from "../modules/arena/infrastructure/prisma-arena-live.repository.js";
+import { ArenaVoteService } from "../modules/arena/application/arena-vote.service.js";
+import { PrismaArenaVoteRepository } from "../modules/arena/infrastructure/prisma-arena-vote.repository.js";
 import { ArenaPublicService } from "../modules/arena/application/arena-public.service.js";
 import { ArenaPassportPictures } from "../modules/arena/application/arena-passport-pictures.js";
 import { ArenaPassportService } from "../modules/arena/application/arena-passport.service.js";
@@ -604,6 +606,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     arenaIdentityReader,
     new ArenaPassportPictures(arenaPassportRepository.prepare, storage, mediaStorageScope ?? null),
   );
+  const arenaVoteService = new ArenaVoteService(new PrismaArenaVoteRepository(database));
   const arenaLiveService = new ArenaLiveService(
     new PrismaArenaLiveRepository(database),
     arenaIdentityReader,
@@ -894,6 +897,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     arenaResultService,
     arenaPublicService,
     arenaLiveService,
+    arenaVoteService,
     playService,
     requestService,
     requestMediaService,

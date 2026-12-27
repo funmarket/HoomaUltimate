@@ -89,6 +89,10 @@ export class ArenaChallengeService {
       })),
       resultDueAt: record.resultDueAt?.toISOString() ?? null,
       resolution: record.resolution,
+      liveVotePending: record.voteClosesAt !== null && record.voteSettledAt === null,
+      crowdWinner:
+        record.crowdWinnerUserId &&
+        (record.crowdWinnerUserId === record.challengerUserId ? "CHALLENGER" : "CHALLENGED"),
       createdAt: record.createdAt.toISOString(),
       expiresAt: record.expiresAt.toISOString(),
       respondedAt: record.respondedAt?.toISOString() ?? null,

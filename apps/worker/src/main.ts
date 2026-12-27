@@ -1,6 +1,11 @@
 import { createTournamentInvitationNotificationHandler } from "./notifications/tournament-invitation-notification.js";
 import { createTeamActivityNotificationHandler } from "./notifications/team-activity-notification.js";
-import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
+import {
+  ARENA_CHALLENGE_NOTIFICATION_TOPIC,
+  ARENA_LIVE_NOTIFICATION_TOPIC,
+} from "@hooma/contracts/notifications";
+import { createArenaLiveNotificationHandler } from "./notifications/arena-live-notification.js";
+import { settleClosedArenaVotes } from "./arena/arena-live-vote.js";
 import { createArenaChallengeNotificationHandler } from "./notifications/arena-challenge-notification.js";
 import {
   expireDueArenaChallenges,
@@ -158,6 +163,7 @@ outboxHandlers.set(
   ARENA_CHALLENGE_NOTIFICATION_TOPIC,
   createArenaChallengeNotificationHandler(database),
 );
+outboxHandlers.set(ARENA_LIVE_NOTIFICATION_TOPIC, createArenaLiveNotificationHandler(database));
 outboxHandlers.set(
   TEAM_ACTIVITY_NOTIFICATION_TOPIC,
   createTeamActivityNotificationHandler(database),
@@ -398,6 +404,8 @@ async function runArenaChallengeExpiry(): Promise<void> {
     if (result.expiredChallenges > 0) console.log("Arena challenge expiry completed", result);
     const reports = await settleOverdueArenaResults(database);
     if (reports.settledResults > 0) console.log("Arena results settled", reports);
+    const votes = await settleClosedArenaVotes(database);
+    if (votes.settledVotes > 0) console.log("Arena live votes counted", votes);
   } catch (error) {
     console.error("Arena challenge expiry failed", error);
   } finally {

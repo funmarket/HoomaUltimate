@@ -69,6 +69,9 @@ export function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
     respondedAt: row.respondedAt,
     cancelledAt: row.cancelledAt,
     resultDueAt: row.resultDueAt,
+    voteClosesAt: row.voteClosesAt,
+    voteSettledAt: row.voteSettledAt,
+    crowdWinnerUserId: row.crowdWinnerUserId,
     resolution: row.resolution,
     createdAt: row.createdAt,
     resultProposals: row.resultProposals.map((proposal) => ({

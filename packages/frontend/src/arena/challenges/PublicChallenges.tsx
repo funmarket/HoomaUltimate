@@ -1,9 +1,11 @@
 import { useCallback, useId, useMemo } from "react";
+import { Link } from "react-router-dom";
 import type { ArenaPublicChallenge, ArenaRuleSet } from "@hooma/contracts/arena";
 import { useHoomaFrontend } from "../../context";
 import { PublicListFoot } from "../PublicListFoot";
 import { VersusCard } from "./VersusCard";
-import { agreedText, scoresText } from "./arena-challenge-text";
+import { agreedText, crowdText, scoresText } from "./arena-challenge-text";
+import { arenaPath } from "../arena-path";
 import { createArenaPublicApi } from "../arena-public-api";
 import { usePublicList } from "../use-public-list";
 import "./arena-challenges.css";
@@ -45,8 +47,18 @@ export function PublicChallenges({
               status={one.state === "COMPLETED" ? "Confirmed result" : "Accepted"}
               challenger={one.challenger}
               challenged={one.challenged}
-              result={one.result ? scoresText(one, one.result) : undefined}
-            />
+              result={
+                one.crowdWinner
+                  ? crowdText(one, one.crowdWinner)
+                  : one.result
+                    ? scoresText(one, one.result)
+                    : undefined
+              }
+            >
+              <Link className="hooma-touch-action" to={arenaPath.live(one.id)}>
+                Watch
+              </Link>
+            </VersusCard>
           ))}
         </div>
       ) : null}

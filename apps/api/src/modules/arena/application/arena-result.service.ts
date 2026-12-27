@@ -39,8 +39,18 @@ export class ArenaResultService {
       contentType: string;
     },
   ) {
-    const { ruleSet, status } = await this.challenges.getMine(viewerId, challengeId);
+    const { ruleSet, status, liveVotePending } = await this.challenges.getMine(
+      viewerId,
+      challengeId,
+    );
     if (status !== "ACCEPTED" && status !== "RESULT_PENDING") throw unavailable();
+    if (liveVotePending) {
+      throw new ArenaChallengeError(
+        409,
+        "ARENA_RESULT_ACTION_UNAVAILABLE",
+        "The live vote decides this one.",
+      );
+    }
     if (!arenaScoresAllowed(ruleSet, input.challengerScore, input.challengedScore)) {
       throw new ArenaChallengeError(
         400,

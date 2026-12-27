@@ -266,6 +266,7 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
     state: "ACCEPTED",
     challenger: person("fay"),
     challenged: person("gus"),
+    crowdWinner: null,
     result: null,
   };
   assert.deepEqual(await cards(), [agreed], "no time, place or member id");
@@ -287,6 +288,7 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
   const done = {
     ...agreed,
     state: "COMPLETED",
+    crowdWinner: null,
     result: { challengerScore: 1250, challengedScore: 1300 },
   };
   assert.deepEqual(await cards("?ruleSet=RUN_V1"), [done]);

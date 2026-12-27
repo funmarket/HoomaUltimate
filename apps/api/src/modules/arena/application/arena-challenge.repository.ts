@@ -39,6 +39,9 @@ export type ArenaChallengeRecord = {
   respondedAt: Date | null;
   cancelledAt: Date | null;
   resultDueAt: Date | null;
+  voteClosesAt: Date | null;
+  voteSettledAt: Date | null;
+  crowdWinnerUserId: string | null;
   resolution: ArenaResultResolution | null;
   createdAt: Date;
   resultProposals: ArenaChallengeProposalRecord[];

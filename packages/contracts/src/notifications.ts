@@ -223,6 +223,11 @@ export const teamActivityNotificationSchema = z
   .strict();
 export type TeamActivityNotification = z.infer<typeof teamActivityNotificationSchema>;
 
+/** Tells the Arena members of a sport that a public challenge has gone live. */
+export const ARENA_LIVE_NOTIFICATION_TOPIC = "arena.live.notification.requested";
+export const arenaLiveNotificationTypes = ["ARENA_CHALLENGE_LIVE"] as const;
+export const arenaLiveNotificationSchema = z.object({ challengeId: z.string().min(1) }).strict();
+
 export const ARENA_CHALLENGE_NOTIFICATION_TOPIC = "arena.challenge.notification.requested";
 export const arenaChallengeNotificationTypes = [
   "ARENA_CHALLENGE_RECEIVED",
@@ -305,6 +310,7 @@ const notificationTypesByView = [
   rideLifecycleNotificationTypes,
   tournamentInvitationNotificationTypes,
   rideTripNotificationTypes,
+  arenaLiveNotificationTypes,
 ] as const;
 
 /**
@@ -323,7 +329,10 @@ export const teamContextNotificationTypes = [
   ...teamDisciplineNotificationTypes,
 ] as const;
 
-export const arenaContextNotificationTypes = [...arenaChallengeNotificationTypes] as const;
+export const arenaContextNotificationTypes = [
+  ...arenaChallengeNotificationTypes,
+  ...arenaLiveNotificationTypes,
+] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
 
@@ -413,6 +422,8 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "ARENA_RESULT_CONFIRMED":
     case "ARENA_RESULT_DISPUTED":
       return [{ context: "ARENA", prefix: "/arena/challenges/" }];
+    case "ARENA_CHALLENGE_LIVE":
+      return [{ context: "ARENA", prefix: "/arena/live/" }];
     case "TEAM_PLAYER_ADDED":
     case "TEAM_ASSISTANT_ASSIGNED":
     case "TEAM_ASSISTANT_REVOKED":
