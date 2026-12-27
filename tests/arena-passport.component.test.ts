@@ -66,7 +66,7 @@ const own = (change: Partial<ArenaOwnPassport["fields"]> = {}): ArenaOwnPassport
 const missing = () =>
   Response.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404 });
 
-test("a visitor reads a Passport in the approved order and can write or challenge", async () => {
+test("a visitor reads a professional Passport: no Challenge on the page, Whistle and the card below", async () => {
   const { view, rtl } = await openArena(
     me,
     "/arena/athletes/bo",
@@ -74,11 +74,15 @@ test("a visitor reads a Passport in the approved order and can write or challeng
       url.endsWith("/athletes/bo")
         ? bo
         : { enrolled: true, nickname: null, sports: ["BOXING"], shown: true, updatedAt: null },
-    ({ username }) => createElement("p", null, `Whistle window ${username}`),
+    ({ username, tone }) => createElement("p", null, `Whistle window ${username} ${tone}`),
   );
   await view.findByRole("heading", { level: 1, name: "BO THE BRAVE" });
-  view.getByText("@bo · Tunis");
-  view.getByText("Open to opportunities");
+  assert.ok(!view.queryByText(/@bo/), "the header carries no username");
+  assert.equal(view.getByText("Open to opportunities").textContent, "Open to opportunities· Tunis");
+  assert.deepEqual(
+    view.getAllByRole("button", { name: /^(Overview|Stats|Media)$/ }).map((one) => one.textContent),
+    ["Overview", "Stats", "Media"],
+  );
   assert.deepEqual(
     view.getAllByRole("heading", { level: 2 }).map((one) => one.textContent),
     ["Sporting profile", "Performance", "Highlights", "Additional details"],
@@ -87,17 +91,35 @@ test("a visitor reads a Passport in the approved order and can write or challeng
   const profile = view.getByRole("region", { name: "Sporting profile" });
   assert.match(profile.querySelector("dl > div")!.textContent!, /^SPORTRunning · Boxing$/);
   rtl.within(profile).getByText("Carthage Runners");
-  assert.match(view.getByRole("region", { name: "Performance" }).textContent!, /Self-reported/);
+  assert.match(view.getByRole("region", { name: "Performance" }).textContent!, /Unverified/);
   const video = view.getByRole("link", { name: "City final" });
   assert.equal(video.getAttribute("rel"), "noopener noreferrer");
-  assert.equal(view.queryByRole("button", { name: /^(Edit|Add|Remove)/ }), null);
-  assert.equal(view.queryByRole("navigation", { name: "Arena sections" }), null);
+  assert.ok(!view.queryByRole("button", { name: /^(Edit|Add|Remove)/ }));
+  assert.ok(!view.queryByRole("button", { name: /Challenge/ }));
+  assert.ok(!view.queryByText(/Whistle window/), "the chat opens only on a tap");
 
-  rtl.fireEvent.click(view.getByRole("button", { name: "Contact athlete: BO THE BRAVE" }));
-  await view.findByText("Whistle window bo");
-  rtl.fireEvent.click(view.getByRole("button", { name: "Challenge: BO THE BRAVE" }));
+  rtl.fireEvent.click(view.getByRole("button", { name: "Whistle: BO THE BRAVE" }));
+  await view.findByText("Whistle window bo passport");
+
+  rtl.fireEvent.click(view.getByRole("button", { name: "Gladiator Card" }));
+  const card = await view.findByRole("article", { name: "BO THE BRAVE" });
+  assert.ok(!rtl.within(card).queryByRole("link"), "already on this Passport");
+  rtl.fireEvent.click(rtl.within(card).getByRole("button", { name: "Challenge BO THE BRAVE" }));
+  assert.ok(!view.queryByRole("article", { name: "BO THE BRAVE" }), "one window at a time");
   const boxing = await view.findByLabelText<HTMLInputElement>("Boxing match");
   assert.equal(boxing.checked, true, "a sport you share comes first");
+  rtl.cleanup();
+});
+
+test("a story reads as a quote, hobbies and the hero as tags", async () => {
+  const told = { ...bo, hobbies: ["Chess", "Sea"], hero: "Ons Jabeur", story: "I run at dawn." };
+  const { view, rtl } = await openArena(null, "/arena/athletes/bo", () => told);
+  const about = await view.findByRole("region", { name: "About me" });
+  assert.equal(about.querySelector("blockquote")?.textContent, "I run at dawn.");
+  assert.deepEqual(
+    [...about.querySelectorAll(".passport__chips > li")].map((one) => one.textContent),
+    ["Chess", "Sea", "Ons Jabeur"],
+  );
   rtl.cleanup();
 });
 
@@ -111,7 +133,9 @@ test("a Passport that is hidden or gone says so without saying which", async () 
 
 test("a guest signs in and comes back to the same Passport", async () => {
   const { view, rtl } = await openArena(null, "/arena/athletes/bo", () => bo);
-  const link = await view.findByRole("link", { name: "Challenge: BO THE BRAVE" });
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Gladiator Card" }));
+  const card = await view.findByRole("article", { name: "BO THE BRAVE" });
+  const link = rtl.within(card).getByRole("link", { name: "Challenge BO THE BRAVE" });
   assert.equal(
     decodeURIComponent(link.getAttribute("href") ?? ""),
     "/signin?returnTo=/arena/athletes/bo?challenge=bo",
@@ -130,13 +154,18 @@ test("your own Passport is edited part by part, and showing yourself is off unti
     return current;
   });
   await view.findByRole("button", { name: "EDIT PASSPORT" });
-  assert.equal(view.queryByRole("button", { name: /^Challenge/ }), null, "never yourself");
-  assert.equal(view.queryByRole("button", { name: "Share this Passport" }), null);
+  assert.ok(!view.queryByRole("button", { name: /^Challenge/ }), "never yourself");
+  assert.ok(!view.queryByRole("button", { name: "Share this Passport" }));
   view.getByText(/Under 18\? Everyone who sees your Passport/);
   const show = view.getByRole<HTMLInputElement>("switch", { name: /Show me to athletes/ });
   assert.equal(show.checked, false);
+  assert.ok(!view.queryByRole("button", { name: "Gladiator Card" }));
 
   rtl.fireEvent.click(view.getByRole("button", { name: "Add Hobbies" }));
+  assert.ok(
+    (await view.findByLabelText(/^Hobbies/)).closest('[data-tone="passport"]'),
+    "the edit screens wear the Passport",
+  );
   const hobbies = await view.findByLabelText(/^Hobbies/);
   rtl.fireEvent.change(hobbies, { target: { value: "a,b,c,d,e,f,g,h,i" } });
   rtl.fireEvent.click(view.getByRole("button", { name: "Save" }));

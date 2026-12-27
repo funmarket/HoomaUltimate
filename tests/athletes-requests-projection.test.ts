@@ -18,6 +18,7 @@ test("Athletes exposes canonical non-football Requests without owning Request pe
   assert.match(tabs, /\{t\("communities"\)\}/);
   assert.equal(athletesEnglish.communities, "Communities");
   assert.match(tabs, />\s*Gear Up\s*</);
+  assert.doesNotMatch(tabs, /\/arena/, "Arena is reached from the bottom bar");
   assert.match(tabs, />\s*Requests\s*</);
   assert.match(tabs, /to="\/athletes\?tab=requests"/);
   assert.match(page, /<AthletesRequestsPane \/>/);

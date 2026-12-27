@@ -91,3 +91,32 @@
   --play-ball-ink: #6f7177;
   --play-map-filter: none;
 }
+
+/* A toned flow (the Athlete Passport's) takes every role from that tone's palette. */
+:root .play-form[data-tone="passport"] {
+  --play-field: var(--play-canvas);
+  --play-line: var(--hooma-palette-outline);
+  --play-text: var(--hooma-palette-text);
+  --play-muted: var(--hooma-palette-muted);
+  --play-accent: var(--hooma-palette-accent);
+  --play-on-accent: var(--hooma-palette-on-primary);
+  --play-selected: color-mix(in srgb, var(--play-accent) 16%, var(--play-card));
+  --play-selected-text: var(--play-text);
+  --play-day: var(--play-accent);
+  --play-on-day: var(--play-on-accent);
+  --play-track: var(--hooma-palette-raised);
+  --play-thumb: var(--hooma-palette-raised);
+  --play-thumb-shadow: none;
+  --play-band: var(--hooma-palette-raised);
+  --play-note: color-mix(in srgb, var(--play-accent) 10%, var(--play-canvas));
+  --play-note-line: color-mix(in srgb, var(--play-accent) 26%, transparent);
+  --play-tint: color-mix(in srgb, var(--play-accent) 16%, var(--play-canvas));
+  --play-off: var(--hooma-palette-outline);
+}
+
+.play-form[data-tone="passport"] :is(h1, h2, h3) {
+  color: var(--play-text);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-style: italic;
+  text-transform: uppercase;
+}

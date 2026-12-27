@@ -1,5 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Play } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Globe,
+  Play,
+  Shield,
+  Star,
+  Target,
+  TriangleAlert,
+} from "lucide-react";
 import {
   ARENA_ADULT_AGE,
   ARENA_HIGHLIGHT_LIMIT,
@@ -11,6 +20,7 @@ import { sportLabel } from "../../athletes/sports";
 import { levelLabel, measurementsText } from "./passport-text";
 import type { PassportPart } from "./PassportForm";
 import { PassportPicture } from "./PassportPicture";
+import "./passport-parts.css";
 
 /** Set for the athlete themselves, who also sees what is empty or hidden, and can change it. */
 export type PassportOwner = {
@@ -38,16 +48,11 @@ export function PassportParts({
   const performs = Boolean(owner || passport.bestResult || personalBests.length);
   const sections = [
     { id: "overview", label: "Overview" },
-    ...(performs ? [{ id: "performance", label: "Performance" }] : []),
-    ...(owner || highlights.length ? [{ id: "highlights", label: "Highlights" }] : []),
+    ...(performs ? [{ id: "performance", label: "Stats" }] : []),
+    ...(owner || highlights.length ? [{ id: "highlights", label: "Media" }] : []),
   ];
   const edit = (part: PassportPart) => owner && (() => owner.onEdit(part));
-  const about = [
-    ["Hobbies", passport.hobbies.join(" · ")],
-    ["Sporting hero", passport.hero],
-    ["My story", passport.story],
-  ] as const;
-
+  const hasAbout = Boolean(passport.hobbies.length || passport.hero || passport.story);
   return (
     <>
       <PassportTabs sections={sections} />
@@ -71,18 +76,25 @@ export function PassportParts({
               <dt>SPORT</dt>
               <dd>{passport.sports.map(sportLabel).join(" · ")}</dd>
             </div>
-            <Row name="Club" value={passport.club ?? "Independent"} />
+            <Row name="Club" icon={<Shield />} value={passport.club ?? "Independent"} />
             <Row
               name="Level"
+              icon={<Star />}
               value={passport.level && levelLabel(passport.level)}
               onAdd={edit("profile")}
             />
             <Row
               name="Disciplines"
+              icon={<Target />}
               value={passport.disciplines.join(" / ")}
               onAdd={edit("profile")}
             />
-            <Row name="Languages" value={passport.languages.join(" · ")} onAdd={edit("profile")} />
+            <Row
+              name="Languages"
+              icon={<Globe />}
+              value={passport.languages.join(" · ")}
+              onAdd={edit("profile")}
+            />
           </dl>
         </Card>
       </div>
@@ -92,7 +104,7 @@ export function PassportParts({
             <Row
               name="Best result"
               value={passport.bestResult}
-              note="Self-reported"
+              unverified
               onAdd={edit("performance")}
             />
             {personalBests.map(({ sport, result }) => (
@@ -100,12 +112,12 @@ export function PassportParts({
                 key={sport}
                 name={`Personal best · ${sportLabel(sport)}`}
                 value={result}
-                note="Self-reported"
+                unverified
               />
             ))}
             {personalBests.length ? null : (
               <Row
-                name="Personal best"
+                name="Personal Best"
                 value={null}
                 add="Add sport-specific result"
                 onAdd={edit("performance")}
@@ -152,12 +164,21 @@ export function PassportParts({
           ) : null}
         </Card>
       ) : null}
-      {owner || about.some(([, value]) => value) ? (
+      {owner || hasAbout ? (
         <Card title="About me" onEdit={edit("about")}>
+          {passport.story ? (
+            <blockquote className="passport__quote" dir="auto">
+              {passport.story}
+            </blockquote>
+          ) : null}
           <dl>
-            {about.map(([name, value]) => (
-              <Row key={name} name={name} value={value} onAdd={edit("about")} />
-            ))}
+            <Row name="Hobbies" tags={passport.hobbies} onAdd={edit("about")} />
+            <Row
+              name="Sporting hero"
+              tags={passport.hero ? [passport.hero] : []}
+              onAdd={edit("about")}
+            />
+            {passport.story ? null : <Row name="My story" value={null} onAdd={edit("about")} />}
           </dl>
         </Card>
       ) : null}
@@ -240,28 +261,33 @@ function Card({
 /** One fact. An empty one shows only to the owner, as the way to fill it in. */
 function Row({
   name,
-  value,
-  note,
+  icon,
+  value = null,
+  tags,
+  unverified = false,
   add = "Add",
   onAdd,
 }: {
   readonly name: string;
-  readonly value: string | null;
-  readonly note?: string;
+  readonly icon?: ReactNode;
+  readonly value?: string | null;
+  /** Shown one by one instead of a line of text. */
+  readonly tags?: readonly string[];
+  /** Said by the athlete; nobody has checked it. */
+  readonly unverified?: boolean;
   readonly add?: string;
   readonly onAdd?: (() => void) | undefined;
 }) {
-  if (!value && !onAdd) return null;
+  const given = tags ? tags.length > 0 : Boolean(value);
+  if (!given && !onAdd) return null;
   return (
     <div>
-      <dt>{name}</dt>
+      <dt>
+        {icon ? <span aria-hidden="true">{icon}</span> : null}
+        {name}
+      </dt>
       <dd dir="auto">
-        {value ? (
-          <>
-            {value}
-            {note ? <small>{note}</small> : null}
-          </>
-        ) : (
+        {!given ? (
           <button
             type="button"
             className="passport__add"
@@ -271,6 +297,24 @@ function Row({
             {add}
             <ChevronRight aria-hidden="true" size={18} />
           </button>
+        ) : tags ? (
+          <ul className="passport__chips">
+            {tags.map((tag, index) => (
+              <li key={index} dir="auto">
+                {tag}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <>
+            {value}
+            {unverified ? (
+              <small className="passport__unverified">
+                <TriangleAlert aria-hidden="true" size={14} />
+                Unverified
+              </small>
+            ) : null}
+          </>
         )}
       </dd>
     </div>

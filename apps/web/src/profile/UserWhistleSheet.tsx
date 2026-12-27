@@ -7,16 +7,20 @@ export function UserWhistleSheet({
   username,
   displayName,
   onClose,
+  tone,
 }: {
   readonly username: string;
   readonly displayName: string;
   readonly onClose: () => void;
+  /** Set when an Athlete Passport opens it, to wear the Passport's colours. */
+  readonly tone?: "passport";
 }) {
   const dialogRef = useModalDialog(onClose);
   return (
     <dialog
       ref={dialogRef}
       className="user-whistle-sheet"
+      data-tone={tone}
       aria-label={`Whistle ${displayName}`}
       onCancel={(event) => {
         event.preventDefault();

@@ -160,7 +160,7 @@ export function PassportForm({
             max={80}
           />
         ))}
-        <p className="play-hint">Everyone sees these marked “Self-reported”.</p>
+        <p className="play-hint">Everyone sees these marked “Unverified”.</p>
       </PlayStep>
     ),
     about: (
@@ -224,7 +224,7 @@ export function PassportForm({
   };
 
   return (
-    <PlayFlowDialog open label="Edit Passport" onClose={onClose}>
+    <PlayFlowDialog open tone="passport" label="Edit Passport" onClose={onClose}>
       <form className="arena-form" onSubmit={(event) => void save(event)}>
         <PlayStepFlow
           overlay

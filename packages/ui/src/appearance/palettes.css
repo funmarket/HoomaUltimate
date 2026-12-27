@@ -161,3 +161,20 @@
   --app-people-blue: var(--hooma-palette-info);
   --app-warning: #e6bd69;
 }
+
+/* The Athlete Passport is near black and red in every theme; its screens and windows take this. */
+[data-tone="passport"] {
+  --hooma-palette-canvas: #0b0b0e;
+  --hooma-palette-surface: #141418;
+  --hooma-palette-raised: #232328;
+  --hooma-palette-text: #ffffff;
+  --hooma-palette-muted: #a9abb3;
+  --hooma-palette-outline: rgb(255 255 255 / 18%);
+  --hooma-palette-accent: #e11d2e;
+  --hooma-palette-focus: #ffffff;
+  --hooma-palette-on-primary: #ffffff;
+  --hooma-field-ink: var(--hooma-palette-text);
+  --hooma-field-hint: var(--hooma-palette-muted);
+  --hooma-field-outline: var(--hooma-palette-outline);
+  color-scheme: dark;
+}
