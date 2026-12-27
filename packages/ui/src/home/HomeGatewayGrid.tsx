@@ -10,7 +10,7 @@ const HOME_GATEWAY_STYLES = `
 .home-gateway-section-label {
   margin: 24px 0 0;
   color: var(--app-gold, #e8c36a);
-  font-size: var(--type-caption, 13px);
+  font-size: var(--hooma-ui-eyebrow, 0.75rem);
   font-weight: 700;
   letter-spacing: .14em;
   text-transform: uppercase;

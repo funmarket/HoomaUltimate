@@ -1,0 +1,120 @@
+/*
+ * Canonical HOOMA typography foundation.
+ *
+ * One readable scale in rem so text follows the phone's text-size settings
+ * (including iPhone Safari Dynamic Type via -apple-system-body).
+ */
+:root {
+  --font-display: "Saira Semi Condensed", "Source Sans 3", system-ui, sans-serif;
+  --font-ui: "Source Sans 3", system-ui, sans-serif;
+  --hooma-sport-title-font: "Saira Semi Condensed", "Source Sans 3", system-ui, sans-serif;
+
+  --hooma-ui-page-title: 1.5rem;
+  --hooma-ui-section-title: 1.25rem;
+  --hooma-ui-card-title: 1.0625rem;
+  --hooma-ui-body: 1rem;
+  --hooma-ui-body-large: 1.0625rem;
+  --hooma-ui-meta: 0.875rem;
+  --hooma-ui-eyebrow: 0.75rem;
+  --hooma-ui-readable-min: 0.75rem;
+}
+
+/* iPhone Safari Dynamic Type opt-in: lets rem follow the phone's text size. */
+@supports (font: -apple-system-body) {
+  html {
+    font: -apple-system-body;
+  }
+}
+
+html[lang="ar"],
+html[data-hooma-text-direction="rtl"] {
+  --font-display: "Noto Sans Arabic", "Source Sans 3", system-ui, sans-serif;
+  --font-ui: "Noto Sans Arabic", "Source Sans 3", system-ui, sans-serif;
+  --hooma-sport-title-font: "Noto Sans Arabic", "Source Sans 3", system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: var(--hooma-ui-body);
+  line-height: 1.5;
+}
+
+html[lang="ar"] body,
+html[data-hooma-text-direction="rtl"] body {
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+
+html[lang="ar"] :where(h1, h2, h3, h4, h5, h6, .eyebrow),
+html[data-hooma-text-direction="rtl"] :where(h1, h2, h3, h4, h5, h6, .eyebrow) {
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
+:where(
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"],
+    [type="range"],
+    [type="color"],
+    [type="button"],
+    [type="submit"],
+    [type="reset"],
+    [type="image"]
+  ),
+  select,
+  textarea
+) {
+  font-size: max(1rem, 16px);
+}
+
+h1,
+.type-title {
+  font-family: var(--font-display);
+  font-size: var(--hooma-ui-page-title);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+h2,
+.type-section {
+  font-family: var(--font-display);
+  font-size: var(--hooma-ui-section-title);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+h3 {
+  font-family: var(--font-display);
+  font-size: var(--hooma-ui-card-title);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+p,
+.type-body {
+  font-size: var(--hooma-ui-body);
+}
+
+.muted,
+.type-subtitle {
+  font-size: var(--hooma-ui-meta);
+}
+
+small,
+.eyebrow,
+.type-caption {
+  font-size: var(--hooma-ui-eyebrow);
+}
+
+.eyebrow {
+  font-weight: 600;
+}

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const theme = readFileSync("apps/web/src/theme.css", "utf8");
+const typography = readFileSync("packages/ui/src/typography.css", "utf8");
 const requestsCss = readFileSync("packages/frontend/src/requests/requests.css", "utf8");
 
 test("canonical HOOMA UI tokens define the Requests visual foundation", () => {
@@ -11,13 +12,17 @@ test("canonical HOOMA UI tokens define the Requests visual foundation", () => {
     "--hooma-ui-surface: #0b0c0a;",
     "--hooma-ui-outline: rgba(190, 180, 145, 0.22);",
     "--hooma-ui-accent: #aef02f;",
-    "--hooma-ui-page-title: 24px;",
-    "--hooma-ui-section-title: 20px;",
-    "--hooma-ui-card-title: 17px;",
-    "--hooma-ui-body: 16px;",
-    "--hooma-ui-meta: 14px;",
   ]) {
     assert.ok(theme.includes(token), `missing canonical HOOMA token: ${token}`);
+  }
+  for (const token of [
+    "--hooma-ui-page-title: 1.5rem;",
+    "--hooma-ui-section-title: 1.25rem;",
+    "--hooma-ui-card-title: 1.0625rem;",
+    "--hooma-ui-body: 1rem;",
+    "--hooma-ui-meta: 0.875rem;",
+  ]) {
+    assert.ok(typography.includes(token), `missing canonical HOOMA typography token: ${token}`);
   }
 });
 

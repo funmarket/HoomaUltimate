@@ -50,9 +50,9 @@
   gap: 2px;
   padding: 2px 1px 4px;
   color: var(--hooma-palette-text);
-  font-size: 11px;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.15;
   font-family: var(--font-ui, "Source Sans 3", system-ui, sans-serif);
   text-align: center;
   text-decoration: none;

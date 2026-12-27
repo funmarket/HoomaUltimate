@@ -35,15 +35,18 @@ test("System dark uses a true black application background", async () => {
   assert.match(css, /body\s*\{[^}]*background:\s*var\(--hooma-palette-canvas\)/);
 });
 
-test("canonical typography scale matches the approved readable sizes", async () => {
-  const css = await readFile(themeCss, "utf8");
-  assert.match(css, /--type-title:\s*24px/);
-  assert.match(css, /--type-section:\s*22px/);
-  assert.match(css, /--type-card:\s*16px/);
-  assert.match(css, /--type-body:\s*14px/);
-  assert.match(css, /--type-subtitle:\s*14px/);
-  assert.match(css, /--type-caption:\s*12px/);
-  assert.match(css, /--type-nav:\s*11px/);
+test("canonical typography scale matches the approved readable rem sizes", async () => {
+  const [theme, typography] = await Promise.all([
+    readFile(themeCss, "utf8"),
+    readFile(new URL("../packages/ui/src/typography.css", import.meta.url), "utf8"),
+  ]);
+  assert.doesNotMatch(theme, /--type-/);
+  assert.match(typography, /--hooma-ui-page-title:\s*1\.5rem/);
+  assert.match(typography, /--hooma-ui-section-title:\s*1\.25rem/);
+  assert.match(typography, /--hooma-ui-card-title:\s*1\.0625rem/);
+  assert.match(typography, /--hooma-ui-body:\s*1rem/);
+  assert.match(typography, /--hooma-ui-meta:\s*0\.875rem/);
+  assert.match(typography, /--hooma-ui-eyebrow:\s*0\.75rem/);
 });
 
 test("dark gold is bright metal instead of muted brass", async () => {

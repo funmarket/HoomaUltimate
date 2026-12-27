@@ -13,11 +13,6 @@ body,
   max-width: 100%;
 }
 
-html,
-body {
-  font-size: 16px;
-}
-
 body,
 #root,
 .foundation-shell {
@@ -148,13 +143,13 @@ h2 {
 
 h1 {
   margin: 8px 0;
-  font-size: var(--type-title);
-  font-weight: 600;
+  font-size: var(--hooma-ui-page-title);
+  font-weight: 700;
 }
 
 h2 {
-  font-size: var(--type-section);
-  font-weight: 600;
+  font-size: var(--hooma-ui-section-title);
+  font-weight: 700;
 }
 
 .status {
@@ -174,7 +169,7 @@ nav {
   gap: 8px;
   padding-top: 24px;
   border-top: 1px solid var(--app-line);
-  font-size: var(--type-nav);
+  font-size: var(--hooma-ui-eyebrow);
   text-align: center;
 }
 .auth-card {
@@ -198,15 +193,16 @@ nav {
   display: grid;
   gap: 6px;
   color: var(--app-text-secondary);
-  font-size: var(--type-body);
+  font-size: var(--hooma-ui-meta);
 }
 .auth-card input {
+  min-height: var(--hooma-ui-control-min-height);
   border: 1px solid var(--app-line-strong);
   border-radius: 10px;
   background: var(--hooma-field-fill);
   color: var(--hooma-field-ink);
   padding: 11px 12px;
-  font-size: var(--type-body);
+  font-size: max(1rem, 16px);
 }
 .athlete-signup,
 .athlete-signup fieldset {
@@ -222,11 +218,11 @@ nav {
 .athlete-signup legend {
   margin-bottom: 8px;
   color: var(--app-text-secondary);
-  font-size: var(--type-body);
+  font-size: var(--hooma-ui-meta);
 }
 .athlete-signup p {
   margin: 0;
-  font-size: var(--type-body);
+  font-size: var(--hooma-ui-meta);
 }
 .athlete-signup__sports {
   display: grid;
@@ -279,10 +275,10 @@ nav {
   border-radius: 999px;
   background: transparent;
   color: var(--hooma-palette-text);
-  font-weight: 800;
+  font-weight: 700;
   padding: 10px 14px;
   cursor: pointer;
-  font-size: var(--type-body);
+  font-size: var(--hooma-ui-body);
 }
 .auth-card a {
   color: var(--hooma-palette-accent);
@@ -403,12 +399,13 @@ nav a {
 .control-room input,
 .control-room textarea {
   width: 100%;
+  min-height: var(--hooma-ui-control-min-height);
   border: 1px solid var(--hooma-field-outline);
   border-radius: 10px;
   background: var(--hooma-field-fill);
   color: var(--hooma-field-ink);
   padding: 10px 11px;
-  font-size: var(--type-body);
+  font-size: max(1rem, 16px);
 }
 /* Match cards and filled actions bring their own button look. */
 .control-room button:where(:not(.hooma-solid-action, .team-match-card *)) {
@@ -416,10 +413,10 @@ nav a {
   border-radius: 999px;
   background: transparent;
   color: var(--hooma-palette-text);
-  font-weight: 800;
+  font-weight: 700;
   padding: 9px 12px;
   cursor: pointer;
-  font-size: var(--type-body);
+  font-size: var(--hooma-ui-meta);
 }
 .control-room form {
   display: grid;
@@ -455,7 +452,7 @@ nav a {
 }
 .control-room__summary span {
   color: var(--app-text-secondary);
-  font-size: var(--type-body);
+  font-size: var(--hooma-ui-meta);
 }
 .control-room__grid {
   display: grid;
@@ -519,7 +516,7 @@ nav a {
 }
 .event-card__date {
   color: var(--app-gold);
-  font-size: var(--type-body);
+  font-size: var(--hooma-ui-meta);
 }
 .event-card span,
 .event-card small,
@@ -538,12 +535,13 @@ nav a {
 .event-form input,
 .event-form textarea,
 .event-form select {
+  min-height: var(--hooma-ui-control-min-height);
   border: 1px solid var(--app-line-strong);
   border-radius: 10px;
   background: var(--hooma-field-fill);
   color: var(--hooma-field-ink);
   padding: 10px 11px;
-  font-size: var(--type-body);
+  font-size: max(1rem, 16px);
 }
 .event-form__primary-action,
 .event-actions button,
@@ -552,10 +550,10 @@ nav a {
   border-radius: 14px;
   background: transparent;
   color: var(--hooma-palette-text);
-  font-weight: 800;
+  font-weight: 700;
   padding: 10px 14px;
   cursor: pointer;
-  font-size: var(--type-body);
+  font-size: var(--hooma-ui-meta);
 }
 .event-form__primary-action:hover,
 .event-actions button:hover,
@@ -586,7 +584,7 @@ nav a {
 }
 .event-meta span {
   color: var(--app-text-secondary);
-  font-size: var(--type-body);
+  font-size: var(--hooma-ui-meta);
 }
 .event-actions {
   display: flex;
