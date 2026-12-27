@@ -8,10 +8,12 @@ import {
   useHoomaFrontend,
 } from "@hooma/frontend/shell";
 import { AppearanceSettings } from "@hooma/ui/settings";
+import { useHoomaTranslation } from "@hooma/ui/shell";
 import { useAccount } from "../account/AccountProvider";
 import { webAppearanceChoices, getWebAppearanceMode, saveWebAppearanceMode } from "./theme";
 
 export function SettingsPage() {
+  const { t } = useHoomaTranslation("common");
   const [mode, setMode] = useState<string>(() => getWebAppearanceMode());
   const { me, loading: accountLoading, refresh } = useAccount();
   const { transport } = useHoomaFrontend();
@@ -65,10 +67,10 @@ export function SettingsPage() {
         email: String(data.get("email")) || null,
       });
       setMethods(next);
-      setMessage("Web login added to this HOOMA account.");
+      setMessage(t("settings.security.webAdded"));
       form.reset();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to add Web login");
+      setError(reason instanceof Error ? reason.message : t("settings.security.addWebError"));
     } finally {
       setBusy(false);
     }
@@ -81,7 +83,9 @@ export function SettingsPage() {
     try {
       setLinkCode(await createTelegramLinkCode(transport));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to create Telegram link code");
+      setError(
+        reason instanceof Error ? reason.message : t("settings.security.createLinkCodeError"),
+      );
     } finally {
       setBusy(false);
     }
@@ -99,11 +103,13 @@ export function SettingsPage() {
         code: String(data.get("code")),
       });
       if (!(await refresh())) {
-        throw new Error("Telegram was linked, but the account could not be refreshed");
+        throw new Error(t("settings.security.telegramLinkedRefreshError"));
       }
-      setMessage("Telegram connected to your existing HOOMA account.");
+      setMessage(t("settings.security.telegramConnected"));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to connect Telegram");
+      setError(
+        reason instanceof Error ? reason.message : t("settings.security.connectTelegramError"),
+      );
     } finally {
       setBusy(false);
     }
@@ -115,34 +121,36 @@ export function SettingsPage() {
         <AppearanceSettings mode={mode} choices={webAppearanceChoices()} onChange={updateMode} />
 
         <section className="auth-card" aria-labelledby="login-methods-title">
-          <p className="eyebrow">SIGN-IN &amp; SECURITY</p>
-          <h2 id="login-methods-title">Login methods</h2>
-          <p>
-            Web and Telegram can sign in to the same HOOMA account. Linking is optional and never
-            creates or merges accounts by username.
-          </p>
+          <p className="eyebrow">{t("settings.security.eyebrow")}</p>
+          <h2 id="login-methods-title">{t("settings.security.heading")}</h2>
+          <p>{t("settings.security.intro")}</p>
 
-          {accountLoading ? <p className="status">Loading account…</p> : null}
+          {accountLoading ? <p className="status">{t("settings.security.loading")}</p> : null}
 
           {!accountLoading && me && methods ? (
             <>
               <p>
-                Web login: {methods.web ? `Connected as ${methods.web.loginUsername}` : "Not added"}
+                {methods.web
+                  ? t("settings.security.webConnected", { username: methods.web.loginUsername })
+                  : t("settings.security.webNotAdded")}
               </p>
               <p>
-                Telegram:{" "}
-                {methods.telegram ? methods.telegram.username || "Connected" : "Not connected"}
+                {t("settings.security.telegramStatus", {
+                  status: methods.telegram
+                    ? methods.telegram.username || t("settings.security.connected")
+                    : t("settings.security.notConnected"),
+                })}
               </p>
 
               {!methods.web ? (
                 <form onSubmit={(event) => void addWebLogin(event)}>
-                  <h3>Add Web login</h3>
+                  <h3>{t("settings.security.addWebHeading")}</h3>
                   <label>
-                    Login username
+                    {t("settings.security.loginUsername")}
                     <input name="loginUsername" autoComplete="username" required />
                   </label>
                   <label>
-                    Password
+                    {t("settings.security.password")}
                     <input
                       name="password"
                       type="password"
@@ -152,30 +160,33 @@ export function SettingsPage() {
                     />
                   </label>
                   <label>
-                    Email (optional)
+                    {t("settings.security.emailOptional")}
                     <input name="email" type="email" autoComplete="email" />
                   </label>
                   <button type="submit" disabled={busy}>
-                    {busy ? "Adding…" : "Add Web login"}
+                    {busy ? t("settings.security.adding") : t("settings.security.addWebAction")}
                   </button>
                 </form>
               ) : null}
 
               {!methods.telegram && me.transports.includes("web") ? (
                 <div>
-                  <h3>Connect Telegram</h3>
-                  <p>
-                    Create a short-lived code here, then open HOOMA Settings inside Telegram and
-                    enter the Web login username and code shown below.
-                  </p>
+                  <h3>{t("settings.security.connectTelegramHeading")}</h3>
+                  <p>{t("settings.security.connectTelegramIntro")}</p>
                   <button type="button" disabled={busy} onClick={() => void generateTelegramCode()}>
-                    {busy ? "Creating…" : "Create Telegram link code"}
+                    {busy ? t("settings.security.creating") : t("settings.security.createLinkCode")}
                   </button>
                   {linkCode ? (
                     <div className="status">
-                      <p>Web login: {linkCode.loginUsername}</p>
-                      <p>Code: {linkCode.code}</p>
-                      <p>Expires: {new Date(linkCode.expiresAt).toLocaleTimeString()}</p>
+                      <p>
+                        {t("settings.security.linkCodeLogin", { username: linkCode.loginUsername })}
+                      </p>
+                      <p>{t("settings.security.linkCodeValue", { code: linkCode.code })}</p>
+                      <p>
+                        {t("settings.security.linkCodeExpires", {
+                          time: new Date(linkCode.expiresAt).toLocaleTimeString(),
+                        })}
+                      </p>
                     </div>
                   ) : null}
                 </div>
@@ -185,14 +196,14 @@ export function SettingsPage() {
 
           {!accountLoading && !me && telegramRuntime ? (
             <form onSubmit={(event) => void connectTelegramAccount(event)}>
-              <h3>Connect this Telegram account</h3>
-              <p>Enter the Web login username and link code created from HOOMA Web Settings.</p>
+              <h3>{t("settings.security.claimHeading")}</h3>
+              <p>{t("settings.security.claimIntro")}</p>
               <label>
-                Web login username
+                {t("settings.security.webLoginUsername")}
                 <input name="loginUsername" autoComplete="username" required />
               </label>
               <label>
-                Link code
+                {t("settings.security.linkCode")}
                 <input
                   name="code"
                   autoComplete="one-time-code"
@@ -202,14 +213,17 @@ export function SettingsPage() {
                 />
               </label>
               <button type="submit" disabled={busy}>
-                {busy ? "Connecting…" : "Connect Telegram"}
+                {busy
+                  ? t("settings.security.connecting")
+                  : t("settings.security.connectTelegramAction")}
               </button>
             </form>
           ) : null}
 
           {!accountLoading && !me && !telegramRuntime ? (
             <p>
-              <a href="/login?returnTo=%2Fsettings">Sign in</a> to manage your login methods.
+              <a href="/login?returnTo=%2Fsettings">{t("settings.security.signIn")}</a>{" "}
+              {t("settings.security.signInPrompt")}
             </p>
           ) : null}
 

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { useHoomaTranslation } from "../i18n/instance.js";
 import { shouldHandleClientNavigation } from "./client-navigation.js";
 import { LiveIcon } from "./nav-icons.js";
 
@@ -26,7 +27,7 @@ export const PRIMARY_NAV_ITEMS = [
     },
   },
   {
-    label: "ARENA",
+    label: "Arena",
     href: "/arena",
     visual: {
       kind: "mask",
@@ -75,13 +76,15 @@ function NavVisualView({ visual }: { readonly visual: NavVisual }) {
 export function HoomaBottomNav({
   pathname,
   onNavigate,
-  ariaLabel = "Primary",
+  ariaLabel,
   hidden = false,
 }: HoomaBottomNavProps) {
+  const { t } = useHoomaTranslation("common");
+
   return (
     <nav
       className={`hooma-bottom-nav${hidden ? " hooma-bottom-nav--hidden" : ""}`}
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t("nav.primary")}
     >
       {PRIMARY_NAV_ITEMS.map(({ label, href, visual }) => {
         const active = isCurrent(pathname, href);
@@ -104,7 +107,7 @@ export function HoomaBottomNav({
             <span className="hooma-bottom-nav__icon-shell" aria-hidden="true">
               <NavVisualView visual={visual} />
             </span>
-            <span className="hooma-bottom-nav__label">{label}</span>
+            <span className="hooma-bottom-nav__label">{t(`nav.${itemClass}`)}</span>
           </a>
         );
       })}

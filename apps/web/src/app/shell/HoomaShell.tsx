@@ -197,7 +197,7 @@ export function HoomaShell({
           user={user}
           loading={loading}
           sections={accountSections}
-          identityAction={{ label: "HOOMA Passport", onSelect: () => navigate("/profile") }}
+          identityAction={{ label: t("account.passport"), onSelect: () => navigate("/profile") }}
           language={languageControl}
           notificationControl={notificationControl}
           onHome={() => openPrimaryPage("/")}
