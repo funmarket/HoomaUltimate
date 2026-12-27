@@ -351,7 +351,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
             {OFFER_COPY.purpose}{" "}
             <Link to={`/rides/offers${contextQuery(rideContext)}`}>View offers</Link>
           </p>
-          <RideDriverReadiness />
+          <RideDriverReadiness popup />
           {routeFields}
         </PlayStep>
         <PlayStep id="when" title="When and how many seats?">

@@ -8,6 +8,7 @@ export function playText(key: string, options?: TranslateOptions) {
 
 const localizedErrors: Readonly<Record<string, string>> = {
   AUTH_REQUIRED: "authRequired",
+  TEAM_PLAYER_ALREADY_ACTIVE: "alreadyOnTeam",
   EVENT_TIME_INVALID: "invalidTime",
   EVENT_NOT_ACTIVE: "matchNotActive",
   EVENT_FULL: "matchFull",

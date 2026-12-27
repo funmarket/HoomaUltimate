@@ -1,5 +1,6 @@
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playFailure, playText } from "./play-copy";
+import { PlayBlockedPrompt, type PlayBlock } from "./PlayBlockedPrompt";
 import { useHoomaTranslation } from "@hooma/ui";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import {
@@ -102,6 +103,8 @@ export function PlayPage({
   const [mineNextCursor, setMineNextCursor] = useState<string | null>(null);
   const [inviteEventId, setInviteEventId] = useState("");
   const [inviteLoading, setInviteLoading] = useState(false);
+  /** Why an offer or invitation cannot go out, shown over the page where it was tapped. */
+  const [blocked, setBlocked] = useState<PlayBlock | null>(null);
 
   const loadListings = useCallback(async () => {
     const page = await playApi.publicPlayerListings();
@@ -307,7 +310,7 @@ export function PlayPage({
     try {
       const teams = await teamOfferApi.recruitingTeams();
       if (!teams.length) {
-        setMemberError(playText("teamRequired"));
+        setBlocked({ reason: "team" });
         return;
       }
       setRecruitingTeams(teams);
@@ -315,7 +318,7 @@ export function PlayPage({
       setOfferMessage("");
       setOfferListing(listing);
     } catch (reason) {
-      setMemberError(playFailure(reason, "prepareOfferError", protectedError));
+      setBlocked({ reason: playFailure(reason, "prepareOfferError", protectedError) });
     } finally {
       setOfferLoading(false);
     }
@@ -335,14 +338,17 @@ export function PlayPage({
     try {
       const availableEvents = await playApi.managedEvents();
       if (!availableEvents.length) {
-        setMemberError(playText("gameRequired"));
+        setBlocked({ reason: "game" });
         return;
       }
       setManagedEvents(availableEvents);
       setInviteEventId(availableEvents[0]?.id ?? "");
       setInviteListing(listing);
     } catch (reason) {
-      setMemberError(playFailure(reason, "prepareInviteError", protectedError));
+      setBlocked({
+        reason: playFailure(reason, "prepareInviteError", protectedError),
+        about: "inviteTitle",
+      });
     } finally {
       setInviteLoading(false);
     }
@@ -374,7 +380,8 @@ export function PlayPage({
       setOfferTeamId("");
       setOfferMessage("");
     } catch (reason) {
-      setMemberError(playFailure(reason, "sendOfferError", protectedError));
+      setBlocked({ reason: playFailure(reason, "sendOfferError", protectedError) });
+      setOfferListing(null);
     } finally {
       setOfferLoading(false);
     }
@@ -402,7 +409,11 @@ export function PlayPage({
       setInviteEventId("");
       await loadManagedEvents().catch(() => undefined);
     } catch (reason) {
-      setMemberError(playFailure(reason, "sendInviteError", protectedError));
+      setBlocked({
+        reason: playFailure(reason, "sendInviteError", protectedError),
+        about: "inviteTitle",
+      });
+      setInviteListing(null);
     } finally {
       setInviteLoading(false);
     }
@@ -557,6 +568,12 @@ export function PlayPage({
           </button>
         </div>
       </div>
+
+      {blocked ? (
+        <div className="hooma-lane--content">
+          <PlayBlockedPrompt block={blocked} onClose={() => setBlocked(null)} />
+        </div>
+      ) : null}
 
       {memberError ? (
         <div className="hooma-lane--content">
