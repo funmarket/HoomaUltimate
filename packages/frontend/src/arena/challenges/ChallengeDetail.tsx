@@ -56,7 +56,7 @@ export function ChallengeDetail(own: OwnChallenge) {
         </button>
       ) : null}
       {!bothTakePart(challenge) && ["ACCEPTED", "RESULT_PENDING"].includes(status) ? (
-        <p role="status">Paused until you both have this sport in your Arena sports again.</p>
+        <p role="status">Paused until you are both in Arena again.</p>
       ) : null}
       {status === "DISPUTED" ? (
         <p role="status">The two results differ. A HOOMA admin looks at the photos and decides.</p>
@@ -72,8 +72,8 @@ export function ChallengeDetail(own: OwnChallenge) {
       </p>
       {viewer.enrolled ? null : (
         <p className="muted">
-          This sport is not in <Link to={arenaPath.athlete(viewer.username)}>your Passport</Link>,
-          so challenge actions are paused.
+          You are not in Arena, so challenge actions are paused. Join again from{" "}
+          <Link to={arenaPath.gladiators()}>Gladiators</Link>.
         </p>
       )}
     </div>

@@ -78,7 +78,6 @@ export function ArenaPage({
     me,
     Whistle,
     onSent: (challenge) => show(challenge, `Challenge sent to @${challenge.challenged.username}.`),
-    onOpen: (challenge) => show(challenge, "This challenge is still waiting."),
   };
   const account = { me, accountLoading, accountError };
   const challenges = <ChallengesSection key={me?.id ?? "guest"} {...visit} />;

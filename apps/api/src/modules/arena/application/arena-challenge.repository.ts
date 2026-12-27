@@ -53,7 +53,7 @@ export type ArenaChallengePageRecord = {
 };
 
 export interface ArenaChallengeRepository {
-  /** "SPORT_MISSING" speaks only of the challenger. Null covers every other reason. */
+  /** "SPORT_MISSING": the challenger has not joined Arena. Null covers every other reason. */
   createPending(input: {
     challengerUserId: string;
     challengedUserId: string;

@@ -9,10 +9,7 @@ const ArenaForm = lazy(() =>
 );
 
 /** Opens a challenge form over the page it was started from; Back returns there. */
-export function useArenaForm(
-  onDone: (challenge: ArenaChallenge, start: ArenaFormStart) => void,
-  onOpen: (challenge: ArenaChallenge) => void,
-) {
+export function useArenaForm(onDone: (challenge: ArenaChallenge, start: ArenaFormStart) => void) {
   const [start, setStart] = useState<ArenaFormStart | null>(null);
   // Counts openings, so every form starts clean.
   const [opening, setOpening] = useState(0);
@@ -31,10 +28,6 @@ export function useArenaForm(
               start={start}
               open
               onClose={close}
-              onOpen={(challenge) => {
-                close();
-                onOpen(challenge);
-              }}
               onDone={(challenge) => {
                 close();
                 onDone(challenge, start);

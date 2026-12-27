@@ -429,11 +429,11 @@ test("athletes agree on a run or a fight, and each is won by its own rule", asyn
     const late = await propose({ ruleSet: "RUN_V1", amount: 5000, startsAt: passed });
     assert.equal(late.status, 400);
 
-    // Only the offered distances and rounds, and only a sport both have.
+    // Only the offered distances and rounds; neither athlete needs to have picked the activity.
     assert.equal((await propose({ ruleSet: "RUN_V1", amount: 1234 })).status, 400);
     assert.equal((await propose({ ruleSet: "RUN_V1", amount: null })).status, 400);
     assert.equal((await propose({ ruleSet: "PUSH_UPS_60_SECONDS_V1", amount: 5 })).status, 400);
-    assert.equal((await propose({ ruleSet: "MMA_MATCH_V1", amount: 3 })).status, 404);
+    assert.equal((await propose({ ruleSet: "MMA_MATCH_V1", amount: 3 })).status, 201);
 
     async function play(
       input: object,
@@ -487,7 +487,7 @@ test("athletes agree on a run or a fight, and each is won by its own rule", asyn
   }
 });
 
-test("a refusal names only your own missing sport, and an invitation can go back with another time", async () => {
+test("anyone in Arena can challenge anyone in Arena, and an invitation can go back with another time", async () => {
   const server = createApp(
     config,
     createContainer(config, { objectStorage: memoryStorage }),
@@ -533,24 +533,26 @@ test("a refusal names only your own missing sport, and an invitation can go back
     };
     const run = { ruleSet: "RUN_V1", amount: 5000 };
 
-    // Your own sport is missing: said plainly, also to somebody who never chose any sport.
-    for (const [cookie, input] of [
-      [alice, { ruleSet: "SWIM_V1", amount: 100 }],
-      [newcomer, run],
-    ] as const) {
-      const own = await refusal(await propose(cookie, usernames[1], input));
-      assert.deepEqual([own.status, own.code], [409, "ARENA_SPORT_MISSING"]);
-    }
+    // Only somebody who never joined Arena is asked to, on either side.
+    const own = await refusal(await propose(newcomer, usernames[1], run));
+    assert.deepEqual([own.status, own.code], [409, "ARENA_SPORT_MISSING"]);
+    const theirs = await refusal(await propose(alice, usernames[2], run));
+    assert.deepEqual([theirs.status, theirs.code], [404, "ARENA_OPPONENT_UNAVAILABLE"]);
 
+    // Neither of them added swimming, only one added boxing, and more can wait at once.
+    for (const input of [
+      { ruleSet: "SWIM_V1", amount: 100 },
+      { ruleSet: "BOXING_MATCH_V1", amount: 3 },
+      run,
+    ]) {
+      const extra = await propose(alice, usernames[1], input);
+      assert.equal(extra.status, 201, await extra.clone().text());
+      const { id } = (await extra.json()) as { id: string };
+      assert.equal((await send(`${path}/${id}/accept`, "POST", undefined, bob)).status, 200);
+    }
     const first = await propose(alice, usernames[1], run);
     assert.equal(first.status, 201, await first.clone().text());
     const invitation = (await first.json()) as { id: string };
-    // The other athlete's missing sport reads exactly like a challenge that is already waiting.
-    const theirs = await refusal(
-      await propose(alice, usernames[1], { ruleSet: "BOXING_MATCH_V1", amount: 3 }),
-    );
-    assert.deepEqual([theirs.status, theirs.code], [404, "ARENA_OPPONENT_UNAVAILABLE"]);
-    assert.deepEqual(await refusal(await propose(alice, usernames[1], run)), theirs);
 
     const soon = new Date(Date.now() + 86_400_000).toISOString();
     const other = { startsAt: soon, place: "The lake" };

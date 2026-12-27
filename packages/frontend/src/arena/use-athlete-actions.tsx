@@ -30,7 +30,6 @@ export type ArenaVisit = {
   /** The app's own Whistle conversation with one person. */
   readonly Whistle?: WhistleWindow | undefined;
   readonly onSent: (challenge: ArenaChallenge) => void;
-  readonly onOpen: (challenge: ArenaChallenge) => void;
 };
 
 export type AthleteAction = {
@@ -45,7 +44,6 @@ export function useAthleteActions({
   me,
   Whistle,
   onSent,
-  onOpen,
   address,
   known,
   mySports,
@@ -63,22 +61,24 @@ export function useAthleteActions({
   readonly ruleSet?: ArenaRuleSet | undefined;
 }) {
   const { authenticationHref } = useHoomaFrontend();
-  const { begin, form } = useArenaForm(onSent, onOpen);
+  const { begin, form } = useArenaForm(onSent);
   const [whistled, setWhistled] = useState<ArenaAthlete | null>(null);
   const [query, setQuery] = useSearchParams();
 
   function offersFor(athlete: ArenaAthlete) {
-    const rank = (one: ArenaRuleSet) =>
-      one === ruleSet ? 0 : mySports?.includes(arenaRules(one).sport) ? 1 : 2;
-    return ARENA_RULE_SET_IDS.filter((one) => athlete.sports.includes(arenaRules(one).sport)).sort(
-      (one, other) => rank(one) - rank(other),
-    );
+    // Anyone can be challenged to anything: what the two already do is only listed first.
+    const rank = (one: ArenaRuleSet) => {
+      const { sport: activity } = arenaRules(one);
+      if (one === ruleSet) return 0;
+      if (athlete.sports.includes(activity)) return mySports?.includes(activity) ? 1 : 2;
+      return mySports?.includes(activity) ? 3 : 4;
+    };
+    return [...ARENA_RULE_SET_IDS].sort((one, other) => rank(one) - rank(other));
   }
 
   function challenge(athlete: ArenaAthlete) {
     const offers = offersFor(athlete);
-    const [first] = offers;
-    if (!first) return;
+    const first = offers[0]!;
     begin({
       kind: "CHALLENGE",
       ruleSet: first,
@@ -97,10 +97,7 @@ export function useAthleteActions({
       act,
     });
     return {
-      /** Null when HOOMA has no challenge in any of their sports. */
-      challenge: offersFor(athlete).length
-        ? action("challenge", "Challenge", () => challenge(athlete))
-        : null,
+      challenge: action("challenge", "Challenge", () => challenge(athlete)),
       whistle: Whistle ? action("whistle", "Whistle", () => setWhistled(athlete)) : null,
     };
   }
@@ -112,7 +109,7 @@ export function useAthleteActions({
     const toWhistle = query.has("whistle");
     setQuery({}, { replace: true });
     if (wanted === me.presentation.username) return;
-    // Further down the list than this page: ask which challenge, and HOOMA checks their sports.
+    // Further down the list than this page: ask which challenge, and HOOMA checks they are in Arena.
     const athlete = known.find((one) => one.username === wanted) ?? {
       username: wanted,
       displayName: `@${wanted}`,

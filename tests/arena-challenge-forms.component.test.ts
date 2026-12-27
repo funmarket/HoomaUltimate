@@ -129,11 +129,8 @@ test("a refused challenge is fixed in place, and an invitation can get another t
     if (url.endsWith("/counter")) return answer({ ...waiting, id: "w2" }, 201);
     if (init?.method !== "POST") return answer({ items: [waiting], nextCursor: null });
     return sports.includes("RUNNING")
-      ? answer(
-          { error: { code: "ARENA_OPPONENT_UNAVAILABLE", message: "Challenge not sent." } },
-          404,
-        )
-      : answer({ error: { code: "ARENA_SPORT_MISSING", message: "Not in your sports yet." } }, 409);
+      ? answer(waiting, 201)
+      : answer({ error: { code: "ARENA_SPORT_MISSING", message: "Join Arena first." } }, 409);
   });
   const tap = async (name: string | RegExp) =>
     rtl.fireEvent.click(await view.findByRole("button", { name }));
@@ -143,11 +140,11 @@ test("a refused challenge is fixed in place, and an invitation can get another t
     target: { value: "@Bo" },
   });
   await tap("Send challenge");
-  const add = await view.findByRole("button", { name: "Add Running to my sports" });
+  const add = await view.findByRole("button", { name: "Join Arena" });
   rtl.fireEvent.click(add);
   const send = view.getByRole("button", { name: "Send challenge" }) as HTMLButtonElement;
-  assert.equal(send.disabled, true, "a challenge waits until the sport is saved");
-  await view.findByText(/Running is in your sports now/);
+  assert.equal(send.disabled, true, "a challenge waits until they have joined");
+  await view.findByText(/You are in Arena now/);
   assert.deepEqual(calls.at(-1)?.body, {
     privateConsent: true,
     nickname: "Ann",
@@ -157,9 +154,8 @@ test("a refused challenge is fixed in place, and an invitation can get another t
   assert.equal(typed.value, "@Bo", "nothing typed is lost");
   const before = calls.length;
   await tap("Send challenge");
-  await tap("Open the waiting challenge");
   await rtl.waitFor(() => assert.equal(path(), "/arena/challenges/w1"));
-  assert.match(JSON.stringify(state()), /This challenge is still waiting\./);
+  assert.match(JSON.stringify(state()), /Challenge sent to/);
   assert.equal(calls.length, before + 1, "nothing is sent without a tap");
 
   await tap("Suggest another time");

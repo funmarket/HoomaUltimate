@@ -112,15 +112,13 @@ export function MyChallenges({
     void run(async () => show(await operation(), success), "Unable to update this challenge");
   const arrive = (challenge: ArenaChallenge, success: string) =>
     void run(() => show(challenge, success), "Unable to load private challenges");
-  const { begin, form } = useArenaForm(
-    (challenge, start) =>
-      arrive(
-        challenge,
-        start.kind === "RESULT"
-          ? "Result sent."
-          : `${start.kind === "COUNTER" ? "Suggestion" : "Challenge"} sent to @${challenge.challenged.username}.`,
-      ),
-    (challenge) => arrive(challenge, "This challenge is still waiting."),
+  const { begin, form } = useArenaForm((challenge, start) =>
+    arrive(
+      challenge,
+      start.kind === "RESULT"
+        ? "Result sent."
+        : `${start.kind === "COUNTER" ? "Suggestion" : "Challenge"} sent to @${challenge.challenged.username}.`,
+    ),
   );
 
   const loadMore = () =>
