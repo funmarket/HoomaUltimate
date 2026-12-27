@@ -26,11 +26,15 @@
   border: 1px solid rgb(255 255 255 / 22%);
   border-radius: 14px;
   background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: clamp(15px, 4.9vw, 19px);
-  font-weight: 700;
-  line-height: 1.1;
+  color: #f4f4f6;
+  font: italic 700 clamp(13px, 4.25vw, 18px) / 1.1
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  /* Engraved: shade cut into the upper edge of each letter, light caught on the lower one. */
+  text-shadow:
+    0 -1px 0 rgb(0 0 0 / 60%),
+    0 1px 0 rgb(255 255 255 / 22%);
   text-align: center;
   text-decoration: none;
   cursor: pointer;
@@ -57,6 +61,7 @@
 
 .passport-action__signal {
   display: inline-flex;
+  filter: drop-shadow(0 -1px 0 rgb(0 0 0 / 60%)) drop-shadow(0 1px 0 rgb(255 255 255 / 22%));
 }
 
 .passport-action__signal > svg {
