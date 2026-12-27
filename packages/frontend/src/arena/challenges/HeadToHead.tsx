@@ -82,9 +82,7 @@ export function HeadToHead({
       >
         <Swords aria-hidden="true" size={16} /> Rematch
       </button>
-      {canAct ? null : (
-        <p className="muted">You both need this sport in your Arena sports for a rematch.</p>
-      )}
+      {canAct ? null : <p className="muted">You both need to be in Arena for a rematch.</p>}
     </section>
   );
 }

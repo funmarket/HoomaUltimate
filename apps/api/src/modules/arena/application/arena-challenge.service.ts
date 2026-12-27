@@ -190,14 +190,14 @@ export class ArenaChallengeService {
       throw new ArenaChallengeError(
         409,
         "ARENA_SPORT_MISSING",
-        "Challenge not sent. This sport is not in your Arena sports yet.",
+        "Challenge not sent. Join Arena first.",
       );
     }
     if (!record) {
       throw new ArenaChallengeError(
         404,
         "ARENA_OPPONENT_UNAVAILABLE",
-        "Challenge not sent. You both need this sport in your Arena sports, with no other challenge in it waiting between you.",
+        "Challenge not sent. This person is not taking challenges in Arena.",
       );
     }
     return this.serialize(record, viewerId);

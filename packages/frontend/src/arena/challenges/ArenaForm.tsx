@@ -51,17 +51,14 @@ const nameOf = (athlete: ArenaChallengeParticipant) => athlete.nickname || athle
 /** The forms of a challenge, each on one screen: what you propose, another time, how it ended. */
 export function ArenaForm({
   start,
-  onOpen,
   ...props
 }: FormProps & {
   readonly start: ArenaFormStart;
-  /** Shows a challenge that is already waiting between the two. */
-  readonly onOpen: (challenge: ArenaChallenge) => void;
 }) {
   return (
     <PlayFlowDialog open={props.open} label={TITLES[start.kind]} onClose={props.onClose}>
       {start.kind === "CHALLENGE" ? (
-        <ProposeForm start={start} onOpen={onOpen} {...props} />
+        <ProposeForm start={start} {...props} />
       ) : start.kind === "COUNTER" ? (
         <CounterForm challenge={start.challenge} {...props} />
       ) : (
@@ -100,9 +97,7 @@ function ProposeForm({
   open,
   onClose,
   onDone,
-  onOpen,
 }: FormProps & {
-  readonly onOpen: (challenge: ArenaChallenge) => void;
   readonly start: Extract<ArenaFormStart, { kind: "CHALLENGE" }>;
 }) {
   const { offers } = start;
@@ -116,7 +111,7 @@ function ProposeForm({
   const [opponents, setOpponents] = useState<readonly ArenaChallengeParticipant[]>([]);
   const { transport, protectedError } = useHoomaFrontend();
   // What the athlete can do about a refusal, without leaving what they typed.
-  const [fix, setFix] = useState<"ADD_SPORT" | "ADDING" | "ADDED" | ArenaChallenge | null>(null);
+  const [fix, setFix] = useState<"JOIN" | "JOINING" | "JOINED" | null>(null);
   const fight = sport === "BOXING" || sport === "MMA";
   const chosen = username.trim().replace(/^@/, "");
 
@@ -163,42 +158,24 @@ function ProposeForm({
           ...meeting,
         }),
       ({ code }) => {
-        if (code === "ARENA_SPORT_MISSING") setFix("ADD_SPORT");
-        else if (code === "ARENA_OPPONENT_UNAVAILABLE") void findWaiting();
+        if (code === "ARENA_SPORT_MISSING") setFix("JOIN");
       },
     );
   }
 
-  /** The refusal itself never says why, so look in the athlete's own challenges. */
-  async function findWaiting() {
-    try {
-      const { items } = await api.list(new AbortController().signal);
-      const same = chosen.toLowerCase();
-      const waiting = items.find(
-        (item) =>
-          item.status === "PENDING" &&
-          item.sport === sport &&
-          [item.challenger, item.challenged].some((one) => one.username.toLowerCase() === same),
-      );
-      if (waiting) setFix(waiting);
-    } catch {
-      /* The refusal stands without a shortcut. */
-    }
-  }
-
-  async function addSport() {
-    if (fix !== "ADD_SPORT") return;
-    setFix("ADDING");
+  async function join() {
+    if (fix !== "JOIN") return;
+    setFix("JOINING");
     try {
       const enrollment = createArenaEnrollmentApi(transport);
       const { nickname, sports } = await enrollment.mine(new AbortController().signal);
       if (!sports.includes(sport))
         await enrollment.save({ privateConsent: true, nickname, sports: [...sports, sport] });
       setError("");
-      setFix("ADDED");
+      setFix("JOINED");
     } catch (reason) {
-      setError(protectedError(reason, "Unable to save your sports"));
-      setFix("ADD_SPORT");
+      setError(protectedError(reason, "Unable to join Arena"));
+      setFix("JOIN");
     }
   }
 
@@ -211,33 +188,29 @@ function ProposeForm({
           error ? (
             <>
               {error}
-              {fix === "ADD_SPORT" || fix === "ADDING" ? (
+              {fix === "JOIN" || fix === "JOINING" ? (
                 <>
                   <button
                     type="button"
                     className="arena-form__fix"
-                    disabled={fix === "ADDING"}
-                    onClick={() => void addSport()}
+                    disabled={fix === "JOINING"}
+                    onClick={() => void join()}
                   >
-                    {fix === "ADDING" ? "Adding…" : `Add ${sportLabel(sport)} to my sports`}
+                    {fix === "JOINING" ? "Joining…" : "Join Arena"}
                   </button>
                   <small>
-                    HOOMA keeps your sports privately. Athletes in a challenge with you see that you
-                    both do it.
+                    HOOMA keeps what you do privately. Athletes in a challenge with you see that you
+                    are in Arena.
                   </small>
                 </>
-              ) : fix && typeof fix === "object" ? (
-                <button type="button" className="arena-form__fix" onClick={() => onOpen(fix)}>
-                  Open the waiting challenge
-                </button>
               ) : null}
             </>
           ) : null
         }
         summary={
-          fix === "ADDED" ? (
+          fix === "JOINED" ? (
             <p className="play-steps__notice" role="status">
-              {sportLabel(sport)} is in your sports now. Send your challenge.
+              You are in Arena now. Send your challenge.
             </p>
           ) : (
             <p className="play-summary">{challengeRule(ruleSet)}</p>
@@ -245,8 +218,8 @@ function ProposeForm({
         }
         publish={{
           label: pending ? "Sending…" : "Send challenge",
-          // Sent before the sport is saved, it would only be refused again.
-          pending: pending || fix === "ADDING",
+          // Sent before they have joined, it would only be refused again.
+          pending: pending || fix === "JOINING",
         }}
       >
         <PlayStep

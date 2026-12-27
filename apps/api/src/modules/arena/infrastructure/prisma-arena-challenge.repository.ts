@@ -18,14 +18,14 @@ export const challengeInclude = {
   challenger: {
     select: {
       arenaEnrollment: {
-        select: { nickname: true, withdrawnAt: true, sports: { select: { sport: true } } },
+        select: { nickname: true, withdrawnAt: true },
       },
     },
   },
   challenged: {
     select: {
       arenaEnrollment: {
-        select: { nickname: true, withdrawnAt: true, sports: { select: { sport: true } } },
+        select: { nickname: true, withdrawnAt: true },
       },
     },
   },
@@ -40,13 +40,8 @@ function currentNickname(enrollment: { nickname: string | null; withdrawnAt: Dat
   return enrollment && !enrollment.withdrawnAt ? enrollment.nickname : null;
 }
 
-function isEnrolled(
-  enrollment: { withdrawnAt: Date | null; sports: Array<{ sport: string }> } | null,
-  sport: string,
-) {
-  return Boolean(
-    enrollment && !enrollment.withdrawnAt && enrollment.sports.some((item) => item.sport === sport),
-  );
+function isEnrolled(enrollment: { withdrawnAt: Date | null } | null) {
+  return Boolean(enrollment && !enrollment.withdrawnAt);
 }
 
 export function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
@@ -63,8 +58,8 @@ export function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
     visibility: row.visibility,
     challengerNickname: currentNickname(row.challenger.arenaEnrollment),
     challengedNickname: currentNickname(row.challenged.arenaEnrollment),
-    challengerEnrolled: isEnrolled(row.challenger.arenaEnrollment, row.sport),
-    challengedEnrolled: isEnrolled(row.challenged.arenaEnrollment, row.sport),
+    challengerEnrolled: isEnrolled(row.challenger.arenaEnrollment),
+    challengedEnrolled: isEnrolled(row.challenged.arenaEnrollment),
     expiresAt: row.expiresAt,
     respondedAt: row.respondedAt,
     cancelledAt: row.cancelledAt,
@@ -113,25 +108,20 @@ export async function notify(
 }
 
 /**
- * Which of these athletes take part in Arena with this sport. Their enrollment rows are locked in
- * stable user-id order, so withdrawal and challenge actions serialize.
+ * Which of these athletes are in Arena, whatever they do there. Their enrollment rows are locked
+ * in stable user-id order, so withdrawal and challenge actions serialize.
  */
-export async function lockActiveEnrollments(
+export async function lockArenaMembers(
   tx: Prisma.TransactionClient,
   userIds: readonly string[],
-  sport: AthletesSport,
 ): Promise<readonly string[]> {
   const uniqueIds = [...new Set(userIds)].sort();
   const rows = await tx.$queryRaw<Array<{ userId: string }>>(Prisma.sql`
-    SELECT enrollment."userId"
-    FROM "ArenaEnrollment" enrollment
-    JOIN "ArenaEnrollmentSport" selected
-      ON selected."enrollmentId" = enrollment."id"
-    WHERE enrollment."userId" IN (${Prisma.join(uniqueIds)})
-      AND enrollment."withdrawnAt" IS NULL
-      AND selected."sport" = ${sport}::"AthletesSport"
-    ORDER BY enrollment."userId"
-    FOR UPDATE OF enrollment
+    SELECT "userId"
+    FROM "ArenaEnrollment"
+    WHERE "userId" IN (${Prisma.join(uniqueIds)}) AND "withdrawnAt" IS NULL
+    ORDER BY "userId"
+    FOR UPDATE
   `);
   return rows.map(({ userId }) => userId);
 }
@@ -183,21 +173,12 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
     input: PendingChallenge,
   ): Promise<ArenaChallengeRecord | "SPORT_MISSING" | null> {
     if (input.challengerUserId === input.challengedUserId) return null;
-    return this.unlessAlreadyPending(async (tx) => {
+    return this.database.$transaction(async (tx) => {
       await this.expireDueForUser(tx, input.challengerUserId, input.now);
       await this.expireDueForUser(tx, input.challengedUserId, input.now);
-      const active = await lockActiveEnrollments(
-        tx,
-        [input.challengerUserId, input.challengedUserId],
-        input.sport,
-      );
-      if (!active.includes(input.challengerUserId)) return "SPORT_MISSING";
-      if (active.length !== 2) return null;
-      const duplicate = await tx.arenaChallenge.findFirst({
-        where: { sport: input.sport, pairKey: pairKey(input), status: "PENDING" },
-        select: { id: true },
-      });
-      return duplicate ? null : this.open(tx, input);
+      const members = await lockArenaMembers(tx, [input.challengerUserId, input.challengedUserId]);
+      if (!members.includes(input.challengerUserId)) return "SPORT_MISSING";
+      return members.length === 2 ? this.open(tx, input) : null;
     });
   }
 
@@ -210,7 +191,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
     expiresAt: Date;
   }): Promise<ArenaChallengeRecord | null> {
     const { challengeId, actorUserId, ...meeting } = input;
-    return this.unlessAlreadyPending(async (tx) => {
+    return this.database.$transaction(async (tx) => {
       const current = await tx.arenaChallenge.findUnique({
         where: { id: challengeId },
         select: {
@@ -224,12 +205,8 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
       });
       if (!current || current.challengedUserId !== actorUserId) return null;
       const sport = current.sport as AthletesSport;
-      const active = await lockActiveEnrollments(
-        tx,
-        [current.challengerUserId, actorUserId],
-        sport,
-      );
-      if (active.length !== 2) return null;
+      const members = await lockArenaMembers(tx, [current.challengerUserId, actorUserId]);
+      if (members.length !== 2) return null;
       // Only one answer to an invitation can win: this one, accept, decline or cancel.
       const closed = await tx.arenaChallenge.updateMany({
         where: { id: challengeId, status: "PENDING", expiresAt: { gt: input.now } },
@@ -246,20 +223,6 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         challengedUserId: current.challengerUserId,
       });
     });
-  }
-
-  /** Two athletes have one open challenge in a sport. The database refuses a second one. */
-  private async unlessAlreadyPending<T>(
-    work: (tx: Prisma.TransactionClient) => Promise<T>,
-  ): Promise<T | null> {
-    try {
-      return await this.database.$transaction(work);
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        return null;
-      }
-      throw error;
-    }
   }
 
   private async open(tx: Prisma.TransactionClient, input: PendingChallenge) {
@@ -494,15 +457,8 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         return null;
       }
       if (input.action === "ACCEPT" || input.action === "DECLINE") {
-        if (
-          (
-            await lockActiveEnrollments(
-              tx,
-              [current.challengerUserId, current.challengedUserId],
-              current.sport as AthletesSport,
-            )
-          ).length !== 2
-        ) {
+        const athletes = [current.challengerUserId, current.challengedUserId];
+        if ((await lockArenaMembers(tx, athletes)).length !== 2) {
           return null;
         }
       }

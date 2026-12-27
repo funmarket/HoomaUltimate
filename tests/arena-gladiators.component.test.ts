@@ -75,10 +75,9 @@ test("an athlete finds another, whistles them and challenges them from their car
     rtl.within(bo).getByRole("link", { name: "BO, Athlete Passport" }).getAttribute("href"),
     "/arena/athletes/bo",
   );
-  assert.equal(
-    rtl.within(cy).queryByRole("button", { name: "Challenge CY" }),
-    null,
-    "HOOMA has no football challenge",
+  assert.ok(
+    rtl.within(cy).queryByRole("button", { name: "Challenge CY" }) !== null,
+    "anyone can be challenged, whatever they picked",
   );
 
   rtl.fireEvent.click(rtl.within(bo).getByRole("button", { name: "Whistle BO" }));

@@ -1,5 +1,4 @@
 import type { ArenaDisputeResolution } from "@hooma/contracts/arena";
-import type { AthletesSport } from "@hooma/contracts/athletes";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import type {
@@ -9,7 +8,7 @@ import type {
 } from "../application/arena-result.repository.js";
 import {
   challengeInclude,
-  lockActiveEnrollments,
+  lockArenaMembers,
   mapChallenge,
   notify,
 } from "./prisma-arena-challenge.repository.js";
@@ -44,8 +43,7 @@ export class PrismaArenaResultRepository implements ArenaResultRepository {
       ) {
         return null;
       }
-      const sport = current.sport as AthletesSport;
-      if ((await lockActiveEnrollments(tx, athletes, sport)).length !== 2) return null;
+      if ((await lockArenaMembers(tx, athletes)).length !== 2) return null;
 
       const waiting = current.resultProposals.find(
         ({ status }) => status === "PENDING_CONFIRMATION",
