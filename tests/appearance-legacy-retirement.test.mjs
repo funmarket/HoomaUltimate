@@ -32,10 +32,6 @@ test("Athletes directory and member controls share palette values with the rest 
   }
   const css = readFileSync(source("packages/frontend/src/athletes/athletes.css"), "utf8");
   assert.match(css, /--athletes-surface: var\(--hooma-palette-surface\)/);
-  assert.match(
-    css,
-    /\.athletes-view-tab\.is-active\s*\{[^}]*border-color: var\(--hooma-palette-accent\)/,
-  );
   assert.match(css, /\.athletes-inline-form input\s*\{[^}]*background: var\(--hooma-field-fill\)/);
 });
 

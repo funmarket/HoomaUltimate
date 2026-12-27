@@ -34,8 +34,12 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 const transport = { baseUrl: "https://api.example.test" };
-function wrap(child) {
-  return h(MemoryRouter, null, h(HoomaFrontendProvider, { transport }, child));
+function wrap(child, address = "/athletes") {
+  return h(
+    MemoryRouter,
+    { initialEntries: [address] },
+    h(HoomaFrontendProvider, { transport }, child),
+  );
 }
 function community(id = "one", role = "FOUNDER") {
   return {
@@ -297,7 +301,9 @@ test("Discovery consumes the cursor and appends older communities", async () => 
         : { items: [community("newer")], nextCursor: "newer" },
     );
   };
-  const view = render(wrap(h(AthletesPage, { onCreateCommunity: () => {} })));
+  const view = render(
+    wrap(h(AthletesPage, { onCreateCommunity: () => {} }), "/athletes?tab=communities"),
+  );
   fireEvent.click(await view.findByText("Load more communities"));
   await view.findByText("Community older");
   assert.ok(view.getByText("Community newer"));

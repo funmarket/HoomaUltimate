@@ -25,7 +25,7 @@ export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly u
   const { actionsFor, layer } = useAthleteActions({
     ...visit,
     address: arenaPath.athlete(username),
-    known: passport && [passport],
+    known: passport && [passport.card ?? passport],
     mySports: mine.enrollment?.sports ?? (mine.error ? [] : null),
     whistleTone: "passport",
   });
@@ -42,7 +42,7 @@ export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly u
         const gone = reason instanceof HoomaApiError && reason.status === 404;
         setError({
           text: gone
-            ? "This athlete is not in Arena, or keeps their Passport to themselves."
+            ? "This athlete has no published Passport."
             : protectedError(reason, "Unable to load this Passport"),
           gone,
         });
@@ -64,7 +64,8 @@ export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly u
       <PassportMessage loading />
     );
 
-  const actions = actionsFor(passport);
+  // Challenges go by what the athlete plays in Arena, which is what their card holds.
+  const actions = actionsFor(passport.card ?? passport);
   const name = athleteName(passport);
   return (
     <>
@@ -75,7 +76,9 @@ export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly u
         foot={
           <>
             {actions.whistle ? <WhistleButton {...actions.whistle} to={name} /> : null}
-            <PassportGladiatorCard athlete={passport} actions={actions} />
+            {passport.card ? (
+              <PassportGladiatorCard athlete={passport.card} actions={actions} />
+            ) : null}
           </>
         }
       >

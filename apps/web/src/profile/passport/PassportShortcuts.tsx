@@ -16,7 +16,7 @@ const labels = {
   player: "playerCard",
   driver: "driverCard",
   referee: "refereeCenter",
-  gladiator: "gladiatorCard",
+  gladiator: "athletePassport",
 } as const satisfies Record<PassportCard["id"], string>;
 
 const icons: Record<PassportCard["id"], ReactNode> = {

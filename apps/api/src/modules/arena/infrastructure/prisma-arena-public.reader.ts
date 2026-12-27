@@ -100,10 +100,11 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
     const page = found.slice(0, limit);
     const last = page.at(-1);
     return {
-      rows: page.map(({ publishedAt: _publishedAt, sports, ...row }) => ({
-        ...row,
-        sports: sports as AthletesSport[],
-      })),
+      // `publishedAt` only places the cursor; it is not part of an athlete's row.
+      rows: page.map(({ publishedAt, sports, ...row }) => {
+        void publishedAt;
+        return { ...row, sports: sports as AthletesSport[] };
+      }),
       nextCursor:
         found.length > limit && last?.publishedAt
           ? encodeCursor(last.publishedAt, last.userId)

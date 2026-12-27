@@ -96,7 +96,7 @@ export function ArenaSportsForm({
             <p className="play-hint">
               By saving you agree that HOOMA keeps this privately. Someone you challenge, or who
               challenges you, sees your nickname and that you both do the sport. Others see it only
-              if you switch on “Show me to athletes”.
+              if you switch on “Show me in Arena”.
             </p>
           </PlayStep>
         </PlayStepFlow>

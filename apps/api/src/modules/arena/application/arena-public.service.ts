@@ -50,11 +50,7 @@ export class ArenaPublicService {
   }
 
   /** The Athletes directory: published Passports only. */
-  async listPassports({
-    q,
-    open,
-    ...filters
-  }: ArenaPassportListQuery): Promise<ArenaPassportList> {
+  async listPassports({ q, open, ...filters }: ArenaPassportListQuery): Promise<ArenaPassportList> {
     const search = q ? { text: q, userIds: await this.identity.findUserIdsByName(q) } : null;
     const { rows, nextCursor } = await this.reader.listPassports({
       ...filters,

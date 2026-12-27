@@ -41,7 +41,8 @@ export function GladiatorCard({ athlete, passportHref, here, own, actions }: Car
           <span className="gladiator-card__badge">OPEN TO WHISTLE</span>
         ) : null
       }
-      {...(here ? {} : { to: passportHref })}
+      // Another athlete's card opens their Passport only when they linked the two.
+      {...(here || !(own || athlete.passportOpen) ? {} : { to: passportHref })}
       foot={
         own ? (
           <Link className="gladiator-card__action" to={passportHref}>

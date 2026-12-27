@@ -13,6 +13,7 @@ import { PassportHead } from "./passport/PassportHead";
 import { PassportList } from "./passport/PassportList";
 import { PassportReferee } from "./passport/PassportReferee";
 import { PassportShortcuts } from "./passport/PassportShortcuts";
+import { PublicAthletePassport } from "./PublicAthletePassport";
 import { PassportDriverCard } from "./passport/PassportDriverCard";
 import "./profile.css";
 import "@fontsource/saira-semi-condensed/latin-700.css";
@@ -115,6 +116,7 @@ function PublicProfile({ username }: { username: string }) {
             ))}
           </PassportList>
         ) : null}
+        <PublicAthletePassport username={presentation.username} />
         {presentation.bio ? <p className="profile-bio">{presentation.bio}</p> : null}
         <PitchOwnerProfileSection key={normalizedUsername} username={normalizedUsername} />
         <UserWhistlePanel

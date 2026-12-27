@@ -158,16 +158,27 @@ test("a Passport needs no Arena, stays private until published, and publishing n
   const saved = await write(cookie, { club: "Lions", country: "TN", city: "Tunis" });
   assert.equal(saved.enrollment.enrolled, false);
   assert.deepEqual([saved.fields.published, saved.fields.cardLinked], [false, false]);
-  assert.equal((await read<ArenaOwnPassport>(await call(cookie, `${mine}/photo`, "POST", image))).ownPhoto, true);
+  assert.equal(
+    (await read<ArenaOwnPassport>(await call(cookie, `${mine}/photo`, "POST", image))).ownPhoto,
+    true,
+  );
   assert.equal((await call(null, publicPath(username))).status, 404);
   assert.equal((await call(cookie, mine, "PUT", { published: true })).status, 409, "no sport yet");
-  assert.equal((await call(cookie, mine, "PUT", { cardLinked: true })).status, 409, "not published");
+  assert.equal(
+    (await call(cookie, mine, "PUT", { cardLinked: true })).status,
+    409,
+    "not published",
+  );
   assert.equal((await call(cookie, mine, "PUT", { country: "XX" })).status, 400);
 
   await write(cookie, { sports: ["BADMINTON"], published: true });
   const passport = await seen(username);
   assert.deepEqual([passport.sports, passport.country, passport.card], [["BADMINTON"], "TN", null]);
-  assert.equal((await call(cookie, mine, "PUT", { sports: [] })).status, 409, "published keeps a sport");
+  assert.equal(
+    (await call(cookie, mine, "PUT", { sports: [] })).status,
+    409,
+    "published keeps a sport",
+  );
 
   await write(cookie, { published: false });
   assert.equal((await call(null, publicPath(username))).status, 404);
@@ -220,7 +231,10 @@ test("the directory lists published athletes only, newest first, and filters the
   assert.deepEqual(await list(`q=dir&country=FR`), [second.username]);
   assert.deepEqual(await list(`q=dir&open=true`), [first.username]);
   assert.deepEqual(await list(`q=harriers+${suffix}`), [second.username], "by club");
-  assert.equal((await call(null, `/api/public/v1/arena/passports?q=${"x".repeat(61)}`)).status, 400);
+  assert.equal(
+    (await call(null, `/api/public/v1/arena/passports?q=${"x".repeat(61)}`)).status,
+    400,
+  );
 
   const published = await read<{ usernames: string[] }>(
     await call(

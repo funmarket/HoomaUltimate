@@ -1,16 +1,15 @@
 import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ArenaOwnPassport } from "@hooma/contracts/arena-passport";
-import { sportLabel } from "../../athletes/sports";
 import { useHoomaFrontend } from "../../context";
 import { PlayFlowBoundary } from "../../events/PlayFlowOpening";
-import { PlaySwitch } from "../../events/PlaySwitch";
 import { createArenaEnrollmentApi } from "../arena-enrollment-api";
 import { useArenaSports } from "../use-arena-sports";
 import { createArenaPassportApi, pictureProblem } from "./arena-passport-api";
 import type { PassportPart } from "./PassportForm";
 import { PassportFrame, PassportMessage } from "./PassportFrame";
 import { PassportParts } from "./PassportParts";
+import { PassportArena, PassportVisibility } from "./PassportSettings";
 
 const PassportForm = lazy(() =>
   import("./PassportForm").then((module) => ({ default: module.PassportForm })),
@@ -76,18 +75,6 @@ export function OwnPassport() {
     ) : (
       <PassportMessage loading />
     );
-  if (!own.enrollment.enrolled)
-    return (
-      <>
-        {form}
-        <PassportMessage
-          title="Join Arena"
-          text="Choose your sports to get your Athlete Passport. You decide who sees it."
-          action={{ label: "Choose my sports", act: choose }}
-        />
-      </>
-    );
-
   const { enrollment, passport, fields, ownPhoto } = own;
   const close = () => setEditing(null);
   const saved = (next: ArenaOwnPassport) => {
@@ -113,7 +100,7 @@ export function OwnPassport() {
         : null}
       <PassportFrame
         passport={passport}
-        share={enrollment.shown}
+        share={fields.published}
         photoControls={
           <div className="passport__photo-actions">
             <button type="button" disabled={busy} onClick={() => file.current?.click()}>
@@ -165,10 +152,10 @@ export function OwnPassport() {
             {notice}
           </p>
         ) : null}
-        {enrollment.shown ? null : (
+        {fields.published ? null : (
           <p className="passport__hint">
-            <strong>Hidden.</strong> Only you see this page. Switch on “Show me to athletes” below
-            to open it to everyone.
+            <strong>Not published.</strong> Only you see this page. Switch on “Publish my Athlete
+            Passport” below to open it to everyone.
           </p>
         )}
         <PassportParts
@@ -184,47 +171,34 @@ export function OwnPassport() {
             },
           }}
         />
-        <section className="passport__card" aria-label="My Arena">
-          <h2>My Arena</h2>
-          <button type="button" className="passport__edit" onClick={choose}>
-            Change my sports
-          </button>
-          <p className="passport__hint">{enrollment.sports.map(sportLabel).join(" · ")}</p>
-          <PlaySwitch
-            name="shown"
-            label="Show me to athletes"
-            help={
-              enrollment.shown
-                ? "On. Everyone can open this Passport and see your card."
-                : "Off. Only people who know your username can challenge you."
-            }
-            checked={enrollment.shown}
-            disabled={busy}
-            onChange={(shown) =>
-              void change(
-                async () => {
-                  await enrollmentApi.show(shown);
-                  return again();
-                },
-                shown ? "Everyone can see you now." : "Only you see your Passport now.",
-              )
-            }
-          />
-          <button
-            type="button"
-            className="passport__add"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm("Leave Arena and clear your saved sports?"))
-                void change(async () => {
-                  await enrollmentApi.withdraw();
-                  return again();
-                }, "You left Arena.");
-            }}
-          >
-            Leave Arena
-          </button>
-        </section>
+        <PassportVisibility
+          published={fields.published}
+          cardLinked={fields.cardLinked}
+          hasSport={passport.sports.length > 0}
+          busy={busy}
+          onChange={(input, success) => void change(() => api.save(input), success)}
+        />
+        <PassportArena
+          enrollment={enrollment}
+          busy={busy}
+          onChoose={choose}
+          onShow={(shown) =>
+            void change(
+              async () => {
+                await enrollmentApi.show(shown);
+                return again();
+              },
+              shown ? "You are shown in Arena." : "You are hidden in Arena.",
+            )
+          }
+          onLeave={() => {
+            if (window.confirm("Leave Arena and clear your saved sports?"))
+              void change(async () => {
+                await enrollmentApi.withdraw();
+                return again();
+              }, "You left Arena.");
+          }}
+        />
       </PassportFrame>
     </>
   );
