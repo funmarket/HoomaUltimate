@@ -97,6 +97,13 @@ export class PrismaRideDriverProfileRepository implements RideDriverProfileRepos
     return row ? serialize(row) : null;
   }
 
+  async openRegistration(userId: string): Promise<void> {
+    await this.db.rideDriverProfile.createMany({
+      data: [{ userId, vehicleMake: "", vehicleModel: "" }],
+      skipDuplicates: true,
+    });
+  }
+
   async saveVehicle(input: {
     readonly userId: string;
     readonly vehicleMake: string;

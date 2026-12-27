@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { RideOfferCreateInput, RideOfferForOwner } from "@hooma/contracts/rides";
 import { useHoomaFrontend } from "../context";
+import { HoomaApiError } from "../http";
 import { PlayStep } from "../events/PlayStepFlow";
 import { PlayStepper } from "../events/PlayStepper";
 import { createRideApi } from "./api";
@@ -11,7 +12,11 @@ import { OfferVehicleFields } from "./offer-form/OfferVehicleFields";
 import { useOfferVehicle } from "./offer-form/useOfferVehicle";
 import { PAST_ROUTE_ERROR } from "./request-form/past-route";
 import { RideStepFlow } from "./RideStepFlow";
-import { RideDriverReadiness } from "./RideDriverReadiness";
+import {
+  DriverBlockedPrompt,
+  isDriverBlock,
+  type DriverBlock,
+} from "./offer-form/DriverBlockedPrompt";
 import { RideCompensationBadge } from "./RideCompensationBadge";
 import {
   RideCompensationFields,
@@ -84,6 +89,7 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
   );
   const [loadingExisting, setLoadingExisting] = useState(editing || Boolean(again));
   const [saving, setSaving] = useState(false);
+  const [blocked, setBlocked] = useState<DriverBlock | null>(null);
   const savingRef = useRef(false);
   /** One key per ride being posted, kept across retries so a lost answer never posts it twice. */
   const creationKeyRef = useRef("");
@@ -217,12 +223,15 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
         }
       }
     } catch (reason) {
-      setError(
-        protectedError(
-          reason,
-          editing ? "Unable to update Ride offer" : "Unable to create Ride offer",
-        ),
-      );
+      const code = reason instanceof HoomaApiError ? reason.code : undefined;
+      if (isDriverBlock(code)) setBlocked(code);
+      else
+        setError(
+          protectedError(
+            reason,
+            editing ? "Unable to update Ride offer" : "Unable to create Ride offer",
+          ),
+        );
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -335,42 +344,48 @@ function RideOfferForm({ offerId }: { readonly offerId?: string }) {
 
   if (!editing && !savedOffer) {
     return (
-      <RideStepFlow
-        label={OFFER_COPY.title}
-        onSubmit={submit}
-        alert={error}
-        summary={
-          <p className="play-summary" dir="auto">
-            {departureAt.replace("T", " ")} - {totalSeats} seats
-          </p>
-        }
-        publish={{ label: saving ? "Creating..." : "Publish offer", pending: saving }}
-      >
-        <PlayStep id="route" title={OFFER_COPY.title}>
-          <p className="play-hint">
-            {OFFER_COPY.purpose}{" "}
-            <Link to={`/rides/offers${contextQuery(rideContext)}`}>View offers</Link>
-          </p>
-          <RideDriverReadiness popup />
-          {routeFields}
-        </PlayStep>
-        <PlayStep id="when" title="When and how many seats?">
-          {departureField}
-          <PlayStepper
-            label="Available seats"
-            min={1}
-            required
-            value={totalSeats}
-            onChange={setTotalSeats}
-          />
-          {stopsFields}
-        </PlayStep>
-        <PlayStep id="car" title="Price and car">
-          {priceFields}
-          <OfferVehicleFields vehicle={vehicle} editing={editing} saving={saving} />
-          {noteField}
-        </PlayStep>
-      </RideStepFlow>
+      <>
+        {blocked ? (
+          <div className="hooma-lane--content">
+            <DriverBlockedPrompt block={blocked} onClose={() => setBlocked(null)} />
+          </div>
+        ) : null}
+        <RideStepFlow
+          label={OFFER_COPY.title}
+          onSubmit={submit}
+          alert={error}
+          summary={
+            <p className="play-summary" dir="auto">
+              {departureAt.replace("T", " ")} - {totalSeats} seats
+            </p>
+          }
+          publish={{ label: saving ? "Creating..." : "Publish offer", pending: saving }}
+        >
+          <PlayStep id="route" title={OFFER_COPY.title}>
+            <p className="play-hint">
+              {OFFER_COPY.purpose}{" "}
+              <Link to={`/rides/offers${contextQuery(rideContext)}`}>View offers</Link>
+            </p>
+            {routeFields}
+          </PlayStep>
+          <PlayStep id="when" title="When and how many seats?">
+            {departureField}
+            <PlayStepper
+              label="Available seats"
+              min={1}
+              required
+              value={totalSeats}
+              onChange={setTotalSeats}
+            />
+            {stopsFields}
+          </PlayStep>
+          <PlayStep id="car" title="Price and car">
+            {priceFields}
+            <OfferVehicleFields vehicle={vehicle} editing={editing} saving={saving} />
+            {noteField}
+          </PlayStep>
+        </RideStepFlow>
+      </>
     );
   }
 

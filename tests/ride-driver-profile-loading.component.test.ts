@@ -115,11 +115,11 @@ test("Ride details reload without replacing a vehicle draft", async () => {
     );
     const photoActions = empty.getAllByRole("button", { name: /^Add / });
     assert.equal(photoActions.length, 6);
-    assert.ok(photoActions.every((button) => (button as HTMLButtonElement).disabled));
-    assert.ok(empty.getByText(/Enter the make and model in/));
+    // Photos and details are both open from the start; only creating the card asks for everything.
+    assert.ok(photoActions.every((button) => !(button as HTMLButtonElement).disabled));
+    assert.equal(empty.queryByText(/to unlock the camera/), null);
     fireEvent.change(empty.getByLabelText("Vehicle make"), { target: { value: "Dacia" } });
     fireEvent.change(empty.getByLabelText("Vehicle model"), { target: { value: "Logan" } });
-    assert.ok(photoActions.every((button) => !(button as HTMLButtonElement).disabled));
     const required = empty.getByRole("region", { name: "Upload Required Photos" });
     assert.equal(
       required.querySelectorAll('img[src^="/brand/profile/D0"], img[src^="/brand/profile/D10"]')

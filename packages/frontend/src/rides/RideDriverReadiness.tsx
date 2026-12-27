@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { createRideApi } from "./api";
-import { PromptDialog } from "../dialogs/PromptDialog";
 import { createRidePhoneApi } from "./ride-phone-api";
 
 type Missing = "card" | "phone" | null;
@@ -12,17 +11,16 @@ type Missing = "card" | "phone" | null;
  * Points a driver to the Driver Card when something needed for driving is missing. It shows nothing
  * to a ready driver: the card and number are confirmed once, not before each Ride.
  */
-export function RideDriverReadiness({ popup = false }: { readonly popup?: boolean }) {
+export function RideDriverReadiness() {
   const accountId = useIdentityScope();
-  return <Readiness key={accountId ?? "guest"} popup={popup} />;
+  return <Readiness key={accountId ?? "guest"} />;
 }
 
-function Readiness({ popup }: { readonly popup: boolean }) {
+function Readiness() {
   const { transport } = useHoomaFrontend();
   const ride = useMemo(() => createRideApi(transport), [transport]);
   const phones = useMemo(() => createRidePhoneApi(transport), [transport]);
   const [missing, setMissing] = useState<Missing>(null);
-  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,22 +47,11 @@ function Readiness({ popup }: { readonly popup: boolean }) {
   const action = missing === "card" ? "Create your Driver Card" : "Confirm your number";
   const to = "/profile/driver-card/register";
   return (
-    <>
-      {popup && !dismissed ? (
-        <PromptDialog
-          title={action}
-          message={message}
-          action={{ label: action, to }}
-          closeLabel="Cancel"
-          onClose={() => setDismissed(true)}
-        />
-      ) : null}
-      <section className="ride-card" aria-label="Before you drive">
-        <p>{message}</p>
-        <Link className="ride-button" to={to}>
-          {action}
-        </Link>
-      </section>
-    </>
+    <section className="ride-card" aria-label="Before you drive">
+      <p>{message}</p>
+      <Link className="ride-button" to={to}>
+        {action}
+      </Link>
+    </section>
   );
 }

@@ -22,11 +22,21 @@ export function serializeProfile(profile: RideDriverProfileRecord, photoPath: st
   };
 }
 
+/** Photos may be added before the car is typed in; until then the record holds no vehicle. */
+export function hasVehicle(
+  profile: RideDriverProfileRecord | null | undefined,
+): profile is RideDriverProfileRecord {
+  return Boolean(profile?.vehicleMake && profile.vehicleModel);
+}
+
 export function serializeRegistration(
   record: RideDriverRegistrationRecord | null,
 ): RideDriverRegistration {
   return {
-    profile: record ? serializeProfile(record.profile, "/api/v1/rides/driver-profile/photo") : null,
+    profile:
+      record && hasVehicle(record.profile)
+        ? serializeProfile(record.profile, "/api/v1/rides/driver-profile/photo")
+        : null,
     registrationCountry: record?.registrationCountry ?? null,
     registrationPlate: record?.registrationPlate ?? null,
     contactPhone: record?.contactPhone ?? null,

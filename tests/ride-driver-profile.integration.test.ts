@@ -70,6 +70,44 @@ class MemoryStorage implements ObjectStorage {
   }
 }
 
+test("a new driver can add photos before typing anything about the car", async () => {
+  const container = createContainer(config, { objectStorage: new MemoryStorage() });
+  const service = container.rideDriverProfileService;
+  const user = await db.user.create({ data: {} });
+  const png = new Uint8Array(
+    await sharp({ create: { width: 24, height: 16, channels: 3, background: "#184a70" } })
+      .png()
+      .toBuffer(),
+  );
+  const photo = { contentType: "image/png", body: png };
+  try {
+    const first = await service.uploadRegistrationPhoto(user.id, "FACE", photo);
+    assert.equal(first.profile, null);
+    assert.equal(first.complete, false);
+    assert.deepEqual(
+      first.photos.map((item) => item.slot),
+      ["FACE"],
+    );
+    assert.equal((await service.getMine(user.id)).profile, null);
+    // The separate Offer photo still belongs to a saved vehicle.
+    await assert.rejects(service.uploadPhoto(user.id, photo), /Save vehicle details/);
+    await assert.rejects(service.requireDriverCard(user.id), /Create your Driver Card/);
+
+    const named = await service.saveRegistrationDraft(user.id, {
+      make: "Dacia",
+      model: "Logan",
+      year: null,
+      color: null,
+      registrationCountry: null,
+      registrationPlate: null,
+    });
+    assert.equal(named.profile?.make, "Dacia");
+    assert.equal(named.photos.length, 1, "the photo taken first is still there");
+  } finally {
+    await db.user.delete({ where: { id: user.id } });
+  }
+});
+
 test("Ride default vehicle integrity, concurrent saves, private photo access and cleanup are Ride-owned", async () => {
   const repository = new PrismaRideDriverProfileRepository(db);
   const storage = new MemoryStorage();

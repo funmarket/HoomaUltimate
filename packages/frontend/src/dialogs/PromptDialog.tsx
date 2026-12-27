@@ -8,12 +8,15 @@ export function PromptDialog({
   message,
   action,
   closeLabel,
+  closeTo,
   onClose,
 }: {
   readonly title: string;
   readonly message: string;
   readonly action?: { readonly label: string; readonly to: string };
   readonly closeLabel: string;
+  /** Where the second button leads; without it the button only closes the popup. */
+  readonly closeTo?: string;
   readonly onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -43,9 +46,15 @@ export function PromptDialog({
             {action.label}
           </Link>
         ) : null}
-        <button type="button" className="hooma-outline-control hooma-action" onClick={onClose}>
-          {closeLabel}
-        </button>
+        {closeTo ? (
+          <Link className="hooma-outline-control hooma-action" to={closeTo}>
+            {closeLabel}
+          </Link>
+        ) : (
+          <button type="button" className="hooma-outline-control hooma-action" onClick={onClose}>
+            {closeLabel}
+          </button>
+        )}
       </div>
     </dialog>
   );
