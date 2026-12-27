@@ -73,6 +73,7 @@ export const arenaResultProposalStatusSchema = z.enum([
 export const arenaResultResolutionSchema = z.enum([
   "MATCHED_REPORTS",
   "SINGLE_REPORT_TIMEOUT",
+  "CROWD_VOTE",
   "ADMIN_ACCEPTED_REPORT",
   "ADMIN_VOID",
 ]);
@@ -110,6 +111,9 @@ export const arenaChallengeSchema = z.object({
   /** While one report waits for the other: when it starts to count on its own. */
   resultDueAt: z.string().datetime().nullable().default(null),
   resolution: arenaResultResolutionSchema.nullable().default(null),
+  /** A live vote is running or waiting to be counted, so no result is reported by hand. */
+  liveVotePending: z.boolean().default(false),
+  crowdWinner: z.enum(["CHALLENGER", "CHALLENGED"]).nullable().default(null),
   createdAt: z.string().datetime(),
   expiresAt: z.string().datetime(),
   respondedAt: z.string().datetime().nullable(),
@@ -134,6 +138,7 @@ export const arenaRivalrySummarySchema = z.object({
 export const arenaPublicChallengeSchema = z
   .object({
     id: z.string().min(1),
+    crowdWinner: z.enum(["CHALLENGER", "CHALLENGED"]).nullable(),
     ruleSet: arenaChallengeRuleSetSchema,
     amount: z.number().int().positive().nullable(),
     state: z.enum(["ACCEPTED", "COMPLETED"]),

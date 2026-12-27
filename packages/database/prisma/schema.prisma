@@ -420,6 +420,7 @@ enum UserNotificationType {
   ARENA_RESULT_PROPOSED
   ARENA_RESULT_CONFIRMED
   ARENA_RESULT_DISPUTED
+  ARENA_CHALLENGE_LIVE
   TOURNAMENT_TEAM_INVITED
   TOURNAMENT_TEAM_INVITE_ACCEPTED
   TOURNAMENT_TEAM_INVITE_DECLINED
@@ -568,6 +569,7 @@ model User {
   arenaResultsSubmitted         ArenaChallengeResultProposal[] @relation("ArenaChallengeResultSubmitter")
   arenaResultsResponded         ArenaChallengeResultProposal[] @relation("ArenaChallengeResultResponder")
   arenaStreams                  ArenaChallengeStream[]
+  arenaVotes                    ArenaChallengeVote[]
   trainingSets                  TrainingSet[]
   trainingSessions              TrainingSession[]
   playPlayerListings            PlayPlayerListing[]

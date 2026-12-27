@@ -82,7 +82,7 @@ test("every Team notification type is visible in the inbox through one Team-cont
 });
 
 test("Ride lifecycle notices use the new inbox view and authorized Ride destinations", () => {
-  assert.equal(notificationInboxClientView, "16");
+  assert.equal(notificationInboxClientView, "17");
   assert.deepEqual(
     notificationTypesForView("13").filter((type) => type.startsWith("RIDE_")),
     ["RIDE_WHISTLE"],

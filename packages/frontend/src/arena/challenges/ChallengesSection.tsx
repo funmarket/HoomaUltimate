@@ -2,6 +2,7 @@ import { useParams } from "react-router-dom";
 import { useHoomaFrontend } from "../../context";
 import { arenaPath } from "../arena-path";
 import type { ArenaVisit } from "../use-athlete-actions";
+import { LiveNow } from "../live/LiveNow";
 import { MyChallenges } from "./MyChallenges";
 import { PublicChallenges } from "./PublicChallenges";
 
@@ -12,6 +13,7 @@ export function ChallengesSection({ me }: ArenaVisit) {
   const signInHref = me ? null : authenticationHref(arenaPath.challenges(challengeId));
   return (
     <>
+      <LiveNow />
       {me ? (
         <MyChallenges userId={me.id} openId={challengeId ?? null} />
       ) : signInHref ? (

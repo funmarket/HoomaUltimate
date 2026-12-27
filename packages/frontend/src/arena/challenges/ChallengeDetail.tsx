@@ -61,7 +61,9 @@ export function ChallengeDetail(own: OwnChallenge) {
       {status === "DISPUTED" ? (
         <p role="status">The two results differ. A HOOMA admin looks at the photos and decides.</p>
       ) : null}
-      {status === "COMPLETED" ? <HeadToHead {...own} opponent={opponent.username} /> : null}
+      {status === "COMPLETED" && !challenge.crowdWinner ? (
+        <HeadToHead {...own} opponent={opponent.username} />
+      ) : null}
       {status === "PENDING" ? (
         <p>Open until {new Date(challenge.expiresAt).toLocaleDateString()}</p>
       ) : null}

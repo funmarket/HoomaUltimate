@@ -1,16 +1,22 @@
 import {
   arenaLiveChallengeSchema,
+  arenaLiveListSchema,
   arenaOwnStreamSchema,
   parseStreamLink,
   type ArenaLiveChallenge,
+  type ArenaLiveList,
   type ArenaOwnStream,
 } from "@hooma/contracts/arena-live";
 import { ARENA_ADULT_AGE, ageOn } from "@hooma/contracts/arena-passport";
+import { crowdWinner } from "@hooma/contracts/arena-vote";
 import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
 import { ArenaChallengeError } from "../domain/arena-challenge-error.js";
 import type { ArenaLiveChallengeRecord, ArenaLiveRepository } from "./arena-live.repository.js";
 
 const WATCHABLE = new Set(["ACCEPTED", "RESULT_PENDING", "COMPLETED"]);
+
+/** A stream nobody finished stops counting as live after this long. */
+const LIVE_FOR_MS = 3 * 60 * 60_000;
 
 const notFound = () =>
   new ArenaChallengeError(404, "ARENA_CHALLENGE_NOT_FOUND", "Challenge not found");
@@ -31,7 +37,12 @@ export class ArenaLiveService {
     return arenaOwnStreamSchema.parse({
       viewerRole: userId === record.challengerUserId ? "CHALLENGER" : "CHALLENGED",
       stream: own
-        ? { provider: own.provider, ref: own.ref, liveAt: own.liveAt?.toISOString() ?? null }
+        ? {
+            provider: own.provider,
+            ref: own.ref,
+            liveAt: own.liveAt?.toISOString() ?? null,
+            finishedAt: own.finishedAt?.toISOString() ?? null,
+          }
         : null,
     });
   }
@@ -48,10 +59,13 @@ export class ArenaLiveService {
     }
     const own = record.streams.find((stream) => stream.userId === userId);
     const same = own?.provider === link.provider && own.ref === link.ref;
+    // Once the vote runs, a restarted stream is a new address, not a way out of the vote.
+    const keep = same || record.voteClosesAt !== null;
     await this.repository.saveStream(challengeId, {
       userId,
       ...link,
-      liveAt: same ? own.liveAt : null,
+      liveAt: keep ? (own?.liveAt ?? null) : null,
+      finishedAt: keep ? (own?.finishedAt ?? null) : null,
     });
     return this.getOwn(userId, challengeId);
   }
@@ -66,8 +80,41 @@ export class ArenaLiveService {
     return this.getOwn(userId, challengeId);
   }
 
+  async finish(userId: string, challengeId: string): Promise<ArenaOwnStream> {
+    const record = await this.asParticipant(userId, challengeId);
+    const own = record.streams.find((stream) => stream.userId === userId);
+    if (!own?.liveAt) throw unavailable("Say you are live first.");
+    if (!own.finishedAt) {
+      await this.repository.saveStream(challengeId, { ...own, finishedAt: this.now() });
+    }
+    return this.getOwn(userId, challengeId);
+  }
+
+  async listLive(): Promise<ArenaLiveList> {
+    const rows = await this.repository.listLive(new Date(this.now().getTime() - LIVE_FOR_MS));
+    const people = await this.identity.readPublicAthletes(
+      rows.flatMap((row) => [row.challengerUserId, row.challengedUserId]),
+    );
+    const athlete = (userId: string, nickname: string | null) => {
+      const found = people.find((person) => person.userId === userId);
+      if (!found) return null;
+      const { username, displayName, photoUrl } = found;
+      return { username, displayName, photoUrl, nickname };
+    };
+    return arenaLiveListSchema.parse({
+      items: rows.flatMap((row) => {
+        const challenger = athlete(row.challengerUserId, row.challengerNickname);
+        const challenged = athlete(row.challengedUserId, row.challengedNickname);
+        if (!challenger || !challenged) return [];
+        const { id, ruleSet, amount, voting } = row;
+        return [{ id, ruleSet, amount, voting, challenger, challenged }];
+      }),
+    });
+  }
+
   async removeStream(userId: string, challengeId: string): Promise<ArenaOwnStream> {
-    await this.asParticipant(userId, challengeId);
+    const record = await this.asParticipant(userId, challengeId);
+    if (record.voteClosesAt) throw unavailable("Voting has started. Tap Finished instead.");
     await this.repository.deleteStream(challengeId, userId);
     return this.getOwn(userId, challengeId);
   }
@@ -103,7 +150,23 @@ export class ArenaLiveService {
         }))
         // The challenger is always shown first.
         .sort((a, b) => b.role.localeCompare(a.role)),
+      vote: this.voteOf(record),
     });
+  }
+
+  private voteOf(record: ArenaLiveChallengeRecord) {
+    if (!record.voteClosesAt) return null;
+    const open = record.status === "ACCEPTED" && record.voteClosesAt > this.now();
+    const counted = record.voteSettledAt
+      ? record.crowdWinnerUserId &&
+        (record.crowdWinnerUserId === record.challengerUserId ? "CHALLENGER" : "CHALLENGED")
+      : crowdWinner(record.votes.challenger, record.votes.challenged);
+    return {
+      ...record.votes,
+      closesAt: record.voteClosesAt.toISOString(),
+      open,
+      winner: open ? null : counted,
+    };
   }
 
   private async asParticipant(

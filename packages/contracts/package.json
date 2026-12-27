@@ -40,6 +40,10 @@
       "types": "./src/arena-live.ts",
       "default": "./dist/arena-live.js"
     },
+    "./arena-vote": {
+      "types": "./src/arena-vote.ts",
+      "default": "./dist/arena-vote.js"
+    },
     "./arena-passport": {
       "types": "./src/arena-passport.ts",
       "default": "./dist/arena-passport.js"

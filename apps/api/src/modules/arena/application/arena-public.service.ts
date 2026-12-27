@@ -64,10 +64,11 @@ export class ArenaPublicService {
             id: row.id,
             ruleSet: row.ruleSet,
             amount: row.amount,
-            state: row.result ? "COMPLETED" : "ACCEPTED",
+            state: row.result || row.crowdWinner ? "COMPLETED" : "ACCEPTED",
             challenger: { ...challenger, nickname: row.challenger.nickname },
             challenged: { ...challenged, nickname: row.challenged.nickname },
             result: row.result,
+            crowdWinner: row.crowdWinner,
           },
         ];
       }),

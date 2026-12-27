@@ -25,11 +25,16 @@ function setup(
     challengerNickname: null,
     challengedNickname: "Fast",
     streams: [],
+    voteClosesAt: null,
+    voteSettledAt: null,
+    crowdWinnerUserId: null,
+    votes: { challenger: 0, challenged: 0 },
     ...change,
   };
   const others = (userId: string) => record.streams.filter((one) => one.userId !== userId);
   const repository: ArenaLiveRepository = {
     findChallenge: async (id) => (id === record.id ? record : null),
+    listLive: async () => [],
     readBirthDate: async (userId) => (births[userId] ? new Date(births[userId]) : null),
     saveStream: async (_id, stream) => {
       record.streams = [...others(stream.userId), stream];
@@ -72,7 +77,15 @@ test("a link stays private until its athlete says they are live", async () => {
 
 test("a repeated tap changes nothing, and a new link must be confirmed again", async () => {
   const { service, record } = setup({
-    streams: [{ userId: "a", provider: "YOUTUBE", ref: "dQw4w9WgXcQ", liveAt: new Date(0) }],
+    streams: [
+      {
+        userId: "a",
+        provider: "YOUTUBE",
+        ref: "dQw4w9WgXcQ",
+        liveAt: new Date(0),
+        finishedAt: null,
+      },
+    ],
   });
   await service.goLive("a", "c1");
   await service.setStream("a", "c1", LINK);
@@ -128,4 +141,27 @@ test("the public page never names an athlete Identity hides", async () => {
     () => setup({}, {}, ["b"]).service.getPublic("c1"),
     refused(404, "ARENA_CHALLENGE_NOT_FOUND"),
   );
+});
+
+test("once voting runs an athlete can change the address or finish, never drop out", async () => {
+  const stream = (userId: string) =>
+    ({ userId, provider: "YOUTUBE", ref: "dQw4w9WgXcQ", liveAt: NOW, finishedAt: null }) as const;
+  const { service, record } = setup({
+    streams: [stream("a"), stream("b")],
+    voteClosesAt: new Date(NOW.getTime() + 60_000),
+    votes: { challenger: 3, challenged: 1 },
+  });
+  await assert.rejects(service.removeStream("a", "c1"), /Tap Finished instead/);
+  await service.setStream("a", "c1", "https://twitch.tv/some_name");
+  assert.equal(record.streams.find((one) => one.userId === "a")?.liveAt, NOW);
+  assert.equal((await service.finish("b", "c1")).stream?.finishedAt, NOW.toISOString());
+  assert.equal((await service.getPublic("c1")).vote?.winner, null, "still open");
+  record.voteClosesAt = NOW;
+  assert.deepEqual((await service.getPublic("c1")).vote, {
+    challenger: 3,
+    challenged: 1,
+    closesAt: NOW.toISOString(),
+    open: false,
+    winner: "CHALLENGER",
+  });
 });

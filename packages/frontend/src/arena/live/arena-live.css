@@ -38,6 +38,8 @@
  */
 .arena-live__player {
   display: grid;
+  /* One column as wide as the box, so the other site's player fills it edge to edge. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   inline-size: 100%;
   min-inline-size: 200px;
@@ -93,4 +95,34 @@
   background: var(--hooma-palette-surface);
   color: var(--hooma-palette-text);
   font-size: 1rem;
+}
+
+.arena-live__support {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+
+.arena-live__support > strong {
+  font: 700 1.25rem/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.arena-live__support[data-role="CHALLENGED"] > strong {
+  color: var(--hooma-artwork-gold);
+}
+
+.arena-live__support > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arena-live__verdict {
+  font: 700 1.5rem/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: center;
+  text-transform: uppercase;
 }

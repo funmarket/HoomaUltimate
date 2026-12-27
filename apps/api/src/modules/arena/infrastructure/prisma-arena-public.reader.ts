@@ -68,6 +68,7 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
         amount: true,
         status: true,
         respondedAt: true,
+        crowdWinnerUserId: true,
         challengerUserId: true,
         challengedUserId: true,
         challenger: { select: { arenaEnrollment: { select: { nickname: true } } } },
@@ -96,6 +97,12 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
           nickname: row.challenged.arenaEnrollment?.nickname ?? null,
         },
         result: row.status === "COMPLETED" ? (row.resultProposals[0] ?? null) : null,
+        crowdWinner:
+          row.crowdWinnerUserId === null
+            ? null
+            : row.crowdWinnerUserId === row.challengerUserId
+              ? ("CHALLENGER" as const)
+              : ("CHALLENGED" as const),
       })),
       nextCursor:
         found.length > limit && last?.respondedAt ? encodeCursor(last.respondedAt, last.id) : null,

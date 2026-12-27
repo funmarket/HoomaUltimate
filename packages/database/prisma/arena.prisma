@@ -119,6 +119,8 @@ enum ArenaResultResolution {
   SINGLE_REPORT_TIMEOUT
   ADMIN_ACCEPTED_REPORT
   ADMIN_VOID
+  /// HOOMA members voted after watching both athletes live.
+  CROWD_VOTE
 }
 
 model ArenaChallenge {
@@ -144,18 +146,25 @@ model ArenaChallenge {
   resolution         ArenaResultResolution?
   resolvedAt         DateTime?
   moderatorNotes     String?
+  /// Set once both athletes are live: voting is open until then.
+  voteClosesAt       DateTime?
+  /// When the closed vote was counted, with or without a winner.
+  voteSettledAt      DateTime?
+  crowdWinnerUserId  String?
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
   challenger         User                    @relation("ArenaChallengeChallenger", fields: [challengerUserId], references: [id], onDelete: Cascade)
   challenged         User                    @relation("ArenaChallengeChallenged", fields: [challengedUserId], references: [id], onDelete: Cascade)
   resultProposals    ArenaChallengeResultProposal[]
   streams            ArenaChallengeStream[]
+  votes              ArenaChallengeVote[]
 
   @@index([challengerUserId, status, createdAt])
   @@index([challengedUserId, status, createdAt])
   @@index([sport, pairKey, status])
   @@index([visibility, respondedAt, id])
   @@index([status, resultDueAt])
+  @@index([status, voteSettledAt, voteClosesAt])
 }
 
 // Immutable revisions preserve exactly which proposed scores a participant confirmed or disputed.
@@ -191,6 +200,7 @@ model ArenaChallengeStream {
   ref         String
   /// Empty until the athlete says they are live; until then only they see the link.
   liveAt      DateTime?
+  finishedAt  DateTime?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   challenge   ArenaChallenge      @relation(fields: [challengeId], references: [id], onDelete: Cascade)
@@ -198,4 +208,19 @@ model ArenaChallengeStream {
 
   @@id([challengeId, userId])
   @@index([userId])
+  @@index([liveAt])
+}
+
+/// One member, one vote on a live challenge; changeable until voting closes.
+model ArenaChallengeVote {
+  challengeId  String
+  voterUserId  String
+  choiceUserId String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  challenge    ArenaChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  voter        User           @relation(fields: [voterUserId], references: [id], onDelete: Cascade)
+
+  @@id([challengeId, voterUserId])
+  @@index([voterUserId])
 }

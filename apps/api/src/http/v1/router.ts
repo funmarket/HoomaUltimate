@@ -275,7 +275,10 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     createTrainingRouter(container.trainingService),
   );
   router.use("/arena", createArenaResultRouter(container.arenaResultService));
-  router.use("/arena", createArenaLiveRouter(container.arenaLiveService));
+  router.use(
+    "/arena",
+    createArenaLiveRouter(container.arenaLiveService, container.arenaVoteService),
+  );
   router.use("/arena/passport", createArenaPassportRouter(container.arenaPassportService));
   router.use(
     "/arena",

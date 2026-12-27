@@ -16,6 +16,8 @@ export function StreamLinkForm({
   onSave,
   onLive,
   onRemove,
+  voting,
+  onFinish,
 }: {
   readonly own: ArenaOwnStream;
   /** The opponent, once live: one camera may be showing both of them. */
@@ -25,6 +27,9 @@ export function StreamLinkForm({
   readonly onSave: (link: string) => void;
   readonly onLive: () => void;
   readonly onRemove: () => void;
+  /** Both athletes are live, so nobody can take their video away. */
+  readonly voting: boolean;
+  readonly onFinish: () => void;
 }) {
   const [link, setLink] = useState("");
   const { stream } = own;
@@ -34,7 +39,15 @@ export function StreamLinkForm({
   }
   return (
     <section className="arena-live__mine" aria-label="Your stream">
-      {stream?.liveAt ? <p role="status">You are live.</p> : null}
+      {stream?.finishedAt ? <p role="status">You are finished.</p> : null}
+      {stream?.liveAt && !stream.finishedAt ? (
+        <>
+          <p role="status">You are live.</p>
+          <button type="button" className="hooma-solid-action" disabled={busy} onClick={onFinish}>
+            Finished
+          </button>
+        </>
+      ) : null}
       {!stream && other ? (
         <>
           <button
@@ -93,7 +106,7 @@ export function StreamLinkForm({
           </button>
         </>
       ) : null}
-      {stream ? (
+      {stream && !voting ? (
         <button type="button" className="hooma-touch-action" disabled={busy} onClick={onRemove}>
           Remove my link
         </button>

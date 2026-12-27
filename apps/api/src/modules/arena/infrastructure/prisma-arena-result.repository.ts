@@ -39,6 +39,7 @@ export class PrismaArenaResultRepository implements ArenaResultRepository {
       const athletes = [current.challengerUserId, current.challengedUserId];
       if (
         !athletes.includes(actorUserId) ||
+        (current.voteClosesAt && !current.voteSettledAt) ||
         (current.status !== "ACCEPTED" && current.status !== "RESULT_PENDING")
       ) {
         return null;
