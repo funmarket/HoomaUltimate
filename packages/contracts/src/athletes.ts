@@ -21,6 +21,7 @@ export const ATHLETES_SPORTS = [
   "BASKETBALL",
   "TENNIS",
   "PADEL",
+  "BADMINTON",
   "GYM_FITNESS",
   "BOXING",
   "MMA",

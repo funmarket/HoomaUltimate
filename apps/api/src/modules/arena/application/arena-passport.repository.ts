@@ -14,10 +14,17 @@ export type ArenaPassportRecord = {
   readonly highlights: readonly ArenaHighlightRecord[];
 };
 
+/** Says what to write, seeing the Passport as it stands under its lock. */
+export type ArenaPassportDecision = (current: {
+  readonly sports: ArenaPassportFields["sports"];
+  readonly published: boolean;
+  readonly cardLinked: boolean;
+}) => ArenaPassportUpdate;
+
 export interface ArenaPassportRepository {
   /** A member who never wrote anything has an empty Passport. */
   read(userId: string): Promise<ArenaPassportRecord>;
-  update(userId: string, input: ArenaPassportUpdate): Promise<void>;
+  update(userId: string, decide: ArenaPassportDecision): Promise<void>;
   /** Puts a stored picture in place, or none. The one before it is cleaned up. */
   setPhoto(userId: string, mediaId: string | null): Promise<void>;
   addHighlight(

@@ -10,7 +10,6 @@ import type {
   ArenaChallengeIdentity,
   ArenaChallengeIdentityReader,
 } from "../../identity/application/arena-challenge-identity.reader.js";
-import { ArenaChallengeError } from "../domain/arena-challenge-error.js";
 import { ArenaPassportError } from "../domain/arena-passport-error.js";
 import { enrollmentResponse } from "./arena-enrollment.service.js";
 import {
@@ -60,14 +59,24 @@ export class ArenaPassportService {
     return this.picture(userId, await this.repository.read(userId), mediaId);
   }
 
+  /** A Passport needs no Arena. Publishing it needs at least one sport. */
   async update(userId: string, input: ArenaPassportUpdate): Promise<ArenaOwnPassport> {
-    await this.requireEnrolled(userId);
-    await this.repository.update(userId, input);
+    const { enrollment } = await this.repository.read(userId);
+    await this.repository.update(userId, (current) => {
+      const published = input.published ?? current.published;
+      if (input.cardLinked && !published)
+        throw this.refused("ARENA_PASSPORT_NOT_PUBLISHED", "Publish your Passport first");
+      let sports = input.sports ?? current.sports;
+      // Publishing with none chosen takes the sports already chosen in Arena.
+      if (published && !current.published && !sports.length) sports = enrollment?.sports ?? [];
+      if (published && !sports.length)
+        throw this.refused("ARENA_PASSPORT_SPORT_REQUIRED", "Choose at least one sport");
+      return { ...input, sports, ...(published ? {} : { cardLinked: false }) };
+    });
     return this.getMine(userId);
   }
 
   async setPhoto(userId: string, picture: Picture | null): Promise<ArenaOwnPassport> {
-    await this.requireEnrolled(userId);
     const mediaId =
       picture && (await this.pictures.store(userId, "master", picture.body, picture.contentType));
     await this.repository.setPhoto(userId, mediaId);
@@ -79,7 +88,6 @@ export class ArenaPassportService {
     input: { readonly title: string; readonly link: string },
     cover: Picture,
   ): Promise<ArenaOwnPassport> {
-    await this.requireEnrolled(userId);
     const coverMediaId = await this.pictures.store(userId, "card", cover.body, cover.contentType);
     await this.repository.addHighlight(userId, { ...input, coverMediaId });
     return this.getMine(userId);
@@ -97,7 +105,7 @@ export class ArenaPassportService {
       this.repository.read(userId),
       this.identity.readPublicAthletes([userId]),
     ]);
-    if (!person || !record.enrollment?.shown) throw this.notFound();
+    if (!person || !record.fields.published) throw this.notFound();
     return { person, record };
   }
 
@@ -113,8 +121,9 @@ export class ArenaPassportService {
     record: ArenaPassportRecord,
     picturePath: string,
   ): ArenaPassport {
-    const { birthDate, showAge, showMeasurements, ...fields } = record.fields;
-    const sports = record.enrollment?.sports ?? [];
+    const { birthDate, showAge, showMeasurements, published, cardLinked, ...fields } =
+      record.fields;
+    const sports = fields.sports.length ? fields.sports : (record.enrollment?.sports ?? []);
     const age = birthDate ? ageOn(birthDate, this.now()) : null;
     return arenaPassportSchema.parse({
       ...fields,
@@ -123,6 +132,19 @@ export class ArenaPassportService {
       photoUrl: record.photoMediaId ? `${picturePath}/${record.photoMediaId}` : person.photoUrl,
       nickname: record.enrollment?.nickname ?? null,
       sports,
+      card:
+        published && cardLinked && record.enrollment?.shown
+          ? {
+              username: person.username,
+              displayName: person.displayName,
+              photoUrl: record.photoMediaId
+                ? `${picturePath}/${record.photoMediaId}`
+                : person.photoUrl,
+              nickname: record.enrollment.nickname,
+              sports: record.enrollment.sports,
+              passportOpen: true,
+            }
+          : null,
       age: showAge ? age : null,
       heightCm: showMeasurements ? fields.heightCm : null,
       weightKg: showMeasurements ? fields.weightKg : null,
@@ -136,9 +158,8 @@ export class ArenaPassportService {
     });
   }
 
-  private async requireEnrolled(userId: string) {
-    if (!(await this.repository.read(userId)).enrollment)
-      throw new ArenaChallengeError(409, "ARENA_ENROLLMENT_REQUIRED", "Choose your sports first");
+  private refused(code: ArenaPassportError["code"], message: string) {
+    return new ArenaPassportError(409, code, message);
   }
 
   private notFound() {

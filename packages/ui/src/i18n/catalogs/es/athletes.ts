@@ -177,6 +177,7 @@ const athletes = {
   sportBASKETBALL: "Baloncesto",
   sportTENNIS: "Tenis",
   sportPADEL: "Pádel",
+  sportBADMINTON: "Bádminton",
   sportGYM_FITNESS: "Gimnasio y fitness",
   sportBOXING: "Boxeo",
   sportMMA: "MMA",

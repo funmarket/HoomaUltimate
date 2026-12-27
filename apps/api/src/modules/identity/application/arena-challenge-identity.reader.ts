@@ -12,4 +12,8 @@ export interface ArenaChallengeIdentityReader {
   readAuthorizedParticipants(userIds: readonly string[]): Promise<ArenaChallengeIdentity[]>;
   /** For anyone. Members who are banned or whose account is closed are left out. */
   readPublicAthletes(userIds: readonly string[]): Promise<ArenaChallengeIdentity[]>;
+  /** The members among these usernames, as anyone may see them. */
+  readPublicAthletesByUsername(usernames: readonly string[]): Promise<ArenaChallengeIdentity[]>;
+  /** Members whose name or username holds this text; at most 500, to narrow a search. */
+  findUserIdsByName(text: string): Promise<string[]>;
 }

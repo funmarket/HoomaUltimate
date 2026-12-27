@@ -26,7 +26,13 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
         nickname: true,
         shownAt: true,
         sports: { select: { sport: true }, orderBy: { sport: "asc" } },
-        user: { select: { arenaAthletePassport: { select: { photoMediaId: true } } } },
+        user: {
+          select: {
+            arenaAthletePassport: {
+              select: { photoMediaId: true, publishedAt: true, cardLinked: true },
+            },
+          },
+        },
       },
     });
     const page = found.slice(0, limit);
@@ -37,10 +43,80 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
         nickname: row.nickname,
         sports: row.sports.map((one) => one.sport as AthletesSport),
         photoMediaId: row.user.arenaAthletePassport?.photoMediaId ?? null,
+        passportOpen: Boolean(
+          row.user.arenaAthletePassport?.publishedAt && row.user.arenaAthletePassport.cardLinked,
+        ),
       })),
       nextCursor:
         found.length > limit && last?.shownAt ? encodeCursor(last.shownAt, last.id) : null,
     };
+  }
+
+  async listPassports({
+    sport,
+    country,
+    open,
+    search,
+    cursor,
+    limit,
+  }: Parameters<ArenaPublicReader["listPassports"]>[0]) {
+    const after = cursor ? decodeCursor(cursor) : null;
+    if (cursor && !after) return { rows: [], nextCursor: null };
+    const holds = search && ({ contains: search.text, mode: "insensitive" } as const);
+    const found = await this.database.arenaAthletePassport.findMany({
+      where: {
+        publishedAt: { not: null },
+        ...(sport && { sports: { has: sport } }),
+        ...(country && { country }),
+        ...(open && { openToOpportunities: true }),
+        AND: [
+          holds && search
+            ? { OR: [{ userId: { in: [...search.userIds] } }, { club: holds }, { city: holds }] }
+            : {},
+          after
+            ? {
+                OR: [
+                  { publishedAt: { lt: after.at } },
+                  { publishedAt: after.at, userId: { lt: after.id } },
+                ],
+              }
+            : {},
+        ],
+      },
+      orderBy: [{ publishedAt: "desc" }, { userId: "desc" }],
+      take: limit + 1,
+      select: {
+        userId: true,
+        sports: true,
+        disciplines: true,
+        city: true,
+        country: true,
+        level: true,
+        openToOpportunities: true,
+        photoMediaId: true,
+        publishedAt: true,
+      },
+    });
+    const page = found.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      rows: page.map(({ publishedAt: _publishedAt, sports, ...row }) => ({
+        ...row,
+        sports: sports as AthletesSport[],
+      })),
+      nextCursor:
+        found.length > limit && last?.publishedAt
+          ? encodeCursor(last.publishedAt, last.userId)
+          : null,
+    };
+  }
+
+  async publishedAmong(userIds: readonly string[]) {
+    const found = await this.database.arenaAthletePassport.findMany({
+      where: { userId: { in: [...userIds] }, publishedAt: { not: null } },
+      select: { userId: true },
+    });
+    return found.map(({ userId }) => userId);
   }
 
   async listChallenges({

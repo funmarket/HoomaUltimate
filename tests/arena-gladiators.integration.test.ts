@@ -109,6 +109,7 @@ test("an athlete is shown only after choosing it, and leaving Arena hides them",
       photoUrl: null,
       nickname: "Lion",
       sports: ["RUNNING"],
+      passportOpen: false,
     },
   ]);
 

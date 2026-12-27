@@ -7,6 +7,7 @@ import {
   ARENA_PASSPORT_PICTURE_TOPIC,
   type ArenaOwnPassport,
   type ArenaPassport,
+  type ArenaPassportList,
 } from "@hooma/contracts/arena-passport";
 import type { ArenaAthletePage, ArenaEnrollment } from "@hooma/contracts/arena";
 import { getDatabaseClient } from "@hooma/database";
@@ -111,6 +112,7 @@ async function athlete(name: string, sports: readonly string[] = ["RUNNING"]): P
   if (sports.length) {
     assert.equal((await enrol(cookie, sports)).status, 200);
     assert.equal((await show(cookie, true)).status, 200);
+    await write(cookie, { published: true, cardLinked: true });
   }
   const { userId } = await db.userPresentation.findUniqueOrThrow({ where: { username } });
   return { cookie, username, userId };
@@ -151,11 +153,24 @@ test("an athlete writes a Passport part by part, and everyone sees what was writ
     assert.equal((await call(cookie, mine, "PUT", wrong)).status, 400, JSON.stringify(wrong));
 });
 
-test("only the owner writes, and only once they are in Arena", async () => {
-  const { cookie } = await athlete("outside", []);
-  assert.equal((await own(cookie)).enrollment.enrolled, false);
-  assert.equal((await call(cookie, mine, "PUT", { club: "Lions" })).status, 409);
-  assert.equal((await call(cookie, `${mine}/photo`, "POST", image)).status, 409);
+test("a Passport needs no Arena, stays private until published, and publishing needs a sport", async () => {
+  const { cookie, username } = await athlete("outside", []);
+  const saved = await write(cookie, { club: "Lions", country: "TN", city: "Tunis" });
+  assert.equal(saved.enrollment.enrolled, false);
+  assert.deepEqual([saved.fields.published, saved.fields.cardLinked], [false, false]);
+  assert.equal((await read<ArenaOwnPassport>(await call(cookie, `${mine}/photo`, "POST", image))).ownPhoto, true);
+  assert.equal((await call(null, publicPath(username))).status, 404);
+  assert.equal((await call(cookie, mine, "PUT", { published: true })).status, 409, "no sport yet");
+  assert.equal((await call(cookie, mine, "PUT", { cardLinked: true })).status, 409, "not published");
+  assert.equal((await call(cookie, mine, "PUT", { country: "XX" })).status, 400);
+
+  await write(cookie, { sports: ["BADMINTON"], published: true });
+  const passport = await seen(username);
+  assert.deepEqual([passport.sports, passport.country, passport.card], [["BADMINTON"], "TN", null]);
+  assert.equal((await call(cookie, mine, "PUT", { sports: [] })).status, 409, "published keeps a sport");
+
+  await write(cookie, { published: false });
+  assert.equal((await call(null, publicPath(username))).status, 404);
   for (const [path, method] of [
     [mine, "GET"],
     [mine, "PUT"],
@@ -165,6 +180,66 @@ test("only the owner writes, and only once they are in Arena", async () => {
     [`${mine}/highlights/x`, "DELETE"],
   ] as const)
     assert.equal((await call(null, path, method)).status, 401, `${method} ${path}`);
+});
+
+test("publishing takes the Arena sports until others are chosen, and unpublishing drops the card link", async () => {
+  const { cookie, username } = await athlete("linked", ["BOXING"]);
+  assert.deepEqual((await seen(username)).sports, ["BOXING"]);
+  assert.deepEqual((await seen(username)).card?.sports, ["BOXING"]);
+  const listed = async () =>
+    (await read<ArenaAthletePage>(await call(null, "/api/public/v1/arena/athletes"))).items.find(
+      (one) => one.username === username,
+    );
+  assert.equal((await listed())?.passportOpen, true);
+
+  await show(cookie, false);
+  assert.equal((await seen(username)).card, null, "no card to open while hidden in Arena");
+  await show(cookie, true);
+  await write(cookie, { published: false });
+  assert.equal((await listed())?.passportOpen, false);
+  assert.equal((await write(cookie, { published: true })).fields.cardLinked, false);
+  assert.equal((await seen(username)).card, null);
+});
+
+test("the directory lists published athletes only, newest first, and filters them", async () => {
+  const list = async (query: string) =>
+    (
+      await read<ArenaPassportList>(await call(null, `/api/public/v1/arena/passports?${query}`))
+    ).items
+      .map((one) => one.username)
+      .filter((name) => name.endsWith(suffix));
+  const first = await athlete("dirone", ["TENNIS"]);
+  const second = await athlete("dirtwo", ["RUNNING"]);
+  const hidden = await athlete("dirhidden", ["TENNIS"]);
+  await write(hidden.cookie, { published: false });
+  await write(first.cookie, { city: "Sousse", country: "TN", openToOpportunities: true });
+  await write(second.cookie, { club: `Harriers ${suffix}`, country: "FR" });
+
+  assert.deepEqual(await list("q=dir"), [second.username, first.username]);
+  assert.deepEqual(await list(`q=dir&sport=TENNIS`), [first.username]);
+  assert.deepEqual(await list(`q=dir&country=FR`), [second.username]);
+  assert.deepEqual(await list(`q=dir&open=true`), [first.username]);
+  assert.deepEqual(await list(`q=harriers+${suffix}`), [second.username], "by club");
+  assert.equal((await call(null, `/api/public/v1/arena/passports?q=${"x".repeat(61)}`)).status, 400);
+
+  const published = await read<{ usernames: string[] }>(
+    await call(
+      null,
+      `/api/public/v1/arena/passports/published?usernames=${[first.username, hidden.username].join(",")}`,
+    ),
+  );
+  assert.deepEqual(published.usernames, [first.username]);
+
+  await db.userSanction.create({
+    data: {
+      targetUserId: first.userId,
+      actorUserId: first.userId,
+      actionType: "RED_CARD_BAN",
+      reason: "test",
+    },
+  });
+  assert.deepEqual(await list(`q=dir&sport=TENNIS`), []);
+  await db.userSanction.deleteMany({ where: { targetUserId: first.userId } });
 });
 
 test("the birth date is never public, and age and measurements only when shown", async () => {
@@ -198,7 +273,7 @@ test("age never restricts: an athlete under 18 shows what they switched on", asy
   assert.deepEqual([age !== null && age < 18, heightCm, weightKg, city], [true, 170, 60, "Tunis"]);
 });
 
-test("a hidden, banned, unknown or left athlete is not found, and neither are their pictures", async () => {
+test("an unpublished, banned or unknown athlete is not found, and neither are their pictures", async () => {
   const { cookie, username, userId } = await athlete("private");
   await write(cookie, { club: "Lions" });
   await read(await call(cookie, `${mine}/photo`, "POST", image));
@@ -210,13 +285,13 @@ test("a hidden, banned, unknown or left athlete is not found, and neither are th
     );
   assert.deepEqual(await both(), [200, 200]);
 
-  await show(cookie, false);
+  await write(cookie, { published: false });
   assert.deepEqual(await both(), [404, 404]);
   const { passport } = await own(cookie);
   assert.equal((await call(cookie, passport.photoUrl!)).status, 200, "the owner still sees it");
   assert.equal((await call(null, passport.photoUrl!)).status, 401);
 
-  await show(cookie, true);
+  await write(cookie, { published: true });
   assert.deepEqual(await both(), [200, 200]);
   await db.userSanction.create({
     data: {
@@ -230,11 +305,9 @@ test("a hidden, banned, unknown or left athlete is not found, and neither are th
   await db.userSanction.deleteMany({ where: { targetUserId: userId } });
 
   await call(cookie, "/api/v1/arena/enrollment", "DELETE");
-  assert.deepEqual(await both(), [404, 404]);
-  await enrol(cookie, ["RUNNING"]);
-  assert.deepEqual(await both(), [404, 404], "coming back starts hidden");
-  await show(cookie, true);
-  assert.equal((await seen(username)).club, "Lions", "and finds the Passport again");
+  assert.deepEqual(await both(), [200, 200], "leaving Arena removes the card, not the Passport");
+  assert.equal((await seen(username)).card, null);
+  assert.equal((await seen(username)).club, "Lions");
   assert.equal((await call(null, publicPath(`nobody_${suffix}`))).status, 404);
 });
 
