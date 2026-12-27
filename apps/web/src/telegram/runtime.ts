@@ -87,7 +87,13 @@ function clearRuntimeLayout(root: HTMLElement): void {
 }
 
 export function createTelegramRuntime(): TelegramRuntime {
-  const webApp = window.Telegram?.WebApp;
+  // telegram-web-app.js creates window.Telegram.WebApp in ordinary browsers with empty initData.
+  // Only a real Telegram Mini App host supplies non-empty initData.
+  const candidate = window.Telegram?.WebApp;
+  const webApp =
+    typeof candidate?.initData === "string" && candidate.initData.trim().length > 0
+      ? candidate
+      : undefined;
 
   return {
     initData: webApp?.initData ?? "",
