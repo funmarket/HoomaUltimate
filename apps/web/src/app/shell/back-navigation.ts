@@ -60,7 +60,7 @@ export function backFallback(pathname: string, search: string): string {
   if (product === "tournaments")
     return id && section ? `/tournaments/${section}` : section ? "/tournaments" : "/teams";
   if (product === "hooma" && section) return id === "edit" ? `/hooma/${section}` : "/hooma";
-  if (product === "athletes" && section) return "/athletes";
+  if (product === "athletes" && section) return "/athletes?tab=communities";
   if (product === "places" && section) return id === "edit" ? `/places/${section}` : "/places";
   if (product === "arena") {
     if (!section) return "/";

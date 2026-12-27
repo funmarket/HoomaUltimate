@@ -46,7 +46,7 @@ function mount(bannerResponse, onCreate = () => {}) {
   const view = render(
     h(
       MemoryRouter,
-      null,
+      { initialEntries: ["/athletes?tab=communities"] },
       h(
         HoomaFrontendProvider,
         { transport: { baseUrl: "https://api.example.test" } },

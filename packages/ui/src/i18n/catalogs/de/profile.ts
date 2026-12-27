@@ -72,7 +72,7 @@ const profile = {
   profileShortcuts: "Profil-Kurzlinks",
   playerCard: "Spielerkarte",
   driverCard: "Fahrerkarte",
-  gladiatorCard: "Gladiatorenkarte",
+  athletePassport: "Athletenpass",
   myTeams: "Meine Teams",
   player: "Spieler",
   coach: "Trainer",

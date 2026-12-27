@@ -4,10 +4,10 @@ import {
   arenaPassportFieldsSchema,
   type ArenaPassportFields,
   type ArenaPassportPicturePayload,
-  type ArenaPassportUpdate,
 } from "@hooma/contracts/arena-passport";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import type {
+  ArenaPassportDecision,
   ArenaPassportRecord,
   ArenaPassportRepository,
 } from "../application/arena-passport.repository.js";
@@ -19,6 +19,10 @@ const UNUSED_PICTURE_MS = 60 * 60 * 1000;
 
 const EMPTY: ArenaPassportFields = {
   city: null,
+  country: null,
+  sports: [],
+  published: false,
+  cardLinked: false,
   openToOpportunities: false,
   club: null,
   level: null,
@@ -55,7 +59,9 @@ export class PrismaArenaPassportRepository implements ArenaPassportRepository {
       enrollment: enrollment && mapEnrollment(enrollment),
       fields: row
         ? arenaPassportFieldsSchema.parse({
-            ...Object.fromEntries(names.map((name) => [name, row[name]])),
+            ...Object.fromEntries(
+              names.map((name) => [name, name === "published" ? !!row.publishedAt : row[name]]),
+            ),
             birthDate: row.birthDate?.toISOString().slice(0, 10) ?? null,
           })
         : EMPTY,
@@ -64,20 +70,26 @@ export class PrismaArenaPassportRepository implements ArenaPassportRepository {
     };
   }
 
-  async update(userId: string, { birthDate, ...input }: ArenaPassportUpdate): Promise<void> {
-    const data = {
-      ...(Object.fromEntries(
-        Object.entries(input).filter(([, value]) => value !== undefined),
-      ) as Omit<Prisma.ArenaAthletePassportUncheckedUpdateInput, "userId">),
-      ...(birthDate === undefined ? {} : { birthDate: birthDate && new Date(birthDate) }),
-    };
-    await this.database.arenaAthletePassport.upsert({
-      where: { userId },
-      create: {
-        ...(data as Omit<Prisma.ArenaAthletePassportUncheckedCreateInput, "userId">),
-        userId,
-      },
-      update: data,
+  async update(userId: string, decide: ArenaPassportDecision): Promise<void> {
+    await this.database.$transaction(async (transaction) => {
+      const current = await this.lock(transaction, userId);
+      const { birthDate, published, ...input } = decide({
+        sports: current.sports as ArenaPassportFields["sports"],
+        published: current.publishedAt !== null,
+        cardLinked: current.cardLinked,
+      });
+      await transaction.arenaAthletePassport.update({
+        where: { userId },
+        data: {
+          ...(Object.fromEntries(
+            Object.entries(input).filter(([, value]) => value !== undefined),
+          ) as Omit<Prisma.ArenaAthletePassportUncheckedUpdateInput, "userId">),
+          ...(birthDate === undefined ? {} : { birthDate: birthDate && new Date(birthDate) }),
+          ...(published === undefined || published === (current.publishedAt !== null)
+            ? {}
+            : { publishedAt: published ? new Date() : null }),
+        },
+      });
     });
   }
 
@@ -130,7 +142,7 @@ export class PrismaArenaPassportRepository implements ArenaPassportRepository {
     });
   }
 
-  /** One change to a Passport's pictures at a time. */
+  /** One change to a Passport at a time. */
   private async lock(transaction: Prisma.TransactionClient, userId: string) {
     await transaction.$executeRaw`
       INSERT INTO "ArenaAthletePassport" ("userId", "updatedAt") VALUES (${userId}, NOW())
@@ -141,7 +153,7 @@ export class PrismaArenaPassportRepository implements ArenaPassportRepository {
     `;
     return transaction.arenaAthletePassport.findUniqueOrThrow({
       where: { userId },
-      select: { photoMediaId: true },
+      select: { photoMediaId: true, sports: true, publishedAt: true, cardLinked: true },
     });
   }
 

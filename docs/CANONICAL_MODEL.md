@@ -1108,7 +1108,7 @@ Arena is the independent domain for athletes: who shows themselves, their Athlet
 ```text
 apps/api modules/arena
   -> ArenaEnrollment          sports, nickname, shownAt
-  -> ArenaAthletePassport     one per User
+  -> ArenaAthletePassport     one per User, published or not
   -> ArenaPassportHighlight   up to four per Passport
   -> ArenaChallenge / ArenaChallengeResultProposal
   -> ArenaChallengeStream     one per athlete per challenge
@@ -1133,12 +1133,12 @@ packages/frontend/src/arena -> arena-path.ts writes every /arena address
 
 ## Athlete Passport
 
-- `ArenaAthletePassport` holds only what the athlete typed. Name, username and account photo are read from Identity and sports from `ArenaEnrollment`; they are never copied. The Gladiator card shows the Passport photo when there is one, otherwise the account photo.
-- `ArenaPassportService` is the only reader and writer. A public read needs `shownAt` and an account that is neither banned nor closed; the pictures are checked the same way on every request. Everything answers `no-store`.
+- `ArenaAthletePassport` holds what the athlete typed and who may see it: `sports`, `country` (ISO alpha-2), `publishedAt` and `cardLinked`. It needs no `ArenaEnrollment`. Name, username and account photo are read from Identity and never copied. Until a Passport has sports of its own, the enrollment's are read. The Gladiator card shows the Passport photo when there is one, otherwise the account photo.
+- `ArenaPassportService` is the only writer; its rules run under a lock of the row: publishing needs a sport, `cardLinked` needs `publishedAt`, and unpublishing clears `cardLinked`. A public read needs `publishedAt` and an account that is neither banned nor closed; the pictures are checked the same way on every request. `ArenaPublicService` lists published Passports (`/api/public/v1/arena/passports`, 30 a page) and answers which usernames have one (`/passports/published`). A linked card is returned only while the enrollment is shown. Everything answers `no-store`.
 - `birthDate` never leaves the owner's own answer. Others receive `age` only when `showAge` is set, and height and weight only when `showMeasurements` is set. Age changes nothing about what is shown; a birth date under 18 only brings a notice to the owner.
-- Personal bests are kept per sport and shown only for sports still in the enrollment. They are self-reported and separate from `ArenaChallengeResultProposal`.
+- Personal bests are kept per sport and shown only for sports still on the Passport. They are self-reported and separate from `ArenaChallengeResultProposal`.
 - Pictures use the Global Media bucket under the `ARENA_PASSPORT` namespace. A replaced or removed picture is deleted by the Worker through the outbox topic `arena.passport.picture.reconcile`.
-- Leaving Arena deletes the enrollment's choices, which hides the Passport; the Passport itself is kept for a return.
+- Leaving Arena deletes the enrollment's choices, which removes the Gladiator card; the Passport is unaffected.
 
 ## Former Gamers data
 

@@ -9,6 +9,8 @@ import "./teams/team-media.css";
 import "./teams/coach-control-room.css";
 import "./teams/team-offers.css";
 import "./athletes/athletes.css";
+import "./athletes/athletes-hub-nav.css";
+import "./athletes/directory/directory.css";
 import "./athletes/athletes-semantic.css";
 import "./athletes/athletes-calendar.css";
 import "./athletes/athletes-photo-board.css";

@@ -1018,3 +1018,11 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 - **Context:** a photo cannot show who did more push-ups, and HOOMA is not to judge disputes or host streams.
 - **Decision:** athletes stream on YouTube or Twitch and paste the link; HOOMA stores only the provider and the video or channel name, and frames that site's own player. HOOMA users will vote the winner at the end (not yet built; ADR-098 still applies until it is).
 - **Consequences:** no video cost or video servers. HOOMA cannot verify that a stream is live or who is in it. The players' own rules bind the page: nothing over a player, nothing smaller than 200px, Twitch at least 300px high.
+
+## ADR-101 — The Athlete Passport stands on its own, published by its athlete
+
+**Date:** 27 December 2026. **Status:** accepted by the Product Owner.
+
+- **Context:** the Passport was reachable only by athletes shown in Arena, and not every athlete wants challenges.
+- **Decision:** a Passport needs no Arena enrollment. Two choices, both off at first: publish it, and link it with the Gladiator card (needs publishing). Athletes lists published Passports.
+- **Consequences:** one additive migration (`20261228000000_athlete_passport_publish`) that also publishes and links the athletes shown before it. The API is released before the web app. An athlete who hides themselves through the old API between the migration and the new API stays published; this is checked right after the release.

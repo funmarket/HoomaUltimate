@@ -6,7 +6,8 @@ import {
   type ArenaPassportUpdate,
 } from "@hooma/contracts/arena-passport";
 import type { AthletesSport } from "@hooma/contracts/athletes";
-import { sportLabel } from "../../athletes/sports";
+import { COUNTRIES } from "../../athletes/directory/country-names";
+import { sportLabel, sports } from "../../athletes/sports";
 import { useHoomaFrontend } from "../../context";
 import { PlayChoices } from "../../events/PlayChoices";
 import { PlayFlowDialog } from "../../events/PlayFlowDialog";
@@ -31,7 +32,9 @@ const readPart: Record<
   (data: FormData, sports: readonly AthletesSport[]) => ArenaPassportUpdate
 > = {
   profile: (data) => ({
+    sports: data.getAll("sports") as AthletesSport[],
     city: text(data, "city"),
+    country: (text(data, "country") || null) as ArenaPassportFields["country"],
     openToOpportunities: data.has("openToOpportunities"),
     club: text(data, "club"),
     level: (text(data, "level") || null) as ArenaPassportFields["level"],
@@ -85,7 +88,7 @@ export function PassportForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const { fields } = own;
-  const { sports } = own.enrollment;
+  const chosen = own.passport.sports;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,7 +96,7 @@ export function PassportForm({
     const data = new FormData(event.currentTarget);
     const input: ArenaPassportUpdate = Object.assign(
       {},
-      ...parts.map((part) => readPart[part](data, sports)),
+      ...parts.map((part) => readPart[part](data, chosen)),
     );
     const checked = arenaPassportUpdateSchema.safeParse(input);
     const wrong = checked.error?.issues[0]?.path[0] as keyof ArenaPassportFields | undefined;
@@ -111,6 +114,22 @@ export function PassportForm({
   const screens: Record<PassportPart, ReactElement> = {
     profile: (
       <PlayStep key="profile" id="profile" title="Your sporting profile">
+        <fieldset className="play-group">
+          <legend>Sports</legend>
+          <div className="play-options play-options--pills">
+            {sports.map(({ value, label }) => (
+              <label key={value} className="play-option">
+                <input
+                  type="checkbox"
+                  name="sports"
+                  value={value}
+                  defaultChecked={chosen.includes(value)}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <Field name="club" label="Club" value={fields.club} max={80} hint="Empty: Independent" />
         <PlayChoices
           legend="Level"
@@ -134,6 +153,19 @@ export function PassportForm({
           hint="Up to 8, with commas between them"
         />
         <Field name="city" label="City" value={fields.city} max={80} />
+        <label className="play-field">
+          <span>
+            Country <small>(optional)</small>
+          </span>
+          <select className="play-input" name="country" defaultValue={fields.country ?? ""}>
+            <option value="">Not shown</option>
+            {COUNTRIES.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
         <PlaySwitch
           name="openToOpportunities"
           label="Open to opportunities"
@@ -151,7 +183,7 @@ export function PassportForm({
           max={120}
           hint="For example: Regional finalist"
         />
-        {sports.map((sport) => (
+        {chosen.map((sport) => (
           <Field
             key={sport}
             name={`best-${sport}`}

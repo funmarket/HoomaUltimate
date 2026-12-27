@@ -1,5 +1,9 @@
 import { Router } from "express";
 import { arenaAthleteQuerySchema, arenaPublicChallengeQuerySchema } from "@hooma/contracts/arena";
+import {
+  arenaPassportListQuerySchema,
+  arenaPublishedQuerySchema,
+} from "@hooma/contracts/arena-passport";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import type { ArenaPassportService } from "../application/arena-passport.service.js";
 import type { ArenaPublicService } from "../application/arena-public.service.js";
@@ -35,6 +39,19 @@ export function createArenaPublicRouter(
         response,
         await passports.getPublicPicture(String(username), String(mediaId)),
       );
+    }),
+  );
+  router.get(
+    "/passports",
+    asyncHandler(async (request, response) => {
+      response.json(await service.listPassports(arenaPassportListQuerySchema.parse(request.query)));
+    }),
+  );
+  router.get(
+    "/passports/published",
+    asyncHandler(async (request, response) => {
+      const { usernames } = arenaPublishedQuerySchema.parse(request.query);
+      response.json(await service.published(usernames));
     }),
   );
   router.get(

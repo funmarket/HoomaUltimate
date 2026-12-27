@@ -3,6 +3,7 @@ import { Share } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { HoomaBackButton } from "@hooma/ui/shell";
 import type { ArenaPassport } from "@hooma/contracts/arena-passport";
+import { countryName } from "../../athletes/directory/country-names";
 import { sportLabel } from "../../athletes/sports";
 import { canPopAppHistory } from "../../navigation/back-history";
 import { arenaPath } from "../arena-path";
@@ -75,6 +76,7 @@ export function PassportFrame({
   readonly children: ReactNode;
 }) {
   const name = athleteName(passport);
+  const where = [passport.city, countryName(passport.country)].filter(Boolean).join(", ");
   const does = [passport.sports.map(sportLabel).join(" · "), passport.disciplines.join(" / ")];
   return (
     <article className="passport" aria-label={`${name}, Athlete Passport`}>
@@ -94,10 +96,10 @@ export function PassportFrame({
           {passport.openToOpportunities ? (
             <p className="passport__open" dir="auto">
               Open to opportunities
-              {passport.city ? <span>· {passport.city}</span> : null}
+              {where ? <span>· {where}</span> : null}
             </p>
-          ) : passport.city ? (
-            <p dir="auto">{passport.city}</p>
+          ) : where ? (
+            <p dir="auto">{where}</p>
           ) : null}
           {photoControls}
         </div>

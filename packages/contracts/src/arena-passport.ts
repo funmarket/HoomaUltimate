@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { arenaAthleteSchema, arenaEnrollmentSchema } from "./arena.js";
 import { ATHLETES_SPORTS, athletesSportSchema } from "./athletes.js";
+import { countryCodeSchema } from "./countries.js";
 
 export const ARENA_ATHLETE_LEVELS = [
   "BEGINNER",
@@ -75,6 +76,15 @@ export function ageOn(birthDate: string, now: Date): number {
 export const arenaPassportFieldsSchema = z
   .object({
     city: line(80),
+    country: countryCodeSchema.nullable(),
+    sports: z
+      .array(athletesSportSchema)
+      .max(ATHLETES_SPORTS.length)
+      .transform((values) => [...new Set(values)]),
+    /** Everyone can open the Passport and find it under Athletes. */
+    published: z.boolean(),
+    /** The Gladiator card and the Passport open each other. Needs `published`. */
+    cardLinked: z.boolean(),
     openToOpportunities: z.boolean(),
     club: line(80),
     level: z.enum(ARENA_ATHLETE_LEVELS).nullable(),
@@ -110,10 +120,17 @@ export const arenaPassportUpdateSchema = arenaPassportFieldsSchema.partial();
 /** The Passport as everyone sees it. It never holds the birth date. */
 export const arenaPassportSchema = arenaAthleteSchema
   .extend(
-    arenaPassportFieldsSchema.omit({ birthDate: true, showAge: true, showMeasurements: true })
-      .shape,
+    arenaPassportFieldsSchema.omit({
+      birthDate: true,
+      showAge: true,
+      showMeasurements: true,
+      published: true,
+      cardLinked: true,
+    }).shape,
   )
   .extend({
+    /** The linked Gladiator card to open from here, with what the athlete plays in Arena. */
+    card: arenaAthleteSchema.nullable(),
     age: z.number().int().nullable(),
     highlights: z.array(
       z
@@ -139,6 +156,47 @@ export const arenaOwnPassportSchema = z
   })
   .strict();
 
+export const arenaPassportListQuerySchema = z
+  .object({
+    sport: athletesSportSchema.optional(),
+    country: countryCodeSchema.optional(),
+    open: z.literal("true").optional(),
+    q: z.string().trim().max(60).optional(),
+    cursor: z.string().max(512).optional(),
+  })
+  .strict();
+/** One row of the Athletes directory. */
+export const arenaPassportRowSchema = arenaPassportSchema
+  .pick({
+    username: true,
+    displayName: true,
+    photoUrl: true,
+    sports: true,
+    disciplines: true,
+    city: true,
+    country: true,
+    level: true,
+    openToOpportunities: true,
+  })
+  .strict();
+export const arenaPassportListSchema = z.object({
+  items: z.array(arenaPassportRowSchema),
+  nextCursor: z.string().min(1).max(512).nullable(),
+});
+/** Which of these members have a Passport that can be opened. */
+export const arenaPublishedQuerySchema = z
+  .object({
+    usernames: z
+      .string()
+      .max(4000)
+      .transform((value) => value.split(",").filter(Boolean))
+      .pipe(z.array(z.string().max(64)).min(1).max(100)),
+  })
+  .strict();
+
+export type ArenaPassportListQuery = z.infer<typeof arenaPassportListQuerySchema>;
+export type ArenaPassportRow = z.infer<typeof arenaPassportRowSchema>;
+export type ArenaPassportList = z.infer<typeof arenaPassportListSchema>;
 export type ArenaAthleteLevel = (typeof ARENA_ATHLETE_LEVELS)[number];
 export type ArenaPassportFields = z.infer<typeof arenaPassportFieldsSchema>;
 export type ArenaPassportUpdate = z.infer<typeof arenaPassportUpdateSchema>;

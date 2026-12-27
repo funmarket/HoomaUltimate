@@ -38,6 +38,8 @@ export const arenaAthleteSchema = z
     photoUrl: z.string().nullable(),
     nickname: z.string().max(100).nullable(),
     sports: z.array(athletesSportSchema),
+    /** The Gladiator card opens this athlete's Passport only when true. */
+    passportOpen: z.boolean().optional(),
   })
   .strict();
 export const arenaAthletePageSchema = z.object({

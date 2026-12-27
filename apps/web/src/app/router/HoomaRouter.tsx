@@ -440,6 +440,7 @@ function AthletesHubRoute() {
 
   return (
     <AthletesPage
+      me={me}
       onCreateCommunity={createCommunity}
       createCommunityDisabled={loading || Boolean(error && !me)}
     />

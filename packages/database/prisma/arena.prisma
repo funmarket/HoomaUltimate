@@ -83,10 +83,20 @@ model ArenaAthletePassport {
   showAge             Boolean                  @default(false)
   showMeasurements    Boolean                  @default(false)
   photoMediaId        String?                  @unique
+  /// The sports of the professional page; until chosen, the Arena sports stand.
+  sports              AthletesSport[]          @default([])
+  /// ISO 3166-1 alpha-2.
+  country             String?
+  /// Set while the athlete keeps the Passport published for everyone.
+  publishedAt         DateTime?
+  /// Whether the Gladiator card and the Passport open each other.
+  cardLinked          Boolean                  @default(false)
   createdAt           DateTime                 @default(now())
   updatedAt           DateTime                 @updatedAt
   user                User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
   highlights          ArenaPassportHighlight[]
+
+  @@index([publishedAt, userId])
 }
 
 /// A video on another site, behind a cover picture kept by HOOMA.

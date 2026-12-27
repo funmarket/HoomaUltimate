@@ -72,7 +72,7 @@ const profile = {
   profileShortcuts: "اختصارات الملف",
   playerCard: "بطاقة اللاعب",
   driverCard: "بطاقة السائق",
-  gladiatorCard: "بطاقة المصارع",
+  athletePassport: "جواز الرياضي",
   myTeams: "فرقي",
   player: "لاعب",
   coach: "مدرّب",

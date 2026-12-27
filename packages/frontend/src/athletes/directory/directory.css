@@ -1,0 +1,197 @@
+/* The Athletes list: the Passport's near black and one red, in every theme. */
+.athlete-directory {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 12px;
+  border-radius: 18px;
+  background: #0b0b0e;
+  color: #fff;
+}
+
+.athlete-directory :focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.athlete-directory__search,
+.athlete-directory__choices > select {
+  min-block-size: 44px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 999px;
+  background-color: #121216;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+}
+
+.athlete-directory__search {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding-inline: 16px;
+}
+
+.athlete-directory__choices {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  gap: 10px 8px;
+}
+
+/* A width of its own, so the longest option never widens the page. */
+.athlete-directory__choices > select {
+  inline-size: 100%;
+  padding-inline: 12px;
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.athlete-directory__choices > button {
+  position: relative;
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 36px;
+  padding-inline: 14px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 999px;
+  background-color: #121216;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Small to see, 44px to touch. */
+.athlete-directory__choices > button::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.athlete-directory__choices > button::before {
+  content: "";
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  background: #35d26a;
+}
+
+.athlete-directory__choices > button[aria-pressed="true"] {
+  border-color: #35d26a;
+  background-color: #0f2a19;
+}
+
+.athlete-directory__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.athlete-row {
+  display: flex;
+  align-items: center;
+  min-block-size: 96px;
+  padding-inline: 12px 8px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 16px;
+  background: #121216;
+  color: #fff;
+  text-decoration: none;
+}
+
+/* A round face, as Play shows its players. */
+.athlete-row__photo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  inline-size: clamp(60px, 18vw, 76px);
+  aspect-ratio: 1;
+  border: 2px solid #e11d2e;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #7a0d18, #1c080b 80%);
+  font: italic 700 24px / 1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.athlete-row__photo > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.athlete-row__words {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: start;
+  gap: 5px;
+  min-inline-size: 0;
+  padding: 12px 10px;
+  overflow-wrap: break-word;
+}
+
+.athlete-row__words > strong,
+.athlete-row__does {
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.athlete-row__words > strong {
+  max-inline-size: 100%;
+  font-size: clamp(17px, 5.4vw, 22px);
+  font-style: italic;
+  line-height: 1.05;
+}
+
+.athlete-row__does {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid #e11d2e;
+  font-size: 15px;
+}
+
+.athlete-row__words > small {
+  color: rgb(255 255 255 / 68%);
+  font-size: 13px;
+}
+
+.athlete-row__open {
+  padding: 2px 8px;
+  border: 1px solid #1f9d4c;
+  border-radius: 999px;
+  background: #0f2a19;
+  font-size: clamp(11px, 3vw, 12px);
+  white-space: nowrap;
+}
+
+.athlete-row__go {
+  flex: none;
+  color: #ff3c4d;
+}
+
+.athlete-directory__note {
+  margin: 0;
+  padding: 18px 6px;
+  color: rgb(255 255 255 / 70%);
+  text-align: center;
+}
+
+.athlete-directory__note > button,
+.athlete-directory__more {
+  min-block-size: 44px;
+  padding-inline: 18px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}

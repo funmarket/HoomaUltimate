@@ -8,8 +8,8 @@
   inset-block-end: 0;
   display: flex;
   gap: 10px;
-  padding: 12px 14px
-    calc(12px + max(env(safe-area-inset-bottom, 0px), var(--hooma-safe-area-inset-bottom, 0px)));
+  padding: 8px 12px
+    calc(8px + max(env(safe-area-inset-bottom, 0px), var(--hooma-safe-area-inset-bottom, 0px)));
   border-block-start: 1px solid var(--passport-line);
   background: #101013;
 }
@@ -21,17 +21,22 @@
   justify-content: center;
   gap: clamp(5px, 2vw, 9px);
   min-inline-size: 0;
-  min-block-size: 56px;
+  min-block-size: 44px;
   padding-inline: 4px;
   border: 1px solid rgb(255 255 255 / 22%);
-  border-radius: 14px;
+  border-radius: 12px;
   background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: clamp(15px, 4.9vw, 19px);
-  font-weight: 700;
-  line-height: 1.1;
+  color: #f4f4f6;
+  font: italic 700 clamp(14px, 4.4vw, 18px) / 1.1
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  /* Engraved: shade cut into the upper edge of each letter, light caught on the lower one. */
+  text-shadow:
+    0 -1px 0 rgb(0 0 0 / 60%),
+    0 1px 0 rgb(255 255 255 / 22%);
   text-align: center;
+  white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
 }
@@ -49,14 +54,15 @@
 /* The ARENA helmet of the bottom bar, in white with its two tones. */
 .passport-action__helmet {
   flex: none;
-  inline-size: 1.7em;
-  block-size: 1.7em;
+  inline-size: 1.35em;
+  block-size: 1.35em;
   background: #fff;
   mask: url("/navigation/arena.svg") center / contain no-repeat;
 }
 
 .passport-action__signal {
   display: inline-flex;
+  filter: drop-shadow(0 -1px 0 rgb(0 0 0 / 60%)) drop-shadow(0 1px 0 rgb(255 255 255 / 22%));
 }
 
 .passport-action__signal > svg {

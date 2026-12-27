@@ -14,7 +14,7 @@ test("Athletes exposes canonical non-football Requests without owning Request pe
     readFile("packages/frontend/src/requests/RequestTaxonomyFilters.tsx", "utf8"),
   ]);
 
-  assert.match(page, /searchParams\.get\("tab"\) === "requests"/);
+  assert.match(page, /tab === "communities" \|\| tab === "requests"/);
   assert.match(tabs, /\{t\("communities"\)\}/);
   assert.equal(athletesEnglish.communities, "Communities");
   assert.match(tabs, />\s*Gear Up\s*</);

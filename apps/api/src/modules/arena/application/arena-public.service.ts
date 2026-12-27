@@ -5,6 +5,11 @@ import {
   type ArenaPublicChallengePage,
   type ArenaRuleSet,
 } from "@hooma/contracts/arena";
+import {
+  arenaPassportListSchema,
+  type ArenaPassportList,
+  type ArenaPassportListQuery,
+} from "@hooma/contracts/arena-passport";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
 import { publicPicturesPath } from "./arena-passport-pictures.js";
@@ -12,6 +17,7 @@ import type { ArenaPublicReader } from "./arena-public.reader.js";
 
 const ATHLETES_PER_PAGE = 24;
 const CHALLENGES_PER_PAGE = 12;
+const PASSPORTS_PER_PAGE = 30;
 
 /** What anyone, signed in or not, may see of Arena. */
 export class ArenaPublicService {
@@ -36,10 +42,43 @@ export class ArenaPublicService {
         const photoUrl = row.photoMediaId
           ? `${publicPicturesPath(person.username)}/${row.photoMediaId}`
           : person.photoUrl;
-        return [{ ...person, photoUrl, nickname: row.nickname, sports: row.sports }];
+        const { nickname, sports, passportOpen } = row;
+        return [{ ...person, photoUrl, nickname, sports, passportOpen }];
       }),
       nextCursor,
     });
+  }
+
+  /** The Athletes directory: published Passports only. */
+  async listPassports({ q, open, ...filters }: ArenaPassportListQuery): Promise<ArenaPassportList> {
+    const search = q ? { text: q, userIds: await this.identity.findUserIdsByName(q) } : null;
+    const { rows, nextCursor } = await this.reader.listPassports({
+      ...filters,
+      open: open === "true",
+      search,
+      limit: PASSPORTS_PER_PAGE,
+    });
+    const people = await this.people(rows.map((row) => row.userId));
+    return arenaPassportListSchema.parse({
+      items: rows.flatMap(({ userId, photoMediaId, ...row }) => {
+        const person = people.get(userId);
+        if (!person) return [];
+        const photoUrl = photoMediaId
+          ? `${publicPicturesPath(person.username)}/${photoMediaId}`
+          : person.photoUrl;
+        return [{ ...row, ...person, photoUrl }];
+      }),
+      nextCursor,
+    });
+  }
+
+  /** Which of these members have a Passport to open. */
+  async published(usernames: readonly string[]) {
+    const people = await this.identity.readPublicAthletesByUsername(usernames);
+    const open = new Set(await this.reader.publishedAmong(people.map(({ userId }) => userId)));
+    return {
+      usernames: people.filter(({ userId }) => open.has(userId)).map(({ username }) => username),
+    };
   }
 
   async listChallenges(input: {

@@ -95,3 +95,12 @@
     justify-self: start;
   }
 }
+
+.active-athlete-passport {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--hooma-palette-accent);
+  font-weight: 700;
+  text-decoration: none;
+}

@@ -70,7 +70,7 @@ const profile = {
   profileShortcuts: "Profile shortcuts",
   playerCard: "Player Card",
   driverCard: "Driver Card",
-  gladiatorCard: "Gladiator Card",
+  athletePassport: "Athlete Passport",
   myTeams: "My Teams",
   player: "Player",
   coach: "Coach",

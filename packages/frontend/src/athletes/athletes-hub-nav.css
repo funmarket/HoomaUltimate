@@ -1,0 +1,84 @@
+/* The top of Athletes under the banner: its title, the way to one's own Passport, and four tabs. */
+.athletes-hub-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 4px 2px;
+}
+
+.athletes-hub-title > h1 {
+  margin: 0;
+  padding-block-end: 6px;
+  border-block-end: 4px solid #e11d2e;
+  color: var(--hooma-palette-text);
+  font: italic 700 clamp(28px, 8vw, 36px) / 1
+    var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.athletes-hub-title__passport {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 36px;
+  padding-inline: 14px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Small to see, 44px to touch. */
+.athletes-hub-title__passport::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* It is a <nav>, and the app styles bare <nav> for a five-column bar: this states its own box. */
+.athletes-view-tabs {
+  display: flex;
+  gap: 0;
+  padding: 0;
+  inline-size: 100%;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 14px;
+  background: #121216;
+}
+
+.athletes-view-tab {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 4px;
+  border-inline-start: 1px solid rgb(255 255 255 / 12%);
+  color: #fff;
+  font-size: clamp(13px, 3.8vw, 15px);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.athletes-view-tab:first-child {
+  border-inline-start: 0;
+}
+
+.athletes-view-tab.is-active {
+  background: #d81b2b;
+}
+
+.athletes-view-tab:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -4px;
+}

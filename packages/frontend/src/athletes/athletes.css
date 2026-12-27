@@ -963,44 +963,6 @@
   flex: 1 1 10rem;
 }
 
-.athletes-view-tabs {
-  display: grid;
-  grid-template-columns: minmax(max-content, 1.3fr) repeat(2, minmax(max-content, 1fr));
-  gap: clamp(4px, 1.6vw, 10px);
-  width: 100%;
-}
-
-.athletes-view-tab {
-  min-width: 0;
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 14px;
-  background: transparent;
-  color: var(--hooma-palette-text);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 700;
-  text-align: center;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.athletes-view-tab.is-active {
-  border-color: var(--hooma-palette-accent);
-  color: var(--hooma-palette-text);
-  background: color-mix(in srgb, var(--hooma-palette-accent) 12%, var(--hooma-palette-surface));
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.athletes-view-tab:focus-visible {
-  outline: 2px solid var(--hooma-palette-focus);
-  outline-offset: 2px;
-}
-
 .athletes-requests {
   display: flex;
   min-width: 0;
@@ -1028,12 +990,6 @@
 }
 
 @media (max-width: 430px) {
-  /* Same phone tab typography as the Play view tabs. */
-  .athletes-view-tab {
-    padding-inline: 2px;
-    font-size: 0.82rem;
-  }
-
   .athletes-requests__heading {
     flex-direction: column;
   }

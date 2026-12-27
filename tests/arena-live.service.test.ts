@@ -46,6 +46,8 @@ function setup(
   const identity = {
     findUserIdByUsername: async () => null,
     readAuthorizedParticipants: async () => [],
+    readPublicAthletesByUsername: async () => [],
+    findUserIdsByName: async () => [],
     readPublicAthletes: async (ids: readonly string[]) =>
       ids
         .filter((id) => !hidden.includes(id))

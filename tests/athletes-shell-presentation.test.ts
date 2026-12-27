@@ -30,20 +30,22 @@ test("ordinary shell pages stay STANDARD while the Athletes hub explicitly selec
   assert.doesNotMatch(shellCss, /pathname|data-path|\[href[*^$|~]?=/);
 });
 
-test("Athletes hub orders PageBanner then Create Community then tabs with no CTA inside the banner", () => {
+test("Athletes hub orders PageBanner, title, tabs, then the open tab, with no CTA in the banner", () => {
   const hub = athletesPage.slice(
     athletesPage.indexOf("export function AthletesPage"),
     athletesPage.indexOf("export function CreateAthletesPage"),
   );
   const bannerStart = hub.indexOf("<PageBanner");
-  const createStart = hub.indexOf('className="athletes-actions athletes-hub-create"');
+  const titleStart = hub.indexOf("<AthletesHubTitle");
   const tabsStart = hub.indexOf("<AthletesHubTabs");
+  const createStart = hub.indexOf('className="athletes-actions athletes-hub-create"');
 
   assert.ok(bannerStart >= 0);
-  assert.ok(createStart > bannerStart);
-  assert.ok(tabsStart > createStart);
+  assert.ok(titleStart > bannerStart);
+  assert.ok(tabsStart > titleStart);
+  assert.ok(createStart > tabsStart);
 
-  const bannerMarkup = hub.slice(bannerStart, createStart);
+  const bannerMarkup = hub.slice(bannerStart, titleStart);
   assert.ok(bannerMarkup.includes('placementId="ATHLETES_TOP"'));
   assert.equal(bannerMarkup.includes("fallback={"), false);
   assert.equal(bannerMarkup.includes("pageBannerFallbackUrl"), false);
@@ -54,6 +56,7 @@ test("Athletes hub orders PageBanner then Create Community then tabs with no CTA
 
   assert.equal(hub.includes(".heroDelivery("), false);
   assert.ok(hub.includes("<AthletesHubTabs active={activeView} />"));
+  assert.ok(hub.includes('activeView === "athletes"'));
   assert.ok(hub.includes('activeView === "communities"'));
   assert.ok(hub.includes('activeView === "requests"'));
 });

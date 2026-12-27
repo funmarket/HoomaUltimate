@@ -1,5 +1,7 @@
 import { useAthletesText, type AthletesTranslate } from "./use-athletes-text";
 import { useHoomaFrontend } from "../context";
+import { arenaPath } from "../arena/arena-path";
+import { usePublishedPassports } from "./directory/use-published-passports";
 import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import type { AthletesMember } from "@hooma/contracts/athletes";
 
@@ -32,6 +34,9 @@ export function ActiveAthletesList({
 }) {
   const { t } = useAthletesText();
   const { transport } = useHoomaFrontend();
+  const published = usePublishedPassports(
+    members.flatMap(({ presentation }) => (presentation ? [presentation.username] : [])),
+  );
   return (
     <div className="active-athletes-list">
       {members.map((member) => {
@@ -65,6 +70,14 @@ export function ActiveAthletesList({
                 ) : (
                   <strong>{t("member")}</strong>
                 )}
+                {presentation && published.has(presentation.username.toLowerCase()) ? (
+                  <a
+                    className="active-athlete-passport"
+                    href={arenaPath.athlete(presentation.username)}
+                  >
+                    Athlete Passport ›
+                  </a>
+                ) : null}
                 <small className="active-athlete-last-seen">
                   {lastSeenLabel(member.lastSeenAt, t)}
                 </small>

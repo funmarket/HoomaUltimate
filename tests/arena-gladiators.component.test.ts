@@ -43,12 +43,15 @@ async function open(
           updatedAt: null,
         };
       if (url.includes("sport=BOXING"))
-        return { items: [person("bo", ["BOXING", "RUNNING"])], nextCursor: null };
+        return {
+          items: [{ ...person("bo", ["BOXING", "RUNNING"]), passportOpen: true }],
+          nextCursor: null,
+        };
       if (url.includes("/arena/athletes"))
         return {
           items: [
             person("ana", ["BOXING"]),
-            person("bo", ["BOXING", "RUNNING"]),
+            { ...person("bo", ["BOXING", "RUNNING"]), passportOpen: true },
             person("cy", ["FOOTBALL"]),
           ],
           nextCursor: null,
@@ -74,6 +77,10 @@ test("an athlete finds another, whistles them and challenges them from their car
   assert.equal(
     rtl.within(bo).getByRole("link", { name: "BO, Athlete Passport" }).getAttribute("href"),
     "/arena/athletes/bo",
+  );
+  assert.ok(
+    rtl.within(cy).queryByRole("link", { name: "CY, Athlete Passport" }) === null,
+    "a card they did not link opens no Passport",
   );
   assert.ok(
     rtl.within(cy).queryByRole("button", { name: "Challenge CY" }) !== null,

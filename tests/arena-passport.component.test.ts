@@ -10,6 +10,7 @@ const me = {
 } as never;
 const empty = {
   city: null,
+  country: null,
   openToOpportunities: false,
   club: null,
   level: null,
@@ -39,6 +40,14 @@ const bo = {
   age: 27,
   heightCm: 172,
   weightKg: 61,
+  // The Gladiator card they linked: what they play in Arena.
+  card: {
+    username: "bo",
+    displayName: "Bo",
+    photoUrl: null,
+    nickname: "BO THE BRAVE",
+    sports: ["RUNNING", "BOXING"],
+  },
   highlights: [
     {
       id: "h1",
@@ -60,7 +69,16 @@ const own = (change: Partial<ArenaOwnPassport["fields"]> = {}): ArenaOwnPassport
     age: null,
     highlights: [],
   },
-  fields: { ...empty, birthDate: null, showAge: false, showMeasurements: false, ...change },
+  fields: {
+    ...empty,
+    sports: ["BOXING"],
+    published: false,
+    cardLinked: false,
+    birthDate: null,
+    showAge: false,
+    showMeasurements: false,
+    ...change,
+  },
   ownPhoto: false,
 });
 const missing = () =>
@@ -126,7 +144,7 @@ test("a story reads as a quote, hobbies and the hero as tags", async () => {
 test("a Passport that is hidden or gone says so without saying which", async () => {
   const { view, rtl } = await openArena(null, "/arena/athletes/zed", missing);
   await view.findByRole("heading", { name: "Athlete not found" });
-  view.getByText("This athlete is not in Arena, or keeps their Passport to themselves.");
+  view.getByText("This athlete has no published Passport.");
   view.getByRole("button", { name: "Go back" });
   rtl.cleanup();
 });
@@ -143,22 +161,25 @@ test("a guest signs in and comes back to the same Passport", async () => {
   rtl.cleanup();
 });
 
-test("your own Passport is edited part by part, and showing yourself is off until you say", async () => {
+test("your own Passport is edited part by part, and publishing it is off until you say", async () => {
   const sent: { url: string; body: unknown }[] = [];
   let current = own({ birthDate: "2015-01-01", showAge: true });
   const { view, rtl } = await openArena(me, "/arena/athletes/ANA", (url, init) => {
-    if (init?.method && init.method !== "GET")
-      sent.push({ url, body: init.body ? JSON.parse(String(init.body)) : null });
-    if (url.endsWith("/shown"))
-      current = { ...current, enrollment: { ...current.enrollment, shown: true } };
+    if (init?.method && init.method !== "GET") {
+      const body = init.body ? JSON.parse(String(init.body)) : null;
+      sent.push({ url, body });
+      current = { ...current, fields: { ...current.fields, ...body } };
+    }
     return current;
   });
   await view.findByRole("button", { name: "EDIT PASSPORT" });
   assert.ok(!view.queryByRole("button", { name: /^Challenge/ }), "never yourself");
   assert.ok(!view.queryByRole("button", { name: "Share this Passport" }));
   view.getByText(/Under 18\? Everyone who sees your Passport/);
-  const show = view.getByRole<HTMLInputElement>("switch", { name: /Show me to athletes/ });
-  assert.equal(show.checked, false);
+  const publish = view.getByRole<HTMLInputElement>("switch", { name: /Publish my Athlete/ });
+  const link = view.getByRole<HTMLInputElement>("switch", { name: /Link it from my Gladiator/ });
+  assert.equal(publish.checked, false);
+  assert.equal(link.disabled, true, "nothing to link until the Passport is published");
   assert.ok(!view.queryByRole("button", { name: "Gladiator Card" }));
 
   rtl.fireEvent.click(view.getByRole("button", { name: "Add Hobbies" }));
@@ -178,19 +199,31 @@ test("your own Passport is edited part by part, and showing yourself is off unti
     { url: "/api/v1/arena/passport", body: { hobbies: ["Chess", "Sea"], hero: "", story: "" } },
   ]);
 
-  rtl.fireEvent.click(view.getByRole("switch", { name: /Show me to athletes/ }));
-  await view.findByText("Everyone can see you now.");
-  assert.deepEqual(sent.at(-1)?.body, { shown: true });
+  rtl.fireEvent.click(view.getByRole("switch", { name: /Publish my Athlete/ }));
+  await view.findByText("Your Passport is published.");
+  assert.deepEqual(sent.at(-1)?.body, { published: true });
   view.getByRole("button", { name: "Share this Passport" });
+  rtl.fireEvent.click(view.getByRole("switch", { name: /Link it from my Gladiator/ }));
+  await view.findByText("Your card is linked.");
+  assert.deepEqual(sent.at(-1)?.body, { cardLinked: true });
   rtl.cleanup();
 });
 
-test("someone who has not joined is asked for their sports first", async () => {
+test("an athlete who is not in Arena has a Passport, and is offered Arena", async () => {
   const { view, rtl } = await openArena(me, "/arena/athletes/ana", () => ({
     ...own(),
     enrollment: { enrolled: false, nickname: null, sports: [], shown: false, updatedAt: null },
   }));
-  await view.findByRole("heading", { name: "Join Arena" });
-  view.getByRole("button", { name: "Choose my sports" });
+  await view.findByRole("button", { name: "EDIT PASSPORT" });
+  view.getByRole("switch", { name: /Publish my Athlete/ });
+  view.getByRole("button", { name: "Join Arena" });
+  assert.ok(!view.queryByRole("switch", { name: /Show me in Arena/ }));
+  rtl.cleanup();
+});
+
+test("a Passport with no linked card offers no Gladiator card", async () => {
+  const { view, rtl } = await openArena(null, "/arena/athletes/bo", () => ({ ...bo, card: null }));
+  await view.findByRole("heading", { level: 1, name: "BO THE BRAVE" });
+  assert.ok(!view.queryByRole("button", { name: "Gladiator Card" }));
   rtl.cleanup();
 });

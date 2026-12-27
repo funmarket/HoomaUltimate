@@ -16,7 +16,10 @@ import { AthletesCalendar } from "./AthletesCalendar";
 import { AthletesPhotoBoard } from "./AthletesPhotoBoard";
 import { ActiveAthletesList } from "./ActiveAthletesList";
 import { AthletesRequestsPane } from "./AthletesRequestsPane";
-import { AthletesHubTabs } from "./AthletesHubTabs";
+import { AthletesHubTabs, type AthletesHubDestination } from "./AthletesHubTabs";
+import { AthletesHubTitle } from "./AthletesHubTitle";
+import { AthleteDirectory } from "./directory/AthleteDirectory";
+import type { MeResponse } from "@hooma/contracts";
 import { PageBanner } from "../page-banner/PageBanner";
 
 function report(reason: unknown, fallback: string): string {
@@ -28,9 +31,11 @@ function locationLabel(item: Pick<PublicAthletesSummary, "city" | "houma" | "slu
 }
 
 export function AthletesPage({
+  me = null,
   onCreateCommunity,
   createCommunityDisabled = false,
 }: {
+  readonly me?: MeResponse | null;
   readonly onCreateCommunity: () => void;
   readonly createCommunityDisabled?: boolean;
 }) {
@@ -39,7 +44,9 @@ export function AthletesPage({
   const navigate = useNavigate();
   const [items, setItems] = useState<PublicAthletesSummary[]>([]);
   const [searchParams] = useSearchParams();
-  const activeView = searchParams.get("tab") === "requests" ? "requests" : "communities";
+  const tab = searchParams.get("tab");
+  const activeView: AthletesHubDestination =
+    tab === "communities" || tab === "requests" ? tab : "athletes";
   const [sport, setSport] = useState<AthletesSport | "ALL">("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -91,35 +98,48 @@ export function AthletesPage({
     pagePending.current = false;
     setItems([]);
     setNextCursor(null);
-    void load();
+    // Communities are read only when their tab is open.
+    if (activeView === "communities") void load();
     return () => {
       generation.current += 1;
     };
-  }, [load]);
+  }, [load, activeView]);
 
   return (
     <div className="page athletes-page">
       <PageBanner placementId="ATHLETES_TOP" className="page-banner--athletes-hub" />
 
       <div className="hooma-lane--content">
-        <div className="athletes-actions athletes-hub-create">
-          <button
-            className="button athletes-action athletes-action--primary"
-            type="button"
-            onClick={onCreateCommunity}
-            disabled={createCommunityDisabled}
-          >
-            <span className="athletes-action__icon" aria-hidden="true">
-              +
-            </span>
-            {t("createCommunity")}
-          </button>
-        </div>
+        <AthletesHubTitle me={me} />
       </div>
 
       <div className="hooma-lane--nav">
         <AthletesHubTabs active={activeView} />
       </div>
+
+      {activeView === "athletes" ? (
+        <div className="hooma-lane--content">
+          <AthleteDirectory />
+        </div>
+      ) : null}
+
+      {activeView === "communities" ? (
+        <div className="hooma-lane--content">
+          <div className="athletes-actions athletes-hub-create">
+            <button
+              className="button athletes-action athletes-action--primary"
+              type="button"
+              onClick={onCreateCommunity}
+              disabled={createCommunityDisabled}
+            >
+              <span className="athletes-action__icon" aria-hidden="true">
+                +
+              </span>
+              {t("createCommunity")}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {activeView === "communities" ? (
         <div className="hooma-lane--content">
@@ -253,7 +273,7 @@ export function CreateAthletesPage() {
           state: successNavigationState(t("communityCreated")),
         })
       }
-      onCancel={() => navigate("/athletes")}
+      onCancel={() => navigate("/athletes?tab=communities")}
     />
   );
 }
@@ -347,7 +367,11 @@ function AthletesDetailContent({
   return (
     <div className="page athletes-page athletes-detail-page" data-sport={detail.sport}>
       <div className="hooma-lane--content">
-        <button type="button" className="hooma-back-link" onClick={() => navigate("/athletes")}>
+        <button
+          type="button"
+          className="hooma-back-link"
+          onClick={() => navigate("/athletes?tab=communities")}
+        >
           <HoomaBackIcon />
           {t("backAthletes")}
         </button>
@@ -476,7 +500,7 @@ function AthletesDetailContent({
                     void act(
                       () => api.athletes.archive(id),
                       t("communityArchived"),
-                      () => navigate("/athletes", { replace: true }),
+                      () => navigate("/athletes?tab=communities", { replace: true }),
                     )
                   }
                 >
