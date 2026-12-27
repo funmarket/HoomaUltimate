@@ -126,21 +126,28 @@
   text-align: center;
 }
 
-/* The band behind ARENA, and the shade the words stand on. */
+/* The band behind ARENA. How far down it reaches is said once for each case, below. */
 .passport__photo::before {
   content: "";
   position: absolute;
-  inset-block: 0 30%;
+  inset-block-start: 0;
   inset-inline: 30% 26%;
   transform: skewX(-8deg);
-  background: linear-gradient(rgb(200 18 34 / 92%), rgb(150 10 24 / 55%) 55%, transparent);
 }
 
 /* On an athlete's photo the red stops at a tenth of the way down, clear of the face. */
 .passport__photo:has(> img)::before {
-  inset-block-end: 90%;
+  block-size: 10%;
   background: linear-gradient(rgb(200 18 34 / 92%) 50%, transparent);
 }
+
+/* With no photo there is no face: the red runs down behind the initial. */
+.passport__photo:not(:has(> img))::before {
+  block-size: 70%;
+  background: linear-gradient(rgb(200 18 34 / 92%), rgb(150 10 24 / 55%) 55%, transparent);
+}
+
+/* The shade the words stand on. */
 
 .passport__photo::after {
   content: "";
