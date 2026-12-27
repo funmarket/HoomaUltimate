@@ -72,6 +72,8 @@ export interface RideDriverProfileRepository {
   ): Promise<RideDriverRegistrationRecord | null>;
 
   get(userId: string): Promise<RideDriverProfileRecord | null>;
+  /** Creates an empty record to hold photos, or leaves the existing one untouched. */
+  openRegistration(userId: string): Promise<void>;
   saveVehicle(input: {
     readonly userId: string;
     readonly vehicleMake: string;

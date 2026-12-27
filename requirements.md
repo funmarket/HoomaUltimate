@@ -1207,6 +1207,7 @@ Approved requirements include:
 Phone numbers (owner decision, 24 December 2026):
 
 - offering a Ride or answering a request needs a finished Driver Card (vehicle, agreement and the six registration photos);
+- on the Driver Card form photos and details are both open from the start; only creating the card asks for everything (owner decision, 27 December 2026). A new driver can fill in a whole drive offer, and is asked for the Driver Card when they publish, with `Create account` and `Home`;
 - the Driver Card needs a phone number the driver types on the registration form (owner decision, 25 December 2026); accepted passengers see it. Once WhatsApp verification is configured the driver also confirms a number once, on the Driver Card, not before each Ride, and the confirmed number is the one shown; passengers may verify;
 - showing the Driver Card is one choice on the same form (owner decision, 25 December 2026): it puts the card on the driver's Passport and shows it to accepted passengers. Signed-in members see the selfie, front car photo, vehicle and full plate; signed-out visitors see no plate and only photos App Admin approved. The phone number is never on the card. A driver who agreed to an earlier version agrees again before the card is on the Passport, and a new Ride Offer starts with the saved vehicle so the card follows the Ride;
 - verification is free for HOOMA: the member sends HOOMA a one-time code over WhatsApp;

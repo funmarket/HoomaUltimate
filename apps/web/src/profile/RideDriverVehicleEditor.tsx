@@ -148,8 +148,10 @@ export function RideDriverVehicleEditor({ rideApi, back }: { rideApi: RideApi; b
     setStatus("");
     const attempt = generation.current;
     try {
-      if (!record.profile || edited.current) {
-        const saved = await rideApi.saveDriverRegistrationDraft(details());
+      // Typed details are kept along with the photo when they are ready; a photo never waits.
+      const typed = parseDetails();
+      if (typed.success && (!record.profile || edited.current)) {
+        const saved = await rideApi.saveDriverRegistrationDraft(typed.data);
         if (attempt !== generation.current) throw new Error("Registration session changed.");
         setRecord(saved);
         edited.current = false;
@@ -208,7 +210,6 @@ export function RideDriverVehicleEditor({ rideApi, back }: { rideApi: RideApi; b
       />
     </label>
   );
-  const needsVehicleBasics = !draft.make.trim() || !draft.model.trim();
   const tile = (slot: RideDriverRegistrationSlot) => (
     <DriverRegistrationPhotoTile
       key={slot}
@@ -216,7 +217,7 @@ export function RideDriverVehicleEditor({ rideApi, back }: { rideApi: RideApi; b
       slot={slot}
       label={labels[slot]}
       mediaId={record?.photos.find((photo) => photo.slot === slot)?.mediaId}
-      disabled={!record || loading || busy || needsVehicleBasics}
+      disabled={!record || loading || busy}
       onCapture={() => setCaptureSlot(slot)}
     />
   );
@@ -316,12 +317,6 @@ export function RideDriverVehicleEditor({ rideApi, back }: { rideApi: RideApi; b
           </div>
           {record ? <span role="status">{record.photos.length}/6 saved</span> : null}
         </header>
-        {needsVehicleBasics ? (
-          <p className="driver-registration__note">
-            Enter the make and model in <a href="#vehicle-details">Vehicle Details</a> to unlock the
-            camera.
-          </p>
-        ) : null}
         {captureSlot ? (
           <DriverRegistrationCamera
             key={captureSlot}

@@ -1,6 +1,7 @@
 import {
   hasDisplayConsent,
   isCompleteRegistration,
+  hasVehicle,
   serializeProfile,
   serializeRegistration,
 } from "./ride-driver-registration.js";
@@ -39,7 +40,9 @@ export class RideDriverProfileService {
       this.repository.hasQualifyingDriverActivity(userId),
     ]);
     return {
-      profile: profile ? serializeProfile(profile, `/api/v1/rides/driver-profile/photo`) : null,
+      profile: hasVehicle(profile)
+        ? serializeProfile(profile, `/api/v1/rides/driver-profile/photo`)
+        : null,
       driverStatus,
     };
   }
@@ -228,7 +231,9 @@ export class RideDriverProfileService {
     input: { readonly contentType: string; readonly body: Uint8Array },
     slot?: RideDriverRegistrationSlot,
   ) {
-    if (!(await this.repository.get(userId))) {
+    // A Driver Card photo can come first. The separate Offer photo belongs to a saved vehicle.
+    if (slot) await this.repository.openRegistration(userId);
+    else if (!hasVehicle(await this.repository.get(userId))) {
       throw new RideError(
         "RIDE_DRIVER_PROFILE_NOT_FOUND",
         "Save vehicle details before adding a photo",
