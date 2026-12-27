@@ -22,10 +22,14 @@ const inboxStatusFilters = [
   { key: "all", label: "All" },
   { key: "unread", label: "Unread" },
 ] as const;
-const inboxCategories = [
+export const inboxCategories = [
   { key: "whistle", label: "Whistle" },
   { key: "rides", label: "Rides" },
   { key: "bookings", label: "Bookings" },
+  { key: "arena", label: "Arena" },
+  { key: "teams", label: "Teams" },
+  { key: "games", label: "Games" },
+  { key: "tournaments", label: "Tournaments" },
   { key: "moderation", label: "Moderation" },
   { key: "security", label: "Security" },
 ] as const;
