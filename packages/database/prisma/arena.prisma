@@ -8,6 +8,7 @@ enum ArenaChallengeRuleSet {
   TENNIS_MATCH_V1
   BOXING_MATCH_V1
   MMA_MATCH_V1
+  DANCE_BATTLE_V1
 }
 
 enum ArenaChallengeStatus {
@@ -19,6 +20,12 @@ enum ArenaChallengeStatus {
   RESULT_PENDING
   COMPLETED
   DISPUTED
+}
+
+/// Who settles a challenge: everyone watching it live, or the two athletes.
+enum ArenaChallengeDecider {
+  CROWD
+  ATHLETES
 }
 
 enum ArenaStreamProvider {
@@ -125,12 +132,18 @@ model ArenaEnrollmentSport {
 // An ordinary two-user sporting encounter; Gamers and Tournaments remain separate owners.
 /// How a result was settled.
 enum ArenaResultResolution {
+  /// One athlete wrote the score and the other confirmed it.
   MATCHED_REPORTS
+  /// Past results only: no longer written.
   SINGLE_REPORT_TIMEOUT
   ADMIN_ACCEPTED_REPORT
   ADMIN_VOID
   /// HOOMA members voted after watching both athletes live.
   CROWD_VOTE
+  /// Only one athlete was live in time.
+  NO_SHOW
+  /// Over without a result. It counts for nobody.
+  NO_RESULT
 }
 
 model ArenaChallenge {
@@ -146,13 +159,17 @@ model ArenaChallenge {
   challengedUserId   String
   pairKey            String
   status             ArenaChallengeStatus    @default(PENDING)
+  decidedBy          ArenaChallengeDecider   @default(ATHLETES)
   /// PUBLIC only while both athletes agree; it never returns from PRIVATE.
   visibility         ArenaChallengeVisibility @default(PRIVATE)
   expiresAt          DateTime
   respondedAt        DateTime?
   cancelledAt        DateTime?
-  /// When a lone result report starts to count.
+  /// When silence about a score, or about settling it live, ends it without a result.
   resultDueAt        DateTime?
+  /// The live time one athlete proposed to settle a refused score.
+  settleAt           DateTime?
+  settleByUserId     String?
   resolution         ArenaResultResolution?
   resolvedAt         DateTime?
   moderatorNotes     String?
@@ -160,7 +177,11 @@ model ArenaChallenge {
   voteClosesAt       DateTime?
   /// When the closed vote was counted, with or without a winner.
   voteSettledAt      DateTime?
-  crowdWinnerUserId  String?
+  /// The crowd's count, written once when the vote is settled.
+  challengerVotes    Int?
+  challengedVotes    Int?
+  /// Who won, however it was decided. Empty on a finished challenge is a tie, or NO_RESULT.
+  winnerUserId       String?                 @map("crowdWinnerUserId")
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
   challenger         User                    @relation("ArenaChallengeChallenger", fields: [challengerUserId], references: [id], onDelete: Cascade)
@@ -168,11 +189,14 @@ model ArenaChallenge {
   resultProposals    ArenaChallengeResultProposal[]
   streams            ArenaChallengeStream[]
   votes              ArenaChallengeVote[]
+  streamReports      ArenaStreamReport[]
 
   @@index([challengerUserId, status, createdAt])
   @@index([challengedUserId, status, createdAt])
   @@index([sport, pairKey, status])
   @@index([visibility, respondedAt, id])
+  @@index([visibility, status, resolvedAt, id])
+  @@index([status, decidedBy, startsAt])
   @@index([status, resultDueAt])
   @@index([status, voteSettledAt, voteClosesAt])
 }
@@ -189,7 +213,7 @@ model ArenaChallengeResultProposal {
   status                     ArenaResultProposalStatus    @default(PENDING_CONFIRMATION)
   respondedByUserId          String?
   respondedAt                DateTime?
-  /// The reporter's private photo. Only platform admins read it, to settle a dispute.
+  /// Photos of results reported before the crowd and the two athletes decided. No longer written.
   proofObjectKey             String?
   proofContentType           String?
   createdAt                  DateTime                      @default(now())
@@ -233,4 +257,17 @@ model ArenaChallengeVote {
 
   @@id([challengeId, voterUserId])
   @@index([voterUserId])
+}
+
+/// A member's report of one athlete's video. Enough of them hide it.
+model ArenaStreamReport {
+  challengeId    String
+  streamUserId   String
+  reporterUserId String
+  createdAt      DateTime       @default(now())
+  challenge      ArenaChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  reporter       User           @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
+
+  @@id([challengeId, streamUserId, reporterUserId])
+  @@index([reporterUserId])
 }

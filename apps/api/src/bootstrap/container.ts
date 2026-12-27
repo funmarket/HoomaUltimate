@@ -159,6 +159,7 @@ import { PrismaTrainingRepository } from "../modules/training/infrastructure/pri
 import { ArenaChallengeService } from "../modules/arena/application/arena-challenge.service.js";
 import { PrismaArenaChallengeRepository } from "../modules/arena/infrastructure/prisma-arena-challenge.repository.js";
 import { ArenaResultService } from "../modules/arena/application/arena-result.service.js";
+import { PrismaArenaAgeReader } from "../modules/arena/infrastructure/prisma-arena-age.reader.js";
 import { PrismaArenaResultRepository } from "../modules/arena/infrastructure/prisma-arena-result.repository.js";
 import { ArenaLiveService } from "../modules/arena/application/arena-live.service.js";
 import { PrismaArenaLiveRepository } from "../modules/arena/infrastructure/prisma-arena-live.repository.js";
@@ -589,16 +590,16 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const trainingService = new TrainingService(new PrismaTrainingRepository(database));
   const arenaIdentityReader = new PrismaArenaChallengeIdentityReader(database);
+  const arenaAgeReader = new PrismaArenaAgeReader(database);
   const arenaChallengeService = new ArenaChallengeService(
     new PrismaArenaChallengeRepository(database),
     arenaIdentityReader,
+    arenaAgeReader,
   );
   const arenaResultService = new ArenaResultService(
-    new PrismaArenaResultRepository(database, new PrismaAuditWriter(database)),
+    new PrismaArenaResultRepository(database),
     arenaChallengeService,
-    arenaIdentityReader,
-    storage,
-    platformAdminService,
+    arenaAgeReader,
   );
   const arenaPassportRepository = new PrismaArenaPassportRepository(database);
   const arenaPassportService = new ArenaPassportService(
@@ -610,6 +611,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const arenaLiveService = new ArenaLiveService(
     new PrismaArenaLiveRepository(database),
     arenaIdentityReader,
+    arenaAgeReader,
   );
   const arenaPublicService = new ArenaPublicService(
     new PrismaArenaPublicReader(database),

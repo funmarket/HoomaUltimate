@@ -90,6 +90,7 @@ enum AthletesSport {
   GYM_FITNESS
   BOXING
   MMA
+  DANCE
   OTHER
 }
 
@@ -422,6 +423,8 @@ enum UserNotificationType {
   ARENA_RESULT_CONFIRMED
   ARENA_RESULT_DISPUTED
   ARENA_CHALLENGE_LIVE
+  ARENA_SETTLE_PROPOSED
+  ARENA_NO_RESULT
   TOURNAMENT_TEAM_INVITED
   TOURNAMENT_TEAM_INVITE_ACCEPTED
   TOURNAMENT_TEAM_INVITE_DECLINED
@@ -571,6 +574,7 @@ model User {
   arenaResultsResponded         ArenaChallengeResultProposal[] @relation("ArenaChallengeResultResponder")
   arenaStreams                  ArenaChallengeStream[]
   arenaVotes                    ArenaChallengeVote[]
+  arenaStreamReports            ArenaStreamReport[]
   trainingSets                  TrainingSet[]
   trainingSessions              TrainingSession[]
   playPlayerListings            PlayPlayerListing[]

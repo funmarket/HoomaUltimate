@@ -1,41 +1,25 @@
-import type { ArenaChallengeRuleSet, ArenaDisputeResolution } from "@hooma/contracts/arena";
+import type { ArenaScores } from "@hooma/contracts/arena";
 import type { ArenaChallengeRecord } from "./arena-challenge.repository.js";
 
-export type ArenaResultReport = {
-  challengeId: string;
-  actorUserId: string;
-  challengerScore: number;
-  challengedScore: number;
-  proofObjectKey: string;
-  proofContentType: string;
-  now: Date;
-};
+type Attempt = { challengeId: string; actorUserId: string; now: Date };
 
-export type ArenaDisputeRecord = {
-  challengeId: string;
-  ruleSet: ArenaChallengeRuleSet;
-  amount: number | null;
-  challengerUserId: string;
-  challengedUserId: string;
-  reports: Array<{
-    revision: number;
-    submittedByUserId: string;
-    challengerScore: number;
-    challengedScore: number;
-    proofObjectKey: string | null;
-  }>;
-};
-
+/** Each returns null when that athlete cannot do it now. */
 export interface ArenaResultRepository {
-  /** Null when this athlete cannot report on this challenge now. */
-  report(input: ArenaResultReport): Promise<ArenaChallengeRecord | null>;
-  listDisputes(): Promise<ArenaDisputeRecord[]>;
-  findProof(challengeId: string, revision: number): Promise<string | null>;
-  /** False when the challenge is no longer disputed or has no such report. */
-  resolveDispute(input: {
-    challengeId: string;
-    adminUserId: string;
-    resolution: ArenaDisputeResolution;
-    now: Date;
-  }): Promise<boolean>;
+  /** The score one athlete writes. Written again by them, it replaces the first. */
+  report(input: Attempt & { scores: ArenaScores }): Promise<ArenaChallengeRecord | null>;
+  /** The other athlete confirms or refuses exactly that revision. */
+  answer(
+    input: Attempt & {
+      revision: number;
+      correct: boolean;
+      /** Whether a refused score may be settled live; otherwise it is no result. */
+      mayGoLive: boolean;
+    },
+  ): Promise<ArenaChallengeRecord | null>;
+  /** Proposes when a refused score is settled live, in place of an earlier proposal. */
+  proposeSettle(input: Attempt & { startsAt: Date }): Promise<ArenaChallengeRecord | null>;
+  /** Agrees to exactly that time: the crowd then decides the same challenge. */
+  acceptSettle(input: Attempt & { startsAt: Date }): Promise<ArenaChallengeRecord | null>;
+  /** Either athlete ends a refused score without a result. */
+  leave(input: Attempt): Promise<ArenaChallengeRecord | null>;
 }

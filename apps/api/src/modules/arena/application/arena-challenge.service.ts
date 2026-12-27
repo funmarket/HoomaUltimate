@@ -7,32 +7,23 @@ import {
   type ArenaChallengeCounter,
   type ArenaChallengeCreate,
   type ArenaChallengePage,
-  type ArenaChallengeStatus,
   type ArenaChallengeVisibility,
 } from "@hooma/contracts/arena";
 import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
-import { ArenaChallengeError } from "../domain/arena-challenge-error.js";
+import { ArenaChallengeError, liveIsForAdults } from "../domain/arena-challenge-error.js";
+import type { ArenaAgeReader } from "./arena-age.reader.js";
 import type {
   ArenaChallengeRecord,
   ArenaChallengeRepository,
 } from "./arena-challenge.repository.js";
 
 const PENDING_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const publicStatus: Record<ArenaChallengeStatus, string> = {
-  PENDING: "Awaiting acceptance",
-  ACCEPTED: "Accepted",
-  DECLINED: "Declined",
-  CANCELLED: "Cancelled",
-  EXPIRED: "Expired",
-  RESULT_PENDING: "Waiting for both results",
-  COMPLETED: "Confirmed result",
-  DISPUTED: "Disputed — waiting for an admin",
-};
 
 export class ArenaChallengeService {
   constructor(
     private readonly repository: ArenaChallengeRepository,
     private readonly identity: ArenaChallengeIdentityReader,
+    private readonly ages: ArenaAgeReader,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -47,6 +38,9 @@ export class ArenaChallengeService {
     if (!challenger || !challenged) {
       throw new ArenaChallengeError(404, "ARENA_CHALLENGE_NOT_FOUND", "Challenge not found");
     }
+    const role = (userId: string) =>
+      userId === record.challengerUserId ? "CHALLENGER" : "CHALLENGED";
+    const own = record.streams.find((stream) => stream.userId === viewerId);
     return arenaChallengeSchema.parse({
       id: record.id,
       sport: record.sport,
@@ -56,7 +50,8 @@ export class ArenaChallengeService {
       place: record.place,
       status: record.status,
       visibility: record.visibility,
-      viewerRole: viewerId === record.challengerUserId ? "CHALLENGER" : "CHALLENGED",
+      decidedBy: record.decidedBy,
+      viewerRole: role(viewerId),
       challenger: {
         username: challenger.username,
         displayName: challenger.displayName,
@@ -71,28 +66,20 @@ export class ArenaChallengeService {
         nickname: record.challengedNickname,
         enrolled: record.challengedEnrolled,
       },
-      resultProposals: record.resultProposals.map((proposal) => ({
-        id: proposal.id,
-        revision: proposal.revision,
-        submittedByRole:
-          proposal.submittedByUserId === record.challengerUserId ? "CHALLENGER" : "CHALLENGED",
-        challengerScore: proposal.challengerScore,
-        challengedScore: proposal.challengedScore,
-        status: proposal.status,
-        respondedByRole: proposal.respondedByUserId
-          ? proposal.respondedByUserId === record.challengerUserId
-            ? "CHALLENGER"
-            : "CHALLENGED"
-          : null,
+      resultProposals: record.resultProposals.map(({ submittedByUserId, ...proposal }) => ({
+        ...proposal,
+        submittedByRole: role(submittedByUserId),
         createdAt: proposal.createdAt.toISOString(),
-        respondedAt: proposal.respondedAt?.toISOString() ?? null,
       })),
       resultDueAt: record.resultDueAt?.toISOString() ?? null,
+      settle: record.settle && {
+        startsAt: record.settle.startsAt.toISOString(),
+        proposedByRole: role(record.settle.proposedByUserId),
+      },
+      viewerStream: own?.liveAt ? (own.finishedAt ? "FINISHED" : "LIVE") : null,
       resolution: record.resolution,
-      liveVotePending: record.voteClosesAt !== null && record.voteSettledAt === null,
-      crowdWinner:
-        record.crowdWinnerUserId &&
-        (record.crowdWinnerUserId === record.challengerUserId ? "CHALLENGER" : "CHALLENGED"),
+      winner: record.winnerUserId && role(record.winnerUserId),
+      tally: record.tally,
       createdAt: record.createdAt.toISOString(),
       expiresAt: record.expiresAt.toISOString(),
       respondedAt: record.respondedAt?.toISOString() ?? null,
@@ -112,22 +99,29 @@ export class ArenaChallengeService {
   }
 
   async getMine(viewerId: string, challengeId: string): Promise<ArenaChallenge> {
+    return this.serialize(await this.ownRecord(viewerId, challengeId), viewerId);
+  }
+
+  /** Both athletes of a challenge the viewer takes part in. */
+  async athletesOf(viewerId: string, challengeId: string): Promise<readonly string[]> {
+    const { challengerUserId, challengedUserId } = await this.ownRecord(viewerId, challengeId);
+    return [challengerUserId, challengedUserId];
+  }
+
+  private async ownRecord(viewerId: string, challengeId: string) {
     const record = await this.repository.getForUser(challengeId, viewerId, this.now());
     if (!record)
       throw new ArenaChallengeError(404, "ARENA_CHALLENGE_NOT_FOUND", "Challenge not found");
-    return this.serialize(record, viewerId);
+    return record;
   }
 
   async getRivalry(viewerId: string, challengeId: string) {
-    const challenge = await this.repository.getForUser(challengeId, viewerId, this.now());
-    if (!challenge) {
-      throw new ArenaChallengeError(404, "ARENA_CHALLENGE_NOT_FOUND", "Challenge not found");
-    }
+    const challenge = await this.ownRecord(viewerId, challengeId);
     if (challenge.status !== "COMPLETED") {
       throw new ArenaChallengeError(
         409,
         "ARENA_RIVALRY_NOT_AVAILABLE",
-        "Rivalry records are available after a confirmed result",
+        "Rivalry records are available once a challenge is over",
       );
     }
     const summary = await this.repository.getRivalrySummary(
@@ -135,13 +129,6 @@ export class ArenaChallengeService {
       viewerId,
       arenaRules(challenge.ruleSet).measure === "TIME",
     );
-    if (!summary || summary.meetings === 0) {
-      throw new ArenaChallengeError(
-        409,
-        "ARENA_RIVALRY_NOT_AVAILABLE",
-        "Confirmed result unavailable",
-      );
-    }
     return arenaRivalrySummarySchema.parse(summary);
   }
 
@@ -176,6 +163,7 @@ export class ArenaChallengeService {
         "Eligible opponent not found",
       );
     }
+    if (input.decidedBy === "CROWD") await this.allowLive(viewerId);
     const sport = arenaRules(input.ruleSet).sport;
     const record = await this.repository.createPending({
       challengerUserId: viewerId,
@@ -184,6 +172,7 @@ export class ArenaChallengeService {
       ruleSet: input.ruleSet,
       amount: input.amount,
       visibility: input.visibility,
+      decidedBy: input.decidedBy,
       ...this.meeting(input),
     });
     if (record === "SPORT_MISSING") {
@@ -209,6 +198,9 @@ export class ArenaChallengeService {
     action: "ACCEPT" | "DECLINE" | "CANCEL",
     visibility: ArenaChallengeVisibility = "PRIVATE",
   ) {
+    if (action === "ACCEPT" && (await this.isLive(viewerId, challengeId))) {
+      await this.allowLive(viewerId);
+    }
     const record = await this.repository.transitionPending({
       challengeId,
       actorUserId: viewerId,
@@ -231,12 +223,22 @@ export class ArenaChallengeService {
       throw new ArenaChallengeError(
         409,
         "ARENA_CHALLENGE_STATE_CONFLICT",
-        "Challenge action is unavailable",
+        "A live challenge stays public until it is decided.",
       );
     return this.serialize(record, viewerId);
   }
 
   async counter(viewerId: string, challengeId: string, input: ArenaChallengeCounter) {
+    if (await this.isLive(viewerId, challengeId)) {
+      await this.allowLive(viewerId);
+      if (!input.startsAt) {
+        throw new ArenaChallengeError(
+          400,
+          "ARENA_CHALLENGE_TIME_REQUIRED",
+          "Choose when you both go live",
+        );
+      }
+    }
     const record = await this.repository.counterPending({
       challengeId,
       actorUserId: viewerId,
@@ -250,8 +252,13 @@ export class ArenaChallengeService {
       );
     return this.serialize(record, viewerId);
   }
-}
 
-export function arenaChallengeStatusLabel(status: ArenaChallengeStatus): string {
-  return publicStatus[status];
+  private async isLive(viewerId: string, challengeId: string) {
+    const record = await this.repository.getForUser(challengeId, viewerId, this.now());
+    return record?.decidedBy === "CROWD";
+  }
+
+  private async allowLive(viewerId: string) {
+    if (await this.ages.someoneIsUnder18([viewerId], this.now())) throw liveIsForAdults();
+  }
 }

@@ -47,10 +47,7 @@ import { createPrivateRefereeFixtureRouter } from "../../modules/officiating/htt
 import { createTrainingRouter } from "../../modules/training/http/training.routes.js";
 import { createArenaLiveRouter } from "../../modules/arena/http/arena-live.routes.js";
 import { createArenaPassportRouter } from "../../modules/arena/http/arena-passport.routes.js";
-import {
-  createArenaDisputeAdminRouter,
-  createArenaResultRouter,
-} from "../../modules/arena/http/arena-result.routes.js";
+import { createArenaResultRouter } from "../../modules/arena/http/arena-result.routes.js";
 import { createArenaEnrollmentRouter } from "../../modules/arena/http/arena-enrollment.routes.js";
 import { createPlayMemberRouter } from "../../modules/play/http/play.routes.js";
 import { createRequestMemberRouter } from "../../modules/requests/http/request.routes.js";
@@ -79,7 +76,6 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
       container.avatarService,
     ),
   );
-  router.use("/admin/arena/disputes", createArenaDisputeAdminRouter(container.arenaResultService));
   router.use(
     "/admin",
     createPlatformAdminRouter(

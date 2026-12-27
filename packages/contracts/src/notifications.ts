@@ -239,9 +239,11 @@ export const arenaChallengeNotificationTypes = [
   "ARENA_RESULT_CONFIRMED",
   "ARENA_RESULT_DISPUTED",
 ] as const;
+/** Added in inbox view 18; released views above stay fixed. */
+export const arenaOutcomeNotificationTypes = ["ARENA_SETTLE_PROPOSED", "ARENA_NO_RESULT"] as const;
 export const arenaChallengeNotificationSchema = z
   .object({
-    type: z.enum(arenaChallengeNotificationTypes),
+    type: z.enum([...arenaChallengeNotificationTypes, ...arenaOutcomeNotificationTypes]),
     challengeId: z.string().min(1),
     recipientUserId: z.string().min(1),
     actorUserId: z.string().min(1).nullable(),
@@ -311,6 +313,7 @@ const notificationTypesByView = [
   tournamentInvitationNotificationTypes,
   rideTripNotificationTypes,
   arenaLiveNotificationTypes,
+  arenaOutcomeNotificationTypes,
 ] as const;
 
 /**
@@ -332,6 +335,7 @@ export const teamContextNotificationTypes = [
 export const arenaContextNotificationTypes = [
   ...arenaChallengeNotificationTypes,
   ...arenaLiveNotificationTypes,
+  ...arenaOutcomeNotificationTypes,
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -421,6 +425,8 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "ARENA_RESULT_PROPOSED":
     case "ARENA_RESULT_CONFIRMED":
     case "ARENA_RESULT_DISPUTED":
+    case "ARENA_SETTLE_PROPOSED":
+    case "ARENA_NO_RESULT":
       return [{ context: "ARENA", prefix: "/arena/challenges/" }];
     case "ARENA_CHALLENGE_LIVE":
       return [{ context: "ARENA", prefix: "/arena/live/" }];

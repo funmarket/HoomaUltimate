@@ -31,6 +31,7 @@ export const ARENA_RULE_SETS = {
   TENNIS_MATCH_V1: rules("TENNIS", "WINNER"),
   BOXING_MATCH_V1: rules("BOXING", "WINNER", "ROUNDS", [3, 4, 6]),
   MMA_MATCH_V1: rules("MMA", "WINNER", "ROUNDS", [1, 3, 5]),
+  DANCE_BATTLE_V1: rules("DANCE", "WINNER", "ROUNDS", [1, 2, 3]),
 } as const satisfies Record<string, ArenaRules>;
 
 export type ArenaRuleSet = keyof typeof ARENA_RULE_SETS;

@@ -5,10 +5,8 @@ import { loadApiConfig } from "@hooma/config";
 import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
-import { memoryStorage, sendReport } from "./arena-report.fixture.js";
 
 const config = loadApiConfig({
-  MEDIA_STORAGE_SCOPE: "staging",
   ...process.env,
   NODE_ENV: "test",
   WEB_ORIGIN: "http://localhost:5173",
@@ -16,10 +14,7 @@ const config = loadApiConfig({
   TELEGRAM_BOT_TOKEN: "integration-test-token",
 });
 const db = getDatabaseClient();
-const server = createApp(config, createContainer(config, { objectStorage: memoryStorage })).listen(
-  0,
-  "127.0.0.1",
-);
+const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
 const json = { "content-type": "application/json", origin: config.WEB_ORIGIN };
 const suffix = randomUUID().slice(0, 8);
 let base = "";
@@ -271,32 +266,32 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
     state: "ACCEPTED",
     challenger: person("fay"),
     challenged: person("gus"),
-    crowdWinner: null,
+    decidedBy: "ATHLETES",
+    startsAt: null,
+    resolution: null,
+    winner: null,
     result: null,
+    tally: null,
   };
-  assert.deepEqual(await cards(), [agreed], "no time, place or member id");
+  assert.deepEqual(await cards(), [agreed], "no place or member id");
 
-  const report = async (cookie: string, challengerScore: number, challengedScore: number) => {
-    const { port } = server.address() as { port: number };
-    const response = await sendReport(
-      `http://127.0.0.1:${port}/api/v1/arena/challenges/${id}/results`,
-      { origin: config.WEB_ORIGIN, cookie },
-      { challengerScore, challengedScore },
-    );
-    assert.equal(response.status, 200, await response.clone().text());
-  };
+  const report = (cookie: string, challengerScore: number, challengedScore: number) =>
+    post(cookie, `/${id}/results`, { challengerScore, challengedScore });
   await report(fay.cookie, 1200, 1300);
   assert.deepEqual(await cards(), [agreed], "an unconfirmed result is nobody else's business");
   // Corrected before it was confirmed: only the last one counts.
   await report(fay.cookie, 1250, 1300);
-  await report(gus.cookie, 1250, 1300);
+  await post(gus.cookie, `/${id}/results/answer`, { revision: 2, correct: true });
   const done = {
     ...agreed,
     state: "COMPLETED",
-    crowdWinner: null,
+    resolution: "MATCHED_REPORTS",
+    winner: "CHALLENGER",
     result: { challengerScore: 1250, challengedScore: 1300 },
   };
   assert.deepEqual(await cards("?ruleSet=RUN_V1"), [done]);
+  assert.deepEqual(await cards("?state=COMPLETED"), [done]);
+  assert.deepEqual(await cards("?state=ACCEPTED"), []);
   assert.deepEqual(await cards("?ruleSet=SWIM_V1"), []);
   assert.equal((await call(null, "/api/public/v1/arena/challenges?ruleSet=CHESS")).status, 400);
 
@@ -317,6 +312,9 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
   }
   await db.arenaChallenge.update({ where: { id }, data: { status: "COMPLETED" } });
   assert.equal((await cards()).length, 1);
+  await db.arenaChallenge.update({ where: { id }, data: { resolution: "NO_RESULT" } });
+  assert.deepEqual(await cards(), [], "nothing was decided");
+  await db.arenaChallenge.update({ where: { id }, data: { resolution: "MATCHED_REPORTS" } });
   await post(gus.cookie, `/${id}/make-private`);
   assert.deepEqual(await cards(), []);
 });
@@ -380,11 +378,12 @@ test("Ranks order athletes by the share of their public confirmed challenges the
       ruleSet?: "RUN_V1";
       visibility?: "PRIVATE";
       status?: "DISPUTED";
+      resolution?: "NO_RESULT" | "CROWD_VOTE";
       daysAgo?: number;
     } = {},
   ) => {
     const at = new Date(Date.now() - (more.daysAgo ?? 0) * 86_400_000);
-    const confirmed = more.status !== "DISPUTED";
+    const lead = (challengerScore - challengedScore) * (more.ruleSet ? -1 : 1);
     await db.arenaChallenge.create({
       data: {
         sport: more.ruleSet ? "RUNNING" : "GYM_FITNESS",
@@ -397,26 +396,20 @@ test("Ranks order athletes by the share of their public confirmed challenges the
         visibility: more.visibility ?? "PUBLIC",
         expiresAt: at,
         respondedAt: at,
-        resultProposals: {
-          create: {
-            revision: 1,
-            submittedByUserId: one.userId,
-            challengerScore,
-            challengedScore,
-            status: confirmed ? "CONFIRMED" : "DISPUTED",
-            respondedAt: at,
-          },
-        },
+        resolvedAt: at,
+        resolution: more.resolution ?? "MATCHED_REPORTS",
+        winnerUserId: lead === 0 ? null : lead > 0 ? one.userId : other.userId,
       },
     });
   };
   // Sam: 2 of 2. Ria: 2 of 3. Tom: 0 of 4, one of them a draw.
   await played([ria, tom], [20, 10], { daysAgo: 40 });
   await played([tom, ria], [300, 200], { ruleSet: "RUN_V1", daysAgo: 40 });
-  await played([ria, sam], [5, 9]);
+  await played([ria, sam], [5, 9], { resolution: "CROWD_VOTE" });
   await played([sam, tom], [9, 5], { daysAgo: 40 });
   await played([tom, vic], [7, 7]);
-  // None of these count: private, not confirmed.
+  // None of these count: private, not decided, no result.
+  await played([una, sam], [9, 1], { resolution: "NO_RESULT" });
   await played([una, sam], [9, 1], { visibility: "PRIVATE" });
   await played([una, sam], [9, 1], { status: "DISPUTED" });
 

@@ -3,10 +3,12 @@ import type {
   ArenaChallengeRuleSet,
   ArenaChallengeStatus,
   ArenaChallengeVisibility,
+  ArenaDecider,
   ArenaResultProposalStatus,
   ArenaResultResolution,
   ArenaRivalrySummary,
 } from "@hooma/contracts/arena";
+import type { ArenaTally } from "@hooma/contracts/arena-vote";
 
 export type ArenaChallengeProposalRecord = {
   id: string;
@@ -15,9 +17,7 @@ export type ArenaChallengeProposalRecord = {
   challengerScore: number;
   challengedScore: number;
   status: ArenaResultProposalStatus;
-  respondedByUserId: string | null;
   createdAt: Date;
-  respondedAt: Date | null;
 };
 
 export type ArenaChallengeRecord = {
@@ -31,6 +31,7 @@ export type ArenaChallengeRecord = {
   challengedUserId: string;
   status: ArenaChallengeStatus;
   visibility: ArenaChallengeVisibility;
+  decidedBy: ArenaDecider;
   challengerNickname: string | null;
   challengedNickname: string | null;
   challengerEnrolled: boolean;
@@ -39,9 +40,10 @@ export type ArenaChallengeRecord = {
   respondedAt: Date | null;
   cancelledAt: Date | null;
   resultDueAt: Date | null;
-  voteClosesAt: Date | null;
-  voteSettledAt: Date | null;
-  crowdWinnerUserId: string | null;
+  settle: { startsAt: Date; proposedByUserId: string } | null;
+  streams: { userId: string; liveAt: Date | null; finishedAt: Date | null }[];
+  winnerUserId: string | null;
+  tally: ArenaTally | null;
   resolution: ArenaResultResolution | null;
   createdAt: Date;
   resultProposals: ArenaChallengeProposalRecord[];
@@ -61,6 +63,7 @@ export interface ArenaChallengeRepository {
     ruleSet: ArenaChallengeRuleSet;
     amount: number | null;
     visibility: ArenaChallengeVisibility;
+    decidedBy: ArenaDecider;
     startsAt: Date | null;
     place: string | null;
     now: Date;
@@ -82,11 +85,12 @@ export interface ArenaChallengeRepository {
   ): Promise<ArenaChallengePageRecord>;
   listHomeChallenges(userId: string, now: Date): Promise<ArenaChallengeRecord[]>;
   getForUser(challengeId: string, userId: string, now: Date): Promise<ArenaChallengeRecord | null>;
+  /** Every decided meeting of the pair, and the best scores in this same challenge. */
   getRivalrySummary(
     challengeId: string,
     userId: string,
     lowerWins: boolean,
-  ): Promise<ArenaRivalrySummary | null>;
+  ): Promise<ArenaRivalrySummary>;
   transitionPending(input: {
     challengeId: string;
     actorUserId: string;
@@ -95,6 +99,6 @@ export interface ArenaChallengeRepository {
     visibility: ArenaChallengeVisibility;
     now: Date;
   }): Promise<ArenaChallengeRecord | null>;
-  /** One way, by either athlete, at any time. */
+  /** One way, by either athlete, but not while the crowd is still to decide it. */
   makePrivate(challengeId: string, actorUserId: string): Promise<ArenaChallengeRecord | null>;
 }

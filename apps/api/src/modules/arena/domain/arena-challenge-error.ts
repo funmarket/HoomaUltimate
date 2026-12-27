@@ -7,8 +7,7 @@ export type ArenaChallengeErrorCode =
   | "ARENA_RESULT_ACTION_UNAVAILABLE"
   | "ARENA_CHALLENGE_IN_PAST"
   | "ARENA_RESULT_INVALID"
-  | "ARENA_RESULT_PHOTO_INVALID"
-  | "ARENA_RESULT_PHOTO_UNAVAILABLE"
+  | "ARENA_CHALLENGE_TIME_REQUIRED"
   | "ARENA_RIVALRY_NOT_AVAILABLE"
   | "ARENA_STREAM_LINK_INVALID"
   | "ARENA_LIVE_UNAVAILABLE"
@@ -18,10 +17,13 @@ export class ArenaChallengeError extends Error {
   override readonly name = "ArenaChallengeError";
 
   constructor(
-    readonly status: 400 | 404 | 409 | 413 | 415 | 503,
+    readonly status: 400 | 404 | 409,
     readonly code: ArenaChallengeErrorCode,
     message: string,
   ) {
     super(message);
   }
 }
+
+export const liveIsForAdults = () =>
+  new ArenaChallengeError(409, "ARENA_LIVE_UNAVAILABLE", "Live is for athletes 18 and over.");

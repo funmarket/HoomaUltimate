@@ -11,6 +11,7 @@ export const sports: readonly { value: AthletesSport; label: string }[] = [
   { value: "GYM_FITNESS", label: "Gym/Fitness" },
   { value: "BOXING", label: "Boxing" },
   { value: "MMA", label: "MMA" },
+  { value: "DANCE", label: "Dance" },
   { value: "OTHER", label: "Other" },
 ];
 

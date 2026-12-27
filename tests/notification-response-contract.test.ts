@@ -82,7 +82,7 @@ test("every Team notification type is visible in the inbox through one Team-cont
 });
 
 test("Ride lifecycle notices use the new inbox view and authorized Ride destinations", () => {
-  assert.equal(notificationInboxClientView, "17");
+  assert.equal(notificationInboxClientView, "18");
   assert.deepEqual(
     notificationTypesForView("13").filter((type) => type.startsWith("RIDE_")),
     ["RIDE_WHISTLE"],
@@ -157,5 +157,13 @@ test("Tournament invitations link to exactly the entry and remain hidden in olde
       }).success,
       false,
     );
+  }
+});
+
+test("a live settlement and a challenge without a result stay hidden in older inbox clients", () => {
+  for (const type of ["ARENA_SETTLE_PROPOSED", "ARENA_NO_RESULT"] as const) {
+    assert.ok(!notificationTypesForView("17").includes(type));
+    assert.ok(notificationTypesForView("18").includes(type));
+    assert.equal(notificationActionHref(type, "ARENA", "c1"), "/arena/challenges/c1");
   }
 });

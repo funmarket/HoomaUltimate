@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { crowdWinner } from "@hooma/contracts/arena-vote";
+import { crowdVerdict } from "@hooma/contracts/arena-vote";
 import { ArenaVoteService } from "../apps/api/src/modules/arena/application/arena-vote.service.ts";
 import type { ArenaVoteRepository } from "../apps/api/src/modules/arena/application/arena-vote.repository.ts";
 import { voteClosesAt } from "../apps/api/src/modules/arena/domain/arena-vote-window.ts";
@@ -19,11 +19,12 @@ test("voting opens when both are live and closes after they finish, or three hou
   );
 });
 
-test("too few votes or a tie decide nothing", () => {
-  assert.equal(crowdWinner(2, 0), null);
-  assert.equal(crowdWinner(2, 2), null);
-  assert.equal(crowdWinner(2, 1), "CHALLENGER");
-  assert.equal(crowdWinner(1, 4), "CHALLENGED");
+test("three votes decide, level votes are a tie, and fewer say nothing", () => {
+  assert.equal(crowdVerdict(2, 0), null);
+  assert.equal(crowdVerdict(1, 1), null);
+  assert.equal(crowdVerdict(2, 2), "TIE");
+  assert.equal(crowdVerdict(2, 1), "CHALLENGER");
+  assert.equal(crowdVerdict(1, 4), "CHALLENGED");
 });
 
 function setup(change: { closesAt?: Date | null; visibility?: "PUBLIC" | "PRIVATE" } = {}) {

@@ -14,6 +14,7 @@ export const GEAR_UP_SPORT_LABELS: Readonly<Record<AthletesSport, string>> = {
   GYM_FITNESS: "Gym & Fitness",
   BOXING: "Boxing",
   MMA: "MMA",
+  DANCE: "Dance",
   OTHER: "Other",
 };
 

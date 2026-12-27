@@ -41,7 +41,7 @@ export class ArenaPublicService {
     return arenaAthletePageSchema.parse({ items: cards.map(({ card }) => card), nextCursor });
   }
 
-  /** Ordered by the share of public confirmed challenges won. */
+  /** Ordered by the share of decided public challenges won. */
   async ranks(list: ArenaRankList): Promise<ArenaRanks> {
     if (list === "new") {
       const cards = await this.cards(await this.reader.listUnranked(RANKED));
@@ -94,6 +94,7 @@ export class ArenaPublicService {
 
   async listChallenges(input: {
     readonly ruleSet?: ArenaRuleSet | undefined;
+    readonly state?: "ACCEPTED" | "COMPLETED" | undefined;
     readonly cursor?: string | undefined;
   }): Promise<ArenaPublicChallengePage> {
     const { rows, nextCursor } = await this.reader.listChallenges({
@@ -111,14 +112,10 @@ export class ArenaPublicService {
         if (!challenger || !challenged) return [];
         return [
           {
-            id: row.id,
-            ruleSet: row.ruleSet,
-            amount: row.amount,
-            state: row.result || row.crowdWinner ? "COMPLETED" : "ACCEPTED",
+            ...row,
+            startsAt: row.startsAt?.toISOString() ?? null,
             challenger: { ...challenger, nickname: row.challenger.nickname },
             challenged: { ...challenged, nickname: row.challenged.nickname },
-            result: row.result,
-            crowdWinner: row.crowdWinner,
           },
         ];
       }),

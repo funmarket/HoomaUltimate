@@ -1,5 +1,12 @@
-import type { ArenaAthleteQuery, ArenaRuleSet } from "@hooma/contracts/arena";
+import type {
+  ArenaAthleteQuery,
+  ArenaDecider,
+  ArenaResultResolution,
+  ArenaRuleSet,
+  ArenaScores,
+} from "@hooma/contracts/arena";
 import type { ArenaAthleteLevel, ArenaPassportListQuery } from "@hooma/contracts/arena-passport";
+import type { ArenaSide, ArenaTally } from "@hooma/contracts/arena-vote";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 
 export type ArenaPublicAthleteRecord = {
@@ -12,7 +19,7 @@ export type ArenaPublicAthleteRecord = {
   readonly passportOpen: boolean;
 };
 
-/** An athlete with what they did in public challenges whose result is confirmed. */
+/** An athlete with what they did in public challenges that were decided. */
 export type ArenaRankRecord = ArenaPublicAthleteRecord & {
   readonly wins: number;
   readonly losses: number;
@@ -28,9 +35,15 @@ export type ArenaPublicChallengeRecord = {
   readonly amount: number | null;
   readonly challenger: Party;
   readonly challenged: Party;
+  readonly decidedBy: ArenaDecider;
+  readonly state: "ACCEPTED" | "COMPLETED";
+  /** Only for one that is live: people come and watch then. */
+  readonly startsAt: Date | null;
+  readonly resolution: ArenaResultResolution | null;
+  readonly winner: ArenaSide | null;
   /** Set once both athletes confirmed it. */
-  readonly result: { readonly challengerScore: number; readonly challengedScore: number } | null;
-  readonly crowdWinner: "CHALLENGER" | "CHALLENGED" | null;
+  readonly result: ArenaScores | null;
+  readonly tally: ArenaTally | null;
 };
 
 type Page<T> = { readonly rows: readonly T[]; readonly nextCursor: string | null };
@@ -62,11 +75,11 @@ export interface ArenaPublicReader {
   ): Promise<Page<ArenaPublicAthleteRecord>>;
   /** Shown athletes with a win, the highest share of wins first, then the most wins. */
   listWinners(input: {
-    /** Only results confirmed after this moment count. */
+    /** Only challenges decided after this moment count. */
     readonly since: Date | null;
     readonly limit: number;
   }): Promise<readonly ArenaRankRecord[]>;
-  /** Shown athletes without a confirmed public result, the latest shown first. */
+  /** Shown athletes without a decided public challenge, the latest shown first. */
   listUnranked(limit: number): Promise<readonly ArenaPublicAthleteRecord[]>;
   /** Published Passports, the latest published first. */
   listPassports(
@@ -80,8 +93,11 @@ export interface ArenaPublicReader {
   ): Promise<Page<ArenaPublicPassportRecord>>;
   /** Which of these members keep their Passport published. */
   publishedAmong(userIds: readonly string[]): Promise<readonly string[]>;
-  /** Accepted or played challenges both athletes made public, the latest agreed first. */
+  /** Public challenges: the latest decided first, or the latest agreed first. */
   listChallenges(
-    input: PageOf<{ readonly ruleSet?: ArenaRuleSet | undefined }>,
+    input: PageOf<{
+      readonly ruleSet?: ArenaRuleSet | undefined;
+      readonly state?: "ACCEPTED" | "COMPLETED" | undefined;
+    }>,
   ): Promise<Page<ArenaPublicChallengeRecord>>;
 }

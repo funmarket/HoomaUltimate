@@ -1,7 +1,9 @@
 import type { AthletesSport } from "@hooma/contracts/athletes";
-import { ARENA_RULE_SET_IDS, arenaRules } from "@hooma/contracts/arena";
 import { Prisma, type PrismaClient } from "@hooma/database";
-import type { ArenaPublicReader } from "../application/arena-public.reader.js";
+import type {
+  ArenaPublicChallengeRecord,
+  ArenaPublicReader,
+} from "../application/arena-public.reader.js";
 import { decodeCursor, encodeCursor } from "./arena-cursor.js";
 
 /** Everything a Gladiator card shows of an athlete that Arena owns. */
@@ -29,14 +31,59 @@ const cardOf = (row: Prisma.ArenaEnrollmentGetPayload<{ select: typeof CARD }>) 
 });
 
 const SHOWN = { withdrawnAt: null, shownAt: { not: null } } as const;
-/** A result everyone may know: both made it public, and it is confirmed. */
+/** A result everyone may know: both made it public, and it was decided. */
 const PUBLIC_RESULT = {
   visibility: "PUBLIC",
   status: "COMPLETED",
-  resultProposals: { some: { status: "CONFIRMED" } },
+  resolution: { not: "NO_RESULT" },
+  resolvedAt: { not: null },
 } satisfies Prisma.ArenaChallengeWhereInput;
-/** Where the lower score wins. */
-const TIMED = ARENA_RULE_SET_IDS.filter((ruleSet) => arenaRules(ruleSet).measure === "TIME");
+
+const withNames = { select: { arenaEnrollment: { select: { nickname: true } } } } as const;
+const PUBLIC_CHALLENGE = {
+  challenger: withNames,
+  challenged: withNames,
+  resultProposals: {
+    where: { status: "CONFIRMED" },
+    select: { challengerScore: true, challengedScore: true },
+    orderBy: { revision: "desc" },
+    take: 1,
+  },
+} satisfies Prisma.ArenaChallengeInclude;
+
+/** Only what everyone may know, never the place. */
+function publicChallenge(
+  row: Prisma.ArenaChallengeGetPayload<{ include: typeof PUBLIC_CHALLENGE }>,
+): ArenaPublicChallengeRecord {
+  const over = row.status === "COMPLETED";
+  return {
+    id: row.id,
+    ruleSet: row.ruleSet,
+    amount: row.amount,
+    decidedBy: row.decidedBy,
+    state: over ? "COMPLETED" : "ACCEPTED",
+    startsAt: row.decidedBy === "CROWD" ? row.startsAt : null,
+    challenger: {
+      userId: row.challengerUserId,
+      nickname: row.challenger.arenaEnrollment?.nickname ?? null,
+    },
+    challenged: {
+      userId: row.challengedUserId,
+      nickname: row.challenged.arenaEnrollment?.nickname ?? null,
+    },
+    resolution: row.resolution,
+    winner: !row.winnerUserId
+      ? null
+      : row.winnerUserId === row.challengerUserId
+        ? "CHALLENGER"
+        : "CHALLENGED",
+    result: over ? (row.resultProposals[0] ?? null) : null,
+    tally:
+      row.challengerVotes !== null && row.challengedVotes !== null
+        ? { challenger: row.challengerVotes, challenged: row.challengedVotes }
+        : null,
+  };
+}
 
 export class PrismaArenaPublicReader implements ArenaPublicReader {
   constructor(private readonly database: PrismaClient) {}
@@ -85,32 +132,25 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
       { userId: string; wins: number; losses: number; played: number }[]
     >(Prisma.sql`
       WITH result AS (
-        SELECT DISTINCT ON (c."id")
-          c."challengerUserId", c."challengedUserId",
-          COALESCE(p."respondedAt", p."createdAt") AS "at",
-          SIGN(p."challengerRepetitions" - p."challengedRepetitions")
-            * CASE WHEN c."ruleSet"::text IN (${Prisma.join(TIMED)}) THEN -1 ELSE 1 END AS "lead"
-        FROM "ArenaChallenge" c
-        JOIN "ArenaChallengeResultProposal" p
-          ON p."challengeId" = c."id" AND p."status" = 'CONFIRMED'
-        WHERE c."visibility" = 'PUBLIC' AND c."status" = 'COMPLETED'
-        ORDER BY c."id", p."revision" DESC
+        SELECT "challengerUserId", "challengedUserId", "crowdWinnerUserId" AS "winner"
+        FROM "ArenaChallenge"
+        WHERE "visibility" = 'PUBLIC' AND "status" = 'COMPLETED' AND "resolution" <> 'NO_RESULT'
+          ${since ? Prisma.sql`AND "resolvedAt" >= ${since}` : Prisma.empty}
       ), side AS (
-        SELECT "challengerUserId" AS "userId", "lead", "at" FROM result
+        SELECT "challengerUserId" AS "userId", "winner" FROM result
         UNION ALL
-        SELECT "challengedUserId", -"lead", "at" FROM result
+        SELECT "challengedUserId", "winner" FROM result
       )
       SELECT s."userId",
-        COUNT(*) FILTER (WHERE s."lead" > 0)::int AS "wins",
-        COUNT(*) FILTER (WHERE s."lead" < 0)::int AS "losses",
+        COUNT(*) FILTER (WHERE s."winner" = s."userId")::int AS "wins",
+        COUNT(*) FILTER (WHERE s."winner" <> s."userId")::int AS "losses",
         COUNT(*)::int AS "played"
       FROM side s
       JOIN "ArenaEnrollment" e
         ON e."userId" = s."userId" AND e."withdrawnAt" IS NULL AND e."shownAt" IS NOT NULL
-      ${since ? Prisma.sql`WHERE s."at" >= ${since}` : Prisma.empty}
       GROUP BY s."userId"
-      HAVING COUNT(*) FILTER (WHERE s."lead" > 0) > 0
-      ORDER BY COUNT(*) FILTER (WHERE s."lead" > 0)::numeric / COUNT(*) DESC, "wins" DESC, s."userId"
+      HAVING COUNT(*) FILTER (WHERE s."winner" = s."userId") > 0
+      ORDER BY COUNT(*) FILTER (WHERE s."winner" = s."userId")::numeric / COUNT(*) DESC, "wins" DESC, s."userId"
       LIMIT ${limit}
     `);
     const found = await this.database.arenaEnrollment.findMany({
@@ -210,67 +250,42 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
 
   async listChallenges({
     ruleSet,
+    state,
     cursor,
     limit,
   }: Parameters<ArenaPublicReader["listChallenges"]>[0]) {
     const after = cursor ? decodeCursor(cursor) : null;
     if (cursor && !after) return { rows: [], nextCursor: null };
+    const agreed = {
+      visibility: "PUBLIC",
+      status: { in: ["ACCEPTED", "RESULT_PENDING"] },
+    } satisfies Prisma.ArenaChallengeWhereInput;
+    const at = state === "COMPLETED" ? "resolvedAt" : "respondedAt";
     const found = await this.database.arenaChallenge.findMany({
       where: {
-        visibility: "PUBLIC",
-        status: { in: ["ACCEPTED", "RESULT_PENDING", "COMPLETED"] },
-        respondedAt: { not: null },
         ...(ruleSet && { ruleSet }),
-        ...(after && {
-          OR: [{ respondedAt: { lt: after.at } }, { respondedAt: after.at, id: { lt: after.id } }],
-        }),
+        AND: [
+          state === "COMPLETED"
+            ? PUBLIC_RESULT
+            : state === "ACCEPTED"
+              ? agreed
+              : { OR: [agreed, PUBLIC_RESULT] },
+          { [at]: { not: null } },
+          after
+            ? { OR: [{ [at]: { lt: after.at } }, { [at]: after.at, id: { lt: after.id } }] }
+            : {},
+        ],
       },
-      orderBy: [{ respondedAt: "desc" }, { id: "desc" }],
+      orderBy: [{ [at]: "desc" }, { id: "desc" }],
       take: limit + 1,
-      select: {
-        id: true,
-        ruleSet: true,
-        amount: true,
-        status: true,
-        respondedAt: true,
-        crowdWinnerUserId: true,
-        challengerUserId: true,
-        challengedUserId: true,
-        challenger: { select: { arenaEnrollment: { select: { nickname: true } } } },
-        challenged: { select: { arenaEnrollment: { select: { nickname: true } } } },
-        resultProposals: {
-          where: { status: "CONFIRMED" },
-          select: { challengerScore: true, challengedScore: true },
-          orderBy: { revision: "desc" },
-          take: 1,
-        },
-      },
+      include: PUBLIC_CHALLENGE,
     });
     const page = found.slice(0, limit);
     const last = page.at(-1);
+    const lastAt = last?.[at];
     return {
-      rows: page.map((row) => ({
-        id: row.id,
-        ruleSet: row.ruleSet,
-        amount: row.amount,
-        challenger: {
-          userId: row.challengerUserId,
-          nickname: row.challenger.arenaEnrollment?.nickname ?? null,
-        },
-        challenged: {
-          userId: row.challengedUserId,
-          nickname: row.challenged.arenaEnrollment?.nickname ?? null,
-        },
-        result: row.status === "COMPLETED" ? (row.resultProposals[0] ?? null) : null,
-        crowdWinner:
-          row.crowdWinnerUserId === null
-            ? null
-            : row.crowdWinnerUserId === row.challengerUserId
-              ? ("CHALLENGER" as const)
-              : ("CHALLENGED" as const),
-      })),
-      nextCursor:
-        found.length > limit && last?.respondedAt ? encodeCursor(last.respondedAt, last.id) : null,
+      rows: page.map(publicChallenge),
+      nextCursor: found.length > limit && last && lastAt ? encodeCursor(lastAt, last.id) : null,
     };
   }
 }
