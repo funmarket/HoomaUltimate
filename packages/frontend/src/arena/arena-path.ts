@@ -16,4 +16,5 @@ export const arenaPath = {
   catalogue: (ruleSet?: ArenaRuleSet) =>
     ruleSet ? `/arena/catalogue/${challengeSlug(ruleSet)}` : "/arena/catalogue",
   training: () => "/arena/training",
+  live: (id: string) => `/arena/live/${encodeURIComponent(id)}`,
 };

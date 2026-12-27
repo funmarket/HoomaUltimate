@@ -1111,6 +1111,7 @@ apps/api modules/arena
   -> ArenaAthletePassport     one per User
   -> ArenaPassportHighlight   up to four per Passport
   -> ArenaChallenge / ArenaChallengeResultProposal
+  -> ArenaChallengeStream     one per athlete per challenge
 apps/worker  -> removes replaced Passport pictures
 packages/frontend/src/arena -> arena-path.ts writes every /arena address
 ```
@@ -1121,6 +1122,7 @@ packages/frontend/src/arena -> arena-path.ts writes every /arena address
 - `ArenaChallenge` holds what two athletes agreed on: `ruleSet`, `amount` (metres or rounds, when the rule set has a choice) `startsAt` and `place`. `ARENA_RULE_SETS` in `@hooma/contracts/arena` is the one owner of each rule set's sport, measure and offered amounts. A rule set never changes once used; a different rule is a new version.
 - `ArenaChallenge.visibility` is `PRIVATE` unless both athletes chose `PUBLIC`: one when sending, the other when accepting. It only ever moves from `PUBLIC` to `PRIVATE`. A challenge that is `PUBLIC` but not yet accepted is an offer and is not public.
 - `ArenaPublicService` is the only reader for people who are not party to the data (`/api/public/v1/arena`). It returns what athletes chose to show, never a User id, time or place. Its challenges are the `PUBLIC` ones that were accepted or played, with a result only once it is confirmed; an unconfirmed result reads as accepted. Identity's `readPublicAthletes` supplies names and photos and leaves out banned and closed accounts.
+- `ArenaLiveService` owns `ArenaChallengeStream`: one row per athlete per challenge holding the provider and video or channel name, never video. `parseStreamLink` in `@hooma/contracts/arena-live` is the one rule for what a link may be. Its public read (`/api/public/v1/arena/challenges/:id/live`) is the second reader for people outside a challenge: only a `PUBLIC`, accepted or played challenge, only streams their athlete declared live, and never a User id, time or place.
 - Suggesting another time closes the PENDING challenge as DECLINED and creates a new one with the two athletes exchanged, in one transaction. A challenge is never edited.
 - `ArenaResultService` owns how a challenge ends. Each report is one `ArenaChallengeResultProposal` revision with a private photo (`proofObjectKey`), re-encoded so no location data is kept. A second report that matches confirms the first; one that differs disputes both. `resultDueAt` is set by the first report; the Worker confirms a lone report after it. `ArenaChallenge.resolution` records how it was settled (`MATCHED_REPORTS`, `SINGLE_REPORT_TIMEOUT`, `ADMIN_ACCEPTED_REPORT`, `ADMIN_VOID`); admin decisions are written to the audit log and are served only under `/api/v1/admin/arena/disputes`.
 - `ArenaChallengeResultProposal` stores one score per athlete in the measure of the rule set: a count, seconds, or 1 for the winner of a match. The columns keep their first names, `challengerRepetitions` and `challengedRepetitions`; the code calls them scores. Head-to-head records compare only the same pair, rule set and amount.

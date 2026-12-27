@@ -1010,3 +1010,11 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 **How:** one adapter behind the existing `RoutingProvider` port, switched on by `OPENROUTESERVICE_API_KEY` on the API only. The key never reaches the app. Route points are sent to openrouteservice; no account or member data is. Screens that show a route credit openrouteservice and OpenStreetMap. Without a key, directions report unavailable, as before.
 
 **Limits and open checks:** the free plan allows about 2,000 routes a day and 40 a minute, shared by all of HOOMA. Its terms for commercial use are to be confirmed by the Product Owner at sign-up. The local OSRM gateway stays for development and stays refused in production.
+
+## ADR-100 — Arena live challenges frame the athletes' own streams
+
+**Date:** 26 December 2026. **Status:** accepted by the Product Owner.
+
+- **Context:** a photo cannot show who did more push-ups, and HOOMA is not to judge disputes or host streams.
+- **Decision:** athletes stream on YouTube or Twitch and paste the link; HOOMA stores only the provider and the video or channel name, and frames that site's own player. HOOMA users will vote the winner at the end (not yet built; ADR-098 still applies until it is).
+- **Consequences:** no video cost or video servers. HOOMA cannot verify that a stream is live or who is in it. The players' own rules bind the page: nothing over a player, nothing smaller than 200px, Twitch at least 300px high.

@@ -32,6 +32,9 @@ const ChallengeTypeRoute = lazyWithReload(() =>
 const TrainingSection = lazyWithReload(() =>
   import("../training/TrainingSection").then((module) => ({ default: module.TrainingSection })),
 );
+const LiveChallengePage = lazyWithReload(() =>
+  import("./live/LiveChallengePage").then((module) => ({ default: module.LiveChallengePage })),
+);
 const AthletePassportPage = lazyWithReload(() =>
   import("./passport/AthletePassportPage").then((module) => ({
     default: module.AthletePassportPage,
@@ -102,8 +105,9 @@ export function ArenaPage({
           <Route path="catalogue/:challenge" element={<ChallengeTypeRoute {...visit} />} />
         </Route>
       </Route>
-      <Route element={<PassportLane {...account} />}>
+      <Route element={<BareLane {...account} />}>
         <Route path="athletes/:username" element={<PassportRoute {...visit} />} />
+        <Route path="live/:challengeId" element={<LiveChallengePage me={me} />} />
       </Route>
       <Route path="*" element={notFound} />
     </Routes>
@@ -155,8 +159,8 @@ function WithAccount(account: Account) {
   );
 }
 
-/** A Passport fills the screen, without the banner and the tabs. */
-function PassportLane(account: Account) {
+/** A Passport or a live challenge fills the screen, without the banner and the tabs. */
+function BareLane(account: Account) {
   const loading = (
     <div className="hooma-lane--content">
       <p role="status">Loading…</p>

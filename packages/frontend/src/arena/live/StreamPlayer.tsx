@@ -1,0 +1,39 @@
+import { useState } from "react";
+import type { ArenaStreamLink } from "@hooma/contracts/arena-live";
+
+function address({ provider, ref }: ArenaStreamLink) {
+  return provider === "YOUTUBE"
+    ? `https://www.youtube-nocookie.com/embed/${ref}?autoplay=1&playsinline=1`
+    : `https://player.twitch.tv/?channel=${ref}&parent=${window.location.hostname}&autoplay=true`;
+}
+
+/**
+ * The other site's own player, loaded only when asked for. Nothing of HOOMA's may sit on top of
+ * it, and neither player may be drawn smaller than its owner allows.
+ */
+export function StreamPlayer({
+  link,
+  who,
+}: {
+  readonly link: ArenaStreamLink;
+  readonly who: string;
+}) {
+  const [wanted, setWanted] = useState(false);
+  return (
+    <div className="arena-live__player" data-provider={link.provider}>
+      {wanted ? (
+        <iframe
+          title={`${who}, live`}
+          src={address(link)}
+          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      ) : (
+        <button type="button" className="hooma-touch-action" onClick={() => setWanted(true)}>
+          Watch {who}
+        </button>
+      )}
+    </div>
+  );
+}

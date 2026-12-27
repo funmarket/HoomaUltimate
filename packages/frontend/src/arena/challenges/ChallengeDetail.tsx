@@ -35,6 +35,11 @@ export function ChallengeDetail(own: OwnChallenge) {
           </dd>
         </div>
       </dl>
+      {visibility === "PUBLIC" && ["ACCEPTED", "RESULT_PENDING", "COMPLETED"].includes(status) ? (
+        <Link className="hooma-solid-action" to={arenaPath.live(challenge.id)}>
+          {status === "ACCEPTED" ? "Go live" : "Watch"}
+        </Link>
+      ) : null}
       {visibility === "PUBLIC" ? (
         <button
           type="button"

@@ -567,6 +567,7 @@ model User {
   arenaChallengesReceived       ArenaChallenge[]             @relation("ArenaChallengeChallenged")
   arenaResultsSubmitted         ArenaChallengeResultProposal[] @relation("ArenaChallengeResultSubmitter")
   arenaResultsResponded         ArenaChallengeResultProposal[] @relation("ArenaChallengeResultResponder")
+  arenaStreams                  ArenaChallengeStream[]
   trainingSets                  TrainingSet[]
   trainingSessions              TrainingSession[]
   playPlayerListings            PlayPlayerListing[]

@@ -1,0 +1,71 @@
+import { z } from "zod";
+import { arenaAthleteSchema, arenaChallengeRuleSetSchema } from "./arena.js";
+
+export const arenaStreamProviderSchema = z.enum(["YOUTUBE", "TWITCH"]);
+export type ArenaStreamProvider = z.infer<typeof arenaStreamProviderSchema>;
+export type ArenaStreamLink = { readonly provider: ArenaStreamProvider; readonly ref: string };
+
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const CHANNEL = /^[a-z0-9_]{4,25}$/;
+/** Twitch addresses that look like a channel and are not one. */
+const NOT_CHANNELS = new Set(["videos", "directory", "downloads", "settings", "subscriptions"]);
+
+/** One YouTube video or one Twitch channel; anything else is not a stream HOOMA can frame. */
+export function parseStreamLink(value: string): ArenaStreamLink | null {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+  const host = url.hostname.replace(/^(www|m)\./, "");
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (host === "twitch.tv") {
+    const channel = parts[0]?.toLowerCase() ?? "";
+    if (parts.length !== 1 || !CHANNEL.test(channel) || NOT_CHANNELS.has(channel)) return null;
+    return { provider: "TWITCH", ref: channel };
+  }
+  let id: string | null | undefined;
+  if (host === "youtu.be" && parts.length === 1) id = parts[0];
+  if (host === "youtube.com") {
+    if (parts.length === 1 && parts[0] === "watch") id = url.searchParams.get("v");
+    if (parts.length === 2 && (parts[0] === "live" || parts[0] === "shorts")) id = parts[1];
+  }
+  return id && VIDEO_ID.test(id) ? { provider: "YOUTUBE", ref: id } : null;
+}
+
+/** The address a stored stream came from, so a second athlete can name the same one. */
+export function streamLinkAddress({ provider, ref }: ArenaStreamLink): string {
+  return provider === "YOUTUBE" ? `https://youtu.be/${ref}` : `https://www.twitch.tv/${ref}`;
+}
+
+export const arenaStreamUpdateSchema = z.object({ link: z.string().max(300) }).strict();
+
+const role = z.enum(["CHALLENGER", "CHALLENGED"]);
+const stream = z
+  .object({ provider: arenaStreamProviderSchema, ref: z.string().min(1).max(64) })
+  .strict();
+
+/** A participant's own link, seen by them alone until they say they are live. */
+export const arenaOwnStreamSchema = z
+  .object({
+    viewerRole: role,
+    stream: stream.extend({ liveAt: z.string().datetime().nullable() }).nullable(),
+  })
+  .strict();
+
+/** What anyone may watch: a public challenge and its live streams. Never the time or place. */
+export const arenaLiveChallengeSchema = z
+  .object({
+    id: z.string().min(1),
+    ruleSet: arenaChallengeRuleSetSchema,
+    amount: z.number().int().positive().nullable(),
+    challenger: arenaAthleteSchema.omit({ sports: true }),
+    challenged: arenaAthleteSchema.omit({ sports: true }),
+    streams: z.array(stream.extend({ role, liveAt: z.string().datetime() })).max(2),
+  })
+  .strict();
+
+export type ArenaOwnStream = z.infer<typeof arenaOwnStreamSchema>;
+export type ArenaLiveChallenge = z.infer<typeof arenaLiveChallengeSchema>;

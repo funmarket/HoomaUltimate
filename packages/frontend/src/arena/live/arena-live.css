@@ -1,0 +1,96 @@
+/* The two athletes' streams, one above the other: green asks, gold answers. */
+.arena-live h1 {
+  margin-block: 4px 12px;
+  font: 700 1.5rem/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.arena-live__side {
+  --arena-side: var(--hooma-palette-accent);
+  margin-block-end: 20px;
+}
+
+.arena-live__side[data-role="CHALLENGED"] {
+  --arena-side: var(--hooma-artwork-gold);
+}
+
+.arena-live__side > h2 {
+  margin: 0 0 8px;
+  color: var(--arena-side);
+  font: 700 1.25rem/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-transform: uppercase;
+}
+
+.arena-live__side > h2 > small {
+  margin-inline-start: 6px;
+  color: var(--hooma-palette-text);
+  font-size: 0.8125rem;
+}
+
+.arena-live > .hooma-lane--content {
+  container-type: inline-size;
+}
+
+/*
+ * YouTube allows no player under 200px each way, and Twitch none under 300px high. The height is
+ * worked out here because a minimum height with a fixed shape would widen the box past the phone.
+ */
+.arena-live__player {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  min-inline-size: 200px;
+  /* The height inside the border. */
+  block-size: max(202px, 56.25cqi);
+  overflow: hidden;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: var(--hooma-palette-surface);
+}
+
+.arena-live__player[data-provider="TWITCH"] {
+  block-size: max(302px, 56.25cqi);
+}
+
+.arena-live__player > iframe {
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+}
+
+.arena-live__mine {
+  display: grid;
+  gap: 12px;
+  margin-block: 20px 32px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.arena-live__mine :is(ol, p) {
+  margin: 0;
+}
+
+.arena-live__mine form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.arena-live__mine label {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 4px;
+}
+
+.arena-live__mine input {
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding-inline: 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 10px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font-size: 1rem;
+}
