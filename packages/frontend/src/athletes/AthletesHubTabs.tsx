@@ -18,9 +18,6 @@ export function AthletesHubTabs({ active }: { readonly active: AthletesHubDestin
       >
         {t("communities")}
       </Link>
-      <Link className={destinationClass(false)} to="/arena">
-        Arena
-      </Link>
       <Link
         className={destinationClass(active === "gear-up")}
         to="/athletes/gear-up"

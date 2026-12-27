@@ -1,0 +1,101 @@
+/*
+ * The buttons that stay in reach: Whistle in grey at the start, the Gladiator card in red, equal
+ * halves with centred words. And the window the card opens in.
+ */
+.passport__foot {
+  position: sticky;
+  z-index: 2;
+  inset-block-end: 0;
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px
+    calc(12px + max(env(safe-area-inset-bottom, 0px), var(--hooma-safe-area-inset-bottom, 0px)));
+  border-block-start: 1px solid var(--passport-line);
+  background: #101013;
+}
+
+.passport-action {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 2vw, 9px);
+  min-inline-size: 0;
+  min-block-size: 56px;
+  padding-inline: 4px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 14px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: clamp(15px, 4.9vw, 19px);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.passport-action--quiet {
+  background: #3a3b42;
+}
+
+.passport-action--lead {
+  border-color: #ff3c4d;
+  background: linear-gradient(#f4283a, #c40f20);
+  box-shadow: 0 6px 20px rgb(225 29 46 / 40%);
+}
+
+/* The ARENA helmet of the bottom bar, in white with its two tones. */
+.passport-action__helmet {
+  flex: none;
+  inline-size: 1.7em;
+  block-size: 1.7em;
+  background: #fff;
+  mask: url("/navigation/arena.svg") center / contain no-repeat;
+}
+
+.passport-action__signal {
+  display: inline-flex;
+}
+
+.passport-action__signal > svg {
+  inline-size: 1.45em;
+  block-size: 1.45em;
+}
+
+.passport__message > .passport-action {
+  flex: none;
+  padding-inline: 24px;
+}
+
+.passport-card-window {
+  box-sizing: border-box;
+  inline-size: min(100% - 24px, 460px);
+  max-inline-size: none;
+  max-block-size: min(94dvh, var(--hooma-viewport-height, 94dvh));
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: transparent;
+  color: #fff;
+}
+
+.passport-card-window::backdrop {
+  background: rgb(5 5 7 / 82%);
+}
+
+.passport-card-window__close {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  margin: 0 0 8px auto;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 12px;
+  background: #232328;
+  color: #fff;
+  cursor: pointer;
+}

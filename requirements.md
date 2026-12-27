@@ -168,7 +168,7 @@ After successful creation, the canonical entity is discoverable in its own produ
 
 No flow may duplicate one created entity into another domain merely to make it appear in a feed.
 
-Arena opens from Athletes and has no Home gateway of its own. FundMe is presented under Requests navigation and served by its independent Fundraising domain; Payments remains separately governed.
+Arena opens from the bottom bar and has no Home gateway of its own. FundMe is presented under Requests navigation and served by its independent Fundraising domain; Payments remains separately governed.
 
 ## 2.4 Athletes foundation
 
@@ -1119,7 +1119,7 @@ Two athletes agree on a sporting contest, do it in real life and record one resu
 - The offered challenges are push-ups in 60 seconds, pull-ups, a run, a bike ride, a swim, a tennis match, a boxing match and an MMA match. A run, ride or swim has a chosen distance; a fight has a chosen number of rounds.
 - Catalogue lists them all, and each has its own page: its rule, its distances or rounds, the athletes shown for that sport and its public challenges. Challenging opens one form on one screen: the opponent's username, the distance or rounds, and optionally the day, time and place. People already met in Arena are offered as one-tap choices. A chosen time must be still to come, and the invitation ends when it arrives (otherwise after seven days). The opponent sees all of it before accepting; accepting is the agreement, and it cannot be changed afterwards.
 - Instead of accepting or declining, the invited athlete may suggest another day, time or place. This closes the first invitation and sends the same challenge back, for the other athlete to accept.
-- An athlete who is refused because the sport is not among their own can add it in the form, keeping what they typed. An athlete whose challenge to that person is still unanswered can open it from the form. A refusal never says anything about the other athlete.
+- An athlete whose challenge to that person is still unanswered can open it from the form. A refusal never says anything about the other athlete.
 - Counted challenges are won by the higher count, timed ones by the faster time, and matches by the named winner. Equal results are a draw.
 - Each athlete reports the result with a photo that shows it (owner decision, 25 December 2026). Matching reports confirm the result. If only one athlete reports, that report counts after 24 hours; correcting it does not restart the time. Reports that differ are disputed and have no winner until a platform admin accepts one of them or voids the challenge, after seeing the photos and writing why. Only platform admins see the photos.
 - Anyone in Arena can challenge anyone in Arena to anything (owner decision, 27 December 2026): neither needs to have picked that activity, and any number of challenges may be waiting between two athletes. The activities an athlete picked only decide what is offered first. Challenges are private to the two athletes unless both make one public (below). Head-to-head records are visible only to the two athletes.
@@ -1139,17 +1139,17 @@ At signup a member may choose "I'm an Athlete", pick sports and agree to save th
 
 # 16. Arena and the Athlete Passport
 
-Arena is part of HOOMA and opens from Athletes (owner decision, 25 December 2026; ADR-097). It replaced the former Gamers product completely: no gaming page, address, message, notice or profile badge remains, and an old `/gamers` address is not found.
+Arena is part of HOOMA and opens from the bottom bar; the Athletes page has no Arena tab (owner decision, 27 December 2026; ADR-097). It replaced the former Gamers product completely: no gaming page, address, message, notice or profile badge remains, and an old `/gamers` address is not found.
 
 - Arena has four tabs, each with its own address: Gladiators, Challenges, Catalogue and Training. Nothing in Arena is reached only by a small link. Back always goes one step up, and Gladiators goes back to Athletes.
 - The Gladiator card is a card, not a page: a dark sporting card like the Player card, with the Passport photo (or else the account photo), name, username, sports and HOOMA ID.
-- The Athlete Passport at `/arena/athletes/:username` is the one page about an athlete. It keeps the approved dark and red picture in every theme. In order: photo, name, sport and disciplines, username and city, "Open to opportunities", age, height and weight, Sporting profile, Performance, Highlights, About me and Additional details.
+- The Athlete Passport at `/arena/athletes/:username` is the one page about an athlete. It keeps the approved dark and red picture in every theme. In order: photo, name, sport and disciplines, "Open to opportunities" with the city, age, height and weight, Sporting profile, Performance, Highlights, About me and Additional details. Its tabs are Overview, Stats and Media.
 - Sporting profile starts with SPORT, which shows every sport the athlete chose in My sports. Club, level, disciplines and languages follow.
 - Name, username and sports come from the account and My sports and are never typed again in the Passport.
-- Another athlete is offered "Contact athlete", which opens Whistle, and "Challenge", which opens the filled form. On their own Passport the athlete has "Edit Passport" instead, and edits one part at a time.
+- The Passport is purely professional and offers no challenge itself (owner decision, 27 December 2026). Below it another athlete finds "Whistle", which opens the chat only when pressed, and "Gladiator Card", which opens the athlete's card with its Challenge and Whistle. On their own Passport the athlete has "Edit Passport" instead, and edits one part at a time.
 - The birth date is optional and is only ever shown to the athlete. Age, and height and weight, are each shown only when the athlete switches them on.
 - Age never restricts anything (Product Owner decision, 25 December 2026). An athlete whose birth date is under 18 sees a notice that others see what they show; nothing is hidden for them. No challenge asks for an age.
-- Results the athlete typed are marked "Self-reported". They are not Arena results and never rank anyone.
+- Results the athlete typed are marked "Unverified". They are not Arena results and never rank anyone.
 - A highlight is a title, a cover picture and a link to YouTube, Instagram, TikTok or Facebook, up to four. HOOMA stores no video.
 - Leaving Arena hides the Passport and keeps it for a return.
 

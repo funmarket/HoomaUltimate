@@ -9,6 +9,7 @@ import { arenaPath } from "../arena-path";
 import { athleteName } from "../athlete-name";
 import { PassportPicture } from "./PassportPicture";
 import "./passport.css";
+import "./passport-foot.css";
 
 /** The red band with ARENA on it, the way back, and the share button. */
 function PassportBar({ passport }: { readonly passport?: ArenaPassport }) {
@@ -90,9 +91,13 @@ export function PassportFrame({
           <p className="passport__does" dir="auto">
             {does.filter(Boolean).join(" · ")}
           </p>
-          <p dir="auto">{[`@${passport.username}`, passport.city].filter(Boolean).join(" · ")}</p>
           {passport.openToOpportunities ? (
-            <p className="passport__open">Open to opportunities</p>
+            <p className="passport__open" dir="auto">
+              Open to opportunities
+              {passport.city ? <span>· {passport.city}</span> : null}
+            </p>
+          ) : passport.city ? (
+            <p dir="auto">{passport.city}</p>
           ) : null}
           {photoControls}
         </div>

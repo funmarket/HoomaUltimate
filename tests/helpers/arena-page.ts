@@ -7,7 +7,12 @@ export async function openArena(
   viewer: MeResponse | null,
   address: string,
   respond: (url: string, init?: RequestInit) => unknown,
-  Whistle?: ComponentType<{ username: string; displayName: string; onClose: () => void }>,
+  Whistle?: ComponentType<{
+    username: string;
+    displayName: string;
+    onClose: () => void;
+    tone?: "passport";
+  }>,
 ) {
   const { React, rtl } = await openFlowDom(respond);
   window.history.replaceState(null, "", address);

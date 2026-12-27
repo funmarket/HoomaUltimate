@@ -13,11 +13,14 @@ export function PlayFlowDialog({
   open,
   label,
   onClose,
+  tone,
   children,
 }: {
   readonly open: boolean;
   readonly label: string;
   readonly onClose: () => void;
+  /** Set by a page whose screens wear its colours; play-theme.css holds them. */
+  readonly tone?: "passport";
   readonly children: ReactNode;
 }) {
   const { ready, unavailable, language } = useHoomaTranslation("play");
@@ -34,6 +37,7 @@ export function PlayFlowDialog({
     <div
       ref={dialog}
       className="play-flow-dialog play-form"
+      data-tone={tone}
       role="dialog"
       aria-label={label}
       tabIndex={-1}

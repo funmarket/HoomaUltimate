@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Mail, Zap } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import type { ArenaPassport } from "@hooma/contracts/arena-passport";
+import { AccountMenuWhistleIcon } from "@hooma/ui/shell";
 import { useHoomaFrontend } from "../../context";
 import { HoomaApiError } from "../../http";
 import { arenaPath } from "../arena-path";
@@ -9,9 +9,10 @@ import { useAthleteActions, type ArenaVisit, type AthleteAction } from "../use-a
 import { useArenaEnrollment } from "../use-arena-enrollment";
 import { createArenaPassportApi } from "./arena-passport-api";
 import { PassportFrame, PassportMessage } from "./PassportFrame";
+import { PassportGladiatorCard } from "./PassportGladiatorCard";
 import { PassportParts } from "./PassportParts";
 
-/** Another athlete's Passport, with the way to write to them and to challenge them. */
+/** Another athlete's Passport, with the way to write to them and to their Gladiator card. */
 export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly username: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createArenaPassportApi(transport), [transport]);
@@ -26,6 +27,7 @@ export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly u
     address: arenaPath.athlete(username),
     known: passport && [passport],
     mySports: mine.enrollment?.sports ?? (mine.error ? [] : null),
+    whistleTone: "passport",
   });
 
   useEffect(() => {
@@ -62,7 +64,8 @@ export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly u
       <PassportMessage loading />
     );
 
-  const { challenge, whistle } = actionsFor(passport);
+  const actions = actionsFor(passport);
+  const name = athleteName(passport);
   return (
     <>
       {layer}
@@ -70,20 +73,10 @@ export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly u
         passport={passport}
         share
         foot={
-          challenge || whistle ? (
-            <>
-              {whistle ? (
-                <Action {...whistle} label="Contact athlete" lead to={athleteName(passport)}>
-                  <Mail aria-hidden="true" size={22} />
-                </Action>
-              ) : null}
-              {challenge ? (
-                <Action {...challenge} to={athleteName(passport)}>
-                  <Zap aria-hidden="true" size={22} fill="currentColor" />
-                </Action>
-              ) : null}
-            </>
-          ) : null
+          <>
+            {actions.whistle ? <WhistleButton {...actions.whistle} to={name} /> : null}
+            <PassportGladiatorCard athlete={passport} actions={actions} />
+          </>
         }
       >
         <PassportParts passport={passport} />
@@ -92,29 +85,26 @@ export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly u
   );
 }
 
-function Action({
-  label,
-  href,
-  act,
-  lead = false,
-  to,
-  children,
-}: AthleteAction & {
-  readonly lead?: boolean;
-  readonly to: string;
-  readonly children: ReactNode;
-}) {
+function WhistleButton({ label, href, act, to }: AthleteAction & { readonly to: string }) {
   const shared = {
-    className: `passport-action${lead ? " passport-action--lead" : ""}`,
+    className: "passport-action passport-action--quiet",
     "aria-label": `${label}: ${to}`,
   };
+  const face = (
+    <>
+      {label}
+      <span className="passport-action__signal" aria-hidden="true">
+        <AccountMenuWhistleIcon />
+      </span>
+    </>
+  );
   return href ? (
     <a {...shared} href={href}>
-      {children} {label}
+      {face}
     </a>
   ) : (
     <button {...shared} type="button" onClick={act}>
-      {children} {label}
+      {face}
     </button>
   );
 }

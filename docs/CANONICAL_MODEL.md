@@ -1103,7 +1103,7 @@ Rules:
 
 # 19. Arena
 
-Arena is the independent domain for athletes: who shows themselves, their Athlete Passport and the sporting challenges they agree on. It opens from Athletes at `/arena`. ADR-097 records that it replaced the former Gamers product.
+Arena is the independent domain for athletes: who shows themselves, their Athlete Passport and the sporting challenges they agree on. It opens from the bottom bar at `/arena`. ADR-097 records that it replaced the former Gamers product.
 
 ```text
 apps/api modules/arena

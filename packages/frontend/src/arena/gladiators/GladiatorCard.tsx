@@ -12,6 +12,8 @@ import "./gladiator-card.css";
 type CardProps = {
   readonly athlete: ArenaAthlete;
   readonly passportHref: string;
+  /** Already on their Passport: the face leads nowhere. */
+  readonly here?: boolean;
 } & (
   | {
       readonly actions: {
@@ -25,7 +27,7 @@ type CardProps = {
 );
 
 /** One athlete in Arena, in short. Tapping it opens their Athlete Passport. */
-export function GladiatorCard({ athlete, passportHref, own, actions }: CardProps) {
+export function GladiatorCard({ athlete, passportHref, here, own, actions }: CardProps) {
   const name = athleteName(athlete);
   const whistle = own ? own.shown : Boolean(actions?.whistle);
   return (
@@ -39,7 +41,7 @@ export function GladiatorCard({ athlete, passportHref, own, actions }: CardProps
           <span className="gladiator-card__badge">OPEN TO WHISTLE</span>
         ) : null
       }
-      to={passportHref}
+      {...(here ? {} : { to: passportHref })}
       foot={
         own ? (
           <Link className="gladiator-card__action" to={passportHref}>

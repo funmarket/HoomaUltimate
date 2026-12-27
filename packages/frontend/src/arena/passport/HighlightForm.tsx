@@ -45,7 +45,7 @@ export function HighlightForm({
   }
 
   return (
-    <PlayFlowDialog open label="Add a video" onClose={onClose}>
+    <PlayFlowDialog open tone="passport" label="Add a video" onClose={onClose}>
       <form className="arena-form" onSubmit={(event) => void save(event)}>
         <PlayStepFlow
           overlay

@@ -22,6 +22,8 @@ export type WhistleWindow = ComponentType<{
   readonly username: string;
   readonly displayName: string;
   readonly onClose: () => void;
+  /** The look of the page it opens from, when that is not the app's own. */
+  readonly tone?: "passport";
 }>;
 
 /** What each part of Arena needs from the page around it. */
@@ -49,7 +51,9 @@ export function useAthleteActions({
   mySports,
   sport = null,
   ruleSet,
+  whistleTone,
 }: ArenaVisit & {
+  readonly whistleTone?: "passport";
   /** Where a guest returns after signing in. */
   readonly address: string;
   /** The athletes on the page, or null while they load. */
@@ -133,6 +137,7 @@ export function useAthleteActions({
               username={whistled.username}
               displayName={athleteName(whistled)}
               onClose={() => setWhistled(null)}
+              {...(whistleTone ? { tone: whistleTone } : {})}
             />
           </Suspense>
         ) : null}
