@@ -17,10 +17,22 @@
   text-align: center;
 }
 
+.arena-age-gate[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The picture takes the height the question and its answers leave, however large the phone's text. */
+.arena-age-gate__art {
+  flex: 1 1 0;
+  min-block-size: 180px;
+  max-block-size: calc(min(100vw, 430px) * 1.33);
+  container-type: size;
+}
+
 .arena-age-gate__hero {
   display: block;
-  /* Short phones shrink the picture, so both answers stay on the screen. */
-  inline-size: min(100%, 430px, (100dvh - 270px) * 0.752);
+  inline-size: min(100cqw, 430px, 100cqh * 0.752);
   block-size: auto;
   margin-inline: auto;
   /* Its edges melt into the night around it. */
@@ -31,6 +43,9 @@
 }
 
 .arena-age-gate__ask {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 100%;
   display: grid;
   gap: 12px;
   max-inline-size: 430px;

@@ -31,13 +31,15 @@ export function ArenaAgeGate() {
       // It needs an answer: Escape does not close it.
       onCancel={(event) => event.preventDefault()}
     >
-      <img
-        className="arena-age-gate__hero"
-        src="/arena/age-gate/hero.webp"
-        width={852}
-        height={1132}
-        alt="HOOMA Arena, 16+"
-      />
+      <div className="arena-age-gate__art">
+        <img
+          className="arena-age-gate__hero"
+          src="/arena/age-gate/hero.webp"
+          width={852}
+          height={1132}
+          alt="HOOMA Arena, 16+"
+        />
+      </div>
       <div className="arena-age-gate__ask">
         <h2 id="arena-age-gate-title">Confirm your age</h2>
         <p>To create a Gladiator Card and accept challenges.</p>
